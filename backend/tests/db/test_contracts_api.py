@@ -15,10 +15,17 @@ import pytest
 from sqlalchemy import text
 
 from app.core.tenancy import TenantContext
+from app.modules.identity_access import subject_for
 from app.modules.procurement import CoveredItem
 from app.modules.procurement.service import contracts as contract_service
-from app.modules.procurement.service.realtime import CONTRACT_CHANGED, ROUTES
+from app.modules.procurement.service.realtime import (
+    CHANNELS,
+    CONTRACT_CHANGED,
+    CONTRACT_KIND,
+    ROUTES,
+)
 from app.shared.events import EventEnvelope
+from app.shared.realtime import Channel, ChannelRequest
 from tests.db import test_incidents_api
 from tests.db.test_incidents_api import Org, World, field_codes, problem
 from tests.db.test_knowledge_api import _match, _new
@@ -287,6 +294,13 @@ async def test_covered_items_are_added_paged_removed_and_hidden_ones_refused(
         "GET", f"{BASE}?covers_kind=asset&covers_id={laptops[0]}", a, a.tech_a
     )
     assert [c["id"] for c in covering.json()["items"]] == [contract["id"]]  # the asset's tab
+    # Lane C's #934 review: a reader narrowed by ADR-053 (laptop 1 is hidden from them now) can't
+    # uncover it by removing it: refused with a count only, and the count in history doesn't move.
+    items[laptops[1]] = CoveredItem(laptops[1], None, None, hidden=True)
+    narrowed = await change({"kind": "asset", "remove": [str(laptops[1])]})
+    assert field_codes(narrowed) == {"remove": "record_not_found"}
+    assert narrowed.json()["errors"][0]["params"] == {"count": 1}
+    items[laptops[1]] = CoveredItem(laptops[1], "AST-1", "Laptop 1")
     removed = await change({"kind": "asset", "remove": [str(laptops[0])]})
     assert removed.status_code == 200, removed.text
     history = await world.sql(
@@ -326,6 +340,19 @@ async def test_parents_never_loop_and_a_parent_with_children_stays_out_of_the_tr
     assert gone.status_code == 204, gone.text
     trash = await world.call("GET", f"{BASE}?view=trash", a, a.admin)
     assert [c["id"] for c in trash.json()["items"]] == [child["id"]]
+    # A trashed contract's channel: only those who may see the trash (lane C's #934 review).
+    spec = next(c for c in CHANNELS if c.kind == CONTRACT_KIND)
+
+    async def joins(user: uuid.UUID) -> bool:
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant, user_id=user)) as s:
+            subject = await subject_for(s, a.tenant, user)
+            request = ChannelRequest(
+                Channel(a.tenant, CONTRACT_KIND, child["id"]), a.tenant, user, subject, s
+            )
+            return await spec.authorize(request) is not None
+
+    assert not await joins(a.tech_a)  # contracts.view only
+    assert await joins(a.admin)  # contracts.delete
     back = await world.call(
         "POST",
         f"{BASE}/{child['id']}/restore",

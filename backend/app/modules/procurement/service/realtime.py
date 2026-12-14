@@ -13,8 +13,11 @@ screens refetch through the API, which checks permissions.
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.procurement.infra.models import Contract
+from app.modules.procurement.service.contracts import DELETE as CONTRACTS_DELETE
 from app.modules.procurement.service.contracts import VIEW as CONTRACTS_VIEW
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
@@ -53,12 +56,20 @@ async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> Rea
 
 async def _contract_channel(request: ChannelRequest) -> ChannelAccess | None:
     try:
-        uuid.UUID(request.channel.key or "")
+        contract_id = uuid.UUID(request.channel.key or "")
     except ValueError:
         return None
     # Tenant-wide in V1: whoever reads contracts may follow any of the tenant's (RLS keeps the
-    # channel's tenant to the reader's own).
-    return ChannelAccess(presence=True) if request.subject.holds(CONTRACTS_VIEW) else None
+    # channel's tenant to the reader's own). A contract in the trash is followed only by those who
+    # may see the trash (contracts.delete), as its list (lane C's #934 review).
+    if not request.subject.holds(CONTRACTS_VIEW):
+        return None
+    deleted_at = await request.session.scalar(
+        select(Contract.deleted_at).where(Contract.id == contract_id)
+    )
+    if deleted_at is not None and not request.subject.holds(CONTRACTS_DELETE):
+        return None
+    return ChannelAccess(presence=True)
 
 
 async def _contract_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:

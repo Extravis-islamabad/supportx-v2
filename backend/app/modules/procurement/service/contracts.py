@@ -3,7 +3,8 @@
 Tenant-wide rights in V1 (a contract's sites are information, not a scope):
 - `contracts.view` reads them; `.create` adds one; `.edit` changes it, activates a draft and
   changes what it covers; `.cancel` cancels it (with a reason); `.delete` moves it to the trash
-  and restores it; `contracts.configure` keeps the contract types. Every check is here, on the
+  and restores it. (Keeping the contract types comes with its screens, and with a right of its own
+  then.) Every check is here, on the
   server; a role with view only can't cancel, and the API refuses it (REQ-CON-015 AC1).
 - A contract names a live, active vendor (an inactive one stays on the contracts that have it:
   REQ-PUR-001 AC2), a type, an owner who can read contracts (the creator by default), and a term:
@@ -67,7 +68,6 @@ CREATE = "contracts.create"
 EDIT = "contracts.edit"
 CANCEL = "contracts.cancel"
 DELETE = "contracts.delete"
-CONFIGURE = "contracts.configure"
 RECORD_TYPE = "contract"
 ITEMS_PER_CALL = 1_000  # bulk ≤ 1,000 (§10); a larger set arrives in batches
 PAGE_DEFAULT, PAGE_MAX = 25, 100
@@ -750,6 +750,35 @@ async def items_page(  # noqa: PLR0913 - the contract, the kind and the page
     return page, next_after
 
 
+async def _seen_items(
+    session: AsyncSession,
+    subject: Subject,
+    resolver: ItemResolver,
+    add: Sequence[uuid.UUID],
+    remove: Sequence[uuid.UUID],
+) -> tuple[list[uuid.UUID], list[uuid.UUID]]:
+    """The items to add and remove, each through the owning module's resolver (rule e).
+
+    Only items the person may see are added. A removal goes through the resolver too (lane C's
+    #934 review): a reader narrowed by ADR-053 can't uncover a hidden item by ID, as the history's
+    count would show it existed. A gone item may be removed: the contract already shows it gone.
+    Refusals name a count only, never an item.
+    """
+    adding = list(dict.fromkeys(add))
+    if adding:
+        refs = await resolver(session, subject, adding)
+        unseen = [i for i in adding if (r := refs.get(i)) is None or r.gone or r.hidden]
+        if unseen:
+            _refuse([_error("add", "record_not_found", count=len(unseen))])
+    removing = list(dict.fromkeys(remove))
+    if removing:
+        refs = await resolver(session, subject, removing)
+        hidden = [i for i in removing if (r := refs.get(i)) is not None and r.hidden]
+        if hidden:
+            _refuse([_error("remove", "record_not_found", count=len(hidden))])
+    return adding, removing
+
+
 async def change_items(  # noqa: PLR0913 - add or remove, the items, the If-Match and the source
     session: AsyncSession,
     subject: Subject,
@@ -772,12 +801,7 @@ async def change_items(  # noqa: PLR0913 - add or remove, the items, the If-Matc
     await _fresh(session, row, expected_version)
     if row.status in {ContractStatus.CANCELED, ContractStatus.RENEWED}:
         raise Conflict(code="contract_closed", params={"status": row.status})
-    adding = list(dict.fromkeys(add))
-    if adding:
-        refs = await resolver(session, subject, adding)  # type: ignore[misc]  # checked above
-        unseen = [str(i) for i in adding if (r := refs.get(i)) is None or r.gone or r.hidden]
-        if unseen:
-            _refuse([_error("add", "record_not_found", count=len(unseen))])
+    adding, removing = await _seen_items(session, subject, resolver, add, remove)  # type: ignore[arg-type]  # checked above
     counted = select(func.count()).where(
         ContractItem.contract_id == row.id, ContractItem.kind == kind
     )
@@ -801,12 +825,12 @@ async def change_items(  # noqa: PLR0913 - add or remove, the items, the If-Matc
             )
             .on_conflict_do_nothing(constraint="uq_contract_items_item")
         )
-    if remove:
+    if removing:
         await session.execute(
             delete(ContractItem).where(
                 ContractItem.contract_id == row.id,
                 ContractItem.kind == kind,
-                ContractItem.item_id.in_(list(dict.fromkeys(remove))),
+                ContractItem.item_id.in_(removing),
             )
         )
     after = int(await session.scalar(counted) or 0)

@@ -59,7 +59,6 @@ PERMISSIONS = (
     PermissionSpec(contract_service.EDIT, FEATURE),
     PermissionSpec(contract_service.CANCEL, FEATURE),
     PermissionSpec(contract_service.DELETE, FEATURE),
-    PermissionSpec(contract_service.CONFIGURE, FEATURE),
 )
 
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
