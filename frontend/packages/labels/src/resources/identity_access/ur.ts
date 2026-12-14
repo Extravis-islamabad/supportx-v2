@@ -896,8 +896,6 @@ export const ur: LabelResource = {
     'واقعات کے لیول، زمرے، سانچے، جواب کے سانچے اور حسب ضرورت فیلڈز۔',
   'permission.contracts.cancel': 'معاہدے منسوخ کریں',
   'permission.contracts.cancel.description': 'وجہ کے ساتھ معاہدہ منسوخ کریں۔',
-  'permission.contracts.configure': 'معاہدوں کی ترتیب',
-  'permission.contracts.configure.description': 'معاہدوں کی اقسام سنبھالیں۔',
   'permission.contracts.create': 'معاہدے شامل کریں',
   'permission.contracts.create.description': 'معاہدہ مسودے کے طور پر شامل کریں۔',
   'permission.contracts.delete': 'معاہدے حذف کریں',

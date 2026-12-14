@@ -2258,7 +2258,6 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `config.reports` | all | all |
 | tenant_admin | `config.service_desk` | all | all |
 | tenant_admin | `contracts.cancel` | all | all |
-| tenant_admin | `contracts.configure` | all | all |
 | tenant_admin | `contracts.create` | all | all |
 | tenant_admin | `contracts.delete` | all | all |
 | tenant_admin | `contracts.edit` | all | all |

@@ -894,8 +894,6 @@ export const en = {
     'Incident levels, categories, templates, reply templates and custom fields.',
   'permission.contracts.cancel': 'Cancel contracts',
   'permission.contracts.cancel.description': 'Cancel a contract, with a reason.',
-  'permission.contracts.configure': 'Configure contracts',
-  'permission.contracts.configure.description': 'Keep the contract types.',
   'permission.contracts.create': 'Add contracts',
   'permission.contracts.create.description': 'Add a contract as a draft.',
   'permission.contracts.delete': 'Delete contracts',
