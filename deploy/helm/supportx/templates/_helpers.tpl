@@ -211,6 +211,9 @@ here so a Secret from before it gets the application's own clear startup refusal
   valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: keycloak-identity-secret}}
 - name: SUPPORTX_MULTI_TENANT
   value: {{ .Values.multiTenant | quote }}
+{{- /* Release flags (ADR-058): which unfinished work is shown yet; never licensing. */}}
+- name: SUPPORTX_RELEASE_FLAGS
+  value: {{ toJson (.Values.releaseFlags | default dict) | quote }}
 {{- if .Values.mail.smtpHost }}
 - {name: SUPPORTX_MAIL_SMTP_HOST, value: {{ .Values.mail.smtpHost | quote }}}
 - {name: SUPPORTX_MAIL_SMTP_PORT, value: {{ .Values.mail.smtpPort | quote }}}
