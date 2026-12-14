@@ -7,6 +7,12 @@
 # inside the databases (CLAUDE.md rule h). Values are hex, so they are safe inside URLs. Nothing is
 # printed or written to disk. Used by `make deploy-dev`, CI and, until the installer exists
 # (WP-014c), single-node evaluation installs.
+#
+# No value is ever on a command line: every process's argv is readable by every user on the server
+# (ps, /proc/<pid>/cmdline). Values are made by shell builtins and command substitutions, travel to
+# kubectl on stdin as a manifest or a merge patch, and the trace stays off even under `bash -x`.
+# Needs a kubectl with `patch --patch-file` (the bundle's k3s v1.36.5 has it).
+{ set +x; } 2>/dev/null
 set -euo pipefail
 
 NAMESPACE="supportx"
@@ -46,6 +52,30 @@ s3_config() {
   printf '{"identities":[{"name":"supportx","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$1" "$2"
 }
 
+# Reads `key<TAB>value` lines on stdin. secret_json NAME [TYPE] prints a whole Secret; with
+# --patch it prints a merge patch of its stringData only. kubectl encodes stringData itself.
+secret_json() {
+  python3 -c '
+import json, sys
+args = sys.argv[1:]
+data = {}
+for line in sys.stdin.read().splitlines():
+    key, sep, value = line.partition("\t")
+    if not sep or not key or not value:
+        sys.exit("secrets.sh: a key without a value")
+    data[key] = value
+if args[0] == "--patch":
+    print(json.dumps({"stringData": data}))
+else:
+    print(json.dumps({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": args[0]},
+                      "type": args[1], "stringData": data}))
+' "$@"
+}
+# create_secret NAME [TYPE] < key/value lines
+create_secret() {
+  secret_json "$1" "${2:-Opaque}" | kubectl -n "$NAMESPACE" create -f - >/dev/null
+}
+
 kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE" >/dev/null
 
 S3_ACCESS="$(rand 12)"
@@ -55,8 +85,8 @@ if kubectl -n "$NAMESPACE" get secret "$APP_SECRET" >/dev/null 2>&1; then
   # Existing values are never changed. Keys added by later work packages are filled in once.
   add_missing() {
     if [ -z "$(kubectl -n "$NAMESPACE" get secret "$APP_SECRET" -o "jsonpath={.data.$1}")" ]; then
-      kubectl -n "$NAMESPACE" patch secret "$APP_SECRET" --type merge \
-        -p "{\"stringData\":{\"$1\":$(printf '%s' "$2" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')}}" >/dev/null
+      printf '%s\t%s\n' "$1" "$2" | secret_json --patch |
+        kubectl -n "$NAMESPACE" patch secret "$APP_SECRET" --type merge --patch-file /dev/stdin >/dev/null
       echo "secret $NAMESPACE/$APP_SECRET: added $1"
     fi
   }
@@ -79,51 +109,46 @@ if kubectl -n "$NAMESPACE" get secret "$APP_SECRET" >/dev/null 2>&1; then
   add_missing platform-audit-writer-db-password "$(rand 24)"  # the realm Job's (ADR-054)
   echo "secret $NAMESPACE/$APP_SECRET exists: existing values left unchanged"
 else
-  kubectl -n "$NAMESPACE" create secret generic "$APP_SECRET" \
-    --from-literal=app-db-password="$(rand 24)" \
-    --from-literal=migrator-db-password="$(rand 24)" \
-    --from-literal=relay-db-password="$(rand 24)" \
-    --from-literal=session-secret="$(rand 32)" \
-    --from-literal=api-key-secret="$(rand 32)" \
-    --from-literal=addresses-db-password="$(rand 24)" \
-    --from-literal=platform-audit-writer-db-password="$(rand 24)" \
-    --from-literal=centrifugo-token-secret="$(rand 32)" \
-    --from-literal=centrifugo-api-key="$(rand 24)" \
-    --from-literal=oidc-console-secret="$(rand 24)" \
-    --from-literal=oidc-portal-secret="$(rand 24)" \
-    --from-literal=keycloak-admin-password="$(rand 16)" \
-    --from-literal=keycloak-identity-secret="$(rand 24)" \
-    --from-literal=keycloak-realm-secret="$(rand 24)" \
-    --from-literal=keycloak-events-client-secret="$(rand 24)" \
-    --from-literal=keycloak-federation-secret="$(rand 24)" \
-    --from-literal=temporal-db-password="$(rand 24)" \
-    --from-literal=nats-password="$(rand 24)" \
-    --from-literal=valkey-password="$(rand 24)" \
-    --from-literal=s3-access-key="$S3_ACCESS" \
-    --from-literal=s3-secret-key="$S3_SECRET" \
-    --from-literal=seaweedfs-s3-config="$(s3_config "$S3_ACCESS" "$S3_SECRET")" \
-    --from-literal=audit-signing-key="$(signing_key)" \
-    --from-literal=files-keys="$(files_keys)" >/dev/null
+  {
+    printf 'app-db-password\t%s\n' "$(rand 24)"
+    printf 'migrator-db-password\t%s\n' "$(rand 24)"
+    printf 'relay-db-password\t%s\n' "$(rand 24)"
+    printf 'session-secret\t%s\n' "$(rand 32)"
+    printf 'api-key-secret\t%s\n' "$(rand 32)"
+    printf 'addresses-db-password\t%s\n' "$(rand 24)"
+    printf 'platform-audit-writer-db-password\t%s\n' "$(rand 24)"
+    printf 'centrifugo-token-secret\t%s\n' "$(rand 32)"
+    printf 'centrifugo-api-key\t%s\n' "$(rand 24)"
+    printf 'oidc-console-secret\t%s\n' "$(rand 24)"
+    printf 'oidc-portal-secret\t%s\n' "$(rand 24)"
+    printf 'keycloak-admin-password\t%s\n' "$(rand 16)"
+    printf 'keycloak-identity-secret\t%s\n' "$(rand 24)"
+    printf 'keycloak-realm-secret\t%s\n' "$(rand 24)"
+    printf 'keycloak-events-client-secret\t%s\n' "$(rand 24)"
+    printf 'keycloak-federation-secret\t%s\n' "$(rand 24)"
+    printf 'temporal-db-password\t%s\n' "$(rand 24)"
+    printf 'nats-password\t%s\n' "$(rand 24)"
+    printf 'valkey-password\t%s\n' "$(rand 24)"
+    printf 's3-access-key\t%s\n' "$S3_ACCESS"
+    printf 's3-secret-key\t%s\n' "$S3_SECRET"
+    printf 'seaweedfs-s3-config\t%s\n' "$(s3_config "$S3_ACCESS" "$S3_SECRET")"
+    printf 'audit-signing-key\t%s\n' "$(signing_key)"
+    printf 'files-keys\t%s\n' "$(files_keys)"
+  } | create_secret "$APP_SECRET"
   echo "secret $NAMESPACE/$APP_SECRET created"
 fi
 
 if kubectl -n "$NAMESPACE" get secret "$KEYCLOAK_DB_SECRET" >/dev/null 2>&1; then
   echo "secret $NAMESPACE/$KEYCLOAK_DB_SECRET exists: left unchanged"
 else
-  kubectl -n "$NAMESPACE" create secret generic "$KEYCLOAK_DB_SECRET" \
-    --type=kubernetes.io/basic-auth \
-    --from-literal=username=keycloak \
-    --from-literal=password="$(rand 24)" >/dev/null
+  printf 'username\tkeycloak\npassword\t%s\n' "$(rand 24)" | create_secret "$KEYCLOAK_DB_SECRET" kubernetes.io/basic-auth
   echo "secret $NAMESPACE/$KEYCLOAK_DB_SECRET created"
 fi
 
 if kubectl -n "$NAMESPACE" get secret "$FILER_DB_SECRET" >/dev/null 2>&1; then
   echo "secret $NAMESPACE/$FILER_DB_SECRET exists: left unchanged"
 else
-  kubectl -n "$NAMESPACE" create secret generic "$FILER_DB_SECRET" \
-    --type=kubernetes.io/basic-auth \
-    --from-literal=username=seaweedfs_filer \
-    --from-literal=password="$(rand 24)" >/dev/null
+  printf 'username\tseaweedfs_filer\npassword\t%s\n' "$(rand 24)" | create_secret "$FILER_DB_SECRET" kubernetes.io/basic-auth
   echo "secret $NAMESPACE/$FILER_DB_SECRET created"
 fi
 
