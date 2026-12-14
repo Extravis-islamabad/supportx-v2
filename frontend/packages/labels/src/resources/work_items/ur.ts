@@ -3154,6 +3154,7 @@ export const ur: LabelResource = {
   'work_item.field.copied_from': 'سے نقل کیا گیا',
   'work_item.field.custom': 'ایک حسبِ ضرورت فیلڈ',
   'work_item.field.department_id': 'شعبہ',
+  'work_item.field.deployed_late': 'تاخیر سے تعینات',
   'work_item.field.deployed_on_time': 'وقت پر تعینات',
   'work_item.field.deployment_ended': 'تعیناتی ختم ہوئی',
   'work_item.field.description': 'تفصیل',

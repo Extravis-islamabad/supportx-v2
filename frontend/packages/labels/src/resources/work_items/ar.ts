@@ -3475,6 +3475,7 @@ export const ar: LabelResource = {
   'work_item.field.copied_from': 'منسوخة من',
   'work_item.field.custom': 'حقل مخصص',
   'work_item.field.department_id': 'القسم',
+  'work_item.field.deployed_late': 'نُشر متأخرًا',
   'work_item.field.deployed_on_time': 'نُشر في الموعد',
   'work_item.field.deployment_ended': 'انتهى النشر',
   'work_item.field.description': 'الوصف',
