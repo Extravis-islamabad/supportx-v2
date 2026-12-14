@@ -47,4 +47,5 @@ export const ar: LabelResource = {
   'contract_view.expiring_soon': 'تنتهي قريبًا',
   'contract_view.trash': 'سلة المهملات',
   'contract_view.with_renewed': 'الكل، بما فيها المجدَّدة',
+  'erasure_count.contract_owners_handed_over': 'عقود نُقلت إلى الخلف',
 };

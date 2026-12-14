@@ -19,6 +19,7 @@ from app.modules.procurement.api.contract_routes import router as contract_route
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service import person_data
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -65,6 +66,8 @@ PERMISSIONS = (
 register_names("vendor", vendor_report_names)
 # A vendor named on a live contract cannot be deleted (vendors.delete counts every module's).
 register_vendor_usage(contract_count_of)
+# ADR-052 §4: an erased person's contracts pass to their successor.
+person_data.register()
 
 module = ModuleSpec(
     name="procurement",

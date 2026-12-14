@@ -45,4 +45,5 @@ export const en = {
   'contract_view.expiring_soon': 'Expiring soon',
   'contract_view.trash': 'Trash',
   'contract_view.with_renewed': 'All, including renewed',
+  'erasure_count.contract_owners_handed_over': 'Contracts handed to the successor',
 } as const;

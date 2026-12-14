@@ -48,4 +48,5 @@ export const ur: LabelResource = {
   'contract_view.expiring_soon': 'جلد ختم ہونے والے',
   'contract_view.trash': 'ردی کی ٹوکری',
   'contract_view.with_renewed': 'تمام، بشمول تجدید شدہ',
+  'erasure_count.contract_owners_handed_over': 'جانشین کو منتقل کیے گئے معاہدے',
 };

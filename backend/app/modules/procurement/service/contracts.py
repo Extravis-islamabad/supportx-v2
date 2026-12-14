@@ -55,6 +55,7 @@ from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.db.display_ids import next_display_id
 from app.shared.domain import InvalidTransition
+from app.shared.erasure import ERASED_ON_REQUEST
 from app.shared.events import record_event
 from app.shared.history import Change, ChangeKind, Source, record_changes
 from app.shared.history.conflicts import stale_version
@@ -484,6 +485,26 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, the changes, how, why,
         ),
         aggregate_id=row.id,
         aggregate_version=row.version,
+    )
+
+
+async def hand_over_owner(
+    session: AsyncSession, row: Contract, person_id: uuid.UUID, successor_id: uuid.UUID
+) -> None:
+    """An erased person's contract passes to their successor (ADR-052 §4, D4), as a system change.
+
+    The erasure port's step (`person_data`): field history with reason `erased_on_request` and
+    the usual change event, so the list, the record and search follow; trashed ones too.
+    """
+    row.owner_id = successor_id
+    await _saved(
+        session,
+        None,
+        row,
+        [Change("owner_id", str(person_id), str(successor_id))],
+        action="updated",
+        source="system",
+        reason=ERASED_ON_REQUEST,
     )
 
 
