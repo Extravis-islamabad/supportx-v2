@@ -535,7 +535,7 @@ describe('Admin › SLA › Settings', () => {
     render(<App />);
     const toggle = await screen.findByTestId('sla-item-policy-wins');
     expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByLabelText("The catalog item's SLA wins over conditions")).toBe(toggle);
+    expect(screen.getByLabelText("The catalogue item's SLA wins over conditions")).toBe(toggle);
     fireEvent.click(toggle);
     await waitFor(() => {
       expect(fake.find('PATCH', REQUESTS)).toHaveLength(1);
