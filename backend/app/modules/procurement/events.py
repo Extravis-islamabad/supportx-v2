@@ -24,6 +24,24 @@ class VendorChanged(DomainEvent):
     changed_fields: list[str]
 
 
+ContractTypeChange = Literal["created", "updated", "deleted"]
+
+
+class ContractTypeChanged(DomainEvent):
+    """A contract type was added, changed (names, colour, order, retired) or removed (REQ-CON-002).
+
+    IDs and changed field names only: pickers and lists showing the types follow live.
+    """
+
+    event_type: ClassVar[str] = "procurement.contract_type.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "contract_type"
+
+    type_id: uuid.UUID
+    action: ContractTypeChange
+    changed_fields: list[str]
+
+
 ContractChange = Literal[
     "created", "updated", "status_changed", "deleted", "restored", "items_changed"
 ]
@@ -45,4 +63,4 @@ class ContractChanged(DomainEvent):
     changed_fields: list[str]
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (VendorChanged, ContractChanged)
+EVENTS: tuple[type[DomainEvent], ...] = (VendorChanged, ContractChanged, ContractTypeChanged)

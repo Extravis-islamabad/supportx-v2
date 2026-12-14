@@ -21,6 +21,7 @@ Every save keeps field history and writes its event to the outbox in the same tr
 changes need the version read (If-Match).
 """
 
+import re
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -49,7 +50,12 @@ from app.modules.procurement.domain.contracts import (
     ContractTerm,
     Period,
 )
-from app.modules.procurement.events import ContractChange, ContractChanged
+from app.modules.procurement.events import (
+    ContractChange,
+    ContractChanged,
+    ContractTypeChange,
+    ContractTypeChanged,
+)
 from app.modules.procurement.infra.models import Contract, ContractItem, ContractType
 from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
@@ -69,6 +75,8 @@ CREATE = "contracts.create"
 EDIT = "contracts.edit"
 CANCEL = "contracts.cancel"
 DELETE = "contracts.delete"
+# REQ-CON-002: admins keep the contract types (add, rename, colour, order, retire, remove).
+CONFIGURE = "contracts.configure"
 RECORD_TYPE = "contract"
 ITEMS_PER_CALL = 1_000  # bulk ≤ 1,000 (§10); a larger set arrives in batches
 PAGE_DEFAULT, PAGE_MAX = 25, 100
@@ -204,6 +212,7 @@ async def ensure_types(session: AsyncSession) -> None:
                 built_in=True,
                 names={},
                 position=position,
+                colour=rules.BUILT_IN_COLOURS.get(code, "grey"),
             )
             .on_conflict_do_nothing(
                 index_elements=["tenant_id", "api_name"],
@@ -284,6 +293,153 @@ async def list_types(session: AsyncSession, subject: Subject) -> list[ContractTy
         .order_by(ContractType.position, ContractType.api_name)
     )
     return list(found)
+
+
+_API_NAME = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
+
+
+# --- types (REQ-CON-002) ---------------------------------------------------------------------
+
+TYPE_FIELDS = ("names", "colour", "position", "is_active")
+
+
+def _type_problems(
+    values: Mapping[str, Any], *, creating: bool, built_in: bool
+) -> list[FieldError]:
+    """A type's fields: a code once, en/ar/ur names, a palette colour.
+
+    English is needed for a tenant's own type; a built-in keeps its label, so its names never
+    change.
+    """
+    errors: list[FieldError] = []
+    if creating and not _API_NAME.fullmatch(str(values.get("api_name") or "")):
+        errors.append(_error("api_name", "invalid_value"))
+    if "names" in values:
+        names = values["names"] or {}
+        if built_in:
+            errors.append(_error("names", "contract_type_built_in"))
+        elif not isinstance(names, Mapping) or set(names) - set(rules.TYPE_LANGUAGES):
+            errors.append(_error("names", "invalid_value"))
+        elif not str(names.get("en") or "").strip():
+            errors.append(_error("names", "required"))
+        elif any(len(str(v)) > rules.NAME_MAX for v in names.values()):
+            errors.append(_error("names", "contract_type_name_too_long", max=rules.NAME_MAX))
+    elif creating:
+        errors.append(_error("names", "required"))
+    if "colour" in values and values["colour"] not in rules.TYPE_COLOURS:
+        errors.append(_error("colour", "invalid_value"))
+    return errors
+
+
+async def _type_saved(
+    session: AsyncSession, row: ContractType, action: ContractTypeChange, fields: list[str]
+) -> None:
+    await session.flush()
+    await record_event(
+        session,
+        ContractTypeChanged(type_id=row.id, action=action, changed_fields=sorted(fields)),
+        aggregate_id=row.id,
+        aggregate_version=row.version,
+    )
+
+
+async def create_type(
+    session: AsyncSession, subject: Subject, values: Mapping[str, Any]
+) -> ContractType:
+    """A tenant's own contract type (contracts.configure)."""
+    _require(subject, CONFIGURE)
+    await ensure_types(session)
+    _refuse(_type_problems(values, creating=True, built_in=False))
+    api_name = str(values["api_name"])
+    taken = await session.scalar(
+        select(ContractType.id).where(
+            ContractType.api_name == api_name, ContractType.deleted_at.is_(None)
+        )
+    )
+    if taken is not None:
+        raise Conflict(code="contract_type_exists", params={"api_name": api_name})
+    names = {k: str(v).strip() for k, v in dict(values["names"]).items() if str(v).strip()}
+    row = ContractType(
+        id=new_id(),
+        tenant_id=_tenant(session),
+        api_name=api_name,
+        built_in=False,
+        names=names,
+        colour=str(values.get("colour") or "grey"),
+        position=int(values.get("position") or 100),
+        is_active=True,
+        created_by=subject.user_id,
+        updated_by=subject.user_id,
+    )
+    session.add(row)
+    await _type_saved(session, row, "created", ["api_name", "names", "colour", "position"])
+    return row
+
+
+async def _type_row(session: AsyncSession, type_id: uuid.UUID) -> ContractType:
+    row = await session.scalar(
+        select(ContractType)
+        .where(ContractType.id == type_id, ContractType.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if row is None:
+        raise NotFound(code="contract_type_not_found")
+    return row
+
+
+async def update_type(
+    session: AsyncSession,
+    subject: Subject,
+    type_id: uuid.UUID,
+    *,
+    expected_version: int,
+    changes: Mapping[str, Any],
+) -> ContractType:
+    """Rename (a tenant's own), recolour, reorder or retire a type (If-Match).
+
+    A retired type stays on the contracts that have it and is refused for new ones (and for a
+    change of type); bringing it back is the same switch.
+    """
+    _require(subject, CONFIGURE)
+    row = await _type_row(session, type_id)
+    if row.version != expected_version:
+        raise Conflict(code="version_conflict", params={"current_version": row.version})
+    wanted = {k: v for k, v in changes.items() if k in TYPE_FIELDS}
+    if "names" in wanted and not row.built_in and wanted["names"] is not None:
+        wanted["names"] = {
+            k: str(v).strip() for k, v in dict(wanted["names"]).items() if str(v).strip()
+        }
+    _refuse(_type_problems(wanted, creating=False, built_in=row.built_in))
+    changed = [k for k, v in wanted.items() if getattr(row, k) != v]
+    if not changed:
+        return row
+    for name in changed:
+        setattr(row, name, wanted[name])
+    row.version += 1
+    row.updated_by = subject.user_id
+    await _type_saved(session, row, "updated", changed)
+    return row
+
+
+async def delete_type(
+    session: AsyncSession, subject: Subject, type_id: uuid.UUID, *, expected_version: int
+) -> None:
+    """Remove a tenant's own type that no contract uses (REQ-CON-002 AC2), the trash's too."""
+    _require(subject, CONFIGURE)
+    row = await _type_row(session, type_id)
+    if row.version != expected_version:
+        raise Conflict(code="version_conflict", params={"current_version": row.version})
+    if row.built_in:
+        raise Conflict(code="contract_type_built_in", params={})
+    used = await session.scalar(
+        select(func.count()).select_from(Contract).where(Contract.type_id == row.id)
+    )
+    if used:
+        raise Conflict(code="contract_type_in_use", params={"count": int(used)})
+    row.deleted_at = datetime.now(UTC)
+    row.version += 1
+    row.updated_by = subject.user_id
+    await _type_saved(session, row, "deleted", ["deleted_at"])
 
 
 @dataclass(frozen=True)

@@ -29,6 +29,7 @@ from app.shared.db.models import Base, TenantEntity, TenantKeyed
 CONTRACT_STATUSES = ("draft", "active", "expired", "renewed", "canceled")
 CONTRACT_TERMS = ("fixed", "open")
 CONTRACT_ITEM_KINDS = ("asset", "ci")
+TYPE_COLOURS = ("grey", "blue", "teal", "green", "amber", "red", "purple")  # domain TYPE_COLOURS
 CONTRACT_SEARCH_VECTOR = (
     "sx_search_vector(name || ' ' || display_id || ' ' || replace(display_id, '-', ' '),"
     " coalesce(support_details, '') || ' ' || coalesce(comments, ''))"
@@ -77,6 +78,7 @@ class ContractType(TenantEntity):
     __table_args__ = (
         UniqueConstraint("tenant_id", "id", name="uq_contract_types_tenant_id_id"),
         CheckConstraint("api_name ~ '^[a-z][a-z0-9_]{1,62}$'", name="api_name_format"),
+        CheckConstraint(_codes("colour", TYPE_COLOURS), name="colour_code"),
         Index(
             "uq_contract_types_api_name",
             "tenant_id",
@@ -92,6 +94,8 @@ class ContractType(TenantEntity):
     names: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
     position: Mapped[int] = mapped_column(Integer, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # REQ-CON-002: one of the fixed palette (domain TYPE_COLOURS); shown as the type's tag tone.
+    colour: Mapped[str] = mapped_column(String(16), server_default="grey")
 
 
 class Contract(TenantEntity):

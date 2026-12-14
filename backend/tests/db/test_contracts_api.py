@@ -413,6 +413,103 @@ async def test_saves_keep_history_events_audit_and_reach_screens(world: World) -
     assert own.ids == (contract["id"],)  # the list's messages coalesce, without IDs
 
 
+TYPES = "/procurement/contract-types"
+
+
+async def test_admins_keep_types_with_a_colour_and_a_used_type_stays(world: World) -> None:
+    """REQ-CON-002: types with a colour (AC1); a type in use is never removed (AC2); a retired
+    one is refused for new contracts only; contracts.configure is needed for every change."""
+    a = world.a
+    types = (await world.call("GET", TYPES, a, a.tech_a)).json()
+    warranty = next(t for t in types if t["api_name"] == "warranty")
+    assert warranty["colour"] == "green"  # Appendix A's seeds
+    assert next(t for t in types if t["api_name"] == "support")["colour"] == "teal"
+    body = {"api_name": "hosting", "names": {"en": "Hosting", "ar": "استضافة"}, "colour": "blue"}
+    # View only: no change to types.
+    refused = await world.call("POST", TYPES, a, a.tech_a, json=body, headers=_new())
+    assert problem(refused)[0] == 403
+    made = await world.call("POST", TYPES, a, a.admin, json=body, headers=_new())
+    assert made.status_code == 201, made.text
+    hosting = made.json()
+    assert hosting["colour"] == "blue"
+    assert hosting["names"] == {"en": "Hosting", "ar": "استضافة"}
+    twice = await world.call("POST", TYPES, a, a.admin, json=body, headers=_new())
+    assert problem(twice) == (409, "contract_type_exists")
+    bad = await world.call(
+        "POST", TYPES, a, a.admin, json={**body, "api_name": "x2", "colour": "pink"}, headers=_new()
+    )
+    assert bad.status_code == 422
+    # A built-in keeps its label: its names never change, its colour may.
+    renamed = await world.call(
+        "PATCH",
+        f"{TYPES}/{warranty['id']}",
+        a,
+        a.admin,
+        json={"names": {"en": "Guarantee"}},
+        headers=_match(warranty["version"]),
+    )
+    assert field_codes(renamed) == {"names": "contract_type_built_in"}
+    # A contract of the type, then the type retired: kept there, refused for a new contract.
+    vendor = await _vendor(world, a, "Hosting Co")
+    kept = await _add(world, a, vendor=vendor, type_id=hosting["id"], name="Web hosting")
+    assert kept.status_code == 201, kept.text
+    retired = await world.call(
+        "PATCH",
+        f"{TYPES}/{hosting['id']}",
+        a,
+        a.admin,
+        json={"is_active": False, "colour": "teal"},
+        headers=_match(hosting["version"]),
+    )
+    assert retired.status_code == 200, retired.text
+    assert retired.json()["is_active"] is False
+    assert retired.json()["version"] == hosting["version"] + 1
+    again = await world.call("GET", f"{BASE}/{kept.json()['id']}", a, a.admin)
+    assert again.json()["type_id"] == hosting["id"]
+    fresh = await _add(world, a, vendor=vendor, type_id=hosting["id"], name="More hosting")
+    assert field_codes(fresh).get("type_id") == "contract_type_inactive"
+    # In use: never removed (AC2), even retired; a built-in neither; an unused own type is.
+    used = await world.call(
+        "DELETE", f"{TYPES}/{hosting['id']}", a, a.admin, headers=_match(retired.json()["version"])
+    )
+    assert problem(used) == (409, "contract_type_in_use")
+    builtin = await world.call(
+        "DELETE", f"{TYPES}/{warranty['id']}", a, a.admin, headers=_match(warranty["version"])
+    )
+    assert problem(builtin) == (409, "contract_type_built_in")
+    spare = await world.call(
+        "POST",
+        TYPES,
+        a,
+        a.admin,
+        json={"api_name": "spare_parts", "names": {"en": "Spare parts"}},
+        headers=_new(),
+    )
+    assert spare.status_code == 201, spare.text
+    gone = await world.call(
+        "DELETE", f"{TYPES}/{spare.json()['id']}", a, a.admin, headers=_match(1)
+    )
+    assert gone.status_code == 204, gone.text
+    after = (await world.call("GET", TYPES, a, a.admin)).json()
+    assert "spare_parts" not in {t["api_name"] for t in after}
+    # Audited, and the screens hear of it.
+    audits = await world.sql(
+        "SELECT action FROM audit_entries WHERE tenant_id = $1 AND action LIKE 'contract_type.%'",
+        a.tenant,
+    )
+    assert {r["action"] for r in audits} >= {
+        "contract_type.created",
+        "contract_type.updated",
+        "contract_type.deleted",
+    }
+    events = await world.sql(
+        "SELECT 1 FROM outbox_events WHERE tenant_id = $1 AND event_type = $2",
+        a.tenant,
+        "procurement.contract_type.changed",
+    )
+    assert events
+
+
 async def test_contracts_are_isolated_by_rls(world: World) -> None:
     a, b = world.a, world.b
     vendor, warranty = await _vendor(world, a), await _type(world, a)

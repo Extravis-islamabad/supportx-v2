@@ -15,6 +15,20 @@ from enum import StrEnum
 from app.shared.domain import StatusMachine
 
 NAME_MAX = 200
+# REQ-CON-002: a type's colour, one of a fixed palette that maps to the readable tag tones
+# (packages/ui tones.ts, WCAG AA in every mode). Appendix A's seeds: maintenance blue, support
+# teal, lease purple, warranty green, software orange (amber here).
+TYPE_COLOURS = ("grey", "blue", "teal", "green", "amber", "red", "purple")
+BUILT_IN_COLOURS = {
+    "warranty": "green",
+    "maintenance": "blue",
+    "support": "teal",
+    "lease": "purple",
+    "rental": "purple",
+    "software": "amber",
+    "other": "grey",
+}
+TYPE_LANGUAGES = ("en", "ar", "ur")
 TEXT_MAX = 10_000
 REASON_MAX = 500
 SITES_MAX = 50

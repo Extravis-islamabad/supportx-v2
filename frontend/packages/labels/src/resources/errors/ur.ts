@@ -279,6 +279,11 @@ export const ur: LabelResource = {
   'errors.contract_has_children':
     'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
   'errors.contract_not_found': 'یہ معاہدہ موجود نہیں یا حذف ہو چکا ہے۔',
+  'errors.contract_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی؛ اسے ریٹائر کریں۔',
+  'errors.contract_type_exists': 'اس کوڈ کی معاہدے کی قسم پہلے سے موجود ہے۔',
+  'errors.contract_type_in_use':
+    '{{count}} معاہدے یہ قسم استعمال کرتے ہیں، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
+  'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
   'errors.cost_rate_date_taken': 'اس فرد کی اسی وقت سے ایک لاگت پہلے سے ہے۔ اسی کو بدلیں۔',
@@ -559,7 +564,10 @@ export const ur: LabelResource = {
     'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
   'errors.field.contract_parent_loop':
     'معاہدہ براہِ راست یا دوسروں کے ذریعے اپنا والد نہیں ہو سکتا۔',
+  'errors.field.contract_type_built_in': 'بلٹ اِن قسم کا نام بدلا نہیں جا سکتا۔',
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
+  'errors.field.contract_type_name_too_long':
+    'قسم کا نام زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.country_invalid': 'فہرست میں سے ملک چنیں۔',
   'errors.field.criteria_required': 'کم از کم ایک چیز بتائیں جسے اصول گزرنے دے۔',
   'errors.field.criteria_too_large': 'یہ اصول بہت کچھ بتاتا ہے۔ اسے چھوٹے اصولوں میں بانٹیں۔',

@@ -9,7 +9,7 @@ import base64
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -53,6 +53,7 @@ router = APIRouter(
 )
 
 View = Annotated[Subject, Depends(require_permission(service.VIEW))]
+Configure = Annotated[Subject, Depends(require_permission(service.CONFIGURE))]
 Policy = Annotated[PolicyService, Depends(get_policy)]
 # `view` and `covers_*` are read here, not filters; part of the cursor's fingerprint.
 ContractsQuery = Annotated[
@@ -241,6 +242,10 @@ class ContractTypeOut(BaseModel):
     names: dict[str, str]
     position: int
     is_active: bool
+    colour: str = Field(
+        description="A palette code (REQ-CON-002): grey, blue, teal, green, amber, red, purple."
+    )
+    version: int
 
     @classmethod
     def of(cls, row: ContractType) -> "ContractTypeOut":
@@ -252,7 +257,30 @@ class ContractTypeOut(BaseModel):
             names=dict(row.names or {}),
             position=row.position,
             is_active=row.is_active,
+            colour=row.colour,
+            version=row.version,
         )
+
+
+ColourCode = Literal["grey", "blue", "teal", "green", "amber", "red", "purple"]
+
+
+class ContractTypeIn(BaseModel):
+    """A tenant's own contract type (REQ-CON-002)."""
+
+    api_name: str = Field(pattern=r"^[a-z][a-z0-9_]{1,62}$")
+    names: dict[str, str] = Field(description="en (required), ar, ur.")
+    colour: ColourCode = "grey"
+    position: int = Field(default=100, ge=0, le=10_000)
+
+
+class ContractTypePatch(BaseModel):
+    """What to change; a built-in's names never change (its label is fixed)."""
+
+    names: dict[str, str] | None = None
+    colour: ColourCode | None = None
+    position: int | None = Field(default=None, ge=0, le=10_000)
+    is_active: bool | None = Field(default=None, description="false retires it: off new contracts.")
 
 
 # Required fields a PATCH may not clear (null means "leave it", not "clear it").
@@ -291,6 +319,68 @@ async def _out(session: AsyncSession, subject: Subject, row: Contract) -> Contra
 async def list_contract_types(session: TenantSession, subject: View) -> list[ContractTypeOut]:
     """The live contract types, built-ins first."""
     return [ContractTypeOut.of(row) for row in await service.list_types(session, subject)]
+
+
+@router.post(
+    "/contract-types",
+    summary="Add a contract type",
+    status_code=status.HTTP_201_CREATED,
+    responses=WRITE,
+    response_model=ContractTypeOut,
+    dependencies=[audited("contract_type.created", object_type="contract_type")],
+)
+async def create_contract_type(
+    body: ContractTypeIn, session: TenantSession, subject: Configure, idempotency: Idempotency
+) -> Response:
+    """A tenant's own type (contracts.configure). Send an Idempotency-Key."""
+
+    async def run() -> Created:
+        row = await service.create_type(session, subject, body.model_dump())
+        return Created(body=ContractTypeOut.of(row), headers={"ETag": f'"{row.version}"'})
+
+    return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+
+@router.patch(
+    "/contract-types/{type_id}",
+    summary="Change a contract type",
+    responses=WRITE,
+    dependencies=[
+        audited("contract_type.updated", object_type="contract_type", object_param="type_id")
+    ],
+)
+async def update_contract_type(
+    type_id: uuid.UUID,
+    body: ContractTypePatch,
+    session: TenantSession,
+    subject: Configure,
+    version: ExpectedVersion,
+) -> ContractTypeOut:
+    """Rename, recolour, reorder or retire (If-Match); a retired type stays on old contracts."""
+    row = await service.update_type(
+        session,
+        subject,
+        type_id,
+        expected_version=version,
+        changes=body.model_dump(exclude_unset=True, exclude_none=True),
+    )
+    return ContractTypeOut.of(row)
+
+
+@router.delete(
+    "/contract-types/{type_id}",
+    summary="Remove a contract type",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=WRITE,
+    dependencies=[
+        audited("contract_type.deleted", object_type="contract_type", object_param="type_id")
+    ],
+)
+async def delete_contract_type(
+    type_id: uuid.UUID, session: TenantSession, subject: Configure, version: ExpectedVersion
+) -> None:
+    """A tenant's own type no contract uses (REQ-CON-002 AC2); a built-in or used one is refused."""
+    await service.delete_type(session, subject, type_id, expected_version=version)
 
 
 @router.get("/contracts", summary="Contracts")

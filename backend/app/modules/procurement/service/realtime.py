@@ -33,6 +33,7 @@ from app.shared.realtime import (
 )
 
 VENDORS_CHANGED = "procurement.vendors_changed"
+CONTRACT_TYPES_CHANGED = "procurement.contract_types_changed"
 CONTRACT_KIND = "contract"
 CONTRACT_CHANGED = "procurement.contract.changed"
 CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
@@ -47,6 +48,23 @@ async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> Rea
                 broadcast(envelope.tenant_id),
                 VENDORS_CHANGED,
                 ids=(vendor,),
+                fields=tuple(envelope.payload.get("changed_fields", ())),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
+async def _contract_type_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """Every screen showing types (pickers, lists, the admin) refetches them (REQ-CON-002)."""
+    del session
+    kind = str(envelope.payload["type_id"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                CONTRACT_TYPES_CHANGED,
+                ids=(kind,),
                 fields=tuple(envelope.payload.get("changed_fields", ())),
                 version=envelope.aggregate_version,
             )
@@ -97,4 +115,5 @@ CHANNELS = [CONTRACTS.spec(), ChannelSpec(kind=CONTRACT_KIND, authorize=_contrac
 ROUTES = [
     RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
     RealtimeRoute(("procurement.contract.changed",), _contract_changed),
+    RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
 ]

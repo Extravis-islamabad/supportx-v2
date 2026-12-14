@@ -341,6 +341,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ContractItemKind": "contract_item_kind",
     "ContractAction": "contract_action",
     "ContractView": "contract_view",
+    "ContractTypeIn.colour": "contract_type_colour",  # REQ-CON-002
     "AnnouncementVisibility": "announcement_visibility",
     "HistoryEntryOut.actor_type": "actor_type",
     "KbHistoryEntryOut.actor_type": "actor_type",

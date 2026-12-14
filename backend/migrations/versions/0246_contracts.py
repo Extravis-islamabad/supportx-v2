@@ -2,7 +2,8 @@
 
 Expand only, no data step (each tenant's built-in contract types are made the first time its
 contracts are used, by the service):
-- `contract_types`: the contract types (warranty, lease, maintenance, ...), built-ins by label.
+- `contract_types`: the contract types (warranty, lease, maintenance, ...), built-ins by label,
+  each with a colour from a fixed palette (REQ-CON-002).
 - `contracts`: the contract record. `display_id` CON-n from the per-tenant counter; the vendor
   and the owner are same-tenant foreign keys; cost is one amount in `currency` (the tenant's one
   currency until REQ-PUR-019; stored per row so currencies later are additive, the coordinator);
@@ -40,6 +41,7 @@ ITEMS = "contract_items"
 STATUSES = ("draft", "active", "expired", "renewed", "canceled")
 TERMS = ("fixed", "open")
 KINDS = ("asset", "ci")
+COLOURS = ("grey", "blue", "teal", "green", "amber", "red", "purple")
 SEARCH_VECTOR = (
     "sx_search_vector(name || ' ' || display_id || ' ' || replace(display_id, '-', ' '),"
     " coalesce(support_details, '') || ' ' || coalesce(comments, ''))"
@@ -98,10 +100,13 @@ def upgrade() -> None:
         sa.Column("names", postgresql.JSONB(), server_default="{}", nullable=False),
         sa.Column("position", sa.Integer(), server_default="0", nullable=False),
         sa.Column("is_active", sa.Boolean(), server_default="true", nullable=False),
+        # REQ-CON-002: the type's colour, a fixed palette code (the tag tones).
+        sa.Column("colour", sa.String(length=16), server_default="grey", nullable=False),
         *_audit_columns(),
         sa.CheckConstraint(
             "api_name ~ '^[a-z][a-z0-9_]{1,62}$'", name=op.f(f"ck_{TYPES}_api_name_format")
         ),
+        sa.CheckConstraint(_codes("colour", COLOURS), name=op.f(f"ck_{TYPES}_colour_code")),
         _tenant_fk(TYPES),
         sa.PrimaryKeyConstraint("id", name=op.f(f"pk_{TYPES}")),
         sa.UniqueConstraint("tenant_id", "id", name="uq_contract_types_tenant_id_id"),

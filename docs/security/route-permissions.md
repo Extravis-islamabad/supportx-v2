@@ -1225,6 +1225,9 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | PATCH | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/procurement/contract-types` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contract-types` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contract-types/{type_id}` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/contract-types/{type_id}` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
@@ -2258,6 +2261,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `config.reports` | all | all |
 | tenant_admin | `config.service_desk` | all | all |
 | tenant_admin | `contracts.cancel` | all | all |
+| tenant_admin | `contracts.configure` | all | all |
 | tenant_admin | `contracts.create` | all | all |
 | tenant_admin | `contracts.delete` | all | all |
 | tenant_admin | `contracts.edit` | all | all |

@@ -894,6 +894,9 @@ export const ar: LabelResource = {
     'مستويات الحوادث وفئاتها وقوالبها وقوالب الردود والحقول المخصصة.',
   'permission.contracts.cancel': 'إلغاء العقود',
   'permission.contracts.cancel.description': 'إلغاء عقد مع ذكر السبب.',
+  'permission.contracts.configure': 'تهيئة العقود',
+  'permission.contracts.configure.description':
+    'إدارة أنواع العقود: إضافتها وتسميتها وتلوينها وإيقافها وإزالتها.',
   'permission.contracts.create': 'إضافة العقود',
   'permission.contracts.create.description': 'إضافة عقد كمسودة.',
   'permission.contracts.delete': 'حذف العقود',
