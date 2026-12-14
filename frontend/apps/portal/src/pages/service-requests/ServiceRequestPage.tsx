@@ -414,6 +414,13 @@ export function ServiceRequestPage() {
           onClose={() => {
             setDeciding(undefined);
           }}
+          // The page's status and approvals change with the decision; refetch them now rather
+          // than wait for the record channel (lane C's #930 review).
+          onDecided={() => {
+            void queryClient.invalidateQueries({ queryKey: portalRequestKeys.detail(id) });
+            void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
+            void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.detail(id) });
+          }}
         />
       )}
     </Flex>

@@ -20,10 +20,13 @@ export function DecisionDialog({
   item,
   decision,
   onClose,
+  onDecided,
 }: {
   item: Waiting;
   decision: 'approve' | 'reject';
   onClose: () => void;
+  /** After the decision is saved, before closing: a page refreshes what it shows (lane C, #930). */
+  onDecided?: () => void;
 }) {
   const t = useLabel();
   const preview = usePreviewMode();
@@ -55,7 +58,10 @@ export function DecisionDialog({
             body: { decision, comment: comment.trim() || null, private: isPrivate },
           },
           {
-            onSuccess: onClose,
+            onSuccess: () => {
+              onDecided?.();
+              onClose();
+            },
             onError: (error) => {
               if (error instanceof ApiError && error.status === 422) {
                 setProblems(error.fieldErrors.map((f) => t(f.message_key, f.params ?? {})));

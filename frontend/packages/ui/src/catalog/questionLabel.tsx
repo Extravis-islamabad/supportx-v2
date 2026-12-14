@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 // colon from the details list ("?:", QA 12-14 R4-4). Ant Design draws that colon with ::after on
 // the label cell, so one rule, added once, turns it off where the label carries its own.
 const OWN = 'sx-own-colon';
-const RULE = `.ant-descriptions .ant-descriptions-item-label:has(.${OWN})::after { content: none; }`;
+const RULE = `.ant-descriptions .ant-descriptions-item-label:has(.${OWN})::after { content: ''; }`;
 const ENDS_OWN = /[?؟:：]\s*$/u;
 let added = false;
 
