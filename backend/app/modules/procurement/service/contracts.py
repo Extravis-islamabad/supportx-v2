@@ -302,9 +302,9 @@ async def action_states(
     vendor_active = await vendor_problem(session, row.vendor_id) is None
     for action in rules.MACHINE.actions:
         if not subject.holds(ACTION_RIGHT[ContractAction(action)]):
-            states.append(ActionState(action, allowed=False, reason="missing_permission"))
+            states.append(ActionState(action, allowed=False, reason="no_permission"))
         elif action not in rules.MACHINE.actions_from(row.status):
-            states.append(ActionState(action, allowed=False, reason="not_in_this_status"))
+            states.append(ActionState(action, allowed=False, reason="not_from_status"))
         elif action == ContractAction.ACTIVATE and (
             problems := rules.activate_problems(_period(row), vendor_active=vendor_active)
         ):
@@ -337,7 +337,7 @@ def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912 - one 
         if key == "name":
             name = " ".join(str(value or "").split())
             if not 1 <= len(name) <= rules.NAME_MAX:
-                out.errors.append(_error("name", "length", max=rules.NAME_MAX))
+                out.errors.append(_error("name", "value_too_long", max=rules.NAME_MAX))
             else:
                 out.values["name"] = name
         elif key == "term":
@@ -354,7 +354,7 @@ def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912 - one 
                 try:
                     cost = Decimal(str(value)).quantize(Decimal("0.01"))
                 except InvalidOperation:
-                    out.errors.append(_error("cost", "invalid"))
+                    out.errors.append(_error("cost", "invalid_number"))
                     continue
                 if cost < 0 or cost >= rules.COST_MAX:
                     out.errors.append(_error("cost", "out_of_range"))
@@ -369,7 +369,7 @@ def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912 - one 
         elif key in _TEXT:
             text = (value or "").strip() or None
             if text is not None and len(text) > _TEXT[key]:
-                out.errors.append(_error(key, "length", max=_TEXT[key]))
+                out.errors.append(_error(key, "value_too_long", max=_TEXT[key]))
             else:
                 out.values[key] = text
         elif key in _IDS:
@@ -618,7 +618,13 @@ async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the s
     if reason is not None and (
         action not in rules.REASON_ACTIONS or len(reason) > rules.REASON_MAX
     ):
-        _refuse([_error("reason", "length" if action in rules.REASON_ACTIONS else "not_allowed")])
+        _refuse(
+            [
+                _error(
+                    "reason", "value_too_long" if action in rules.REASON_ACTIONS else "not_allowed"
+                )
+            ]
+        )
     try:
         target = rules.MACHINE.apply(row.status, action)
     except InvalidTransition as exc:
@@ -771,7 +777,7 @@ async def change_items(  # noqa: PLR0913 - add or remove, the items, the If-Matc
         refs = await resolver(session, subject, adding)  # type: ignore[misc]  # checked above
         unseen = [str(i) for i in adding if (r := refs.get(i)) is None or r.gone or r.hidden]
         if unseen:
-            _refuse([_error("add", "item_not_found", count=len(unseen))])
+            _refuse([_error("add", "record_not_found", count=len(unseen))])
     counted = select(func.count()).where(
         ContractItem.contract_id == row.id, ContractItem.kind == kind
     )

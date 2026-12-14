@@ -6297,6 +6297,49 @@
         "type": "object"
       }
     },
+    "procurement.contract.changed": {
+      "1": {
+        "description": "A contract was added, changed, moved status, trashed or restored, or its items changed.\n\nWP-054 S1 (REQ-CON-001, 003, 004, 012): IDs, the status code and changed field names only.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "status_changed",
+              "deleted",
+              "restored",
+              "items_changed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_id",
+          "action",
+          "status",
+          "changed_fields"
+        ],
+        "title": "ContractChanged",
+        "type": "object"
+      }
+    },
     "procurement.vendor.changed": {
       "1": {
         "description": "A vendor was added, changed or moved to the trash (REQ-PUR-001).",

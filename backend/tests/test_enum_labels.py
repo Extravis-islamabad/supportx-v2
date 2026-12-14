@@ -335,6 +335,12 @@ ENUM_PREFIXES: dict[str, str] = {
     "AnnouncementAudience": "announcement_audience",
     "AnnouncementSeverity": "announcement_severity",
     "AnnouncementStatus": "announcement_status",
+    # Contracts (WP-054 S1).
+    "ContractStatus": "contract_status",
+    "ContractTerm": "contract_term",
+    "ContractItemKind": "contract_item_kind",
+    "ContractAction": "contract_action",
+    "ContractView": "contract_view",
     "AnnouncementVisibility": "announcement_visibility",
     "HistoryEntryOut.actor_type": "actor_type",
     "KbHistoryEntryOut.actor_type": "actor_type",
