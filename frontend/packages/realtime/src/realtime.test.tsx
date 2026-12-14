@@ -500,6 +500,37 @@ describe('WP-020b QA: one connection per tab, never silently dead', () => {
     expect(listener).toHaveBeenCalledWith({ type: 'refresh', ids: [] }); // fetch what was missed
   });
 
+  it('R4-1: a lost channel that is then refused gets its quiet retries and leaves "limited"', () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const connection = new RealtimeConnection(factory);
+    connection.join('t:x:wi:1', vi.fn());
+    connection.connect();
+    client.emit('connected', { client: 'c1', transport: 'websocket' });
+    const sub = client.subs.get('t:x:wi:1');
+    sub?.emit('subscribed', { wasRecovering: false, recovered: false });
+    // Ended by the server several times: lost, "limited", and its backoff count past 3.
+    for (const delay of RETRY_DELAYS_MS.slice(0, 4)) {
+      sub?.emit('unsubscribed', { code: 2500, reason: 'server' });
+      vi.advanceTimersByTime(delay);
+    }
+    expect(connection.currentStatus).toBe('limited');
+    // Then refused: no longer lost, so the banner goes, and the quiet retries all run.
+    const before = sub?.subscribeCalls ?? 0;
+    for (const delay of DENIED_RETRY_DELAYS_MS) {
+      sub?.emit('unsubscribed', { code: 1, reason: 'unauthorized' });
+      expect(connection.currentStatus).toBe('connected');
+      vi.advanceTimersByTime(delay);
+    }
+    expect(sub?.subscribeCalls).toBe(before + DENIED_RETRY_DELAYS_MS.length);
+    sub?.emit('unsubscribed', { code: 1, reason: 'unauthorized' });
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(sub?.subscribeCalls).toBe(before + DENIED_RETRY_DELAYS_MS.length); // then stops
+    expect(connection.currentStatus).toBe('connected');
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   it('BUG-02: a channel the server ended is shown and retried, then catches up', () => {
     vi.useFakeTimers();
     const connection = new RealtimeConnection(factory);

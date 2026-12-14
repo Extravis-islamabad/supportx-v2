@@ -369,10 +369,11 @@ export class RealtimeConnection {
     });
     subscription.on('unsubscribed', (ctx) => {
       // Code 1 = unauthorized: the API refused the token (permission removed, or its access
-      // cache not yet refreshed after a change). Other codes: the server ended it. While a screen
-      // still follows the channel it is never left silently dead (QA BUG-02): the connection
-      // reports "limited" (a banner shows it) and retries with backoff. A screen that really
-      // lost access shows "not found" and leaves the channel, which stops the retries.
+      // cache not yet refreshed after a change). The screen works without the channel, so it is
+      // retried quietly a few times (no banner) and then left alone until the next reconnect
+      // (R4-1). Other codes: the server ended it. While a screen still follows the channel it is
+      // never left silently dead (QA BUG-02): the connection reports "limited" (a banner shows
+      // it) and retries with backoff. Leaving the channel stops either kind of retry.
       entry.denied = ctx.code === 1;
       entry.members.clear();
       this.notifyPresence(entry);
@@ -435,7 +436,17 @@ export class RealtimeConnection {
   /** A refusal: retried quietly a few times (no "limited" status), then left alone. */
   private scheduleDeniedRetry(entry: ChannelEntry): void {
     if (this.ended) return;
-    entry.refused = true;
+    if (!entry.refused) {
+      // First refusal of this run: its quiet retries start from the first delay, even when the
+      // channel was lost before (its backoff count must not use them up), and a refused channel
+      // no longer counts as lost, so "limited" clears if nothing else is lost.
+      entry.refused = true;
+      entry.retries = 0;
+      if (entry.lost) {
+        entry.lost = false;
+        if (this.status === 'limited' && !this.anyLost()) this.setStatus('connected');
+      }
+    }
     if (entry.retryTimer !== null) return;
     const delay = DENIED_RETRY_DELAYS_MS[entry.retries];
     if (delay === undefined) {
