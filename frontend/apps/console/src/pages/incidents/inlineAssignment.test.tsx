@@ -21,7 +21,7 @@ afterEach(() => {
   restore();
 });
 
-function open(assign = true) {
+function open(assign = true, extra: Record<string, { status?: number; body: unknown }> = {}) {
   const base = fakeIncident();
   const item = {
     ...base,
@@ -53,6 +53,9 @@ function open(assign = true) {
       },
       [`GET ${path}`]: { body: item, headers: { ETag: `"${String(item.version)}"` } },
       [`GET ${path}/history`]: { body: { items: [], next_cursor: null, people: {} } },
+      ...Object.fromEntries(
+        Object.entries(extra).map(([key, value]) => [key.replace('{path}', path), value]),
+      ),
     },
   });
   restore = fake.restore;
@@ -100,5 +103,36 @@ describe('the incident panel assigns in place (R5-UX-13)', () => {
     await within(card).findByText('Network team');
     expect(within(card).queryByRole('button', { name: 'Edit Technician' })).toBeNull();
     expect(within(card).queryByRole('button', { name: 'Edit Group' })).toBeNull();
+  });
+
+  it('a hand-over out of reach asks in the dialog; the inline editor never says "Saved"', async () => {
+    const { fake, path } = open(true, {
+      'POST {path}/assign': {
+        status: 409,
+        body: {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'would_lose_access',
+          message_key: 'errors.would_lose_access',
+          params: {},
+        },
+      },
+    });
+    const card = await screen.findByTestId('inc-panel-assignment');
+    fireEvent.click(await within(card).findByRole('button', { name: 'Edit Technician' }));
+    fireEvent.mouseDown(selectorOf(await screen.findByTestId('inc-panel-technician-picker')));
+    const option = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.ant-select-item-option');
+      if (found === null) throw new Error('no option');
+      return found;
+    });
+    fireEvent.click(option);
+    fireEvent.click(screen.getByTestId('inc-panel-save-technician_id'));
+    await waitFor(() => {
+      expect(fake.find('POST', `${path}/assign`)).toHaveLength(1);
+    });
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText('Saved.')).toBeNull();
   });
 });

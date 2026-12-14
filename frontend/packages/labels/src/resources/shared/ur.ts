@@ -177,6 +177,7 @@ export const ur: LabelResource = {
   'layout.resize_column': '{{column}} کی چوڑائی: تیر والی کلیدیں استعمال کریں',
   'layout.restricted_hidden': 'آپ کو نہیں دکھایا جاتا',
   'layout.restricted_masked': 'جزوی طور پر چھپایا گیا',
+  'layout.saved': 'محفوظ ہو گیا۔',
   'layout.star': 'پسندیدہ میں شامل کریں',
   'layout.tabs_earlier': 'پچھلے ٹیب',
   'layout.tabs_later': 'اگلے ٹیب',

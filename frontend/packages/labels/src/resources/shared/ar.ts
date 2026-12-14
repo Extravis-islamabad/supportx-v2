@@ -187,6 +187,7 @@ export const ar: LabelResource = {
   'layout.resize_column': 'عرض {{column}}: استخدم مفاتيح الأسهم',
   'layout.restricted_hidden': 'غير معروض لك',
   'layout.restricted_masked': 'مُخفى جزئيًا',
+  'layout.saved': 'تم الحفظ.',
   'layout.star': 'إضافة إلى المفضلة',
   'layout.tabs_earlier': 'علامات التبويب السابقة',
   'layout.tabs_later': 'علامات التبويب التالية',

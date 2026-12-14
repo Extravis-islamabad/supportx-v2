@@ -1,6 +1,6 @@
 import { ApiError } from '@supportx/api-client';
 import { App, Button, Input, Space, Typography } from 'antd';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useLabel } from '../appearance';
 import { ConflictDialog } from '../errors/ConflictDialog';
@@ -10,6 +10,8 @@ import { useFormProblem } from '../errors/useFormProblem';
 import { EditableValue } from '../layout/PropertyList';
 import { lengthLimit } from '../lengthLimit';
 import { WriteButton } from '../licence/WriteButton';
+
+import { HandedOff } from './handedOff';
 
 /**
  * One record property edited in place (QA 12-14 R5-UX-13; the incident panel's editor, made
@@ -75,12 +77,24 @@ export function InlineField<V>({
   const [conflict, setConflict] = useState<unknown>(null);
   const problem = useFormProblem();
   const id = `${testIdPrefix}-${field}`;
+  // Focus goes into the control when it opens and back to the pencil when it closes (lane C's
+  // #942 review: it was left on the page, so Esc did nothing).
+  const editor = useRef<HTMLDivElement>(null);
+  const [returnFocus, setReturnFocus] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const first = editor.current?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]), textarea, [role="combobox"], button, [tabindex]:not([tabindex="-1"])',
+    );
+    first?.focus();
+  }, [open]);
 
   if (save === undefined) {
     return <span data-testid={`${testIdPrefix}-prop-${field}`}>{children}</span>;
   }
   const close = () => {
     setOpen(false);
+    setReturnFocus(true);
     setError(null);
     problem.clear();
     onEditing?.(-1);
@@ -92,10 +106,14 @@ export function InlineField<V>({
     setBusy(true);
     save(changes, at)
       .then(() => {
-        void message.success(t('incidents.saved'));
+        void message.success(t('layout.saved'));
         close();
       })
       .catch((failure: unknown) => {
+        if (failure instanceof HandedOff) {
+          close();
+          return;
+        }
         if (
           failure instanceof ApiError &&
           failure.isConflict &&
@@ -122,6 +140,7 @@ export function InlineField<V>({
         label={label}
         empty={empty}
         testId={`${testIdPrefix}-edit-${field}`}
+        focusTrigger={returnFocus}
         onEdit={() => {
           setValue(saved);
           setWhy('');
@@ -135,6 +154,7 @@ export function InlineField<V>({
   }
   return (
     <Space
+      ref={editor}
       direction="vertical"
       style={{ width: '100%' }}
       onKeyDown={(event) => {

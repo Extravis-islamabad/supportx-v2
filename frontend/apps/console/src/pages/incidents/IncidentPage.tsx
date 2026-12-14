@@ -54,6 +54,7 @@ import {
   inlineImageIds,
   LevelMeter,
   lengthLimit,
+  HandedOff,
   InlineField,
   markHandled,
   PersonValue,
@@ -953,7 +954,9 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                                           (_changes.technician_id as string | null) ?? null,
                                       });
                                       setAssigning(true);
-                                      return;
+                                      // The dialog asks now: the inline editor closes quietly,
+                                      // never saying "Saved" (lane B's #942 review).
+                                      throw new HandedOff();
                                     }
                                     throw failure;
                                   })
@@ -1735,8 +1738,20 @@ function InlineEdit({
   // A refusal with no field to point at (a rule, a limit), shown here (QA WP-029 BUG-02).
   const problem = useFormProblem();
   const [conflict, setConflict] = useState<unknown>(null);
+  // Focus into the control on open, back to the pencil on close (lane C's #942 review).
+  const editor = useRef<HTMLDivElement>(null);
+  const [returnFocus, setReturnFocus] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    editor.current
+      ?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]), textarea, [role="combobox"], [contenteditable="true"], button',
+      )
+      ?.focus();
+  }, [open]);
   const close = () => {
     setOpen(false);
+    setReturnFocus(true);
     setError(null);
     problem.clear();
     onEditing(-1);
@@ -1787,6 +1802,7 @@ function InlineEdit({
         label={label}
         empty={empty}
         testId={`inc-edit-${field}`}
+        focusTrigger={returnFocus}
         onEdit={() => {
           setValue(spec.value);
           setReason('');
@@ -1951,6 +1967,7 @@ function InlineEdit({
   })();
   return (
     <Space
+      ref={editor}
       direction="vertical"
       style={{ width: '100%' }}
       onKeyDown={(event) => {

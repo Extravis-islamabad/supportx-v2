@@ -4,6 +4,7 @@ import { Input } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '../test/render';
+import { HandedOff } from './handedOff';
 import { InlineField } from './InlineField';
 
 // R5-UX-13: one shared in-place editor for record panels, with a cue that it edits.
@@ -96,5 +97,28 @@ describe('InlineField', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
     fireEvent.click(screen.getByTestId('inline-save-site_id'));
     expect(await screen.findByTestId('inline-error-site_id')).toBeTruthy();
+  });
+
+  it('focus goes into the control on open and back to the pencil on close (lane C, #942)', async () => {
+    renderUi(field(() => Promise.resolve()));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Site' }));
+    });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Site' }), { key: 'Escape' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Site' }));
+    });
+  });
+
+  it('a save handed to a dialog closes quietly: no "Saved", no error (lane B, #942)', async () => {
+    renderUi(field(() => Promise.reject(new HandedOff())));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
+    fireEvent.click(screen.getByTestId('inline-save-site_id'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('inline-save-site_id')).toBeNull();
+    });
+    expect(screen.queryByText('Saved.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
