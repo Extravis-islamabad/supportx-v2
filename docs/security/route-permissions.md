@@ -315,6 +315,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/automation/workflows/{workflow_id}/versions` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/{workflow_id}/versions/{number}/occupancy` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/{workflow_id}/versions/{number}/steps` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
+| GET | `/api/v1/catalog/business-services/{service_id}/cis` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | DELETE | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
@@ -336,6 +337,7 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/starter` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/starter/publish` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/technical-view` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/change-boards` | `changes.view` or `config.service_desk` or `settings.manage` | changes.view: all/site/group/own; config.service_desk: all; settings.manage: all | `change` (module, permission); `incident` (permission) |
 | POST | `/api/v1/change-boards` | `changes.manage_boards` or `settings.manage` | changes.manage_boards: all; settings.manage: all | `change` (module, permission) |
 | DELETE | `/api/v1/change-boards/{board_id}` | `changes.manage_boards` or `settings.manage` | changes.manage_boards: all; settings.manage: all | `change` (module, permission) |

@@ -796,6 +796,7 @@ export const en = {
     'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
+  'errors.field.not_a_business_service': 'Choose a business service you can see.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
   'errors.field.not_a_form_field': 'This field is not on the form.',
   'errors.field.not_a_person_question': 'Choose a question of this form that asks for a person.',

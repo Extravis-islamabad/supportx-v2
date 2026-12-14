@@ -92,7 +92,14 @@ from app.modules.cmdb.service.open_counts import (
     register_open_counts,
 )
 from app.modules.cmdb.service.realtime import CHANNELS, ROUTES, ci_field_publications
-from app.modules.cmdb.service.refs import CiRef, can_link, can_see, ci_refs, visible_ci_ids
+from app.modules.cmdb.service.refs import (
+    CiRef,
+    business_service_ids,
+    can_link,
+    can_see,
+    ci_refs,
+    visible_ci_ids,
+)
 from app.modules.cmdb.service.sync import WHEN_READ_ONLY as SYNC_RUNS_READ_ONLY
 from app.modules.cmdb.service.sync import on_asset_changed, run_sync_rules
 from app.shared.events import ConsumerSpec
@@ -201,6 +208,7 @@ __all__ = [
     "OpenCounts",
     "OpenCountsPort",
     "Owner",
+    "business_service_ids",
     "can_link",
     "can_see",
     "ci_field_publications",
