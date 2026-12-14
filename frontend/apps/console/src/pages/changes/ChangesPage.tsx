@@ -26,6 +26,7 @@ import {
   useDateTime,
   useLabel,
   useColumnWidths,
+  usePaneWidth,
 } from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
@@ -50,6 +51,19 @@ const OWN_WIDTHS = {
   stage: 170,
   status: 230, // "Awaiting acceptance" whole at 1470 px (QA F-11)
   updated: 170,
+};
+// Fit the pane (QA 12-14 R5-UX-18): each column's least width keeps its common values whole
+// (Status never the one cut: "Awaiting acceptance"), the subject takes the room left over, and
+// the table scrolls only when these minimums cannot fit (a phone).
+const FIT_MINS = {
+  id: 100,
+  subject: 200,
+  path: 120,
+  type: 120,
+  risk: 100,
+  stage: 140,
+  status: 210,
+  updated: 140,
 };
 // The engine's built-in views a change list offers (labels `work_item_view.*`); "all" sends none.
 // Pending approval: changes waiting at a stage's approval (acceptance, the plan, the CAB);
@@ -107,6 +121,7 @@ export function ChangesPage() {
     status: t('work_item.field.status'),
     updated: t('staged.col.updated'),
   };
+  const [paneRef, paneWidth] = usePaneWidth();
   const widths = useColumnWidths({
     kind: 'changes',
     viewKey: view,
@@ -114,6 +129,12 @@ export function ChangesPage() {
     defaults: OWN_WIDTHS,
     minWidths: { subject: SUBJECT_MIN },
     label: (key) => t('layout.resize_column', { column: titles[key] ?? '' }),
+    fit: {
+      pane: paneWidth,
+      mins: FIT_MINS,
+      grow: { subject: 1 },
+      extra: can('changes.edit') ? SELECT_WIDTH : 0,
+    },
   });
   const [search, setSearch] = useState('');
   // Picked rows for bulk assign, take, close, cancel and trash (REQ-CHG-101; cancel and delete
@@ -125,11 +146,12 @@ export function ChangesPage() {
   const [jobId, setJobId] = useState<string | null>(null);
   const canBulk = can('changes.edit');
   const tableWidth =
+    widths.fitted?.total ??
     (canBulk ? SELECT_WIDTH : 0) +
-    Object.keys(titles).reduce(
-      (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
-      0,
-    );
+      Object.keys(titles).reduce(
+        (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
+        0,
+      );
   const text = useDebounced(search, 300);
   const list = useChanges({
     view: view === 'all' ? undefined : view,
@@ -302,144 +324,156 @@ export function ChangesPage() {
           setJobId(null);
         }}
       />
-      <Table<ChangeListItem>
-        rowKey="id"
-        data-testid="changes-table"
-        loading={list.isPending}
-        dataSource={rows}
-        pagination={false}
-        // The columns' own widths, as saved or resized: a fixed figure below their sum pushed
-        // the last column past the scroll area at 1470 px (QA 12-12 #11).
-        scroll={{ x: tableWidth }}
-        components={widths.components}
-        rowSelection={
-          canBulk
-            ? {
-                fixed: true,
-                columnWidth: SELECT_WIDTH, // as counted in tableWidth
-                selectedRowKeys: selection.ids,
-                onChange: (keys) => {
-                  setSelection({ ids: keys.map(String), all: false });
-                },
-                getCheckboxProps: (row) => ({
-                  title: t('incidents.bulk.select_row', { id: row.display_id }),
-                }),
-              }
-            : undefined
-        }
-        locale={{
-          emptyText: loadedEmpty(
-            list.isPending,
-            t(text.trim() !== '' || view !== 'all' ? 'changes.no_match' : 'changes.empty'),
-          ),
-        }}
-        onRow={(row) => ({
-          onClick: () => void navigate(`/changes/${row.id}`),
-          style: { cursor: 'pointer' },
-          'data-testid': `change-row-${row.display_id}`,
-        })}
-        columns={[
-          {
-            key: 'id',
-            title: titles.id,
-            width: widths.width('id'),
-            onHeaderCell: () => widths.header('id'),
-            fixed: 'left' as const,
-            render: (_, row) => (
-              <Link
-                to={`/changes/${row.id}`}
-                style={{ color: 'inherit' }}
-                onClick={(event) => {
-                  event.stopPropagation(); // the row's own click would navigate again
-                }}
-                data-testid={`change-link-${row.display_id}`}
-              >
-                <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                  {row.display_id}
-                </strong>
-              </Link>
+      <div ref={paneRef} style={{ minWidth: 0 }}>
+        <Table<ChangeListItem>
+          rowKey="id"
+          data-testid="changes-table"
+          loading={list.isPending}
+          dataSource={rows}
+          pagination={false}
+          // The columns' own widths, as saved or resized: a fixed figure below their sum pushed
+          // the last column past the scroll area at 1470 px (QA 12-12 #11).
+          scroll={{ x: tableWidth }}
+          components={widths.components}
+          rowSelection={
+            canBulk
+              ? {
+                  fixed: true,
+                  columnWidth: SELECT_WIDTH, // as counted in tableWidth
+                  selectedRowKeys: selection.ids,
+                  onChange: (keys) => {
+                    setSelection({ ids: keys.map(String), all: false });
+                  },
+                  getCheckboxProps: (row) => ({
+                    title: t('incidents.bulk.select_row', { id: row.display_id }),
+                  }),
+                }
+              : undefined
+          }
+          locale={{
+            emptyText: loadedEmpty(
+              list.isPending,
+              t(text.trim() !== '' || view !== 'all' ? 'changes.no_match' : 'changes.empty'),
             ),
-          },
-          {
-            key: 'subject',
-            title: titles.subject,
-            width: widths.width('subject'),
-            onHeaderCell: () => widths.header('subject'),
-            fixed: 'left' as const,
-            render: (_, row) => (
-              <Flex gap={8} align="center" style={{ minWidth: 0 }}>
-                <CellText title={row.subject}>{row.subject}</CellText>
-                {row.stage_path === EMERGENCY_PATH && (
-                  <ToneTag
-                    tone="error"
-                    icon={<ThunderboltOutlined />}
-                    testId={`change-emergency-${row.display_id}`}
-                  >
-                    {t('changes.emergency')}
-                  </ToneTag>
-                )}
-              </Flex>
-            ),
-          },
-          {
-            key: 'path',
-            title: titles.path,
-            width: widths.width('path'),
-            onHeaderCell: () => widths.header('path'),
-            render: (_, row) => (row.stage_path ? t(`stage_path.${row.stage_path}`) : ''),
-          },
-          {
-            key: 'type',
-            title: titles.type,
-            width: widths.width('type'),
-            onHeaderCell: () => widths.header('type'),
-            render: (_, row) => (
-              <CellText title={typeName(facts[row.id]?.change_type)}>
-                {typeName(facts[row.id]?.change_type)}
-              </CellText>
-            ),
-          },
-          {
-            key: 'risk',
-            title: titles.risk,
-            width: widths.width('risk'),
-            onHeaderCell: () => widths.header('risk'),
-            render: (_, row) => {
-              const risk = facts[row.id]?.risk;
-              return risk ? (
-                <ToneTag tone={riskTone(risk)} testId={`change-risk-${row.display_id}`}>
-                  {t(`risk_level.${risk}`)}
-                </ToneTag>
-              ) : null;
+          }}
+          onRow={(row) => ({
+            onClick: () => void navigate(`/changes/${row.id}`),
+            style: { cursor: 'pointer' },
+            'data-testid': `change-row-${row.display_id}`,
+          })}
+          columns={[
+            {
+              key: 'id',
+              title: titles.id,
+              width: widths.width('id'),
+              onHeaderCell: () => widths.header('id'),
+              fixed: 'left' as const,
+              render: (_, row) => (
+                <Link
+                  to={`/changes/${row.id}`}
+                  style={{ color: 'inherit' }}
+                  onClick={(event) => {
+                    event.stopPropagation(); // the row's own click would navigate again
+                  }}
+                  data-testid={`change-link-${row.display_id}`}
+                >
+                  <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                    {row.display_id}
+                  </strong>
+                </Link>
+              ),
             },
-          },
-          {
-            key: 'stage',
-            title: titles.stage,
-            width: widths.width('stage'),
-            onHeaderCell: () => widths.header('stage'),
-            render: (_, row) => (
-              <Tag data-testid={`change-stage-${row.display_id}`}>{stageName(t, row.stage)}</Tag>
-            ),
-          },
-          {
-            key: 'status',
-            title: titles.status,
-            width: widths.width('status'),
-            onHeaderCell: () => widths.header('status'),
-            render: (_, row) => <StatusTag status={row.status} catalogue={settings.data} />,
-          },
-          {
-            key: 'updated',
-            title: titles.updated,
-            width: widths.width('updated'),
-            onHeaderCell: () => widths.header('updated'),
-            render: (_, row) => (
-              <span style={{ whiteSpace: 'nowrap' }}>{format(row.updated_at)}</span>
-            ),
-          },
-        ]}
-      />
+            {
+              key: 'subject',
+              title: titles.subject,
+              width: widths.width('subject'),
+              onHeaderCell: () => widths.header('subject'),
+              // Too long for its width: an ellipsis (R5-UX-18); CellText gives the whole value as its title.
+              ellipsis: { showTitle: false },
+              fixed: 'left' as const,
+              render: (_, row) => (
+                <Flex gap={8} align="center" style={{ minWidth: 0 }}>
+                  <CellText title={row.subject}>{row.subject}</CellText>
+                  {row.stage_path === EMERGENCY_PATH && (
+                    <ToneTag
+                      tone="error"
+                      icon={<ThunderboltOutlined />}
+                      testId={`change-emergency-${row.display_id}`}
+                    >
+                      {t('changes.emergency')}
+                    </ToneTag>
+                  )}
+                </Flex>
+              ),
+            },
+            {
+              key: 'path',
+              title: titles.path,
+              width: widths.width('path'),
+              onHeaderCell: () => widths.header('path'),
+              // Too long for its width: an ellipsis, the whole value on hover (R5-UX-18).
+              ellipsis: { showTitle: true },
+              render: (_, row) => (row.stage_path ? t(`stage_path.${row.stage_path}`) : ''),
+            },
+            {
+              key: 'type',
+              title: titles.type,
+              width: widths.width('type'),
+              onHeaderCell: () => widths.header('type'),
+              // Too long for its width: an ellipsis (R5-UX-18); CellText gives the whole value as its title.
+              ellipsis: { showTitle: false },
+              render: (_, row) => (
+                <CellText title={typeName(facts[row.id]?.change_type)}>
+                  {typeName(facts[row.id]?.change_type)}
+                </CellText>
+              ),
+            },
+            {
+              key: 'risk',
+              title: titles.risk,
+              width: widths.width('risk'),
+              onHeaderCell: () => widths.header('risk'),
+              render: (_, row) => {
+                const risk = facts[row.id]?.risk;
+                return risk ? (
+                  <ToneTag tone={riskTone(risk)} testId={`change-risk-${row.display_id}`}>
+                    {t(`risk_level.${risk}`)}
+                  </ToneTag>
+                ) : null;
+              },
+            },
+            {
+              key: 'stage',
+              title: titles.stage,
+              width: widths.width('stage'),
+              onHeaderCell: () => widths.header('stage'),
+              // Too long for its width: an ellipsis, the whole value on hover (R5-UX-18).
+              ellipsis: { showTitle: true },
+              render: (_, row) => (
+                <Tag data-testid={`change-stage-${row.display_id}`}>{stageName(t, row.stage)}</Tag>
+              ),
+            },
+            {
+              key: 'status',
+              title: titles.status,
+              width: widths.width('status'),
+              onHeaderCell: () => widths.header('status'),
+              // Too long for its width: an ellipsis, the whole value on hover (R5-UX-18).
+              ellipsis: { showTitle: true },
+              render: (_, row) => <StatusTag status={row.status} catalogue={settings.data} />,
+            },
+            {
+              key: 'updated',
+              title: titles.updated,
+              width: widths.width('updated'),
+              onHeaderCell: () => widths.header('updated'),
+              render: (_, row) => (
+                <span style={{ whiteSpace: 'nowrap' }}>{format(row.updated_at)}</span>
+              ),
+            },
+          ]}
+        />
+      </div>
     </ListPage>
   );
 }

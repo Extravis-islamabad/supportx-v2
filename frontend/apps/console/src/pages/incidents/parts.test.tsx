@@ -56,6 +56,17 @@ describe('Incident parts (WP-020e)', () => {
     restore();
   });
 
+  it('QA 12-14 R5-UX-17: with no tasks, only "No tasks yet" is said, never "Done: 0 of 0"', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'tasks');
+    api({ [`GET ${PATH}/tasks`]: { body: { items: [], done: 0, total: 0 } } });
+    render(<App />);
+    await screen.findByTestId('inc-tasks');
+    // The live region stays (the first task added is announced), saying nothing yet.
+    expect(screen.getByTestId('inc-tasks-count').textContent).toBe('');
+    expect(screen.queryByText(/Done: 0 of 0/)).toBeNull();
+  });
+
   it('REQ-INC-072 AC1: the tasks tab says done over total; a task is added', async () => {
     window.history.pushState({}, '', `/incidents/${ITEM.id}`);
     rememberTab(SESSION_USER, 'tasks');

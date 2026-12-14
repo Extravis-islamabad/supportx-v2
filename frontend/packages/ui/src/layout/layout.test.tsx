@@ -320,6 +320,20 @@ describe('NoticeStack', () => {
     }
   });
 
+  it('QA 12-15 R5-UX-38: a bordered notice that is the alert itself gives the band its colour', () => {
+    renderUi(
+      <NoticeStack testId="notices">
+        <div className="ant-alert" style={{ backgroundColor: 'rgb(230, 244, 255)' }}>
+          What should technicians see?
+        </div>
+      </NoticeStack>,
+    );
+    const band = screen
+      .getByTestId('notices')
+      .querySelector<HTMLElement>('[data-notices-collapsed]')?.parentElement;
+    expect(band?.style.background).toBe('rgb(230, 244, 255)');
+  });
+
   it('D-147: one strip, "N more" on its line, dismissed until a notice is added', () => {
     const { rerender } = renderUi(
       <NoticeStack testId="notices">
