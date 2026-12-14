@@ -443,6 +443,38 @@ describe('console: service requests', () => {
     expect(screen.getByTestId(`sr-item-${ITEM_ID}`)).toBeDefined();
   });
 
+  it('QA 12-13 R2-7: items are cards with their icon and summary; the keyboard opens one; search filters', async () => {
+    window.history.pushState({}, '', '/requests/new');
+    const OTHER = '01a1a2b3-0000-7000-8000-0000000000c2';
+    api({
+      'GET /api/v1/catalog/items': {
+        body: [
+          { ...laptop, icon: 'laptop', summaries: { en: 'For new starters' } },
+          // No summary: the card falls back to the description's words.
+          {
+            ...laptop,
+            id: OTHER,
+            names: { en: 'Monitor' },
+            descriptions: { en: '<p>A second <em>screen</em></p>' },
+          },
+        ],
+      },
+      [`GET /api/v1/catalog/items/${OTHER}`]: { body: { ...laptop, id: OTHER } },
+    });
+    render(<App />);
+    const card = await screen.findByTestId(`sr-item-${ITEM_ID}`);
+    expect(card.getAttribute('role')).toBe('button');
+    expect(screen.getByTestId(`sr-item-text-${ITEM_ID}`).textContent).toBe('For new starters');
+    expect(screen.getByTestId(`sr-item-text-${OTHER}`).textContent).toBe('A second screen');
+
+    fireEvent.change(screen.getByTestId('sr-catalog-search'), { target: { value: 'starters' } });
+    await waitFor(() => {
+      expect(screen.queryByTestId(`sr-item-${OTHER}`)).toBeNull();
+    });
+    fireEvent.keyDown(screen.getByTestId(`sr-item-${ITEM_ID}`), { key: 'Enter' });
+    expect(await screen.findByTestId('sr-subject')).toBeDefined();
+  });
+
   it('an item in two categories is listed once; an empty category says so', async () => {
     window.history.pushState({}, '', '/requests/new');
     const HW = '01a1a2b3-0000-7000-8000-00000000ca01';
