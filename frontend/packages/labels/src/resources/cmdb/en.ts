@@ -133,6 +133,8 @@ export const en = {
   'cmdb.impact.depth': 'Depth',
   'cmdb.impact.load_failed': "The impact couldn't be worked out. Try again.",
   'cmdb.impact.none': 'Nothing is reached at this depth.',
+  'cmdb.impact.none_own_users':
+    "No other CI is reached at this depth. The affected users are this service's own subscribers.",
   'cmdb.impact.restricted': "CIs you can't open",
   'cmdb.impact.services': 'Business services',
   'cmdb.impact.step': 'Step {{step}} ({{total}})',

@@ -1,4 +1,4 @@
-"""The MonetX topology import (WP-053 S6; REQ-CMDB-031, REQ-INT-041): devices and links → CMDB.
+"""The MonetX topology import (WP-053 S6; REQ-CMDB-013, REQ-CMDB-014, REQ-INT-041): devices → CIs.
 
 - Hourly per connection, or at once after "run now" (a `running` run row waits for the next
   tick of the schedule). One import per connection at a time: its row is locked SKIP LOCKED.
@@ -221,7 +221,11 @@ async def _import_links(
 async def run_connection(
     session: AsyncSession, settings: Settings, connection: MonitoringConnection, run: TopologyRun
 ) -> TopologyRun:
-    """One import; the run finishes `done` with counts, or `failed` with a labelled code."""
+    """One import; the run finishes `done` with counts, or `failed` with a labelled code.
+
+    REQ-CMDB-013 (topology import from MonetX) and REQ-CMDB-014 (what disappears is marked
+    stale, then ended, never deleted) start here.
+    """
     try:
         client = await client_for(session, settings, connection)
         devices = await client.devices()

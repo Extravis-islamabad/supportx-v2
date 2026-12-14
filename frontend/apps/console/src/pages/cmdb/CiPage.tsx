@@ -45,6 +45,7 @@ import {
   useDateTime,
   useConflict,
   useLabel,
+  usePageCrumbs,
 } from '@supportx/ui';
 
 import { RaiseDialog } from '../assets/RaiseFromAsset';
@@ -132,6 +133,8 @@ export function CiPage() {
 
 function CiRecord({ ci }: { ci: Ci }) {
   const t = useLabel();
+  // The path in the top bar and the tab's title: CMDB › CI-12, as on other records (R4-15).
+  usePageCrumbs([{ label: t('nav.cmdb'), path: '/cmdb' }, { label: ci.display_id }]);
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const { locale } = useAppearance();

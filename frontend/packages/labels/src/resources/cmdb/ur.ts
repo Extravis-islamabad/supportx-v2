@@ -134,6 +134,8 @@ export const ur: LabelResource = {
   'cmdb.impact.depth': 'گہرائی',
   'cmdb.impact.load_failed': 'اثر کا حساب نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
   'cmdb.impact.none': 'اس گہرائی پر کچھ متاثر نہیں ہوتا۔',
+  'cmdb.impact.none_own_users':
+    'اس گہرائی پر کوئی اور CI متاثر نہیں ہوتا۔ متاثرہ صارفین اسی سروس کے اپنے سبسکرائبر ہیں۔',
   'cmdb.impact.restricted': 'وہ CIs جنہیں آپ نہیں کھول سکتے',
   'cmdb.impact.services': 'بزنس سروسز',
   'cmdb.impact.step': 'مرحلہ {{step}} ({{total}})',
