@@ -107,7 +107,7 @@ export const ar: LabelResource = {
   'dashboard_widget.open_by_status.description': 'الحوادث المفتوحة حسب حالتها.',
   'dashboard_widget.open_by_technician': 'المفتوحة حسب الفني',
   'dashboard_widget.open_by_technician.description': 'الحوادث المفتوحة حسب الفني مقسمة حسب الوضع.',
-  'dashboard_widget.overdue': 'متأخرة',
+  'dashboard_widget.overdue': 'كل المتأخرة',
   'dashboard_widget.overdue.description': 'حوادث مفتوحة تجاوزت موعد حلها.',
   'dashboard_widget.overdue_list': 'قائمة المتأخرة',
   'dashboard_widget.overdue_list.description': 'الحوادث المفتوحة المتأخرة، الأكثر تأخرًا أولًا.',

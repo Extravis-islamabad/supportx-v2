@@ -768,7 +768,10 @@ def _first_licence_check(answer: st.Answer, run: st.Run) -> bool:
         code, out = run(query)
         if code == 0 and out.strip():
             return answer.add(
-                "licence worker", True, "checked the installation: ready for a licence"
+                # True on a first install and on a licensed re-run alike: up reads no licence state.
+                "licence worker",
+                True,
+                "checked the installation: a licence can be imported (an imported licence is kept)",
             )
         run(["sleep", "10"])
     return answer.add(
@@ -1034,13 +1037,15 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
         if offline
         else "fetching its virus signatures online (freshclam); uploads scan once it is ready",
     )
+    # A re-run on a licensed server prints these too: up reads no licence state, so each line says
+    # when it applies.
     answer.next = [
         (
             "supportx-install activation-request --out activation-request.json"
-            "   (send it to Extravis; you get a signed licence back)"
+            "   (no licence yet: send it to Extravis; you get a signed licence back)"
         ),
-        "supportx-install import-licence licence.json",
-        FIRST_TENANT,
+        "supportx-install import-licence licence.json   (no licence yet, or a renewal)",
+        f"{FIRST_TENANT}   (no tenant yet)",
     ]
     if offline:
         answer.next.append("supportx-install signatures --dir <folder with ClamAV's databases>")
