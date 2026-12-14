@@ -3,6 +3,10 @@
 `configure(settings)` builds the in-process provider at start-up; `values()` gives every
 registered flag's value; `enabled(code)` one flag's. A code the registry doesn't know is False.
 There is no flag service and no network call, so SaaS, on-prem and air-gapped behave alike.
+
+Only the API process configures the provider (the system module's start). A worker that reads a
+flag must call `configure(settings)` in its own start first; until then every flag reads as its
+registry default (lane B's #932 review).
 """
 
 from openfeature import api

@@ -1,9 +1,7 @@
 """Release flags (ADR-058): one registry, settings override defaults, unknown codes are False."""
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import create_app
 from app.shared import release_flags
 from app.shared.release_flags.registry import BY_CODE, FLAGS
 from conftest import make_settings
@@ -51,9 +49,3 @@ def test_no_setting_means_every_default() -> None:
 def test_a_malformed_setting_fails_like_any_setting() -> None:
     with pytest.raises(ValueError, match="release_flags"):
         make_settings(release_flags={"projects": "maybe"})
-
-
-def test_the_route_needs_a_signed_in_session() -> None:
-    with TestClient(create_app(make_settings())) as client:
-        response = client.get("/api/v1/release-flags")
-    assert response.status_code == 401

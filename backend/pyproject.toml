@@ -292,6 +292,14 @@ source_modules = ["app.core", "app.shared", "app.main", "workers", "tooling"]
 forbidden_modules = ["app.modules.ai.service.providers"]
 
 [[tool.importlinter.contracts]]
+# ADR-058 (lane B's #932 review): release flags hide unfinished work and never gate licensing, so
+# the licensing module and the entitlement guard never import them, directly or indirectly.
+name = "Release flags never reach licensing"
+type = "forbidden"
+source_modules = ["app.modules.licensing", "app.core.entitlements"]
+forbidden_modules = ["app.shared.release_flags"]
+
+[[tool.importlinter.contracts]]
 # WP-046b S4 (lane C, REQ-INC-129): work_items announces through announcements' public package;
 # announcements stays unaware of records and never imports work_items, directly or indirectly.
 name = "announcements never imports work_items"
