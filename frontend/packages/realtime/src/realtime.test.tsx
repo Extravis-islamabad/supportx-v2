@@ -8,9 +8,11 @@ import { queryKeys } from '@supportx/api-client';
 import { fakeApi, problem } from '@supportx/api-client/testing';
 
 import {
+  ACCESS_CHANGED,
   ACCESS_REFETCH_SPREAD_MS,
   FALLBACK_AFTER_MS,
   POLL_INTERVAL_MS,
+  DENIED_RETRY_DELAYS_MS,
   RETRY_DELAYS_MS,
   RealtimeConnection,
 } from './connection';
@@ -446,7 +448,59 @@ describe('WP-020b QA: one connection per tab, never silently dead', () => {
     expect(connection.currentStatus).toBe('offline');
   });
 
-  it('BUG-02: a refused or ended channel is shown and retried, then catches up', () => {
+  it('R4-1 / R5-1b: a refused channel retries quietly a few times, then stops, with no banner', () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const connection = new RealtimeConnection(factory);
+    connection.join('t:x:wi:1', vi.fn());
+    connection.connect();
+    client.emit('connected', { client: 'c1', transport: 'websocket' });
+    const sub = client.subs.get('t:x:wi:1');
+    sub?.emit('subscribed', { wasRecovering: false, recovered: false });
+    const before = sub?.subscribeCalls ?? 0;
+    // Refused every time (an approver on a channel they may not follow, or a CI that doesn't
+    // exist): the screen works without it, so no "paused" banner, and no retrying for ever.
+    for (const delay of DENIED_RETRY_DELAYS_MS) {
+      sub?.emit('unsubscribed', { code: 1, reason: 'unauthorized' });
+      expect(connection.currentStatus).toBe('connected');
+      expect(connection.isDenied('t:x:wi:1')).toBe(true);
+      vi.advanceTimersByTime(delay);
+    }
+    sub?.emit('unsubscribed', { code: 1, reason: 'unauthorized' });
+    expect(sub?.subscribeCalls).toBe(before + DENIED_RETRY_DELAYS_MS.length);
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(sub?.subscribeCalls).toBe(before + DENIED_RETRY_DELAYS_MS.length); // stopped
+    expect(connection.currentStatus).toBe('connected');
+    expect(warn).toHaveBeenCalledTimes(1);
+    // Access changes reach the browser as a reconnect (code 4000): a stopped refusal asks again,
+    // with a fresh token and fresh quiet retries, so a role added later brings it back live.
+    client.emit('disconnected', { code: ACCESS_CHANGED, reason: 'access changed' });
+    client.emit('connected', { client: 'c2', transport: 'websocket' });
+    expect(sub?.subscribeCalls).toBe(before + DENIED_RETRY_DELAYS_MS.length + 1);
+    sub?.emit('subscribed', { wasRecovering: false, recovered: false });
+    expect(connection.isDenied('t:x:wi:1')).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('BUG-02: a refusal that clears (a stale access cache) goes live again and catches up', () => {
+    vi.useFakeTimers();
+    const connection = new RealtimeConnection(factory);
+    const listener = vi.fn();
+    connection.join('t:x:wi:1', listener);
+    connection.connect();
+    client.emit('connected', { client: 'c1', transport: 'websocket' });
+    const sub = client.subs.get('t:x:wi:1');
+    sub?.emit('subscribed', { wasRecovering: false, recovered: false });
+    sub?.emit('unsubscribed', { code: 1, reason: 'unauthorized' });
+    const before = sub?.subscribeCalls ?? 0;
+    vi.advanceTimersByTime(DENIED_RETRY_DELAYS_MS[0]);
+    expect(sub?.subscribeCalls).toBe(before + 1);
+    sub?.emit('subscribed', { wasRecovering: false, recovered: false });
+    expect(connection.isDenied('t:x:wi:1')).toBe(false);
+    expect(listener).toHaveBeenCalledWith({ type: 'refresh', ids: [] }); // fetch what was missed
+  });
+
+  it('BUG-02: a channel the server ended is shown and retried, then catches up', () => {
     vi.useFakeTimers();
     const connection = new RealtimeConnection(factory);
     const listener = vi.fn();
@@ -456,8 +510,8 @@ describe('WP-020b QA: one connection per tab, never silently dead', () => {
     const sub = client.subs.get('t:x:wi:1');
     sub?.emit('subscribed', { wasRecovering: false, recovered: false });
     expect(connection.currentStatus).toBe('connected');
-    // The API refused the token (e.g. its access cache was still stale after a change).
-    sub?.emit('unsubscribed', { code: 1, reason: 'unauthorized' });
+    // The server ended it (not a refusal): live updates are paused, and that is shown.
+    sub?.emit('unsubscribed', { code: 2500, reason: 'server' });
     expect(connection.currentStatus).toBe('limited');
     const before = sub?.subscribeCalls ?? 0;
     vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
