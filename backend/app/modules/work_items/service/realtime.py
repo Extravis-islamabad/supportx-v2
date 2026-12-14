@@ -49,6 +49,7 @@ from app.modules.work_items.infra.models import (
     WorkItemTask,
     WorkItemTimer,
 )
+from app.modules.work_items.service import portal
 from app.modules.work_items.service.access import MANAGE_DELEGATIONS, RESOURCE
 from app.modules.work_items.service.surveys import VIEW_RESULTS
 from app.shared.events import EventEnvelope
@@ -125,19 +126,17 @@ async def _record_channel(request: ChannelRequest) -> ChannelAccess | None:
 
 
 async def _portal_channel(request: ChannelRequest) -> ChannelAccess | None:
-    """Only the record's requester or the person it is for; no presence (staff stay unseen)."""
+    """Whoever reads the record on the portal's requester side, by its own read rule.
+
+    Its requester, the person it is for, a reports, department or site viewer whose reach covers
+    it, a named approver: the GET's rule (§11.2; QA 12-13 R4-1). Staff, who read it only through
+    reach `all`, follow the record channel instead (WP-028 D4); no presence here.
+    """
     try:
         record_id = uuid.UUID(request.channel.key or "")
     except ValueError:
         return None
-    row = (
-        await request.session.execute(
-            select(WorkItem.requester_id, WorkItem.on_behalf_of_id).where(
-                WorkItem.id == record_id, WorkItem.deleted_at.is_(None)
-            )
-        )
-    ).one_or_none()
-    if row is None or request.subject.user_id not in {row.requester_id, row.on_behalf_of_id}:
+    if not await portal.hears(request.session, request.subject, record_id):
         return None
     return ChannelAccess(presence=False)
 
