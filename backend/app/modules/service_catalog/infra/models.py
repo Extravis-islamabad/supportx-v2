@@ -23,7 +23,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, Unmapped, mapped_column, unmapped_column
 
-from app.shared.db.models import Actors, Base, TenantEntity, Timestamps, Versioned
+from app.shared.db.models import (
+    Actors,
+    Base,
+    TenantEntity,
+    TenantScoped,
+    Timestamps,
+    UuidPrimaryKey,
+    Versioned,
+)
 
 # Search (ADR-039; migration 0073): the database builds both from the row, in every language.
 SEARCH_VECTOR = (
@@ -235,11 +243,43 @@ class CatalogItem(TenantEntity):
     # WP-047b S2a (0215; REQ-CAT-011): sections `{key, label, help}` and the shared engine's rules.
     form_sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     form_rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    # WP-047b S4a (0250; REQ-CAT-025): a published item's edits wait here until they are published
+    # (the fields as `stored()` keeps them; NULL: none); the row stays the live item. The live
+    # version's number (`catalog_item_versions`).
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    published_version: Mapped[int | None] = mapped_column(Integer)
     # Columns of the table, not of the mapped object: never loaded or written by the ORM.
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(SEARCH_VECTOR, persisted=True)
     )
     search_name: Unmapped[str] = unmapped_column(Text, Computed(SEARCH_NAME, persisted=True))
+
+
+class CatalogItemVersion(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
+    """One publish of an item (WP-047b S4a, 0250; REQ-CAT-025): its fields as they went live.
+
+    Numbered per item from 1; never edited or removed (insert and read only). A request keeps the
+    number it was raised on, and reads its form, approval and plan from here.
+    """
+
+    __tablename__ = "catalog_item_versions"
+    __table_args__ = (
+        CheckConstraint("number >= 1", name="number_positive"),
+        CheckConstraint("jsonb_typeof(snapshot) = 'object'", name="snapshot_object"),
+        Index(
+            "ix_catalog_item_versions_tenant_item_number",
+            "tenant_id",
+            "item_id",
+            "number",
+            unique=True,
+        ),
+    )
+
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("catalog_items.id", ondelete="RESTRICT"))
+    number: Mapped[int] = mapped_column(Integer)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    published_at: Mapped[datetime]
+    published_by: Mapped[uuid.UUID | None]
 
 
 class CatalogSettings(Timestamps, Actors, Versioned, Base):

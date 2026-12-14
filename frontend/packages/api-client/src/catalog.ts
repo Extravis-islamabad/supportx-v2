@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api, call } from './client';
 import type { components } from './schema';
-import { serviceRequestKeys } from './serviceRequests';
+import { serviceRequestKeys, type CatalogItem } from './serviceRequests';
 
 // The service catalog's administration (WP-031): categories in a tree, items with a life (draft,
 // published, retired, planned), copy and delete, search, the tenant's catalog settings and the
@@ -33,6 +33,12 @@ export const catalogKeys = {
   settings: ['catalog', 'settings'] as const,
   starter: ['catalog', 'starter'] as const,
   audience: (kind: 'item' | 'category', id: string) => ['catalog', 'audience', kind, id] as const,
+  // WP-047b S4a: the managers' working copy (live item + unpublished edits) and its versions;
+  // under items, so a catalogue change refreshes them too. Never the requesters' item.
+  working: (id: string) => [...serviceRequestKeys.items, 'working', id] as const,
+  versions: (id: string) => [...serviceRequestKeys.items, 'versions', id] as const,
+  compare: (id: string, from: number, to: number) =>
+    [...serviceRequestKeys.items, 'versions', id, 'compare', from, to] as const,
 };
 
 export interface CatalogItemsQuery {
@@ -93,11 +99,107 @@ export function useUpdateCatalogItem() {
         }),
       ),
     onSuccess: (item) => {
-      queryClient.setQueryData(catalogKeys.item(item.id), item);
+      // The result is the working copy (a published item's edits wait unpublished, S4a): it
+      // goes to the editor's own query; the live item is read again from the server.
+      queryClient.setQueryData(catalogKeys.working(item.id), item);
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.item(item.id) });
       void queryClient.invalidateQueries({ queryKey: [...catalogKeys.items, 'list'] });
       void queryClient.invalidateQueries({ queryKey: catalogKeys.starter });
     },
   });
+}
+
+/** The item as its managers edit it: live plus unpublished edits (WP-047b S4a). */
+export function useWorkingCatalogItem(id: string | undefined) {
+  return useQuery({
+    queryKey: catalogKeys.working(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/catalog/items/{item_id}/working', {
+          params: { path: { item_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined && id !== '',
+  });
+}
+
+/** An item's published versions, newest first (REQ-CAT-025). */
+export function useCatalogItemVersions(id: string, enabled = true) {
+  return useQuery({
+    queryKey: catalogKeys.versions(id),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/catalog/items/{item_id}/versions', { params: { path: { item_id: id } } }),
+      ),
+    enabled,
+  });
+}
+
+/** What changed from one version to another (REQ-CAT-025 AC2). */
+export function useCompareCatalogItemVersions(id: string, from: number | null, to: number | null) {
+  return useQuery({
+    queryKey: catalogKeys.compare(id, from ?? 0, to ?? 0),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/catalog/items/{item_id}/versions/compare', {
+          params: { path: { item_id: id }, query: { from: from ?? 1, to: to ?? 1 } },
+        }),
+      ),
+    enabled: from !== null && to !== null && from !== to,
+  });
+}
+
+/** Publish, discard or restore: each takes the item's version read (If-Match). */
+function useVersionAction(
+  run: (id: string, version: number, number?: number) => Promise<CatalogItem>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ id, version, number }: { id: string; version: number; number?: number }) =>
+      run(id, version, number),
+    onSuccess: (item) => {
+      queryClient.setQueryData(catalogKeys.working(item.id), item);
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.item(item.id) });
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.versions(item.id) });
+      void queryClient.invalidateQueries({ queryKey: [...catalogKeys.items, 'list'] });
+    },
+  });
+}
+
+const ifMatch = (version: number) => ({ 'If-Match': `"${String(version)}"` });
+
+/** Make the unpublished edits live, as a new version. */
+export function usePublishCatalogItem() {
+  return useVersionAction((id, version) =>
+    call(
+      api.POST('/api/v1/catalog/items/{item_id}/publish', {
+        params: { path: { item_id: id }, header: ifMatch(version) },
+      }),
+    ),
+  );
+}
+
+/** Drop the unpublished edits. */
+export function useDiscardCatalogItemChanges() {
+  return useVersionAction((id, version) =>
+    call(
+      api.POST('/api/v1/catalog/items/{item_id}/discard', {
+        params: { path: { item_id: id }, header: ifMatch(version) },
+      }),
+    ),
+  );
+}
+
+/** An earlier version as the unpublished edits (nothing is live until published). */
+export function useRestoreCatalogItemVersion() {
+  return useVersionAction((id, version, number) =>
+    call(
+      api.POST('/api/v1/catalog/items/{item_id}/versions/{number}/restore', {
+        params: { path: { item_id: id, number: number ?? 1 }, header: ifMatch(version) },
+      }),
+    ),
+  );
 }
 
 /** An independent draft copy ("Copy of …"). */

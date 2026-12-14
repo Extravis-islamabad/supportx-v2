@@ -29,6 +29,8 @@ const laptop: CatalogItem = {
   category_id: null,
   extra_category_ids: [],
   kind: 'service',
+  unpublished: false,
+  published_version: null,
   template_id: null,
   audience: 'everyone',
   status: 'published',

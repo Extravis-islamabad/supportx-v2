@@ -544,7 +544,9 @@ async def _finish(
     technician = record.technician_id
     item = None
     if status is ApprovalStatus.APPROVED and record.catalog_item_id is not None:
-        item = await service_catalog.item_decides(session, record.catalog_item_id)
+        item = await service_catalog.item_decides(
+            session, record.catalog_item_id, record.catalog_item_version
+        )
         if item is not None:
             technician = sr_rules.after_approval(
                 sr_rules.ItemDecides(

@@ -330,6 +330,12 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/discard` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/publish` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/versions` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/versions/compare` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/versions/{number}/restore` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/working` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |

@@ -100,7 +100,9 @@ async def check(  # noqa: PLR0913 - what changed and how, explicit
     """
     if record.type != SERVICE_REQUEST.code.value or record.catalog_item_id is None:
         return []
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     if item is None:
         return []
     change = _change(
@@ -416,6 +418,7 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
         record.catalog_item_id,
         merged,
         quantity=quantity if quantity is not None else record.quantity,
+        version=record.catalog_item_version,
     )
     if item is None:
         raise NotFound(code="catalog_item_not_found")
@@ -441,7 +444,9 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
         answers=items.ruled_answers(item, merged),
         quantity=quantity,
         source=source,
-        item=item,  # WP-047b S1: the estimate follows the new answers (D-184)
+        # WP-047b S1 (D-184): the estimate follows the new answers, priced from the item as it is
+        # now (live), while the answers are checked against the request's own version (S4a).
+        item=await service_catalog.item_decides(session, record.catalog_item_id) or item,
     )
     keys = await check(
         session,
