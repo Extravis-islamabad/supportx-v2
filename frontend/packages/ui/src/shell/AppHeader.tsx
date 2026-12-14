@@ -31,6 +31,7 @@ import { AppearanceControls } from '../AppearanceControls';
 import { isApplePlatform } from './platform';
 import { AboutDialog } from './AboutDialog';
 import { headerRole } from './headerRole';
+import { HEADER_HEIGHT } from './headerHeight';
 
 export interface AppHeaderProps {
   /** Labels key of the app's name, e.g. `app.console.name`. */
@@ -198,7 +199,12 @@ export function AppHeader({
         paddingInline: narrow ? 12 : 24,
         minWidth: 0,
         // The white top bar (UI pass 2): one in every layout, a 1px line below it.
-        minHeight: 56,
+        minHeight: HEADER_HEIGHT,
+        // It stays in view while the page scrolls: search, notifications and the user menu are
+        // always at hand (QA 12-13 C-17; the admin menu already sticks just below it).
+        position: 'sticky',
+        top: 0,
+        zIndex: token.zIndexBase + 10,
         backgroundColor: token.colorBgContainer,
         borderBottom: `1px solid ${mode === 'high_contrast' ? token.colorText : token.colorBorderSecondary}`,
         lineHeight: 'normal',

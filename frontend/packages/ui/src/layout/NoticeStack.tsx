@@ -1,5 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Button, Flex, Tooltip } from 'antd';
+import { Button, Flex, Tooltip, theme } from 'antd';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useLabel } from '../appearance';
@@ -31,6 +31,12 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
   // back when a new one appears. Kept for the tab's session (a reload keeps it too).
   const [texts, setTexts] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(readDismissed);
+  const { token } = theme.useToken();
+  // The tallest the strip has been while notices show: it never shrinks under the pointer when
+  // a live notice gets shorter (a stalled service recovering), only when the last one goes
+  // (QA 12-13 C-02: a click landed on the row that moved up).
+  const strip = useRef<HTMLDivElement>(null);
+  const [floor, setFloor] = useState(0);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -54,11 +60,23 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
     };
     update();
     const observer = new MutationObserver(update);
+    const box = strip.current;
+    const sizes =
+      box === null || typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            const height = box.getBoundingClientRect().height;
+            setFloor((before) => (height > before ? height : before));
+          });
+    if (box !== null) sizes?.observe(box);
     observer.observe(element, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
+      sizes?.disconnect();
     };
   }, []);
+  // The floor goes with the last notice: an empty strip takes no room.
+  if (count === 0 && floor !== 0) setFloor(0);
 
   const collapsed = count > 1 && !open;
   // Dismissed until a notice is added: hiding the strip never hides news (D-147 global fix 3).
@@ -72,7 +90,18 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
           compact strip: the banners lose their tall padding. */}
       <style>{`[${COLLAPSED}="true"] > [${EXTRA}="true"] { display: none; }
 [data-notice-strip] .ant-alert-banner { padding-block: 4px; }`}</style>
-      <Flex align="center" style={{ minWidth: 0 }}>
+      {/* One band: the notice, "N more" and the dismiss sit together on the page's surface,
+          never loose beside a coloured box (C-02). */}
+      <Flex
+        ref={strip}
+        align="center"
+        style={{
+          minWidth: 0,
+          minHeight: count > 0 ? floor : undefined,
+          background: count > 0 ? token.colorBgContainer : undefined,
+          borderBottom: count > 0 ? `1px solid ${token.colorBorderSecondary}` : undefined,
+        }}
+      >
         <div ref={ref} style={{ flex: 1, minWidth: 0 }} {...{ [COLLAPSED]: String(collapsed) }}>
           {children}
         </div>
@@ -82,6 +111,8 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
             size="small"
             aria-expanded={open}
             onClick={() => {
+              // Folding the others away is the person's own choice: the strip may shrink then.
+              if (open) setFloor(0);
               setOpen(!open);
             }}
             data-testid={testId === undefined ? undefined : `${testId}-toggle`}

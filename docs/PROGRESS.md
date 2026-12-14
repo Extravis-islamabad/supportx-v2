@@ -31,7 +31,7 @@
   `frontend/packages/eslint-plugin/channel-covers-pending.json` (93 at merge: lane A 48, lane B 45).
   Each lane removes its files as it converts them, and the list is deleted when it's empty.
   - [x] API, lint rule, package test and lane C's 23 files.
-  - [ ] Lane A's files, including the S3a ServiceRequestPage.
+  - [x] Lane A's files, including the S3a ServiceRequestPage (none left on the pending list, 2026-12-14; the 10 admin and identity files went to lanes B and C).
   - [ ] Lane B's files.
   - [ ] The empty list deleted (its own one-line PR).
 - **Blockers:** None. Homebrew, k3d 5.9.0, kubectl 1.37.1, Helm 4.3.1 and Rust 1.99.1 are installed
