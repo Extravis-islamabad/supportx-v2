@@ -233,6 +233,27 @@ function CiRecord({ ci }: { ci: Ci }) {
   const asked = params.get('tab');
   const tab: TabKey = TABS.find((key) => key === asked) ?? 'details';
 
+  const headerChips = [
+    stateOf === undefined ? null : (
+      <ToneTag key="state" tone={stateTone(stateOf)} testId="ci-header-state">
+        {nameOf(t, locale, stateOf, 'cmdb_ci_state')}
+      </ToneTag>
+    ),
+    ci.business_impact === null ? null : (
+      <ToneTag key="impact" tone={impactTone(ci.business_impact)} testId="ci-header-impact">
+        {t('cmdb.header.impact', { impact: t(`cmdb_impact.${ci.business_impact}`) })}
+      </ToneTag>
+    ),
+    health.unavailable || healthShown(health.byId.get(ci.id)) ? (
+      <CiHealthChip
+        key="health"
+        health={health.byId.get(ci.id)}
+        unavailable={health.unavailable}
+        focusable
+      />
+    ) : null,
+  ].filter((chip) => chip !== null);
+
   const save = (version: number) =>
     form.handleSubmit((values) => {
       update.mutate(
@@ -295,26 +316,12 @@ function CiRecord({ ci }: { ci: Ci }) {
           title={ci.name}
           tags={
             // Its state and business impact, as incidents show theirs (R5-UX-31); the MonetX
-            // health only for a CI MonetX watches.
-            <Flex gap={4} wrap>
-              {stateOf !== undefined && (
-                <ToneTag tone={stateTone(stateOf)} testId="ci-header-state">
-                  {nameOf(t, locale, stateOf, 'cmdb_ci_state')}
-                </ToneTag>
-              )}
-              {ci.business_impact !== null && (
-                <ToneTag tone={impactTone(ci.business_impact)} testId="ci-header-impact">
-                  {t('cmdb.header.impact', { impact: t(`cmdb_impact.${ci.business_impact}`) })}
-                </ToneTag>
-              )}
-              {(health.unavailable || healthShown(health.byId.get(ci.id))) && (
-                <CiHealthChip
-                  health={health.byId.get(ci.id)}
-                  unavailable={health.unavailable}
-                  focusable
-                />
-              )}
-            </Flex>
+            // health only for a CI MonetX watches. No chips at all: no empty row (lane C, #938).
+            headerChips.length === 0 ? undefined : (
+              <Flex gap={4} wrap>
+                {headerChips}
+              </Flex>
+            )
           }
           // Where the CI came from, said as such (R5-UX-32: "Added by hand" alone read oddly).
           meta={[t('cmdb.header.source', { source: t(`cmdb_ci_source.${ci.source}`) })]}
@@ -584,7 +591,11 @@ function CiRecord({ ci }: { ci: Ci }) {
           // Its own tab, as on other records, not under the details (R5-UX-32).
           {
             key: 'history',
-            label: t('cmdb.tab.history'),
+            // Its count, as the record carries it (live with the record channel).
+            label:
+              ci.history_count > 0
+                ? t('cmdb.tab.history_count', { count: ci.history_count })
+                : t('cmdb.tab.history'),
             children: tab === 'history' ? <CiHistory id={ci.id} /> : null,
           },
           {

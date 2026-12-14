@@ -137,6 +137,7 @@ describe('CMDB look (R5-UX-30/31)', () => {
     expect(stateTone({ api_name: 'own', built_in: false, category: 'end_of_life' })).toBe(
       'default',
     );
+    expect(stateTone({ api_name: 'ordered', built_in: false, category: 'active' })).toBe('info');
     expect(impactTone('critical')).toBe('error');
     expect(impactTone('high')).toBe('warning');
     expect(impactTone('unknown')).toBe('default');
@@ -179,7 +180,7 @@ describe('CMDB look (R5-UX-30/31)', () => {
     expect(screen.getByTestId('ci-record').textContent).toContain('Source: Entered by hand');
     // History is no longer under the details; its own tab lists each field once.
     expect(screen.queryByTestId('ci-history')).toBeNull();
-    fireEvent.click(within(screen.getByTestId('ci-tabs')).getByText('History'));
+    fireEvent.click(within(screen.getByTestId('ci-tabs')).getByText('History (1)'));
     const history = await screen.findByTestId('ci-history');
     await waitFor(() => {
       expect(history.textContent).toContain('Sana Malik');

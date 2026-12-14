@@ -33,11 +33,12 @@ const BUILT_IN_STATE_TONES: Record<string, Tone> = {
   retired: 'default',
 };
 
-/** The tag tone of a CI state: in use green, maintenance amber, end of life grey. */
+/** The tag tone of a CI state: in use green, maintenance amber, end of life grey, others blue. */
 export function stateTone(state: Pick<CiState, 'api_name' | 'built_in' | 'category'>): Tone {
   if (state.built_in) {
     const tone = BUILT_IN_STATE_TONES[state.api_name];
     if (tone !== undefined) return tone;
   }
-  return state.category === 'end_of_life' ? 'default' : 'success';
+  // A tenant's own active state says nothing about health: neutral blue, not green (lane C).
+  return state.category === 'end_of_life' ? 'default' : 'info';
 }

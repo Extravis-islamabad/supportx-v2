@@ -404,6 +404,7 @@ export const en = {
   'cmdb.tab.details': 'Details',
   'cmdb.tab.downtimes': 'Downtimes',
   'cmdb.tab.history': 'History',
+  'cmdb.tab.history_count': 'History ({{count}})',
   'cmdb.tab.impact': 'Impact',
   'cmdb.tab.map': 'Map',
   'cmdb.tab.versions': 'Versions',
