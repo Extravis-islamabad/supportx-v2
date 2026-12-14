@@ -37,6 +37,9 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
   // (QA 12-13 C-02: a click landed on the row that moved up).
   const strip = useRef<HTMLDivElement>(null);
   const [floor, setFloor] = useState(0);
+  // The leading notice's own colour: the band, "N more" and the dismiss sit inside it, never on
+  // the page's white beside a coloured notice (C-02 re-check).
+  const [tone, setTone] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -57,6 +60,9 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
       setTexts(showing.map((child) => child.textContent.trim()));
       setCritical(showing.some((child) => child.querySelector(CRITICAL) !== null));
       setOwnClose(first?.querySelector('.ant-alert-close-icon') != null);
+      const alert = first?.querySelector('.ant-alert');
+      const colour = alert == null ? '' : window.getComputedStyle(alert).backgroundColor;
+      setTone(colour === '' || colour === 'rgba(0, 0, 0, 0)' ? null : colour);
     };
     update();
     const observer = new MutationObserver(update);
@@ -69,7 +75,14 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
             setFloor((before) => (height > before ? height : before));
           });
     if (box !== null) sizes?.observe(box);
-    observer.observe(element, { childList: true, subtree: true, characterData: true });
+    // Class changes too: a notice changing type (or the theme) changes its colour.
+    observer.observe(element, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
     return () => {
       observer.disconnect();
       sizes?.disconnect();
@@ -87,18 +100,29 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
   return (
     <div data-testid={testId} data-notice-strip="true" hidden={hidden || undefined}>
       {/* Hidden notices stay mounted, so their own live state (and focus order) is kept. A
-          compact strip: the banners lose their tall padding. */}
+          compact strip: the banners lose their tall padding; on a phone the text keeps the
+          page's 16 px gutter and the dismiss stays off the edge (QA 12-14 R5-UX-38). */}
       <style>{`[${COLLAPSED}="true"] > [${EXTRA}="true"] { display: none; }
-[data-notice-strip] .ant-alert-banner { padding-block: 4px; }`}</style>
-      {/* One band: the notice, "N more" and the dismiss sit together on the page's surface,
-          never loose beside a coloured box (C-02). */}
+[data-notice-strip] .ant-alert-banner { padding-block: 4px; }
+@media (max-width: 575px) {
+  [data-notice-strip] .ant-alert-banner { padding-inline: 16px; }
+  [data-notice-strip] > div { padding-inline-end: 8px; }
+}`}</style>
+      {/* One band: the notice, "N more" and the dismiss sit together in the leading notice's
+          colour, never loose on white beside a coloured box (C-02). */}
       <Flex
         ref={strip}
         align="center"
+        // The floor holds only while the pointer is on the strip (so a click never lands on a row
+        // that moved up); once it leaves, a band left taller by a notice that went shrinks (C-02
+        // re-check).
+        onPointerLeave={() => {
+          if (floor !== 0) setFloor(0);
+        }}
         style={{
           minWidth: 0,
-          minHeight: count > 0 ? floor : undefined,
-          background: count > 0 ? token.colorBgContainer : undefined,
+          minHeight: count > 0 && floor > 0 ? floor : undefined,
+          background: count > 0 ? (tone ?? token.colorBgContainer) : undefined,
           borderBottom: count > 0 ? `1px solid ${token.colorBorderSecondary}` : undefined,
         }}
       >

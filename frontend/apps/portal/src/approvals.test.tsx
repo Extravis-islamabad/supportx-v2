@@ -216,6 +216,11 @@ describe('portal: approvals', () => {
     const marked = document.querySelector('nav .ant-menu-item-selected');
     expect(marked?.textContent).toBe('Approvals');
     expect(screen.getAllByRole('link', { name: 'Approvals' }).length).toBe(2); // nav and back
+    // The browser tab says Approvals too, never "My service requests" (C-02 re-check).
+    await waitFor(() => {
+      expect(document.title.startsWith('Approvals')).toBe(true);
+    });
+    expect(document.title).not.toContain('My service requests');
     await waitFor(() => {
       expect(screen.getByTestId('portal-service-request-answers').textContent).toContain(
         'Notepad++',
