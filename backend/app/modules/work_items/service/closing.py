@@ -40,7 +40,11 @@ from app.modules.work_items.domain.closure import (
 )
 from app.modules.work_items.domain.lifecycle import StatusCategory, TransitionDef, WorkItemAction
 from app.modules.work_items.domain.releases import EMERGENCY_PATH
-from app.modules.work_items.domain.templates import CONFIRMED_BY_REQUESTER, PickList
+from app.modules.work_items.domain.templates import (
+    CONFIRMED_BY_REQUESTER,
+    REJECTED_BY_APPROVAL,
+    PickList,
+)
 from app.modules.work_items.domain.types import GUIDED_ANALYSIS, WorkItemTypeCode
 from app.modules.work_items.infra.models import WorkItem
 from app.modules.work_items.service.catalogue import Catalogue
@@ -116,6 +120,9 @@ class MoveInput:
     # The requester's confirmation, or auto-close standing in for it: the only moves that may set
     # "confirmed_by_requester", so reports tell it from a technician's closure (D-107, QA BUG-04).
     requester_confirmation: bool = False
+    # An approval rejection that closes the record: the only move that sets "approval_rejected" (the
+    # coordinator, 2026-12-11), even where an admin retired it, so the close never fails.
+    approval_rejection: bool = False
     # A stage move's target before any automatic advance (completing a release's review closes
     # it in the same move): the status the move passes through (REQ-REL-051).
     passes_through: str | None = None
@@ -238,6 +245,23 @@ def _live_known_error(record: WorkItem) -> bool:
     )
 
 
+def _closure_code(cat: Catalogue, given: MoveInput) -> str | None:
+    """Why the move's closure code is refused, or None when it may be set (or none is given).
+
+    Two codes are the system's: the requester's confirmation (D-107) and an approval rejection
+    (the coordinator, 2026-12-11). Only their own move sets them; the rejection even where an
+    admin retired the code, so a rejection never fails to close.
+    """
+    code = given.closure_code
+    if not code:
+        return None
+    if code == CONFIRMED_BY_REQUESTER and not given.requester_confirmation:
+        return "requester_only"
+    if code == REJECTED_BY_APPROVAL:
+        return None if given.approval_rejection else "system_only"
+    return None if code in cat.reason_codes(PickList.CLOSURE_CODE) else "invalid_choice"
+
+
 def _check_rules(  # noqa: PLR0913 - the move and its context, explicit
     cat: Catalogue,
     record: WorkItem,
@@ -257,14 +281,11 @@ def _check_rules(  # noqa: PLR0913 - the move and its context, explicit
         if action == RESOLVE:
             step.changes["resolution_notified_at"] = None
         values[RESOLUTION] = text
-    if given.closure_code == CONFIRMED_BY_REQUESTER and not given.requester_confirmation:
-        problems.append((CLOSURE_CODE, "requester_only", {}))
+    if (wrong := _closure_code(cat, given)) is not None:
+        problems.append((CLOSURE_CODE, wrong, {}))
     elif given.closure_code:
-        if given.closure_code in cat.reason_codes(PickList.CLOSURE_CODE):
-            step.changes[CLOSURE_CODE] = given.closure_code
-            values[CLOSURE_CODE] = given.closure_code
-        else:
-            problems.append((CLOSURE_CODE, "invalid_choice", {}))
+        step.changes[CLOSURE_CODE] = given.closure_code
+        values[CLOSURE_CODE] = given.closure_code
     required = _required(cat, action, custom_keys)
     if action == CLOSE and review_open(record, given, required):
         # REQ-REL-051 AC1: the release's review is not completed; the message says so.
