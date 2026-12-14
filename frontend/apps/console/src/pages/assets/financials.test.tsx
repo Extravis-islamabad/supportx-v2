@@ -139,6 +139,31 @@ function api(roles: string[], routes = {}) {
 }
 
 describe('asset financials (REQ-AST-036..038)', () => {
+  it('QA P5-13: a PKR purchase reads in PKR, never as dollars, and nothing is summed across', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}?tab=financials`);
+    const fake = api(['tenant_admin'], {
+      [`GET /api/v1/assets/${asset.id}/financials`]: {
+        body: { ...money, purchase_currency: 'PKR', currency_differs: true },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const tab = await screen.findByTestId('asset-financials');
+    const purchase = within(tab).getByTestId('asset-fin-purchase').textContent;
+    expect(purchase).toContain('PKR');
+    expect(purchase).not.toContain('$');
+    expect(within(tab).getByTestId('asset-fin-book-value').textContent).toContain('PKR');
+    expect(within(tab).getByTestId('asset-fin-total').textContent).toBe('—');
+    expect(within(tab).getByTestId('asset-financials-currency')).toBeTruthy();
+    // Lane B (#878): the schedule and salvage are computed from the PKR price, never converted:
+    // they read in PKR too; cost lines are in the base currency and keep it.
+    const schedule = within(tab).getByTestId('asset-depreciation-schedule');
+    const scheduleText = schedule.textContent;
+    expect(scheduleText).toContain('PKR');
+    expect(scheduleText).not.toContain('$');
+    expect(within(tab).getByTestId('asset-costs-table').textContent).toContain('$');
+  });
+
   it('shows the four totals, where each depreciation setting came from, and the schedule', async () => {
     window.history.pushState({}, '', `/assets/${asset.id}?tab=financials`);
     const fake = api(['tenant_admin']);

@@ -390,6 +390,19 @@ describe('console: problems', () => {
     expect(screen.queryByText('Some things are needed before this can be done.')).toBeNull();
   });
 
+  it('QA P5-02: a stage move says where it went, never the action name', async () => {
+    window.history.pushState({}, '', `/problems/${PRB_ID}`);
+    api({
+      [`POST /api/v1/problems/${PRB_ID}/actions/analyse`]: {
+        body: { ...record, status: 'root_cause_found', version: record.version + 1 },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start the why-analysis' }));
+    expect(await screen.findByText('Moved to Root cause found.')).toBeDefined();
+    expect(screen.queryByText('Analyse')).toBeNull();
+  });
+
   it('shows the guided steps, the next move and the investigators', async () => {
     window.history.pushState({}, '', `/problems/${PRB_ID}`);
     api();

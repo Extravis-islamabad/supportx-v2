@@ -130,7 +130,11 @@ export function IncidentSla({
           {panel.policy_version != null && (
             // REQ-SLA-031 AC3: the version in use, linked to its definition for SLA admins.
             <>
-              {' · '}
+              {/* A spaced dot: the value cell is a flex box, which drops a text node's edge
+                  spaces (QA R2-9: "Default policy·Version 1"). */}
+              <span aria-hidden style={{ marginInline: 6 }}>
+                ·
+              </span>
               {can('sla.manage') ? (
                 <Link
                   to={`/admin/sla/policies?type=${byHand ? 'incident' : 'service_request'}&policy=${panel.policy_id}`}

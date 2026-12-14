@@ -90,7 +90,9 @@ export function FormSectionsEditor({
             {LANGUAGES.map((lang) => (
               <Form.Item
                 key={lang}
-                label={t('catalog_admin.sections.label_in', { language: t(`locale.${lang}`) })}
+                label={t('catalog_admin.sections.label_in', {
+                  language: t(`catalog_admin.lang.${lang}`),
+                })}
                 required={lang === 'en'}
               >
                 <Input

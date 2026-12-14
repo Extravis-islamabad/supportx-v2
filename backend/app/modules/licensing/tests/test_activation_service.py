@@ -265,6 +265,61 @@ async def test_rebind_only_after_the_key_is_gone(db: dict[str, Any]) -> None:
     assert db["record"].public_key != first  # a new key pair, the same installation
 
 
+class FieldGone(FakeStore):
+    """The chart keeps the key Secret; deployment.md's rebind deletes only its field."""
+
+    async def read_key(self) -> KeyRead:
+        return KeyRead(self.key, None) if self.key else KeyRead(None, "bad_answer")
+
+
+@pytest.mark.parametrize("store_type", [FakeStore, FieldGone], ids=["secret_gone", "field_gone"])
+async def test_init_with_a_recorded_installation_and_no_key_needs_a_rebind(
+    db: dict[str, Any], store_type: type[FakeStore]
+) -> None:
+    # Lane C's #913 review: `up` passes init on every run, so a restored database or a deleted
+    # key must never get a new key quietly (a silent re-bind, then read-only). The k3d proof
+    # found the real case reads as bad_answer (the Secret kept, its field deleted).
+    store = store_type()
+    await _run("init", store)
+    recorded = db["record"]
+    store.key, store.written = None, b""  # the key is gone, the record is not
+    with pytest.raises(ActivationError, match=r"^rebind_needed$"):
+        await _run("init", store)
+    assert store.written == b""  # no key written
+    assert db["record"] is recorded  # the record untouched
+    # The deliberate rebind works on the same state (deployment.md's procedure).
+    assert await _run("rebind", store) == {"installation_id": INSTALLATION, "rebound": True}
+    assert store.written != b""
+    assert db["record"].public_key != recorded.public_key
+
+
+async def test_a_key_field_that_is_there_but_unusable_is_never_overwritten(
+    db: dict[str, Any],
+) -> None:
+    store = FieldGone()
+    await _run("init", store)
+    recorded = db["record"]
+    store.key, store.written, store.write = None, b"", "exists"  # a corrupt value, still there
+    with pytest.raises(ActivationError, match=r"^rebind_needed$"):
+        await _run("init", store)
+    with pytest.raises(ActivationError, match=r"^key_bad_answer$"):
+        await _run("rebind", store)  # write_key_if_absent refuses a field that is there
+    assert store.written == b""
+    assert db["record"] is recorded
+
+
+async def test_init_again_on_an_activated_installation_changes_nothing(
+    db: dict[str, Any],
+) -> None:
+    store = FakeStore()
+    await _run("init", store)
+    recorded, store.key = db["record"], store.written
+    store.written, store.write = b"", "exists"  # the real store refuses a second key
+    assert await _run("init", store) == {"installation_id": INSTALLATION}
+    assert store.written == b""
+    assert db["record"] is recorded
+
+
 @pytest.mark.usefixtures("db")
 async def test_rebind_refuses_a_key_it_could_not_read() -> None:
     await _run("init", FakeStore())

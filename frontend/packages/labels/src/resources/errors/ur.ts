@@ -16,6 +16,9 @@ export const ur: LabelResource = {
   'errors.action_link_sign_in_required': 'اس درخواست کو منظور یا مسترد کرنے کے لیے سائن ان کریں۔',
   'errors.action_link_stale': 'یہ لنک بھیجے جانے کے بعد درخواست بدل گئی۔ اسے ایپ میں کھولیں۔',
   'errors.action_link_used': 'یہ لنک پہلے ہی استعمال ہو چکا ہے۔',
+  'errors.admin_email_in_use': 'یہ ای میل پتہ پہلے سے کسی دوسرے اکاؤنٹ کا ہے۔',
+  'errors.admin_inactive': 'یہ شخص غیر فعال ہے۔ پہلے اسے دوبارہ فعال کریں۔',
+  'errors.admin_not_a_technician': 'منتظم کا ٹیکنیشن ہونا ضروری ہے۔',
   'errors.ai_mask_pattern_name_taken': 'اس نام کا ایک اور پیٹرن پہلے سے موجود ہے۔',
   'errors.ai_mask_patterns_too_many': 'آپ زیادہ سے زیادہ {{max}} چھپانے کے پیٹرن رکھ سکتے ہیں۔',
   'errors.ai_output_unsafe':
@@ -1635,6 +1638,7 @@ export const ur: LabelResource = {
   'errors.template_not_found': 'یہ سانچہ اب موجود نہیں۔',
   'errors.tenant_admin_is_technician':
     'ٹیننٹ منتظم ٹیکنیشن ہی رہتا ہے۔ پہلے منتظم کا کردار ہٹائیں۔',
+  'errors.tenant_has_an_admin': 'اس ادارے کا پہلے سے ایک منتظم موجود ہے۔',
   'errors.tenant_not_found': 'آپ کا ادارہ نہیں مل سکا۔',
   'errors.tenant_not_provisioned':
     'آپ کا ادارہ ابھی SupportX میں ترتیب نہیں دیا گیا۔ براہِ کرم اپنے منتظم سے رابطہ کریں۔',

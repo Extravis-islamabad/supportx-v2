@@ -2,9 +2,10 @@ import { Alert, Form, Typography } from 'antd';
 import { useState } from 'react';
 
 import type { CatalogItemInput } from '@supportx/api-client';
+import { asFormRules, ruledItemForm, withRuleValues } from '@supportx/forms';
 import {
   Drawer,
-  QuestionField,
+  ItemQuestions,
   type QuestionValue,
   requesterQuestions,
   RichTextView,
@@ -31,6 +32,13 @@ export function PreviewDrawer({
   const questions = requesterQuestions(draft.questions ?? []);
   const [answers] = useState<Record<string, QuestionValue>>(() => startingAnswers(questions));
   const description = textIn(draft.descriptions ?? undefined, locale);
+  const ruled = ruledItemForm(
+    questions,
+    (draft.form_sections ?? []).map((section) => section.key),
+    asFormRules(draft.form_rules ?? []),
+    answers,
+    null,
+  );
   return (
     <Drawer
       open
@@ -47,24 +55,19 @@ export function PreviewDrawer({
       />
       <Typography.Paragraph>{textIn(draft.summaries ?? undefined, locale)}</Typography.Paragraph>
       {description !== '' && <RichTextView html={description} testId="cat-preview-description" />}
+      {/* The raise form's own layout, section headings included (QA P4-12), with its rules. */}
       <Form layout="vertical" disabled component="div" style={{ marginTop: 16 }}>
-        {questions.map((q) => (
-          <Form.Item
-            key={q.key}
-            label={textIn(q.label, locale) || q.key}
-            required={q.required}
-            extra={textIn(q.help, locale) || undefined}
-            htmlFor={`sr-q-${q.key}`}
-          >
-            <QuestionField
-              question={q}
-              value={answers[q.key] ?? null}
-              onChange={() => undefined}
-              locale={locale}
-              disabled
-            />
-          </Form.Item>
-        ))}
+        <ItemQuestions
+          questions={questions}
+          sections={draft.form_sections ?? []}
+          shown={ruled.shown}
+          required={ruled.required}
+          answers={withRuleValues(ruled, answers)}
+          onChange={() => undefined}
+          locale={locale}
+          disabled
+          testId="cat-preview-questions"
+        />
       </Form>
     </Drawer>
   );

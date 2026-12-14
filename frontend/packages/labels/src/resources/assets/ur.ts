@@ -361,6 +361,7 @@ export const ur: LabelResource = {
   'assets.audits.marked_by': 'نشان لگانے والا',
   'assets.audits.name': 'نام',
   'assets.audits.name_first': 'پہلے آڈٹ کو نام دیں۔',
+  'assets.audits.need_auditors': 'شروع کرنے سے پہلے کم از کم ایک آڈیٹر شامل کریں۔',
   'assets.audits.no_discrepancies': 'کوئی فرق نہیں۔',
   'assets.audits.no_items': 'اس آڈٹ کے دائرے میں کوئی اثاثہ نہیں۔',
   'assets.audits.none': 'ابھی کوئی آڈٹ نہیں۔ اپنے اثاثے گننے کے لیے ایک منصوبہ بنائیں۔',

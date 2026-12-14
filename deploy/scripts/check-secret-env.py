@@ -36,6 +36,10 @@ USERINFO = re.compile(r"[a-z][a-z0-9+.-]*://[^/@\s:]*:(?!\$\()[^/@\s]+@", re.IGN
 ALLOWED: dict[str, str] = {
     # The page Keycloak links to for a password reset: a public address, no secret in it.
     "SUPPORTX_PASSWORD_RESET_URL": "a public URL",
+    # The licence keystore's two Secrets, by NAME (WP-013 S2b-4): the worker reads them through
+    # the Kubernetes API with its own RBAC; the value is `<release>-licence-key`, never the key.
+    "SUPPORTX_LICENCE_KEY_SECRET": "a Secret's name",
+    "SUPPORTX_LICENCE_SEAL_SECRET": "a Secret's name",
 }
 
 

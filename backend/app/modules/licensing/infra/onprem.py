@@ -89,7 +89,7 @@ class LicenceCoreVerifier:
         self._core = core
         self._allow_unsigned = allow_unsigned
         self._allow_dev_core = allow_dev_core
-        self._dev_key = _dev_key(dev_public_key) if allow_dev_core else None
+        self._dev_key = dev_public_key_bytes(dev_public_key) if allow_dev_core else None
 
     def verify(self, raw: bytes) -> bytes:
         """The signed fields as canonical JSON (the unsigned file itself in dev and test)."""
@@ -108,7 +108,8 @@ class LicenceCoreVerifier:
         return verified.payload.encode()
 
 
-def _dev_key(encoded: str | None) -> bytes | None:
+def dev_public_key_bytes(encoded: str | None) -> bytes | None:
+    """The dev-test public key from its setting (base64, 32 bytes), or None when unset."""
     if encoded is None:
         return None
     try:

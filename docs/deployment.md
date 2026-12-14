@@ -105,6 +105,20 @@ announcement and a migration path that removes nothing silently (Haider's rule).
 - `values-staging.yaml` (D-169): on top of `values-single-node.yaml`, the staging laptop: its
   LAN name, its own CA's certificate, locally built images, demo data, laptop sizes. Only with
   [the staging laptop runbook](runbooks/staging-laptop.md).
+- `values-poc.yaml` (D-214): on top of `values-single-node.yaml`, the on-prem POC: one server
+  with 8 vCPU / 32 GB / **200 GB SSD** (the installer's pre-flight floor; ask the customer for
+  250 GB), fully offline, local AI off.
+  - **Disk:** PostgreSQL 60 + 15 GiB WAL, uploads 30 GiB, NATS 10 GiB. With the OS, k3s, images
+    and the kept bundle, that's about 190 GB.
+  - **Backups are on:** WAL archived continuously plus a daily base backup, restorable to any
+    moment within 30 days.
+  - **The backup target must be the bank's own S3-compatible storage, off the server.**
+    `supportx-install init` asks for it and refuses to finish without one; the file leaves it
+    empty on purpose, because empty means the server's own SeaweedFS, which doesn't survive losing
+    the server.
+  - Uploaded files are copied to the same target nightly (WP-014c).
+  - The images are today's (not Nuitka-compiled), allowed for the POC only, under a signed POC
+    agreement and a time-limited licence (D-214).
 - `values-ha.yaml` (WP-014b, ADR-038): three or more nodes. Two or three copies of every stateless
   component, PostgreSQL with one primary and two standbys, two PgBouncer copies, a three-server
   NATS cluster and Valkey with Sentinel. Copies sit on different nodes, each with a
@@ -794,6 +808,73 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## Install on one server (POC): `init`, `up`, the licence, the first tenant
+
+The order, as root on the server (Ubuntu 24.04; 8 vCPU, 32 GB, 200 GB free for `/var/lib/rancher`):
+
+1. `supportx-install verify --bundle DIR --key cosign.pub`: the bundle is the one Extravis signed.
+2. `supportx-install init --bundle DIR --key cosign.pub --host supportx.bank.example
+   (--tls-cert F --tls-key F | --self-signed)
+   (--backup-destination s3://bucket/path --backup-endpoint https://… --backup-keys-file F | --backup-local)`.
+   - Pre-flight first (CPU, memory, disk, kernel 5.15+, ports 80/443/6443, the clock synchronised):
+     a failure changes nothing and every reason is shown (exit 2).
+   - helm at the pinned version (downloaded, its SHA-256 checked), k3s from the bundle, our three
+     images imported into k3s under the names the chart pins (no registry, no token on the
+     server), the Secrets (created once, never shown), the TLS Secret and the backup keys.
+   - Every bundle file it uses is hashed as it is read: a file changed after `verify` is refused.
+   - `--self-signed` makes a POC CA in `/etc/supportx/tls/ca.crt`: browsers must trust it.
+   - The backup keys file holds `ACCESS_KEY_ID=…` and `ACCESS_SECRET_KEY=…` lines; the keys never
+     appear on a command line. `--backup-local` keeps backups on this server: they do not survive
+     losing it (said in the output).
+3. `supportx-install up`: the prerequisite charts, then SupportX with `values-single-node.yaml`,
+   `values-poc.yaml`, the bundle's image digests and this site's values, installed with ClamAV at
+   0 copies and `--wait` (so the post-install hooks find their database), then ClamAV started.
+   Each rollout is waited for in turn and a failure names it. ClamAV's state comes in one line. It
+   ends at the licence, printing the next commands.
+   **Install only with `supportx-install up`.** A `helm install` run by hand must use `--wait`:
+   without it the post-install hooks (sign-in addresses, licence activation) start before the
+   database is migrated and fail.
+4. `supportx-install activation-request --out activation-request.json`: send it to Extravis.
+5. `supportx-install import-licence licence.json`: the licence Extravis signed for this
+   installation (also while read-only, D-212).
+6. `supportx-install first-tenant --name … --slug … --admin-email … --admin-first-name …
+   --admin-last-name … --org-domain …`: the first organisation and its administrator (both names
+   are required: Keycloak's profile asks for them). It runs in a short-lived pod of its own whose
+   own process only idles; the command runs in it by `kubectl exec`, so its output never enters a
+   container log. The one-time password is printed once, on this terminal only (`--json`: field
+   `one_time_password`); it must be changed at first sign-in. A re-run
+   changes nothing; `--reset-admin` makes a new password (audited).
+
+Every command: exit 0 done, 1 a step failed (named), 2 refused before any change; `--json` prints
+one object `{command, ok, refused, steps: [{name, ok, detail}], next}`. `--mode offline` (the
+air-gapped install) comes after the POC. Two switches are for the CI rehearsal only and are
+refused unless the signed manifest's version is `0.0.0-rehearsal` (a release is always x.y.z):
+`init --preflight-floor ci` (smaller runners; sizes are still measured against the POC minimums
+and a warning says so; kernel, ports and clock are never relaxed) and `up --licence-mode
+subscription` (a release image always reads its licence file anyway, `LICENCE_FILE_REQUIRED`).
+
+## Asking Extravis for help: `support-bundle`
+
+When something is wrong, collect one file and send it to Extravis:
+
+```sh
+supportx-install support-bundle --out ~/supportx-help.tar.gz            # the last 24 hours
+supportx-install support-bundle --out ~/supportx-help.tar.gz --since 2h --kubectl /usr/local/bin/kubectl
+```
+
+- **What's in it:** kubectl's and the nodes' versions; the namespace's pods, deployments,
+  statefulsets, jobs, PVCs and events; each container's state; and each container's log since
+  `--since` (at most 2,000 lines each, a week at most). Every line passes through the same
+  redactor as our CI logs: a URL's login and query string, `password`, `secret`, `token`, `key`
+  and `code` values, `Bearer`/`Basic` credentials and JWTs are replaced with `<redacted>`.
+- **What's never in it:** Secrets, ConfigMaps, any full `-o yaml` (environment values could hold
+  secrets), and Keycloak's logs.
+- **The file:** written 0600, refused if it already exists. Its top folder is
+  `supportx-support-<UTC time>/`, so two bundles never mix when unpacked; `index.json` lists what
+  was collected and what couldn't be.
+- **Exit codes:** 0 written; 1 written, but some parts couldn't be read (each named); 2 refused,
+  nothing written.
+
 ## Offline bundle: what it carries (WP-014c S3)
 
 An offline install needs no network at all. Besides our three signed images, the chart and the
@@ -834,22 +915,39 @@ ClamAV's signature databases are not in the bundle; see below.
 
 ## ClamAV signatures offline: you fetch them, the installer checks them (WP-014c S3)
 
-ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos, and their
-terms don't clearly allow us to redistribute them, so **the offline bundle doesn't carry them**.
-You fetch them yourself with ClamAV's official tooling on a machine that has internet access,
-then carry the folder in like any other installer file.
+ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos. We don't
+redistribute them without Talos's written permission (D-220), so **the offline bundle doesn't carry
+them, and Extravis never fetches them for you**. You fetch them yourself, on **your own** machine
+that has internet access (our on-site engineer can help you there, on your machine, but never
+downloads them on Extravis systems or hands you files we fetched). Then carry the three files in
+like any other installer file.
 
-**On a connected PC** (Docker installed; ClamAV's own image and its `freshclam`, nothing else):
+**On a connected machine, with Cisco's `cvdupdate` (the usual way):** it needs Python 3.6 or newer.
+
+```sh
+python3 -m pip install --user cvdupdate
+cvd config set --dbs-directory ./clamav-signatures   # where it writes, so nothing is guessed
+cvd update
+```
+
+`cvd update` writes the current databases into that folder. Copy `main.cvd`, `daily.cvd` and
+`bytecode.cvd` to a USB drive or share (`main` and `daily` are required; the `.cdiff` patch files are
+not needed). Run it once and share the folder: the public mirrors rate-limit by address. Later
+updates: `python3 -m pip install --user --upgrade cvdupdate`, then `cvd update` again.
+
+**Or with Docker, through ClamAV's own image and its `freshclam`:**
 
 ```sh
 deploy/scripts/clamav-signatures.sh fetch ./clamav-signatures
 ```
 
-This runs the same ClamAV image the release uses, with `freshclam` against the official database
-mirror. It writes `main.cvd`, `daily.cvd` (or `.cld`) and `bytecode.cvd`. Don't copy database
-files from third-party mirrors or by hand: only freshclam (or Cisco's `cvdupdate` for a private
-mirror) fetches them as ClamAV intends. The public mirrors rate-limit by address, so fetch once
-and share the folder rather than fetching from every machine.
+This runs the same ClamAV image the release uses, with `freshclam` against the official mirror, and
+writes the same three files. Don't copy database files from third-party mirrors or by hand: only
+Cisco's `cvdupdate` or `freshclam` fetch them as ClamAV intends.
+
+**How old they are:** the security overview's "Virus signatures" line shows the loaded version and
+when Talos built it, and warns when they are older than the platform's limits (7 days, critical at
+14 by default). Repeat these steps before that, weekly for an offline site.
 
 **On the SupportX server**, with the release running:
 
@@ -871,9 +969,14 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
   steps: `helm upgrade --install … --set clamav.replicas=0 --wait` (everything else, with its
   post-install steps once the database and Keycloak are up), then
   `kubectl -n supportx scale statefulset/supportx-clamav --replicas=1` (ClamAV's pod, waiting;
-  `2` with the HA values). Not a second `helm upgrade`: every upgrade restarts the API pods for
-  that revision's migrations. Later upgrades use the chart's own replica count as usual. Then
-  load the signatures; clamd starts on them by itself, and the installer says so. Until then
+  `2` with the HA values). Not a second `helm upgrade`: every revision rolls the API pods (they
+  wait on that revision's migrate Job), which on a small server can miss its deadline. The scale
+  leaves kubectl owning ClamAV's replica count, and helm's server-side apply would refuse the
+  next upgrade on that field, so `supportx-install up` first hands only that field back to helm
+  (it removes kubectl's entry when it owns exactly `.spec.replicas`, and refuses anything wider).
+  On a single server, the supported way to upgrade or retry is always to re-run
+  `supportx-install up`, never a hand-run `helm upgrade`. Then load the signatures; clamd
+  starts on them by itself, and the installer says so. Until then
   uploads wait as "scanning", and the admin files page says the scanner does not answer.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
   loads none. If moving them in fails halfway, the previous files are put back, so clamd never
@@ -1277,6 +1380,62 @@ setting): it always reads the signed licence file in the Secret named by `app.li
 `SUPPORTX_ENTITLEMENT_PROVIDER` says (a different value is logged as
 `entitlement_provider_ignored`). With no licence file yet, SupportX starts **read-only** with the
 admin banner until a licence is imported (D-212); it is never refused.
+
+## Licence keystore, worker and activation (WP-013 S2b-4)
+
+On a licence-file install the chart adds (templates/licence.yaml; SaaS renders none of it):
+
+- **`<release>-licence-key` and `<release>-licence-seal`:** two Secrets the chart creates
+  **empty** and keeps (`helm.sh/resource-policy: keep`). Activation writes the installation's
+  private key into the first (field `installation.key`, once); the licence worker keeps the seal,
+  the audit chain head and the accepted licence's stamp in the second. Helm never owned their
+  data, so an upgrade leaves it, an uninstall leaves both Secrets, and a reinstall adopts them.
+  **Never** run `helm upgrade --force` or `kubectl replace` on them, and never back them up
+  into a ticket: the key is the installation's identity.
+- **The licence worker** (`<release>-licence-worker`, `python -m workers.licence_check`): checks
+  the licence every 15 minutes and records the decision the API applies. Its own ServiceAccount
+  alone may `get` the key and `get`/`patch` the seal, by name; API pods hold neither the names
+  nor a right. Both it and activation may `get` the `kube-system` Namespace (its UID binds the
+  licence to this cluster, D-213), nothing wider.
+- **Activation** (`<release>-licence-activate`, a post-install hook Job): runs
+  `workers.licence_activation init` once, at first install, under a hook-only ServiceAccount that
+  may `get`/`patch` the key Secret; the Job, its ServiceAccount and its rights are deleted when it
+  succeeds. An ordinary `helm upgrade` runs no activation. A failed activation stays for its log
+  (`kubectl logs job/<release>-licence-activate`): one JSON line with the refusal code.
+
+**Import a licence** (also while read-only, D-212), from the host:
+`kubectl exec -i deploy/<release>-licence-worker -n <namespace> -- python -m workers.licence_check --import /dev/stdin < licence.json`
+(`supportx-install import-licence` runs the same). The activation request for Extravis:
+`kubectl exec deploy/<release>-licence-worker -n <namespace> -- python -m workers.licence_activation request`.
+
+**After a lost keystore (rebind):** delete the key's field (never the installation record), then
+upgrade once with `--set licence.activation.onUpgrade=rebind` (on a single server:
+`supportx-install up --rebind-licence`): the same installation ID gets a new key, and the
+installation stays read-only until Extravis re-issues the licence for it. Run the next upgrades
+without the setting. `init` never does this by itself: with an installation recorded and no key
+it refuses with `rebind_needed` (a restored database, or a key Secret deleted by mistake), so a
+routine `supportx-install up` never re-binds silently. `onUpgrade=init` resumes a first activation that never
+finished; any other value is refused by the chart.
+
+## Temporal's shard count is set once
+
+The bundled Temporal fixes its number of history shards when its database is first created and
+won't start with another. `values-single-node.yaml` uses **8** (one node runs a few hundred timers
+a minute, and 8 start in seconds); the chart's default, for clusters, is 512. Choose it before the
+first install and never change it afterwards:
+
+- On install and upgrade the chart reads the running server's count (its `NUM_HISTORY_SHARDS`)
+  and refuses a `temporal.bundled.historyShards` that differs, naming both numbers. An existing
+  install keeps its count: an install made before 8 became the single-node default keeps 512, so
+  set `temporal.bundled.historyShards: 512` in your values file.
+- Where the chart can't read the cluster (`helm template`, GitOps), set
+  `temporal.bundled.liveHistoryShards` to the installation's count.
+- **The guard needs the running server.** If the Temporal Deployment is gone but its database
+  stays (bundled Temporal turned off, then on again), there is nothing to read and the guard
+  passes: set `temporal.bundled.liveHistoryShards` to the count it was created with before
+  turning it back on.
+- Only for a Temporal database you wiped on purpose, `temporal.bundled.reshardAcknowledged: true`
+  lets the count change.
 
 ## Upgrading: the licence check
 

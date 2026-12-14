@@ -286,6 +286,8 @@ function RoutingRules() {
       {/* A keyboard can reach and scroll the table's own scroll box (QA V-18, axe). */}
       <TableRegion label={t('automation.routing.rules')}>
         <Table<RoutingOut>
+          // Its own width, scrolled sideways on a phone, never names squeezed to a word a line (QA P4-10).
+          scroll={{ x: 'max-content' }}
           rowKey="id"
           loading={rules.isPending}
           dataSource={list}

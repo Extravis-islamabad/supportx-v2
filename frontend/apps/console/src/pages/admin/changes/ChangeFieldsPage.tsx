@@ -1,10 +1,11 @@
-import { Alert, Button, Checkbox, Flex, Select, Table, Typography } from 'antd';
+import { Alert, Button, Checkbox, Flex, Select, Skeleton, Table, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import {
   useChangeTemplates,
   useCustomFields,
+  useStagedSettings,
   useUpdateChangeTemplate,
   type ChangeTemplate,
 } from '@supportx/api-client';
@@ -21,6 +22,8 @@ import { fieldName } from '../../customFields/values';
 import { templateName } from '../../changes/labels';
 import { stageName } from '../../staged/labels';
 import { CustomFieldsTab } from '../incidents/CustomFieldsTab';
+import { SettingsBaseContext } from '../incidents/helpers';
+import { PickListEditor } from '../incidents/PickListEditor';
 
 // REQ-CHG-015: a change's own custom fields, and per template which fields each stage shows,
 // requires before it is left, or makes read-only (in it, or from it on). The template designer
@@ -65,7 +68,7 @@ export function ChangeFieldsPage() {
   const t = useLabel();
   const navigate = useNavigate();
   const { section } = useParams();
-  const active = section === 'stages' ? 'stages' : 'fields';
+  const active = section === 'stages' || section === 'closure-codes' ? section : 'fields';
   return (
     <Flex vertical gap={16} data-testid="change-fields">
       <SettingsPageHeader
@@ -88,6 +91,12 @@ export function ChangeFieldsPage() {
             key: 'stages',
             label: t('change_fields.tab.stages'),
             children: <StageRulesTab />,
+          },
+          // A change's own closure codes (QA P5-16: it offered an incident's "Fixed").
+          {
+            key: 'closure-codes',
+            label: t('pick_list.closure_code'),
+            children: <ClosureCodesTab />,
           },
         ]}
       />
@@ -230,5 +239,22 @@ function RulesGrid({ template }: { template: ChangeTemplate }) {
         </Button>
       </Flex>
     </Flex>
+  );
+}
+
+/** The change's closure codes, with the incidents' list editor on the change settings. */
+function ClosureCodesTab() {
+  const t = useLabel();
+  const settings = useStagedSettings('changes');
+  if (settings.data === undefined) return <Skeleton active />;
+  return (
+    <SettingsBaseContext.Provider value="changes">
+      <PickListEditor
+        list="closure_code"
+        title={t('pick_list.closure_code')}
+        description={t('change_fields.closure_codes_help')}
+        values={settings.data.closure_codes}
+      />
+    </SettingsBaseContext.Provider>
   );
 }

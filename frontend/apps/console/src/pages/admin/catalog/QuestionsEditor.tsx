@@ -27,6 +27,7 @@ import { lengthLimit, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { keyFrom } from './keys';
 import { TableColumnsEditor } from './TableColumnsEditor';
+import { useTextIn } from './textHints';
 
 const KINDS: CatalogQuestionKind[] = [
   'text',
@@ -63,14 +64,17 @@ function Texts({
   testId,
   limit,
   required,
+  what,
 }: {
   value: Record<string, string> | undefined;
   onChange: (next: Record<string, string>) => void;
   testId: string;
   limit: number;
   required?: boolean;
+  /** The field the texts are ("Help text in Arabic", QA P4-01). */
+  what: string;
 }) {
-  const t = useLabel();
+  const hintIn = useTextIn();
   return (
     <Flex gap={8} wrap>
       {LANGUAGES.map((lang) => (
@@ -79,8 +83,8 @@ function Texts({
           lang={lang}
           dir={lang === 'en' ? 'ltr' : 'rtl'}
           style={{ flex: '1 1 180px' }}
-          placeholder={t(`settings.name_in.${lang}`)}
-          aria-label={t(`settings.name_in.${lang}`)}
+          placeholder={hintIn(what, lang)}
+          aria-label={hintIn(what, lang)}
           aria-required={required === true && lang === 'en'}
           count={lengthLimit(limit)}
           value={value?.[lang] ?? ''}
@@ -199,6 +203,7 @@ export function QuestionsEditor({
           <Form layout="vertical" disabled={disabled} component="div">
             <Form.Item label={t('catalog_admin.form.label')} required>
               <Texts
+                what={t('catalog_admin.form.label')}
                 value={question.label}
                 onChange={(label) => {
                   put(index, { label });
@@ -317,6 +322,7 @@ export function QuestionsEditor({
             </Flex>
             <Form.Item label={t('catalog_admin.form.help')}>
               <Texts
+                what={t('catalog_admin.form.help')}
                 value={question.help}
                 onChange={(help) => {
                   put(index, { help });
@@ -456,6 +462,7 @@ export function OptionsEditor({
                 onChange(options, { ...labels, [code]: words });
               }}
               testId={`cat-question-${String(index)}-option-${String(i)}`}
+              what={t('catalog_admin.form.choice')}
               limit={120}
               required
             />

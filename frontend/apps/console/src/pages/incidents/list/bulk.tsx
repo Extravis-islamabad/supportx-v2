@@ -428,6 +428,7 @@ export function BulkDialog({
           </>
         )}
         {action === 'take' && <Typography.Text>{t(`${base}.bulk.take_hint`)}</Typography.Text>}
+        {action === 'delete' && <Typography.Text>{t(`${base}.bulk.delete_hint`)}</Typography.Text>}
         {action === 'resolve' && (
           <Input.TextArea
             aria-label={t('work_item.field.resolution')}

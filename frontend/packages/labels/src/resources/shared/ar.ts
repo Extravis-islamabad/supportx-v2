@@ -84,6 +84,7 @@ export const ar: LabelResource = {
     'توقفت الصفحة عن العمل. غالبًا ما تحل إعادة التحميل المشكلة. إذا تكرر ذلك، أرسل إلينا المرجع.',
   'crash.reload': 'إعادة تحميل الصفحة',
   'crash.title': 'حدث خطأ في هذه الصفحة',
+  'datetime.now': 'الآن',
   'datetime.time_zone_note': 'الأوقات حسب {{zone}}.',
   'dev.chart_aria': 'مخطط أعمدة لأعداد تذاكر تجريبية لكل يوم عمل.',
   'dev.chart_title': 'عرض توضيحي: التذاكر حسب اليوم',
@@ -456,6 +457,7 @@ export const ar: LabelResource = {
   'palette.placeholder_search': 'اكتب اسم صفحة أو رقم حادثة أو كلمات أو اسمًا…',
   'palette.searching': 'جارٍ البحث…',
   'palette.shortcut': 'Ctrl K',
+  'palette.shortcut_mac': '⌘ K',
   'palette.title': 'انتقال إلى',
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
@@ -693,7 +695,8 @@ export const ar: LabelResource = {
   'settings.incidents_title': 'إعدادات الحوادث',
   'settings.keep_editing': 'متابعة التحرير',
   'settings.keep_following': 'متابعة الحادث بعد تسليمه',
-  'settings.keep_following_help': 'محدد افتراضيًا في نافذة التسليم؛ ويمكن لمن يسلّم إلغاء تحديده.',
+  'settings.keep_following_help':
+    'محدد افتراضياً في نافذة التسليم، التي تظهر عندما يُخرج التسليم الحادثة من نطاق رؤيتك (إلى مجموعة لست عضواً فيها). يمكن لمن يسلّم إلغاء التحديد.',
   'settings.leave_body': 'تغييراتك في هذه الصفحة لم تُحفظ بعد.',
   'settings.leave_ok': 'غادر',
   'settings.leave_stay': 'ابقَ',

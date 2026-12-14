@@ -419,7 +419,7 @@ export function ChangePage() {
           {panel.data && <StageRail rail={panel.data.rail} testId="change-rail" />}
         </Card>
       }
-      panel={<ChangeProperties change={c} />}
+      panel={<ChangeProperties change={c} awaitingApproval={pending > 0} />}
     >
       {moving && (
         <StagedMoveDialog

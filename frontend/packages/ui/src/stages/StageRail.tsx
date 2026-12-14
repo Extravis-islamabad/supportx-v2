@@ -40,7 +40,14 @@ export function StageRail({ rail, testId }: { rail: RailStage[]; testId?: string
             <span
               data-testid={`rail-${stage.stage}`}
               title={name(stage.stage)}
-              style={{ whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'normal' }}
+              style={{
+                whiteSpace: 'normal',
+                overflowWrap: 'normal',
+                wordBreak: 'normal',
+                // On a long rail a name may wrap; every name then takes two lines' height, so
+                // the dates below stay on one row (QA R2-8: a release's nine stages).
+                ...(rail.length > 6 ? { display: 'inline-block', minHeight: '3.2em' } : {}),
+              }}
             >
               {name(stage.stage)}
             </span>

@@ -85,6 +85,45 @@ describe('StageBoard', () => {
     expect(within(screen.getByTestId('stage-board-column-build')).getByText('REL-1')).toBeTruthy();
   });
 
+  it('QA P5-09: the refusal goes once its card has moved (from its record, or live)', async () => {
+    const onMove = vi.fn(() => Promise.resolve('Testing must pass first.'));
+    function Live() {
+      const [list, setList] = useState(cards);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setList(list.map((c) => (c.id === 'r1' ? { ...c, column: 'deployment' } : c)));
+            }}
+          >
+            moved elsewhere
+          </button>
+          <StageBoard
+            columns={columns}
+            cards={list}
+            renderCard={(card) => <span>{card.name}</span>}
+            onMove={onMove}
+            label="Releases by stage"
+          />
+        </>
+      );
+    }
+    renderUi(<Live />);
+    const dataTransfer = transfer();
+    fireEvent.dragStart(screen.getByTestId('stage-board-card-r1'), { dataTransfer });
+    const target = screen.getByTestId('stage-board-column-deployment');
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+    await waitFor(() => {
+      expect(screen.getByTestId('stage-board-refusal').textContent).toBe(
+        'Testing must pass first.',
+      );
+    });
+    fireEvent.click(screen.getByText('moved elsewhere'));
+    expect(screen.getByTestId('stage-board-refusal').textContent).toBe('');
+  });
+
   it('a drop on its own column does nothing', () => {
     const onMove = vi.fn(() => Promise.resolve(null));
     board(onMove);
