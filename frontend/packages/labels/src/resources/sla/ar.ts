@@ -198,6 +198,7 @@ export const ar: LabelResource = {
   'sla.policy.field.sites_help': 'اقصرها على هذه المواقع؛ الموقع ذو السياسات الخاصة يفحصها أولًا.',
   'sla.policy.field.targets': 'الأهداف',
   'sla.policy.field.unit': 'الوحدة',
+  'sla.policy.same_as_resolution': 'كما في الحل',
   'sla.reapply.confirm_body':
     'يُعاد حساب كل سجل مفتوح على إصدار أقدم من بدايته، ويُسجل التجاوز فورًا لأي هدف فات موعده. ويُضاف إدخال في سجل كل سجل.',
   'sla.reapply.confirm_count_few':

@@ -164,6 +164,7 @@ export const en = {
     'Limit it to these sites; a site with its own policies checks them first.',
   'sla.policy.field.targets': 'Targets',
   'sla.policy.field.unit': 'Unit',
+  'sla.policy.same_as_resolution': 'Same as resolution',
   'sla.reapply.confirm_body':
     'Each open record on an older version is recalculated from its start, and a target already passed is breached at once. Each record gets a history entry.',
   'sla.reapply.confirm_count_one':

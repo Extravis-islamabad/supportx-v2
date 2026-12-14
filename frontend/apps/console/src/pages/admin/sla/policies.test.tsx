@@ -246,6 +246,30 @@ describe('Admin › SLA › Policies', () => {
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
+
+  it("D-224: a new update target takes the resolution target's calendar unless one is picked", async () => {
+    window.history.pushState({}, '', '/admin/sla/policies');
+    const fake = api({
+      me: ADMIN,
+      routes: { ...ROUTES, [`POST ${POLICIES}`]: { status: 201, body: VIP } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-policy-add'));
+    fireEvent.change(await screen.findByTestId('sla-policy-name'), {
+      target: { value: 'Update cadence' },
+    });
+    fireEvent.change(screen.getByTestId('sla-target-amount-update-p1'), {
+      target: { value: '1' },
+    });
+    expect(screen.getByText('Same as resolution')).toBeTruthy(); // the update row's calendar
+    fireEvent.click(screen.getByTestId('sla-policy-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', POLICIES)).toHaveLength(1);
+    });
+    expect(fake.find('POST', POLICIES)[0]?.body).toMatchObject({
+      targets: [{ kind: 'update', priority: 'p1', amount: 1, source: null }],
+    });
+  });
 });
 
 describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032)', () => {

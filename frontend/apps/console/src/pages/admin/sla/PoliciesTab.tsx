@@ -74,7 +74,10 @@ type PolicyType = (typeof POLICY_TYPES)[number];
 // REQ-SLA-006: the update cadence, a public update at least every so often.
 const KINDS: Kind[] = ['first_response', 'resolution', 'update'];
 const UNITS: Unit[] = ['minutes', 'hours', 'business_days'];
-const SOURCES: Source[] = ['site', 'group', 'fixed', 'around_the_clock'];
+const SOURCES: NonNullable<Source>[] = ['site', 'group', 'fixed', 'around_the_clock'];
+// D-224: an update row may take its priority's resolution calendar (null in the API); the select
+// needs a value of its own for that choice.
+const SAME_AS_RESOLUTION = 'same_as_resolution';
 // null: a row for every priority; the incident priorities after it, highest first.
 const PRIORITIES: (string | null)[] = [null, 'p1', 'p2', 'p3', 'p4'];
 // SLA fields and timestamps are not conditions (the API refuses them; see work_items/service/sla.py).
@@ -470,7 +473,8 @@ function PolicyEditor({
         priority,
         amount: null,
         unit: 'hours',
-        source: 'site',
+        // D-224: a new update row follows resolution's calendar unless the admin picks one.
+        source: kind === 'update' ? null : 'site',
         fixed_calendar_id: null,
         ...found,
         ...change,
@@ -668,15 +672,27 @@ function PolicyEditor({
                           />
                         </Space.Compact>
                         {found?.amount !== null && found?.amount !== undefined && (
-                          <Select<Source>
-                            value={found.source}
+                          <Select<string>
+                            value={found.source ?? SAME_AS_RESOLUTION}
                             onChange={(source) => {
-                              setCell(kind, priority, { source });
+                              setCell(kind, priority, {
+                                source: SOURCES.find((s) => s === source) ?? null,
+                              });
                             }}
-                            options={SOURCES.map((s) => ({
-                              value: s,
-                              label: t(`sla_calendar_source.${s}`),
-                            }))}
+                            options={[
+                              ...(kind === 'update'
+                                ? [
+                                    {
+                                      value: SAME_AS_RESOLUTION,
+                                      label: t('sla.policy.same_as_resolution'),
+                                    },
+                                  ]
+                                : []),
+                              ...SOURCES.map((s) => ({
+                                value: s,
+                                label: t(`sla_calendar_source.${s}`),
+                              })),
+                            ]}
                             style={{ minWidth: 200 }}
                             aria-label={t('sla.policy.field.calendar')}
                           />

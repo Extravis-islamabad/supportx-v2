@@ -396,7 +396,7 @@ def _rows_snapshot(rows: list[TargetRow]) -> list[dict[str, Any]]:
             "priority": r.priority,
             "amount": r.amount,
             "unit": r.unit.value,
-            "source": r.source.value,
+            "source": r.source.value if r.source else None,
             "fixed_calendar_id": str(r.fixed_calendar_id) if r.fixed_calendar_id else None,
         }
         for r in rows
@@ -410,7 +410,7 @@ def _rows_of(snapshot: Mapping[str, Any]) -> list[TargetRow]:
             priority=r["priority"],
             amount=r["amount"],
             unit=clocks.TargetUnit(r["unit"]),
-            source=CalendarSource(r["source"]),
+            source=CalendarSource(r["source"]) if r.get("source") else None,
             fixed_calendar_id=uuid.UUID(r["fixed_calendar_id"]) if r["fixed_calendar_id"] else None,
         )
         for r in snapshot.get("targets", [])
