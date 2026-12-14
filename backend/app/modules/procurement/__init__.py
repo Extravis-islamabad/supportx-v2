@@ -15,6 +15,7 @@ Public interface for other modules:
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
@@ -68,7 +69,7 @@ register_vendor_usage(contract_count_of)
 
 module = ModuleSpec(
     name="procurement",
-    routers=[router],
+    routers=[router, contract_router],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
