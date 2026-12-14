@@ -58,6 +58,7 @@ import {
 } from '@supportx/forms';
 import { useListFormat } from '@supportx/labels';
 import {
+  HEADER_HEIGHT,
   FormPage,
   FormProblem,
   FormSection,
@@ -1128,7 +1129,11 @@ export function NewIncidentPage() {
       }
       aside={
         sideColumn ? (
-          <Flex vertical gap={16} style={screens.lg ? { position: 'sticky', top: 16 } : undefined}>
+          <Flex
+            vertical
+            gap={16}
+            style={screens.lg ? { position: 'sticky', top: HEADER_HEIGHT + 16 } : undefined}
+          >
             <DuplicatesPanel found={duplicates.data} />
             {suggesting && (
               <KnowledgeSuggestions

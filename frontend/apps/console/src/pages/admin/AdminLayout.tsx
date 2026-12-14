@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import {
+  HEADER_HEIGHT,
   Drawer,
   NoAccess,
   PageHeader,
@@ -243,8 +244,8 @@ export function AdminLayout() {
           <div
             style={{
               position: 'sticky',
-              top: 72,
-              maxHeight: 'calc(100vh - 88px)',
+              top: HEADER_HEIGHT + 16,
+              maxHeight: `calc(100vh - ${String(HEADER_HEIGHT + 32)}px)`,
               overflowY: 'auto',
               paddingInlineEnd: 4,
               scrollbarWidth: 'thin',

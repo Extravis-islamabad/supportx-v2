@@ -260,6 +260,7 @@ export {
   type PausedCategory,
   type ReadOnlyPaused,
 } from './entitlements';
+export { useReleaseFlag, useReleaseFlags, type ReleaseFlags } from './releaseFlags';
 export {
   usePermissionCatalogue,
   useRole,
