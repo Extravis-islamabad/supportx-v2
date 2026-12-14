@@ -96,9 +96,10 @@ export function InlineField<V>({
   if (save === undefined) {
     return <span data-testid={`${testIdPrefix}-prop-${field}`}>{children}</span>;
   }
-  const close = () => {
+  /** `giveBack`: focus returns to the pencil; not when a dialog took over (it keeps focus). */
+  const close = (giveBack = true) => {
     setOpen(false);
-    setReturnFocus(true);
+    setReturnFocus(giveBack);
     setError(null);
     problem.clear();
     onEditing?.(-1);
@@ -115,7 +116,8 @@ export function InlineField<V>({
       })
       .catch((failure: unknown) => {
         if (failure instanceof HandedOff) {
-          close();
+          // The dialog now has focus: never pull it back to the pencil (lane B, #942).
+          close(false);
           return;
         }
         if (
@@ -210,7 +212,13 @@ export function InlineField<V>({
         >
           {t('actions.save')}
         </WriteButton>
-        <Button size="small" onClick={close} disabled={busy}>
+        <Button
+          size="small"
+          onClick={() => {
+            close();
+          }}
+          disabled={busy}
+        >
           {t('actions.cancel')}
         </Button>
       </Space>
@@ -220,7 +228,9 @@ export function InlineField<V>({
         fieldLabel={conflictLabel}
         onReload={() => {
           setConflict(null);
-          void reload().then(close);
+          void reload().then(() => {
+            close();
+          });
         }}
         onKeepMine={() => {
           // Keep mine = save mine on top of theirs, as the dialog says.

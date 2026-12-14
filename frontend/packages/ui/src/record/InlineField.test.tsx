@@ -120,7 +120,9 @@ describe('InlineField', () => {
       expect(screen.queryByTestId('inline-save-site_id')).toBeNull();
     });
     expect(screen.queryByText('Saved.')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByTestId('inline-error-site_id')).toBeNull(); // no error in the row
+    // The dialog that took over keeps focus: it is never pulled back to the pencil (lane B).
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Edit Site' }));
   });
 
   it('P4: a change made meanwhile is said, and the save is based on what was opened (409, never an overwrite)', async () => {
