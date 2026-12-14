@@ -107,7 +107,7 @@ export const en = {
   'dashboard_widget.open_by_technician': 'Open by technician',
   'dashboard_widget.open_by_technician.description':
     'Open incidents by technician, split by state.',
-  'dashboard_widget.overdue': 'Overdue',
+  'dashboard_widget.overdue': 'All overdue',
   'dashboard_widget.overdue.description': 'Open incidents past their resolution due time.',
   'dashboard_widget.overdue_list': 'Overdue list',
   'dashboard_widget.overdue_list.description':
