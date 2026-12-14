@@ -60,6 +60,7 @@ import { RISKS, useOwnList } from './lists';
 import { DecisionDialog } from '../requests/DecisionDialog';
 import { RELEASE_STAGES, listValueName, stageName, statusName } from './labels';
 import { ReleaseConflictsPanel } from './ReleaseConflicts';
+import { useHiddenPersonLabel } from '../../maskedPeople';
 
 const REVIEW_OUTCOMES = ['successful', 'successful_with_issues', 'failed'] as const;
 const WORK_OUTCOMES = ['passed', 'failed', 'partly_done'] as const;
@@ -281,17 +282,26 @@ function RolePicker({
   label,
   version,
   current,
+  currentName,
 }: {
   id: string;
   role: string;
   label: string;
   version: number;
   current: string | undefined;
+  /** The holder's name from the roles view, so the value never shows an ID (QA R4-13). */
+  currentName: string | undefined;
 }) {
   const t = useLabel();
+  const hidden = useHiddenPersonLabel();
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const candidates = useRoleCandidates(role, search, open);
+  // The current holder is always an option, named from the record (rule 5d: never a raw ID).
+  // The candidates load only when the picker opens, and may not include them (QA R4-13).
+  const options = new Map<string, string>();
+  if (current !== undefined) options.set(current, currentName ?? hidden ?? '');
+  for (const p of candidates.data ?? []) options.set(p.id, p.name);
   const setRole = useSetReleaseRole();
   const problem = useFormProblem();
   return (
@@ -308,7 +318,7 @@ function RolePicker({
         onSearch={setSearch}
         loading={candidates.isFetching}
         data-testid={`role-${role}`}
-        options={(candidates.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+        options={[...options].map(([value, label]) => ({ value, label }))}
         onChange={(user: string | undefined) => {
           setRole.mutate(
             { id, role, version, userIds: user === undefined ? [] : [user] },
@@ -355,6 +365,7 @@ export function RolesPart({ id }: { id: string }) {
               label={labelled(r.labels, locale, () => t(`work_item_role.${r.code}`))}
               version={view.version}
               current={r.user_ids[0]}
+              currentName={r.user_ids[0] === undefined ? undefined : view.people[r.user_ids[0]]}
             />
           ) : (
             <Typography.Text>

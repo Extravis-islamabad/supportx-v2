@@ -37,7 +37,6 @@ import {
   type AssetHistoryFilters,
   type AssetHistorySource,
   type AssetRecord,
-  type AssetState,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { useRecordChannel } from '@supportx/realtime';
@@ -67,7 +66,6 @@ import {
   type PanelSection,
   type PropertyItem,
   type RecordAction,
-  type Tone,
   Tabs,
 } from '@supportx/ui';
 
@@ -79,6 +77,7 @@ import { UserPicker } from '../incidents/pickers';
 import { CopyAssetDialog, MoveAssetDialog } from './AssetActions';
 import { AssetRelations } from './AssetRelations';
 import { AssetBookings } from './Bookings';
+import { STATE_TONES } from './stateTones';
 import { ageBetween, basisDay } from './age';
 import { okFooter } from './dialogOk';
 import { DisposalCard, DisposeAssetDialog } from './Disposal';
@@ -108,14 +107,6 @@ const TABS = [
   'history',
 ] as const;
 type TabKey = (typeof TABS)[number];
-// The state chip's tone by the state's category (D-155: what needs attention stands out).
-const STATE_TONES: Record<AssetState['category'], Tone> = {
-  in_stock: 'info',
-  in_use: 'success',
-  in_repair: 'warning',
-  retired: 'default',
-  disposed: 'default',
-};
 // REQ-AST-049: what the history can be narrowed to (each a field the asset's history records).
 const FILTER_FIELDS = [
   'name',
