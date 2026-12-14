@@ -770,8 +770,7 @@ def _first_licence_check(answer: st.Answer, run: st.Run) -> bool:
                 # True on a first install and on a licensed re-run alike: up reads no licence state.
                 "licence worker",
                 True,
-                "checked the installation: a licence can be imported "
-                "(an imported licence is kept)",
+                "checked the installation: a licence can be imported (an imported licence is kept)",
             )
         run(["sleep", "10"])
     return answer.add(
