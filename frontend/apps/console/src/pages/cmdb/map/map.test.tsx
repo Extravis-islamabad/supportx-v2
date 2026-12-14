@@ -322,6 +322,18 @@ describe('CMDB › the Map tab', () => {
     expect(screen.getByTestId('ci-tabs')).toBeDefined();
   });
 
+  it('a mouse click opens the same menu, and a restricted CI still has none (R5-6)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api();
+    window.history.pushState({}, '', `/cmdb/${CI}?tab=map`);
+    render(<Shown />);
+    fireEvent.click(await flowNode(`${CI}~r1`));
+    expect(screen.queryByTestId('ci-map-menu')).toBeNull();
+    fireEvent.click(await flowNode(OTHER));
+    const menu = await screen.findByTestId('ci-map-menu');
+    expect(within(menu).getByText('Remove: runs on Server SRV-01')).toBeDefined();
+  });
+
   it('refetches the map for a change on a shown CI only (one filtered list channel)', async () => {
     const realtime = scriptedRealtime();
     setDefaultClientFactory(realtime.factory);

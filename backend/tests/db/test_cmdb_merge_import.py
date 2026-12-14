@@ -27,7 +27,7 @@ from app.core.tenancy import TenantContext
 from app.modules.cmdb.domain.merge import NOT_PERMITTED
 from app.modules.cmdb.service import imports, links
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
-from tests.db.test_cmdb_api import _ci, _types
+from tests.db.test_cmdb_api import _ci, _eol_in_pickers, _states, _types
 from tests.db.test_cmdb_custom_fields import _field, _role_id
 from tests.db.test_cmdb_custom_fields import _rule as field_rule
 from tests.db.test_cmdb_relationships import _given, _link, _rel_types
@@ -376,6 +376,40 @@ async def test_a_restore_after_a_merge_warns_and_moves_nothing_back(world: World
         uuid.UUID(service["id"]),
     )
     assert [str(r["from_ci_id"]) for r in held] == [keep["id"]]
+
+
+async def test_the_merge_pick_offers_a_retired_duplicate_the_other_pickers_hide(
+    world: World,
+) -> None:
+    """R5-8: `include_end_of_life` widens the tenant's setting for the merge, never the scope."""
+    a = world.a
+    await _eol_in_pickers(world, a, left_out=True)
+    try:
+        retired = (await _states(world, a))["retired"]["id"]
+        made = await _ci(world, a, "Retired dupe R5-8", state_id=retired)
+        assert made.status_code == 201, made.text
+        params = {"search": "Retired dupe R5-8"}
+        hidden = await world.call("GET", f"{BASE}/cis/picker", a, a.admin, params=params)
+        assert hidden.json()["items"] == []
+        merge_pick = await world.call(
+            "GET",
+            f"{BASE}/cis/picker",
+            a,
+            a.admin,
+            params={**params, "include_end_of_life": "true"},
+        )
+        assert [c["id"] for c in merge_pick.json()["items"]] == [made.json()["id"]]
+        # Never wider than the reader's scope: a requester who can't see CIs still gets none.
+        refused = await world.call(
+            "GET",
+            f"{BASE}/cis/picker",
+            a,
+            a.requester,
+            params={**params, "include_end_of_life": "true"},
+        )
+        assert refused.status_code == 403 or refused.json()["items"] == []
+    finally:
+        await _eol_in_pickers(world, a, left_out=False)
 
 
 async def test_cis_of_two_types_are_never_merged(world: World) -> None:

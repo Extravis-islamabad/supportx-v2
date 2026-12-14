@@ -83,13 +83,18 @@ const REFERENCES = [
   'asset_id',
 ] as const;
 
+// A CI's address holds its UUID: anything else is "not found" at once, never sent to the API,
+// whose 422 read as "Some fields need your attention" (R5-1).
+const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** One configuration item (template A, D-147): live, edited in place, with its history. */
 export function CiPage() {
   const { id = '' } = useParams();
   const t = useLabel();
   const { can } = useAccess();
   const { has, isAdmin } = useLicence();
-  const found = useCi(id);
+  const valid = UUID_LIKE.test(id);
+  const found = useCi(valid ? id : undefined);
   const queryClient = useQueryClient();
   const shown = [
     queryKeys.cmdb.detail(id),
@@ -105,7 +110,7 @@ export function CiPage() {
   ];
   useRecordChannel(
     'ci',
-    id,
+    valid ? id : undefined,
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched every one
       // Its health from MonetX changed (REQ-CMDB-012): only the health is read again.
@@ -118,6 +123,13 @@ export function CiPage() {
   );
   if (!has('cmdb')) return <NotInPlan titleKey="nav.cmdb" isAdmin={isAdmin} />;
   if (!can('cmdb.view')) return <NoAccess titleKey="nav.cmdb" />;
+  if (!valid) {
+    return (
+      <div data-testid="ci-not-found">
+        <Result status="404" title={t('errors.cmdb_ci_not_found')} />
+      </div>
+    );
+  }
   if (found.isPending) return null;
   // A merged CI's ID opens its survivor, when the reader may see it (REQ-CMDB-017 AC2).
   const survivor =
@@ -145,7 +157,11 @@ function CiRecord({ ci }: { ci: Ci }) {
   const linked = useCiLinked(ci.id);
   const types = useCiTypes();
   const states = useCiStates();
-  const [editing, setEditing] = useState(false);
+  // A fresh copy opens in its editor (R5-4): it carries the source's name, so the person names
+  // it before two CIs read alike in lists, pickers and the map.
+  const [editing, setEditing] = useState(
+    () => new URLSearchParams(window.location.search).get('edit') === 'copy',
+  );
   const [moving, setMoving] = useState(false);
   const [merging, setMerging] = useState(false);
   const [raising, setRaising] = useState<RaiseKind>();
@@ -181,6 +197,13 @@ function CiRecord({ ci }: { ci: Ci }) {
   const healthIds = useMemo(() => [ci.id], [ci.id]);
   const health = useLiveCiHealth(healthIds, { listen: false });
   const [params, setParams] = useSearchParams();
+  // The copy's "open the editor" marker is used once, then leaves the address (R5-4).
+  useEffect(() => {
+    if (params.get('edit') !== 'copy') return;
+    const rest = new URLSearchParams(params);
+    rest.delete('edit');
+    setParams(rest, { replace: true });
+  }, [params, setParams]);
   const asked = params.get('tab');
   const tab: TabKey = TABS.find((key) => key === asked) ?? 'details';
 
@@ -316,7 +339,7 @@ function CiRecord({ ci }: { ci: Ci }) {
                       copy.mutate(crypto.randomUUID(), {
                         onSuccess: (made) => {
                           void message.success(t('cmdb.copied', { id: made.display_id }));
-                          void navigate(`/cmdb/${made.id}`);
+                          void navigate(`/cmdb/${made.id}?edit=copy`);
                         },
                         onError: reportError,
                       });

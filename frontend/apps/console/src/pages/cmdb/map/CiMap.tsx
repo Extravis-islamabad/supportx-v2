@@ -172,6 +172,15 @@ export function CiMap(props: CiMapProps) {
   const relName = (e: ShownEdge) =>
     relationshipName(t, locale, typeOf.get(e.edge.type_id), 'forward');
 
+  // Which nodes are shown, as one key: the canvas fits again when it changes (R5-7).
+  const nodeKeys = useMemo(
+    () =>
+      graph.nodes
+        .map((n) => n.key)
+        .sort()
+        .join('|'),
+    [graph.nodes],
+  );
   const nodes: CiFlowNode[] = graph.nodes.map((n) => {
     const at = shown.get(n.key) ?? { x: 0, y: 0 };
     const nodeHealth = healthOf(n);
@@ -451,6 +460,16 @@ export function CiMap(props: CiMapProps) {
           edges={edges}
           nodeTypes={NODE_TYPES}
           onNodesChange={onNodesChange}
+          // A click opens the node's actions too, as Enter does (R5-6: a mouse could reach
+          // them only through the keyboard). A drag is not a click; a CI you can't open has none.
+          onNodeClick={(_event, node) => {
+            if (byKey.get(node.id)?.node.restricted !== true) setMenu(node.id);
+          }}
+          // Right-click too, instead of the browser's own menu (lane C's R5-6 ask).
+          onNodeContextMenu={(event, node) => {
+            event.preventDefault();
+            if (byKey.get(node.id)?.node.restricted !== true) setMenu(node.id);
+          }}
           nodesConnectable={false}
           edgesFocusable={false}
           disableKeyboardA11y
@@ -475,7 +494,7 @@ export function CiMap(props: CiMapProps) {
           }}
         >
           <Background gap={20} />
-          <FitWhenReady />
+          <FitWhenReady nodeKeys={nodeKeys} />
           <Controls position={rtl ? 'bottom-right' : 'bottom-left'} showInteractive={false} />
           {menuNode !== undefined && (
             <Panel position={rtl ? 'top-left' : 'top-right'}>
@@ -543,16 +562,19 @@ export function CiMap(props: CiMapProps) {
   );
 }
 
-/** Fit once the nodes have their sizes (the designer's QA V-02 fix, reused). */
-function FitWhenReady() {
+/**
+ * Fit once the nodes have their sizes (the designer's QA V-02 fix, reused), and again whenever
+ * the set of nodes changes: a node added or expanded in must not land off the canvas (R5-7).
+ */
+function FitWhenReady({ nodeKeys }: { nodeKeys: string }) {
   const flow = useReactFlow();
   const ready = useNodesInitialized();
-  const done = useRef(false);
+  const fitted = useRef<string | null>(null);
   useEffect(() => {
-    if (!ready || done.current) return;
-    done.current = true;
+    if (!ready || fitted.current === nodeKeys) return;
+    fitted.current = nodeKeys;
     window.requestAnimationFrame(() => void flow.fitView(FIT));
-  }, [ready, flow]);
+  }, [ready, flow, nodeKeys]);
   return null;
 }
 
