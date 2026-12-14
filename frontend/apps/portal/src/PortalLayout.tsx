@@ -70,8 +70,11 @@ export function PortalLayout() {
     .map((m) => (m.handle as { titleKey?: LabelKey } | undefined)?.titleKey)
     .filter((k): k is LabelKey => k !== undefined)
     .at(-1);
+  // A request opened from Approvals is titled as Approvals, like the menu (QA 12-14 C-02 re-check).
+  const fromApprovals = new URLSearchParams(search).get('from') === 'approvals';
+  const shownKey: LabelKey | undefined = fromApprovals ? 'portal.approvals.title' : titleKey;
   useDocumentTitle(
-    titleKey === undefined ? [] : [{ label: t(titleKey) }],
+    shownKey === undefined ? [] : [{ label: t(shownKey) }],
     brandText(branding, 'portalName', locale) ?? t('app.portal.name'),
   );
   const session = useSession().data;
