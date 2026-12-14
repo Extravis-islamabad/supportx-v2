@@ -1436,3 +1436,37 @@ describe('console: the release list (WP-058b S5a)', () => {
     });
   });
 });
+
+describe('the release Roles tab (QA 12-14 R4-13)', () => {
+  it("shows a role holder's name before the picker opens, never their ID (rule 5d)", async () => {
+    const HOLDER = '01a2078c-f92d-7169-b185-81b91e6010c9';
+    api({
+      [`GET /api/v1/releases/${REL_ID}/roles`]: {
+        body: {
+          version: 7,
+          people: { [HOLDER]: 'Nadia Iqbal' },
+          roles: [
+            {
+              code: 'release_manager',
+              disabled: false,
+              from_record: false,
+              group_ids: [],
+              labels: null,
+              single: true,
+              system: true,
+              user_ids: [HOLDER],
+            },
+          ],
+        },
+      },
+    });
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Roles' }));
+    const picker = await screen.findByTestId('role-release_manager');
+    await waitFor(() => {
+      expect(picker.textContent).toContain('Nadia Iqbal');
+    });
+    expect(picker.textContent).not.toContain(HOLDER);
+  });
+});
