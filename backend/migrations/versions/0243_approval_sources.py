@@ -35,27 +35,31 @@ TABLE = "work_item_approvals"
 INDEX = "ix_wia_tenant_approver_state"
 
 
-def upgrade() -> None:
-    """Adds the three columns, their checks and the index."""
-    op.add_column(TABLE, sa.Column("source_kind", sa.String(10)))
-    op.add_column(TABLE, sa.Column("source_role", sa.String(40)))
-    op.add_column(TABLE, sa.Column("source_ref", sa.Uuid()))
-    op.create_check_constraint(
+CHECKS = (
+    (
         "source_kind_code",
-        TABLE,
         "source_kind IS NULL OR source_kind IN ('role', 'owner', 'named', 'fallback')",
-    )
+    ),
     # A role row names its role and an owner row its record; no other kind carries either.
-    op.create_check_constraint(
-        "source_role_kind",
-        TABLE,
-        "(source_kind IS NOT DISTINCT FROM 'role') = (source_role IS NOT NULL)",
-    )
-    op.create_check_constraint(
-        "source_ref_kind",
-        TABLE,
-        "(source_kind IS NOT DISTINCT FROM 'owner') = (source_ref IS NOT NULL)",
-    )
+    ("source_role_kind", "(source_kind IS NOT DISTINCT FROM 'role') = (source_role IS NOT NULL)"),
+    ("source_ref_kind", "(source_kind IS NOT DISTINCT FROM 'owner') = (source_ref IS NOT NULL)"),
+)
+
+
+def upgrade() -> None:
+    """Adds the three columns, their checks and the index.
+
+    Safe to run again (lane B's #898 review, 0241's pattern): the index's autocommit block
+    commits the columns and checks before the version stamp, so a run that stops there leaves
+    them in place with the database still at 0242. The rerun adds each column only if missing
+    and replaces each check.
+    """
+    op.add_column(TABLE, sa.Column("source_kind", sa.String(10)), if_not_exists=True)
+    op.add_column(TABLE, sa.Column("source_role", sa.String(40)), if_not_exists=True)
+    op.add_column(TABLE, sa.Column("source_ref", sa.Uuid()), if_not_exists=True)
+    for name, condition in CHECKS:
+        op.drop_constraint(op.f(f"ck_{TABLE}_{name}"), TABLE, type_="check", if_exists=True)
+        op.create_check_constraint(name, TABLE, condition)
     # Built CONCURRENTLY (0241's pattern): a plain build would block writes to every approval
     # while it runs (lane B).
     with op.get_context().autocommit_block():
