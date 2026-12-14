@@ -1,4 +1,4 @@
-"""Event contracts published by the procurement module (WP-049a s2: vendors).
+"""Event contracts published by the procurement module (WP-049a s2: vendors; WP-054: contracts).
 
 Payloads carry IDs and changed field *names* only, never a vendor's name or contact details
 (architecture.md §8.2). Consumers that need more read it through the module's service.
@@ -24,4 +24,25 @@ class VendorChanged(DomainEvent):
     changed_fields: list[str]
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (VendorChanged,)
+ContractChange = Literal[
+    "created", "updated", "status_changed", "deleted", "restored", "items_changed"
+]
+
+
+class ContractChanged(DomainEvent):
+    """A contract was added, changed, moved status, trashed or restored, or its items changed.
+
+    WP-054 S1 (REQ-CON-001, 003, 004, 012): IDs, the status code and changed field names only.
+    """
+
+    event_type: ClassVar[str] = "procurement.contract.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "contract"
+
+    contract_id: uuid.UUID
+    action: ContractChange
+    status: str
+    changed_fields: list[str]
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (VendorChanged, ContractChanged)
