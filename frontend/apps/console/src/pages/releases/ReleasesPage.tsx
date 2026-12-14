@@ -1,6 +1,6 @@
 import { AppstoreOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Flex, Input, Select, Space, Table, Tag } from 'antd';
+import { Button, Flex, Input, Select, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -33,8 +33,7 @@ import { ChangeBulkCancel } from '../changes/ChangeBulkCancel';
 import { ChangeBulkClose } from '../changes/ChangeBulkClose';
 import { BulkBar, BulkDialog, BulkProgress } from '../incidents/list/bulk';
 import { useBulkRefresh, type Selection } from '../incidents/list/model';
-import { PRIORITY_COLOURS } from '../incidents/priorityColours';
-import { StatusTag } from '../incidents/tags';
+import { PriorityTag, StatusTag } from '../incidents/tags';
 import { EMERGENCY_PATH, listValueName, stageName } from './labels';
 import { useOwnList } from './lists';
 import { ReleaseBulkRole } from './ReleaseBulkRole';
@@ -456,12 +455,9 @@ export function ReleasesPage() {
             title: titles.priority,
             width: widths.width('priority'),
             onHeaderCell: () => widths.header('priority'),
-            // A tag with the priority's colour, as on the incident list (QA 12-12 #10).
+            // The incident list's tag: the tenant's own priority colours (lane A's #918 note).
             render: (_, row) => (
-              <Tag data-priority={row.priority}>
-                <Badge color={PRIORITY_COLOURS[row.priority]} style={{ marginInlineEnd: 6 }} />
-                {t(`priority.${row.priority}`)}
-              </Tag>
+              <PriorityTag priority={row.priority} source={row.priority_source} />
             ),
           },
           ...(['manager', 'engineer'] as const).map((key) => ({

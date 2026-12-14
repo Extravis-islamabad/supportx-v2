@@ -26,28 +26,18 @@ import {
   useDateTime,
   useLabel,
   type PropertyItem,
-  type Tone,
 } from '@supportx/ui';
 
 import { StatusSlaCard } from '../incidents/RecordGlance';
 import { personName } from '../incidents/labels';
 import { riskTone } from './labels';
-import { listValueName, statusName } from '../staged/labels';
+import { listValueName, statusName, statusTone } from '../staged/labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 
 /**
  * The change's properties on the end side (template A): where it is, what kind it is, its risk
  * and its people. Only the fields that hold a value (D-155); editing stays in the tabs.
  */
-// A staged status's tone from its fixed meaning (open, waiting, resolved, finished).
-const CATEGORY_TONES: Record<string, Tone> = {
-  open: 'info',
-  paused: 'warning',
-  resolved: 'success',
-  closed: 'default',
-  canceled: 'default',
-};
-
 export function ChangeProperties({
   change,
   awaitingApproval = false,
@@ -153,11 +143,7 @@ export function ChangeProperties({
               item={change}
               statusTag={
                 <ToneTag
-                  tone={
-                    awaitingApproval
-                      ? 'warning'
-                      : (CATEGORY_TONES[change.status_category] ?? 'default')
-                  }
+                  tone={statusTone(change.status_category, awaitingApproval)}
                   testId="change-glance-status"
                 >
                   {statusName(t, change.status)}

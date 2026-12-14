@@ -1414,8 +1414,11 @@ upgrade once with `--set licence.activation.onUpgrade=rebind` (on a single serve
 installation stays read-only until Extravis re-issues the licence for it. Run the next upgrades
 without the setting. `init` never does this by itself: with an installation recorded and no key
 it refuses with `rebind_needed` (a restored database, or a key Secret deleted by mistake), so a
-routine `supportx-install up` never re-binds silently. `onUpgrade=init` resumes a first activation that never
-finished; any other value is refused by the chart.
+routine `supportx-install up` never re-binds silently. A key field that is there but holds no
+valid key (a hand edit, a damaged backup) is not a lost keystore: activation stops with
+`key_corrupt` and never offers a rebind. Change nothing and send a support bundle to Extravis.
+`onUpgrade=init` resumes a first activation that never finished; any other value is refused by the
+chart.
 
 ## Temporal's shard count is set once
 

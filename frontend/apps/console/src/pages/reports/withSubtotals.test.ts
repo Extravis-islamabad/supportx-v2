@@ -28,18 +28,18 @@ describe('withSubtotals (C-09)', () => {
     const shown = withSubtotals(rows, [subtotal('network', 7), subtotal('desktop', 4)]);
 
     expect(shown.filter((r) => r.subtotal === true).map((r) => r.keys[0])).toEqual([
-      'desktop',
       'network',
+      'desktop',
     ]);
     const keys = shown.map(tableKey);
     expect(new Set(keys).size).toBe(keys.length);
-    // Each subtotal comes after the last of its own rows.
+    // Each value's rows stay together, in first-appearance order, its subtotal right after.
     expect(shown.map((r) => `${r.subtotal === true ? 'sub:' : ''}${r.keys.join('/')}`)).toEqual([
       'network/s1',
-      'desktop/s1',
-      'sub:desktop',
       'network/s2',
       'sub:network',
+      'desktop/s1',
+      'sub:desktop',
     ]);
   });
 

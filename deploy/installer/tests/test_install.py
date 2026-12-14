@@ -450,8 +450,11 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     assert not [c for c in run.commands if "scale" in c]  # ClamAV not started on a refusal
 
 
-@pytest.mark.parametrize("code", ["rebind_key_present", "key_mismatch", "cluster_unverified",
-                                  "not_initialised", "key_forbidden"])  # fmt: skip
+REFUSALS = ["rebind_key_present", "key_mismatch", "key_corrupt", "cluster_unverified",
+            "not_initialised", "key_forbidden"]  # fmt: skip
+
+
+@pytest.mark.parametrize("code", REFUSALS)
 def test_each_activation_refusal_has_its_own_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: str
 ) -> None:
@@ -559,6 +562,21 @@ def test_a_licence_goes_in_on_stdin_and_a_large_file_is_refused(tmp_path: Path) 
     assert run.commands[0][-3:] == ["workers.licence_check", "--import", "/dev/stdin"]
     licence.write_bytes(b"x" * (il.MAX_LICENCE + 1))
     assert il.import_licence(argparse.Namespace(file=str(licence)), Fake()).refused
+
+
+@pytest.mark.parametrize(
+    ("code", "words"),
+    [("key_field_missing", "--rebind-licence"), ("key_corrupt", "don't rebind")],
+)
+def test_a_refused_activation_request_says_what_to_do(code: str, words: str) -> None:
+    # Lane C's #924 note: a gone or corrupt key names its next step, not a bare code.
+    run = Fake({"exec": (1, json.dumps({"error": code}) + "\n")})
+    answer = il.activation_request(argparse.Namespace(out=None), run)
+    assert not answer.ok
+    detail = answer.steps[-1].detail
+    assert detail.startswith(f"refused: {code}: ")
+    assert words in detail
+    assert "support-bundle" in detail
 
 
 def test_a_refused_licence_shows_the_code() -> None:

@@ -25,6 +25,20 @@ describe('chart kit (REQ-RPT-044)', () => {
     expect(slices[0]).toMatchObject({ name: 'P1', value: 3, itemStyle: { color: '#c00' } });
   });
 
+  it('keeps a series colour (priority as the second grouping, QA R3-1)', () => {
+    const option = kitOption({
+      type: 'stacked_bar',
+      categories: ['Network team'],
+      series: [
+        { name: 'P1', values: [2], color: '#c00' },
+        { name: 'Other', values: [1] },
+      ],
+    }) as Any;
+    const [p1, other] = option.series as Any[];
+    expect(p1?.color).toBe('#c00');
+    expect(other?.color).toBeUndefined();
+  });
+
   it('stacks, fills areas and samples large line series', () => {
     const stacked = kitOption({
       type: 'stacked_bar',
