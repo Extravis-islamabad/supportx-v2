@@ -948,7 +948,7 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
               {
                 key: 'reminders',
                 title: t('reminders.title'),
-                bare: true,
+                testId: 'inc-panel-reminders',
                 children: <RecordReminders recordId={item.id} />,
               },
               // WP-046b S4 (REQ-INC-129): announcements made from it, live.
