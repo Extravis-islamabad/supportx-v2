@@ -490,6 +490,7 @@ export const ar: LabelResource = {
   'errors.field.child_has_children': 'لهذا الحادث حوادث فرعية، فلا يمكن أن يصبح فرعيًا.',
   'errors.field.choices_required': 'أضف خيارًا واحدًا على الأقل.',
   'errors.field.ci_not_linkable': 'لا يمكنك ربط عنصر التهيئة هذا، أو أنه غير موجود.',
+  'errors.field.cmdb_import_ambiguous_state': 'لأكثر من حالة هذا الاسم: استخدم رمزها.',
   'errors.field.cmdb_import_unknown_impact': 'استخدم منخفض أو متوسط أو مرتفع أو حرج.',
   'errors.field.cmdb_import_unknown_state': 'لا توجد حالة بهذا الاسم أو الرمز.',
   'errors.field.code_taken': 'هذا الرمز مستخدم بالفعل.',

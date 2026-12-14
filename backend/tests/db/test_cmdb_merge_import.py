@@ -492,6 +492,20 @@ async def test_states_and_impacts_import_by_the_words_people_see(world: World) -
     problems = {(p["row"], p["field"], p["code"]) for p in checked["problems"]}
     assert (5, "state", "cmdb_import_unknown_state") in problems
     assert (6, "business_impact", "cmdb_import_unknown_impact") in problems
+    # A tenant state named like a built-in's label: the name is refused, the code still works.
+    made = await world.call(
+        "POST",
+        f"{BASE}/ci-states",
+        a,
+        a.admin,
+        json={"api_name": f"in_use_{tag}", "names": {"en": "In use"}, "category": "active"},
+        headers=_new(),
+    )
+    assert made.status_code == 201, made.text
+    twice = (f"Name,State\nTwin {tag},In use\nCoded {tag},in_use_{tag}\n").encode()
+    second = await _worked(world, a, await _upload(world, a, twice, type_code="server"))
+    assert (second["created_count"], second["failed_count"]) == (1, 1), second["problems"]
+    assert {p["code"] for p in second["problems"]} == {"cmdb_import_ambiguous_state"}
 
 
 def _sources(ci: dict[str, Any]) -> dict[str, str]:

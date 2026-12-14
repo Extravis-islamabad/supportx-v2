@@ -37,7 +37,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -493,9 +493,20 @@ def _impact(value: str) -> str | None:
     return None
 
 
-async def _state(session: AsyncSession, value: str) -> Any:  # noqa: ANN401 - a UUID or None
-    """A state's ID from its code, a built-in's label or a tenant state's name, any language."""
-    wanted = _words(value)
+_STATE_WORDS = "cmdb_import_state_words"
+_AMBIGUOUS = object()  # a word two states answer to: refused, never a silent first match
+
+
+async def _state_words(session: AsyncSession) -> dict[str, Any]:
+    """{words: state ID} for every live state, built once per session.
+
+    Lane C's #950 note: never one query per row. A word more than one state answers to maps to
+    `_AMBIGUOUS`, refused instead of a silent first match.
+    """
+    cached = session.info.get(_STATE_WORDS)
+    if cached is not None:
+        return cast("dict[str, Any]", cached)
+    words: dict[str, Any] = {}
     rows = (
         await session.execute(
             select(CiState.id, CiState.api_name, CiState.built_in, CiState.names).where(
@@ -504,13 +515,20 @@ async def _state(session: AsyncSession, value: str) -> Any:  # noqa: ANN401 - a 
         )
     ).tuples()
     for state_id, api_name, built_in, names in rows:
-        words = {_words(api_name)}
+        own = {_words(api_name)}
         if built_in:
-            words |= {_words(plain_label(f"cmdb_ci_state.{api_name}", lang)) for lang in LANGUAGES}
-        words |= {_words(str(n)) for n in (names or {}).values() if n}
-        if wanted in words:
-            return state_id
-    return None
+            own |= {_words(plain_label(f"cmdb_ci_state.{api_name}", lang)) for lang in LANGUAGES}
+        own |= {_words(str(n)) for n in (names or {}).values() if n}
+        for word in own - {""}:
+            seen = words.get(word)
+            words[word] = state_id if seen is None or seen == state_id else _AMBIGUOUS
+    session.info[_STATE_WORDS] = words
+    return words
+
+
+async def _state(session: AsyncSession, value: str) -> Any:  # noqa: ANN401 - a UUID or a marker
+    """A state's ID from its code, a built-in's label or a tenant state's name, any language."""
+    return (await _state_words(session)).get(_words(value))
 
 
 async def _ci_values(session: AsyncSession, values: Mapping[str, str]) -> dict[str, Any]:
@@ -531,6 +549,8 @@ async def _ci_values(session: AsyncSession, values: Mapping[str, str]) -> dict[s
         state_id = await _state(session, state)
         if state_id is None:
             raise RowProblem(column="state", code="cmdb_import_unknown_state")
+        if state_id is _AMBIGUOUS:
+            raise RowProblem(column="state", code="cmdb_import_ambiguous_state")
         found["state_id"] = state_id
     return found
 
