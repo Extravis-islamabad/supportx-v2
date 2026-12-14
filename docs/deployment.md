@@ -1417,6 +1417,19 @@ it refuses with `rebind_needed` (a restored database, or a key Secret deleted by
 routine `supportx-install up` never re-binds silently. `onUpgrade=init` resumes a first activation that never
 finished; any other value is refused by the chart.
 
+## Release flags (ADR-058)
+
+Release flags hide unfinished work until it ships (architecture.md §16.1). They are never
+licensing: the licence still says everything the edition includes, and Admin › Licence and plan
+shows a flagged-off feature as "coming in a later release".
+
+- Set them in the Helm value `releaseFlags`, as `{code: true|false}`. The API reads them at start,
+  so a change takes effect after the upgrade restarts it.
+- The codes are listed in `backend/app/shared/release_flags/registry.py`, each with its default
+  and owner. An unknown code is ignored (logged once at start).
+- Shipped off: `projects`, `msp`, `sandbox`, `config_as_code`, `custom_functions`,
+  `compliance_packs`.
+
 ## Temporal's shard count is set once
 
 The bundled Temporal fixes its number of history shards when its database is first created and
