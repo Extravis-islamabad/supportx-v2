@@ -1,0 +1,201 @@
+import { ApiError } from '@supportx/api-client';
+import { App, Button, Input, Space, Typography } from 'antd';
+import { useState, type ReactNode } from 'react';
+
+import { useLabel } from '../appearance';
+import { ConflictDialog } from '../errors/ConflictDialog';
+import { FormProblem } from '../errors/FormProblem';
+import { markHandled } from '../errors/reporter';
+import { useFormProblem } from '../errors/useFormProblem';
+import { EditableValue } from '../layout/PropertyList';
+import { lengthLimit } from '../lengthLimit';
+import { WriteButton } from '../licence/WriteButton';
+
+/**
+ * One record property edited in place (QA 12-14 R5-UX-13; the incident panel's editor, made
+ * shared): the value is the control; a click or its pencil opens the editor, with Save and
+ * Cancel, Esc to cancel, the "why" a tenant may require, field errors on the field, any other
+ * refusal in the row, and the version-conflict dialog. It knows no record type: the caller gives
+ * the control, how a value becomes the PATCH's changes, and the save (the type's own PATCH with
+ * If-Match, so rules, history and live updates follow as for the form).
+ *
+ * Only offered where the server says the field is editable for this reader (ADR-047): a caller
+ * passes no `save` for a read-only or withheld field, and the value then shows as it is.
+ */
+export function InlineField<V>({
+  field,
+  label,
+  value: saved,
+  version,
+  save,
+  toChanges,
+  control,
+  reload,
+  conflictLabel,
+  needsWhy = false,
+  empty = false,
+  onEditing,
+  testIdPrefix = 'inline',
+  children,
+}: {
+  /** The field's API name (test IDs and the conflict dialog). */
+  field: string;
+  label: string;
+  /** The value now, as the control takes it. */
+  value: V;
+  /** The record's version (sent as If-Match by `save`). */
+  version: number;
+  /** The type's PATCH; it resolves when saved and rejects with the API's problem. */
+  save: ((changes: Record<string, unknown>, version: number) => Promise<unknown>) | undefined;
+  /** The PATCH body for a value (most fields: `{ [field]: value }`). */
+  toChanges?: (value: V) => Record<string, unknown>;
+  /** The editing control, given the value being edited, its setter and an id for its label. */
+  control: (props: { value: V; set: (next: V) => void; id: string }) => ReactNode;
+  /** Fetches the record again; resolves with its new version (for "keep mine" after a conflict). */
+  reload: () => Promise<number | null>;
+  /** A field's name in the conflict dialog. */
+  conflictLabel: (name: string) => string;
+  /** The tenant asks why for this field (kept in history). */
+  needsWhy?: boolean;
+  /** Nothing saved yet: reads "Add". */
+  empty?: boolean;
+  /** +1 while an editor is open, -1 when it closes (a page may hold live refreshes meanwhile). */
+  onEditing?: (delta: number) => void;
+  testIdPrefix?: string;
+  /** The value as it shows when not editing. */
+  children: ReactNode;
+}) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState<V>(saved);
+  const [why, setWhy] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState<unknown>(null);
+  const problem = useFormProblem();
+  const id = `${testIdPrefix}-${field}`;
+
+  if (save === undefined) {
+    return <span data-testid={`${testIdPrefix}-prop-${field}`}>{children}</span>;
+  }
+  const close = () => {
+    setOpen(false);
+    setError(null);
+    problem.clear();
+    onEditing?.(-1);
+  };
+  const submit = (at: number) => {
+    const changes = toChanges === undefined ? { [field]: value } : toChanges(value);
+    if (needsWhy) changes.edit_reason = why;
+    problem.clear();
+    setBusy(true);
+    save(changes, at)
+      .then(() => {
+        void message.success(t('incidents.saved'));
+        close();
+      })
+      .catch((failure: unknown) => {
+        if (
+          failure instanceof ApiError &&
+          failure.isConflict &&
+          failure.code === 'version_conflict'
+        ) {
+          setConflict(failure);
+          return;
+        }
+        if (failure instanceof ApiError && failure.fieldErrors.length > 0) {
+          markHandled(failure);
+          setError(failure.fieldErrors.map((e) => t(e.message_key, e.params)).join(' '));
+          return;
+        }
+        problem.show(failure);
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+
+  if (!open) {
+    return (
+      <EditableValue
+        label={label}
+        empty={empty}
+        testId={`${testIdPrefix}-edit-${field}`}
+        onEdit={() => {
+          setValue(saved);
+          setWhy('');
+          setOpen(true);
+          onEditing?.(1);
+        }}
+      >
+        <span data-testid={`${testIdPrefix}-prop-${field}`}>{children}</span>
+      </EditableValue>
+    );
+  }
+  return (
+    <Space
+      direction="vertical"
+      style={{ width: '100%' }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !busy) close();
+      }}
+    >
+      {control({ value, set: setValue, id })}
+      {needsWhy && (
+        <label htmlFor={`${id}-why`}>
+          <Typography.Text type="secondary">{t('incidents.edit_reason')}</Typography.Text>
+        </label>
+      )}
+      {needsWhy && (
+        <Input
+          id={`${id}-why`}
+          value={why}
+          count={lengthLimit(500)}
+          onChange={(event) => {
+            setWhy(event.target.value);
+          }}
+          data-testid={`${testIdPrefix}-why-${field}`}
+        />
+      )}
+      {error !== null && (
+        <Typography.Text type="danger" role="alert" data-testid={`${testIdPrefix}-error-${field}`}>
+          {error}
+        </Typography.Text>
+      )}
+      <FormProblem problem={problem} />
+      <Space>
+        <WriteButton
+          size="small"
+          type="primary"
+          loading={busy}
+          onClick={() => {
+            submit(version);
+          }}
+          data-testid={`${testIdPrefix}-save-${field}`}
+        >
+          {t('actions.save')}
+        </WriteButton>
+        <Button size="small" onClick={close} disabled={busy}>
+          {t('actions.cancel')}
+        </Button>
+      </Space>
+      <ConflictDialog
+        open={conflict !== null}
+        error={conflict}
+        fieldLabel={conflictLabel}
+        onReload={() => {
+          setConflict(null);
+          void reload().then(close);
+        }}
+        onKeepMine={() => {
+          // Keep mine = save mine on top of theirs, as the dialog says.
+          setConflict(null);
+          void reload().then((fresh) => {
+            if (fresh !== null) submit(fresh);
+          });
+        }}
+      />
+    </Space>
+  );
+}

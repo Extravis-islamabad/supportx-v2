@@ -103,6 +103,7 @@ export function EditableValue({
   };
   return (
     <div
+      className="sx-editable"
       onClick={click}
       onMouseEnter={() => {
         setHover(true);
@@ -111,31 +112,40 @@ export function EditableValue({
         setHover(false);
       }}
       style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: SPACE.xxs,
         cursor: 'pointer',
         borderRadius: token.borderRadiusSM,
         marginInline: -SPACE.xxs,
         paddingInline: SPACE.xxs,
         minHeight: 22,
+        // A light edge at rest, so a value that edits never looks like a read-only one (R5-UX-13;
+        // not a dotted underline, which means "has a tooltip" elsewhere); stronger on hover.
+        boxShadow: `0 0 0 1px ${hover ? token.colorBorder : token.colorBorderSecondary}`,
         background: hover ? token.colorFillTertiary : undefined,
-        boxShadow: hover ? `0 0 0 1px ${token.colorBorder}` : undefined,
       }}
     >
-      {empty ? (
-        <Typography.Text type="secondary" style={{ fontSize: TYPE.data }}>
-          {t('layout.add_value')}
-        </Typography.Text>
-      ) : (
-        children
-      )}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        {empty ? (
+          <Typography.Text type="secondary" style={{ fontSize: TYPE.data }}>
+            {t('layout.add_value')}
+          </Typography.Text>
+        ) : (
+          children
+        )}
+      </span>
       <button
         type="button"
         className="sx-edit-trigger"
         aria-label={t('layout.edit_field', { field: label })}
+        title={t('layout.edit_field', { field: label })}
         onClick={(event) => {
           event.stopPropagation();
           onEdit();
         }}
         data-testid={testId}
+        style={{ color: token.colorTextSecondary }}
       >
         <EditOutlined aria-hidden />
       </button>

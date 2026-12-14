@@ -1,0 +1,100 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { ApiError } from '@supportx/api-client';
+import { Input } from 'antd';
+import { describe, expect, it, vi } from 'vitest';
+
+import { renderUi } from '../test/render';
+import { InlineField } from './InlineField';
+
+// R5-UX-13: one shared in-place editor for record panels, with a cue that it edits.
+
+function field(save?: (changes: Record<string, unknown>, version: number) => Promise<unknown>) {
+  return (
+    <InlineField<string>
+      field="site_id"
+      label="Site"
+      value="hq"
+      version={4}
+      save={save}
+      reload={() => Promise.resolve(5)}
+      conflictLabel={(name) => name}
+      control={({ value, set, id }) => (
+        <Input
+          id={id}
+          aria-label="Site"
+          value={value}
+          onChange={(event) => {
+            set(event.target.value);
+          }}
+        />
+      )}
+    >
+      Islamabad
+    </InlineField>
+  );
+}
+
+describe('InlineField', () => {
+  it('an editable value shows it: a light edge at rest and a named pencil', () => {
+    renderUi(field(() => Promise.resolve()));
+    const value = screen.getByTestId('inline-prop-site_id').closest('.sx-editable');
+    if (!(value instanceof HTMLElement)) throw new Error('no editable value');
+    expect(value.style.boxShadow).toMatch(/^0 0 0 1px /);
+    expect(screen.getByRole('button', { name: 'Edit Site' })).toBeTruthy();
+  });
+
+  it('with no save (read only or withheld) it is plain text, with no edge and no pencil', () => {
+    renderUi(field(undefined));
+    expect(screen.getByTestId('inline-prop-site_id').closest('.sx-editable')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Site' })).toBeNull();
+  });
+
+  it('saves the change with the version read, and closes', async () => {
+    const save = vi.fn(() => Promise.resolve());
+    renderUi(field(save));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Site' }), { target: { value: 'dxb' } });
+    fireEvent.click(screen.getByTestId('inline-save-site_id'));
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith({ site_id: 'dxb' }, 4);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('inline-save-site_id')).toBeNull();
+    });
+  });
+
+  it('Esc cancels without saving; a field error shows on the field', async () => {
+    const save = vi.fn(() =>
+      Promise.reject(
+        new ApiError(
+          422,
+          {
+            type: 'about:blank',
+            title: 'Invalid',
+            status: 422,
+            code: 'validation_failed',
+            message_key: 'errors.validation_failed',
+            params: {},
+            errors: [
+              {
+                field: 'body.site_id',
+                code: 'not_found',
+                message_key: 'errors.field.not_found',
+                params: {},
+              },
+            ],
+          },
+          null,
+        ),
+      ),
+    );
+    renderUi(field(save));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Site' }), { key: 'Escape' });
+    expect(screen.queryByTestId('inline-save-site_id')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
+    fireEvent.click(screen.getByTestId('inline-save-site_id'));
+    expect(await screen.findByTestId('inline-error-site_id')).toBeTruthy();
+  });
+});
