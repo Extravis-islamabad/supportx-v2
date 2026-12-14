@@ -33,8 +33,11 @@ from sqlalchemy import Select, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import SESSION_TENANT_KEY
+from app.core.config import Settings
+from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
+from app.core.logging import get_logger
+from app.core.tenancy import TenantContext
 from app.modules.identity_access import Subject, user_names
 from app.modules.organization import base_currency, existing_unit_ids, regional_defaults
 from app.modules.procurement.domain import contracts as rules
@@ -55,6 +58,9 @@ from app.shared.events import record_event
 from app.shared.history import Change, ChangeKind, Source, record_changes
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
+from app.shared.tenants import PausedCategory, Skip, each_tenant
+
+log = get_logger(__name__)
 
 VIEW = "contracts.view"
 CREATE = "contracts.create"
@@ -842,3 +848,20 @@ async def expire_due(session: AsyncSession, today: date) -> int:
         changes = [Change("status", ContractStatus.ACTIVE.value, ContractStatus.EXPIRED.value)]
         await _saved(session, None, row, changes, action="status_changed", source="system")
     return len(due)
+
+
+# Paused for a read-only tenant (D-212: no writes); the next writable run catches up, as every
+# contract past its end date is expired then.
+WHEN_READ_ONLY = Skip(PausedCategory.AUTOMATIONS)
+
+
+async def expiry_sweep(database: Database, settings: Settings) -> None:
+    """Hourly, in every tenant with app.tenant_id set (RLS): each tenant's midnight is caught."""
+    del settings
+    async for tenant in each_tenant(
+        database, purpose="procurement__contract_expiry", when_read_only=WHEN_READ_ONLY
+    ):
+        async with database.tenant_session(TenantContext(tenant)) as session:
+            count = await expire_due(session, await tenant_today(session))
+        if count:
+            log.info("contracts_expired", tenant_id=str(tenant), contracts=count)
