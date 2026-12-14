@@ -839,6 +839,10 @@ ACTIVATION_REFUSED = {
         "the licence key Secret holds a key that does not match this installation's record "
         f"(another installation's key, or a half-done rebind): don't change anything; {SUPPORT}"
     ),
+    "key_corrupt": (
+        "the licence key Secret's field holds something that is not a valid key (a hand edit or "
+        f"a damaged backup): don't delete or change it, and don't rebind; {SUPPORT}"
+    ),
     "cluster_unverified": (
         "the licence activation could not read this cluster's identity (kube-system), so it "
         "binds nothing: run `supportx-install up` again in a minute; if it repeats, " + SUPPORT
