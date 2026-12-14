@@ -1323,6 +1323,8 @@ export {
   delegationKeys,
   useChangeApprovers,
   useAssignServiceRequest,
+  useUpdateServiceRequest,
+  type ServiceRequestPatch,
   useTakeServiceRequest,
   useServiceRequestAction,
   useActionLink,

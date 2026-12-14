@@ -386,4 +386,40 @@ describe('console: change advisory boards', () => {
       expect(fake.find('GET', '/api/v1/change-boards').length).toBeGreaterThan(before);
     });
   });
+
+  it('R5-UX-13/22: the change owner edits in place like every panel value, through assign', async () => {
+    const OWNER = '01a1a2b3-0000-7000-8000-0000000c0a09';
+    const fake = api({
+      'GET /api/v1/changes/assignees': {
+        body: [
+          {
+            id: OWNER,
+            display_name: 'Owais Owner',
+            email: 'owais@example.com',
+            open_count: 0,
+            group_ids: [],
+          },
+        ],
+      },
+      [`POST /api/v1/changes/${CHG_ID}/assign`]: {
+        body: { ...change, technician_id: OWNER, version: 7 },
+      },
+    });
+    window.history.pushState({}, '', `/changes/${CHG_ID}`);
+    render(<App />);
+    const props = await screen.findByTestId('change-props');
+    // At rest it reads as a value with the edit cue, not a live select (R5-UX-22).
+    expect(within(props).queryByTestId('change-owner')).toBeNull();
+    fireEvent.click(await within(props).findByRole('button', { name: 'Edit Change owner' }));
+    const select = await screen.findByTestId('change-owner');
+    fireEvent.mouseDown(select.querySelector('.ant-select-selector') ?? select);
+    fireEvent.click(await screen.findByTitle('Owais Owner'));
+    fireEvent.click(screen.getByTestId('change-panel-save-technician_id'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/changes/${CHG_ID}/assign`)).toHaveLength(1);
+    });
+    const call = fake.find('POST', `/api/v1/changes/${CHG_ID}/assign`)[0];
+    expect(call?.body).toMatchObject({ technician_id: OWNER });
+    expect(call?.headers.get('If-Match')).toBe('"6"');
+  });
 });
