@@ -31,7 +31,7 @@
   `frontend/packages/eslint-plugin/channel-covers-pending.json` (93 at merge: lane A 48, lane B 45).
   Each lane removes its files as it converts them, and the list is deleted when it's empty.
   - [x] API, lint rule, package test and lane C's 23 files.
-  - [ ] Lane A's files, including the S3a ServiceRequestPage.
+  - [x] Lane A's files, including the S3a ServiceRequestPage (none left on the pending list, 2026-12-14; the 10 admin and identity files went to lanes B and C).
   - [ ] Lane B's files.
   - [ ] The empty list deleted (its own one-line PR).
 - **Blockers:** None. Homebrew, k3d 5.9.0, kubectl 1.37.1, Helm 4.3.1 and Rust 1.99.1 are installed
@@ -40,6 +40,13 @@
   the account billing problem is fixed; then set back to private (D-015).
 
 ### Known gaps
+
+- **Merged and converted records close with no closure code (the coordinator, 2026-12-11).** An
+  approval rejection that closes a change or a request now closes it with the system code
+  "approval_rejected" (seed v8). A merge or a convert keeps no code on purpose: the status
+  (Merged, Converted) says why. Any future "closed without a code" count must leave those two
+  statuses out; no report counts it today. The change success rate is unaffected: it counts
+  implementation outcomes, which a rejected change never has.
 
 - **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
   console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:

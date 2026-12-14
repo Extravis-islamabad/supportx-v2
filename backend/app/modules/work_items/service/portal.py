@@ -18,7 +18,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import PermissionSpec
@@ -26,9 +26,7 @@ from app.core.errors import FieldError, NotFound, PermissionDenied, ValidationFa
 from app.modules import service_catalog
 from app.modules.identity_access import (
     Subject,
-    direct_reports,
     people_matching,
-    person_placement,
     user_contacts,
     user_names,
 )
@@ -65,16 +63,24 @@ from app.modules.work_items.infra.models import (
     WorkItemStageSchedule,
     WorkItemTemplate,
 )
-from app.modules.work_items.service import approval_stage, catalogue, resolution, templates
+from app.modules.work_items.service import catalogue, resolution, templates
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.conversations import RequesterReply, add_requester_reply
+
+# The portal's read rule lives in portal_access, light enough for the realtime routes to import
+# (tests/test_test_select.py); its names stay importable from here.
+from app.modules.work_items.service.portal_access import (
+    VIEW,
+    VIEW_DEPARTMENT,
+    VIEW_REPORTS,
+    _base,
+    reach_predicate,
+    readable,
+    viewer,
+)
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.api.listing import ListQuery, PageResult, paginate
 from app.shared.history import Source
-
-VIEW = "requests.view"
-VIEW_DEPARTMENT = "work_items.view_department"
-VIEW_REPORTS = "work_items.view_reports"
 
 # D-129: engine-level, for every work item type (registered through work_items' ModuleSpec);
 # no role holds them by default.
@@ -83,59 +89,6 @@ PERMISSIONS: tuple[PermissionSpec, ...] = (
     PermissionSpec(VIEW_DEPARTMENT, "incident", defaults=(("department_viewer", "all"),)),
     PermissionSpec(VIEW_REPORTS, "incident"),
 )
-
-
-def _scopes(subject: Subject, permission: str) -> set[str]:
-    return {grant.scope for grant in subject.grants.get(permission, ())}
-
-
-async def viewer(session: AsyncSession, subject: Subject) -> Viewer:
-    """The signed-in person's portal reach (the one place D2 is decided)."""
-    reach = {PortalReach.OWN}
-    departments: frozenset[uuid.UUID] = frozenset()
-    sites: frozenset[uuid.UUID] = frozenset()
-    reports: frozenset[uuid.UUID] = frozenset()
-    view = _scopes(subject, VIEW)
-    if "all" in view:
-        reach.add(PortalReach.ALL)
-    placement = await person_placement(session, subject.user_id)
-    # The person's own site (as a requester), not the sites of their support groups.
-    if "site" in view and placement.site_id is not None:
-        reach.add(PortalReach.SITE)
-        sites = frozenset({placement.site_id})
-    if subject.holds(VIEW_DEPARTMENT) and placement.department_id is not None:
-        reach.add(PortalReach.DEPARTMENT)
-        departments = frozenset({placement.department_id})
-    if subject.holds(VIEW_REPORTS):
-        found = await direct_reports(session, subject.user_id)
-        if found:
-            reach.add(PortalReach.REPORTS)
-            reports = frozenset(found)
-    return Viewer(subject.user_id, frozenset(reach), departments, sites, reports)
-
-
-def _people(ids: frozenset[uuid.UUID]) -> ColumnElement[bool]:
-    return or_(WorkItem.requester_id.in_(ids), WorkItem.on_behalf_of_id.in_(ids))
-
-
-def reach_predicate(viewer: Viewer, only: PortalReach | None = None) -> ColumnElement[bool]:
-    """SQL for the records the viewer sees: all of their reach, or `only` one (a filter).
-
-    The same rules as `domain.portal.reaches`, which the tests hold this to.
-    """
-    wanted = viewer.reach if only is None else viewer.reach & {only}
-    if PortalReach.ALL in wanted:
-        return WorkItem.id.is_not(None)
-    parts: list[ColumnElement[bool]] = []
-    if PortalReach.OWN in wanted:
-        parts.append(_people(frozenset({viewer.user_id})))
-    if PortalReach.REPORTS in wanted and viewer.report_ids:
-        parts.append(_people(viewer.report_ids))
-    if PortalReach.DEPARTMENT in wanted and viewer.department_ids:
-        parts.append(WorkItem.department_id.in_(viewer.department_ids))
-    if PortalReach.SITE in wanted and viewer.site_ids:
-        parts.append(WorkItem.site_id.in_(viewer.site_ids))
-    return or_(*parts) if parts else false()
 
 
 # --- reading --------------------------------------------------------------------------------------
@@ -193,10 +146,6 @@ class PortalRecord:
         if self.known_problem is not None:
             out["known_problem"] = self.known_problem
         return out
-
-
-def _base(wtype: WorkItemType) -> Select[WorkItem]:
-    return select(WorkItem).where(WorkItem.type == wtype.code, WorkItem.deleted_at.is_(None))
 
 
 async def _rules(session: AsyncSession, template_ids: set[uuid.UUID]) -> dict[uuid.UUID, Any]:
@@ -349,28 +298,14 @@ async def get_record(
     session: AsyncSession, subject: Subject, record_id: uuid.UUID, wtype: WorkItemType = INCIDENT
 ) -> PortalRecord:
     """One record in the viewer's reach; out of reach is 404, never 403 (no existence leak)."""
-    seen_by = await viewer(session, subject)
-    record = await session.scalar(
-        _base(wtype).where(WorkItem.id == record_id, reach_predicate(seen_by))
-    )
-    if record is None and wtype is SERVICE_REQUEST:
-        record = await _as_approver(session, subject, record_id)
-    if record is None:
+    found = await readable(session, subject, record_id, wtype)
+    if found is None:
         raise NotFound(code="work_item_not_found")
-    shaped = await _shape(session, seen_by, [record])
+    shaped = await _shape(session, found.seen_by, [found.record])
     if shaped:
         return shaped[0]
     # Only an approver gets here: the request's own fields, what its requester sees, no more.
-    return (await _shape(session, seen_by, [record], reach=PortalReach.APPROVER))[0]
-
-
-async def _as_approver(
-    session: AsyncSession, subject: Subject, record_id: uuid.UUID
-) -> WorkItem | None:
-    """The request when the person is named on one of its approvals (QA10-P2-06), else None."""
-    if not await approval_stage.is_named_approver(session, subject.user_id, record_id):
-        return None
-    return await session.scalar(_base(SERVICE_REQUEST).where(WorkItem.id == record_id))
+    return (await _shape(session, found.seen_by, [found.record], reach=PortalReach.APPROVER))[0]
 
 
 # --- reporting an issue (REQ-INC-028) ---------------------------------------------------------

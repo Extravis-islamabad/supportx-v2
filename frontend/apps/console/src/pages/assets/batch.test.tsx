@@ -29,6 +29,14 @@ import {
   selectAllOffer,
 } from './batch';
 
+// The select's option, not a list cell with the same text (cells carry a title for their ellipsis).
+async function optionTitled(title: string): Promise<HTMLElement> {
+  const found = await screen.findAllByTitle(title);
+  const option = found.find((el) => el.closest('.ant-select-dropdown') !== null);
+  if (option === undefined) throw new Error(`no option titled ${title}`);
+  return option;
+}
+
 // WP-049b S4b: bulk actions as a job with live progress (REQ-AST-051), merging duplicates with a
 // field-by-field choice and the restore warning (052), the import wizard (dry run, problems,
 // run) and the export with money only for those who may see it (053).
@@ -244,7 +252,7 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     const dialog = await screen.findByTestId('asset-bulk-dialog');
     fireEvent.click(within(dialog).getByText('Change state'));
     fireEvent.mouseDown(within(dialog).getByRole('combobox'));
-    fireEvent.click(await screen.findByTitle('In use'));
+    fireEvent.click(await optionTitled('In use'));
     fireEvent.click(screen.getByTestId('asset-bulk-start'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/assets/bulk-jobs')).toHaveLength(1);
@@ -929,8 +937,9 @@ describe('console: the asset list fits its box (QA 2026-11-12 V-03)', () => {
     expect(screen.queryByTestId('asset-tree-toggle')).toBeNull();
     await screen.findByTestId(`asset-row-${ONE.id}`);
     const table = screen.getByTestId(`asset-row-${ONE.id}`).closest('table');
-    // 48 (boxes) + the ten columns' own widths: wider than the box, so it scrolls in it.
-    expect(table?.style.width).toBe('1668px');
+    // 48 (boxes) + the ten columns' own widths: wider than the box, so it scrolls in it. The
+    // parent column is 160 (QA 12-13 C-10).
+    expect(table?.style.width).toBe('1698px');
     expect(headerCell('Asset tag').className).toContain('ant-table-cell-fix-left');
     const state = headerCell('State');
     expect(state.className).toContain('ant-table-cell-fix-right');
