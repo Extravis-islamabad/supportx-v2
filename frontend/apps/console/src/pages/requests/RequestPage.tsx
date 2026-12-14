@@ -24,6 +24,7 @@ import {
 } from '@supportx/api-client';
 import { refreshQueries, useRecordChannel } from '@supportx/realtime';
 import {
+  questionLabel,
   EmptyText,
   ActionBar,
   ChipValue,
@@ -554,13 +555,19 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                     </Descriptions.Item>
                   )}
                   {questions.map((q) => (
-                    <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
+                    <Descriptions.Item
+                      key={q.key}
+                      label={questionLabel(q.label[locale] ?? q.label.en ?? q.key)}
+                    >
                       {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
                         <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
                       ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
                         <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
                       ) : (
-                        answerWords(q, r.answers?.[q.key]) || (
+                        (answerWords(q, r.answers?.[q.key]) && (
+                          // Typed text keeps its own direction (QA 12-14 R4-12: "Notepad++" in Arabic).
+                          <bdi>{answerWords(q, r.answers?.[q.key])}</bdi>
+                        )) || (
                           <Typography.Text type="secondary">
                             {t('catalog.answer.not_given')}
                           </Typography.Text>

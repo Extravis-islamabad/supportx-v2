@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
+  useMyApprovals,
   portalRequestKeys,
   serviceRequestKeys,
   useAnswerRequest,
@@ -34,6 +35,7 @@ import {
 import { useListFormat } from '@supportx/labels';
 import { refreshQueries, useRecordEvents } from '@supportx/realtime';
 import {
+  questionLabel,
   reportError,
   RichTextView,
   LookupAnswer,
@@ -49,6 +51,7 @@ import {
 
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 import { RequestConversation } from './RequestConversation';
+import { DecisionDialog } from '../approvals/DecisionDialog';
 import { moneyText, periodText } from '../catalog/price';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 
@@ -64,6 +67,10 @@ export function ServiceRequestPage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const submitted = params.get('submitted') === '1';
+  // Opened from Approvals: the approver decides here and goes back there (QA 12-14 R4-2).
+  const fromApprovals = params.get('from') === 'approvals';
+  const myApprovals = useMyApprovals();
+  const [deciding, setDeciding] = useState<'approve' | 'reject'>();
   const listFormat = useListFormat();
   const { format } = useDateTime();
   const { locale, intlLocale } = useAppearance();
@@ -117,6 +124,10 @@ export function ServiceRequestPage() {
   const r = record.data;
   const questions = item.data?.questions ?? [];
   const mine = me !== undefined && [r.requester_id, r.on_behalf_of_id].includes(me);
+  // This person's own approval still waiting on the request: they decide it here (R4-2).
+  const pending = myApprovals.data?.items.find((a) => a.record_id === r.id);
+  const waitingForMe =
+    pending === undefined ? undefined : { ...pending, type: 'service-requests' as const };
   const total = steps.data?.total ?? 0;
   const done = steps.data?.done ?? 0;
   const decided = (approvals.data?.items ?? []).filter((a) => a.state !== 'pending');
@@ -168,7 +179,11 @@ export function ServiceRequestPage() {
           }
         />
       )}
-      <Link to="/service-requests">{t('portal.service_requests.back')}</Link>
+      {fromApprovals ? (
+        <Link to="/approvals">{t('portal.approvals.title')}</Link>
+      ) : (
+        <Link to="/service-requests">{t('portal.service_requests.back')}</Link>
+      )}
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Typography.Title level={1} style={{ margin: 0 }}>
           <span dir="ltr" data-testid="portal-service-request-id">
@@ -178,6 +193,28 @@ export function ServiceRequestPage() {
         </Typography.Title>
         <Flex gap={8} align="center" wrap>
           <PortalStatusTag status={r.portal_status} />
+          {waitingForMe !== undefined && (
+            <>
+              <Button
+                type="primary"
+                onClick={() => {
+                  setDeciding('approve');
+                }}
+                data-testid="portal-sr-approve"
+              >
+                {t('requests.approve')}
+              </Button>
+              <Button
+                danger
+                onClick={() => {
+                  setDeciding('reject');
+                }}
+                data-testid="portal-sr-reject"
+              >
+                {t('requests.reject')}
+              </Button>
+            </>
+          )}
           {again.data !== undefined &&
             (again.data.available ? (
               <Button
@@ -308,13 +345,19 @@ export function ServiceRequestPage() {
             </Descriptions.Item>
           )}
           {questions.map((q) => (
-            <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
+            <Descriptions.Item
+              key={q.key}
+              label={questionLabel(q.label[locale] ?? q.label.en ?? q.key)}
+            >
               {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
                 <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
               ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
                 <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
               ) : (
-                answerWords(q, r.answers?.[q.key]) || (
+                (answerWords(q, r.answers?.[q.key]) && (
+                  // Typed text keeps its own direction (QA 12-14 R4-12: "Notepad++" in Arabic).
+                  <bdi>{answerWords(q, r.answers?.[q.key])}</bdi>
+                )) || (
                   <Typography.Text type="secondary">
                     {t('catalog.answer.not_given')}
                   </Typography.Text>
@@ -364,6 +407,22 @@ export function ServiceRequestPage() {
         id={id}
         canReply={r.reach === 'own' && !['closed', 'canceled'].includes(r.portal_status)}
       />
+      {deciding !== undefined && waitingForMe !== undefined && (
+        <DecisionDialog
+          item={waitingForMe}
+          decision={deciding}
+          onClose={() => {
+            setDeciding(undefined);
+          }}
+          // The page's status and approvals change with the decision; refetch them now rather
+          // than wait for the record channel (lane C's #930 review).
+          onDecided={() => {
+            void queryClient.invalidateQueries({ queryKey: portalRequestKeys.detail(id) });
+            void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
+            void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.detail(id) });
+          }}
+        />
+      )}
     </Flex>
   );
 }

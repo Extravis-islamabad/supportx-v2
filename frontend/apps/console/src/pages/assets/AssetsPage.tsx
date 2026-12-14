@@ -104,7 +104,7 @@ const OWN_WIDTHS: Record<string, number> = {
   name: 220,
   user: 160,
   department: 170,
-  parent: 130,
+  parent: 160, // "Parent asset" and a tag like SX-LAP-001 whole (QA 12-13 C-10)
   product: 190,
   type: 150,
   site: 180,
@@ -362,6 +362,9 @@ export function AssetsPage() {
           ? endSide
           : undefined,
     onHeaderCell: () => widths.header(key),
+    // Text a column cannot hold ends in an ellipsis (its whole value in the tooltip), never cut
+    // under the pinned State column (QA 12-13 C-10, 12-14 R4-17).
+    ellipsis: { showTitle: true },
   });
   // The table's own width: it scrolls inside its box when the box is narrower (never the page).
   const tableWidth =

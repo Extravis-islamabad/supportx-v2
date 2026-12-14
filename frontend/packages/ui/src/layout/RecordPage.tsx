@@ -6,6 +6,7 @@ import { useAppearance } from '../appearance';
 import { PANEL_WIDTH, SPACE, TYPE } from '../density';
 import { clampLineHeight } from '../fonts/fonts';
 import { DEV, sectionsBeforeProperties } from './panelOrder';
+import { HEADER_HEIGHT } from '../shell/headerHeight';
 
 /** The record types with a tile of their own (D-155: one header for every type). */
 export type RecordKind =
@@ -406,8 +407,9 @@ export function RecordPage({ header, actions, alerts, children, panel, testId }:
                   // and scrolls itself when it is taller than the window.
                   alignSelf: 'start',
                   position: 'sticky',
-                  top: SPACE.md,
-                  maxHeight: `calc(100vh - ${String(2 * SPACE.md)}px)`,
+                  // Below the sticky top bar (QA 12-13 C-17).
+                  top: HEADER_HEIGHT + SPACE.md,
+                  maxHeight: `calc(100vh - ${String(HEADER_HEIGHT + 2 * SPACE.md)}px)`,
                   overflowY: 'auto',
                   minWidth: 0,
                 }
