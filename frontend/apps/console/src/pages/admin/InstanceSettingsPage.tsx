@@ -2,6 +2,7 @@ import { App, Checkbox, Flex, Form, Input, Select, Typography } from 'antd';
 import { useEffect, useMemo } from 'react';
 
 import {
+  queryKeys,
   type TenantSettings,
   type TenantSettingsInput,
   useSaveTenantSettings,
@@ -62,9 +63,13 @@ export function InstanceSettingsPage() {
   const save = useSaveTenantSettings();
   const [form] = Form.useForm<FormValues>();
   const names = useNames(intlLocale);
-  useTenantChannel((m) => {
-    if (m.type === 'organization.settings_changed') void settings.refetch();
-  });
+  useTenantChannel(
+    (m) => {
+      if (m.covered === true) return; // a refresh already refetched the settings (§8.3)
+      if (m.type === 'organization.settings_changed') void settings.refetch();
+    },
+    { covers: [queryKeys.instance.settings] },
+  );
   const saved = settings.data;
   // Template E (D-147): the page's one save bar counts the fields that differ from the saved ones.
   const watched = Form.useWatch([], form) as Partial<FormValues> | undefined;
@@ -181,6 +186,7 @@ export function InstanceSettingsPage() {
                 allowClear
                 showSearch
                 optionFilterProp="label"
+                placeholder={t('form.choose')} // never an empty box (QA R4-24)
                 options={COUNTRIES.map((code) => ({ value: code, label: names.region(code) }))}
               />
             </Form.Item>
