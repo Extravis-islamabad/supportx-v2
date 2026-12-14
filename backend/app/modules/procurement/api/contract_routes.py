@@ -13,6 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
@@ -22,6 +23,7 @@ from app.modules.identity_access import PolicyService, Subject, get_policy
 from app.modules.procurement.domain import contracts as rules
 from app.modules.procurement.domain.contracts import ContractAction, ContractItemKind
 from app.modules.procurement.infra.models import Contract, ContractType
+from app.modules.procurement.service import contract_names
 from app.modules.procurement.service import contracts as service
 from app.modules.procurement.service.contracts import ContractView
 from app.shared.api.concurrency import ExpectedVersion, set_etag
@@ -72,6 +74,14 @@ class ContractActionStateOut(BaseModel):
     reason: str | None = Field(description="Why not (a code the UI labels), when not allowed.")
 
 
+class ContractRefNameOut(BaseModel):
+    """How a referenced person, vendor, site or contract reads (never its ID)."""
+
+    label: str | None
+    restricted: bool
+    gone: bool
+
+
 class ContractOut(BaseModel):
     """A contract (REQ-CON-001)."""
 
@@ -99,11 +109,24 @@ class ContractOut(BaseModel):
     actions: list[ContractActionStateOut] = Field(
         default_factory=list, description="On a single read only: every action, allowed or not."
     )
+    names: dict[str, ContractRefNameOut] = Field(
+        default_factory=dict,
+        description="The owner, vendor, sites and parent by ID, as you may see them (rule d).",
+    )
 
     @classmethod
-    def of(cls, row: Contract, actions: list[service.ActionState] | None = None) -> "ContractOut":
-        """From the row (and, on a single read, its action states)."""
+    def of(
+        cls,
+        row: Contract,
+        actions: list[service.ActionState] | None = None,
+        names: dict[str, contract_names.RefName] | None = None,
+    ) -> "ContractOut":
+        """From the row (and, on a single read, its action states), with its references' names."""
         return cls(
+            names={
+                key: ContractRefNameOut(label=n.label, restricted=n.restricted, gone=n.gone)
+                for key, n in (names or {}).items()
+            },
             id=row.id,
             display_id=row.display_id,
             name=row.name,
@@ -255,6 +278,15 @@ def _after(cursor: str | None) -> tuple[datetime, uuid.UUID] | None:
         return None
 
 
+async def _out(session: AsyncSession, subject: Subject, row: Contract) -> ContractOut:
+    """One contract as a single read shows it: its action states and its references' names."""
+    return ContractOut.of(
+        row,
+        await service.action_states(session, subject, row),
+        await contract_names.names_for(session, subject, [row]),
+    )
+
+
 @router.get("/contract-types", summary="Contract types")
 async def list_contract_types(session: TenantSession, subject: View) -> list[ContractTypeOut]:
     """The live contract types, built-ins first."""
@@ -276,8 +308,9 @@ async def list_contracts(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and f
     covers = (covers_kind.value, covers_id) if covers_kind and covers_id else None
     today = await service.tenant_today(session)
     page = await paginate(session, service.rows(subject, view, today, covers=covers), query)
+    names = await contract_names.names_for(session, subject, page.rows)
     return Page[ContractOut](
-        items=[ContractOut.of(row) for row in page.rows],
+        items=[ContractOut.of(row, names=names) for row in page.rows],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -309,7 +342,8 @@ async def create_contract(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
             holders=policy,
             source=source_of(request),
         )
-        return Created(body=ContractOut.of(row), headers={"ETag": f'"{row.version}"'})
+        out = await _out(session, subject, row)
+        return Created(body=out, headers={"ETag": f'"{row.version}"'})
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
@@ -329,7 +363,7 @@ async def get_contract(
     """One contract, with every action's state."""
     row = await service.get_contract(session, subject, contract_id, trashed=trashed)
     set_etag(response, row.version)
-    return ContractOut.of(row, await service.action_states(session, subject, row))
+    return await _out(session, subject, row)
 
 
 @router.patch(
@@ -361,7 +395,7 @@ async def patch_contract(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         source=source_of(request),
     )
     set_etag(response, row.version)
-    return ContractOut.of(row, await service.action_states(session, subject, row))
+    return await _out(session, subject, row)
 
 
 @router.delete(
@@ -403,7 +437,7 @@ async def restore_contract(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         session, subject, contract_id, expected_version=version, source=source_of(request)
     )
     set_etag(response, row.version)
-    return ContractOut.of(row, await service.action_states(session, subject, row))
+    return await _out(session, subject, row)
 
 
 @router.get(
@@ -474,7 +508,7 @@ async def change_contract_items(  # noqa: PLR0913, PLR0917 - FastAPI dependencie
         source=source_of(request),
     )
     set_etag(response, row.version)
-    return ContractOut.of(row, await service.action_states(session, subject, row))
+    return await _out(session, subject, row)
 
 
 # Last: `/{action}` would otherwise catch `/restore` and `/items` (routes match in order).
@@ -507,4 +541,4 @@ async def act_on_contract(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         source=source_of(request),
     )
     set_etag(response, row.version)
-    return ContractOut.of(row, await service.action_states(session, subject, row))
+    return await _out(session, subject, row)

@@ -123,6 +123,13 @@ async def test_a_contract_is_added_read_changed_and_numbered_from_one(world: Wor
         "activate": "no_permission",  # a technician reads but may not act
         "cancel": "no_permission",
     }
+    # Its references by name, never by ID (rule d): the owner and the vendor.
+    names = got.json()["names"]
+    assert names[str(a.admin)]["label"]
+    assert names[vendor] == {"label": "Acme", "restricted": False, "gone": False}
+    listed = await world.call("GET", BASE, a, a.tech_a, params={"view": "all"})
+    row = next(c for c in listed.json()["items"] if c["id"] == contract["id"])
+    assert row["names"][vendor]["label"] == "Acme"
     changed = await world.call(
         "PATCH",
         f"{BASE}/{contract['id']}",
