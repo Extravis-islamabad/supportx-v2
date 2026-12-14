@@ -506,6 +506,19 @@ async def test_states_and_impacts_import_by_the_words_people_see(world: World) -
     second = await _worked(world, a, await _upload(world, a, twice, type_code="server"))
     assert (second["created_count"], second["failed_count"]) == (1, 1), second["problems"]
     assert {p["code"] for p in second["problems"]} == {"cmdb_import_ambiguous_state"}
+    # A tenant state NAMED like another's code never makes that code ambiguous (lane C, #950).
+    named_like_code = await world.call(
+        "POST",
+        f"{BASE}/ci-states",
+        a,
+        a.admin,
+        json={"api_name": f"odd_{tag}", "names": {"en": "in_use"}, "category": "active"},
+        headers=_new(),
+    )
+    assert named_like_code.status_code == 201, named_like_code.text
+    coded = f"Name,State\nCode wins {tag},in_use\n".encode()
+    third = await _worked(world, a, await _upload(world, a, coded, type_code="server"))
+    assert (third["created_count"], third["failed_count"]) == (1, 0), third["problems"]
 
 
 def _sources(ci: dict[str, Any]) -> dict[str, str]:

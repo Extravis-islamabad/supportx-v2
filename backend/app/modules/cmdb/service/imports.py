@@ -497,16 +497,18 @@ _STATE_WORDS = "cmdb_import_state_words"
 _AMBIGUOUS = object()  # a word two states answer to: refused, never a silent first match
 
 
-async def _state_words(session: AsyncSession) -> dict[str, Any]:
-    """{words: state ID} for every live state, built once per session.
+async def _state_words(session: AsyncSession) -> tuple[dict[str, Any], dict[str, Any]]:
+    """({code: state ID}, {name: state ID}) for every live state, built once per session.
 
-    Lane C's #950 note: never one query per row. A word more than one state answers to maps to
-    `_AMBIGUOUS`, refused instead of a silent first match.
+    Lane C's #950 notes: never one query per row; a code is matched before any name, so it is
+    never ambiguous (the refusal tells people to use it); a name more than one state answers to
+    maps to `_AMBIGUOUS`, refused instead of a silent first match.
     """
     cached = session.info.get(_STATE_WORDS)
     if cached is not None:
-        return cast("dict[str, Any]", cached)
-    words: dict[str, Any] = {}
+        return cast("tuple[dict[str, Any], dict[str, Any]]", cached)
+    codes: dict[str, Any] = {}
+    names: dict[str, Any] = {}
     rows = (
         await session.execute(
             select(CiState.id, CiState.api_name, CiState.built_in, CiState.names).where(
@@ -514,21 +516,24 @@ async def _state_words(session: AsyncSession) -> dict[str, Any]:
             )
         )
     ).tuples()
-    for state_id, api_name, built_in, names in rows:
-        own = {_words(api_name)}
+    for state_id, api_name, built_in, own_names in rows:
+        codes[_words(api_name)] = state_id
+        words: set[str] = set()
         if built_in:
-            own |= {_words(plain_label(f"cmdb_ci_state.{api_name}", lang)) for lang in LANGUAGES}
-        own |= {_words(str(n)) for n in (names or {}).values() if n}
-        for word in own - {""}:
-            seen = words.get(word)
-            words[word] = state_id if seen is None or seen == state_id else _AMBIGUOUS
-    session.info[_STATE_WORDS] = words
-    return words
+            words |= {_words(plain_label(f"cmdb_ci_state.{api_name}", lang)) for lang in LANGUAGES}
+        words |= {_words(str(n)) for n in (own_names or {}).values() if n}
+        for word in words - {""}:
+            seen = names.get(word)
+            names[word] = state_id if seen is None or seen == state_id else _AMBIGUOUS
+    session.info[_STATE_WORDS] = (codes, names)
+    return codes, names
 
 
 async def _state(session: AsyncSession, value: str) -> Any:  # noqa: ANN401 - a UUID or a marker
-    """A state's ID from its code, a built-in's label or a tenant state's name, any language."""
-    return (await _state_words(session)).get(_words(value))
+    """A state's ID from its code (first, never ambiguous), else its name in any language."""
+    codes, names = await _state_words(session)
+    word = _words(value)
+    return codes.get(word) or names.get(word)
 
 
 async def _ci_values(session: AsyncSession, values: Mapping[str, str]) -> dict[str, Any]:
