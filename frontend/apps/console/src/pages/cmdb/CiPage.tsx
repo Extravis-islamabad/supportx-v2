@@ -1,4 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
+import {
+  ApartmentOutlined,
+  EnvironmentOutlined,
+  LaptopOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import { Alert, App, Button, Flex, List, Modal, Result, TreeSelect, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -33,8 +39,12 @@ import {
   NotInPlan,
   PropertiesPanel,
   PropertyList,
+  ChipValue,
+  LevelMeter,
+  PersonValue,
   RecordHeader,
   RecordPage,
+  ToneTag,
   Tabs,
   WriteButton,
   reportError,
@@ -66,12 +76,21 @@ import { VersionsTab } from './map/VersionsTab';
 import { nameOf, typeTree } from './names';
 import { refText } from './refNames';
 import { SourceLabel } from './SourceLabel';
+import { impactLevel, impactTone, IMPACT_LEVELS, stateTone } from './look';
 import { CiHealthChip } from './health/CiHealthChip';
 import { healthShown } from './health/words';
 import { useLiveCiHealth } from './health/useLiveCiHealth';
 
 // The record's tabs (template A): its details and history, its map (WP-053 S2) and its versions.
-const TABS = ['details', 'map', 'impact', 'downtimes', 'associations', 'versions'] as const;
+const TABS = [
+  'details',
+  'map',
+  'impact',
+  'downtimes',
+  'associations',
+  'history',
+  'versions',
+] as const;
 type TabKey = (typeof TABS)[number];
 
 /** The CI's references, named in the properties panel (CMDB polish). */
@@ -82,6 +101,39 @@ const REFERENCES = [
   'managed_by_group_id',
   'asset_id',
 ] as const;
+
+/** A reference as the #914 panel shows one (R4-16): a person with an avatar, others with icons. */
+function refValue(name: (typeof REFERENCES)[number], text: string, known: boolean) {
+  switch (name) {
+    case 'owner_user_id':
+      // No avatar for someone who no longer exists: the words say so.
+      return known ? <PersonValue name={text} testId={`ci-panel-${name}`} /> : <bdi>{text}</bdi>;
+    case 'site_id':
+      return (
+        <ChipValue icon={<EnvironmentOutlined />} testId={`ci-panel-${name}`}>
+          {text}
+        </ChipValue>
+      );
+    case 'asset_id':
+      return (
+        <ChipValue icon={<LaptopOutlined />} testId={`ci-panel-${name}`}>
+          {text}
+        </ChipValue>
+      );
+    case 'managed_by_group_id':
+      return (
+        <ChipValue icon={<ApartmentOutlined />} testId={`ci-panel-${name}`}>
+          {text}
+        </ChipValue>
+      );
+    default:
+      return (
+        <ChipValue icon={<TeamOutlined />} testId={`ci-panel-${name}`}>
+          {text}
+        </ChipValue>
+      );
+  }
+}
 
 // A CI's address holds its UUID: anything else is "not found" at once, never sent to the API,
 // whose 422 read as "Some fields need your attention" (R5-1).
@@ -207,6 +259,27 @@ function CiRecord({ ci }: { ci: Ci }) {
   const asked = params.get('tab');
   const tab: TabKey = TABS.find((key) => key === asked) ?? 'details';
 
+  const headerChips = [
+    stateOf === undefined ? null : (
+      <ToneTag key="state" tone={stateTone(stateOf)} testId="ci-header-state">
+        {nameOf(t, locale, stateOf, 'cmdb_ci_state')}
+      </ToneTag>
+    ),
+    ci.business_impact === null ? null : (
+      <ToneTag key="impact" tone={impactTone(ci.business_impact)} testId="ci-header-impact">
+        {t('cmdb.header.impact', { impact: t(`cmdb_impact.${ci.business_impact}`) })}
+      </ToneTag>
+    ),
+    health.unavailable || healthShown(health.byId.get(ci.id)) ? (
+      <CiHealthChip
+        key="health"
+        health={health.byId.get(ci.id)}
+        unavailable={health.unavailable}
+        focusable
+      />
+    ) : null,
+  ].filter((chip) => chip !== null);
+
   const save = (version: number) =>
     form.handleSubmit((values) => {
       update.mutate(
@@ -256,7 +329,6 @@ function CiRecord({ ci }: { ci: Ci }) {
         </Typography.Paragraph>
       )}
       <CiCustomValues ci={ci} />
-      <CiHistory id={ci.id} />
     </Flex>
   );
 
@@ -269,16 +341,16 @@ function CiRecord({ ci }: { ci: Ci }) {
           displayId={ci.display_id}
           title={ci.name}
           tags={
-            // Nothing for a CI MonetX doesn't watch: no empty chips row.
-            health.unavailable || healthShown(health.byId.get(ci.id)) ? (
-              <CiHealthChip
-                health={health.byId.get(ci.id)}
-                unavailable={health.unavailable}
-                focusable
-              />
-            ) : undefined
+            // Its state and business impact, as incidents show theirs (R5-UX-31); the MonetX
+            // health only for a CI MonetX watches. No chips at all: no empty row (lane C, #938).
+            headerChips.length === 0 ? undefined : (
+              <Flex gap={4} wrap>
+                {headerChips}
+              </Flex>
+            )
           }
-          meta={[t(`cmdb_ci_source.${ci.source}`)]}
+          // Where the CI came from, said as such (R5-UX-32: "Added by hand" alone read oddly).
+          meta={[t('cmdb.header.source', { source: t(`cmdb_ci_source.${ci.source}`) })]}
         />
       }
       actions={
@@ -416,7 +488,11 @@ function CiRecord({ ci }: { ci: Ci }) {
                         </SourceLabel>
                       ),
                       content:
-                        stateOf === undefined ? '' : nameOf(t, locale, stateOf, 'cmdb_ci_state'),
+                        stateOf === undefined ? null : (
+                          <ToneTag tone={stateTone(stateOf)} testId="ci-panel-state">
+                            {nameOf(t, locale, stateOf, 'cmdb_ci_state')}
+                          </ToneTag>
+                        ),
                       filled: true,
                     },
                     {
@@ -427,7 +503,15 @@ function CiRecord({ ci }: { ci: Ci }) {
                         </SourceLabel>
                       ),
                       content:
-                        ci.business_impact === null ? '' : t(`cmdb_impact.${ci.business_impact}`),
+                        ci.business_impact === null ? null : (
+                          <LevelMeter
+                            level={impactLevel(ci.business_impact)}
+                            of={IMPACT_LEVELS.length}
+                            testId="ci-panel-impact"
+                          >
+                            {t(`cmdb_impact.${ci.business_impact}`)}
+                          </LevelMeter>
+                        ),
                       filled: ci.business_impact !== null,
                     },
                     {
@@ -437,7 +521,16 @@ function CiRecord({ ci }: { ci: Ci }) {
                           {t('cmdb.field.criticality')}
                         </SourceLabel>
                       ),
-                      content: ci.criticality === null ? '' : t(`cmdb_impact.${ci.criticality}`),
+                      content:
+                        ci.criticality === null ? null : (
+                          <LevelMeter
+                            level={impactLevel(ci.criticality)}
+                            of={IMPACT_LEVELS.length}
+                            testId="ci-panel-criticality"
+                          >
+                            {t(`cmdb_impact.${ci.criticality}`)}
+                          </LevelMeter>
+                        ),
                       filled: ci.criticality !== null,
                     },
                     // The CI's references by the names the server gave this reader (CMDB
@@ -460,7 +553,14 @@ function CiRecord({ ci }: { ci: Ci }) {
                                 {t(`cmdb.field.${name}`)}
                               </SourceLabel>
                             ),
-                            content: id === null ? '' : <bdi>{refText(t, ci.names, id)}</bdi>,
+                            content:
+                              id === null
+                                ? null
+                                : refValue(
+                                    name,
+                                    refText(t, ci.names, id),
+                                    ref !== undefined && !ref.gone && ref.label != null,
+                                  ),
                             filled: id !== null,
                           };
                     }),
@@ -514,6 +614,16 @@ function CiRecord({ ci }: { ci: Ci }) {
                     ) : null,
                 },
               ]),
+          // Its own tab, as on other records, not under the details (R5-UX-32).
+          {
+            key: 'history',
+            // Its count, as the record carries it (live with the record channel).
+            label:
+              ci.history_count > 0
+                ? t('cmdb.tab.history_count', { count: ci.history_count })
+                : t('cmdb.tab.history'),
+            children: tab === 'history' ? <CiHistory id={ci.id} /> : null,
+          },
           {
             key: 'versions',
             label: t('cmdb.tab.versions'),
@@ -720,7 +830,6 @@ function CiHistory({ id }: { id: string }) {
   return (
     <List
       data-testid="ci-history"
-      header={t('cmdb.history')}
       dataSource={entries}
       renderItem={(entry) => (
         <List.Item>
@@ -732,7 +841,8 @@ function CiHistory({ id }: { id: string }) {
             {entry.changes.length > 0 && (
               <>
                 {' · '}
-                <bdi>{list(entry.changes.map((c) => fieldLabel(c.field)))}</bdi>
+                {/* Each field once: "Relationship, Relationship" read as noise (R5-UX-32). */}
+                <bdi>{list([...new Set(entry.changes.map((c) => fieldLabel(c.field)))])}</bdi>
               </>
             )}
           </Typography.Text>

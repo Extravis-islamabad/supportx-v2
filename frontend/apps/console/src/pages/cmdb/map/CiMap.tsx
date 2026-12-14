@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from 'react';
 import { Link } from 'react-router';
 
@@ -494,7 +495,7 @@ export function CiMap(props: CiMapProps) {
           }}
         >
           <Background gap={20} />
-          <FitWhenReady nodeKeys={nodeKeys} />
+          <FitWhenReady nodeKeys={nodeKeys} box={container} />
           <Controls position={rtl ? 'bottom-right' : 'bottom-left'} showInteractive={false} />
           {menuNode !== undefined && (
             <Panel position={rtl ? 'top-left' : 'top-right'}>
@@ -563,18 +564,52 @@ export function CiMap(props: CiMapProps) {
 }
 
 /**
- * Fit once the nodes have their sizes (the designer's QA V-02 fix, reused), and again whenever
- * the set of nodes changes: a node added or expanded in must not land off the canvas (R5-7).
+ * Fit once the nodes have their sizes (the designer's QA V-02 fix, reused). Later, only when a
+ * node that just appeared falls outside what the canvas shows (R5-7): an expand inside the view
+ * keeps the person's own pan and zoom (lane C's #947 note), a removal never moves the view.
  */
-function FitWhenReady({ nodeKeys }: { nodeKeys: string }) {
+function FitWhenReady({
+  nodeKeys,
+  box,
+}: {
+  nodeKeys: string;
+  box: RefObject<HTMLDivElement | null>;
+}) {
   const flow = useReactFlow();
   const ready = useNodesInitialized();
   const fitted = useRef<string | null>(null);
   useEffect(() => {
     if (!ready || fitted.current === nodeKeys) return;
+    const before = fitted.current;
     fitted.current = nodeKeys;
-    window.requestAnimationFrame(() => void flow.fitView(FIT));
-  }, [ready, flow, nodeKeys]);
+    const fit = () => {
+      window.requestAnimationFrame(() => void flow.fitView(FIT));
+    };
+    if (before === null) {
+      fit();
+      return;
+    }
+    const known = new Set(before.split('|'));
+    const added = nodeKeys.split('|').filter((key) => key !== '' && !known.has(key));
+    if (added.length === 0) return;
+    const size = box.current?.getBoundingClientRect();
+    if (size === undefined) {
+      fit();
+      return;
+    }
+    const { x, y, zoom } = flow.getViewport();
+    const left = -x / zoom;
+    const top = -y / zoom;
+    const right = left + size.width / zoom;
+    const bottom = top + size.height / zoom;
+    const outside = added.some((key) => {
+      const node = flow.getNode(key);
+      if (node === undefined) return false;
+      const { x: nx, y: ny } = node.position;
+      return nx < left || ny < top || nx + MAP_NODE_WIDTH > right || ny + MAP_NODE_HEIGHT > bottom;
+    });
+    if (outside) fit();
+  }, [ready, flow, nodeKeys, box]);
   return null;
 }
 
