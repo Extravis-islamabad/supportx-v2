@@ -228,6 +228,8 @@ export function IncidentsPage() {
   const listDisplay = useIncidentListDisplay(allowed);
   const fields = useMemo(() => listFields.data ?? [], [listFields.data]);
   const columnSpecs = useMemo(() => columnCatalogue(fields), [fields]);
+  // What this reader may see among the list's fields (ADR-047): the board's cards show no other.
+  const readableFields = useMemo(() => new Set(fields.map((f) => f.name)), [fields]);
   const stored = setting.data;
   // Yours once saved, or once changed here before the first save has answered (QA10-P1-10:
   // the cache holds your change at once, still without a version).
@@ -964,6 +966,7 @@ export function IncidentsPage() {
         <IncidentCalendar view={builtIn ?? undefined} filter={filter} />
       ) : layout === 'board' ? (
         <IncidentBoard
+          readable={readableFields}
           view={builtIn ?? undefined}
           filter={filter}
           groupBy={setting.data?.group_by ?? 'status'}
@@ -1083,21 +1086,25 @@ export function IncidentsPage() {
                     // "Unread" for a screen reader, in the row's first cell.
                     // One row with the cell's own content, which may be a block (the channel
                     // icon): the dot no longer sits on a line of its own (QA 12-12 #12).
-                    index === 0 && unread.has(row.id) ? (
+                    // The dot's place is kept on read rows too, so IDs line up and the column's
+                    // width counts it (QA 12-14 R5-UX-9: "INC-88" was cut to "INC-8").
+                    index === 0 ? (
                       <Flex align="center" gap={6} wrap={false}>
                         <span
                           aria-hidden="true"
-                          data-testid="inc-unread-dot"
+                          data-testid={unread.has(row.id) ? 'inc-unread-dot' : undefined}
                           style={{
                             display: 'inline-block',
                             width: 8,
                             height: 8,
                             borderRadius: '50%',
-                            background: token.colorPrimary,
+                            background: unread.has(row.id) ? token.colorPrimary : 'transparent',
                             flex: 'none',
                           }}
                         />
-                        <span className="sx-visually-hidden">{t('incidents.unread')}</span>
+                        {unread.has(row.id) && (
+                          <span className="sx-visually-hidden">{t('incidents.unread')}</span>
+                        )}
                         {spec.render(row, context)}
                       </Flex>
                     ) : (

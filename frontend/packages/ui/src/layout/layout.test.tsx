@@ -298,6 +298,11 @@ describe('NoticeStack', () => {
         .getByTestId('notices')
         .querySelector<HTMLElement>('[data-notices-collapsed]')?.parentElement;
       expect(band?.style.minHeight).toBe('120px');
+      // Once the pointer leaves the strip, a band left taller than its notice shrinks (C-02
+      // re-check): no blank band is left behind.
+      if (band == null) throw new Error('no band');
+      fireEvent.pointerLeave(band);
+      expect(band.style.minHeight).toBe('');
       rerender(
         <NoticeStack testId="notices">
           <Notice text={null} />
