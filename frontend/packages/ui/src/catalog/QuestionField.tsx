@@ -40,6 +40,8 @@ export interface QuestionFieldProps {
     onChange: (ids: string[]) => void;
     disabled: boolean;
   }) => ReactNode;
+  /** A table's cell problems by "row.column" (the server's field errors, in words). */
+  cellProblems?: Record<string, string>;
 }
 
 function optionWords(question: CatalogQuestion, locale: string) {
@@ -59,6 +61,7 @@ export function QuestionField({
   renderPerson,
   renderFiles,
   forUser = null,
+  cellProblems,
 }: QuestionFieldProps) {
   const t = useLabel();
   const { dates } = useAppearance();
@@ -125,6 +128,7 @@ export function QuestionField({
           onChange={onChange}
           locale={locale}
           disabled={disabled}
+          problems={cellProblems}
         />
       );
     case 'yes_no':

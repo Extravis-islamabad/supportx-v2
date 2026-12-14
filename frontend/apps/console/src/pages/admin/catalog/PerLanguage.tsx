@@ -14,6 +14,7 @@ export function PerLanguage({
   limit,
   area,
   what,
+  disabled,
 }: {
   value: Record<string, string> | null | undefined;
   onChange: (next: Record<string, string>) => void;
@@ -22,6 +23,7 @@ export function PerLanguage({
   area?: boolean;
   /** The field the texts are, for each box's hint ("Summary in English"). */
   what?: string;
+  disabled?: boolean;
 }) {
   const hintIn = useTextIn();
   return (
@@ -35,6 +37,7 @@ export function PerLanguage({
           count: lengthLimit(limit),
           value: value?.[lang] ?? '',
           'data-testid': `${testId}-${lang}`,
+          disabled,
         };
         return area === true ? (
           <Input.TextArea

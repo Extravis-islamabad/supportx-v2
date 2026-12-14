@@ -19,12 +19,15 @@ export function TableInput({
   onChange,
   locale,
   disabled = false,
+  problems = {},
 }: {
   question: CatalogQuestion;
   value: QuestionValue;
   onChange: (value: QuestionValue) => void;
   locale: string;
   disabled?: boolean;
+  /** Each cell's problem by "row.column", shown under that cell (lane C's #659 note). */
+  problems?: Record<string, string>;
 }) {
   const t = useLabel();
   const rows = tableRows(value);
@@ -66,6 +69,10 @@ export function TableInput({
                 required={column.required}
                 htmlFor={`sr-q-${cellQuestion.key}`}
                 style={{ marginBottom: 8 }}
+                validateStatus={
+                  problems[`${String(index)}.${column.key}`] === undefined ? undefined : 'error'
+                }
+                help={problems[`${String(index)}.${column.key}`]}
               >
                 <QuestionField
                   question={cellQuestion}
