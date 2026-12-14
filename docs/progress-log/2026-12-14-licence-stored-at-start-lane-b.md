@@ -16,4 +16,6 @@
   stored licence and no file, the installation is still read-only and says so.
 - **Tests:** test_onprem: an imported licence with no file is not refused after prime; nothing
   imported stays `licence_unreadable`; a failed stored read changes nothing; the start logs
-  `licence_refused` only when still refused. Licensing 241 passed, entitlement enforcement passed.
+  `licence_refused` only when still refused; licensing starts before system (the order the fix
+  depends on, lane C's review). Licensing 242 passed, entitlement enforcement passed. No DB test:
+  `prime` uses the same `_use_stored` as `load` (lane C).

@@ -17,6 +17,7 @@ from typing import Any, Literal
 import pytest
 import structlog
 
+from app.core.modules import discover_modules
 from app.modules import licensing as licensing_module
 from app.modules.licensing.domain.entitlement import (
     Entitlement,
@@ -512,3 +513,14 @@ async def test_the_start_logs_a_refusal_only_after_the_stored_licence_is_applied
     refused = [e for e in logs if e["event"] == "licence_refused"]
     assert len(refused) == logged
     assert all(e["reason"] == "licence_unreadable" for e in refused)
+
+
+def test_licensing_starts_before_the_system_module() -> None:
+    # The fix above depends on this order (lane C's #929 review): licensing's start primes the
+    # stored licence, then system's start reads `licence_refusal()` and writes the per-tenant
+    # `system.licence_refused` log entry. Modules start in name order (discover_modules); a
+    # rename that put system first would bring back that entry on every licensed restart.
+    names = [spec.name for spec in discover_modules()]
+    assert names.index("licensing") < names.index("system")
+    started = {spec.name for spec in discover_modules() if spec.on_startup}
+    assert {"licensing", "system"} <= started
