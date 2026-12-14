@@ -150,7 +150,10 @@ describe('console: assets', () => {
     expect(cells.getByText('AST-7')).toBeTruthy();
     expect(cells.getByText('Finance laptop')).toBeTruthy();
     expect(cells.getByText('Laptop')).toBeTruthy();
-    expect(cells.getByText('In stock')).toBeTruthy();
+    // Coloured by its category, as on the record, so "In stock" and "In use" differ (R4-18).
+    expect(cells.getByText('In stock').closest('[data-tone]')?.getAttribute('data-tone')).toBe(
+      'info',
+    );
     fireEvent.change(screen.getByTestId('assets-search'), { target: { value: 'CN0X7Q' } });
     await waitFor(() => {
       expect(

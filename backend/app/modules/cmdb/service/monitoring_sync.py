@@ -205,7 +205,10 @@ async def monitored_unlink(
 
 
 async def monitored_retire(session: AsyncSession, ci_id: uuid.UUID, *, source: Source) -> bool:
-    """Move a CI monitoring no longer reports to the first end-of-life state (never deleted)."""
+    """Move a CI monitoring no longer reports to the first end-of-life state (never deleted).
+
+    REQ-CMDB-014: topology that disappears is marked, not deleted.
+    """
     record = await session.scalar(
         select(Ci).where(Ci.id == ci_id, Ci.deleted_at.is_(None)).with_for_update()
     )

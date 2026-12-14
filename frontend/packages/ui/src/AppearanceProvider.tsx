@@ -105,6 +105,20 @@ const PAGE_CSS =
   // No space before a label's colon (en typography; D-147 polish).
   '.ant-descriptions-item-label::after { margin-inline-start: 0 !important; } ' +
   '.ant-table-content { overflow-x: auto; } ' +
+  // A table that scrolls sideways fades out at the edge its rows go under (QA 12-14 R5-UX-18,
+  // lane C's re-check: a line alone read as "cut", a fade reads as "more this way"), in the
+  // table's own colour (--sx-table-fade, set from the theme), on whichever side it is.
+  '.ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after, ' +
+  '.ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
+  'width: 32px; box-shadow: none !important; } ' +
+  '.ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after { ' +
+  'background: linear-gradient(to left, var(--sx-table-fade), transparent); } ' +
+  '.ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
+  'background: linear-gradient(to right, var(--sx-table-fade), transparent); } ' +
+  '[dir="rtl"] .ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after { ' +
+  'background: linear-gradient(to right, var(--sx-table-fade), transparent); } ' +
+  '[dir="rtl"] .ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
+  'background: linear-gradient(to left, var(--sx-table-fade), transparent); } ' +
   // Printing a record (WP-044c S1): the page's content only, without the navigation, the
   // header, the actions and anything marked not for print.
   '@media print { .ant-layout-sider, .ant-layout-header, [data-sx-no-print], ' +
@@ -262,14 +276,16 @@ export function AppearanceProvider({
   // The page itself takes the theme, not only Ant Design's boxes: the background behind
   // everything (the loading screen, a short page) and the browser's own parts, its scrollbars
   // and form controls (QA 2026-11-12 V-01: a white splash in dark; V-02: a white scrollbar strip).
-  const pageBackground = useMemo(
-    () => antdTheme.getDesignToken(themeConfig).colorBgLayout,
-    [themeConfig],
-  );
+  const { pageBackground, tableBackground } = useMemo(() => {
+    const token = antdTheme.getDesignToken(themeConfig);
+    return { pageBackground: token.colorBgLayout, tableBackground: token.colorBgContainer };
+  }, [themeConfig]);
   useEffect(() => {
     document.documentElement.style.colorScheme = mode === 'dark' ? 'dark' : 'light';
     document.body.style.background = pageBackground;
-  }, [mode, pageBackground]);
+    // The colour a wide table fades into at its scrolling edge (R5-UX-18).
+    document.documentElement.style.setProperty('--sx-table-fade', tableBackground);
+  }, [mode, pageBackground, tableBackground]);
 
   return (
     <AppearanceContext.Provider value={appearance}>

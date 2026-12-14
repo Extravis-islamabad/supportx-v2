@@ -1,4 +1,11 @@
-import type { KbArticle, KbArticleType, KbLanguage, KbStep, KbTopic } from '@supportx/api-client';
+import type {
+  KbArticle,
+  KbArticleRow,
+  KbArticleType,
+  KbLanguage,
+  KbStep,
+  KbTopic,
+} from '@supportx/api-client';
 
 // Knowledge screens (WP-033 session 3a): pure helpers, unit-tested without rendering.
 
@@ -306,3 +313,10 @@ export function stepBlocked(
 
 /** Where a requester reads an article (the portal's knowledge page, WP-034). */
 export const portalArticlePath = (id: string) => `/portal/knowledge/articles/${id}`;
+
+/** Whether the row shows any flag: none, and no empty line is kept under the title (R4-25). */
+export function hasArticleFlags(
+  flags: Pick<KbArticleRow, 'expired' | 'withdrawn' | 'review_due'>,
+): boolean {
+  return flags.withdrawn || flags.expired || flags.review_due;
+}
