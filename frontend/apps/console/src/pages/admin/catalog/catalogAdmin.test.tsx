@@ -706,4 +706,27 @@ describe('Admin › Service catalog › stages without the Professional edition'
     fireEvent.click(screen.getByRole('tab', { name: 'Versions' }));
     expect((await screen.findByTestId('cat-version-1')).textContent).toContain('Live');
   });
+
+  it('S4a (lane C, #949): restoring a version waits while the form has unsaved edits', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const live = { ...laptop, status: 'published' as const, enabled: true, published_version: 2 };
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: live },
+      [`GET /api/v1/catalog/items/${ITEM}/versions`]: {
+        body: [
+          { number: 2, published_at: '2026-12-02T09:00:00Z', published_by: null, live: true },
+          { number: 1, published_at: '2026-12-01T09:00:00Z', published_by: null, live: false },
+        ],
+      },
+    });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('cat-name-en'), {
+      target: { value: 'Laptop, unsaved' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Versions' }));
+    const restore = await screen.findByTestId('cat-version-restore-1');
+    expect(restore.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(restore);
+    expect(fake.find('POST', `/api/v1/catalog/items/${ITEM}/versions/1/restore`)).toHaveLength(0);
+  });
 });

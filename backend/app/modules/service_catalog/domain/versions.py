@@ -48,6 +48,9 @@ class PartDiff:
     kind: DiffKind
     # The changed attributes of a changed part (e.g. `label`, `required`); empty otherwise.
     fields: tuple[str, ...] = ()
+    # Its name per language from its own version (the newer one, or the older for a removed
+    # part), so a screen names it even when the item no longer has it (lane C, #949).
+    names: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,12 @@ def _by_key(parts: Sequence[Mapping[str, Any]] | None) -> dict[str, Mapping[str,
     return {str(p.get("key")): p for p in parts or [] if p.get("key") is not None}
 
 
+def _names(part: Mapping[str, Any]) -> Mapping[str, str] | None:
+    """A question's label or a task's title, per language."""
+    found = part.get("label") or part.get("title")
+    return dict(found) if isinstance(found, Mapping) else None
+
+
 def _changed_attributes(old: Mapping[str, Any], new: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k)))
 
@@ -75,10 +84,14 @@ def _diff_keyed(
     out: list[PartDiff] = []
     for key, part in after.items():
         if key not in before:
-            out.append(PartDiff(key, DiffKind.ADDED))
+            out.append(PartDiff(key, DiffKind.ADDED, names=_names(part)))
         elif changed := _changed_attributes(before[key], part):
-            out.append(PartDiff(key, DiffKind.CHANGED, changed))
-    out.extend(PartDiff(key, DiffKind.REMOVED) for key in before if key not in after)
+            out.append(PartDiff(key, DiffKind.CHANGED, changed, _names(part)))
+    out.extend(
+        PartDiff(key, DiffKind.REMOVED, names=_names(part))
+        for key, part in before.items()
+        if key not in after
+    )
     return out
 
 

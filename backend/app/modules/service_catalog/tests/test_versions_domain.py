@@ -33,9 +33,9 @@ V3 = {
 
 def test_questions_added_removed_and_changed_by_key() -> None:
     diff = compare(V2, V3)
-    assert PartDiff("colour", DiffKind.ADDED) in diff.questions
-    assert PartDiff("bag", DiffKind.REMOVED) in diff.questions
-    assert PartDiff("model", DiffKind.CHANGED, ("required",)) in diff.questions
+    assert PartDiff("colour", DiffKind.ADDED, names={"en": "Colour"}) in diff.questions
+    assert PartDiff("bag", DiffKind.REMOVED, names={"en": "Bag"}) in diff.questions
+    assert PartDiff("model", DiffKind.CHANGED, ("required",), {"en": "Model"}) in diff.questions
 
 
 def test_a_stage_added_is_named_by_its_number() -> None:
@@ -45,8 +45,8 @@ def test_a_stage_added_is_named_by_its_number() -> None:
 
 def test_tasks_added_and_changed() -> None:
     diff = compare(V2, V3)
-    assert PartDiff("deliver", DiffKind.ADDED) in diff.tasks
-    assert PartDiff("order", DiffKind.CHANGED, ("title",)) in diff.tasks
+    assert PartDiff("deliver", DiffKind.ADDED, names={"en": "Deliver"}) in diff.tasks
+    assert PartDiff("order", DiffKind.CHANGED, ("title",), {"en": "Order it now"}) in diff.tasks
 
 
 def test_the_same_version_has_no_difference() -> None:

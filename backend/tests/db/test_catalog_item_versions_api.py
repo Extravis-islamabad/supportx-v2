@@ -173,7 +173,9 @@ async def test_cat_025_ac2_ac3_compare_and_restore_as_a_draft(world: World) -> N
         "GET", f"{ITEMS}/{item['id']}/versions/compare", a, a.admin, params={"from": 1, "to": 2}
     )
     assert diff.status_code == 200, diff.text
-    assert {"key": "size", "kind": "added", "fields": []} in diff.json()["questions"]
+    assert {"key": "size", "kind": "added", "fields": [], "names": {"en": "Size"}} in diff.json()[
+        "questions"
+    ]
     restored = await _post(
         world, a, f"{ITEMS}/{item['id']}/versions/1/restore", published["version"]
     )

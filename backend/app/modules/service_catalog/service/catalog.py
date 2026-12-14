@@ -1713,7 +1713,8 @@ async def item_at(
     """The item as version `number` went live, detached (a request's form, approval and plan).
 
     None when the request has no version (raised before 0250) or the version is gone: the caller
-    then reads the live item, as before.
+    then reads the live item, as before. A field added to items after this version was kept is
+    not in its snapshot, so it reads from the live item (lane B's #949 note).
     """
     if number is None:
         return None

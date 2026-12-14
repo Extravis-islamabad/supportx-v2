@@ -264,6 +264,13 @@ class CatalogItemVersion(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base)
 
     __tablename__ = "catalog_item_versions"
     __table_args__ = (
+        # Same tenant as its item (a foreign key ignores RLS; lane B, #949).
+        ForeignKeyConstraint(
+            ["tenant_id", "item_id"],
+            ["catalog_items.tenant_id", "catalog_items.id"],
+            name="fk_catalog_item_versions_item",
+            ondelete="RESTRICT",
+        ),
         CheckConstraint("number >= 1", name="number_positive"),
         CheckConstraint("jsonb_typeof(snapshot) = 'object'", name="snapshot_object"),
         Index(
@@ -275,7 +282,7 @@ class CatalogItemVersion(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base)
         ),
     )
 
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("catalog_items.id", ondelete="RESTRICT"))
+    item_id: Mapped[uuid.UUID]
     number: Mapped[int] = mapped_column(Integer)
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     published_at: Mapped[datetime]

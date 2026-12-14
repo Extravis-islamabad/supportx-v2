@@ -143,10 +143,11 @@ def upgrade() -> None:
             name=op.f(f"fk_{TABLE}_tenant_id_tenants"),
             ondelete="RESTRICT",
         ),
+        # Same tenant as its item: a foreign key ignores RLS, so it names the tenant too (lane B).
         sa.ForeignKeyConstraint(
-            ["item_id"],
-            ["catalog_items.id"],
-            name=op.f(f"fk_{TABLE}_item_id_catalog_items"),
+            ["tenant_id", "item_id"],
+            ["catalog_items.tenant_id", "catalog_items.id"],
+            name=op.f(f"fk_{TABLE}_item"),
             ondelete="RESTRICT",
         ),
         sa.CheckConstraint("number >= 1", name=op.f(f"ck_{TABLE}_number_positive")),

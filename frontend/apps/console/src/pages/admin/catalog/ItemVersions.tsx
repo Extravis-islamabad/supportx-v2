@@ -1,5 +1,5 @@
 import { App, Empty, Flex, List, Select, Space, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   useCatalogItemVersions,
@@ -7,6 +7,7 @@ import {
   useRestoreCatalogItemVersion,
   type CatalogItem,
 } from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
 import {
   reportError,
   textIn,
@@ -26,9 +27,12 @@ type Part = Diff['questions'][number];
  */
 export function ItemVersions({
   item,
+  dirty,
   onRestored,
 }: {
   item: CatalogItem;
+  /** The form holds unsaved edits: restoring would replace them, so it waits (lane C, #949). */
+  dirty: boolean;
   onRestored: (restored: CatalogItem) => void;
 }) {
   const t = useLabel();
@@ -41,9 +45,14 @@ export function ItemVersions({
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState<number | null>(live);
   const compared = useCompareCatalogItemVersions(item.id, from, to ?? live);
-  if (versions.error) reportError(versions.error);
+  // The row being restored (only its button spins).
+  const [restoring, setRestoring] = useState<number | null>(null);
+  useEffect(() => {
+    if (versions.error) reportError(versions.error);
+  }, [versions.error]);
 
   const run = (number: number) => {
+    setRestoring(number);
     restore.mutate(
       { id: item.id, version: item.version, number },
       {
@@ -52,6 +61,9 @@ export function ItemVersions({
           onRestored(restored);
         },
         onError: reportError,
+        onSettled: () => {
+          setRestoring(null);
+        },
       },
     );
   };
@@ -91,7 +103,9 @@ export function ItemVersions({
                     <WriteButton
                       key="restore"
                       size="small"
-                      loading={restore.isPending}
+                      loading={restoring === v.number}
+                      disabled={dirty || (restoring !== null && restoring !== v.number)}
+                      whyDisabled={dirty ? t('catalog_versions.save_first') : undefined}
                       onClick={() => {
                         ask(v.number);
                       }}
@@ -148,6 +162,7 @@ export function ItemVersions({
 function DiffView({ diff, item }: { diff: Diff; item: CatalogItem }) {
   const t = useLabel();
   const { locale } = useAppearance();
+  const list = useListFormat();
   // A part by its name, never its key (rule 5d): from the item as edited now; one that is not
   // there any more is said generically.
   const nameOf = (section: 'questions' | 'tasks', key: string): string => {
@@ -187,7 +202,9 @@ function DiffView({ diff, item }: { diff: Diff; item: CatalogItem }) {
                     <bdi dir="auto">
                       {name === 'stages'
                         ? t('catalog_versions.stage', { number: p.key })
-                        : nameOf(name, p.key)}
+                        : p.names
+                          ? textIn(p.names, locale) || nameOf(name, p.key)
+                          : nameOf(name, p.key)}
                     </bdi>
                   </Space>
                 </List.Item>
@@ -197,8 +214,11 @@ function DiffView({ diff, item }: { diff: Diff; item: CatalogItem }) {
         ),
       )}
       {diff.fields.length > 0 && (
-        <Typography.Text type="secondary">
-          {t('catalog_versions.other_fields', { count: diff.fields.length })}
+        // Named, never as their codes (rule 5d; lane C's #949 note).
+        <Typography.Text type="secondary" data-testid="cat-versions-fields">
+          {t('catalog_versions.other_fields_named', {
+            fields: list(diff.fields.map((f) => t(`catalog_admin.field.${f}`))),
+          })}
         </Typography.Text>
       )}
     </Flex>

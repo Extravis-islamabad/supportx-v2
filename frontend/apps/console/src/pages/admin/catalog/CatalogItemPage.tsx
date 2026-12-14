@@ -565,6 +565,7 @@ function ItemEditor({ id }: { id: string | undefined }) {
                     <Card size="small">
                       <ItemVersions
                         item={item}
+                        dirty={dirty}
                         onRestored={(restored) => {
                           setOpened(restored);
                           setDraft(draftOf(restored));

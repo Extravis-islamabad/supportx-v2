@@ -921,6 +921,9 @@ class CatalogPartDiffOut(BaseModel):
     key: str = Field(description="The question's or task's key, or the stage's number.")
     kind: Literal["added", "removed", "changed"]
     fields: list[str] = Field(description="What changed on a changed part (its attribute names).")
+    names: dict[str, str] | None = Field(
+        default=None, description="Its name per language, from its own version."
+    )
 
 
 class CatalogVersionDiffOut(BaseModel):
@@ -935,7 +938,15 @@ class CatalogVersionDiffOut(BaseModel):
 
 
 def _parts(parts: Sequence[PartDiff]) -> list[CatalogPartDiffOut]:
-    return [CatalogPartDiffOut(key=p.key, kind=p.kind.value, fields=list(p.fields)) for p in parts]
+    return [
+        CatalogPartDiffOut(
+            key=p.key,
+            kind=p.kind.value,
+            fields=list(p.fields),
+            names=None if p.names is None else dict(p.names),
+        )
+        for p in parts
+    ]
 
 
 @router.get("/items/{item_id}/working", summary="A catalog item as its managers edit it")
