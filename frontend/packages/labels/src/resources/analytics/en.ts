@@ -831,7 +831,7 @@ export const en = {
   'report_field.barcode': 'Barcode or QR value',
   'report_field.billable': 'Billable',
   'report_field.book_value': 'Book value',
-  'report_field.catalog_item_id': 'Catalog item',
+  'report_field.catalog_item_id': 'Catalogue item',
   'report_field.cost_centre': 'Cost centre',
   'report_field.created_at': 'Created',
   'report_field.created_by': 'Created by',
