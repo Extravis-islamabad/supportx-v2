@@ -1,0 +1,399 @@
+"""Contracts over HTTP (WP-054 S1; REQ-CON-001..005, 012, 015).
+
+The incident world: org A has an admin (every permission) and technicians (contracts.view and
+vendors.view only); org B is there for isolation. Covered items are resolved through a stand-in
+resolver here (assets' and the CMDB's real ones are tested by those modules' ref tests).
+"""
+
+import json
+import uuid
+from collections.abc import Iterator, Mapping, Sequence
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+
+from app.core.tenancy import TenantContext
+from app.modules.procurement import CoveredItem
+from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service.realtime import CONTRACT_CHANGED, ROUTES
+from app.shared.events import EventEnvelope
+from tests.db import test_incidents_api
+from tests.db.test_incidents_api import Org, World, field_codes, problem
+from tests.db.test_knowledge_api import _match, _new
+
+pytestmark = pytest.mark.db
+world = test_incidents_api.world  # the incident world fixture, reused
+
+BASE = "/procurement/contracts"
+
+
+@pytest.fixture
+def items() -> Iterator[dict[uuid.UUID, CoveredItem]]:
+    """A stand-in asset resolver: the IDs in the dict exist, hidden ones are marked hidden."""
+    known: dict[uuid.UUID, CoveredItem] = {}
+
+    async def resolve(
+        session: object, subject: object, ids: Sequence[uuid.UUID]
+    ) -> Mapping[uuid.UUID, CoveredItem]:
+        del session, subject
+        return {i: known[i] for i in ids if i in known}
+
+    real = contract_service._RESOLVERS.get("asset")  # noqa: SLF001 - swapped for the test
+    contract_service.register_item_resolver("asset", resolve)
+    yield known
+    if real is None:
+        contract_service.unregister_item_resolver("asset")
+    else:
+        contract_service.register_item_resolver("asset", real)
+
+
+async def _vendor(world: World, org: Org, name: str = "Acme") -> str:
+    made = await world.call(
+        "POST", "/procurement/vendors", org, org.admin, json={"name": name}, headers=_new()
+    )
+    assert made.status_code == 201, made.text
+    vendor_id: str = made.json()["id"]
+    return vendor_id
+
+
+async def _type(world: World, org: Org, code: str = "warranty") -> str:
+    types = await world.call("GET", "/procurement/contract-types", org, org.admin)
+    assert types.status_code == 200, types.text
+    type_id: str = next(t["id"] for t in types.json() if t["api_name"] == code)
+    return type_id
+
+
+async def _add(
+    world: World,
+    org: Org,
+    *,
+    vendor: str,
+    type_id: str,
+    user: uuid.UUID | None = None,
+    **body: Any,  # noqa: ANN401 - the request's other fields
+) -> Any:  # noqa: ANN401 - httpx response
+    payload = {
+        "name": "Laptop warranty",
+        "vendor_id": vendor,
+        "type_id": type_id,
+        "term": "fixed",
+        "starts_on": "2027-01-01",
+        "ends_on": "2027-12-31",
+        **body,
+    }
+    return await world.call("POST", BASE, org, user or org.admin, json=payload, headers=_new())
+
+
+async def _act(world: World, org: Org, contract: dict[str, Any], action: str, **kw: Any) -> Any:  # noqa: ANN401 - httpx response, body fields
+    user = kw.pop("user", org.admin)
+    return await world.call(
+        "POST",
+        f"{BASE}/{contract['id']}/{action}",
+        org,
+        user,
+        json=kw,
+        headers=_match(contract["version"]),
+    )
+
+
+async def test_a_contract_is_added_read_changed_and_numbered_from_one(world: World) -> None:
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    made = await _add(world, a, vendor=vendor, type_id=warranty, cost="1200.50")
+    assert made.status_code == 201, made.text
+    contract = made.json()
+    assert contract["display_id"] == "CON-1"  # REQ-CON-001 AC3
+    assert contract["status"] == "draft"
+    assert contract["owner_id"] == str(a.admin)  # the creator by default
+    assert contract["currency"] == "USD"  # the tenant's base currency, stored on the row
+    assert contract["cost"] == "1200.50"
+    got = await world.call("GET", f"{BASE}/{contract['id']}", a, a.tech_a)
+    assert got.status_code == 200, got.text
+    assert got.headers["ETag"] == '"1"'
+    assert {s["action"]: s["reason"] for s in got.json()["actions"]} == {
+        "activate": "no_permission",  # a technician reads but may not act
+        "cancel": "no_permission",
+    }
+    changed = await world.call(
+        "PATCH",
+        f"{BASE}/{contract['id']}",
+        a,
+        a.admin,
+        json={"support_details": "Call 0800 111"},
+        headers=_match(contract["version"]),
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["version"] == 2
+    stale = await world.call(
+        "PATCH",
+        f"{BASE}/{contract['id']}",
+        a,
+        a.admin,
+        json={"comments": "late"},
+        headers=_match(contract["version"]),
+    )
+    assert problem(stale) == (409, "version_conflict")
+
+
+async def test_a_contract_needs_its_fields_and_a_period_that_holds(world: World) -> None:
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    no_end = await _add(world, a, vendor=vendor, type_id=warranty, ends_on=None)
+    assert field_codes(no_end) == {"ends_on": "contract_end_required"}
+    backwards = await _add(world, a, vendor=vendor, type_id=warranty, ends_on="2026-06-01")
+    assert field_codes(backwards) == {"ends_on": "contract_end_before_start"}
+    open_with_end = await _add(world, a, vendor=vendor, type_id=warranty, term="open")
+    assert field_codes(open_with_end) == {"ends_on": "contract_open_term_has_end"}
+    unknown = await _add(world, a, vendor=str(uuid.uuid4()), type_id=warranty)
+    assert field_codes(unknown) == {"vendor_id": "vendor_not_found"}
+    stranger = await _add(world, a, vendor=vendor, type_id=warranty, owner_id=str(a.requester))
+    assert field_codes(stranger) == {"owner_id": "owner_not_allowed"}  # can't read contracts
+    fine = await _add(world, a, vendor=vendor, type_id=warranty, term="open", ends_on=None)
+    assert fine.status_code == 201, fine.text
+
+
+async def test_view_only_cannot_add_change_cancel_or_delete(world: World) -> None:
+    """REQ-CON-015 AC1: the API refuses a view-only role's writes."""
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    assert problem(await _add(world, a, vendor=vendor, type_id=warranty, user=a.tech_a))[0] == 403
+    contract = (await _add(world, a, vendor=vendor, type_id=warranty)).json()
+    edit = await world.call(
+        "PATCH",
+        f"{BASE}/{contract['id']}",
+        a,
+        a.tech_a,
+        json={"name": "Mine"},
+        headers=_match(contract["version"]),
+    )
+    assert problem(edit)[0] == 403
+    assert problem(await _act(world, a, contract, "cancel", user=a.tech_a))[0] == 403
+    trash = await world.call(
+        "DELETE", f"{BASE}/{contract['id']}", a, a.tech_a, headers=_match(contract["version"])
+    )
+    assert problem(trash)[0] == 403
+    assert problem(await world.call("GET", f"{BASE}?view=trash", a, a.tech_a))[0] == 403
+
+
+async def test_activate_then_cancel_with_a_reason_and_a_closed_contract_stays_closed(
+    world: World,
+) -> None:
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    contract = (await _add(world, a, vendor=vendor, type_id=warranty)).json()
+    active = await _act(world, a, contract, "activate")
+    assert active.status_code == 200, active.text
+    assert active.json()["status"] == "active"
+    again = await _act(world, a, active.json(), "activate")
+    assert problem(again) == (409, "contract_action_not_allowed")
+    canceled = await _act(world, a, active.json(), "cancel", reason="Vendor went out of business")
+    assert canceled.status_code == 200, canceled.text
+    assert canceled.json()["status"] == "canceled"
+    reasons = await world.sql(
+        "SELECT reason FROM field_changes WHERE record_type = 'contract' AND record_id = $1"
+        " AND field = 'status' ORDER BY occurred_at",
+        uuid.UUID(contract["id"]),
+    )
+    assert reasons[-1]["reason"] == "Vendor went out of business"
+    closed = await world.call(
+        "PATCH",
+        f"{BASE}/{contract['id']}",
+        a,
+        a.admin,
+        json={"name": "Revived"},
+        headers=_match(canceled.json()["version"]),
+    )
+    assert problem(closed) == (409, "contract_closed")
+
+
+async def test_an_active_contract_expires_after_its_end_date_automatically(world: World) -> None:
+    """REQ-CON-003 AC1: expired the day after its end date, with an automatic history entry."""
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        today = await contract_service.tenant_today(session)
+    yesterday = today - timedelta(days=1)
+    contract = (
+        await _add(
+            world,
+            a,
+            vendor=vendor,
+            type_id=warranty,
+            starts_on=(today - timedelta(days=30)).isoformat(),
+            ends_on=yesterday.isoformat(),
+        )
+    ).json()
+    contract = (await _act(world, a, contract, "activate")).json()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await contract_service.expire_due(session, today) == 1
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await contract_service.expire_due(session, today) == 0  # once only
+    got = (await world.call("GET", f"{BASE}/{contract['id']}", a, a.admin)).json()
+    assert got["status"] == "expired"
+    sources = await world.sql(
+        "SELECT source FROM field_changes WHERE record_type = 'contract' AND record_id = $1"
+        " AND field = 'status' ORDER BY occurred_at",
+        uuid.UUID(contract["id"]),
+    )
+    assert sources[-1]["source"] == "system"  # automatic
+    recent = await world.call("GET", f"{BASE}?view=expired_recently", a, a.admin)
+    assert [c["id"] for c in recent.json()["items"]] == [contract["id"]]
+    soon = await world.call("GET", f"{BASE}?view=expiring_soon", a, a.admin)
+    assert soon.json()["items"] == []
+
+
+async def test_covered_items_are_added_paged_removed_and_hidden_ones_refused(
+    world: World, items: dict[uuid.UUID, CoveredItem]
+) -> None:
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    contract = (await _add(world, a, vendor=vendor, type_id=warranty)).json()
+    laptops = [uuid.uuid4() for _ in range(30)]
+    for n, laptop in enumerate(laptops):
+        items[laptop] = CoveredItem(laptop, f"AST-{n}", f"Laptop {n}")
+    secret = uuid.uuid4()
+    items[secret] = CoveredItem(secret, None, None, hidden=True)
+
+    async def change(body: dict[str, Any]) -> Any:  # noqa: ANN401 - httpx response
+        nonlocal contract
+        done = await world.call(
+            "POST",
+            f"{BASE}/{contract['id']}/items",
+            a,
+            a.admin,
+            json=body,
+            headers=_match(contract["version"]),
+        )
+        if done.status_code == 200:
+            contract = done.json()
+        return done
+
+    refused = await change({"kind": "asset", "add": [str(secret)]})
+    assert field_codes(refused) == {"add": "record_not_found"}  # never named, never added
+    added = await change({"kind": "asset", "add": [str(i) for i in laptops]})
+    assert added.status_code == 200, added.text
+    first = await world.call("GET", f"{BASE}/{contract['id']}/items?limit=25", a, a.tech_a)
+    page = first.json()
+    assert len(page["items"]) == 25  # paged, never all at once
+    assert page["next_cursor"]
+    rest = await world.call(
+        "GET", f"{BASE}/{contract['id']}/items?limit=25&cursor={page['next_cursor']}", a, a.tech_a
+    )
+    assert len(rest.json()["items"]) == 5
+    assert rest.json()["next_cursor"] is None
+    covering = await world.call(
+        "GET", f"{BASE}?covers_kind=asset&covers_id={laptops[0]}", a, a.tech_a
+    )
+    assert [c["id"] for c in covering.json()["items"]] == [contract["id"]]  # the asset's tab
+    removed = await change({"kind": "asset", "remove": [str(laptops[0])]})
+    assert removed.status_code == 200, removed.text
+    history = await world.sql(
+        "SELECT field, old_value, new_value FROM field_changes WHERE record_type = 'contract'"
+        " AND record_id = $1 AND field = 'covered_assets' ORDER BY occurred_at",
+        uuid.UUID(contract["id"]),
+    )
+    pairs = [(json.loads(h["old_value"]), json.loads(h["new_value"])) for h in history]
+    assert pairs == [(0, 30), (30, 29)]
+
+
+async def test_parents_never_loop_and_a_parent_with_children_stays_out_of_the_trash(
+    world: World,
+) -> None:
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    parent = (await _add(world, a, vendor=vendor, type_id=warranty, name="Master")).json()
+    child = (
+        await _add(world, a, vendor=vendor, type_id=warranty, name="Site", parent_id=parent["id"])
+    ).json()
+    loop = await world.call(
+        "PATCH",
+        f"{BASE}/{parent['id']}",
+        a,
+        a.admin,
+        json={"parent_id": child["id"]},
+        headers=_match(parent["version"]),
+    )
+    assert field_codes(loop) == {"parent_id": "contract_parent_loop"}
+    refused = await world.call(
+        "DELETE", f"{BASE}/{parent['id']}", a, a.admin, headers=_match(parent["version"])
+    )
+    assert problem(refused) == (409, "contract_has_children")
+    gone = await world.call(
+        "DELETE", f"{BASE}/{child['id']}", a, a.admin, headers=_match(child["version"])
+    )
+    assert gone.status_code == 204, gone.text
+    trash = await world.call("GET", f"{BASE}?view=trash", a, a.admin)
+    assert [c["id"] for c in trash.json()["items"]] == [child["id"]]
+    back = await world.call(
+        "POST",
+        f"{BASE}/{child['id']}/restore",
+        a,
+        a.admin,
+        json={},
+        headers=_match(child["version"] + 1),
+    )
+    assert back.status_code == 200, back.text
+    # A vendor a live contract names is in use (it can't be deleted).
+    vendor_row = (await world.call("GET", f"/procurement/vendors/{vendor}", a, a.admin)).json()
+    in_use = await world.call(
+        "DELETE",
+        f"/procurement/vendors/{vendor}",
+        a,
+        a.admin,
+        headers=_match(vendor_row["version"]),
+    )
+    assert problem(in_use) == (409, "vendor_in_use")
+
+
+async def test_saves_keep_history_events_audit_and_reach_screens(world: World) -> None:
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    contract = (await _add(world, a, vendor=vendor, type_id=warranty)).json()
+    await _act(world, a, contract, "activate")
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'procurement.contract.changed' ORDER BY created_at",
+        a.tenant,
+    )
+    envelopes = [EventEnvelope.model_validate(json.loads(r["envelope"])) for r in rows]
+    # IDs, the status code and field names only (§8.2): never the name or the cost.
+    assert all(
+        set(e.payload) == {"contract_id", "action", "status", "changed_fields"} for e in envelopes
+    )
+    assert [e.payload["action"] for e in envelopes] == ["created", "status_changed"]
+    audit = await world.sql(
+        "SELECT action FROM audit_entries WHERE tenant_id = $1 AND outcome = 'done'"
+        " AND action LIKE 'contract.%' ORDER BY created_at",
+        a.tenant,
+    )
+    assert [r["action"] for r in audit] == ["contract.created", "contract.status_changed"]
+    route = next(r for r in ROUTES if envelopes[-1].event_type in r.event_types)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        effects = await route.route(envelopes[-1], session)
+    names = {p.channel.name for p in effects.publications}
+    assert f"t:{a.tenant}:contract:{contract['id']}" in names
+    assert all(p.type == CONTRACT_CHANGED for p in effects.publications)
+    assert all(p.ids == (contract["id"],) for p in effects.publications)
+
+
+async def test_contracts_are_isolated_by_rls(world: World) -> None:
+    a, b = world.a, world.b
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    contract = (await _add(world, a, vendor=vendor, type_id=warranty)).json()
+    async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
+        for table in ("contracts", "contract_items", "contract_types"):
+            assert await session.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608 - fixed names
+        assert (await session.execute(text("UPDATE contracts SET name = 'x'"))).rowcount == 0
+    assert problem(await world.call("GET", f"{BASE}/{contract['id']}", b, b.admin)) == (
+        404,
+        "contract_not_found",
+    )
+    # B can't point its contract at A's vendor (a same-tenant foreign key, and not found).
+    b_type = await _type(world, b)
+    stolen = await _add(world, b, vendor=vendor, type_id=b_type)
+    assert field_codes(stolen) == {"vendor_id": "vendor_not_found"}
+    assert (await _add(world, b, vendor=await _vendor(world, b), type_id=b_type)).json()[
+        "display_id"
+    ] == "CON-1"  # B's own counter

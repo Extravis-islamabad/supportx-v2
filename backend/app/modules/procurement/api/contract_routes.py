@@ -54,7 +54,7 @@ Policy = Annotated[PolicyService, Depends(get_policy)]
 ContractsQuery = Annotated[ListQuery, Depends(list_query(service.CONTRACT_FIELDS))]
 
 
-class ActionStateOut(BaseModel):
+class ContractActionStateOut(BaseModel):
     """One action as the screen shows it."""
 
     action: ContractAction
@@ -86,7 +86,7 @@ class ContractOut(BaseModel):
     updated_at: datetime
     deleted_at: datetime | None
     version: int
-    actions: list[ActionStateOut] = Field(
+    actions: list[ContractActionStateOut] = Field(
         default_factory=list, description="On a single read only: every action, allowed or not."
     )
 
@@ -116,7 +116,9 @@ class ContractOut(BaseModel):
             deleted_at=row.deleted_at,
             version=row.version,
             actions=[
-                ActionStateOut(action=ContractAction(a.action), allowed=a.allowed, reason=a.reason)
+                ContractActionStateOut(
+                    action=ContractAction(a.action), allowed=a.allowed, reason=a.reason
+                )
                 for a in actions or []
             ],
         )

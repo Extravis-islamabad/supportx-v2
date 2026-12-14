@@ -892,6 +892,19 @@ export const en = {
   'permission.config.service_desk': 'Configure the service desk',
   'permission.config.service_desk.description':
     'Incident levels, categories, templates, reply templates and custom fields.',
+  'permission.contracts.cancel': 'Cancel contracts',
+  'permission.contracts.cancel.description': 'Cancel a contract, with a reason.',
+  'permission.contracts.configure': 'Configure contracts',
+  'permission.contracts.configure.description': 'Keep the contract types.',
+  'permission.contracts.create': 'Add contracts',
+  'permission.contracts.create.description': 'Add a contract as a draft.',
+  'permission.contracts.delete': 'Delete contracts',
+  'permission.contracts.delete.description': 'Move contracts to the trash and restore them.',
+  'permission.contracts.edit': 'Edit contracts',
+  'permission.contracts.edit.description':
+    'Change a contract, activate a draft and change what it covers.',
+  'permission.contracts.view': 'See contracts',
+  'permission.contracts.view.description': 'See contracts, what they cover and their history.',
   'permission.dashboards.create': 'Create dashboards',
   'permission.dashboards.create.description':
     'Make your own dashboards and copy ready-made or shared ones.',
@@ -1299,6 +1312,7 @@ export const en = {
   'permission_module.changes': 'Changes',
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'Configuration',
+  'permission_module.contracts': 'Contracts',
   'permission_module.dashboards': 'Dashboards',
   'permission_module.departments': 'Departments',
   'permission_module.files': 'Files',
