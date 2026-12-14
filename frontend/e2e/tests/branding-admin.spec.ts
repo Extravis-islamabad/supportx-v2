@@ -46,6 +46,10 @@ test('BUG-04 BUG-05 BUG-06: the branding screen is readable in every theme', asy
     });
     expect(saved.status(), await saved.text()).toBe(200);
   };
+  // Put back what the user had, not "no preference" (lane C): a later test as the same persona
+  // keeps its language.
+  const before = ((await (await page.request.get(path)).json()) as { ui_locale: string | null })
+    .ui_locale;
   await setLocale('ar');
   try {
     for (const theme of ['light', 'dark', 'high_contrast'] as const) {
@@ -59,7 +63,7 @@ test('BUG-04 BUG-05 BUG-06: the branding screen is readable in every theme', asy
       await expectTextContrast(page, `Admin › Branding in Arabic (${theme})`);
     }
   } finally {
-    await setLocale(null);
+    await setLocale(before);
   }
   await page.evaluate(() => {
     window.localStorage.setItem('supportx.theme_mode', 'light');
