@@ -11,6 +11,11 @@ export interface KitSeries {
   /** Already translated. */
   name: string;
   values: (number | null)[];
+  /**
+   * A fixed colour for this series (e.g. P1's red when priority is the second grouping), or
+   * undefined to use the theme's order (REQ-RPT-044 AC2).
+   */
+  color?: string;
 }
 
 export interface KitInput {
@@ -146,6 +151,7 @@ export function kitOption(input: KitInput): EChartsCoreOption {
     series: input.series.map((s) => ({
       name: s.name,
       type: line ? 'line' : 'bar',
+      color: s.color,
       stack: input.type === 'stacked_bar' ? 'total' : undefined,
       areaStyle: input.type === 'area' ? {} : undefined,
       showSymbol: line && !large,

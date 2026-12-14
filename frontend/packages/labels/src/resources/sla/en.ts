@@ -185,7 +185,7 @@ export const en = {
   'sla.reapply.running': 'Re-applying: {{processed}} of {{total}}',
   'sla.reapply.start': 'Re-apply to open records',
   'sla.reapply.title': 'Open records',
-  'sla.settings.item_policy_wins': "The catalog item's SLA wins over conditions",
+  'sla.settings.item_policy_wins': "The catalogue item's SLA wins over conditions",
   'sla.settings.item_policy_wins_help':
     "Off: a policy whose conditions match wins, and the item's SLA applies only when none does.",
   'sla.settings.merge_takes_strictest': 'Merging takes the earlier due date',
@@ -265,7 +265,7 @@ export const en = {
   'sla_calendar_source.fixed': 'A fixed calendar',
   'sla_calendar_source.group': 'Support group calendar',
   'sla_calendar_source.site': 'Site calendar',
-  'sla_chosen_by.catalog_item': "The catalog item's SLA",
+  'sla_chosen_by.catalog_item': "The catalogue item's SLA",
   'sla_chosen_by.conditions': 'A policy whose conditions matched',
   'sla_chosen_by.default': 'The default policy',
   'sla_holiday_origin.copy': 'Copied from last year',

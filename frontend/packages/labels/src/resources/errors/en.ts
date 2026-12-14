@@ -243,7 +243,7 @@ export const en = {
     'This item has requests, so it cannot be deleted. Retire it instead.',
   'errors.catalog_item_incomplete':
     'The item was not complete at its planned publish time, so it stayed a draft.',
-  'errors.catalog_item_not_found': 'This catalog item does not exist or is not open to you.',
+  'errors.catalog_item_not_found': 'This catalogue item does not exist or is not open to you.',
   'errors.catalog_item_retired': 'This item is no longer offered, so it cannot be requested again.',
   'errors.catalog_item_unavailable': 'This item is not available to you now.',
   'errors.category_not_found': 'This category does not exist.',
@@ -513,10 +513,10 @@ export const en = {
     "This item can't be requested for this person right now.",
   'errors.field.catalog_item_not_for_person':
     "This item isn't available to the person you're requesting for.",
-  'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
+  'errors.field.catalog_item_not_found': 'Choose an item from the catalogue that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
-  'errors.field.catalog_too_deep': 'Catalog categories have at most four levels.',
+  'errors.field.catalog_too_deep': 'Catalogue categories have at most four levels.',
   'errors.field.category_disabled': 'This category is no longer in use.',
   'errors.field.category_loop':
     'A category cannot sit inside itself or one of its own subcategories.',

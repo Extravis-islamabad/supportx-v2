@@ -81,7 +81,6 @@ import {
 import { useDebounced } from '../../useDebounced';
 
 import { ColumnChooser, RecordsView } from './RecordsView';
-import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
 import { useLiveReportRefresh } from './liveRefresh';
@@ -91,6 +90,7 @@ import { EmailButton, ScheduleButton } from './schedules';
 import { MatrixTable } from './matrix';
 import { gaugeSeries } from './gauge';
 import { sameDefinition } from './sameDefinition';
+import { byPriority, priorityColour } from './priorityOrder';
 import { type ShownRow, withSubtotals } from './withSubtotals';
 import {
   drillable,
@@ -998,30 +998,31 @@ export function Results({
   if (view === 'table' || chart === 'table') return table;
 
   const second = result.groups[1];
-  const priorityColour = (code: unknown) =>
-    first.field === 'priority' && typeof code === 'string'
-      ? (catalogue.data?.scales.find((v) => v.scale === 'priority' && v.code === code)?.colour ??
-        PRIORITY_COLOURS[code as keyof typeof PRIORITY_COLOURS])
-      : undefined;
+  // Priority reads in priority order and in the colours every list and tag uses, as the axis,
+  // the slices or the series (QA 12-13 C-06, lane C's R3-1; REQ-RPT-044 AC2).
+  const scales = catalogue.data?.scales ?? [];
+  const firstIsPriority = first.field === 'priority';
+  const secondIsPriority = second?.field === 'priority';
+  const rows = firstIsPriority ? byPriority(result.rows, (r) => r.keys[0], scales) : result.rows;
   let categories: string[];
-  let series: { name: string; values: (number | null)[] }[];
+  let series: { name: string; values: (number | null)[]; color?: string }[];
   let rowsByCategory: ReportRow[][];
   if (second) {
     // Two groupings: the first along the axis, one series per value of the second.
-    const keys = [
-      ...new Map(result.rows.map((r) => [JSON.stringify(r.keys[0]), r.keys[0]])).values(),
+    const keys = [...new Map(rows.map((r) => [JSON.stringify(r.keys[0]), r.keys[0]])).values()];
+    const allSeconds = [
+      ...new Map(rows.map((r) => [JSON.stringify(r.keys[1]), r.keys[1]])).values(),
     ];
-    const seconds = [
-      ...new Map(result.rows.map((r) => [JSON.stringify(r.keys[1]), r.keys[1]])).values(),
-    ];
+    const seconds = secondIsPriority ? byPriority(allSeconds, (k) => k, scales) : allSeconds;
     categories = keys.map((k) => words.key(first, k));
     rowsByCategory = keys.map((k) =>
-      result.rows.filter((r) => JSON.stringify(r.keys[0]) === JSON.stringify(k)),
+      rows.filter((r) => JSON.stringify(r.keys[0]) === JSON.stringify(k)),
     );
     series = seconds.map((s) => ({
       name: words.key(second, s),
+      color: secondIsPriority ? priorityColour(s, scales) : undefined,
       values: keys.map((k) => {
-        const row = result.rows.find(
+        const row = rows.find(
           (r) =>
             JSON.stringify(r.keys[0]) === JSON.stringify(k) &&
             JSON.stringify(r.keys[1]) === JSON.stringify(s),
@@ -1030,11 +1031,11 @@ export function Results({
       }),
     }));
   } else {
-    categories = result.rows.map(categoryOf);
-    rowsByCategory = result.rows.map((r) => [r]);
+    categories = rows.map(categoryOf);
+    rowsByCategory = rows.map((r) => [r]);
     series = measures.map((m, mi) => ({
       name: words.measure(result.entity, m.code).name,
-      values: result.rows.map((r) => r.values[mi] as number | null),
+      values: rows.map((r) => r.values[mi] as number | null),
     }));
   }
   const unit = measures[0]?.unit ?? 'count';
@@ -1048,7 +1049,8 @@ export function Results({
             measures[0] ? words.measure(result.entity, measures[0].code).name : '',
           )
         : series,
-    categoryColors: second ? undefined : result.rows.map((r) => priorityColour(r.keys[0])),
+    categoryColors:
+      second || !firstIsPriority ? undefined : rows.map((r) => priorityColour(r.keys[0], scales)),
     format: (value) => words.value({ unit }, value),
     max: unit === 'percent' ? 100 : undefined,
     compact,
