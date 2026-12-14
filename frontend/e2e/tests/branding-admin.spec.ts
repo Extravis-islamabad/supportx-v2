@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { expectAccessible, signInAs } from './helpers';
+import { expectAccessible, expectTextContrast, signInAs } from './helpers';
 
 /**
  * WP-017-FIX (QA of WP-017): Admin › Branding is axe clean in light, dark and high contrast with
@@ -30,6 +30,36 @@ test('BUG-04 BUG-05 BUG-06: the branding screen is readable in every theme', asy
     await expectAccessible(page, `Admin › Branding, faint colour (${theme})`, {
       exclude: '[data-testid="branding-preview"]',
     });
+  }
+  // Arabic: axe skips contrast on Arabic text, so it is measured directly (the visual matrix's
+  // rule), in each theme with the readable colour typed. The language is put back afterwards.
+  const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
+    csrf_token: string;
+    user: { id: string };
+  };
+  const path = `/api/v1/users/${me.user.id}`;
+  const setLocale = async (ui_locale: string | null) => {
+    const user = (await (await page.request.get(path)).json()) as { version: number };
+    const saved = await page.request.patch(path, {
+      data: { ui_locale },
+      headers: { 'If-Match': `"${String(user.version)}"`, 'X-CSRF-Token': me.csrf_token },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+  };
+  await setLocale('ar');
+  try {
+    for (const theme of ['light', 'dark', 'high_contrast'] as const) {
+      await page.evaluate((value) => {
+        window.localStorage.setItem('supportx.theme_mode', value);
+      }, theme);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+      await expect(page.getByTestId('admin-branding')).toBeVisible();
+      await page.getByTestId('branding-primary-input').fill('#0b5394');
+      await expectTextContrast(page, `Admin › Branding in Arabic (${theme})`);
+    }
+  } finally {
+    await setLocale(null);
   }
   await page.evaluate(() => {
     window.localStorage.setItem('supportx.theme_mode', 'light');
