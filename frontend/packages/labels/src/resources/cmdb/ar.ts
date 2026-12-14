@@ -142,6 +142,8 @@ export const ar: LabelResource = {
   'cmdb.impact.depth': 'العمق',
   'cmdb.impact.load_failed': 'تعذّر حساب التأثير. حاول مرة أخرى.',
   'cmdb.impact.none': 'لا شيء يتأثر عند هذا العمق.',
+  'cmdb.impact.none_own_users':
+    'لا يتأثر أي عنصر تهيئة آخر عند هذا العمق. المستخدمون المتأثرون هم مشتركو هذه الخدمة نفسها.',
   'cmdb.impact.restricted': 'عناصر لا يمكنك فتحها',
   'cmdb.impact.services': 'خدمات الأعمال',
   'cmdb.impact.step': 'الخطوة {{step}} ({{total}})',

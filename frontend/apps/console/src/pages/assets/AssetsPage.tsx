@@ -67,6 +67,7 @@ import { isBuiltIn, TRASH, useAssetViewChoices } from './views';
 import { useSiteNames } from './live';
 import { AssetListExport } from './AssetExport';
 import { CustomFieldFilter } from './CustomFieldFilter';
+import { STATE_TONES } from './stateTones';
 import { withCondition } from './customFilter';
 import { BulkActionsDialog, MergeDialog, SelectAllOfferBar } from './BatchActions';
 import { selectAllOffer } from './batch';
@@ -372,8 +373,9 @@ export function AssetsPage() {
     const found = types.data?.find((x) => x.id === id);
     return found === undefined ? '' : nameOf(found.names, locale);
   };
+  const stateOf = (id: string) => states.data?.find((x) => x.id === id);
   const stateName = (id: string) => {
-    const found = states.data?.find((x) => x.id === id);
+    const found = stateOf(id);
     return found === undefined ? '' : nameOf(found.names, locale);
   };
   // In the asset's own currency, as its purchase card shows it; a dash while unknown.
@@ -406,7 +408,15 @@ export function AssetsPage() {
     type: (asset) => <CellText>{typeName(asset.product_type_id)}</CellText>,
     site: (asset) => (asset.site_id == null ? '' : <bdi dir="auto">{siteName(asset.site_id)}</bdi>),
     serial: (asset) => <bdi dir="ltr">{asset.serial_number ?? ''}</bdi>,
-    state: (asset) => <ToneTag tone="default">{stateName(asset.state_id)}</ToneTag>,
+    // Coloured by the state's category, as on the record: "In use" and "In stock" told apart (R4-18).
+    state: (asset) => {
+      const category = stateOf(asset.state_id)?.category;
+      return (
+        <ToneTag tone={category === undefined ? 'default' : STATE_TONES[category]}>
+          {stateName(asset.state_id)}
+        </ToneTag>
+      );
+    },
     barcode: (asset) => text(asset.barcode, 'ltr'),
     location: (asset) => text(asset.location),
     acquired_on: (asset) => dates.formatDay(asset.acquired_on),
