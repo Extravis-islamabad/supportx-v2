@@ -14,6 +14,7 @@ the item never moves a request already in flight (in the spirit of REQ-SR-022 AC
 
 import uuid
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Any
 
@@ -100,6 +101,73 @@ class Candidate:
 
     user_id: uuid.UUID
     origin: ApproverOrigin
+    # D-223: the support group this person was reached through (a group's members), if any.
+    via_group: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
+class OwnGroupRefusal:
+    """D-223: the record's own side, reached only through a group they belong to: refused."""
+
+    user_id: uuid.UUID
+    group_id: uuid.UUID
+
+
+def own_group_refusals(
+    candidates: Sequence[Candidate], own_side: AbstractSet[uuid.UUID]
+) -> tuple[list[Candidate], list[OwnGroupRefusal], list[uuid.UUID]]:
+    """(the candidates kept, the refusals, the groups left with no member of their own).
+
+    D-223 (Haider, 2026-12-14; D-216's segregation of duties): the requester or the person the
+    request is for never approves through a support group they belong to. The group's other
+    members still decide; a group whose only members were the record's own side is "left empty"
+    and escalates (`escalate_own_group`).
+    """
+    refused = [
+        OwnGroupRefusal(c.user_id, c.via_group)
+        for c in candidates
+        if c.via_group is not None and c.user_id in own_side
+    ]
+    gone = {(r.user_id, r.group_id) for r in refused}
+    kept = [c for c in candidates if (c.user_id, c.via_group) not in gone]
+    still = {c.via_group for c in kept if c.via_group is not None}
+    empty = list(dict.fromkeys(r.group_id for r in refused if r.group_id not in still))
+    return kept, refused, empty
+
+
+def escalate_own_group(
+    assignments: Sequence[Assignment],
+    empty_groups: Sequence[uuid.UUID],
+    leads: Mapping[uuid.UUID, uuid.UUID | None],
+    eligible: Mapping[uuid.UUID, bool],
+    own_side: AbstractSet[uuid.UUID],
+) -> list[Assignment]:
+    """D-223: a group left empty asks its lead; with no usable lead, the step's fallback.
+
+    Never approved automatically. The lead is asked when active, able to sign in and not the
+    record's own side. A stage that fell back (backup or administrators) because only its own
+    side was named goes to the lead instead, or keeps its fallback with the D-223 reason.
+    """
+    if not empty_groups:
+        return list(assignments)
+    taken = {a.approver_id for a in assignments}
+    asked: list[Assignment] = []
+    for group in empty_groups:
+        lead = leads.get(group)
+        if lead is None or lead in own_side or not eligible.get(lead, False) or lead in taken:
+            continue
+        taken.add(lead)
+        asked.append(Assignment(lead, ApproverOrigin.NAMED, RouteReason.OWN_REQUEST_VIA_GROUP))
+    fell_back = len(assignments) == 1 and assignments[0].origin in {
+        ApproverOrigin.BACKUP,
+        ApproverOrigin.ADMINISTRATORS,
+    }
+    if not fell_back:
+        return [*assignments, *asked]
+    if asked:
+        return asked
+    only = assignments[0]
+    return [Assignment(only.approver_id, only.origin, RouteReason.OWN_REQUEST_VIA_GROUP)]
 
 
 def ci_owner_targets(
@@ -122,11 +190,13 @@ def assign(
     *,
     requester: uuid.UUID,
     backup_id: uuid.UUID | None,
+    self_approval: bool = False,
 ) -> tuple[list[Assignment], bool]:
     """The stage's approvals, never empty, and whether the requester was taken out.
 
-    - The requester never approves their own request (the coordinator's S2 condition 2), even
-      when the item allows self-approval: they are left out and the caller audits it.
+    - The requester never approves their own request (the coordinator's S2 condition 2) unless
+      the item allows self-approval (`self_approval`; the D-223 answer, Haider 2026-12-15: the
+      item flag wins, set by admins only, off by default). Left out, the caller audits it.
     - A person who is not active or may not sign in is left out (lane B's owner notes).
     - Nobody left: the stage's backup, else the approval administrators, with the reason
       recorded (condition 3): `self_approval_blocked` when only the requester matched,
@@ -136,7 +206,7 @@ def assign(
     seen: set[uuid.UUID] = set()
     dropped_requester = inactive = False
     for c in candidates:
-        if c.user_id == requester:
+        if c.user_id == requester and not self_approval:
             dropped_requester = True
             continue
         if not eligible.get(c.user_id, False):
