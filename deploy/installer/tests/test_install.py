@@ -328,6 +328,12 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
     assert [s.detail for s in answer.steps if s.name == "clamav started"] == ["1 copy"]
     assert answer.next[-1].startswith("supportx-install first-tenant")
     assert "signatures" not in " ".join(answer.next)  # online: ClamAV fetches its own
+    # up reads no licence state, so a licensed re-run prints them too: each says when it applies.
+    assert [line.rsplit("(", 1)[-1] for line in answer.next] == [
+        "no licence yet: send it to Extravis; you get a signed licence back)",
+        "no licence yet, or a renewal)",
+        "no tenant yet)",
+    ]
 
 
 def test_a_second_up_with_helm_owning_replicas_needs_no_handover(
@@ -1038,7 +1044,9 @@ def test_up_waits_for_the_licence_workers_first_check_bounded() -> None:
         return 0, ""
 
     assert ic._first_licence_check(answer, run)
-    assert answer.steps[-1].detail == "checked the installation: ready for a licence"
+    assert answer.steps[-1].detail == (
+        "checked the installation: a licence can be imported (an imported licence is kept)"
+    )
     answer = st.Answer("up")
     assert not ic._first_licence_check(answer, Fake({"get secret": (0, "")}))
     assert "support-bundle" in answer.steps[-1].detail

@@ -45,8 +45,8 @@ needrestart can restart k3s halfway through.
    the backup target.
 3. **Install SupportX:** `supportx-install up`. It installs the database operator and the chart,
    waits for each part by name, checks that the console and sign-in answer through the gateway,
-   and ends with **"licence worker: checked the installation: ready for a licence"** and the next
-   commands. It
+   and ends with **"licence worker: checked the installation: a licence can be imported"** and the
+   next commands. A re-run on a licensed server ends the same way and keeps its licence. It
    doesn't create a tenant yet. ClamAV fetches its virus signatures itself (connected), within
    minutes.
 4. **Licence:** `supportx-install activation-request --out request.json` and send the file to the
