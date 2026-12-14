@@ -88,10 +88,15 @@ export function UsersPage() {
   const users = useUsers({ filter, q: query, sort, limit: 25 }, allowed);
   // Live (WP-011): a new or changed user refreshes the lists on screen and the changed records.
   const queryClient = useQueryClient();
-  useListChannel(allowed ? 'users' : null, (message) => {
-    refreshList(queryClient, [...queryKeys.users.all, 'list']);
-    for (const id of message.ids) refreshRecord(queryClient, queryKeys.users.detail(id), message);
-  });
+  useListChannel(
+    allowed ? 'users' : null,
+    (message) => {
+      if (message.covered === true) return; // covers refreshed every user list and record
+      refreshList(queryClient, [...queryKeys.users.all, 'list']);
+      for (const id of message.ids) refreshRecord(queryClient, queryKeys.users.detail(id), message);
+    },
+    { covers: [queryKeys.users.all] },
+  );
   const rows = useMemo(() => users.data?.pages.flatMap((page) => page.items) ?? [], [users.data]);
   const total = users.data?.pages[0]?.estimated_total;
 

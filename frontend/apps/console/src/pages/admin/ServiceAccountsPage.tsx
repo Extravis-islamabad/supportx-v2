@@ -48,9 +48,14 @@ export function ServiceAccountsPage() {
   const accounts = useServiceAccounts(allowed);
   const queryClient = useQueryClient();
   // A service identity is a user: the users list's channel carries its changes.
-  useListChannel(allowed ? 'users' : null, () => {
-    void queryClient.invalidateQueries({ queryKey: serviceAccountKeys.all });
-  });
+  useListChannel(
+    allowed ? 'users' : null,
+    (message) => {
+      if (message.covered === true) return;
+      void queryClient.invalidateQueries({ queryKey: serviceAccountKeys.all });
+    },
+    { covers: [serviceAccountKeys.all] },
+  );
   const [open, setOpen] = useState<ServiceAccount | 'new'>();
   if (!allowed) return <NoAccess titleKey="nav.admin_service_accounts" />;
   const rows = accounts.data ?? [];
