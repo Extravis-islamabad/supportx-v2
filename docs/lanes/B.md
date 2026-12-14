@@ -5,24 +5,52 @@ work package. The index and the rules are in [`docs/LANES.md`](../LANES.md).
 
 ## Area
 
-Identity, mail, notifications, CI
+Assets, CMDB, software, purchase and contracts (file 07): WP-049, 050, 051, 052, 053, 054; the
+licence core and the offline installer (WP-013, WP-014c); knowledge V1 (WP-060, D-195); the
+platform: identity, sign-in, sessions, MFA, secrets, mail and CI. Lane B blocks the review of
+every PR, in any lane, that touches identity, sign-in, sessions, MFA, secrets or security (D-149,
+D-175). Notifications V1 moved to lane A, and sign-in, security and audit V1 to lane C (D-149);
+WP-064 S3-S4 moved to lane A (D-175).
 
 ## Current WP
 
-WP-014b session 1 merged (#192, replacing #189; ADR-038), plus connector defaults (#185, D-041). Now: WP-040 AD/LDAP (#175, D-130) into the queue after #178; the WP-014b node-loss test (#193, draft). Queue after WP-014b: QA round, WP-013 (licence core, private repo: Haider), WP-014c. WP-037/038 are lane C's; lane B reviews their security parts. Parked: the e2e frozen-page watchdog (branch ci/e2e-timeout-capture, low priority).
+**WP-054, purchase and contracts (approved 2026-12-14):**
+- S1 = migration 0246, the contract record. S1a, the backend, is draft #934; S1b, the frontend,
+  follows once S1a is on main.
+- S2 = 0247: renewals, notifications, templates, contracts on work items and on CIs (REQ-CMDB-022).
+- S3 = 0248: cost centres and GL codes, in organization.
+- Plan: `~/Extravis/plans/wp-054-plan-lane-b.md`.
+
+**WP-053 (CMDB):** closed out on 2026-12-14. Every V1 requirement is built except REQ-CMDB-022,
+which goes into WP-054 S2. The requirements no QA round has covered yet are with lane C for its
+round 5.
+
+**After WP-054:** WP-052 (software assets), then WP-050 and WP-051 (discovery, remote assistance).
+
+**Merged on 2026-12-14:** #922 (secrets off the command line).
+
+**In the queue, or waiting for it (12-14):**
+- #924: a deleted key field told apart from a corrupt key;
+- #925: an earlier run's activation Job ignored;
+- #926: image references with a registry port;
+- #923: `up`'s licence wording;
+- #929: an imported licence no longer "refused" at start;
+- #931: the covers bundle;
+- this R4 polish bundle.
 
 ## Branch
 
-`feat/wp-040-ldap` (#175); `feat/wp-014b-node-loss` (#193); `feat/wp-014b-ha` (#189, superseded, kept until Haider decides)
+- `feat/wp-054-s1-contracts` (#934)
+- `fix/lane-b-r4-polish-1214` (this bundle: R4-15, 18, 19 and 25, the WP-053 close-out, this file)
 
 ## Worktree
 
-`../supportx-v2-entra`, `../supportx-v2-nodeloss`, `../supportx-v2-ha`
+- `../supportx-v2-contracts`, `../supportx-v2-r4polish`
 
 ## Claimed migration
 
-0024, 0026, 0032, 0033, 0037, 0042, 0043, 0045, 0049, 0052, 0053 (merged); 0056 AD/LDAP directories (#175; was 0055, which lane C's #176 took), 0057 connector settings (D-041, next) (revises main's head 0051 after #159; lane A's 0054 (#172) and 0058 (#178) also follow 0051, so whoever merges second re-points)
+0246, 0247, 0248 (WP-054 S1-S3; each at its turn after lane A's 0243 → 0244 → 0245).
 
 ## Claimed decisions
 
-D-098, D-099, D-103, D-104, D-106, D-109, D-116, D-118, D-123, D-127, D-130 (AD/LDAP federation account, #175) (D-126 reserved: the Dependabot rule, waiting for the product owner)
+None open. Past ones are in `docs/DECISIONS.md`.
