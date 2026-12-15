@@ -1957,7 +1957,6 @@ export const ur: LabelResource = {
   'portal.catalog.needed_by': 'کب تک درکار',
   'portal.catalog.needed_earlier':
     'یہ ہماری متوقع ترسیل سے پہلے ہے۔ آپ پھر بھی درخواست کر سکتے ہیں؛ ٹیم اسے دیکھے گی۔',
-  'portal.catalog.needs_approval': 'منظوری درکار ہے',
   'portal.catalog.no_approval': 'منظوری کی ضرورت نہیں',
   'portal.catalog.no_match': 'کچھ نہیں ملا۔ دوسرے الفاظ آزمائیں، یا مسئلے کی اطلاع دیں۔',
   'portal.catalog.quantity': 'تعداد',

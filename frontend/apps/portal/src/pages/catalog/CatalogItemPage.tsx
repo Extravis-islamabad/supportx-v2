@@ -60,8 +60,6 @@ const SUBJECT_MAX = 250;
  * requester, for themselves or someone they may raise for. The new request opens at once.
  * One Idempotency-Key per form, so a double tap never makes two.
  */
-/** A picker's search box (select, date, tree): typing there changes nothing until a value is chosen. */
-const SEARCH_ONLY = '.ant-select, .ant-picker, .ant-tree-select, .ant-cascader, [data-search-only]';
 
 export function CatalogItemPage() {
   const t = useLabel();
@@ -74,15 +72,12 @@ export function CatalogItemPage() {
   const raise = useRaiseServiceRequest();
   const files = useFilesToAttach();
   const [assetIds, setAssetIds] = useState<string[]>([]);
-  // Something typed or chosen in the form: Cancel then asks before it is thrown away (QA 12-13
-  // P-09). A picker's own search box is not input until a value is chosen.
-  const [touched, setTouched] = useState(false);
-  const markTouched = (event: { target: EventTarget }) => {
-    if (event.target instanceof Element && event.target.closest(SEARCH_ONLY) !== null) return;
-    if (!touched) setTouched(true);
-  };
+  // Cancel asks before throwing away what was typed or chosen (QA 12-13 P-09). Read from the
+  // form's own state when Cancel is clicked (`edited`, below), never set from the input event:
+  // R5-UX-44, a capture handler setting state as the first key went in made React drop that
+  // keystroke in a real browser (the field read "otepad++"; a paste was lost entirely).
   const cancel = () => {
-    if (!touched) {
+    if (!edited()) {
       void navigate('/catalog');
       return;
     }
@@ -116,6 +111,20 @@ export function CatalogItemPage() {
   const [reviewing, setReviewing] = useState(false);
   const [backAgain, setBackAgain] = useState(false);
   const sendButton = useRef<HTMLButtonElement>(null);
+  // What the person changed from the form as it opened: an answer, the title, for whom, the
+  // quantity, needed-by, assets or files. A picker's own search text is never in this state, so
+  // typing there alone is not an edit (as before).
+  function edited(): boolean {
+    return (
+      answers !== null ||
+      subject !== null ||
+      onBehalf !== null ||
+      quantity !== null ||
+      neededBy !== null ||
+      assetIds.length > 0 ||
+      files.files.length > 0
+    );
+  }
 
   if (loaded.isLoading) return <Skeleton active />;
   if (item === undefined || session == null) {
@@ -357,11 +366,7 @@ export function CatalogItemPage() {
       )}
       <div style={reviewing ? { display: 'none' } : undefined}>
         <FormCard testId="portal-cat-form">
-          <div
-            onInputCapture={markTouched}
-            onChangeCapture={markTouched}
-            style={{ display: 'contents' }}
-          >
+          <div style={{ display: 'contents' }}>
             <Form
               layout="vertical"
               requiredMark

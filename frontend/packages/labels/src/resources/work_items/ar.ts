@@ -2153,7 +2153,6 @@ export const ar: LabelResource = {
   'portal.catalog.needed_by': 'مطلوب بحلول',
   'portal.catalog.needed_earlier':
     'هذا أبكر مما نتوقع تسليمه. لا يزال بإمكانك الطلب؛ وسيرى الفريق ذلك.',
-  'portal.catalog.needs_approval': 'يحتاج إلى موافقة',
   'portal.catalog.no_approval': 'لا يحتاج إلى موافقة',
   'portal.catalog.no_match': 'لا توجد نتائج. جرّب كلمات أخرى أو أبلغ عن مشكلة.',
   'portal.catalog.quantity': 'الكمية',

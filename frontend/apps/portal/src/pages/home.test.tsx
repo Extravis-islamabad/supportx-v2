@@ -71,6 +71,7 @@ const LAPTOP = item('01a1a2b3-0000-7000-8000-00000000d001', 'New laptop', {
     self_approval: false,
     escalate_to: 'backup',
   },
+  expected_delivery: { amount: 3, unit: 'business_days', around_the_clock: false, at: null },
 });
 const VPN = item('01a1a2b3-0000-7000-8000-00000000d002', 'VPN access');
 
@@ -117,7 +118,9 @@ describe('portal home and search (WP-032)', () => {
     expect(within(screen.getByTestId('portal-summary-approvals')).getByText('1')).toBeDefined();
     const featured = await screen.findByTestId('portal-featured');
     expect(within(featured).getByText('New laptop')).toBeDefined();
-    expect(within(featured).getByText('Needs approval')).toBeDefined();
+    // Haider, 12-15: a card says how long it usually takes, not "Needs approval".
+    expect(within(featured).getByText('Usually delivered within 3 working days')).toBeDefined();
+    expect(within(featured).queryByText('Needs approval')).toBeNull();
     // Most requested leaves out what is already featured.
     const popular = await screen.findByTestId('portal-popular');
     expect(within(popular).queryByText('New laptop')).toBeNull();

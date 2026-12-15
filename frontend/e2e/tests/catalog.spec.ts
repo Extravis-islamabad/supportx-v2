@@ -117,6 +117,13 @@ test('build, preview, publish and request a catalog item, live in the portal', a
     await expect(requester.page.getByTestId('portal-cat-send')).toBeDisabled();
     await requester.page.getByTestId('portal-cat-subject').fill(`E2E monitor for Lina ${tag}`);
     await requester.page.getByTestId('sr-q-desk').fill('Desk 12');
+    // R5-UX-44: the form's first change is kept (a capture handler made React drop it, so the
+    // first fill, a paste or the first keystroke, vanished and Send stayed off).
+    await expect(requester.page.getByTestId('portal-cat-subject')).toHaveValue(
+      `E2E monitor for Lina ${tag}`,
+    );
+    await expect(requester.page.getByTestId('sr-q-desk')).toHaveValue('Desk 12');
+    await expect(requester.page.getByTestId('portal-cat-send')).toBeEnabled();
     await expectAccessible(requester.page, 'portal catalog item');
     await requester.page.getByTestId('portal-cat-send').click();
     // G6: Send opens "Check your request" (focus on its heading); the request goes from there.

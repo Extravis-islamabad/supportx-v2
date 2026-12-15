@@ -1947,7 +1947,6 @@ export const en = {
   'portal.catalog.needed_by': 'Needed by',
   'portal.catalog.needed_earlier':
     'That is earlier than we expect to deliver it. You can still ask; the team will see it.',
-  'portal.catalog.needs_approval': 'Needs approval',
   'portal.catalog.no_approval': 'No approval needed',
   'portal.catalog.no_match': 'Nothing matches. Try other words, or report an issue.',
   'portal.catalog.quantity': 'Quantity',

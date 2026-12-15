@@ -474,8 +474,10 @@ class CatalogItemOut(BaseModel):
     )
     expected_delivery: ExpectedDeliveryOut | None = Field(
         default=None,
-        description="One item's read only: how long a request usually takes, from the SLA "
-        "that would apply (null: no SLA applies, so nothing is said).",
+        description="How long a request usually takes, from the SLA that would apply at the "
+        "item's default priority (also when requesters set the priority: it is the usual "
+        "figure). Null: no SLA applies, so nothing is said. Lists give it without `at`, and "
+        "never for an item shown with unpublished edits (staff).",
     )
 
     @classmethod
@@ -828,12 +830,13 @@ async def list_items(
         featured=featured,
     )
     offered, prices, currency = await _shown(session, subject, staff=staff)
-    return [
+    outs = [
         CatalogItemOut.of(
             v, staff=staff, quantity_offered=offered, prices_shown=prices, currency=currency
         )
         for v in views
     ]
+    return await _with_delivery(session, views, outs)
 
 
 async def _shown(session: AsyncSession, subject: Subject, *, staff: bool) -> tuple[bool, bool, str]:
@@ -844,6 +847,36 @@ async def _shown(session: AsyncSession, subject: Subject, *, staff: bool) -> tup
     licensed = await service.quantity_licensed(subject)  # both are the catalog feature
     shown = licensed and (await settings.read(session)).requesters_see_prices
     return licensed, shown, currency
+
+
+async def _with_delivery(
+    session: AsyncSession, views: Sequence[service.ItemView], outs: list[CatalogItemOut]
+) -> list[CatalogItemOut]:
+    """Lists say how long each item usually takes (Haider's portal review, 12-15; lane A's OK).
+
+    One SLA read per (policy, default priority) in this request, kept in a local dict (never
+    shared between requests or tenants), and no `at`, the per-item clock count of one item's
+    read. Only the live row counts: an item shown with unpublished edits (staff) says nothing,
+    so a working copy's SLA never shows (lane A's condition 2).
+    """
+    memo: dict[tuple[uuid.UUID | None, str | None], ExpectedDeliveryOut | None] = {}
+    for view, out in zip(views, outs, strict=True):
+        if view.unpublished:
+            continue
+        key = (view.item.sla_policy_id, view.item.default_priority)
+        if key not in memo:
+            target = await service.expected_delivery(session, view.item)
+            memo[key] = (
+                None
+                if target is None
+                else ExpectedDeliveryOut(
+                    amount=target.amount,
+                    unit=target.unit,
+                    around_the_clock=target.around_the_clock,
+                )
+            )
+        out.expected_delivery = memo[key]
+    return outs
 
 
 class ItemNameOut(BaseModel):
@@ -883,12 +916,13 @@ async def popular_items(
     staff = is_staff(subject)
     views = await service.popular_items(session, subject, limit=limit)
     offered, prices, currency = await _shown(session, subject, staff=staff)
-    return [
+    outs = [
         CatalogItemOut.of(
             v, staff=staff, quantity_offered=offered, prices_shown=prices, currency=currency
         )
         for v in views
     ]
+    return await _with_delivery(session, views, outs)
 
 
 @router.get("/items/search", summary="Search the catalog items you may see")
@@ -901,12 +935,14 @@ async def search_items(
     """Names, keywords, summaries and descriptions in every language; best match first."""
     staff = is_staff(subject)
     offered, prices, currency = await _shown(session, subject, staff=staff)
-    return [
+    views = await search.search_items(session, subject, q, limit=limit)
+    outs = [
         CatalogItemOut.of(
             v, staff=staff, quantity_offered=offered, prices_shown=prices, currency=currency
         )
-        for v in await search.search_items(session, subject, q, limit=limit)
+        for v in views
     ]
+    return await _with_delivery(session, views, outs)
 
 
 @router.get("/items/{item_id}", summary="One catalog item")
