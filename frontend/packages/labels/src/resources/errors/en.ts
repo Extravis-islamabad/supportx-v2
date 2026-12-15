@@ -901,6 +901,8 @@ export const en = {
   'errors.field.role_held_by_record':
     "This role follows the record's own field. Change it in the details panel.",
   'errors.field.rule_too_deep': 'Conditions nest at most three levels.',
+  'errors.field.same_as_resolution_update_only':
+    'Only an update target can use the resolution target’s calendar.',
   'errors.field.same_folder': 'Choose a different folder for its reports.',
   'errors.field.schedule_never_runs': 'With these dates the schedule would never run.',
   'errors.field.scope_not_allowed': 'This scope is not available for this permission.',

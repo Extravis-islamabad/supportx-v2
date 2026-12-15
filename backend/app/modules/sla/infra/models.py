@@ -260,11 +260,15 @@ class SlaPolicyTarget(TenantKeyed, Base):
         CheckConstraint(_KINDS, name="kind_code"),
         CheckConstraint("unit IN ('minutes', 'hours', 'business_days')", name="unit_code"),
         CheckConstraint(
-            "source IN ('site', 'group', 'fixed', 'around_the_clock')", name="source_code"
+            "source IS NULL OR source IN ('site', 'group', 'fixed', 'around_the_clock')",
+            name="source_code",
         ),
+        # D-224 (0245): only an update row may follow its resolution row's calendar.
+        CheckConstraint("source IS NOT NULL OR kind = 'update'", name="same_as_resolution"),
         CheckConstraint("amount IS NULL OR amount BETWEEN 1 AND 100000", name="amount_range"),
         CheckConstraint(
-            "(source = 'fixed') = (fixed_calendar_id IS NOT NULL)", name="fixed_calendar"
+            "(source IS NOT DISTINCT FROM 'fixed') = (fixed_calendar_id IS NOT NULL)",
+            name="fixed_calendar",
         ),
         Index(
             "uq_sla_policy_targets_row",
@@ -289,7 +293,8 @@ class SlaPolicyTarget(TenantKeyed, Base):
     priority: Mapped[str | None] = mapped_column(String(10))
     amount: Mapped[int | None] = mapped_column(Integer)
     unit: Mapped[str] = mapped_column(String(20))
-    source: Mapped[str] = mapped_column(String(20), server_default="site")
+    # None: the resolution row's calendar (D-224, update rows only).
+    source: Mapped[str | None] = mapped_column(String(20), server_default="site")
     fixed_calendar_id: Mapped[uuid.UUID | None]
 
 
