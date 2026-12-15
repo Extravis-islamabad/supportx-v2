@@ -173,6 +173,7 @@ def upgrade() -> None:
         conn.execute(sa.text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)})
         conn.execute(
             sa.text(
+                # nosemgrep: sx.sql-format - TABLE and SNAPSHOT_FIELDS are this migration's constants
                 f"""
                 INSERT INTO {TABLE} (id, tenant_id, item_id, number, snapshot, published_at)
                 SELECT gen_random_uuid(), ci.tenant_id, ci.id, 1, {_snapshot_sql()},  -- one-off copy (0023)
@@ -216,6 +217,7 @@ def downgrade() -> None:
             {"t": str(tenant)},
         ).scalar_one()
         later = conn.execute(
+            # nosemgrep: sx.sql-format - TABLE is a constant table name in this migration
             sa.text(f"SELECT count(*) FROM {TABLE} WHERE tenant_id = :t AND number > 1"),  # noqa: S608 - fixed table name
             {"t": str(tenant)},
         ).scalar_one()
