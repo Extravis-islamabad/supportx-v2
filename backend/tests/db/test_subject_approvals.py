@@ -421,11 +421,13 @@ async def test_a_refused_link_decision_on_a_money_row_is_audited(world: World) -
         json={"token": token, "body": {"decision": "approve"}},
         headers=CONSOLE,
     )
-    assert problem(used) == (403, "approval_own_side")
+    # The link flow says only that the link no longer works (never why): the policy's refusal
+    # reads as revoked, and the decision never happens.
+    assert problem(used) == (409, "action_link_revoked")
     audit = await world.sql(
         "SELECT reason_code FROM audit_entries WHERE tenant_id = $1"
         " AND action = 'action_link.used' AND outcome <> 'done'",
         a.tenant,
     )
-    assert "approval_own_side" in {r["reason_code"] for r in audit}
+    assert "action_link_revoked" in {r["reason_code"] for r in audit}
     assert [r["state"] for r in await _rows(world, a, own)] == ["pending"]
