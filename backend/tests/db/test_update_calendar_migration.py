@@ -1,7 +1,8 @@
 """Migration 0245 (D-224): an SLA update target may take its resolution target's calendar.
 
 Up, down and up again; existing rows keep their source (no data step); once a tenant's update
-row follows resolution (NULL source), the downgrade is refused and the schema stays.
+row follows resolution (NULL source), the downgrade is refused and the schema stays; once that
+row has a calendar of its own again, the downgrade goes through (lane B's #958 review).
 """
 
 import asyncio
@@ -25,6 +26,20 @@ async def _nullable(url: str) -> bool:
             " WHERE table_name = 'sla_policy_targets' AND column_name = 'source'"
         )
         return bool(found == "YES")
+    finally:
+        await conn.close()
+
+
+async def _give_every_row_its_own_calendar(url: str) -> None:
+    """What an admin does before a downgrade: every "Same as resolution" row gets a source.
+
+    The admin URL is the superuser (RLS does not apply), so one statement covers every tenant.
+    """
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute(
+            "UPDATE sla_policy_targets SET source = 'site' WHERE source IS NULL AND kind = 'update'"
+        )
     finally:
         await conn.close()
 
@@ -71,5 +86,8 @@ def test_0245_up_down_up_and_refused_while_an_update_row_follows_resolution(
         with pytest.raises(Exception, match="downgrade refused"):
             db_testing.downgrade(database.migrator_url, BEFORE)
         assert asyncio.run(_nullable(database.admin_url))
+        asyncio.run(_give_every_row_its_own_calendar(database.admin_url))
+        db_testing.downgrade(database.migrator_url, BEFORE)
+        assert not asyncio.run(_nullable(database.admin_url))
     finally:
         db_testing.destroy(db_config, database)
