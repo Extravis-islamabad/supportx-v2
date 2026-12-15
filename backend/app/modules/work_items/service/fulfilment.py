@@ -223,7 +223,9 @@ async def replan_conditions(session: AsyncSession, record: WorkItem, *, source: 
     """
     if record.catalog_item_id is None:
         return
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     if item is None or not any(step.condition is not None for step in item.plan):
         return
     tasks = [t for t in await parts.tasks_of(session, record.id) if t.from_plan]
@@ -404,7 +406,7 @@ async def after_task_change(
         return None
     if record.technician_id is None and completed_required:
         await _tell_ready(session, record)
-    item = await service_catalog.item_decides(session, item_id)
+    item = await service_catalog.item_decides(session, item_id, record.catalog_item_version)
     if record.technician_id is None or item is None or not item.auto_fulfil:
         return None
     wtype = TYPES[WorkItemTypeCode.SERVICE_REQUEST]

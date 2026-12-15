@@ -941,6 +941,9 @@ class WorkItem(TenantEntity):
     # Service requests (WP-030): the catalog item, the form's answers (Any: JSON values), and
     # the approval status; NULL / empty on incidents.
     catalog_item_id: Mapped[uuid.UUID | None]
+    # WP-047b S4a (0250; REQ-CAT-025): the item's version it was raised on (its form, approval and
+    # plan); NULL on incidents and on requests from before 0250 (they read the live item).
+    catalog_item_version: Mapped[int | None] = mapped_column(Integer)
     answers: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     approval_status: Mapped[str | None] = mapped_column(String(20))
     # WP-047a S3b (0197; REQ-SR-041): the approval round its rows count in; a restart opens the

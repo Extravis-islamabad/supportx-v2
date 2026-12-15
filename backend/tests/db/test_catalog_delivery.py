@@ -85,3 +85,25 @@ async def test_without_its_own_policy_the_fallback_applies(world: World) -> None
         }
     )
     assert await delivery(world, a, item, a.requester) == expected
+
+
+async def test_lists_say_how_long_too_without_the_clock(world: World) -> None:
+    """Haider's portal review (12-15): the catalogue's cards show the delivery time, so the
+    lists carry it, one SLA read per policy and priority, never the per-item `at`."""
+    a = world.a
+    days = await policy(
+        world, a, [{"kind": "resolution", "priority": None, "amount": 2, "unit": "business_days"}]
+    )
+    respond_only = await policy(
+        world, a, [{"kind": "first_response", "priority": None, "amount": 4, "unit": "hours"}]
+    )
+    first = await an_item(world, a, sla_policy_id=days["id"])
+    second = await an_item(world, a, sla_policy_id=days["id"])
+    silent = await an_item(world, a, sla_policy_id=respond_only["id"])
+    listed = await world.call("GET", "/catalog/items", a, a.requester)
+    assert listed.status_code == 200, listed.text
+    found = {i["id"]: i["expected_delivery"] for i in listed.json()}
+    two_days = {"amount": 2, "unit": "business_days", "around_the_clock": False, "at": None}
+    assert found[first["id"]] == two_days
+    assert found[second["id"]] == two_days  # the same policy and priority: one read, one answer
+    assert found[silent["id"]] is None  # no resolution target: nothing said

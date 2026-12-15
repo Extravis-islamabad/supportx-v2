@@ -892,6 +892,22 @@ export const ar: LabelResource = {
   'permission.config.service_desk': 'إعداد مكتب الخدمة',
   'permission.config.service_desk.description':
     'مستويات الحوادث وفئاتها وقوالبها وقوالب الردود والحقول المخصصة.',
+  'permission.contracts.cancel': 'إلغاء العقود',
+  'permission.contracts.cancel.description': 'إلغاء عقد مع ذكر السبب.',
+  'permission.contracts.configure': 'تهيئة العقود',
+  'permission.contracts.configure.description':
+    'إدارة أنواع العقود: إضافتها وتسميتها وتلوينها وإيقافها وإزالتها.',
+  'permission.contracts.create': 'إضافة العقود',
+  'permission.contracts.create.description': 'إضافة عقد كمسودة.',
+  'permission.contracts.delete': 'حذف العقود',
+  'permission.contracts.delete.description': 'نقل العقود إلى سلة المهملات واستعادتها.',
+  'permission.contracts.edit': 'تعديل العقود',
+  'permission.contracts.edit.description': 'تغيير عقد وتفعيل مسودة وتغيير ما يغطيه.',
+  'permission.contracts.view': 'عرض العقود',
+  'permission.contracts.view.description': 'عرض العقود وما تغطيه وسجلّها.',
+  'permission.contracts.view_costs': 'عرض تكاليف العقود',
+  'permission.contracts.view_costs.description':
+    'عرض تكلفة العقد وتعيينها. من دونها لا تُعرض التكلفة ولا تُرسل أبدًا.',
   'permission.dashboards.create': 'إنشاء لوحات المعلومات',
   'permission.dashboards.create.description':
     'إنشاء لوحات معلوماتك ونسخ اللوحات الجاهزة أو المشتركة.',
@@ -1290,6 +1306,7 @@ export const ar: LabelResource = {
   'permission_module.changes': 'التغييرات',
   'permission_module.cmdb': 'قاعدة بيانات التهيئة',
   'permission_module.config': 'الإعداد',
+  'permission_module.contracts': 'العقود',
   'permission_module.dashboards': 'لوحات المعلومات',
   'permission_module.departments': 'الأقسام',
   'permission_module.files': 'الملفات',
