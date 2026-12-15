@@ -63,6 +63,18 @@ class ApproverOrigin(StrEnum):
     ESCALATED = "escalated"
 
 
+class ApprovalSource(StrEnum):
+    """What opened an approval row (0243), so leaving a role can close it.
+
+    NULL on rows opened before 0243: those are never closed by a role change.
+    """
+
+    ROLE = "role"  # a holder of the level's record role (`source_role` names the role)
+    OWNER = "owner"  # an asset's or CI's owner (`source_ref` names it); closing waits for events
+    NAMED = "named"  # named directly: a person or a group's member
+    FALLBACK = "fallback"  # the administrators, because someone could not be named
+
+
 class ApprovalPurpose(StrEnum):
     """What an approval decides (WP-044b s4)."""
 

@@ -16,6 +16,7 @@ import {
   ApiError,
   checklistKeys,
   queryKeys,
+  useAssignIncident,
   useCausingProblem,
   useDeleteIncident,
   useIncident,
@@ -53,6 +54,8 @@ import {
   inlineImageIds,
   LevelMeter,
   lengthLimit,
+  HandedOff,
+  InlineField,
   markHandled,
   PersonValue,
   PresenceAvatars,
@@ -129,7 +132,7 @@ import {
   scaleLabel,
   templateLabel,
 } from './labels';
-import { DepartmentPicker, SitePicker, UserPicker } from './pickers';
+import { DepartmentPicker, SitePicker, TechnicianPicker, UserPicker } from './pickers';
 import { IMPACT_DETAILS_MAX, SUBJECT_MAX } from './form';
 import { useStatusActions } from './StatusActions';
 import { StatusSlaCard, TechnicianValue } from './RecordGlance';
@@ -201,6 +204,11 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
   const [changedBy, setChangedBy] = useState<string | null>(null);
   const behind = useRef(false); // a change arrived while someone here was editing
   const [assigning, setAssigning] = useState(false);
+  const assignInline = useAssignIncident(item.id);
+  // The assign dialog opened from the panel's Group or Technician (R5-UX-13), preset to it.
+  const [assignPreset, setAssignPreset] = useState<
+    { groupId?: string | null; technicianId?: string | null } | undefined
+  >(undefined);
   const [copying, setCopying] = useState(false);
   const [majorOpen, setMajorOpen] = useState(false); // WP-046b S4 (REQ-INC-141)
   const [attaching, setAttaching] = useState(false); // REQ-INC-141 AC2
@@ -433,6 +441,29 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
   const { can } = useAccess();
   const groupName =
     item.group_id === null ? '' : (groups.data?.find((g) => g.id === item.group_id)?.name ?? '');
+  // The panel's group, as it reads (shared by the inline control and the read-only view).
+  const groupValue = (
+    <>
+      {/* "Unassigned" only when no group is set. An assigned group shows a
+                          skeleton while the list loads, and a neutral "Restricted group" when
+                          the reader can't list it (lane A review and coordinator, #914). */}
+      {item.group_id === null ? (
+        <Typography.Text type="secondary">{t('incidents.unassigned')}</Typography.Text>
+      ) : groupName !== '' ? (
+        <ChipValue icon={<TeamOutlined />}>{groupName}</ChipValue>
+      ) : groups.isPending ? (
+        <span data-testid="inc-panel-group-loading">
+          <Skeleton.Input active size="small" />
+        </span>
+      ) : (
+        <ToneTag tone="default" testId="inc-panel-group-restricted">
+          {t('incidents.restricted_group')}
+        </ToneTag>
+      )}
+    </>
+  );
+  // The panel's Group and Technician edit in place for whoever may assign (R5-UX-13).
+  const mayAssign = item.operations.find((o) => o.action === 'assign')?.allowed === true;
 
   const onEditing = (delta: number) => {
     editing.current = Math.max(0, editing.current + delta);
@@ -875,40 +906,102 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                 children: (
                   <>
                     <PropertyRow label={t('work_item.field.group_id')}>
-                      {/* "Unassigned" only when no group is set. An assigned group shows a
-                          skeleton while the list loads, and a neutral "Restricted group" when
-                          the reader can't list it (lane A review and coordinator, #914). */}
-                      {item.group_id === null ? (
-                        <Typography.Text type="secondary">
-                          {t('incidents.unassigned')}
-                        </Typography.Text>
-                      ) : groupName !== '' ? (
-                        <ChipValue icon={<TeamOutlined />}>{groupName}</ChipValue>
-                      ) : groups.isPending ? (
-                        <span data-testid="inc-panel-group-loading">
-                          <Skeleton.Input active size="small" />
-                        </span>
+                      {/* R5-UX-13: a group move needs a reason and may hand the record over
+                          (D-053), so the value opens the assign dialog, preset to it. */}
+                      {mayAssign ? (
+                        <EditableValue
+                          label={t('work_item.field.group_id')}
+                          testId="inc-edit-group_id"
+                          onEdit={() => {
+                            setAssignPreset({ groupId: item.group_id });
+                            setAssigning(true);
+                          }}
+                        >
+                          {groupValue}
+                        </EditableValue>
                       ) : (
-                        <ToneTag tone="default" testId="inc-panel-group-restricted">
-                          {t('incidents.restricted_group')}
-                        </ToneTag>
+                        groupValue
                       )}
                     </PropertyRow>
                     <PropertyRow label={t('work_item.field.technician_id')}>
-                      <TechnicianValue
-                        name={
-                          item.technician_id === null
-                            ? null
-                            : personName(item.people, item.technician_id, hidden)
+                      <InlineField<string | null>
+                        field="technician_id"
+                        label={t('work_item.field.technician_id')}
+                        value={item.technician_id}
+                        version={item.version}
+                        testIdPrefix="inc-panel"
+                        // R5-UX-13: within the group, inline (the assign action, so D-154,
+                        // history and notices follow); a hand-over out of reach asks in the
+                        // assign dialog, preset to the choice.
+                        save={
+                          mayAssign
+                            ? (_changes, version) =>
+                                assignInline
+                                  .mutateAsync({
+                                    version,
+                                    groupId: item.group_id,
+                                    technicianId: (_changes.technician_id as string | null) ?? null,
+                                  })
+                                  .catch((failure: unknown) => {
+                                    if (
+                                      failure instanceof ApiError &&
+                                      failure.code === 'would_lose_access'
+                                    ) {
+                                      markHandled(failure);
+                                      setAssignPreset({
+                                        groupId: item.group_id,
+                                        technicianId:
+                                          (_changes.technician_id as string | null) ?? null,
+                                      });
+                                      setAssigning(true);
+                                      // The dialog asks now: the inline editor closes quietly,
+                                      // never saying "Saved" (lane B's #942 review).
+                                      throw new HandedOff();
+                                    }
+                                    throw failure;
+                                  })
+                            : undefined
                         }
-                        email={
-                          item.technician_id === null
-                            ? null
-                            : item.people[item.technician_id]?.email
+                        reload={() =>
+                          reload().then((fresh) => (isIncident(fresh) ? fresh.version : null))
                         }
-                        take={take.action}
-                        testId="inc-panel-technician"
-                      />
+                        conflictLabel={(name) => t(`work_item.field.${name}`)}
+                        onEditing={onEditing}
+                        control={({ value, set, id }) => (
+                          <TechnicianPicker
+                            id={id}
+                            groupId={item.group_id}
+                            value={value}
+                            onChange={set}
+                            current={
+                              item.technician_id === null
+                                ? null
+                                : {
+                                    id: item.technician_id,
+                                    name: personName(item.people, item.technician_id, hidden),
+                                    email: item.people[item.technician_id]?.email ?? null,
+                                  }
+                            }
+                            testId="inc-panel-technician-picker"
+                            ariaLabel={t('work_item.field.technician_id')}
+                          />
+                        )}
+                      >
+                        <TechnicianValue
+                          name={
+                            item.technician_id === null
+                              ? null
+                              : personName(item.people, item.technician_id, hidden)
+                          }
+                          email={
+                            item.technician_id === null
+                              ? null
+                              : item.people[item.technician_id]?.email
+                          }
+                          take={take.action}
+                          testId="inc-panel-technician"
+                        />
+                      </InlineField>
                     </PropertyRow>
                   </>
                 ),
@@ -1060,8 +1153,10 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
           item={item}
           open={assigning}
           refresh={reload}
+          preset={assignPreset}
           onClose={() => {
             setAssigning(false);
+            setAssignPreset(undefined);
           }}
         />
         {status.dialogs}
@@ -1643,8 +1738,20 @@ function InlineEdit({
   // A refusal with no field to point at (a rule, a limit), shown here (QA WP-029 BUG-02).
   const problem = useFormProblem();
   const [conflict, setConflict] = useState<unknown>(null);
+  // Focus into the control on open, back to the pencil on close (lane C's #942 review).
+  const editor = useRef<HTMLDivElement>(null);
+  const [returnFocus, setReturnFocus] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    editor.current
+      ?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]), textarea, [role="combobox"], [contenteditable="true"], button',
+      )
+      ?.focus();
+  }, [open]);
   const close = () => {
     setOpen(false);
+    setReturnFocus(true);
     setError(null);
     problem.clear();
     onEditing(-1);
@@ -1695,6 +1802,7 @@ function InlineEdit({
         label={label}
         empty={empty}
         testId={`inc-edit-${field}`}
+        focusTrigger={returnFocus}
         onEdit={() => {
           setValue(spec.value);
           setReason('');
@@ -1859,6 +1967,7 @@ function InlineEdit({
   })();
   return (
     <Space
+      ref={editor}
       direction="vertical"
       style={{ width: '100%' }}
       onKeyDown={(event) => {
