@@ -4111,6 +4111,20 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   `.signal` list channel for narrowed people came with #752. **Open:** an admin guide for the
   rules (none covers them yet).
 
+### [~] WP-054 — Contracts and procurement (lane B; S1a #934, migration 0246)
+
+- [x] S1a (#934): contracts (REQ-CON-001), their types with a colour (REQ-CON-002), covered
+  items, parents and renewals, expiry, the erasure port, rights `contracts.view` (technicians),
+  `create`, `edit`, `cancel`, `delete`, `configure` (admin side), and `contracts.view_costs`
+  (D-164 item 1, the coordinator 2026-12-15: admin side only, as contracts have no manager role
+  and their writes are admin-only; without it the cost is absent on read, refused on write and
+  never filtered or sorted on). Vendor support never holds any of them (lane C's seven entries).
+- [ ] S1b: the contracts screens (the console), after #934.
+- **Follow-up (tied to the contract history route):** a contract's cost changes are recorded in
+  `field_changes`; there is no contract history read route yet. When one is built it must
+  withhold `cost` without `contracts.view_costs`, as the record does (D-164). Exports and
+  reports of contracts (none yet) follow the same rule.
+
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
 Full-build plan (docs/specs/parity/full-build-plan.md): REQ-REL-001..037 (file 06 §1-7). Order agreed

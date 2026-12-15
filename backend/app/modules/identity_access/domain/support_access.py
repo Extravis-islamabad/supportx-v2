@@ -248,6 +248,18 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "config.announcements",
         ),
         **_never("not_desk", "vendors.create", "vendors.manage", "files.manage", "profile.edit"),
+        # WP-054 (contracts, procurement; lane C's #934 review): a contract is commercial and
+        # outside the desk, so support never reads or changes one; its cost is money (D-164).
+        **_never("costs", "contracts.view_costs"),
+        **_never(
+            "not_desk",
+            "contracts.view",
+            "contracts.create",
+            "contracts.edit",
+            "contracts.cancel",
+            "contracts.delete",
+            "contracts.configure",
+        ),
     }
 )
 

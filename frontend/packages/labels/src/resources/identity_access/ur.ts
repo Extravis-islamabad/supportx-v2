@@ -908,6 +908,9 @@ export const ur: LabelResource = {
     'معاہدہ تبدیل کریں، مسودہ فعال کریں اور اس کا احاطہ بدلیں۔',
   'permission.contracts.view': 'معاہدے دیکھیں',
   'permission.contracts.view.description': 'معاہدے، ان کا احاطہ اور ان کی تاریخ دیکھیں۔',
+  'permission.contracts.view_costs': 'معاہدوں کی لاگت دیکھیں',
+  'permission.contracts.view_costs.description':
+    'معاہدے کی لاگت دیکھیں اور مقرر کریں۔ اس کے بغیر لاگت کبھی دکھائی یا بھیجی نہیں جاتی۔',
   'permission.dashboards.create': 'ڈیش بورڈ بنانا',
   'permission.dashboards.create.description':
     'اپنے ڈیش بورڈ بنانا اور تیار شدہ یا شیئر شدہ ڈیش بورڈ کاپی کرنا۔',

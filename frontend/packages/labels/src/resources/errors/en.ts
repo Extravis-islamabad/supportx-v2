@@ -285,7 +285,9 @@ export const en = {
   'errors.contract_not_found': "This contract doesn't exist or was deleted.",
   'errors.contract_type_built_in': "A built-in contract type can't be removed; retire it instead.",
   'errors.contract_type_exists': 'A contract type with this code exists already.',
-  'errors.contract_type_in_use':
+  'errors.contract_type_in_use_one':
+    "One contract uses this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_in_use_other':
     "{{count}} contracts use this type, so it can't be removed. Retire it to keep it off new contracts.",
   'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',

@@ -261,8 +261,17 @@ export const ar: LabelResource = {
   'errors.contract_not_found': 'هذا العقد غير موجود أو تم حذفه.',
   'errors.contract_type_built_in': 'لا يمكن إزالة نوع عقد مدمج؛ أوقفه بدلًا من ذلك.',
   'errors.contract_type_exists': 'يوجد نوع عقد بهذا الرمز بالفعل.',
-  'errors.contract_type_in_use':
+  'errors.contract_type_in_use_few':
+    'يستخدم {{count}} عقود هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_many':
     'يستخدم {{count}} عقدًا هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_one':
+    'يستخدم عقد واحد هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_other':
+    'يستخدم {{count}} عقد هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_two':
+    'يستخدم عقدان هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_zero': 'لا يستخدم أي عقد هذا النوع.',
   'errors.contract_type_not_found': 'نوع العقد هذا غير موجود أو أُزيل.',
   'errors.conversation_entry_not_found': 'لم يعد هذا الرد أو الملاحظة موجودًا.',
   'errors.copy_reference': 'نسخ المرجع',

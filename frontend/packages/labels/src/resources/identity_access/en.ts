@@ -906,6 +906,9 @@ export const en = {
     'Change a contract, activate a draft and change what it covers.',
   'permission.contracts.view': 'See contracts',
   'permission.contracts.view.description': 'See contracts, what they cover and their history.',
+  'permission.contracts.view_costs': 'See contract costs',
+  'permission.contracts.view_costs.description':
+    "See and set a contract's cost. Without it the cost is never shown or sent.",
   'permission.dashboards.create': 'Create dashboards',
   'permission.dashboards.create.description':
     'Make your own dashboards and copy ready-made or shared ones.',

@@ -284,7 +284,9 @@ export const ur: LabelResource = {
   'errors.contract_not_found': 'یہ معاہدہ موجود نہیں یا حذف ہو چکا ہے۔',
   'errors.contract_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی؛ اسے ریٹائر کریں۔',
   'errors.contract_type_exists': 'اس کوڈ کی معاہدے کی قسم پہلے سے موجود ہے۔',
-  'errors.contract_type_in_use':
+  'errors.contract_type_in_use_one':
+    'ایک معاہدہ یہ قسم استعمال کرتا ہے، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
+  'errors.contract_type_in_use_other':
     '{{count}} معاہدے یہ قسم استعمال کرتے ہیں، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
   'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',

@@ -551,6 +551,68 @@ async def test_view_only_cannot_change_or_remove_a_type_and_a_trashed_use_still_
     assert problem(used) == (409, "contract_type_in_use")
 
 
+async def test_a_contracts_cost_needs_its_own_right(world: World) -> None:
+    """D-164 item 1 (the coordinator, #934): `contracts.view_costs` is the one right for a
+    contract's money. Without it the cost is absent on read (never null or 0), refused on write
+    (403) and never filtered or sorted on; with it, it shows."""
+    a = world.a
+    vendor, warranty = await _vendor(world, a), await _type(world, a)
+    made = await _add(world, a, vendor=vendor, type_id=warranty, cost="1250.50")
+    assert made.status_code == 201, made.text
+    contract = made.json()
+    assert contract["cost"] == "1250.50"  # the admin holds every right
+    # A technician sees contracts (its default) but not their cost.
+    one = await world.call("GET", f"{BASE}/{contract['id']}", a, a.tech_a)
+    assert one.status_code == 200, one.text
+    assert "cost" not in one.json()
+    listed = await world.call("GET", BASE, a, a.tech_a)
+    assert listed.status_code == 200, listed.text
+    assert all("cost" not in item for item in listed.json()["items"])
+    # Not even through the list: no sort or filter on cost.
+    for params in ({"sort": "cost"}, {"filter": '{"field": "cost", "op": "gt", "value": 1000}'}):
+        probed = await world.call("GET", BASE, a, a.tech_a, params=params)
+        assert probed.status_code in {400, 422}, (params, probed.text)
+    # Someone who may add and change contracts, without the cost right: a cost is refused.
+    await _grant(world, a.tech_a, ["contracts.create", "contracts.edit"])
+    refused = await _add(
+        world, a, vendor=vendor, type_id=warranty, user=a.tech_a, cost="99", name="Mine"
+    )
+    assert problem(refused)[0] == 403
+    allowed = await _add(world, a, vendor=vendor, type_id=warranty, user=a.tech_a, name="Mine")
+    assert allowed.status_code == 201, allowed.text
+    assert "cost" not in allowed.json()
+    changed = await world.call(
+        "PATCH",
+        f"{BASE}/{contract['id']}",
+        a,
+        a.tech_a,
+        json={"cost": "1"},
+        headers=_match(contract["version"]),
+    )
+    assert problem(changed)[0] == 403
+    kept = await world.call("GET", f"{BASE}/{contract['id']}", a, a.admin)
+    assert kept.json()["cost"] == "1250.50"  # unchanged
+    # Given the right, it shows.
+    await _grant(world, a.tech_a, ["contracts.view_costs"])
+    seen = await world.call("GET", f"{BASE}/{contract['id']}", a, a.tech_a)
+    assert seen.json()["cost"] == "1250.50"
+
+
+async def _grant(world: World, user: uuid.UUID, permissions: list[str]) -> None:
+    created = await world.call(
+        "POST", "/roles", world.a, world.a.admin,
+        json={
+            "name": f"Contracts {uuid.uuid4().hex[:6]}",
+            "permissions": [{"permission": p, "scope": "all"} for p in permissions],
+        },
+    )  # fmt: skip
+    assert created.status_code == 201, created.text
+    assigned = await world.call(
+        "PUT", f"/users/{user}/roles/{created.json()['id']}", world.a, world.a.admin
+    )
+    assert assigned.status_code in {200, 204}, assigned.text
+
+
 async def test_contracts_are_isolated_by_rls(world: World) -> None:
     a, b = world.a, world.b
     vendor, warranty = await _vendor(world, a), await _type(world, a)

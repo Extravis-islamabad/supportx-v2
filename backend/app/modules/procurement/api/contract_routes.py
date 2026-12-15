@@ -9,15 +9,23 @@ import base64
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail
+from app.core.tenancy import TenantContext
 from app.modules.audit import audited
 from app.modules.identity_access import PolicyService, Subject, get_policy
 from app.modules.procurement.domain import contracts as rules
@@ -55,13 +63,21 @@ router = APIRouter(
 View = Annotated[Subject, Depends(require_permission(service.VIEW))]
 Configure = Annotated[Subject, Depends(require_permission(service.CONFIGURE))]
 Policy = Annotated[PolicyService, Depends(get_policy)]
+
+
 # `view` and `covers_*` are read here, not filters; part of the cursor's fingerprint.
+async def _money_withheld(request: Request, tenant: TenantContext) -> frozenset[str]:
+    """Never filter or sort on cost without contracts.view_costs (D-164)."""
+    return service.money_withheld(await get_policy(request).subject_for(request, tenant))
+
+
 ContractsQuery = Annotated[
     ListQuery,
     Depends(
         list_query(
             service.CONTRACT_FIELDS,
             extra_parameters=frozenset({"view", "covers_kind", "covers_id"}),
+            exclude_for=_money_withheld,
         )
     ),
 ]
@@ -97,7 +113,10 @@ class ContractOut(BaseModel):
     term: rules.ContractTerm
     starts_on: date
     ends_on: date | None
-    cost: Decimal | None
+    cost: Decimal | None = Field(
+        default=None,
+        description="Absent without contracts.view_costs (D-164); null: no cost set.",
+    )
     currency: str = Field(description="The cost's currency: the tenant's (one until currencies).")
     site_ids: list[uuid.UUID]
     support_details: str | None
@@ -115,14 +134,45 @@ class ContractOut(BaseModel):
         description="The owner, vendor, sites and parent by ID, as you may see them (rule d).",
     )
 
+    _cost_withheld: bool = PrivateAttr(default=False)
+
+    # Unannotated on purpose: with a return annotation Pydantic takes the response schema from it
+    # (a bare object, every field lost from OpenAPI and the typed client); without one it keeps
+    # the model's own schema.
+    @model_serializer(mode="wrap")
+    def _without_withheld_cost(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]  # noqa: ANN202 - see above
+        """Leave `cost` out entirely when the reader may not see it: absent, never null or 0."""
+        data: dict[str, Any] = handler(self)
+        if self._cost_withheld:
+            data.pop("cost", None)
+        return data
+
     @classmethod
     def of(
         cls,
         row: Contract,
         actions: list[service.ActionState] | None = None,
         names: dict[str, contract_names.RefName] | None = None,
+        *,
+        cost: bool,
     ) -> "ContractOut":
-        """From the row (and, on a single read, its action states), with its references' names."""
+        """From the row (and, on a single read, its action states), with its references' names.
+
+        `cost`: the reader holds contracts.view_costs; else the cost never leaves the server.
+        """
+        out = cls._of(row, actions, names, cost=cost)
+        out._cost_withheld = not cost  # noqa: SLF001 - its own class, set once when built
+        return out
+
+    @classmethod
+    def _of(
+        cls,
+        row: Contract,
+        actions: list[service.ActionState] | None,
+        names: dict[str, contract_names.RefName] | None,
+        *,
+        cost: bool,
+    ) -> "ContractOut":
         return cls(
             names={
                 key: ContractRefNameOut(label=n.label, restricted=n.restricted, gone=n.gone)
@@ -139,7 +189,7 @@ class ContractOut(BaseModel):
             term=rules.ContractTerm(row.term),
             starts_on=row.starts_on,
             ends_on=row.ends_on,
-            cost=row.cost,
+            cost=row.cost if cost else None,
             currency=row.currency,
             site_ids=list(row.site_ids or []),
             support_details=row.support_details,
@@ -312,6 +362,7 @@ async def _out(session: AsyncSession, subject: Subject, row: Contract) -> Contra
         row,
         await service.action_states(session, subject, row),
         await contract_names.names_for(session, subject, [row]),
+        cost=service.may_see_cost(subject),
     )
 
 
@@ -400,7 +451,10 @@ async def list_contracts(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and f
     page = await paginate(session, service.rows(subject, view, today, covers=covers), query)
     names = await contract_names.names_for(session, subject, page.rows)
     return Page[ContractOut](
-        items=[ContractOut.of(row, names=names) for row in page.rows],
+        items=[
+            ContractOut.of(row, names=names, cost=service.may_see_cost(subject))
+            for row in page.rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,

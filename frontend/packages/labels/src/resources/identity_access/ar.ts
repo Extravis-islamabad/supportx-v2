@@ -905,6 +905,9 @@ export const ar: LabelResource = {
   'permission.contracts.edit.description': 'تغيير عقد وتفعيل مسودة وتغيير ما يغطيه.',
   'permission.contracts.view': 'عرض العقود',
   'permission.contracts.view.description': 'عرض العقود وما تغطيه وسجلّها.',
+  'permission.contracts.view_costs': 'عرض تكاليف العقود',
+  'permission.contracts.view_costs.description':
+    'عرض تكلفة العقد وتعيينها. من دونها لا تُعرض التكلفة ولا تُرسل أبدًا.',
   'permission.dashboards.create': 'إنشاء لوحات المعلومات',
   'permission.dashboards.create.description':
     'إنشاء لوحات معلوماتك ونسخ اللوحات الجاهزة أو المشتركة.',

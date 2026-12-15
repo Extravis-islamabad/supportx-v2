@@ -77,6 +77,10 @@ CANCEL = "contracts.cancel"
 DELETE = "contracts.delete"
 # REQ-CON-002: admins keep the contract types (add, rename, colour, order, retire, remove).
 CONFIGURE = "contracts.configure"
+# D-164 item 1: a contract's cost is money on a record, so it has its own right (admin side by
+# default); without it the cost is withheld on read, refused on write and never filtered on.
+VIEW_COSTS = "contracts.view_costs"
+MONEY_FIELDS = frozenset({"cost"})
 RECORD_TYPE = "contract"
 ITEMS_PER_CALL = 1_000  # bulk ≤ 1,000 (§10); a larger set arrives in batches
 PAGE_DEFAULT, PAGE_MAX = 25, 100
@@ -172,6 +176,22 @@ def _tenant(session: AsyncSession) -> uuid.UUID:
 def _require(subject: Subject, permission: str) -> None:
     if not subject.holds(permission):
         raise PermissionDenied(params={"permission": permission})
+
+
+def may_see_cost(subject: Subject) -> bool:
+    """Whether the reader may see and set a contract's cost (D-164)."""
+    return subject.holds(VIEW_COSTS)
+
+
+def money_withheld(subject: Subject) -> frozenset[str]:
+    """The fields a reader may not filter or sort on (the list's `exclude_for`)."""
+    return frozenset() if may_see_cost(subject) else MONEY_FIELDS
+
+
+def _require_cost_right(subject: Subject, values: Mapping[str, Any]) -> None:
+    """A cost sent without the right is refused (403), never silently dropped (D-164)."""
+    if MONEY_FIELDS & set(values):
+        _require(subject, VIEW_COSTS)
 
 
 def _error(field_name: str, code: str, **params: Any) -> FieldError:  # noqa: ANN401 - label params
@@ -697,6 +717,7 @@ async def create_contract(
 ) -> Contract:
     """A new draft contract (contracts.create; REQ-CON-001)."""
     _require(subject, CREATE)
+    _require_cost_right(subject, values)
     await ensure_types(session)
     cleaned = _clean(values)
     data = {"owner_id": subject.user_id, **cleaned.values}
@@ -749,6 +770,7 @@ async def update_contract(  # noqa: PLR0913 - the If-Match, the policy and the s
 ) -> Contract:
     """Change the fields sent (contracts.edit). A canceled or renewed contract is closed."""
     _require(subject, EDIT)
+    _require_cost_right(subject, values)
     row = await _locked(session, contract_id)
     await _fresh(session, row, expected_version)
     if row.status in {ContractStatus.CANCELED, ContractStatus.RENEWED}:

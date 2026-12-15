@@ -62,6 +62,8 @@ PERMISSIONS = (
     PermissionSpec(contract_service.DELETE, FEATURE),
     # REQ-CON-002: the contract types (add, rename, colour, retire, remove).
     PermissionSpec(contract_service.CONFIGURE, FEATURE),
+    # D-164: a contract's cost (admins and the roles they make; no built-in role holds it).
+    PermissionSpec(contract_service.VIEW_COSTS, FEATURE),
 )
 
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.

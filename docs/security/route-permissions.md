@@ -2268,6 +2268,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `contracts.delete` | all | all |
 | tenant_admin | `contracts.edit` | all | all |
 | tenant_admin | `contracts.view` | all | all |
+| tenant_admin | `contracts.view_costs` | all | all |
 | tenant_admin | `dashboards.create` | own | own |
 | tenant_admin | `dashboards.manage_defaults` | all | all |
 | tenant_admin | `dashboards.share` | all | all |
