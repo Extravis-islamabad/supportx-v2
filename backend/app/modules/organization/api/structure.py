@@ -592,8 +592,8 @@ async def create_desk(
     "/{desk_id}",
     summary="Change a desk (ESM)",
     dependencies=[
-        SETTINGS_MANAGE,
         ESM_RELEASED,
+        SETTINGS_MANAGE,
         ESM,
         audited("desk.changed", object_type="desk", object_param="desk_id"),
     ],
