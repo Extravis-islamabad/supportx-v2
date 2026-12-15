@@ -279,6 +279,10 @@ ACTIONS: dict[str, Action] = _actions(
     # catalog administration (WP-031)
     ("catalog.item_deleted", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.item_scheduled", AuditCategory.CONFIGURATION, "service_catalog"),
+    # catalogue item versions (WP-047b S4a, REQ-CAT-025)
+    ("catalog.item_published", AuditCategory.CONFIGURATION, "service_catalog"),
+    ("catalog.item_draft_discarded", AuditCategory.CONFIGURATION, "service_catalog"),
+    ("catalog.item_version_restored", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.category_deleted", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.settings_changed", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.starter_seeded", AuditCategory.CONFIGURATION, "service_catalog"),

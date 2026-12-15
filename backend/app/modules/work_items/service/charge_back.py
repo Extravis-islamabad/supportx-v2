@@ -54,7 +54,9 @@ async def freeze_on_fulfilment(session: AsyncSession, record: WorkItem) -> None:
         or record.catalog_item_id is None
     ):
         return
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     if item is None:
         return
     if item.charge_to == service_catalog.ChargeTo.QUESTION.value:

@@ -27,6 +27,8 @@ const item: CatalogItem = {
   template_id: null,
   audience: 'everyone',
   status: 'published',
+  unpublished: false,
+  published_version: null,
   enabled: true,
   publish_at: null,
   retire_at: null,

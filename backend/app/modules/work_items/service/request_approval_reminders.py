@@ -184,7 +184,9 @@ async def stage_config(
             return plans.EscalateTo(stage.escalate_to), stage.backup_id
         return plans.DEFAULT_ESCALATE_TO, None
     item = (
-        await service_catalog.item_decides(session, record.catalog_item_id)
+        await service_catalog.item_decides(
+            session, record.catalog_item_id, record.catalog_item_version
+        )
         if record.catalog_item_id is not None
         else None
     )
