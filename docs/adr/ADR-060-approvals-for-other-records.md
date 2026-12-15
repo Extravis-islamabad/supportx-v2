@@ -47,12 +47,22 @@
    only). The engine refuses such a decision (audited like D-216), leaves the step open for the
    others, and a step whose only approver is the requester escalates by D-223's team lead /
    admin fallback. A money approval is never approved automatically.
-6. **Visibility stays with the subject's module.** The inbox lists an approver's pending rows of
+6. **An approval summary per subject kind** (the coordinator, 2026-12-15, for the approvals inbox
+   lane C is rebuilding). Each module registers a summary port for its kinds:
+   `summaries(session, viewer, subject_ids) -> ApprovalSummary(title, icon, amount, link,
+   lines)`, with at most two type-specific lines (a PO: its vendor and delivery date). The
+   `amount` is what the approver decides on: shown to the approver of that pending row (D-184:
+   an approver sees the estimate they approve) and otherwise only to those with the kind's cost
+   right (D-164); never to anyone else. The inbox stays one generic endpoint that calls the ports;
+   without a registered port it falls back to the title and display ID stored on the row.
+7. **No bulk approve for money kinds in V1.** Bulk approve (and reject) skips money kinds; each PO
+   or disposal is decided on its own, with its amount in view.
+8. **Visibility stays with the subject's module.** The inbox lists an approver's pending rows of
    every kind; for a non-work-item row it shows the subject's title and display ID stored on the
    row at request time and links to the subject's own page, where that module checks who may see
    it. Deciding needs only being the approver (as today); reading the full subject needs the
    module's own right.
-7. **Realtime:** the inbox and counts update live for every kind (the existing approvals
+9. **Realtime:** the inbox and counts update live for every kind (the existing approvals
    channel); the subject's page updates from its own module's event (rule 5c).
 
 ## Consequences
