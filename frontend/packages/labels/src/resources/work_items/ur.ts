@@ -1967,8 +1967,6 @@ export const ur: LabelResource = {
   'portal.catalog.needed_earlier':
     'یہ ہماری متوقع ترسیل سے پہلے ہے۔ آپ پھر بھی درخواست کر سکتے ہیں؛ ٹیم اسے دیکھے گی۔',
   'portal.catalog.no_match': 'کچھ نہیں ملا۔ دوسرے الفاظ آزمائیں، یا مسئلے کی اطلاع دیں۔',
-  'portal.catalog.no_match_hint':
-    'دوسرے الفاظ آزمائیں۔ اگر کچھ خراب ہے تو اس کے بجائے مسئلہ بتائیں۔',
   'portal.catalog.quantity': 'تعداد',
   'portal.catalog.quantity_max': 'زیادہ سے زیادہ {{max}}',
   'portal.catalog.search': 'آپ کو کیا چاہیے؟',

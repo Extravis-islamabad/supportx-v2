@@ -1957,8 +1957,6 @@ export const en = {
   'portal.catalog.needed_earlier':
     'That is earlier than we expect to deliver it. You can still ask; the team will see it.',
   'portal.catalog.no_match': 'Nothing matches. Try other words, or report an issue.',
-  'portal.catalog.no_match_hint':
-    'Try other words. If something is broken, report an issue instead.',
   'portal.catalog.quantity': 'Quantity',
   'portal.catalog.quantity_max': 'Up to {{max}}',
   'portal.catalog.search': 'What do you need?',

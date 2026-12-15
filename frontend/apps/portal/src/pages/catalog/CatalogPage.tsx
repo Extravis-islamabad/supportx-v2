@@ -96,7 +96,6 @@ export function CatalogPage() {
           <EmptyState
             icon={<SearchOutlined />}
             title={t('portal.catalog.no_match')}
-            hint={t('portal.catalog.no_match_hint')}
             action={
               <Button
                 onClick={() => void navigate('/requests/new')}

@@ -2179,7 +2179,6 @@ export const ar: LabelResource = {
   'portal.catalog.needed_earlier':
     'هذا أبكر مما نتوقع تسليمه. لا يزال بإمكانك الطلب؛ وسيرى الفريق ذلك.',
   'portal.catalog.no_match': 'لا توجد نتائج. جرّب كلمات أخرى أو أبلغ عن مشكلة.',
-  'portal.catalog.no_match_hint': 'جرّب كلمات أخرى. إن كان شيء معطّلًا، فأبلغ عن مشكلة بدلًا من ذلك.',
   'portal.catalog.quantity': 'الكمية',
   'portal.catalog.quantity_max': 'حتى {{max}}',
   'portal.catalog.search': 'ماذا تحتاج؟',
