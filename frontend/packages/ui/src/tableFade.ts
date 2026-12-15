@@ -2,18 +2,19 @@
  * The fade at the edge a wide table's rows scroll under (QA 12-14 R5-UX-18), right to left
  * included (lane C's 12-15 re-check: none was drawn in Arabic).
  *
- * Ant Design marks the side that hides rows physically (`ping-left`, `ping-right`), while its
- * two edge layers are logical: `::before` at the inline start, `::after` at the inline end. So
- * one rule decides it all: the layer is the one on that physical side in this direction, and
- * the gradient runs from that edge inwards. Nothing is mirrored by hand.
+ * Ant Design marks the side that hides rows physically (`ping-left`, `ping-right`), and its two
+ * edge layers are physical too: `::before` at the inline start in ltr, and its right-to-left
+ * style swaps them (`.ant-table-wrapper-rtl .ant-table-container::before` goes to the inline
+ * end), so `::before` is on the left and `::after` on the right in both directions. Lane C's
+ * second #956 round: mirroring them once more put the Arabic fade over the selection column on
+ * the right. Only which column is pinned on a side depends on the direction (`pinnedOn`).
  */
 type Side = 'left' | 'right';
 type Direction = 'ltr' | 'rtl';
 
-/** The edge layer on `side` in `direction`: the inline end is the right in ltr, the left in rtl. */
-export function layerOn(side: Side, direction: Direction): '::before' | '::after' {
-  const atInlineEnd = (side === 'right') === (direction === 'ltr');
-  return atInlineEnd ? '::after' : '::before';
+/** The edge layer on `side`: Ant Design keeps `::before` on the left in both directions. */
+export function layerOn(side: Side): '::before' | '::after' {
+  return side === 'left' ? '::before' : '::after';
 }
 
 /**
@@ -37,7 +38,7 @@ function rule(side: Side, direction: Direction): string {
   const table = hidingOn(side, direction);
   const towards = side === 'right' ? 'left' : 'right'; // opaque at the hidden edge
   return (
-    `${scope}${table} .ant-table-container${layerOn(side, direction)} { width: 32px; ` +
+    `${scope}${table} .ant-table-container${layerOn(side)} { width: 32px; ` +
     `box-shadow: none !important; ` +
     `background: linear-gradient(to ${towards}, var(--sx-table-fade), transparent); } `
   );

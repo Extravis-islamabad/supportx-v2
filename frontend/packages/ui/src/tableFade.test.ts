@@ -36,11 +36,10 @@ afterEach(() => {
 });
 
 describe('the table edge fade (R5-UX-18)', () => {
-  it('uses the edge layer on the hidden side in each direction', () => {
-    expect(layerOn('right', 'ltr')).toBe('::after');
-    expect(layerOn('left', 'ltr')).toBe('::before');
-    expect(layerOn('left', 'rtl')).toBe('::after');
-    expect(layerOn('right', 'rtl')).toBe('::before');
+  it("uses Ant Design's physical edge layers: ::before on the left, ::after on the right", () => {
+    // antd's table rtl style swaps the container's layers, so they stay physical (lane C, #956 r2).
+    expect(layerOn('left')).toBe('::before');
+    expect(layerOn('right')).toBe('::after');
   });
 
   it("names the pinned column on a side by the table's first or last column", () => {
@@ -52,7 +51,8 @@ describe('the table edge fade (R5-UX-18)', () => {
   it('in Arabic, a list with a pinned selection column fades on its left at rest (lane C, #956)', () => {
     const fades = fadesFor(tableAtRest('rtl'));
     expect(fades).toHaveLength(1);
-    expect(fades[0]).toMatch(/::after$/); // the inline end, on the left in right to left
+    // The left layer (never ::after, which antd's rtl style puts on the right, over the boxes).
+    expect(fades[0]).toMatch(/ping-left.*::before$/);
   });
 
   it('in English, the same list fades on its right at rest', () => {
