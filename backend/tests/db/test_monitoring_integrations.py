@@ -841,7 +841,7 @@ async def test_a_cis_open_problems_show_with_live_titles_never_stored(
     await _stored_problem(world, d1, "p-open", "open", "critical")
     await _stored_problem(world, d1, "p-gone", "recovered", "minor")
     title = f"CPU above 95% <b>{uuid.uuid4().hex[:6]}</b>"
-    monetx.problems = [{"id": "p-open", "title": title, "device_ids": ["d1"]}]
+    monetx.problems = [_live("p-open", title)]
     found = await world.call(
         "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
     )
@@ -872,6 +872,44 @@ async def test_a_cis_open_problems_show_with_live_titles_never_stored(
         "GET", "/monitoring/health/problems", world.b, world.b.admin, params={"ci_id": d1.ci_id}
     )
     assert other.status_code == 404, other.text
+
+
+def _live(external: str, title: str, *, state: str = "open") -> dict[str, Any]:
+    return {
+        "id": external,
+        "version": 1,
+        "state": state,
+        "severity": "critical",
+        "title": title,
+        "device_ids": ["d1"],
+        "opened_at": "2026-12-15T08:00:00+00:00",
+    }
+
+
+async def test_open_problems_come_live_even_with_no_webhook_row(  # lane C, #955
+    world: World, monetx: FakeMonetX
+) -> None:
+    devices = await _monitored(world, monetx)  # MonetX says d1 is down with problems
+    d1 = devices["d1"]
+    monetx.problems = [_live("p-live", "Link down"), _live("p-old", "Fixed", state="recovered")]
+    found = await world.call(
+        "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
+    )
+    assert found.status_code == 200, found.text
+    body = found.json()
+    assert [(p["external_id"], p["severity"], p["state"], p["title"]) for p in body["items"]] == [
+        ("p-live", "critical", "open", "Link down")  # no stored row needed; recovered left out
+    ]
+    assert body["titles_unavailable"] is False
+    # A stored row the live read doesn't name still shows (without a title).
+    await _stored_problem(world, d1, "p-stored", "open", "minor")
+    found = await world.call(
+        "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
+    )
+    assert {p["external_id"]: p["title"] for p in found.json()["items"]} == {
+        "p-live": "Link down",
+        "p-stored": None,
+    }
 
 
 async def test_a_stale_device_says_since_when_and_tells_its_screens(
