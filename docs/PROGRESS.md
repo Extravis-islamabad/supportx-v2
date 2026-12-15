@@ -838,6 +838,32 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 
 Planned ahead of Stage 1 (architecture.md §17); scoped and numbered when Stage 1 starts.
 
+### [ ] WP-065 — DIBPL ITAM bid, part 1 (lanes B and A; D-227..D-233; demo ~8 Jan 2027, done 30 Jan)
+Lane B's plan (coordinator-approved 2026-12-15): `~/Extravis/plans/laneb/wp-065-lane-b-plan.md`;
+lane A's: `~/Extravis/plans/lanea/wp-065-lane-a-plan.md`. Every slice ships its own browser
+tests (D-227). Lane A reviews lane B's PRs and lane B lane A's.
+
+Lane B, demo slice first:
+- [ ] B0 Decisions D-227..D-233 and the parity 07 changes (this docs PR).
+- [ ] B1 Purchase orders, core (REQ-PUR-005..007; migration 0258): POs and lines with a kind
+  (asset, consumable, software, service), statuses, `purchase_orders.view_costs` (D-164),
+  screens, and the port lane A builds licences against (`purchase_order_lines`,
+  `contract_refs`).
+- [ ] B2 PO approvals with limits (REQ-PUR-008) on ADR-060, approvals for other records (0259);
+  if the port isn't on main by ~30 Dec, one stage first.
+- [ ] B3 Receiving (REQ-PUR-010, REQ-PUR-021; 0260): into assets, consumables and lane A's
+  licences in one transaction; the receiving API and the phone-friendly page.
+- [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261).
+- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
+- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
+- [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
+- [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
+- [ ] B9 Disposal approval (REQ-AST-064; 0266).
+
+Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
+through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
+(D-233).
+
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),
 local builds only. One role-based app built from the prototype (D-158). One session each.
@@ -4110,6 +4136,20 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   channels again (vitest). "Managing group" was already on main (0183, D-172). The ID-free
   `.signal` list channel for narrowed people came with #752. **Open:** an admin guide for the
   rules (none covers them yet).
+
+### [~] WP-054 — Contracts and procurement (lane B; S1a #934, migration 0246)
+
+- [x] S1a (#934): contracts (REQ-CON-001), their types with a colour (REQ-CON-002), covered
+  items, parents and renewals, expiry, the erasure port, rights `contracts.view` (technicians),
+  `create`, `edit`, `cancel`, `delete`, `configure` (admin side), and `contracts.view_costs`
+  (D-164 item 1, the coordinator 2026-12-15: admin side only, as contracts have no manager role
+  and their writes are admin-only; without it the cost is absent on read, refused on write and
+  never filtered or sorted on). Vendor support never holds any of them (lane C's seven entries).
+- [ ] S1b: the contracts screens (the console), after #934.
+- **Follow-up (tied to the contract history route):** a contract's cost changes are recorded in
+  `field_changes`; there is no contract history read route yet. When one is built it must
+  withhold `cost` without `contracts.view_costs`, as the record does (D-164). Exports and
+  reports of contracts (none yet) follow the same rule.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
