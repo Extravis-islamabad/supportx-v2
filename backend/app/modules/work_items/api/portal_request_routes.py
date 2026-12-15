@@ -39,6 +39,7 @@ from app.modules.work_items.domain.portal import PortalReach, PortalStatus
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.service import answer_names, form_links, parts
 from app.modules.work_items.service import portal as service
+from app.modules.work_items.service.named_approvers import is_named_approver
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, list_query
@@ -125,10 +126,14 @@ async def _prices_shown(session: TenantSession) -> bool:
 
 
 def _out(
-    found: service.PortalRecord, *, prices_shown: bool = False, currency: str | None = None
+    found: service.PortalRecord,
+    *,
+    prices_shown: bool = False,
+    currency: str | None = None,
+    approver: bool = False,
 ) -> PortalRequestOut:
     r = found.record
-    money = prices_shown or found.reach is PortalReach.APPROVER
+    money = prices_shown or approver or found.reach is PortalReach.APPROVER
     return PortalRequestOut(
         id=r.id,
         display_id=r.display_id,
@@ -182,7 +187,13 @@ async def get_portal_request(
     """Out of reach reads as not found (404), never forbidden."""
     found = await service.get_record(session, subject, record_id, SERVICE_REQUEST)
     return _out(
-        found, prices_shown=await _prices_shown(session), currency=await base_currency(session)
+        found,
+        prices_shown=await _prices_shown(session),
+        currency=await base_currency(session),
+        # An approver who also reaches it another way (the requester's manager) still sees
+        # the estimate they approve (D-184; lane C's #972 review).
+        # The portal's one rule for "approver" (named on an approval, open or decided: D-189).
+        approver=await is_named_approver(session, subject.user_id, record_id),
     )
 
 

@@ -121,10 +121,16 @@ async def test_d184_who_sees_the_estimate(world: World) -> None:
     assert hidden.json()["currency"] is None  # no estimate, no currency
     # R5-UX-42: the approver sees the estimate in the portal with its currency, even while the
     # tenant hides item prices (so the item itself carries none).
+    # tech_b is the requester's manager and the approver: reached another way too, they still
+    # see the estimate they approve, with its currency (D-184; lane C's #972 review).
     in_portal = await world.call("GET", portal, a, a.tech_b)
-    if in_portal.status_code == 200:  # a currency exactly when an estimate is sent
-        sent = in_portal.json()
-        assert sent["currency"] == ("USD" if sent["estimated_cost"] is not None else None)
+    assert in_portal.status_code == 200, in_portal.text
+    assert Decimal(in_portal.json()["estimated_cost"]) == Decimal("500.00")
+    assert in_portal.json()["currency"] == "USD"
+    # Someone else who reaches it but approves nothing on it: neither (lane C's condition 3).
+    not_approver = await world.call("GET", portal, a, a.tech_a)
+    assert not_approver.status_code == 200, not_approver.text
+    assert (not_approver.json()["estimated_cost"], not_approver.json()["currency"]) == (None, None)
     on = await _show_prices(world, a, show=True)
     assert on.status_code == 200, on.text
     try:
