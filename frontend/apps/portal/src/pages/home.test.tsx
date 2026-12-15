@@ -119,7 +119,7 @@ describe('portal home and search (WP-032)', () => {
     const featured = await screen.findByTestId('portal-featured');
     expect(within(featured).getByText('New laptop')).toBeDefined();
     // Haider, 12-15: a card says how long it usually takes, not "Needs approval".
-    expect(within(featured).getByText('Usually delivered within 3 working days')).toBeDefined();
+    expect(within(featured).getByText('About 3 working days')).toBeDefined(); // the card's short form
     expect(within(featured).queryByText('Needs approval')).toBeNull();
     // Most requested leaves out what is already featured.
     const popular = await screen.findByTestId('portal-popular');

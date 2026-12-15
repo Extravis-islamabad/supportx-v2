@@ -59,6 +59,23 @@ const SUBJECT_MAX = 250;
  * One Idempotency-Key per form, so a double tap never makes two.
  */
 
+/** The calendar day ("2026-12-18") an instant falls on in a zone, for `formatDay`. */
+function dayIn(iso: string, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
+}
+
+/** An SLA short enough that the hour matters: minutes, or hours under a day. */
+function underADay(target: { amount: number; unit: string } | null | undefined): boolean {
+  if (target == null) return false;
+  if (target.unit === 'minutes') return target.amount < 24 * 60;
+  return target.unit === 'hours' && target.amount < 24;
+}
+
 export function CatalogItemPage() {
   const t = useLabel();
   const { locale, intlLocale } = useAppearance();
@@ -90,7 +107,7 @@ export function CatalogItemPage() {
   };
   const licence = useLicence();
   const hasAssets = licence.has('assets');
-  const { format } = useDateTime();
+  const { format, formatDay, zone } = useDateTime();
   // "Request again" (WP-047a S1; REQ-SR-016): ?again=<request id> fills the form from it.
   const [search] = useSearchParams();
   const again = usePortalRequestAgain(search.get('again'));
@@ -220,12 +237,18 @@ export function CatalogItemPage() {
               {approval}
             </Typography.Paragraph>
           )}
+          {/* One delivery line (the coordinator's review): the expected date when the SLA gives
+              one, with its time only for an SLA under a day; else how long it usually takes. */}
           {expectedAt !== null && (
             <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-expected">
-              {t('portal.catalog.expected_on', { date: format(expectedAt) })}
+              {t('portal.catalog.expected_on', {
+                date: underADay(item.expected_delivery)
+                  ? format(expectedAt)
+                  : formatDay(dayIn(expectedAt, zone)),
+              })}
             </Typography.Paragraph>
           )}
-          {delivery !== null && (
+          {expectedAt === null && delivery !== null && (
             <Typography.Paragraph
               style={{ margin: approval === null ? 0 : '8px 0 0' }}
               data-testid="portal-cat-delivery"
