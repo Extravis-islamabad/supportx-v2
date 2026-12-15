@@ -22,7 +22,7 @@ soft-deleted, and before 0252 the import deleted that row at once, so this is ex
 state (only "recognise it if it comes back" is lost). Stale marks are derived and dropped.
 
 Revision ID: 0252
-Revises: 0242 (re-pointed to main's head, 0251, at its queue turn)
+Revises: 0243 (main's head now; re-pointed again at its queue turn)
 Created: 2026-12-15
 """
 
@@ -35,7 +35,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import grant_app
 
 revision: str = "0252"
-down_revision: str | None = "0242"  # re-pointed to main's head (0251) at its queue turn
+down_revision: str | None = "0243"  # main's head now; re-pointed again at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

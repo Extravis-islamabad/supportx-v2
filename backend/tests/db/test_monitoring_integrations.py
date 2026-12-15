@@ -901,15 +901,20 @@ async def test_open_problems_come_live_even_with_no_webhook_row(  # lane C, #955
         ("p-live", "critical", "open", "Link down")  # no stored row needed; recovered left out
     ]
     assert body["titles_unavailable"] is False
-    # A stored row the live read doesn't name still shows (without a title).
+    # A stored row MonetX's answer doesn't name has recovered (a missed webhook): left out.
     await _stored_problem(world, d1, "p-stored", "open", "minor")
     found = await world.call(
         "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
     )
-    assert {p["external_id"]: p["title"] for p in found.json()["items"]} == {
-        "p-live": "Link down",
-        "p-stored": None,
-    }
+    assert [p["external_id"] for p in found.json()["items"]] == ["p-live"]
+    # MonetX unreachable: the stored row stands in (no title), never an error.
+    monetx.fail = "monitoring_unreachable"
+    found = await world.call(
+        "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
+    )
+    assert found.status_code == 200, found.text
+    assert found.json()["titles_unavailable"] is True
+    assert [(p["external_id"], p["title"]) for p in found.json()["items"]] == [("p-stored", None)]
 
 
 async def test_a_stale_device_says_since_when_and_tells_its_screens(

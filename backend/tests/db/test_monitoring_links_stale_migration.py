@@ -18,7 +18,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0242"  # 0252's down revision (re-pointed at its queue turn)
+BEFORE = "0243"  # 0252's down revision (re-pointed at its queue turn)
 AFTER = "0252"
 SET_MAP = 'UPDATE monitoring_connections SET link_kinds = \'{"uplink": "depends_on"}\''
 ADD_ENDED = (
