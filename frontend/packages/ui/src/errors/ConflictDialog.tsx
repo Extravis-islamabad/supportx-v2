@@ -41,7 +41,14 @@ export function ConflictDialog({
   const dates = useDateTime();
   const found = explain(error, opened, latest);
   const name = fieldLabel ?? ((field: string) => t(`field.${field}`));
-  const when = found?.at == null ? null : dates.formatTime(found.at);
+  // A change from today shows its time; an older one its date and time, so "at 09:14" never
+  // reads as this morning when it was last week (#942 follow-up).
+  const when =
+    found?.at == null
+      ? null
+      : dates.isToday(found.at)
+        ? dates.formatTime(found.at)
+        : dates.format(found.at);
   return (
     <Modal
       open={open}
