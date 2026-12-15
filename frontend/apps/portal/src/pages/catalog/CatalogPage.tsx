@@ -1,6 +1,7 @@
-import { Breadcrumb, Empty, Flex, Input, Skeleton, Typography } from 'antd';
+import { AppstoreOutlined, SearchOutlined } from '@ant-design/icons';
+import { Breadcrumb, Button, Flex, Input, Skeleton, Typography } from 'antd';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import {
   useCatalogCategories,
@@ -9,7 +10,7 @@ import {
   usePopularCatalogItems,
   type CatalogCategory,
 } from '@supportx/api-client';
-import { textIn, useAppearance, useLabel } from '@supportx/ui';
+import { EmptyState, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { CategoryTile, Grid } from './cards';
 
@@ -22,6 +23,7 @@ import { CategoryTile, Grid } from './cards';
  */
 export function CatalogPage() {
   const t = useLabel();
+  const navigate = useNavigate();
   const { locale } = useAppearance();
   const [params, setParams] = useSearchParams();
   const categoryId = params.get('category');
@@ -91,7 +93,20 @@ export function CatalogPage() {
         found.isLoading ? (
           <Skeleton active />
         ) : (found.data ?? []).length === 0 ? (
-          <Empty description={t('portal.catalog.no_match')} data-testid="portal-cat-no-match" />
+          <EmptyState
+            icon={<SearchOutlined />}
+            title={t('portal.catalog.no_match')}
+            hint={t('portal.catalog.no_match_hint')}
+            action={
+              <Button
+                onClick={() => void navigate('/requests/new')}
+                data-testid="portal-cat-report"
+              >
+                {t('portal.report.open')}
+              </Button>
+            }
+            testId="portal-cat-no-match"
+          />
         ) : (
           <Grid items={found.data ?? []} />
         )
@@ -173,12 +188,21 @@ export function CatalogPage() {
             (listed.isLoading ? (
               <Skeleton active />
             ) : (listed.data ?? []).length === 0 && children.length === 0 ? (
-              <Empty description={t('portal.catalog.empty_category')} />
+              <EmptyState
+                icon={<AppstoreOutlined />}
+                title={t('portal.catalog.empty_category')}
+                testId="portal-cat-empty-category"
+              />
             ) : (
               <Grid items={listed.data ?? []} />
             ))}
           {categoryId === null && all.length === 0 && !categories.isLoading && (
-            <Empty description={t('portal.catalog.empty')} data-testid="portal-cat-empty" />
+            <EmptyState
+              icon={<AppstoreOutlined />}
+              title={t('portal.catalog.empty')}
+              hint={t('portal.catalog.empty_hint')}
+              testId="portal-cat-empty"
+            />
           )}
         </>
       )}

@@ -373,6 +373,21 @@ describe('portal catalog', () => {
     expect(await screen.findByTestId(`portal-cat-item-${ITEM}`)).toBeDefined();
   });
 
+  it('a search that finds nothing says so and offers to report an issue', async () => {
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items/search': { body: [] } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('portal-cat-search'), {
+      target: { value: 'zz-nothing' },
+    });
+    const empty = await screen.findByTestId('portal-cat-no-match');
+    expect(empty.textContent).toContain('Try other words');
+    fireEvent.click(within(empty).getByTestId('portal-cat-report'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/requests/new');
+    });
+  });
+
   it('an item shows its description before the form and sends only the requester’s answers', async () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     const fake = api({

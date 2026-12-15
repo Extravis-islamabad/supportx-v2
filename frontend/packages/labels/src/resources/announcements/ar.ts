@@ -63,6 +63,7 @@ export const ar: LabelResource = {
   'announcements.more': 'عرض المزيد',
   'announcements.new': 'إعلان جديد',
   'announcements.none_live': 'لا توجد إعلانات حاليًا.',
+  'announcements.none_live_hint': 'عندما ينشر مكتب الخدمة خبرًا أو انقطاعًا، يظهر هنا.',
   'announcements.none_yet': 'لا توجد إعلانات بعد.',
   'announcements.one': 'إعلان',
   'announcements.published_on': 'نُشر في {{time}}',

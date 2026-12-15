@@ -2164,6 +2164,7 @@ export const ar: LabelResource = {
   'portal.catalog.delivery_short.working_hours_zero': 'فورًا',
   'portal.catalog.empty': 'الكتالوج فارغ حاليًا.',
   'portal.catalog.empty_category': 'لا يوجد ما يمكن طلبه هنا بعد.',
+  'portal.catalog.empty_hint': 'ستظهر هنا الخدمات التي يمكنك طلبها.',
   'portal.catalog.estimate': 'التكلفة التقديرية: {{amount}}',
   'portal.catalog.expected_on': 'التسليم المتوقع: {{date}}',
   'portal.catalog.featured': 'الأكثر طلبًا',
@@ -2178,6 +2179,7 @@ export const ar: LabelResource = {
   'portal.catalog.needed_earlier':
     'هذا أبكر مما نتوقع تسليمه. لا يزال بإمكانك الطلب؛ وسيرى الفريق ذلك.',
   'portal.catalog.no_match': 'لا توجد نتائج. جرّب كلمات أخرى أو أبلغ عن مشكلة.',
+  'portal.catalog.no_match_hint': 'جرّب كلمات أخرى. إن كان شيء معطّلًا، فأبلغ عن مشكلة بدلًا من ذلك.',
   'portal.catalog.quantity': 'الكمية',
   'portal.catalog.quantity_max': 'حتى {{max}}',
   'portal.catalog.search': 'ماذا تحتاج؟',
