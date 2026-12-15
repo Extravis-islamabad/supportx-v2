@@ -246,6 +246,49 @@ describe('Admin › SLA › Policies', () => {
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
+
+  it("D-224: a new update target takes the resolution target's calendar unless one is picked", async () => {
+    window.history.pushState({}, '', '/admin/sla/policies');
+    const fake = api({
+      me: ADMIN,
+      routes: { ...ROUTES, [`POST ${POLICIES}`]: { status: 201, body: VIP } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-policy-add'));
+    fireEvent.change(await screen.findByTestId('sla-policy-name'), {
+      target: { value: 'Update cadence' },
+    });
+    fireEvent.change(screen.getByTestId('sla-target-amount-update-p1'), {
+      target: { value: '1' },
+    });
+    expect(screen.getByText('Same as resolution')).toBeTruthy(); // the update row's calendar
+    // Lane C's #958 review: the hint names what it follows; with no resolution target, the site's.
+    expect(screen.getByTestId('sla-follows-p1').textContent).toBe(
+      'There is no resolution target, so the site’s calendar is used.',
+    );
+    fireEvent.change(screen.getByTestId('sla-target-amount-resolution-p1'), {
+      target: { value: '8' },
+    });
+    expect(screen.getByTestId('sla-follows-p1').textContent).toBe(
+      'Uses the resolution target’s calendar: Site calendar.',
+    );
+    fireEvent.click(screen.getByTestId('sla-policy-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', POLICIES)).toHaveLength(1);
+    });
+    expect(fake.find('POST', POLICIES)[0]?.body).toMatchObject({
+      targets: expect.arrayContaining([
+        {
+          kind: 'update',
+          priority: 'p1',
+          amount: 1,
+          unit: 'hours',
+          source: null,
+          fixed_calendar_id: null,
+        },
+      ]) as unknown,
+    });
+  });
 });
 
 describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032)', () => {

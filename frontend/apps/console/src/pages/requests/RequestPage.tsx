@@ -1,7 +1,7 @@
 import { EnvironmentOutlined, ShoppingCartOutlined, TeamOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Descriptions, Flex, Result, Skeleton, Typography } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
@@ -21,6 +21,9 @@ import {
   useWithdrawRequest,
   type ServiceRequest,
   type ReplyMode,
+  ApiError,
+  useAssignServiceRequest,
+  useUpdateServiceRequest,
 } from '@supportx/api-client';
 import { refreshQueries, useRecordChannel } from '@supportx/realtime';
 import {
@@ -31,6 +34,10 @@ import {
   PersonValue,
   PropertiesPanel,
   PropertyRow,
+  EditableValue,
+  HandedOff,
+  InlineField,
+  markHandled,
   RecordHeader,
   RecordPage,
   reportError,
@@ -51,6 +58,7 @@ import {
   Tabs,
 } from '@supportx/ui';
 
+import { useEsm } from '../../useEsm';
 import { RecordWorkflows, WorkflowWaitingBanner } from '../workflows/RecordWorkflows';
 import { IncidentConversation, type Typing } from '../incidents/IncidentConversation';
 import { labelled, personName } from '../incidents/labels';
@@ -62,6 +70,7 @@ import { DepartmentName } from '../assets/AssetRelations';
 import { useMoney } from '../assets/money';
 import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
+import { SitePicker, TechnicianPicker } from '../incidents/pickers';
 import { useStatusActions } from '../incidents/StatusActions';
 import { useTakeAction } from '../incidents/take';
 import { IncidentHistory } from '../incidents/IncidentHistory';
@@ -199,6 +208,29 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   const take = useTakeAction(r, op('take'), takeRequest);
   const reasonText = useActionReason();
   const [assigning, setAssigning] = useState(false);
+  // R5-UX-13 P3: the panel's values edit in place where the server allows (ADR-047).
+  const [assignPreset, setAssignPreset] = useState<
+    { groupId?: string | null; technicianId?: string | null } | undefined
+  >(undefined);
+  // The value that opened the assign dialog gets focus back when it closes (lane C, #959): the
+  // dialog's body unmounts, so Ant Design's own return of focus has nothing to go back to.
+  const focusAfterAssign = useRef<string | null>(null);
+  const updateInline = useUpdateServiceRequest(r.id);
+  const assignInline = useAssignServiceRequest(r.id);
+  const mayEdit = (field: string) =>
+    op('edit')?.allowed === true &&
+    !(r.read_only_fields ?? []).includes(field) &&
+    !(r.hidden_fields ?? []).includes(field) &&
+    !(r.masked_fields ?? []).includes(field);
+  const mayAssign = op('assign')?.allowed === true;
+  const needsWhy = op('edit')?.reason_mode === 'required';
+  // The version after a refetch (a conflict's "keep mine" saves on top of it).
+  const reloadVersion = () =>
+    reload().then(
+      () =>
+        queryClient.getQueryData<{ version: number }>(serviceRequestKeys.detail(r.id))?.version ??
+        null,
+    );
   const [converting, setConverting] = useState(false); // WP-046b S2 (REQ-INC-089)
   // Convert to an incident: open requests, edit here and create there (the server checks).
   const convertAction: RecordAction | null =
@@ -407,32 +439,138 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                         />
                       </PropertyRow>
                     )}
-                    {siteName !== undefined && (
+                    {(siteName !== undefined || mayEdit('site_id')) && (
                       <PropertyRow label={t('work_item.field.site_id')}>
-                        <ChipValue icon={<EnvironmentOutlined />}>{siteName}</ChipValue>
+                        <InlineField<string | null>
+                          field="site_id"
+                          label={t('work_item.field.site_id')}
+                          value={r.site_id}
+                          version={r.version}
+                          testIdPrefix="sr-panel"
+                          empty={r.site_id === null}
+                          needsWhy={needsWhy}
+                          save={
+                            mayEdit('site_id')
+                              ? (changes, version) => updateInline.mutateAsync({ changes, version })
+                              : undefined
+                          }
+                          reload={reloadVersion}
+                          conflictLabel={(name) => t(`work_item.field.${name}`)}
+                          control={({ value, set, id }) => (
+                            <SitePicker
+                              id={id}
+                              value={value}
+                              onChange={set}
+                              testId="sr-panel-site-picker"
+                              ariaLabel={t('work_item.field.site_id')}
+                            />
+                          )}
+                        >
+                          <ChipValue icon={<EnvironmentOutlined />}>{siteName ?? ''}</ChipValue>
+                        </InlineField>
                       </PropertyRow>
                     )}
                     <PropertyRow label={t('requests.item')}>
-                      <ChipValue icon={<ShoppingCartOutlined />}>
-                        {itemName(item.data, locale)}
-                      </ChipValue>
+                      {/* While the item loads, a placeholder: never the cart icon with no name
+                          beside it (QA 12-14 R4-5). `isLoading`, not `isPending`: a request with
+                          no item never fetches, and must not wait forever. */}
+                      {item.isLoading ? (
+                        <Skeleton.Input active size="small" data-testid="sr-panel-item-loading" />
+                      ) : itemName(item.data, locale) === '' ? null : (
+                        <ChipValue icon={<ShoppingCartOutlined />} testId="sr-panel-item">
+                          {itemName(item.data, locale)}
+                        </ChipValue>
+                      )}
                     </PropertyRow>
-                    {groupName !== undefined && (
-                      <PropertyRow label={t('work_item.field.group_id')}>
-                        <ChipValue icon={<TeamOutlined />}>{groupName}</ChipValue>
-                      </PropertyRow>
-                    )}
+                    {/* A hidden group (ADR-047) stays hidden, assign rights or not (lane B, #959). */}
+                    {!(r.hidden_fields ?? []).includes('group_id') &&
+                      (groupName !== undefined || mayAssign) && (
+                        <PropertyRow label={t('work_item.field.group_id')}>
+                          {/* A group move needs a reason and may hand it over (D-053): the value
+                            opens the assign dialog, preset. */}
+                          {mayAssign ? (
+                            <EditableValue
+                              label={t('work_item.field.group_id')}
+                              testId="sr-panel-edit-group_id"
+                              empty={groupName === undefined}
+                              onEdit={() => {
+                                focusAfterAssign.current = 'sr-panel-edit-group_id';
+                                setAssignPreset({ groupId: r.group_id });
+                                setAssigning(true);
+                              }}
+                            >
+                              <ChipValue icon={<TeamOutlined />}>{groupName ?? ''}</ChipValue>
+                            </EditableValue>
+                          ) : (
+                            <ChipValue icon={<TeamOutlined />}>{groupName ?? ''}</ChipValue>
+                          )}
+                        </PropertyRow>
+                      )}
                     <PropertyRow label={t('work_item.field.technician_id')}>
-                      <TechnicianValue
-                        name={
-                          r.technician_id === null
-                            ? null
-                            : personName(r.people, r.technician_id, hidden)
+                      <InlineField<string | null>
+                        field="technician_id"
+                        label={t('work_item.field.technician_id')}
+                        value={r.technician_id}
+                        version={r.version}
+                        testIdPrefix="sr-panel"
+                        // Within the group, through the assign action (D-154, history and notices
+                        // as from the dialog); a hand-over out of reach asks in the dialog.
+                        save={
+                          mayAssign
+                            ? (changes, version) => {
+                                const technicianId =
+                                  (changes.technician_id as string | null) ?? null;
+                                return assignInline
+                                  .mutateAsync({ version, groupId: r.group_id, technicianId })
+                                  .catch((failure: unknown) => {
+                                    if (
+                                      failure instanceof ApiError &&
+                                      failure.code === 'would_lose_access'
+                                    ) {
+                                      markHandled(failure);
+                                      setAssignPreset({ groupId: r.group_id, technicianId });
+                                      setAssigning(true);
+                                      throw new HandedOff();
+                                    }
+                                    throw failure;
+                                  });
+                              }
+                            : undefined
                         }
-                        email={r.technician_id === null ? null : r.people[r.technician_id]?.email}
-                        take={take.action}
-                        testId="sr-panel-technician"
-                      />
+                        reload={reloadVersion}
+                        conflictLabel={(name) => t(`work_item.field.${name}`)}
+                        control={({ value, set, id }) => (
+                          <TechnicianPicker
+                            id={id}
+                            base="service-requests"
+                            groupId={r.group_id}
+                            value={value}
+                            onChange={set}
+                            current={
+                              r.technician_id === null
+                                ? null
+                                : {
+                                    id: r.technician_id,
+                                    name: personName(r.people, r.technician_id, hidden),
+                                    email: r.people[r.technician_id]?.email ?? null,
+                                  }
+                            }
+                            testId="sr-panel-technician-picker"
+                            ariaLabel={t('work_item.field.technician_id')}
+                          />
+                        )}
+                      >
+                        <TechnicianValue
+                          name={
+                            r.technician_id === null
+                              ? null
+                              : personName(r.people, r.technician_id, hidden)
+                          }
+                          email={r.technician_id === null ? null : r.people[r.technician_id]?.email}
+                          take={take.action}
+                          testId="sr-panel-technician"
+                        />
+                      </InlineField>
                     </PropertyRow>
                     <PropertyRow label={t('incidents.col.updated')}>
                       {dates.format(r.updated_at)}
@@ -627,8 +765,17 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
         item={r}
         open={assigning}
         base="service-requests"
+        preset={assignPreset}
         onClose={() => {
           setAssigning(false);
+          setAssignPreset(undefined);
+          const back = focusAfterAssign.current;
+          focusAfterAssign.current = null;
+          if (back !== null) {
+            window.setTimeout(() => {
+              document.querySelector<HTMLElement>(`[data-testid="${back}"]`)?.focus();
+            });
+          }
         }}
         refresh={reload}
       />
@@ -648,7 +795,7 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
 function RequestCrumbs({ item }: { item: ServiceRequest }) {
   const t = useLabel();
   const { locale } = useAppearance();
-  const esm = useLicence().has('esm');
+  const esm = useEsm();
   const desks = useStructure('desks', esm, true);
   const desk = esm ? desks.data?.find((d) => d.id === item.desk_id) : undefined;
   usePageCrumbs([

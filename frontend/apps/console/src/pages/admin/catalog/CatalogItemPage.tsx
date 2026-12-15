@@ -58,6 +58,7 @@ import {
 import { UserPicker } from '../../incidents/pickers';
 import { fieldMessages, refusalMessages } from '../incidents/helpers';
 import { LabelsFields, Problems } from '../incidents/shared';
+import { BusinessServicePicker } from './BusinessServicePicker';
 import { AudienceEditor } from './AudienceEditor';
 import { StatusTag } from './CatalogAdminPage';
 import { ICONS } from './icons';
@@ -129,6 +130,8 @@ function draftOf(item: CatalogItem | undefined): Draft {
     template_id: item.template_id,
     audience: item.audience,
     owner_id: item.owner_id,
+    // WP-047b S3 (REQ-CAT-029)
+    business_service_id: item.business_service_id ?? null,
     featured: item.featured,
     subject_template: item.subject_template,
     requesters_see_approval: item.requesters_see_approval,
@@ -1007,6 +1010,14 @@ function DetailsTab({ draft, set }: TabProps) {
             }}
             aria-label={t('catalog_admin.featured')}
             data-testid="cat-featured"
+          />
+        </Form.Item>
+        <Form.Item label={t('catalog_admin.business_service')} style={{ minWidth: 260 }}>
+          <BusinessServicePicker
+            value={draft.business_service_id ?? null}
+            onChange={(business_service_id) => {
+              set({ business_service_id });
+            }}
           />
         </Form.Item>
         <Form.Item label={t('catalog_admin.owner')} style={{ minWidth: 260 }}>

@@ -143,12 +143,15 @@ export function DowntimesTab({ ciId }: { ciId: string }) {
               }
             >
               <Flex vertical gap={4}>
-                <Space wrap>
+                {/* Its parts apart, "Planned · Recorded by hand · …", never run together (R5-12b). */}
+                <Flex wrap gap={6} align="center">
                   <ToneTag tone={STATE_TONE[d.state]}>
                     {t(`cmdb_downtime_state.${d.state}`)}
                   </ToneTag>
                   <span>{t(`cmdb_downtime_phase.${d.phase}`)}</span>
+                  <span aria-hidden>·</span>
                   {source(d)}
+                  <span aria-hidden>·</span>
                   <span>
                     {d.ends_at === null
                       ? t('cmdb.downtime.open_ended', { start: format(d.starts_at) })
@@ -157,7 +160,7 @@ export function DowntimesTab({ ciId }: { ciId: string }) {
                           end: format(d.ends_at),
                         })}
                   </span>
-                </Space>
+                </Flex>
                 {d.description !== null && (
                   <Typography.Text type="secondary">{d.description}</Typography.Text>
                 )}

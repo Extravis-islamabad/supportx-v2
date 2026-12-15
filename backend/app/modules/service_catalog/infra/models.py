@@ -209,6 +209,9 @@ class CatalogItem(TenantEntity):
     # WP-047a S1 (0193): a quantity up to this (REQ-SR-014; NULL: none asked) and a needed-by
     # date (REQ-SR-015).
     max_quantity: Mapped[int | None] = mapped_column(Integer)
+    # WP-047b S3 (REQ-CAT-029, 0249): the business service it belongs to, a CI of cmdb's (no
+    # cross-module foreign key, §6.1; checked through cmdb's public interface on save).
+    business_service_id: Mapped[uuid.UUID | None]
     # REQ-CAT-022: at most `request_limit` requests per person in `request_limit_days`; over it
     # the request is refused or gets an extra approval stage (`over_limit`). None: no limit.
     request_limit: Mapped[int | None] = mapped_column(Integer)

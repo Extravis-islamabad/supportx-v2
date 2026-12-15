@@ -207,6 +207,7 @@ export const ar: LabelResource = {
   'automation.triggers.own_change': 'التشغيل أيضًا على تغييره الذاتي',
   'automation.triggers.own_change.help': 'متوقف: التغيير الذي أجراه هذا المشغل لا يُشغّله مجددًا.',
   'automation.type_picker': 'نوع السجل',
+  'automation.value_pick': 'اختر قيمة',
   'automation.why.assigned': 'أُسند تلقائيًا بطريقة {{method}} داخل المجموعة.',
   'automation.why.assigned_loads':
     'أُسند تلقائيًا بطريقة {{method}} داخل المجموعة؛ الأحمال المقارنة: {{loads}}.',

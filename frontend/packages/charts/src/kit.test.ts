@@ -25,6 +25,21 @@ describe('chart kit (REQ-RPT-044)', () => {
     expect(slices[0]).toMatchObject({ name: 'P1', value: 3, itemStyle: { color: '#c00' } });
   });
 
+  it('counts tick in whole numbers; fractional values keep free ticks (QA 12-14 R4-21)', () => {
+    const counts = kitOption({
+      type: 'bar',
+      categories: ['Planning', 'Build', 'Testing'],
+      series: [{ name: 'Releases', values: [1, 2, null] }],
+    }) as Any;
+    expect((counts.yAxis as Any).minInterval).toBe(1);
+    const rates = kitOption({
+      type: 'line',
+      categories: ['Oct', 'Nov'],
+      series: [{ name: 'On time', values: [0.5, 0.75] }],
+    }) as Any;
+    expect((rates.yAxis as Any).minInterval).toBeUndefined();
+  });
+
   it('keeps a series colour (priority as the second grouping, QA R3-1)', () => {
     const option = kitOption({
       type: 'stacked_bar',

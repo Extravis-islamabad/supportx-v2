@@ -298,6 +298,11 @@ describe('NoticeStack', () => {
         .getByTestId('notices')
         .querySelector<HTMLElement>('[data-notices-collapsed]')?.parentElement;
       expect(band?.style.minHeight).toBe('120px');
+      // Once the pointer leaves the strip, a band left taller than its notice shrinks (C-02
+      // re-check): no blank band is left behind.
+      if (band == null) throw new Error('no band');
+      fireEvent.pointerLeave(band);
+      expect(band.style.minHeight).toBe('');
       rerender(
         <NoticeStack testId="notices">
           <Notice text={null} />
@@ -313,6 +318,20 @@ describe('NoticeStack', () => {
       rect.mockRestore();
       globalThis.ResizeObserver = original;
     }
+  });
+
+  it('QA 12-15 R5-UX-38: a bordered notice that is the alert itself gives the band its colour', () => {
+    renderUi(
+      <NoticeStack testId="notices">
+        <div className="ant-alert" style={{ backgroundColor: 'rgb(230, 244, 255)' }}>
+          What should technicians see?
+        </div>
+      </NoticeStack>,
+    );
+    const band = screen
+      .getByTestId('notices')
+      .querySelector<HTMLElement>('[data-notices-collapsed]')?.parentElement;
+    expect(band?.style.background).toBe('rgb(230, 244, 255)');
   });
 
   it('D-147: one strip, "N more" on its line, dismissed until a notice is added', () => {

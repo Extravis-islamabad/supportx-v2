@@ -87,6 +87,23 @@ describe('One announcement', () => {
     restore();
   });
 
+  it('shows its window in the house date format, never the browser default (QA 12-14 R4-28)', async () => {
+    api({
+      routes: {
+        [`GET ${PATH}`]: {
+          body: fakeAnnouncement({ publish_until: '2026-12-14T17:00:00Z' }),
+          headers: { ETag: '"1"' },
+        },
+        [`GET ${PATH}/history`]: { body: { items: [], next_cursor: null } },
+      },
+    });
+    render(<App />);
+    const shown = await screen.findByTestId('ann-window');
+    // "14 Dec 2026, 22:00" style: day first, short month, 24-hour time, no "PM".
+    expect(shown.textContent).toMatch(/until 14 Dec 2026, \d{2}:\d{2}$/);
+    expect(shown.textContent).not.toMatch(/AM|PM|Dec 14/);
+  });
+
   it('shows only the moves its status allows; a greyed one says why (QA10-P4-13)', async () => {
     api({
       routes: {

@@ -155,6 +155,8 @@ export const ar: LabelResource = {
   'layout.alerts_count_two': 'تنبيهان',
   'layout.alerts_count_zero': 'لا توجد تنبيهات',
   'layout.also_above': 'موجود أعلاه أيضًا',
+  'layout.changed_meanwhile':
+    'غيّر شخص آخر {{field}} أثناء تحريرك. سيُطلب تأكيدك قبل استبدال تغييره عند الحفظ.',
   'layout.dismiss': 'إخفاء هذا السطر',
   'layout.done': 'تم',
   'layout.edit_field': 'تعديل {{field}}',
@@ -187,6 +189,7 @@ export const ar: LabelResource = {
   'layout.resize_column': 'عرض {{column}}: استخدم مفاتيح الأسهم',
   'layout.restricted_hidden': 'غير معروض لك',
   'layout.restricted_masked': 'مُخفى جزئيًا',
+  'layout.saved': 'تم الحفظ.',
   'layout.star': 'إضافة إلى المفضلة',
   'layout.tabs_earlier': 'علامات التبويب السابقة',
   'layout.tabs_later': 'علامات التبويب التالية',
@@ -926,7 +929,8 @@ export const ar: LabelResource = {
     'المنطقة الزمنية والتنسيقات والسنة المالية والعملة الأساسية واللغات المتاحة.',
   'setup.page.instance.keywords':
     'منطقة زمنية، تنسيق التاريخ، بداية الأسبوع، السنة المالية، عملة، لغات، دولة',
-  'setup.page.integrations.description': 'الموصلات والأدلة مثل Entra ID وLDAP.',
+  'setup.page.integrations.description':
+    'مراقبة MonetX: الحالة والمشكلات والطوبولوجيا للقراءة فقط.',
   'setup.page.integrations.keywords': 'تكاملات، موصلات، دليل، مزامنة',
   'setup.page.knowledge-import.description':
     'استيراد مقالات المعرفة من ملف CSV أو Excel، مع تجربة أولًا.',

@@ -25,7 +25,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
-from app.modules import licensing, sla
+from app.modules import cmdb, licensing, sla
 from app.modules.identity_access import Subject, user_contacts
 from app.modules.organization import existing_unit_ids
 from app.modules.service_catalog.domain import pricing
@@ -120,6 +120,8 @@ ITEM_FIELDS = (
     # WP-047a S1
     "max_quantity",
     "asks_needed_by",
+    # WP-047b S3 (REQ-CAT-029): the business service the item belongs to (a CI, cmdb's)
+    "business_service_id",
     # REQ-CAT-022
     "request_limit",
     "request_limit_days",
@@ -157,6 +159,7 @@ _IDS = (
     "template_id",
     "owner_id",
     "workflow_id",
+    "business_service_id",
 )
 
 
@@ -679,6 +682,24 @@ async def _reference_problems(
     return found + [(at, "not_found") for at, person in people.items() if str(person) not in known]
 
 
+async def _business_service_check(
+    session: AsyncSession, subject: Subject, ci_id: uuid.UUID | None
+) -> None:
+    """The item's business service (REQ-CAT-029): a business-service CI the editor may see.
+
+    Checked only when set or changed (an unchanged one stays valid when it later goes end of
+    life, lane B's review). Through cmdb's public interface only (§6.1): a hidden CI, another
+    tenant's, a removed one and a CI of another type are one refusal, never named; and the
+    pickers' rule on end-of-life CIs applies (`can_link`, REQ-CMDB-003 AC1).
+    """
+    if ci_id is None:
+        return
+    if ci_id not in await cmdb.business_service_ids(session, subject, [ci_id]):
+        raise invalid([("business_service_id", "not_a_business_service")])
+    if not await cmdb.can_link(session, subject, ci_id):
+        raise invalid([("business_service_id", "ci_not_linkable")])
+
+
 # --- views ----------------------------------------------------------------------------------------
 
 
@@ -1152,6 +1173,7 @@ async def create_item(
         }
     )
     await _check(session, item, clock)
+    await _business_service_check(session, subject, item.business_service_id)
     if status is ItemStatus.PUBLISHED:
         item.published_version = 1  # REQ-CAT-025: the first publish keeps version 1
     await ItemRepository(session).add(item)
@@ -1232,6 +1254,7 @@ async def keep_version(
 
 async def _save_draft(  # noqa: PLR0913 - the item, its version and the change
     session: AsyncSession,
+    subject: Subject,
     row: CatalogItem,
     values: Mapping[str, Any],
     *,
@@ -1270,6 +1293,10 @@ async def _save_draft(  # noqa: PLR0913 - the item, its version and the change
         }
     )
     await _check(session, probe, clock)
+    # A business service set in a draft is checked now, as a live save is (WP-047b S3, #936);
+    # publishing checks it again with the rest of the draft.
+    if "business_service_id" in field_changes:
+        await _business_service_check(session, subject, field_changes["business_service_id"])
     pending = {**(row.draft or {}), **{k: values[k] for k in field_changes}}
     # A field edited back to its live value is no longer a pending change.
     pending_stored = stored(pending)
@@ -1324,7 +1351,13 @@ async def update_item(  # noqa: PLR0913 - the item, its version and the change
     await _quantity_licensed(subject, values)
     if not live and row.status == ItemStatus.PUBLISHED.value:
         return await _save_draft(
-            session, row, values, expected_version=expected_version, source=source, clock=clock
+            session,
+            subject,
+            row,
+            values,
+            expected_version=expected_version,
+            source=source,
+            clock=clock,
         )
     before = snapshot(row)
     wanted = {**stored(values), **_status_change(row, values, clock.now())}
@@ -1343,6 +1376,8 @@ async def update_item(  # noqa: PLR0913 - the item, its version and the change
         }
     )
     await _check(session, probe, clock)
+    if "business_service_id" in changes:
+        await _business_service_check(session, subject, changes["business_service_id"])
     # Going live (first publish, or again after retiring) keeps a version (REQ-CAT-025).
     going_live = (
         changes.get("status") == ItemStatus.PUBLISHED.value

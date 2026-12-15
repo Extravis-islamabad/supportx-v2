@@ -1,6 +1,6 @@
 import { EditOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons';
 import { Button, Typography, theme } from 'antd';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { useLabel } from '../appearance';
 import { SPACE, TYPE } from '../density';
@@ -84,6 +84,7 @@ export function EditableValue({
   empty = false,
   children,
   testId,
+  focusTrigger = false,
 }: {
   /** The field's name, for the edit button's name ("Edit Urgency"). */
   label: string;
@@ -91,10 +92,21 @@ export function EditableValue({
   empty?: boolean;
   children: ReactNode;
   testId?: string;
+  /**
+   * Focus the pencil when this shows: an editor that just closed (saved, cancelled, Esc) gives
+   * focus back to where it was opened from, never to the page (lane C's #942 review).
+   */
+  focusTrigger?: boolean;
 }) {
   const t = useLabel();
   const { token } = theme.useToken();
   const [hover, setHover] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusTrigger) trigger.current?.focus();
+    // Only when it appears: later renders never move focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only, by design
+  }, []);
   const click = (event: MouseEvent<HTMLDivElement>) => {
     // A link or control inside the value does its own thing (a person, a linked record).
     const target = event.target as Element;
@@ -103,6 +115,7 @@ export function EditableValue({
   };
   return (
     <div
+      className="sx-editable"
       onClick={click}
       onMouseEnter={() => {
         setHover(true);
@@ -111,31 +124,44 @@ export function EditableValue({
         setHover(false);
       }}
       style={{
+        // Hugs its value: a full-width box at rest read as an empty input (lane C, #942).
+        display: 'inline-flex',
+        maxWidth: '100%',
+        alignItems: 'center',
+        marginBlock: 1,
+        gap: SPACE.xxs,
         cursor: 'pointer',
         borderRadius: token.borderRadiusSM,
         marginInline: -SPACE.xxs,
         paddingInline: SPACE.xxs,
         minHeight: 22,
+        // A light edge at rest, so a value that edits never looks like a read-only one (R5-UX-13;
+        // not a dotted underline, which means "has a tooltip" elsewhere); stronger on hover.
+        boxShadow: `0 0 0 1px ${hover ? token.colorBorder : token.colorBorderSecondary}`,
         background: hover ? token.colorFillTertiary : undefined,
-        boxShadow: hover ? `0 0 0 1px ${token.colorBorder}` : undefined,
       }}
     >
-      {empty ? (
-        <Typography.Text type="secondary" style={{ fontSize: TYPE.data }}>
-          {t('layout.add_value')}
-        </Typography.Text>
-      ) : (
-        children
-      )}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        {empty ? (
+          <Typography.Text type="secondary" style={{ fontSize: TYPE.data }}>
+            {t('layout.add_value')}
+          </Typography.Text>
+        ) : (
+          children
+        )}
+      </span>
       <button
+        ref={trigger}
         type="button"
         className="sx-edit-trigger"
         aria-label={t('layout.edit_field', { field: label })}
+        title={t('layout.edit_field', { field: label })}
         onClick={(event) => {
           event.stopPropagation();
           onEdit();
         }}
         data-testid={testId}
+        style={{ color: token.colorTextSecondary }}
       >
         <EditOutlined aria-hidden />
       </button>

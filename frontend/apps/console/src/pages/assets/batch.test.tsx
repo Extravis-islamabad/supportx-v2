@@ -927,8 +927,35 @@ describe('console: the asset list fits its box (QA 2026-11-12 V-03)', () => {
     expect(headerCell('Asset tag').className).not.toContain('ant-table-cell-fix');
   });
 
+  // The pane the table scrolls in, at a given width: State is pinned only while the table fits
+  // it (QA 12-14 R4-17). jsdom has no ResizeObserver; this one reports `width` for what it sees.
+  const paneAt = (width: number) => {
+    const before = globalThis.ResizeObserver;
+    // DOMRect's fields are getters, so the rect is a plain one with the same fields.
+    const rect = () => {
+      const { x, y, top, left, right, bottom, height } = new DOMRect(0, 0, width, 40);
+      return { x, y, top, left, right, bottom, height, width, toJSON: () => ({}) };
+    };
+    function Fixed(callback: ResizeObserverCallback) {
+      const observer = {
+        observe: (element: Element) => {
+          element.getBoundingClientRect = rect;
+          callback([], observer);
+        },
+        unobserve: () => undefined,
+        disconnect: () => undefined,
+      };
+      return observer;
+    }
+    globalThis.ResizeObserver = Fixed as unknown as typeof ResizeObserver;
+    return () => {
+      globalThis.ResizeObserver = before;
+    };
+  };
+
   it('wide: the tree sits beside the list, the table knows its width, tag and state are pinned', async () => {
     wide();
+    const unpane = paneAt(1600);
     window.history.pushState({}, '', '/assets');
     const fake = assetsApi();
     restore = fake.restore;
@@ -937,18 +964,38 @@ describe('console: the asset list fits its box (QA 2026-11-12 V-03)', () => {
     expect(screen.queryByTestId('asset-tree-toggle')).toBeNull();
     await screen.findByTestId(`asset-row-${ONE.id}`);
     const table = screen.getByTestId(`asset-row-${ONE.id}`).closest('table');
-    // 48 (boxes) + the ten columns' own widths: wider than the box, so it scrolls in it. The
-    // parent column is 160 (QA 12-13 C-10).
-    expect(table?.style.width).toBe('1698px');
+    // 48 (boxes) + the spec's nine columns' own widths (REQ-AST-047; the parent column is 160,
+    // QA 12-13 C-10). The pane is wider here, so the State column is pinned at the end.
+    expect(table?.style.width).toBe('1548px');
     expect(headerCell('Asset tag').className).toContain('ant-table-cell-fix-left');
     const state = headerCell('State');
     expect(state.className).toContain('ant-table-cell-fix-right');
     // The state is the last column (pinned at the end side, the sideways-scroll cue).
     expect(state.nextElementSibling).toBeNull();
+    unpane();
+  });
+
+  it('a pane narrower than the table (1470 px window): State scrolls, only the tag is pinned', async () => {
+    wide();
+    const unpane = paneAt(946);
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi();
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId(`asset-row-${ONE.id}`);
+    expect(headerCell('Asset tag').className).toContain('ant-table-cell-fix-left');
+    // A pinned end column would cover Parent asset at rest (QA 12-14 R4-17).
+    expect(headerCell('State').className).not.toContain('ant-table-cell-fix');
+    // The serial number left the default set (REQ-AST-047's nine); it is in the chooser.
+    expect(
+      screen.getAllByRole('columnheader').some((th) => th.textContent === 'Serial number'),
+    ).toBe(false);
+    unpane();
   });
 
   it('wide, in Arabic: the tag stays pinned at the start side, now the right one', async () => {
     wide();
+    const unpane = paneAt(1600);
     window.history.pushState({}, '', '/assets');
     const fake = assetsApi({ locale: 'ar' });
     restore = fake.restore;
@@ -970,6 +1017,7 @@ describe('console: the asset list fits its box (QA 2026-11-12 V-03)', () => {
       .getAllByRole('columnheader')
       .find((th) => th.textContent === label('assets.record.state', 'ar'));
     expect(state?.className).toContain('ant-table-cell-fix-left');
+    unpane();
   });
 });
 

@@ -268,6 +268,9 @@ export const en = {
     'A question on this approval is still open. Wait for the answer, or decide.',
   'errors.client_id_invalid': "Enter the sync app's application (client) ID.",
   'errors.closure_rules': 'Some things are needed before this can be done.',
+  'errors.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
   'errors.config_version_not_found': 'That version is no longer kept.',
@@ -277,6 +280,20 @@ export const en = {
   'errors.console_requester_only': 'This account uses the requester portal, not the console.',
   'errors.contact_editing_off':
     'Your organisation does not let you change your contact details here. Ask your service desk.',
+  'errors.contract_action_not_allowed': "That can't be done to a contract in this status.",
+  'errors.contract_cannot_activate':
+    "This contract can't be activated yet. Check its dates and vendor.",
+  'errors.contract_closed': "This contract is {{status}} and can't be changed.",
+  'errors.contract_has_children':
+    'Other contracts have this one as their parent ({{children}}). Change them first.',
+  'errors.contract_not_found': "This contract doesn't exist or was deleted.",
+  'errors.contract_type_built_in': "A built-in contract type can't be removed; retire it instead.",
+  'errors.contract_type_exists': 'A contract type with this code exists already.',
+  'errors.contract_type_in_use_one':
+    "One contract uses this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_in_use_other':
+    "{{count}} contracts use this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
   'errors.cost_rate_date_taken':
@@ -543,6 +560,9 @@ export const en = {
     'That incident has children of its own, so it cannot become a child.',
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
+  'errors.field.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.field.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.field.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.field.code_taken': 'Another one already uses this code.',
   'errors.field.column_not_sortable':
     "Records can't be sorted by this column, as it can hold several values.",
@@ -553,6 +573,14 @@ export const en = {
     'A blocking conflict cannot be acknowledged. Choose another time, or someone allowed to may let it go ahead with a reason.',
   'errors.field.conflict_not_found':
     'This conflict is no longer there. The list shows the conflicts now.',
+  'errors.field.contract_end_before_start': 'The end date must be after the start date.',
+  'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
+  'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
+  'errors.field.contract_parent_loop':
+    "A contract can't be its own parent, directly or through others.",
+  'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
+  'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
+  'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
   'errors.field.country_invalid': 'Choose a country from the list.',
   'errors.field.criteria_required': 'Name at least one thing the rule lets through.',
   'errors.field.criteria_too_large': 'This rule names too much. Split it into smaller rules.',
@@ -777,6 +805,8 @@ export const en = {
     'Set both mobile session limits, or neither to use the web limits.',
   'errors.field.mobile_out_of_range': 'Use between 1 and 60 minutes.',
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
+  'errors.field.monitoring_base_url_insecure':
+    'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
   'errors.field.monitoring_link_template_invalid':
@@ -800,6 +830,7 @@ export const en = {
     'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
+  'errors.field.not_a_business_service': 'Choose a business service you can see.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
   'errors.field.not_a_form_field': 'This field is not on the form.',
   'errors.field.not_a_person_question': 'Choose a question of this form that asks for a person.',
@@ -897,6 +928,8 @@ export const en = {
   'errors.field.role_held_by_record':
     "This role follows the record's own field. Change it in the details panel.",
   'errors.field.rule_too_deep': 'Conditions nest at most three levels.',
+  'errors.field.same_as_resolution_update_only':
+    'Only an update target can use the resolution target’s calendar.',
   'errors.field.same_folder': 'Choose a different folder for its reports.',
   'errors.field.schedule_never_runs': 'With these dates the schedule would never run.',
   'errors.field.scope_not_allowed': 'This scope is not available for this permission.',

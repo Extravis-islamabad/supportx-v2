@@ -107,7 +107,7 @@ export const en = {
   'dashboard_widget.open_by_technician': 'Open by technician',
   'dashboard_widget.open_by_technician.description':
     'Open incidents by technician, split by state.',
-  'dashboard_widget.overdue': 'Overdue',
+  'dashboard_widget.overdue': 'All overdue',
   'dashboard_widget.overdue.description': 'Open incidents past their resolution due time.',
   'dashboard_widget.overdue_list': 'Overdue list',
   'dashboard_widget.overdue_list.description':
@@ -828,8 +828,10 @@ export const en = {
   'report_field.answered': 'Answered',
   'report_field.answered_at': 'Answered on',
   'report_field.approval_status': 'Approval status',
+  'report_field.approved_estimate': 'Approved estimate',
   'report_field.barcode': 'Barcode or QR value',
   'report_field.billable': 'Billable',
+  'report_field.billable_hours': 'Billable hours',
   'report_field.book_value': 'Book value',
   'report_field.catalog_item_id': 'Catalogue item',
   'report_field.cost_centre': 'Cost centre',
@@ -843,7 +845,9 @@ export const en = {
   'report_field.first_response_due_at': 'Respond by',
   'report_field.first_response_sla_state': 'Response SLA',
   'report_field.gl_code': 'GL code',
+  'report_field.hours': 'Hours',
   'report_field.id': 'Record ID',
+  'report_field.minutes': 'Minutes',
   'report_field.name': 'Name',
   'report_field.owner_id': 'Technician',
   'report_field.paused_seconds': 'Time on hold',
@@ -869,6 +873,7 @@ export const en = {
   'report_field.survey_level': 'Level',
   'report_field.survey_question': 'Question',
   'report_field.tag': 'Asset tag',
+  'report_field.technician_cost': 'Technician cost',
   'report_field.total_cost': 'Total cost of ownership',
   'report_field.updated_at': 'Last updated',
   'report_field.updated_by': 'Last updated by',
@@ -951,6 +956,7 @@ export const en = {
   'reports.changed_from_hint':
     'These changes are not saved. Reset to go back, or save them as your own report.',
   'reports.chart': 'Chart',
+  'reports.chart_no_values': 'Nothing to show yet: no value in any period.',
   'reports.chart_role': 'Chart',
   'reports.chart_summary_one':
     'Chart of {{count}} group by {{field}}; the table below has the same numbers.',

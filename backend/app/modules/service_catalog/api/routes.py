@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
 from app.core.errors import NotFound, PermissionDenied
+from app.modules import cmdb
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.modules.organization import base_currency
@@ -60,6 +61,7 @@ from app.modules.service_catalog.service import (
     settings,
     starter,
     versions,
+    views,
 )
 from app.modules.service_catalog.service import catalog as service
 from app.modules.service_catalog.service.common import MANAGE, is_staff
@@ -357,6 +359,8 @@ class CatalogItemIn(BaseModel):
     # WP-047a S1: REQ-SR-014 (Professional: `catalog`) and REQ-SR-015.
     max_quantity: int | None = Field(default=None, ge=1, le=10_000)
     asks_needed_by: bool | None = None
+    # WP-047b S3 (REQ-CAT-029): a business-service CI the editor may see (cmdb's), or null.
+    business_service_id: uuid.UUID | None = None
     # REQ-CAT-022: at most this many requests per person in so many days, and what happens over
     # it; send all three together (all null removes the limit).
     request_limit: int | None = Field(default=None, ge=1, le=100)
@@ -439,6 +443,10 @@ class CatalogItemOut(BaseModel):
         default=None, description="The most one request may ask for; null: no quantity asked."
     )
     asks_needed_by: bool = False
+    business_service_id: uuid.UUID | None = Field(
+        default=None,
+        description="Staff only (REQ-CAT-029): the business service the item belongs to.",
+    )
     request_limit: int | None = Field(
         default=None, description="At most this many requests per person (REQ-CAT-022)."
     )
@@ -498,6 +506,8 @@ class CatalogItemOut(BaseModel):
             fields["max_quantity"] = None
         if not staff:  # an internal cost is the desk's, never a requester's (REQ-CAT-020)
             fields["internal_cost"] = None
+            # REQ-CAT-029: the portal is the business view; no CI ever reaches it.
+            fields["business_service_id"] = None
             fields["charge_to"] = ChargeTo.REQUESTED_FOR_DEPARTMENT.value
             fields["charge_question_key"] = None
         if not prices_shown:  # D-184: requesters see prices only when the tenant shows them
@@ -726,6 +736,78 @@ async def delete_category(
 
 
 # --- items ----------------------------------------------------------------------------------------
+
+
+class CatalogCiOut(BaseModel):
+    """A CI as the catalogue shows it (cmdb's ref): never more than the reader may see."""
+
+    id: uuid.UUID
+    display_id: str | None = Field(description="CI-12; none when gone or hidden.")
+    name: str | None = Field(description="None when gone or hidden.")
+    type_label_key: str | None = Field(description="A built-in type's label key.")
+    type_names: dict[str, str] = Field(description="A tenant's own type, its name per language.")
+    state_category: str | None = Field(description="The state's category code.")
+    gone: bool = Field(description="The CI was removed.")
+    hidden: bool = Field(description="You may not see this CI.")
+
+    @classmethod
+    def of(cls, ref: cmdb.CiRef) -> "CatalogCiOut":
+        """From cmdb's ref."""
+        return cls(
+            id=ref.id,
+            display_id=ref.display_id,
+            name=ref.name,
+            type_label_key=ref.type_label_key,
+            type_names=dict(ref.type_names),
+            state_category=ref.state_category,
+            gone=ref.gone,
+            hidden=ref.hidden,
+        )
+
+
+class TechnicalItemOut(BaseModel):
+    """One item of the technical view (REQ-CAT-029): the item and its business service."""
+
+    item: CatalogItemOut
+    business_service: CatalogCiOut | None = Field(
+        description="The service the item belongs to, as you may see it; null: none set."
+    )
+
+
+class ServiceCisOut(BaseModel):
+    """A business service's CIs, one level, as you may see them."""
+
+    cis: list[CatalogCiOut]
+    hidden: int = Field(description="CIs you may not see: counted, never named.")
+    more: int = Field(description="More CIs than listed.")
+
+
+@router.get("/technical-view", summary="The technical catalogue view (staff)")
+async def technical_view(session: TenantSession, subject: SignedIn) -> list[TechnicalItemOut]:
+    """Every published item, technician-only ones too, with its business service (AC1, AC2).
+
+    Staff only: the portal is the business view and never shows a business service or a CI.
+    """
+    found = await views.technical_view(session, subject)
+    _, _, currency = await _shown(session, subject, staff=True)
+    return [
+        TechnicalItemOut(
+            item=CatalogItemOut.of(t.view, staff=True, currency=currency),
+            business_service=CatalogCiOut.of(t.service) if t.service else None,
+        )
+        for t in found
+    ]
+
+
+@router.get("/business-services/{service_id}/cis", summary="A business service's CIs (staff)")
+async def service_cis(
+    session: TenantSession, subject: SignedIn, service_id: uuid.UUID
+) -> ServiceCisOut:
+    """The CIs the service relies on, one level, through cmdb (hidden ones counted only)."""
+    linked = await views.service_cis(session, subject, service_id)
+    return ServiceCisOut(
+        cis=[CatalogCiOut.of(r) for r in linked.cis], hidden=linked.hidden, more=linked.more
+    )
 
 
 @router.get("/items", summary="Catalog items you may see")

@@ -5673,6 +5673,28 @@
         "type": "object"
       }
     },
+    "monitoring_integrations.device.seen_changed": {
+      "1": {
+        "description": "A mapped device's topology state changed (seen, stale, ended): its CI's ID and the code.\n\nSo a CI not seen in the last import says so on screen at once, before it retires (lane C's\nMonetX QA, 12-15); reaches the same channels as health.",
+        "properties": {
+          "ci_id": {
+            "format": "uuid",
+            "title": "Ci Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ci_id",
+          "state"
+        ],
+        "title": "DeviceSeenChanged",
+        "type": "object"
+      }
+    },
     "monitoring_integrations.health.changed": {
       "1": {
         "description": "A watched CI's health changed: the state code only (the coordinator's S6 condition 4).",
@@ -6294,6 +6316,84 @@
           "changed_fields"
         ],
         "title": "TenantSettingsChanged",
+        "type": "object"
+      }
+    },
+    "procurement.contract.changed": {
+      "1": {
+        "description": "A contract was added, changed, moved status, trashed or restored, or its items changed.\n\nWP-054 S1 (REQ-CON-001, 003, 004, 012): IDs, the status code and changed field names only.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "status_changed",
+              "deleted",
+              "restored",
+              "items_changed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contract_id",
+          "action",
+          "status",
+          "changed_fields"
+        ],
+        "title": "ContractChanged",
+        "type": "object"
+      }
+    },
+    "procurement.contract_type.changed": {
+      "1": {
+        "description": "A contract type was added, changed (names, colour, order, retired) or removed (REQ-CON-002).\n\nIDs and changed field names only: pickers and lists showing the types follow live.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "type_id": {
+            "format": "uuid",
+            "title": "Type Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type_id",
+          "action",
+          "changed_fields"
+        ],
+        "title": "ContractTypeChanged",
         "type": "object"
       }
     },

@@ -308,6 +308,25 @@ async def health_for(
     return found
 
 
+async def not_seen_since(
+    session: AsyncSession, ci_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, datetime]:
+    """When each stale CI's device was last seen (a warning before it retires; 12-15).
+
+    Only CIs the caller already checked as visible; a device never seen has no time and is left
+    out. Reads SupportX's own rows, never MonetX.
+    """
+    if not ci_ids:
+        return {}
+    rows = await session.execute(
+        select(MonitoredDevice.ci_id, MonitoredDevice.last_seen_at).where(
+            MonitoredDevice.ci_id.in_(list(ci_ids)),
+            MonitoredDevice.state == DeviceState.STALE.value,
+        )
+    )
+    return {ci_id: seen for ci_id, seen in rows if seen is not None}
+
+
 async def refresh_tenant(session: AsyncSession, settings: Settings) -> int:
     """Re-read the watched devices; each change of state emits `HealthChanged`. How many changed."""
     tenant: uuid.UUID = session.info[SESSION_TENANT_KEY].tenant_id

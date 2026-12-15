@@ -1431,7 +1431,7 @@ shows a flagged-off feature as "coming in a later release".
 - The codes are listed in `backend/app/shared/release_flags/registry.py`, each with its default
   and owner. An unknown code is ignored (logged once at start).
 - Shipped off: `projects`, `msp`, `sandbox`, `config_as_code`, `custom_functions`,
-  `compliance_packs`.
+  `compliance_packs`, and `esm` (desks, hidden for the POC; D-226).
 
 ## Temporal's shard count is set once
 

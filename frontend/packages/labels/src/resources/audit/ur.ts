@@ -175,6 +175,8 @@ export const ur: LabelResource = {
   'audit.action.change.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
   'audit.action.change.approver_refused_self_named':
     'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
+  'audit.action.change.approver_removed_from_role':
+    'کردار کے سابق حامل کی منتظر منظوری بند کر دی گئی',
   'audit.action.change.assigned': 'تبدیلی کی تفویض بدلی',
   'audit.action.change.board_changed': 'تبدیلیوں کا مشاورتی بورڈ تبدیل کیا',
   'audit.action.change.bulk_started': 'تبدیلیوں کی اجتماعی تبدیلی شروع کی',
@@ -228,6 +230,15 @@ export const ur: LabelResource = {
   // WP-040 connector defaults (D-041)
   'audit.action.change.window_changed': 'فریز یا مینٹیننس ونڈو بدلی',
   'audit.action.connector_settings.changed': 'کنیکٹر کی طے شدہ ترتیبات تبدیل کیں',
+  'audit.action.contract.created': 'معاہدہ شامل کیا',
+  'audit.action.contract.deleted': 'معاہدہ ردی کی ٹوکری میں ڈالا',
+  'audit.action.contract.items_changed': 'معاہدے کا احاطہ تبدیل کیا',
+  'audit.action.contract.restored': 'معاہدہ واپس لایا',
+  'audit.action.contract.status_changed': 'معاہدے کی حالت تبدیل کی',
+  'audit.action.contract.updated': 'معاہدہ تبدیل کیا',
+  'audit.action.contract_type.created': 'معاہدے کی قسم شامل کی',
+  'audit.action.contract_type.deleted': 'معاہدے کی قسم ہٹائی',
+  'audit.action.contract_type.updated': 'معاہدے کی قسم بدلی',
   'audit.action.dashboard.role_home_set': 'کسی کردار کا ہوم ڈیش بورڈ مقرر کیا',
   'audit.action.department.changed': 'شعبے میں تبدیلی کی',
   'audit.action.department.created': 'شعبہ بنایا',
@@ -480,6 +491,8 @@ export const ur: LabelResource = {
   'audit.action.release.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
   'audit.action.release.approver_refused_self_named':
     'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
+  'audit.action.release.approver_removed_from_role':
+    'کردار کے سابق حامل کی منتظر منظوری بند کر دی گئی',
   'audit.action.release.assigned': 'ریلیز کی تفویض بدلی',
   'audit.action.release.bulk_started': 'ریلیزز کی اجتماعی تبدیلی شروع کی',
   'audit.action.release.canceled': 'ریلیز کو منسوخ کیا',
@@ -783,6 +796,8 @@ export const ur: LabelResource = {
   'audit.object.ci': 'کنفیگریشن آئٹم',
   'audit.object.cmdb_import': 'فائل سے CMDB درآمد',
   'audit.object.connector_settings': 'کنیکٹر کی ترتیبات',
+  'audit.object.contract': 'معاہدہ',
+  'audit.object.contract_type': 'معاہدے کی قسم',
   'audit.object.custom_field': 'اپنی مرضی کا خانہ',
   'audit.object.department': 'شعبہ',
   'audit.object.desk': 'ڈیسک',
@@ -1306,6 +1321,8 @@ export const ur: LabelResource = {
     'اپنی مرضی کے خانے کی مہر بندی شروع یا مکمل ہوئی',
   'event_type.metadata.custom_field.seal_paused': 'اپنی مرضی کے خانے کی مہر بندی رک گئی',
   'event_type.monitoring_integrations.connection.changed': 'MonetX کنکشن تبدیل ہوا',
+  'event_type.monitoring_integrations.device.seen_changed':
+    'MonetX میں کنفیگریشن آئٹم کی موجودگی بدلی',
   'event_type.monitoring_integrations.health.changed': 'کنفیگریشن آئٹم کی صحت بدلی',
   'event_type.monitoring_integrations.policy.changed': 'MonetX مسئلہ پالیسی بدلی',
   'event_type.monitoring_integrations.problem.handled': 'MonetX مسئلہ نمٹایا گیا',
@@ -1329,6 +1346,8 @@ export const ur: LabelResource = {
   'event_type.organization.support_group.changed': 'سپورٹ گروپ تبدیل ہوا',
   'event_type.organization.tenant.provisioned': 'ادارہ تیار ہو گیا',
   'event_type.organization.tenant_settings.changed': 'تنصیب کی ترتیبات بدلیں',
+  'event_type.procurement.contract.changed': 'معاہدہ تبدیل ہوا',
+  'event_type.procurement.contract_type.changed': 'معاہدے کی قسم بدلی',
   'event_type.procurement.vendor.changed': 'وینڈر تبدیل ہوا',
   'event_type.service_catalog.category.changed': 'کیٹلاگ کیٹیگری تبدیل ہوئی',
   'event_type.service_catalog.item.changed': 'کیٹلاگ آئٹم تبدیل ہوا',

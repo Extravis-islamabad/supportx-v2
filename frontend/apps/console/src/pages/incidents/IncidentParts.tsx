@@ -183,8 +183,15 @@ export function IncidentTasks({
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      {/* The count only once there are tasks: "Done: 0 of 0" above "No tasks yet" said it twice
+          (QA 12-14 R5-UX-17). The live region stays, so the first task added is announced. */}
       <Typography.Text data-testid="inc-tasks-count" aria-live="polite">
-        {t('incidents.tasks.count', { done: found.data?.done ?? 0, total: found.data?.total ?? 0 })}
+        {(found.data?.total ?? 0) > 0
+          ? t('incidents.tasks.count', {
+              done: found.data?.done ?? 0,
+              total: found.data?.total ?? 0,
+            })
+          : null}
       </Typography.Text>
       <List
         dataSource={rows}

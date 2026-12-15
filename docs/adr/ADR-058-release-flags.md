@@ -44,7 +44,7 @@
    only with a restart (settings come from the environment), so the client refetches on
    reconnect; no realtime channel.
 6. **Seeded off:** `projects`, `msp`, `sandbox`, `config_as_code`, `custom_functions`,
-   `compliance_packs`. `esm` (desks) waits for Haider's answer.
+   `compliance_packs`. `esm` (desks) was added off by D-226 (2026-12-15).
 
 ## Consequences
 

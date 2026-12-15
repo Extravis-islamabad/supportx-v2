@@ -554,6 +554,9 @@ ACTIONS: dict[str, Action] = _actions(
     # QA P5-05: a role's new holder joined a level still waiting on it.
     ("change.approver_joined", AuditCategory.RECORDS, "work_items"),
     ("release.approver_joined", AuditCategory.RECORDS, "work_items"),
+    # 0243: a holder who left the role leaves the waiting approval (lane B's plan approval).
+    ("change.approver_removed_from_role", AuditCategory.RECORDS, "work_items"),
+    ("release.approver_removed_from_role", AuditCategory.RECORDS, "work_items"),
     ("change.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("release.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("change.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
@@ -710,6 +713,16 @@ ACTIONS: dict[str, Action] = _actions(
     ("vendor.created", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # Contracts (REQ-CON-001..005, 012; WP-054 S1).
+    ("contract.created", AuditCategory.RECORDS, "procurement"),
+    ("contract.updated", AuditCategory.RECORDS, "procurement"),
+    ("contract.status_changed", AuditCategory.RECORDS, "procurement"),
+    ("contract.items_changed", AuditCategory.RECORDS, "procurement"),
+    ("contract.deleted", AuditCategory.RECORDS, "procurement"),
+    ("contract.restored", AuditCategory.RECORDS, "procurement"),
+    ("contract_type.created", AuditCategory.CONFIGURATION, "procurement"),
+    ("contract_type.updated", AuditCategory.CONFIGURATION, "procurement"),
+    ("contract_type.deleted", AuditCategory.CONFIGURATION, "procurement"),
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),

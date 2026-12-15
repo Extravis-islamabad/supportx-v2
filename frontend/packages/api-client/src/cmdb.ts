@@ -112,13 +112,25 @@ export function useCiHistory(id: string, enabled = true) {
 }
 
 /** CIs to choose from (end-of-life ones left out when the tenant says so). */
-export function useCiPicker(search: string, typeId?: string, enabled = true) {
+/** `includeEndOfLife`: the merge's duplicate pick offers retired CIs too (R5-8). */
+export function useCiPicker(
+  search: string,
+  typeId?: string,
+  enabled = true,
+  includeEndOfLife = false,
+) {
   return useQuery({
-    queryKey: queryKeys.cmdb.picker(search, typeId ?? null),
+    queryKey: [...queryKeys.cmdb.picker(search, typeId ?? null), includeEndOfLife],
     queryFn: () =>
       call(
         api.GET('/api/v1/cmdb/cis/picker', {
-          params: { query: { search: search === '' ? undefined : search, type_id: typeId } },
+          params: {
+            query: {
+              search: search === '' ? undefined : search,
+              type_id: typeId,
+              include_end_of_life: includeEndOfLife || undefined,
+            },
+          },
         }),
       ),
     enabled,
