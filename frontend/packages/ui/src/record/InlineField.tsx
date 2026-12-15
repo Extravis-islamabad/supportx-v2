@@ -1,14 +1,15 @@
 import { ApiError } from '@supportx/api-client';
 import { App, Button, Input, Space, Typography } from 'antd';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { useLabel } from '../appearance';
+import { AppearanceContext, useLabel } from '../appearance';
 import { ConflictDialog } from '../errors/ConflictDialog';
 import { FormProblem } from '../errors/FormProblem';
 import { markHandled } from '../errors/reporter';
 import { useFormProblem } from '../errors/useFormProblem';
 import { EditableValue } from '../layout/PropertyList';
 import { lengthLimit } from '../lengthLimit';
+import { TAG_TONES } from '../tones';
 import { WriteButton } from '../licence/WriteButton';
 
 import { HandedOff } from './handedOff';
@@ -77,6 +78,7 @@ export function InlineField<V>({
   const [value, setValue] = useState<V>(saved);
   const [why, setWhy] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const mode = useContext(AppearanceContext)?.mode ?? 'light';
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<unknown>(null);
   const problem = useFormProblem();
@@ -171,7 +173,9 @@ export function InlineField<V>({
       {control({ value, set: setValue, id })}
       {opened !== null && !Object.is(opened.value, saved) && (
         <Typography.Text
-          type="warning"
+          // The readable warning text (tones.ts, 4.5:1 or more in every mode): Ant Design's own
+          // warning yellow was 1.90:1 at 12 px (lane C's #959 review).
+          style={{ color: TAG_TONES[mode].warning.color }}
           role="status"
           data-testid={`${testIdPrefix}-changed-${field}`}
         >
