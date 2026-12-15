@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { isRtlLocale, LabelsProvider, type Locale } from '@supportx/labels';
 
 import { ANT_LOCALES } from './antdLocales';
+import { TABLE_FADE_CSS } from './tableFade';
 import { fontFaces, type UrduScript } from './fonts/fonts';
 import {
   AppearanceContext,
@@ -105,20 +106,9 @@ const PAGE_CSS =
   // No space before a label's colon (en typography; D-147 polish).
   '.ant-descriptions-item-label::after { margin-inline-start: 0 !important; } ' +
   '.ant-table-content { overflow-x: auto; } ' +
-  // A table that scrolls sideways fades out at the edge its rows go under (QA 12-14 R5-UX-18,
-  // lane C's re-check: a line alone read as "cut", a fade reads as "more this way"), in the
-  // table's own colour (--sx-table-fade, set from the theme), on whichever side it is.
-  '.ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after, ' +
-  '.ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
-  'width: 32px; box-shadow: none !important; } ' +
-  '.ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after { ' +
-  'background: linear-gradient(to left, var(--sx-table-fade), transparent); } ' +
-  '.ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
-  'background: linear-gradient(to right, var(--sx-table-fade), transparent); } ' +
-  '[dir="rtl"] .ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after { ' +
-  'background: linear-gradient(to right, var(--sx-table-fade), transparent); } ' +
-  '[dir="rtl"] .ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
-  'background: linear-gradient(to left, var(--sx-table-fade), transparent); } ' +
+  // A table that scrolls sideways fades out at the edge its rows go under, in the table's own
+  // colour (--sx-table-fade, set from the theme), in both directions (tableFade.ts).
+  TABLE_FADE_CSS +
   // Printing a record (WP-044c S1): the page's content only, without the navigation, the
   // header, the actions and anything marked not for print.
   '@media print { .ant-layout-sider, .ant-layout-header, [data-sx-no-print], ' +
