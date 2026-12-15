@@ -262,12 +262,31 @@ describe('Admin › SLA › Policies', () => {
       target: { value: '1' },
     });
     expect(screen.getByText('Same as resolution')).toBeTruthy(); // the update row's calendar
+    // Lane C's #958 review: the hint names what it follows; with no resolution target, the site's.
+    expect(screen.getByTestId('sla-follows-p1').textContent).toBe(
+      'There is no resolution target, so the site’s calendar is used.',
+    );
+    fireEvent.change(screen.getByTestId('sla-target-amount-resolution-p1'), {
+      target: { value: '8' },
+    });
+    expect(screen.getByTestId('sla-follows-p1').textContent).toBe(
+      'Uses the resolution target’s calendar: Site calendar.',
+    );
     fireEvent.click(screen.getByTestId('sla-policy-save'));
     await waitFor(() => {
       expect(fake.find('POST', POLICIES)).toHaveLength(1);
     });
     expect(fake.find('POST', POLICIES)[0]?.body).toMatchObject({
-      targets: [{ kind: 'update', priority: 'p1', amount: 1, source: null }],
+      targets: expect.arrayContaining([
+        {
+          kind: 'update',
+          priority: 'p1',
+          amount: 1,
+          unit: 'hours',
+          source: null,
+          fixed_calendar_id: null,
+        },
+      ]) as unknown,
     });
   });
 });

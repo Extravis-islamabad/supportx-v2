@@ -464,6 +464,22 @@ function PolicyEditor({
 
   const cell = (kind: Kind, priority: string | null) =>
     targets.find((r) => r.kind === kind && (r.priority ?? null) === priority);
+  // D-224: what "Same as resolution" follows, named (a fixed calendar by its own name).
+  const followsHint = (resolution: SlaTargetRow | undefined) => {
+    if (resolution?.source === undefined || resolution.source === null) {
+      return t('sla.policy.follows_site');
+    }
+    const fixed =
+      resolution.source === 'fixed'
+        ? calendars.data?.find((c) => c.id === resolution.fixed_calendar_id)
+        : undefined;
+    return t('sla.policy.follows_resolution', {
+      calendar:
+        fixed === undefined
+          ? t(`sla_calendar_source.${resolution.source}`)
+          : calendarNameOf(t, fixed.name),
+    });
+  };
   const setCell = (kind: Kind, priority: string | null, change: Partial<SlaTargetRow>) => {
     setTargets((current) => {
       const others = current.filter((r) => !(r.kind === kind && (r.priority ?? null) === priority));
@@ -697,6 +713,23 @@ function PolicyEditor({
                             aria-label={t('sla.policy.field.calendar')}
                           />
                         )}
+                        {kind === 'update' &&
+                          found?.amount !== null &&
+                          found?.amount !== undefined &&
+                          found.source === null && (
+                            // Which calendar "Same as resolution" means here (lane C's #958
+                            // review), as the server resolves it (sla/domain/policy.py
+                            // targets_for): this priority's resolution row, else the
+                            // all-priorities one, tracked or not; with none, the site's calendar.
+                            <Typography.Text
+                              type="secondary"
+                              data-testid={`sla-follows-${priority ?? 'all'}`}
+                            >
+                              {followsHint(
+                                cell('resolution', priority) ?? cell('resolution', null),
+                              )}
+                            </Typography.Text>
+                          )}
                         {found?.source === 'fixed' && (
                           <Select<string>
                             value={found.fixed_calendar_id ?? undefined}

@@ -166,6 +166,8 @@ export const ur: LabelResource = {
     'اسے ان سائٹس تک محدود کریں؛ اپنی پالیسیوں والی سائٹ انہیں پہلے دیکھتی ہے۔',
   'sla.policy.field.targets': 'اہداف',
   'sla.policy.field.unit': 'اکائی',
+  'sla.policy.follows_resolution': 'حل کے ہدف کا کیلنڈر استعمال ہوتا ہے: {{calendar}}۔',
+  'sla.policy.follows_site': 'حل کا کوئی ہدف نہیں، اس لیے سائٹ کا کیلنڈر استعمال ہوتا ہے۔',
   'sla.policy.same_as_resolution': 'حل کے مطابق',
   'sla.reapply.confirm_body':
     'پرانے ورژن والا ہر کھلا ریکارڈ اپنے آغاز سے دوبارہ حساب ہوتا ہے، اور جو ہدف گزر چکا ہو وہ فوراً خلاف ورزی بنتا ہے۔ ہر ریکارڈ کی ہسٹری میں ایک اندراج ہوتا ہے۔',
