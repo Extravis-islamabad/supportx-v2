@@ -264,6 +264,9 @@ export const en = {
     'A question on this approval is still open. Wait for the answer, or decide.',
   'errors.client_id_invalid': "Enter the sync app's application (client) ID.",
   'errors.closure_rules': 'Some things are needed before this can be done.',
+  'errors.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
   'errors.config_version_not_found': 'That version is no longer kept.',
@@ -539,6 +542,9 @@ export const en = {
     'That incident has children of its own, so it cannot become a child.',
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
+  'errors.field.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.field.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.field.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.field.code_taken': 'Another one already uses this code.',
   'errors.field.column_not_sortable':
     "Records can't be sorted by this column, as it can hold several values.",

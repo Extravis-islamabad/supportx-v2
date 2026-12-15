@@ -508,6 +508,53 @@ async def test_a_dry_run_changes_nothing_then_the_run_adds_and_a_reimport_duplic
     assert events[0]["n"] >= 3  # queued, running, checked, then the run's own
 
 
+async def test_states_and_impacts_import_by_the_words_people_see(world: World) -> None:
+    """R5-10: a file filled in from the screen imports. State and impact take their label in
+    any language and case, or their code; a value naming nothing says so in the row's column."""
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    sheet = (
+        "Name,State,Business impact,Criticality\n"
+        f"By words {tag},In use,High,low\n"
+        f"By Arabic {tag},قيد الاستخدام,مرتفع,حرج\n"
+        f"By code {tag},in_use,medium,critical\n"
+        f"Unknown {tag},Nonexistent state,High,Low\n"
+        f"Bad impact {tag},In use,Huge,Low\n"
+    ).encode()
+    checked = await _worked(world, a, await _upload(world, a, sheet, type_code="server"))
+    assert (checked["created_count"], checked["failed_count"]) == (3, 2), checked["problems"]
+    problems = {(p["row"], p["field"], p["code"]) for p in checked["problems"]}
+    assert (5, "state", "cmdb_import_unknown_state") in problems
+    assert (6, "business_impact", "cmdb_import_unknown_impact") in problems
+    # A tenant state named like a built-in's label: the name is refused, the code still works.
+    made = await world.call(
+        "POST",
+        f"{BASE}/ci-states",
+        a,
+        a.admin,
+        json={"api_name": f"in_use_{tag}", "names": {"en": "In use"}, "category": "active"},
+        headers=_new(),
+    )
+    assert made.status_code == 201, made.text
+    twice = (f"Name,State\nTwin {tag},In use\nCoded {tag},in_use_{tag}\n").encode()
+    second = await _worked(world, a, await _upload(world, a, twice, type_code="server"))
+    assert (second["created_count"], second["failed_count"]) == (1, 1), second["problems"]
+    assert {p["code"] for p in second["problems"]} == {"cmdb_import_ambiguous_state"}
+    # A tenant state NAMED like another's code never makes that code ambiguous (lane C, #950).
+    named_like_code = await world.call(
+        "POST",
+        f"{BASE}/ci-states",
+        a,
+        a.admin,
+        json={"api_name": f"odd_{tag}", "names": {"en": "in_use"}, "category": "active"},
+        headers=_new(),
+    )
+    assert named_like_code.status_code == 201, named_like_code.text
+    coded = f"Name,State\nCode wins {tag},in_use\n".encode()
+    third = await _worked(world, a, await _upload(world, a, coded, type_code="server"))
+    assert (third["created_count"], third["failed_count"]) == (1, 0), third["problems"]
+
+
 def _sources(ci: dict[str, Any]) -> dict[str, str]:
     return {k: v["source"] for k, v in ci["sources"].items()}
 

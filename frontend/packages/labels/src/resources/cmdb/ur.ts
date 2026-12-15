@@ -154,7 +154,8 @@ export const ur: LabelResource = {
   'cmdb.import.column.field': 'کالم',
   'cmdb.import.column.problem': 'مسئلہ',
   'cmdb.import.column.row': 'قطار',
-  'cmdb.import.columns_cis': 'کالم: نام، ڈسپلے ID، تفصیل، حالت، کاروباری اثر، اہمیت۔',
+  'cmdb.import.columns_cis':
+    'کالم: نام، ڈسپلے ID، تفصیل، حالت، کاروباری اثر، اہمیت۔ حالت اور اثر اسکرین پر دکھائے گئے نام (کسی بھی زبان میں) یا ان کے کوڈ لیتے ہیں۔',
   'cmdb.import.columns_relationships': 'کالم: سے، تعلق (اس کا کوڈ، جیسے depends_on)، تک۔',
   'cmdb.import.did':
     '{{created}} شامل ہوئے، {{updated}} اپ ڈیٹ ہوئے، {{unchanged}} جوں کے توں رہے؛ {{failed}} قطاریں رد۔',
@@ -170,6 +171,8 @@ export const ur: LabelResource = {
   'cmdb.import.no_file': 'کوئی فائل منتخب نہیں',
   'cmdb.import.not_ready': 'فائل منتخب کریں، اور کنفیگریشن آئٹمز کے لیے قسم',
   'cmdb.import.nothing_changed': 'ابھی کچھ نہیں بدلا۔',
+  'cmdb.import.nothing_to_run':
+    'کچھ شامل یا تبدیل نہیں ہوگا: رد شدہ قطاریں درست کر کے دوبارہ جانچیں۔',
   'cmdb.import.progress': '{{total}} میں سے {{processed}} قطاریں',
   'cmdb.import.run': 'حقیقت میں درآمد کریں',
   'cmdb.import.step_check': 'جانچ',

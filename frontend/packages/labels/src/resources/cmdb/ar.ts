@@ -161,7 +161,8 @@ export const ar: LabelResource = {
   'cmdb.import.column.field': 'العمود',
   'cmdb.import.column.problem': 'المشكلة',
   'cmdb.import.column.row': 'الصف',
-  'cmdb.import.columns_cis': 'الأعمدة: الاسم، المعرّف، الوصف، الحالة، الأثر على الأعمال، الأهمية.',
+  'cmdb.import.columns_cis':
+    'الأعمدة: الاسم، المعرّف، الوصف، الحالة، الأثر على الأعمال، الأهمية. تقبل الحالة والأثر الأسماء المعروضة على الشاشة (بأي لغة) أو رموزها.',
   'cmdb.import.columns_relationships': 'الأعمدة: من، العلاقة (رمزها، مثل depends_on)، إلى.',
   'cmdb.import.did':
     'أُضيف {{created}}، وحُدّث {{updated}}، وتُرك {{unchanged}} كما هي؛ رُفض {{failed}} صف.',
@@ -175,6 +176,7 @@ export const ar: LabelResource = {
   'cmdb.import.no_file': 'لم يُختر ملف',
   'cmdb.import.not_ready': 'اختر الملف، والنوع لعناصر التهيئة',
   'cmdb.import.nothing_changed': 'لم يتغير شيء بعد.',
+  'cmdb.import.nothing_to_run': 'لن يُضاف أو يتغير شيء: أصلح الصفوف المرفوضة وتحقق مرة أخرى.',
   'cmdb.import.progress': '{{processed}} من {{total}} صف',
   'cmdb.import.run': 'استورد فعلياً',
   'cmdb.import.step_check': 'الفحص',

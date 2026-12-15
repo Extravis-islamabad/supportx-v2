@@ -154,7 +154,7 @@ export const en = {
   'cmdb.import.column.problem': 'Problem',
   'cmdb.import.column.row': 'Row',
   'cmdb.import.columns_cis':
-    'Columns: Name, Display ID, Description, State, Business impact, Criticality.',
+    'Columns: Name, Display ID, Description, State, Business impact, Criticality. State and impact take the names shown on screen (in any language) or their codes.',
   'cmdb.import.columns_relationships':
     'Columns: From, Relationship (its code, such as depends_on), To.',
   'cmdb.import.did':
@@ -170,6 +170,8 @@ export const en = {
   'cmdb.import.no_file': 'No file chosen',
   'cmdb.import.not_ready': 'Choose the file, and the type for configuration items',
   'cmdb.import.nothing_changed': 'Nothing has changed yet.',
+  'cmdb.import.nothing_to_run':
+    'Nothing would be added or changed: fix the refused rows and check again.',
   'cmdb.import.progress': '{{processed}} of {{total}} rows',
   'cmdb.import.run': 'Import for real',
   'cmdb.import.step_check': 'Check',

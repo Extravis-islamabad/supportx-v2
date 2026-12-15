@@ -489,7 +489,7 @@ function CiRecord({ ci }: { ci: Ci }) {
                       ),
                       content:
                         stateOf === undefined ? null : (
-                          <ToneTag tone={stateTone(stateOf)} testId="ci-panel-state">
+                          <ToneTag tone={stateTone(stateOf)} testId="ci-panel-state" wrap>
                             {nameOf(t, locale, stateOf, 'cmdb_ci_state')}
                           </ToneTag>
                         ),
