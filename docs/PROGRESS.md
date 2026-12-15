@@ -848,7 +848,15 @@ Lane B, demo slice first:
 - [ ] B1 Purchase orders, core (REQ-PUR-005..007; migration 0258): POs and lines with a kind
   (asset, consumable, software, service), statuses, `purchase_orders.view_costs` (D-164),
   screens, and the port lane A builds licences against (`purchase_order_lines`,
-  `contract_refs`).
+  `contract_refs`). Built 2026-12-15 (PR in review): `purchase_orders` + `purchase_order_lines`,
+  PO-n numbers, sales tax per order (rate %, totals kept on the row), the rights view, create,
+  edit, cancel, delete and view_costs (no built-in role; support Never), the Purchasing screens
+  (list with views, the record as mock 09: items with "x of y" received, Order and Totals,
+  line editing on a draft; money hidden without view_costs), the Playwright journey. Submit
+  approves at once until B2 brings stages (recorded as a system step). Left for later slices:
+  the approval card and approve/reject (B2), receiving (B3), the PO PDF, a catalogue product
+  picker on lines (the API takes `product_id`), and a year in the number (mock "PO-2026-0142"
+  vs PO-n; kept PO-n like every other record unless Haider asks).
 - [ ] B2 PO approvals with limits (REQ-PUR-008) on ADR-060, approvals for other records (0259);
   if the port isn't on main by ~30 Dec, one stage first.
 - [ ] B3 Receiving (REQ-PUR-010, REQ-PUR-021; 0260): into assets, consumables and lane A's

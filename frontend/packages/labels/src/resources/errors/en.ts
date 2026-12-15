@@ -888,6 +888,7 @@ export const en = {
   'errors.field.port_not_allowed': 'Use a mail port: 993 (TLS) or 143.',
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
+  'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
   'errors.field.range_end_before_start': 'The end must be after the start.',
@@ -1472,6 +1473,14 @@ export const en = {
     'The private key cannot be read: paste it unencrypted in PEM format.',
   'errors.privilege_escalation': 'You cannot give access you do not have yourself.',
   'errors.problem_closed': '{{display_id}} is closed, so it cannot be merged.',
+  'errors.purchase_order_action_not_allowed':
+    "That can't be done to a purchase order in this status.",
+  'errors.purchase_order_action_refused': "This purchase order isn't ready for that yet.",
+  'errors.purchase_order_line_not_found': "This line doesn't exist or was removed.",
+  'errors.purchase_order_not_deletable':
+    'Only a draft or cancelled purchase order can go to the trash.',
+  'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
+  'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
   'errors.quick_sign_in_not_configured':
     'Quick sign-in isn’t set up on this stack: run make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'Keycloak refused this quick sign-in.',

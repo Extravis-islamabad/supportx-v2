@@ -6397,6 +6397,49 @@
         "type": "object"
       }
     },
+    "procurement.purchase_order.changed": {
+      "1": {
+        "description": "A purchase order was added, changed, moved status, trashed or restored, or its lines changed.\n\nWP-065 B1: IDs, the status code and changed field names only (never an amount: money is\nfor readers holding purchase_orders.view_costs, D-164).",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "status_changed",
+              "deleted",
+              "restored",
+              "lines_changed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchase_order_id",
+          "action",
+          "status",
+          "changed_fields"
+        ],
+        "title": "PurchaseOrderChanged",
+        "type": "object"
+      }
+    },
     "procurement.vendor.changed": {
       "1": {
         "description": "A vendor was added, changed or moved to the trash (REQ-PUR-001).",
