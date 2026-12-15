@@ -172,8 +172,8 @@ def upgrade() -> None:
     for tenant in tenants:
         conn.execute(sa.text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)})
         conn.execute(
+            # nosemgrep: sx.sql-format - TABLE and SNAPSHOT_FIELDS are this migration's constants
             sa.text(
-                # nosemgrep: sx.sql-format - TABLE and SNAPSHOT_FIELDS are this migration's constants
                 f"""
                 INSERT INTO {TABLE} (id, tenant_id, item_id, number, snapshot, published_at)
                 SELECT gen_random_uuid(), ci.tenant_id, ci.id, 1, {_snapshot_sql()},  -- one-off copy (0023)
