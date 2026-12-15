@@ -80,6 +80,7 @@ import { impactLevel, impactTone, IMPACT_LEVELS, stateTone } from './look';
 import { CiHealthChip } from './health/CiHealthChip';
 import { healthShown } from './health/words';
 import { useLiveCiHealth } from './health/useLiveCiHealth';
+import { useOpenProblemsSection } from './health/OpenProblems';
 
 // The record's tabs (template A): its details and history, its map (WP-053 S2) and its versions.
 const TABS = [
@@ -204,6 +205,8 @@ function CiRecord({ ci }: { ci: Ci }) {
   const { locale } = useAppearance();
   const may = useCmdbRight();
   const subscribers = useSubscribersSection(ci);
+  // REQ-CMDB-012: its open MonetX problems, when it has any (lane C's MonetX QA, 12-15).
+  const problems = useOpenProblemsSection(ci.id);
   // S5c: the Associations tab, only once work items offer the links (else "not available").
   // CiRecord renders only after CiPage's licence and view checks, so it asks unconditionally.
   const linked = useCiLinked(ci.id);
@@ -575,6 +578,7 @@ function CiRecord({ ci }: { ci: Ci }) {
               ),
             },
             ...(subscribers === null ? [] : [subscribers]),
+            ...(problems === null ? [] : [problems]),
           ]}
         />
       }

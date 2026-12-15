@@ -1310,6 +1310,7 @@ export const en = {
   'event_type.metadata.custom_field.seal_changed': 'Custom field sealing started or finished',
   'event_type.metadata.custom_field.seal_paused': 'Custom field sealing paused',
   'event_type.monitoring_integrations.connection.changed': 'MonetX connection changed',
+  'event_type.monitoring_integrations.device.seen_changed': 'CI seen in MonetX changed',
   'event_type.monitoring_integrations.health.changed': 'CI health changed',
   'event_type.monitoring_integrations.policy.changed': 'MonetX problem policy changed',
   'event_type.monitoring_integrations.problem.handled': 'MonetX problem handled',

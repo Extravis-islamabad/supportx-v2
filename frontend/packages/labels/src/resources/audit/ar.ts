@@ -1291,6 +1291,7 @@ export const ar: LabelResource = {
   'event_type.metadata.custom_field.seal_changed': 'بدأ ختم حقل مخصص أو انتهى',
   'event_type.metadata.custom_field.seal_paused': 'توقف ختم حقل مخصص',
   'event_type.monitoring_integrations.connection.changed': 'تغيّر اتصال MonetX',
+  'event_type.monitoring_integrations.device.seen_changed': 'تغيّرت رؤية عنصر التهيئة في MonetX',
   'event_type.monitoring_integrations.health.changed': 'تغيّرت صحة عنصر التهيئة',
   'event_type.monitoring_integrations.policy.changed': 'تغيّرت سياسة مشكلات MonetX',
   'event_type.monitoring_integrations.problem.handled': 'عولجت مشكلة MonetX',

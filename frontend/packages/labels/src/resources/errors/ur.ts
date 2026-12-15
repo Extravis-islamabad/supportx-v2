@@ -782,6 +782,8 @@ export const ur: LabelResource = {
     'موبائل سیشن کی دونوں حدیں مقرر کریں، یا ویب کی حدیں استعمال کرنے کے لیے دونوں خالی چھوڑیں۔',
   'errors.field.mobile_out_of_range': '1 سے 60 منٹ کے درمیان رکھیں۔',
   'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
+  'errors.field.monitoring_base_url_insecure':
+    'https:// والا پتہ استعمال کریں: API ٹوکن کبھی سادہ http پر نہیں بھیجا جاتا۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
   'errors.field.monitoring_link_template_invalid':

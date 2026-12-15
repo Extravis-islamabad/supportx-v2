@@ -929,7 +929,8 @@ export const ar: LabelResource = {
     'المنطقة الزمنية والتنسيقات والسنة المالية والعملة الأساسية واللغات المتاحة.',
   'setup.page.instance.keywords':
     'منطقة زمنية، تنسيق التاريخ، بداية الأسبوع، السنة المالية، عملة، لغات، دولة',
-  'setup.page.integrations.description': 'الموصلات والأدلة مثل Entra ID وLDAP.',
+  'setup.page.integrations.description':
+    'مراقبة MonetX: الحالة والمشكلات والطوبولوجيا للقراءة فقط.',
   'setup.page.integrations.keywords': 'تكاملات، موصلات، دليل، مزامنة',
   'setup.page.knowledge-import.description':
     'استيراد مقالات المعرفة من ملف CSV أو Excel، مع تجربة أولًا.',

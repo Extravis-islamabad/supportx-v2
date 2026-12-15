@@ -779,6 +779,8 @@ export const en = {
     'Set both mobile session limits, or neither to use the web limits.',
   'errors.field.mobile_out_of_range': 'Use between 1 and 60 minutes.',
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
+  'errors.field.monitoring_base_url_insecure':
+    'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
   'errors.field.monitoring_link_template_invalid':

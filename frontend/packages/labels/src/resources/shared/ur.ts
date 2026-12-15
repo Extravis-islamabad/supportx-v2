@@ -910,7 +910,7 @@ export const ur: LabelResource = {
   'setup.page.instance.description': 'ٹائم زون، اشکال، مالی سال، بنیادی کرنسی اور دستیاب زبانیں۔',
   'setup.page.instance.keywords':
     'ٹائم زون، تاریخ کی شکل، ہفتے کا آغاز، مالی سال، کرنسی، زبانیں، ملک',
-  'setup.page.integrations.description': 'کنیکٹرز اور ڈائریکٹریز جیسے Entra ID اور LDAP۔',
+  'setup.page.integrations.description': 'MonetX نگرانی: صرف پڑھنے کے لیے صحت، مسائل اور ٹوپولوجی۔',
   'setup.page.integrations.keywords': 'انٹیگریشنز، کنیکٹرز، ڈائریکٹری، ہم آہنگی',
   'setup.page.knowledge-import.description':
     'CSV یا Excel فائل سے نالج کے مضامین درآمد کریں، پہلے آزمائشی جانچ کے ساتھ۔',

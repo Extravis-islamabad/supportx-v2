@@ -917,7 +917,8 @@ export const en = {
     'Time zone, formats, fiscal year, base currency and the languages offered.',
   'setup.page.instance.keywords':
     'instance, time zone, timezone, date format, week start, fiscal year, currency, languages, country',
-  'setup.page.integrations.description': 'Connectors and directories such as Entra ID and LDAP.',
+  'setup.page.integrations.description':
+    'MonetX monitoring: read-only health, problems and topology.',
   'setup.page.integrations.keywords':
     'integrations, connectors, directory, entra, azure ad, ldap, active directory, sync',
   'setup.page.knowledge-import.description':

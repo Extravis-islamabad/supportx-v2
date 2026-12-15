@@ -127,6 +127,7 @@ export const ur: LabelResource = {
   'cmdb.health.map_unavailable':
     'MonetX سے حالت ابھی نہیں دکھائی جا سکتی۔ یہاں باقی سب کچھ کام کر رہا ہے۔',
   'cmdb.health.node_aria': '{{node}}؛ {{health}}',
+  'cmdb.health.not_seen_since': '{{at}} سے MonetX میں نظر نہیں آیا',
   'cmdb.health.problems_one': '1 مسئلہ',
   'cmdb.health.problems_other': '{{count}} مسائل',
   'cmdb.health.since': '{{time}} سے',
@@ -269,6 +270,9 @@ export const ur: LabelResource = {
   'cmdb.merge.value_set': 'مقرر',
   'cmdb.more': 'مزید دکھائیں',
   'cmdb.no': 'نہیں',
+  'cmdb.problems.since': '{{at}} سے',
+  'cmdb.problems.title': 'MonetX کے کھلے مسائل ({{n}})',
+  'cmdb.problems.titles_unavailable': 'MonetX ابھی پڑھا نہیں جا سکتا: عنوانات دستیاب نہیں۔',
   'cmdb.raise.change': 'تبدیلی کی درخواست بنائیں',
   'cmdb.raise.hint': 'فارم اس کنفیگریشن آئٹم کے ساتھ منسلک کھلتا ہے۔',
   'cmdb.raise.incident': 'واقعہ درج کریں',
