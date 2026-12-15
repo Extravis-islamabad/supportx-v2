@@ -1,0 +1,66 @@
+# ADR-060: Approvals for other records
+
+- **Status:** Accepted by Haider through the coordinator (2026-12-15); lane B builds; lane A,
+  the approval engine's owner, blocks the PR
+- **Deciders:** Haider (Product Owner), through the coordinator (2026-12-15)
+- **Related:** D-228 (PO approvals with limits), D-232 (disposal approval), D-216 / D-223
+  (self-approval), REQ-SR-021..028 (the engine), CLAUDE.md rules 5b, 5c and 5e
+
+## Context
+
+- The approval engine lives in `work_items`. Its rows (`work_item_approvals`) carry a foreign key
+  to a work item, and its services (stages, rules any/all/majority, the inbox, mail replies,
+  delegation, reminders, the tie chair, self-approval, audit) take a work item.
+- WP-065 needs approvals on records that aren't work items: purchase orders (procurement, with
+  limits by amount) and asset disposals (assets). A second engine per module would split the
+  approvers' inbox, the mail replies and the audit, and drift.
+- Modules never import each other's internals (rule 5e), so the other modules need a public port.
+
+## Decision
+
+1. **One engine, more subjects.** `work_items` keeps the engine and offers a public port:
+   - `approvals.request(session, by, subject: ApprovalSubject, stages: list[StageSpec]) -> id`,
+     where `ApprovalSubject(kind, id, title, display_id)` and
+     `StageSpec(approvers: named people or a role/group, rule any/all/majority)`;
+   - `approvals.cancel(session, by, subject)` (the subject was withdrawn or deleted);
+   - `approvals.state_of(session, subjects) -> state per subject` (pending, approved, rejected).
+   The owning module decides who must approve (procurement turns an amount into stages by its
+   limits; assets uses the disposal settings); the engine runs the stages.
+2. **Rows.** `work_item_approvals` gains `subject_kind` (default `work_item`) and `subject_id`;
+   `work_item_id` becomes nullable, with a check that a `work_item` row has it and any other kind
+   doesn't. Expand only: existing rows are `work_item` with `subject_id = work_item_id` (a data
+   step per tenant with `app.tenant_id`, migration 0259). Contract (dropping nothing) later.
+   Kinds are codes (`purchase_order`, `asset_disposal`), each registered by its module.
+3. **Decisions return by event.** When a subject's approval completes (approved, rejected,
+   cancelled), the engine writes `work_items.approval.decided` (subject kind and ID, the outcome,
+   the round) to the outbox in the deciding transaction; the owning module consumes it
+   idempotently and moves its record. No call back into another module's internals.
+4. **The same for every kind:** the approvals inbox and its counts, mail replies (D-128 links),
+   delegation, reminders and expiry, the tie chair, no self-approval (D-216/D-223: the requester
+   or anyone acting for them can't approve; for money kinds always, see 5), comments, history and audit. What is NOT offered
+   for other kinds: workflow-driven approvals, change boards, re-approval on edit and approver
+   changes mid-stage (work-item features; a later ADR may extend them).
+5. **A policy per subject kind** (Haider, 2026-12-15). Each kind registers its policy with the
+   engine. Money kinds (`purchase_order`, `asset_disposal`) **never allow self-approval**: the
+   requester, or anyone deciding for them, can't approve, directly or as a member of an approver
+   group, whatever any "self-approval allowed" setting says (D-223's flag is for catalogue items
+   only). The engine refuses such a decision (audited like D-216), leaves the step open for the
+   others, and a step whose only approver is the requester escalates by D-223's team lead /
+   admin fallback. A money approval is never approved automatically.
+6. **Visibility stays with the subject's module.** The inbox lists an approver's pending rows of
+   every kind; for a non-work-item row it shows the subject's title and display ID stored on the
+   row at request time and links to the subject's own page, where that module checks who may see
+   it. Deciding needs only being the approver (as today); reading the full subject needs the
+   module's own right.
+7. **Realtime:** the inbox and counts update live for every kind (the existing approvals
+   channel); the subject's page updates from its own module's event (rule 5c).
+
+## Consequences
+
+- Positive: one inbox, one set of rules and one audit for every approval; procurement and assets
+  stay thin; the existing work-item paths are untouched except for the new columns.
+- Negative: a second, narrower code path inside `work_items` for non-work-item subjects, kept in
+  step with the shared parts by tests that run each shared rule (self-approval, delegation, mail
+  reply, reminder, tie) for both a work item and a test subject kind.
+- Fallback (the coordinator): if the port isn't on main by about 30 Dec, B2 ships PO approval as
+  one stage first and moves onto the port after.

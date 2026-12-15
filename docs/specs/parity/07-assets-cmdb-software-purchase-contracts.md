@@ -1346,7 +1346,8 @@ nothing on the asset, and both are kept in its history.
 - **Acceptance criteria:**
   1. With approval on, disposing of a laptop creates a request in the approver's inbox, and the
      laptop stays in its state until approved.
-  2. The requester cannot approve their own request (D-216).
+  2. The requester cannot approve their own request, directly or through a group, whatever any
+     self-approval setting says (D-232).
 
 ---
 
