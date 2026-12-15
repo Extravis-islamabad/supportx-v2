@@ -697,6 +697,17 @@ export const en = {
   'permission.cmdb.record_downtime': 'Record CI downtimes',
   'permission.cmdb.record_downtime.description':
     'Record, change and remove downtimes on configuration items by hand.',
+  'report_field.business_impact': 'Business impact',
+  'report_field.criticality': 'Criticality',
+  'report_field.from_ci_id': 'From CI',
+  'report_field.from_ci_type_id': 'From CI type',
+  'report_field.managed_by_group_id': 'Managed by',
+  'report_field.owner_group_id': 'Owning group',
+  'report_field.owner_user_id': 'Owner',
+  'report_field.source': 'Source',
+  'report_field.to_ci_id': 'To CI',
+  'report_field.to_ci_type_id': 'To CI type',
+  'report_field.type_id': 'Type',
   'setup.page.cmdb.description': 'CI types, CI states and what pickers show.',
   'setup.page.cmdb.keywords': 'configuration items, CI types, CI states, end of life',
 } as const;

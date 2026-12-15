@@ -696,6 +696,17 @@ export const ur: LabelResource = {
   'permission.cmdb.record_downtime': 'CI ڈاؤن ٹائم درج کریں',
   'permission.cmdb.record_downtime.description':
     'کنفیگریشن آئٹمز پر ہاتھ سے ڈاؤن ٹائم درج کریں، تبدیل کریں اور ہٹائیں۔',
+  'report_field.business_impact': 'کاروباری اثر',
+  'report_field.criticality': 'اہمیت',
+  'report_field.from_ci_id': 'CI سے',
+  'report_field.from_ci_type_id': 'ماخذ CI کی قسم',
+  'report_field.managed_by_group_id': 'زیرِ انتظام',
+  'report_field.owner_group_id': 'مالک گروپ',
+  'report_field.owner_user_id': 'مالک',
+  'report_field.source': 'ماخذ',
+  'report_field.to_ci_id': 'CI تک',
+  'report_field.to_ci_type_id': 'ہدف CI کی قسم',
+  'report_field.type_id': 'قسم',
   'setup.page.cmdb.description':
     'CI کی اقسام، CI کی حالتیں اور منتخب کرنے کی فہرستیں کیا دکھاتی ہیں۔',
   'setup.page.cmdb.keywords': 'کنفیگریشن آئٹمز، CI کی اقسام، CI کی حالتیں، میعاد کا خاتمہ',

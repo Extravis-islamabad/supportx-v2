@@ -715,6 +715,17 @@ export const ar: LabelResource = {
   'permission.cmdb.record_downtime': 'تسجيل فترات توقف عناصر التهيئة',
   'permission.cmdb.record_downtime.description':
     'تسجيل فترات التوقف على عناصر التهيئة يدويًا وتغييرها وإزالتها.',
+  'report_field.business_impact': 'التأثير على الأعمال',
+  'report_field.criticality': 'الأهمية',
+  'report_field.from_ci_id': 'من عنصر التهيئة',
+  'report_field.from_ci_type_id': 'نوع عنصر التهيئة المصدر',
+  'report_field.managed_by_group_id': 'تديره',
+  'report_field.owner_group_id': 'المجموعة المالكة',
+  'report_field.owner_user_id': 'المالك',
+  'report_field.source': 'المصدر',
+  'report_field.to_ci_id': 'إلى عنصر التهيئة',
+  'report_field.to_ci_type_id': 'نوع عنصر التهيئة الهدف',
+  'report_field.type_id': 'النوع',
   'setup.page.cmdb.description': 'أنواع عناصر التكوين وحالاتها وما تعرضه أدوات الاختيار.',
   'setup.page.cmdb.keywords':
     'عناصر التكوين، أنواع عناصر التكوين، حالات عناصر التكوين، نهاية العمر',

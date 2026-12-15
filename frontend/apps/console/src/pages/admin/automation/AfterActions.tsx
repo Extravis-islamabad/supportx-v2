@@ -55,7 +55,7 @@ export function AfterActions({
   recordType?: string;
 }) {
   const t = useLabel();
-  const name = useFieldName();
+  const name = useFieldName(recordType);
   const settable = fields.filter((f) => f.settable);
   const byName = new Map(settable.map((f) => [f.name, f]));
   const update = (index: number, next: TriggerActionIO) => {
