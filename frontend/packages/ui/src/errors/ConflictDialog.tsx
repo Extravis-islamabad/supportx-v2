@@ -2,7 +2,8 @@ import { Modal, Typography } from 'antd';
 
 import { useListFormat } from '@supportx/labels';
 
-import { useAppearance, useLabel } from '../appearance';
+import { useLabel } from '../appearance';
+import { useDateTime } from '../dates/format';
 import { explain } from './conflictDetails';
 
 export interface ConflictDialogProps {
@@ -36,13 +37,11 @@ export function ConflictDialog({
 }: ConflictDialogProps) {
   const t = useLabel();
   const list = useListFormat();
-  const { intlLocale } = useAppearance();
+  // The shared formatter: the person's zone and clock (24-hour), as everywhere else (lane C, #942).
+  const dates = useDateTime();
   const found = explain(error, opened, latest);
   const name = fieldLabel ?? ((field: string) => t(`field.${field}`));
-  const when =
-    found?.at == null
-      ? null
-      : new Intl.DateTimeFormat(intlLocale, { timeStyle: 'short' }).format(new Date(found.at));
+  const when = found?.at == null ? null : dates.formatTime(found.at);
   return (
     <Modal
       open={open}
