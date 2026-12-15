@@ -643,6 +643,10 @@ export function AssetsPage() {
         ]
       : []),
     goTo('vendors', '/assets/vendors', t('assets.record.vendors')),
+    // WP-054 S1: the contracts that cover assets, CIs and (later) licences.
+    ...(access.can('contracts.view')
+      ? [goTo('contracts', '/assets/contracts', t('nav.contracts'))]
+      : []),
     goTo('groups', '/assets/groups', t('assets.groups.title')),
     goTo('loans', '/assets/loans', t('assets.loans.title')),
     goTo('consumables', '/assets/consumables', t('assets.stock.title')),

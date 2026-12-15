@@ -6330,7 +6330,8 @@
               "status_changed",
               "deleted",
               "restored",
-              "items_changed"
+              "items_changed",
+              "renewed"
             ],
             "title": "Action",
             "type": "string"
@@ -6359,6 +6360,28 @@
           "changed_fields"
         ],
         "title": "ContractChanged",
+        "type": "object"
+      }
+    },
+    "procurement.contract.renewal_due": {
+      "1": {
+        "description": "A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).\n\nThe owner and the people it names are told, through the notification engine. `days`: the\nlead time reached (90, 60, 30, 7 by default). IDs and numbers only.",
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contract_id",
+          "days"
+        ],
+        "title": "ContractRenewalDue",
         "type": "object"
       }
     },

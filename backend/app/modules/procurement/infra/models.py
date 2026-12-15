@@ -140,6 +140,25 @@ class Contract(TenantEntity):
         ),
         CheckConstraint("comments IS NULL OR length(comments) <= 10000", name="comments_length"),
         CheckConstraint("parent_id IS DISTINCT FROM id", name="not_own_parent"),
+        # WP-065 B4 (0261; REQ-CON-006..008, D-230): renewals and their reminders.
+        ForeignKeyConstraint(
+            ["tenant_id", "renewed_from_id"],
+            ["contracts.tenant_id", "contracts.id"],
+            name="fk_contracts_renewed_from",
+        ),
+        CheckConstraint(
+            "reminder_days IS NULL OR (cardinality(reminder_days) BETWEEN 1 AND 10"
+            " AND 0 < ALL(reminder_days) AND 3650 >= ALL(reminder_days))",
+            name="reminder_days_valid",
+        ),
+        CheckConstraint("cardinality(notify_ids) <= 10", name="notify_ids_count"),
+        CheckConstraint(
+            "(NOT auto_renew OR renew_months IS NOT NULL)"
+            " AND (renew_months IS NULL OR renew_months BETWEEN 1 AND 120)",
+            name="auto_renew_months",
+        ),
+        CheckConstraint("renewed_from_id IS DISTINCT FROM id", name="not_own_renewal"),
+        Index("ix_contracts_tenant_renewed_from", "tenant_id", "renewed_from_id"),
         Index("ix_contracts_tenant_updated", "tenant_id", "updated_at", "id"),
         Index("ix_contracts_tenant_status_ends", "tenant_id", "status", "ends_on", "id"),
         Index("ix_contracts_tenant_vendor", "tenant_id", "vendor_id", "id"),
@@ -174,6 +193,39 @@ class Contract(TenantEntity):
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(CONTRACT_SEARCH_VECTOR, persisted=True)
     )
+    # WP-065 B4 (0261): NULL reminds at the default lead times (90/60/30/7, D-230).
+    reminder_days: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    notify_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid()), server_default=text("'{}'::uuid[]")
+    )
+    auto_renew: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    renew_months: Mapped[int | None] = mapped_column(Integer)
+    renewed_from_id: Mapped[uuid.UUID | None]
+
+
+class ContractReminder(TenantKeyed, Base):
+    """A renewal reminder due for one period of a contract, written once (REQ-CON-006)."""
+
+    __tablename__ = "contract_reminders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "contract_id"],
+            ["contracts.tenant_id", "contracts.id"],
+            name="fk_contract_reminders_contract",
+        ),
+        UniqueConstraint(
+            "tenant_id", "contract_id", "ends_on", "days", name="uq_contract_reminders_due"
+        ),
+        CheckConstraint("days > 0", name="days_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    contract_id: Mapped[uuid.UUID]
+    ends_on: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(Integer)
+    # False: passed over (a longer lead time already gone when the contract was made or edited).
+    sent: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class ContractItem(TenantKeyed, Base):

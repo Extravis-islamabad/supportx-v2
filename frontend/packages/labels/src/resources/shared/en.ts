@@ -364,6 +364,7 @@ export const en = {
   'nav.changes': 'Changes',
   'nav.cmdb': 'CMDB',
   'nav.collapse': 'Collapse the menu',
+  'nav.contracts': 'Contracts',
   'nav.dashboards': 'Dashboards',
   'nav.dev_components': 'Components (dev)',
   'nav.expand': 'Expand the menu',

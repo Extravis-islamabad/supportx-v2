@@ -362,6 +362,7 @@ export const ur: LabelResource = {
   'nav.changes': 'تبدیلیاں',
   'nav.cmdb': 'CMDB',
   'nav.collapse': 'مینو سمیٹیں',
+  'nav.contracts': 'معاہدے',
   'nav.dashboards': 'ڈیش بورڈ',
   'nav.dev_components': 'اجزاء (ترقی)',
   'nav.expand': 'مینو پھیلائیں',

@@ -19,6 +19,7 @@ from app.modules.procurement.api.contract_routes import router as contract_route
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service import notifications as contract_notifications
 from app.modules.procurement.service import person_data
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
@@ -72,6 +73,9 @@ register_names("vendor", vendor_report_names)
 register_vendor_usage(contract_count_of)
 # ADR-052 §4: an erased person's contracts pass to their successor.
 person_data.register()
+# WP-065 B4: renewal reminders and renewals through the notification engine (at import, for the
+# workers too).
+contract_notifications.register()
 
 module = ModuleSpec(
     name="procurement",

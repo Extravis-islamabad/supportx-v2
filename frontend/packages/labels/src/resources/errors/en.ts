@@ -279,6 +279,7 @@ export const en = {
   'errors.contract_action_not_allowed': "That can't be done to a contract in this status.",
   'errors.contract_cannot_activate':
     "This contract can't be activated yet. Check its dates and vendor.",
+  'errors.contract_cannot_renew': 'Only an active or expired fixed-term contract can be renewed.',
   'errors.contract_closed': "This contract is {{status}} and can't be changed.",
   'errors.contract_has_children':
     'Other contracts have this one as their parent ({{children}}). Change them first.',
@@ -569,11 +570,18 @@ export const en = {
     'A blocking conflict cannot be acknowledged. Choose another time, or someone allowed to may let it go ahead with a reason.',
   'errors.field.conflict_not_found':
     'This conflict is no longer there. The list shows the conflicts now.',
+  'errors.field.contract_auto_renew_fixed_only': 'Only a fixed-term contract renews itself.',
   'errors.field.contract_end_before_start': 'The end date must be after the start date.',
   'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
   'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
   'errors.field.contract_parent_loop':
     "A contract can't be its own parent, directly or through others.",
+  'errors.field.contract_reminder_days_range':
+    'Each reminder is a whole number of days, from 1 to 3650.',
+  'errors.field.contract_reminder_days_repeat': 'Each lead time once only.',
+  'errors.field.contract_reminders_count': 'Set between 1 and {{max}} reminders.',
+  'errors.field.contract_renewal_starts_early':
+    'The new period starts after the current one starts.',
   'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
   'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
   'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',

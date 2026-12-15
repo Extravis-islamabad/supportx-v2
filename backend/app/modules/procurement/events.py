@@ -43,7 +43,7 @@ class ContractTypeChanged(DomainEvent):
 
 
 ContractChange = Literal[
-    "created", "updated", "status_changed", "deleted", "restored", "items_changed"
+    "created", "updated", "status_changed", "deleted", "restored", "items_changed", "renewed"
 ]
 
 
@@ -63,4 +63,24 @@ class ContractChanged(DomainEvent):
     changed_fields: list[str]
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (VendorChanged, ContractChanged, ContractTypeChanged)
+class ContractRenewalDue(DomainEvent):
+    """A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).
+
+    The owner and the people it names are told, through the notification engine. `days`: the
+    lead time reached (90, 60, 30, 7 by default). IDs and numbers only.
+    """
+
+    event_type: ClassVar[str] = "procurement.contract.renewal_due"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "contract"
+
+    contract_id: uuid.UUID
+    days: int
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (
+    VendorChanged,
+    ContractChanged,
+    ContractTypeChanged,
+    ContractRenewalDue,
+)
