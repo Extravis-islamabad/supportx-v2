@@ -180,17 +180,23 @@ function ProfileForm({
   // Live (WP-011): a save elsewhere is announced before this user saves; the 409 dialog stays
   // as the safety net. `changedBy` is who saved (a name), null while nothing new arrived.
   const [changedBy, setChangedBy] = useState<string | null>(null);
-  const viewers = useRecordChannel('users', user.id, (event) => {
-    if (event.type !== 'users.changed' && event.type !== 'refresh') return;
-    if (event.version !== undefined && event.version <= base.current) return; // our own save
-    void queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
-    if (event.type === 'refresh') return;
-    const by =
-      event.by === user.id
-        ? t('live.you_elsewhere', { name: selfName })
-        : (others.current.find((v) => v.userId === event.by)?.name ?? t('live.someone'));
-    setChangedBy(by);
-  });
+  const viewers = useRecordChannel(
+    'users',
+    user.id,
+    (event) => {
+      if (event.covered === true) return; // a refresh: covers refetched the record
+      if (event.type !== 'users.changed' && event.type !== 'refresh') return;
+      if (event.version !== undefined && event.version <= base.current) return; // our own save
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(user.id) });
+      if (event.type === 'refresh') return;
+      const by =
+        event.by === user.id
+          ? t('live.you_elsewhere', { name: selfName })
+          : (others.current.find((v) => v.userId === event.by)?.name ?? t('live.someone'));
+      setChangedBy(by);
+    },
+    { covers: [queryKeys.users.detail(user.id)] },
+  );
   useEffect(() => {
     others.current = viewers;
   }, [viewers]);

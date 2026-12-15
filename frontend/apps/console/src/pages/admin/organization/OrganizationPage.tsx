@@ -177,9 +177,13 @@ function UnitsTab({ kind, editable }: { kind: StructureKind; editable: boolean }
   // A person's site changing changes a site's people count: follow the people list (live, §8).
   const { can } = useAccess();
   const queryClient = useQueryClient();
-  useListChannel(kind === 'sites' && can('users.view') ? 'users' : null, () => {
-    refreshList(queryClient, queryKeys.access.units('sites'));
-  });
+  useListChannel(
+    kind === 'sites' && can('users.view') ? 'users' : null,
+    (message) => {
+      if (message.covered !== true) refreshList(queryClient, queryKeys.access.units('sites'));
+    },
+    { covers: [queryKeys.access.units('sites')] },
+  );
   const [editing, setEditing] = useState<Row | 'new'>();
   // Live: a change by another admin arrives as organization.structure_changed on the tenant's
   // channel; ConsoleLayout refreshes these lists.

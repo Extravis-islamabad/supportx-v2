@@ -234,14 +234,18 @@ export function DomainsCard() {
   const [hostRefusal, setHostRefusal] = useState<string | null>(null);
   const typedProblem = domainProblem(host);
   const hostMessage = typedProblem === null ? hostRefusal : t(`errors.field.${typedProblem}`);
-  useTenantChannel((event) => {
-    if (event.type === DOMAINS_CHANGED) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.branding.domains });
-    }
-    if (event.type === SIGN_IN_ADDRESSES_CHANGED) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.identity.signInAddresses });
-    }
-  });
+  useTenantChannel(
+    (event) => {
+      if (event.type === DOMAINS_CHANGED) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.branding.domains });
+      }
+      if (event.type === SIGN_IN_ADDRESSES_CHANGED) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.identity.signInAddresses });
+      }
+    },
+    // A refresh (missed events) refetches both: the handler only acts on the two event types.
+    { covers: [queryKeys.branding.domains, queryKeys.identity.signInAddresses] },
+  );
 
   const data = domains.data;
   // A domain another admin changed first (409) while removing it: the shared dialog (BUG-05).
