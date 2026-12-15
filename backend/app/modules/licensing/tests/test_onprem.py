@@ -11,10 +11,14 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Literal
 
 import pytest
+import structlog
 
+from app.core.modules import discover_modules
+from app.modules import licensing as licensing_module
 from app.modules.licensing.domain.entitlement import (
     Entitlement,
     EntitlementState,
@@ -28,6 +32,7 @@ from app.modules.licensing.infra.onprem import (
     load_core,
 )
 from app.modules.licensing.infra.providers import LicenceFileProvider, NoInstallationCheck
+from app.modules.licensing.service.entitlements import EntitlementService
 
 DEV_KEY_BYTES = bytes(range(32))  # any 32 bytes stand in for the dev-test public key
 DEV_KEY = base64.b64encode(DEV_KEY_BYTES).decode()
@@ -440,3 +445,82 @@ def test_plans_are_assignable_only_in_a_dev_build_reading_plans(
     path.write_text("{}")
     settings = Settings(entitlement_provider=provider, licence_file=path, profile="test")
     assert licensing.plans_assignable(settings) is expected
+
+
+# --- an imported licence with no file mounted, at start (the after-Monday item, 12-13) -------
+
+
+class FakeStored:
+    """StoredBinding's `current`, as the licence worker left it (its decision is not read here)."""
+
+    def __init__(self, document: bytes | None, *, fails: bool = False) -> None:
+        self.document, self.fails, self.reads = document, fails, 0
+
+    async def current(self, now: datetime) -> Any:  # noqa: ANN401 - a Current-shaped stand-in
+        del now
+        self.reads += 1
+        if self.fails:
+            msg = "database away"
+            raise ConnectionError(msg)
+        return SimpleNamespace(
+            document=self.document, document_sha256="sha" if self.document else None
+        )
+
+
+def _imported(tmp_path: Path, stored: FakeStored) -> LicenceFileProvider:
+    return LicenceFileProvider(
+        tmp_path / "not-mounted.json",  # the file is absent: the licence went into the database
+        verifier=verifier(FakeCore()),
+        installation=NoInstallationCheck(),
+        binding=stored,  # type: ignore[arg-type]  # StoredBinding's one method, faked
+    )
+
+
+async def test_an_imported_licence_with_no_file_is_not_refused_at_start(tmp_path: Path) -> None:
+    provider = _imported(tmp_path, FakeStored(signed()))
+    assert provider.refusal == "licence_unreadable"  # the file alone, before the start's prime
+    await provider.prime()
+    after: str | None = provider.refusal  # a fresh name: mypy keeps the narrowing above
+    assert after is None  # the start logs nothing; /ready and the system log neither
+    assert provider.document is not None  # the imported licence, verified by the core
+
+
+async def test_no_file_and_nothing_imported_stays_refused(tmp_path: Path) -> None:
+    provider = _imported(tmp_path, FakeStored(None))
+    await provider.prime()
+    assert provider.refusal == "licence_unreadable"  # truly unlicensed: read-only, and said so
+
+
+async def test_a_failed_stored_read_at_start_changes_nothing_and_never_stops_it(
+    tmp_path: Path,
+) -> None:
+    stored = FakeStored(signed(), fails=True)
+    provider = _imported(tmp_path, stored)
+    await provider.prime()  # no exception (D-212)
+    assert stored.reads == 1
+    assert provider.refusal == "licence_unreadable"  # the file's answer stands; load tries again
+
+
+@pytest.mark.parametrize(("stored", "logged"), [(signed(), 0), (None, 1)])
+async def test_the_start_logs_a_refusal_only_after_the_stored_licence_is_applied(
+    tmp_path: Path, stored: bytes | None, logged: int
+) -> None:
+    # The start's prime runs before the system module reads the refusal (it starts after
+    # licensing): an imported licence logs nothing and leaves no system log entry.
+    service = EntitlementService(_imported(tmp_path, FakeStored(stored)))
+    with structlog.testing.capture_logs() as logs:
+        await licensing_module._prime(service)  # noqa: SLF001 - the start's own step
+    refused = [e for e in logs if e["event"] == "licence_refused"]
+    assert len(refused) == logged
+    assert all(e["reason"] == "licence_unreadable" for e in refused)
+
+
+def test_licensing_starts_before_the_system_module() -> None:
+    # The fix above depends on this order (lane C's #929 review): licensing's start primes the
+    # stored licence, then system's start reads `licence_refusal()` and writes the per-tenant
+    # `system.licence_refused` log entry. Modules start in name order (discover_modules); a
+    # rename that put system first would bring back that entry on every licensed restart.
+    names = [spec.name for spec in discover_modules()]
+    assert names.index("licensing") < names.index("system")
+    started = {spec.name for spec in discover_modules() if spec.on_startup}
+    assert {"licensing", "system"} <= started

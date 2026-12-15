@@ -191,9 +191,6 @@ def _build_service(
     if isinstance(provider, LicenceFileProvider) and release_date() is None:
         # Release images carry their date (WP-014c); without it maintenance_until is not held.
         log.warning("licence_release_date_unknown")
-    if isinstance(provider, LicenceFileProvider) and provider.refusal is not None:
-        # D-212: read-only, never a refusal to start. The reason code only, never the licence.
-        log.error("licence_refused", reason=provider.refusal, state="read_only")
     cache: EntitlementCache = NoCache()
     client = None
     if settings.valkey_url is not None and settings.entitlement_cache_ttl_seconds > 0:
@@ -206,12 +203,28 @@ def _build_service(
     return _Built(EntitlementService(provider, cache=cache, counters=counters), client)
 
 
+async def _prime(service: EntitlementService) -> None:
+    """The stored licence applied first, then the refusal (if any) logged once.
+
+    Before anything reads `refusal`: the system module's start (it starts after licensing and
+    writes a system log entry per tenant for a refusal) and /ready.
+    """
+    provider = service.provider
+    if not isinstance(provider, LicenceFileProvider):
+        return
+    await provider.prime()
+    if provider.refusal is not None:
+        # D-212: read-only, never a refusal to start. The reason code only, never the licence.
+        log.error("licence_refused", reason=provider.refusal, state="read_only")
+
+
 async def _startup(app: FastAPI) -> None:
     app.state.entitlements = None
     setattr(app.state, ENTITLEMENT_GATE_STATE, None)
     built = _build_service(app.state.settings, app.state.db, app.state.modules)
     if built is None:
         return
+    await _prime(built.service)
     start_service(app, built.service)
     app.state.entitlement_clients = built.client
 
@@ -239,6 +252,7 @@ async def start_worker_service(
     built = _build_service(settings, database, ModuleRegistry.from_specs(modules))
     if built is None:
         return _nothing_to_stop
+    await _prime(built.service)
     install(built.service)
 
     async def stop() -> None:
