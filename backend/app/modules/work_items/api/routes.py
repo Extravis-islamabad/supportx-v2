@@ -883,6 +883,11 @@ class WorkItemOut(BaseModel):
         default=None, description="Service requests: price x quantity, taken at submission."
     )
     estimate_period: str | None = Field(default=None, description="once, month or year.")
+    estimate_currency: str | None = Field(
+        default=None,
+        description="The base currency the estimate was taken in (R5-UX-43); null for an older "
+        "estimate whose currency can't be proven: show the amount without a currency then.",
+    )
     approved_estimate: Decimal | None = Field(
         default=None,
         description="Service requests: the estimate as approved, what fulfilment charges (D-189).",
@@ -1056,6 +1061,7 @@ _RECORD_FIELDS = (
     # WP-047b S1 (D-184, REQ-CAT-021): withheld by the service when the reader may not see money.
     "estimated_cost",
     "estimate_period",
+    "estimate_currency",  # R5-UX-43
     "approved_estimate",  # D-189
     "approved_estimate_period",
     "charged_amount",

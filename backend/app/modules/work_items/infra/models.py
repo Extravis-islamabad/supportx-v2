@@ -707,6 +707,11 @@ class WorkItem(TenantEntity):
             "estimate_period IS NULL OR estimate_period IN ('once', 'month', 'year')",
             name="estimate_period_code",
         ),
+        # R5-UX-43 (0268): an ISO 4217 code or nothing (never a wrong label).
+        CheckConstraint(
+            "estimate_currency IS NULL OR estimate_currency ~ '^[A-Z]{3}$'",
+            name="estimate_currency_code",
+        ),
         # D-189 (0212): the approved estimate, never negative, with the estimate's periods.
         CheckConstraint(
             "(approved_estimate IS NULL OR approved_estimate >= 0)"
@@ -953,6 +958,9 @@ class WorkItem(TenantEntity):
     # request charged, frozen then (REQ-CAT-021 AC1). Base currency (D-164).
     estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     estimate_period: Mapped[str | None] = mapped_column(String(10))
+    # R5-UX-43 (0268): the base currency the estimate was taken in (ISO 4217); None for rows
+    # from before it where the currency of the time can't be proven from the settings history.
+    estimate_currency: Mapped[str | None] = mapped_column(String(3))
     # D-189 (0212): the estimate as approved: fixed when the approval completes (at submission
     # when no approval is needed) and again on a re-approval (D-192); what fulfilment charges.
     approved_estimate: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))

@@ -163,6 +163,50 @@ describe('portal: approvals', () => {
     expect(fake.find('POST', withdraw)[0]?.headers.get('If-Match')).toBe('"4"');
   });
 
+  // R5-UX-43: an estimate shows in the currency it was taken in, never today's; none proven, none.
+  it.each([
+    ['USD', /\$/],
+    [null, /^500\.00$/],
+  ])('the estimate in its own currency (%s), never the item’s PKR', async (currency, shown) => {
+    const ITEM = '01a1a2b3-0000-7000-8000-00000000c001';
+    const me = fakeSession({ user_type: 'requester', roles: ['requester'] });
+    window.history.pushState({}, '', `/service-requests/${RECORD}`);
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/auth/me': { body: me },
+      [`GET /api/v1/portal/service-requests/${RECORD}`]: {
+        body: {
+          id: RECORD,
+          display_id: 'SR-23',
+          subject: 'Laptop for a new officer',
+          portal_status: 'awaiting_approval',
+          reach: 'own',
+          requester_id: me.user.id,
+          catalog_item_id: ITEM,
+          answers: {},
+          estimated_cost: '500.00',
+          estimate_period: 'once',
+          estimate_currency: currency,
+          created_at: '2026-11-04T08:00:00Z',
+          updated_at: '2026-11-04T08:00:00Z',
+          version: 1,
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${RECORD}/steps`]: {
+        body: { items: [], done: 0, total: 0 },
+      },
+      [`GET /api/v1/service-requests/${RECORD}/approvals`]: { body: { items: [], people: {} } },
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: { id: ITEM, names: { en: 'New laptop' }, questions: [], currency: 'PKR' },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const estimate = await screen.findByTestId('portal-sr-estimate');
+    expect(estimate.textContent).toMatch(shown);
+    expect(estimate.textContent).not.toContain('PKR');
+  });
+
   it('QA 12-14 R4-2/R4-3/R4-4/R4-12: opened from Approvals, the approver decides on the request', async () => {
     const ITEM = '01a1a2b3-0000-7000-8000-00000000c001';
     window.history.pushState({}, '', `/service-requests/${RECORD}?from=approvals`);

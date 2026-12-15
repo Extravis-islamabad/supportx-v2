@@ -338,7 +338,8 @@ export function ServiceRequestPage() {
               <span data-testid="portal-sr-estimate">
                 {periodText(
                   t,
-                  moneyText(r.estimated_cost, item.data?.currency, intlLocale) ?? '',
+                  // R5-UX-43: the currency it was taken in; none proven, no label (never today's).
+                  moneyText(r.estimated_cost, r.estimate_currency, intlLocale) ?? '',
                   r.estimate_period,
                 )}
               </span>
