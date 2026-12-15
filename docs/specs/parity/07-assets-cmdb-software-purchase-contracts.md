@@ -174,6 +174,8 @@ Edition (lowest edition that includes it): Essentials 0, Professional 182, Enter
 | [REQ-AST-060](#req-ast-060--asset-data-for-reports-and-dashboards) | Asset data for reports and dashboards | SAME | V1 | Professional |
 | [REQ-AST-061](#req-ast-061--assets-in-the-mobile-app) | Assets in the mobile app | SAME | V1 | Professional |
 | [REQ-AST-062](#req-ast-062--warranty-tracking) | Warranty tracking | SAME | V1 | Professional |
+| [REQ-AST-063](#req-ast-063--asset-reports-by-location-financial-owner-and-cost-centre) | Asset reports by location, financial owner and cost centre | NEW | V1 | Professional |
+| [REQ-AST-064](#req-ast-064--disposal-approval) | Disposal approval | BETTER | V1 | Professional |
 | [REQ-DSC-001](#req-dsc-001--discovery-is-inventory-never-monitoring) | Discovery is inventory, never monitoring | NEW | V1 | Professional |
 | [REQ-DSC-002](#req-dsc-002--discovery-agent-for-windows-macos-and-linux) | Discovery agent for Windows, macOS and Linux | BETTER | V1 | Professional |
 | [REQ-DSC-003](#req-dsc-003--agent-enrolment-and-identity) | Agent enrolment and identity | SAME | V1 | Professional |
@@ -262,14 +264,14 @@ Edition (lowest edition that includes it): Essentials 0, Professional 182, Enter
 | [REQ-PUR-002](#req-pur-002--purchase-requests) | Purchase requests | NEW | LATER | Professional |
 | [REQ-PUR-003](#req-pur-003--vendor-price-lists-and-quote-comparison) | Vendor price lists and quote comparison | NEW | LATER | Professional |
 | [REQ-PUR-004](#req-pur-004--purchasable-services) | Purchasable services | SAME | LATER | Professional |
-| [REQ-PUR-005](#req-pur-005--purchase-order-record) | Purchase order record | BETTER | LATER | Professional |
-| [REQ-PUR-006](#req-pur-006--items-and-totals) | Items and totals | SAME | LATER | Professional |
-| [REQ-PUR-007](#req-pur-007--po-statuses-and-life-cycle) | PO statuses and life cycle | BETTER | LATER | Professional |
-| [REQ-PUR-008](#req-pur-008--po-approvals-with-limits-and-segregation) | PO approvals with limits and segregation | BETTER | LATER | Professional |
+| [REQ-PUR-005](#req-pur-005--purchase-order-record) | Purchase order record | BETTER | V1 | Professional |
+| [REQ-PUR-006](#req-pur-006--items-and-totals) | Items and totals | SAME | V1 | Professional |
+| [REQ-PUR-007](#req-pur-007--po-statuses-and-life-cycle) | PO statuses and life cycle | BETTER | V1 | Professional |
+| [REQ-PUR-008](#req-pur-008--po-approvals-with-limits-and-segregation) | PO approvals with limits and segregation | BETTER | V1 | Professional |
 | [REQ-PUR-009](#req-pur-009--order-and-send-to-the-vendor) | Order and send to the vendor | SAME | LATER | Professional |
-| [REQ-PUR-010](#req-pur-010--receive-items-into-assets-consumables-and-licences) | Receive items into assets, consumables and licences | BETTER | LATER | Professional |
-| [REQ-PUR-011](#req-pur-011--invoices) | Invoices | SAME | LATER | Professional |
-| [REQ-PUR-012](#req-pur-012--matching-order-receipt-and-invoice) | Matching order, receipt and invoice | NEW | LATER | Professional |
+| [REQ-PUR-010](#req-pur-010--receive-items-into-assets-consumables-and-licences) | Receive items into assets, consumables and licences | BETTER | V1 | Professional |
+| [REQ-PUR-011](#req-pur-011--invoices) | Invoices | SAME | V1 | Professional |
+| [REQ-PUR-012](#req-pur-012--matching-order-receipt-and-invoice) | Matching order, receipt and invoice | NEW | V1 | Professional |
 | [REQ-PUR-013](#req-pur-013--payments) | Payments | SAME | LATER | Professional |
 | [REQ-PUR-014](#req-pur-014--other-po-actions) | Other PO actions | SAME | LATER | Professional |
 | [REQ-PUR-015](#req-pur-015--purchase-defaults-templates-and-closure-rules) | Purchase defaults, templates and closure rules | SAME | LATER | Professional |
@@ -278,6 +280,8 @@ Edition (lowest edition that includes it): Essentials 0, Professional 182, Enter
 | [REQ-PUR-018](#req-pur-018--budgets-per-cost-centre) | Budgets per cost centre | NEW | LATER | Professional |
 | [REQ-PUR-019](#req-pur-019--currencies) | Currencies | BETTER | LATER | Professional |
 | [REQ-PUR-020](#req-pur-020--purchase-permissions-and-data) | Purchase permissions and data | SAME | LATER | Professional |
+| [REQ-PUR-021](#req-pur-021--receiving-through-an-api-and-a-phone-friendly-page) | Receiving through an API and a phone-friendly page | NEW | V1 | Professional |
+| [REQ-PUR-022](#req-pur-022--vendor-scorecards) | Vendor scorecards | NEW | V1 | Professional |
 | [REQ-CON-001](#req-con-001--contract-record) | Contract record | SAME | V1 | Professional |
 | [REQ-CON-002](#req-con-002--contract-types) | Contract types | SAME | V1 | Professional |
 | [REQ-CON-003](#req-con-003--contract-statuses-and-views) | Contract statuses and views | SAME | V1 | Professional |
@@ -286,7 +290,7 @@ Edition (lowest edition that includes it): Essentials 0, Professional 182, Enter
 | [REQ-CON-006](#req-con-006--expiry-notifications-and-renewal-requests) | Expiry notifications and renewal requests | BETTER | V1 | Professional |
 | [REQ-CON-007](#req-con-007--renew-a-contract) | Renew a contract | SAME | V1 | Professional |
 | [REQ-CON-008](#req-con-008--auto-renewal) | Auto-renewal | SAME | V1 | Professional |
-| [REQ-CON-009](#req-con-009--contract-usage) | Contract usage | BETTER | LATER | Professional |
+| [REQ-CON-009](#req-con-009--contract-usage) | Contract usage | BETTER | V1 | Professional |
 | [REQ-CON-010](#req-con-010--contracts-used-on-work-items) | Contracts used on work items | SAME | V1 | Professional |
 | [REQ-CON-011](#req-con-011--conversations-notes-and-history-on-contracts) | Conversations, notes and history on contracts | SAME | V1 | Professional |
 | [REQ-CON-012](#req-con-012--cancel-and-delete-contracts) | Cancel and delete contracts | SAME | V1 | Professional |
@@ -295,6 +299,7 @@ Edition (lowest edition that includes it): Essentials 0, Professional 182, Enter
 | [REQ-CON-015](#req-con-015--contract-permissions-notifications-and-data) | Contract permissions, notifications and data | SAME | V1 | Professional |
 | [REQ-CON-016](#req-con-016--customer-contracts-for-managed-service-providers) | Customer contracts for managed service providers | SKIP | LATER | Enterprise |
 | [REQ-CON-017](#req-con-017--custom-fields-on-procurement-and-licence-records) | Custom fields on procurement and licence records | SAME | V1 | Professional |
+| [REQ-CON-018](#req-con-018--contract-line-items) | Contract line items | NEW | V1 | Professional |
 <!-- summary:end -->
 
 ---
@@ -1313,6 +1318,35 @@ Views and rules can find assets whose warranty ends within a period.
   1. Linking a warranty contract ending 2027-03-31 sets the asset's warranty end date to that
      date unless it already has its own.
   2. The "warranty expiring" view lists assets ending within 90 days by default.
+
+
+#### REQ-AST-063 — Asset reports by location, financial owner and cost centre
+
+Reports group and total assets by location, by financial owner (the cost centre's owner person,
+D-231) and by cost centre, with filters by product type, state and date, and drill-down to the
+assets.
+
+- **Decision:** NEW (D-231).
+- **Source:** the DIBPL ITAM bid (2026-12); architecture §2.15 (reports)
+- **Priority:** V1 · **Edition:** Professional
+- **Acceptance criteria:**
+  1. Grouping by financial owner shows each owner with their cost centres' asset counts, and
+     opening a group lists the assets.
+  2. Purchase values appear only for those with `assets.view_financials`.
+
+#### REQ-AST-064 — Disposal approval
+
+When the tenant turns it on (for all assets or by product type), disposing of an asset starts a
+request that must be approved before the disposal (REQ-AST-017) happens; a rejection changes
+nothing on the asset, and both are kept in its history.
+
+- **Decision:** BETTER (D-232). On the shared approval engine (ADR-060).
+- **Source:** the DIBPL ITAM bid (2026-12); sdp-area-07 (7b) (disposal)
+- **Priority:** V1 · **Edition:** Professional
+- **Acceptance criteria:**
+  1. With approval on, disposing of a laptop creates a request in the approver's inbox, and the
+     laptop stays in its state until approved.
+  2. The requester cannot approve their own request (D-216).
 
 ---
 
@@ -2633,7 +2667,7 @@ attachments. Required fields are enforced on every path.
 - **Source:** sdp-area-07 §Fields (new purchase order), §Weak spots (shipping address marked required but not enforced); sdp-area-07 §Config (purchase defaults: PO prefix and start)
 - **SDP weak spot fixed:** the shipping address was marked required but the PO saved without
   one.
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. Saving a PO without a shipping address is refused by the UI and the API.
   2. The first PO in a new tenant is PO-1; the prefix can be changed by an admin.
@@ -2649,7 +2683,7 @@ choice.
 
 - **Decision:** SAME.
 - **Source:** sdp-area-07 §Fields (item grid, totals), §Config (purchase defaults: tax, tax on shipping), §Behaviour (PO total 6300)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. Two items at 3,000 with 5% tax total 6,300, as a worked test.
   2. All money maths uses exact decimals and the currency's minor units.
@@ -2666,7 +2700,7 @@ invoice received, paid, closed, canceled and trash.
 
 - **Decision:** BETTER. Transitions are enforced and the views follow from statuses.
 - **Source:** sdp-area-07 §Screens (PO list: 16 views), §Actions (PO actions vary by status), §Behaviour (purchase flow)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. Ordering a PO that is still waiting for approval is refused.
   2. A PO past its required-by date and not fully received shows in "overdue", live.
@@ -2685,7 +2719,7 @@ is set up, never depend on mail, and cannot be replayed (as REQ-CHG-045).
 - **Source:** sdp-area-07 §Automation (approval stages, PO owner as approver, approver limit), §Behaviour (owner approved own PO; submit blocked by missing mail server), §Weak spots (same-user approval); sdp-area-11 §Fields (purchase order approver flag); REQ-INC-083
 - **SDP weak spot fixed:** a PO owner can approve their own PO; submitting for approval fails
   without a mail server.
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. Under the defaults, the owner of a PO cannot approve it; the action shows the reason.
   2. A PO of 50,000 sent to an approver with a 10,000 limit escalates to the next stage
@@ -2717,7 +2751,7 @@ software licences. The tenant decides whether purchase cost includes tax.
   tenant choice.
 - **Source:** sdp-area-07 §Fields (receive items dialog: site, quantity, receive with barcode / QR code), §Behaviour (receiving created an asset in store with PO link), §Weak spots (purchase cost excludes tax); architecture §2.11 (delivery, reconcile received items into assets)
 - **SDP weak spot fixed:** the purchase cost on received assets always left out tax.
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. Receiving 1 of 2 laptops creates 1 asset in stock and sets the PO to partly received.
   2. With "cost includes tax" on, a 3,000 laptop at 5% tax gets a purchase cost of 3,150.
@@ -2733,7 +2767,7 @@ outstanding amounts.
 
 - **Decision:** SAME.
 - **Source:** sdp-area-07 §Fields (add invoice), §Screens (PO detail: invoice tab), §Actions (add invoice)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. Adding an invoice moves the PO to invoice received if it was received.
   2. An invoice due in 3 days with a reminder on notifies the owner.
@@ -2745,7 +2779,7 @@ received, within a set tolerance, and flags differences for a person to accept o
 
 - **Decision:** NEW.
 - **Source:** architecture §2.11 (invoices and payments, reconcile received items)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. An invoice for 3 units on a PO where 2 were received is flagged.
   2. Accepting a flagged invoice records who accepted it and why.
@@ -2810,7 +2844,8 @@ and paid.
 
 #### REQ-PUR-017 — Cost centres and GL codes
 
-Admins keep cost centres and GL codes. POs, items, assets and contracts carry them. Each can be
+Admins keep cost centres and GL codes. Each cost centre has an owner person, the "financial
+owner" of what points at it (D-231). POs, items, assets and contracts carry them. Each can be
 switched off for new use without changing old records.
 
 - **Decision:** SAME.
@@ -2819,6 +2854,8 @@ switched off for new use without changing old records.
 - **Acceptance criteria:**
   1. An inactive cost centre is not offered on new POs and stays on old ones.
   2. Reports total spend by cost centre across POs.
+  3. An asset's financial owner is its cost centre's owner; changing the owner changes it for
+     every asset in that cost centre (D-231).
 
 #### REQ-PUR-018 — Budgets per cost centre
 
@@ -2860,6 +2897,36 @@ dashboards (file 09) and can be imported (REQ-AST-053).
 - **Acceptance criteria:**
   1. A role without "cancel PO" sees the action disabled with a reason.
   2. The purchase dashboard counts update live when a PO changes status.
+
+
+#### REQ-PUR-021 — Receiving through an API and a phone-friendly page
+
+Items on an approved PO can be received through the API and through a web page built for a
+phone: find the PO by its number or a scanned code, enter what arrived (quantities, serial
+numbers), and confirm. Both use the same rules as receiving in the console (REQ-PUR-010).
+
+- **Decision:** NEW (D-228). The native mobile app, built by a separate team, uses the same API.
+- **Source:** the DIBPL ITAM bid (2026-12); architecture §10 (one public API for every client)
+- **Priority:** V1 · **Edition:** Professional
+- **Acceptance criteria:**
+  1. Receiving 3 of 5 laptops on PO-12 from a phone creates 3 assets with their serial numbers
+     and leaves PO-12 partly received with 2 to go.
+  2. Sending the same receipt twice (the same Idempotency-Key) receives the items once.
+  3. The page works at 390 px wide and right to left, with no horizontal scrolling.
+
+#### REQ-PUR-022 — Vendor scorecards
+
+Each vendor has a scorecard with four measures over a chosen period: on-time delivery, contract
+SLA, spend and incident count (D-229), each computed from SupportX's own records and opening the
+records behind it.
+
+- **Decision:** NEW (D-229).
+- **Source:** the DIBPL ITAM bid (2026-12)
+- **Priority:** V1 · **Edition:** Professional
+- **Acceptance criteria:**
+  1. A vendor whose 10 received PO lines include 8 received by their needed-by date shows 80%
+     on-time delivery, and opening it lists the 10 lines.
+  2. Spend is hidden from someone without the cost right (D-164).
 
 ---
 
@@ -2982,7 +3049,7 @@ use from linked work items and worklogs, showing used and remaining.
 
 - **Decision:** BETTER. Use is fed from linked work, not typed by hand.
 - **Source:** sdp-area-07 §Screens (contract tabs: contract usage); architecture §2.11 (usage tracking)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-230) · **Edition:** Professional
 - **Acceptance criteria:**
   1. A worklog of 2 hours on an incident linked to a 40-hour support contract shows 38 hours
      remaining.
@@ -3089,6 +3156,20 @@ exports and reports.
   1. A custom "framework agreement number" field on contracts can be filtered on in a view and
      exported.
   2. A custom field key is never shown to users; its label is.
+
+
+#### REQ-CON-018 — Contract line items
+
+A contract lists what it covers as line items: description, quantity, unit cost and period, each
+optionally holding an entitlement whose use is tracked (REQ-CON-009).
+
+- **Decision:** NEW (D-230).
+- **Source:** the DIBPL ITAM bid (2026-12); sdp-area-07 §Screens (contract tabs)
+- **Priority:** V1 · **Edition:** Professional
+- **Acceptance criteria:**
+  1. A support contract with a line "On-site call-outs, 12 per year" shows 12 remaining, and 9
+     after three call-outs are logged against it.
+  2. Line costs and the contract total are hidden without `contracts.view_costs` (D-164).
 
 ---
 
