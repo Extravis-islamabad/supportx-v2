@@ -205,8 +205,6 @@ function CiRecord({ ci }: { ci: Ci }) {
   const { locale } = useAppearance();
   const may = useCmdbRight();
   const subscribers = useSubscribersSection(ci);
-  // REQ-CMDB-012: its open MonetX problems, when it has any (lane C's MonetX QA, 12-15).
-  const problems = useOpenProblemsSection(ci.id);
   // S5c: the Associations tab, only once work items offer the links (else "not available").
   // CiRecord renders only after CiPage's licence and view checks, so it asks unconditionally.
   const linked = useCiLinked(ci.id);
@@ -251,6 +249,8 @@ function CiRecord({ ci }: { ci: Ci }) {
   // Its live health from MonetX (REQ-CMDB-012); the record channel above says when it changed.
   const healthIds = useMemo(() => [ci.id], [ci.id]);
   const health = useLiveCiHealth(healthIds, { listen: false });
+  // REQ-CMDB-012: its open MonetX problems, read again whenever its health answer changes.
+  const problems = useOpenProblemsSection(ci.id, health.byId.get(ci.id));
   const [params, setParams] = useSearchParams();
   // The copy's "open the editor" marker is used once, then leaves the address (R5-4).
   useEffect(() => {
