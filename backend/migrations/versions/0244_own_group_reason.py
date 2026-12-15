@@ -1,7 +1,7 @@
 """D-223: the approval reason for one's own request reached through one's own group.
 
 Revision ID: 0244
-Revises: 0245 (re-pointed to main's head; again at its queue turn)
+Revises: 0250 (main's head at its queue turn)
 
 Haider (2026-12-14, D-223): nobody approves their own request (or change or release) through a
 support group they belong to. A group whose only members were the record's own side asks its
@@ -19,7 +19,7 @@ from alembic import op
 
 revision: str = "0244"
 # Re-pointed to main's head at this PR's migration turn (after #898's 0243).
-down_revision: str | None = "0245"
+down_revision: str | None = "0250"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
