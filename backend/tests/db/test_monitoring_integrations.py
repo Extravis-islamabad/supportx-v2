@@ -940,3 +940,121 @@ async def test_a_stale_device_says_since_when_and_tells_its_screens(
     )
     emitted = [json.loads(r["payload"]) for r in rows]
     assert [(e["ci_id"], e["state"]) for e in emitted] == [(str(devices["d1"].ci_id), "stale")]
+
+
+# --- a device that returns after the import ended its CI (the coordinator's ruling E, 0252) ------
+
+
+async def _ended_router(world: World, monetx: FakeMonetX) -> tuple[str, MonitoredDevice]:
+    monetx.devices = [{"id": "r9", "name": "edge-r9", "kind": "router"}]
+    created = (await _add(world, world.a)).json()
+    await _run_now(world, world.a, created["id"])
+    await _import(world, world.a)
+    monetx.devices = []
+    for _ in range(3):  # stale, stale, ended: the CI is retired by the import
+        await _run_now(world, world.a, created["id"])
+        await _import(world, world.a)
+    return created["id"], (await _devices(world, world.a))["r9"]
+
+
+async def _state_code(world: World, ci_id: uuid.UUID) -> str:
+    rows = await world.sql(
+        "SELECT s.api_name FROM cmdb_cis c JOIN cmdb_ci_states s ON s.id = c.state_id"
+        " WHERE c.tenant_id = $1 AND c.id = $2",
+        world.a.tenant,
+        ci_id,
+    )
+    return str(rows[0]["api_name"])
+
+
+async def _back(world: World, monetx: FakeMonetX, connection: str) -> MonitoredDevice:
+    monetx.devices = [{"id": "r9", "name": "edge-r9", "kind": "router"}]
+    await _run_now(world, world.a, connection)
+    await _import(world, world.a)
+    return (await _devices(world, world.a))["r9"]
+
+
+async def _seen_again(world: World, ci_id: uuid.UUID) -> Any:  # noqa: ANN401 - JSON value
+    found = await world.call(
+        "GET", "/monitoring/health", world.a, world.a.admin, params=[("ci_ids", str(ci_id))]
+    )
+    assert found.status_code == 200, found.text
+    return found.json()["items"][0]["seen_again_since"]
+
+
+async def test_a_returning_device_restores_its_ci_when_nobody_changed_the_state(
+    world: World, monetx: FakeMonetX
+) -> None:
+    connection, device = await _ended_router(world, monetx)
+    assert await _state_code(world, device.ci_id) == "retired"
+    back = await _back(world, monetx, connection)
+    assert await _state_code(world, device.ci_id) == "in_use"  # the state it had, not a default
+    assert (back.state, back.pre_end_state_id, back.seen_again_at) == ("seen", None, None)
+    history = await world.sql(
+        "SELECT field, source FROM field_changes WHERE tenant_id = $1 AND record_type = 'ci'"
+        " AND record_id = $2 AND field = 'monitored_restored'",
+        world.a.tenant,
+        device.ci_id,
+    )
+    assert [(r["field"], r["source"]) for r in history] == [("monitored_restored", "integration")]
+    events = await world.sql(
+        "SELECT 1 FROM outbox_events WHERE tenant_id = $1 AND event_type = 'cmdb.ci.updated'"
+        " AND envelope->'payload'->>'ci_id' = $2",
+        world.a.tenant,
+        str(device.ci_id),
+    )
+    assert events  # the screens hear of it
+    assert await _seen_again(world, device.ci_id) is None
+
+
+async def test_a_returning_device_never_overrides_a_persons_change_it_shows_a_hint(
+    world: World, monetx: FakeMonetX
+) -> None:
+    connection, device = await _ended_router(world, monetx)
+    ci = await _ci(world, world.a, device.ci_id)
+    states = await world.call("GET", "/cmdb/ci-states", world.a, world.a.admin)
+    ids = {s["api_name"]: s["id"] for s in states.json()["items"]}
+    # A person moves it out of retired and back: the state still reads "retired", but it is
+    # theirs now, so the import never puts it back.
+    version = ci["version"]
+    for state in ("under_maintenance", "retired"):
+        saved = await world.call(
+            "PATCH",
+            f"/cmdb/cis/{device.ci_id}",
+            world.a,
+            world.a.admin,
+            json={"state_id": ids[state]},
+            headers={"If-Match": f'"{version}"'},
+        )
+        assert saved.status_code == 200, saved.text
+        version = saved.json()["version"]
+    await _back(world, monetx, connection)
+    assert await _state_code(world, device.ci_id) == "retired"  # a person decides
+    assert await _seen_again(world, device.ci_id) is not None  # "Seen in MonetX again since"
+    # Once a person brings it back into use, the hint goes at the next import.
+    saved = await world.call(
+        "PATCH",
+        f"/cmdb/cis/{device.ci_id}",
+        world.a,
+        world.a.admin,
+        json={"state_id": ids["in_use"]},
+        headers={"If-Match": f'"{version}"'},
+    )
+    assert saved.status_code == 200, saved.text
+    await _back(world, monetx, connection)
+    assert await _seen_again(world, device.ci_id) is None
+
+
+async def test_a_ci_ended_before_0252_takes_the_hint_never_a_null_state(
+    world: World, monetx: FakeMonetX
+) -> None:
+    connection, device = await _ended_router(world, monetx)
+    await world.sql(  # as a CI the import ended before 0252: no earlier state kept
+        "UPDATE monitoring_devices SET pre_end_state_id = NULL, ended_version = NULL"
+        " WHERE tenant_id = $1 AND id = $2",
+        world.a.tenant,
+        device.id,
+    )
+    await _back(world, monetx, connection)
+    assert await _state_code(world, device.ci_id) == "retired"
+    assert await _seen_again(world, device.ci_id) is not None

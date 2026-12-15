@@ -894,6 +894,7 @@ const RUN_COUNTS = [
   'updated',
   'linked',
   'relinked',
+  'restored',
   'links_stale',
   'unlinked',
   'stale',

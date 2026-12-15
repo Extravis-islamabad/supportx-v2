@@ -34,7 +34,7 @@ from app.modules.cmdb.service.catalogue import ensure_defaults, get_settings
 from app.modules.cmdb.service.cis import LINK_FIELD
 from app.shared.clock import system_clock
 from app.shared.events import record_event
-from app.shared.history import Source
+from app.shared.history import Change, Source, changes_since
 
 STAMP = AttributeSource.MONETX
 # The attributes a monitoring import may set on a CI (never owner, impact, custom fields).
@@ -303,19 +303,29 @@ async def monitored_unlink(
     return True
 
 
-async def monitored_retire(session: AsyncSession, ci_id: uuid.UUID, *, source: Source) -> bool:
+@dataclass(frozen=True)
+class Retired:
+    """What the import ended a CI from and to (kept by the import, 0252)."""
+
+    from_state_id: uuid.UUID
+    version: int  # the CI's version after the import's end
+
+
+async def monitored_retire(
+    session: AsyncSession, ci_id: uuid.UUID, *, source: Source
+) -> Retired | None:
     """Move a CI monitoring no longer reports to the first end-of-life state (never deleted).
 
-    REQ-CMDB-014: topology that disappears is marked, not deleted.
+    REQ-CMDB-014: topology that disappears is marked, not deleted. None when nothing changed.
     """
     record = await session.scalar(
         select(Ci).where(Ci.id == ci_id, Ci.deleted_at.is_(None)).with_for_update()
     )
     if record is None:
-        return False
+        return None
     current = await session.get(CiState, record.state_id)
     if current is not None and current.category == domain.CiStateCategory.END_OF_LIFE.value:
-        return False
+        return None
     ended = await session.scalar(
         select(CiState.id)
         .where(
@@ -326,9 +336,60 @@ async def monitored_retire(session: AsyncSession, ci_id: uuid.UUID, *, source: S
         .limit(1)
     )
     if ended is None:
-        return False
-    await cis.sync_update(session, record, {"state_id": ended}, source=source, stamp_as=STAMP)
-    return True
+        return None
+    before = record.state_id
+    saved = await cis.sync_update(
+        session, record, {"state_id": ended}, source=source, stamp_as=STAMP
+    )
+    return Retired(before, saved.version)
+
+
+RESTORED = "restored"  # put back to its state before the import ended it
+CHANGED = "changed"  # still ended, but not as the import left it: a person decides (the hint)
+CURRENT = "current"  # not ended any more: nothing to say
+MONITORED_RESTORED = "monitored_restored"  # its history line (`cmdb.field.<name>`)
+
+
+async def monitored_unretire(
+    session: AsyncSession,
+    ci_id: uuid.UUID,
+    *,
+    retired: Retired | None,
+    source: Source,
+) -> str:
+    """A device MonetX reports again after the import ended its CI (the coordinator's ruling E).
+
+    Restored to the state it had, with its own history line ("restored: reported by MonetX
+    again"), only when the CI's history shows no state change after the import's end and that
+    earlier state still exists; never over a person's change (even one set back since).
+    `retired` None (ended before 0252, or a person decides already): never restored. Returns
+    RESTORED, CHANGED (show the hint) or CURRENT.
+    """
+    record = await session.scalar(
+        select(Ci).where(Ci.id == ci_id, Ci.deleted_at.is_(None)).with_for_update()
+    )
+    if record is None:
+        return CURRENT
+    state = await session.get(CiState, record.state_id)
+    if state is None or state.category != domain.CiStateCategory.END_OF_LIFE.value:
+        return CURRENT
+    if retired is None:
+        return CHANGED
+    since = await changes_since(session, cis.RECORD_TYPE, record.id, retired.version)
+    if "state_id" in since.fields:
+        return CHANGED
+    back = await session.get(CiState, retired.from_state_id)
+    if back is None or back.deleted_at is not None:
+        return CHANGED
+    await cis.sync_update(
+        session,
+        record,
+        {"state_id": back.id},
+        source=source,
+        stamp_as=STAMP,
+        extra=[Change(MONITORED_RESTORED, None, new=True)],
+    )
+    return RESTORED
 
 
 async def monitoring_targets(session: AsyncSession) -> tuple[frozenset[str], frozenset[str]]:

@@ -602,6 +602,7 @@ export const ur: LabelResource = {
   'monitoring.runs.count_linked': '{{n}} منسلک',
   'monitoring.runs.count_links_stale': '{{n}} روابط نظر نہیں آئے',
   'monitoring.runs.count_relinked': '{{n}} بحال',
+  'monitoring.runs.count_restored': '{{n}} دوبارہ استعمال میں',
   'monitoring.runs.count_stale': '{{n}} پرانے',
   'monitoring.runs.count_unlinked': '{{n}} غیر منسلک',
   'monitoring.runs.count_updated': '{{n}} تازہ',

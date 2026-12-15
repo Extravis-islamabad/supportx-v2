@@ -601,6 +601,7 @@ export const en = {
   'monitoring.runs.count_linked': '{{n}} linked',
   'monitoring.runs.count_links_stale': '{{n}} links not seen',
   'monitoring.runs.count_relinked': '{{n}} restored',
+  'monitoring.runs.count_restored': '{{n}} back in use',
   'monitoring.runs.count_stale': '{{n}} stale',
   'monitoring.runs.count_unlinked': '{{n}} unlinked',
   'monitoring.runs.count_updated': '{{n}} updated',

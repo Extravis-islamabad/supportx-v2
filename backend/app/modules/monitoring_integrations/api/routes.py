@@ -225,6 +225,10 @@ class CiHealthOut(BaseModel):
         default=None,
         description="While MonetX's last import missed this CI's device: when it was last seen.",
     )
+    seen_again_since: datetime | None = Field(
+        default=None,
+        description="MonetX reports the device again but its CI stays ended: since when (0252).",
+    )
 
 
 class CiHealthList(BaseModel):
@@ -469,6 +473,7 @@ async def get_health(
     """Up to 200 CIs. A CI you may not see is absent; one MonetX doesn't watch is `unmonitored`."""
     found = await health_service.health_for(session, subject, settings, ci_ids)
     unseen = await health_service.not_seen_since(session, list(found))
+    again = await health_service.seen_again_since(session, list(found))
     return CiHealthList(
         items=[
             CiHealthOut(
@@ -478,6 +483,7 @@ async def get_health(
                 problem_count=h.problem_count,
                 reason=h.reason,
                 not_seen_since=unseen.get(ci_id),
+                seen_again_since=again.get(ci_id),
             )
             for ci_id, h in found.items()
         ]

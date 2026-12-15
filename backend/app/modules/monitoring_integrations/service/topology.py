@@ -13,7 +13,7 @@
 
 import uuid
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from sqlalchemy import select
@@ -168,7 +168,10 @@ async def _import_devices(
             if update is not None and update.changed:
                 counts["updated"] += 1
         before = row.state
-        after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=DeviceState.SEEN)
+        state = DeviceState(row.state or DeviceState.SEEN.value)
+        after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=state)
+        if after.restore or row.seen_again_at is not None:
+            await _device_back(session, row, counts, now, first=after.restore)
         row.state, row.missed_runs, row.last_seen_at = after.state.value, after.missed_runs, now
         await _seen_changed(session, row, before)
         row.host_group = device.group[:200] if device.group else None  # S7a's group mapping
@@ -184,7 +187,11 @@ async def _import_devices(
         await _seen_changed(session, row, before)
         counts[after.state.value] += 1
         if after.retire:
-            await cmdb.monitored_retire(session, row.ci_id, source=SOURCE)
+            retired = await cmdb.monitored_retire(session, row.ci_id, source=SOURCE)
+            row.seen_again_at = None
+            if retired is not None:  # kept, so the device coming back can put it back (0252)
+                row.pre_end_state_id = retired.from_state_id
+                row.ended_version = retired.version
     await session.flush()
     return seen, counts
 
@@ -241,6 +248,36 @@ async def _import_links(
             await _link_missed(session, row, counts)
     await session.flush()
     return counts
+
+
+async def _device_back(
+    session: AsyncSession,
+    row: MonitoredDevice,
+    counts: Counter[str],
+    now: datetime,
+    *,
+    first: bool,
+) -> None:
+    """A device MonetX reports again after the import ended its CI (the coordinator's ruling E).
+
+    The first time back: the CI's earlier state is restored if nobody changed the state since;
+    else, and on every later import while the CI stays ended, "Seen in MonetX again since" shows
+    and a person decides. A CI ended before 0252 has no earlier state kept: the hint.
+    """
+    retired = (
+        cmdb.Retired(row.pre_end_state_id, row.ended_version)
+        if first and row.pre_end_state_id is not None and row.ended_version is not None
+        else None
+    )
+    outcome = await cmdb.monitored_unretire(session, row.ci_id, retired=retired, source=SOURCE)
+    row.pre_end_state_id, row.ended_version = None, None
+    if outcome == cmdb.RESTORED:
+        counts["restored"] += 1
+        row.seen_again_at = None
+    elif outcome == cmdb.CHANGED:
+        row.seen_again_at = row.seen_again_at or now
+    else:
+        row.seen_again_at = None
 
 
 async def _link_seen_again(session: AsyncSession, row: MonitoredLink, counts: Counter[str]) -> None:

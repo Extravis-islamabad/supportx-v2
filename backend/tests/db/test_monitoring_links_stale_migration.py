@@ -38,6 +38,8 @@ async def _columns(url: str) -> set[tuple[str, str]]:
             " OR (table_name = 'cmdb_relationships' AND column_name = 'stale_since')"
             " OR (table_name = 'monitoring_connections' AND column_name IN"
             " ('device_kinds', 'link_kinds'))"
+            " OR (table_name = 'monitoring_devices' AND column_name IN"
+            " ('pre_end_state_id', 'ended_version', 'seen_again_at'))"
         )
         return {(r["table_name"], r["column_name"]) for r in rows}
     finally:
@@ -95,7 +97,7 @@ def test_0252_fills_existing_rows_round_trips_and_refuses_while_data_needs_it(
         assert asyncio.run(_columns(url)) == set()
         tenant = asyncio.run(_seed(url))
         db_testing.migrate(database.migrator_url, AFTER)
-        assert len(asyncio.run(_columns(url))) == 6  # the six new columns
+        assert len(asyncio.run(_columns(url))) == 9  # the nine new columns
         links = asyncio.run(
             _as_tenant(url, tenant, "SELECT state, missed_runs, last_seen_at FROM monitoring_links")
         )
@@ -113,7 +115,7 @@ def test_0252_fills_existing_rows_round_trips_and_refuses_while_data_needs_it(
         asyncio.run(_as_tenant(url, tenant, SET_MAP))
         with pytest.raises(Exception, match="downgrade refused"):
             db_testing.downgrade(database.migrator_url, BEFORE)
-        assert len(asyncio.run(_columns(url))) == 6  # the refusal changed nothing
+        assert len(asyncio.run(_columns(url))) == 9  # the refusal changed nothing
         asyncio.run(_as_tenant(url, tenant, "UPDATE monitoring_connections SET link_kinds = '{}'"))
         # An ended import link goes on the way down (the import deleted it before 0252); a
         # current one stays.

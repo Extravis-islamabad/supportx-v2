@@ -133,6 +133,11 @@ class MonitoredDevice(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     health: Mapped[str | None] = mapped_column(String(20))
     health_since: Mapped[datetime | None]
     host_group: Mapped[str | None] = mapped_column(String(200))  # MonetX's group (S7a, 0208)
+    # When the import ended the CI (0252): the state it had and the CI version the end made, so a
+    # returning device restores it only if nobody changed the state since; else `seen_again_at`.
+    pre_end_state_id: Mapped[uuid.UUID | None]
+    ended_version: Mapped[int | None] = mapped_column(Integer)
+    seen_again_at: Mapped[datetime | None]
 
 
 class MonitoredLink(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):

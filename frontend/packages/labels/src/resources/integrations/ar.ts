@@ -595,6 +595,7 @@ export const ar: LabelResource = {
   'monitoring.runs.count_linked': 'رُبط {{n}}',
   'monitoring.runs.count_links_stale': '{{n}} روابط لم تُرَ',
   'monitoring.runs.count_relinked': 'استُعيد {{n}}',
+  'monitoring.runs.count_restored': '{{n}} عاد للاستخدام',
   'monitoring.runs.count_stale': '{{n}} قديم',
   'monitoring.runs.count_unlinked': 'فُك ربط {{n}}',
   'monitoring.runs.count_updated': 'حُدّث {{n}}',

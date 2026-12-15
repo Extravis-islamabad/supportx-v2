@@ -14,6 +14,11 @@ Expand only:
 - `cmdb_relationships.stale_since`: set while the import last missed the link (null = current).
 - `monitoring_connections.device_kinds` and `link_kinds`: JSONB objects (CHECK), default `{}`.
   An empty map means today's built-in map, so an upgrade changes no import.
+- `monitoring_devices.pre_end_state_id`, `ended_version` and `seen_again_at` (all null): a
+  device MonetX reports again after the import ended its CI restores the state it had, only if
+  the CI's history shows no state change after the version the import's end made; else
+  `seen_again_at` drives a "Seen in MonetX again since" hint and a person decides. A CI ended before 0252 has no pre-end state: the hint.
+  Derived from the import, so dropped on the way down.
 
 No new table (no new RLS). Down is refused while any tenant has a kind map set (rule 5h: the
 admin's own data; clear both maps on each MonetX connection first). An ENDED import link's row is
@@ -40,6 +45,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 KIND_MAPS = ("device_kinds", "link_kinds")
+DEVICE_COLUMNS = ("pre_end_state_id", "ended_version", "seen_again_at")
 GUARD = """
 DO $$
 DECLARE t uuid;
@@ -83,6 +89,17 @@ def upgrade() -> None:
     op.create_check_constraint(
         "ck_monitoring_links_missed_runs", "monitoring_links", "missed_runs >= 0"
     )
+    # A returning device (the coordinator's ruling E, 12-15): what the import ended its CI from
+    # and to, so it can put it back only when nobody changed the state since; else the hint.
+    op.add_column(
+        "monitoring_devices",
+        sa.Column("pre_end_state_id", postgresql.UUID(as_uuid=True), nullable=True),
+    )
+    op.add_column("monitoring_devices", sa.Column("ended_version", sa.Integer(), nullable=True))
+    op.add_column(
+        "monitoring_devices",
+        sa.Column("seen_again_at", sa.DateTime(timezone=True), nullable=True),
+    )
     # A link is now updated (its state) and never deleted, like a device (0207's devices grant).
     grant_app("monitoring_links", ("SELECT", "INSERT", "UPDATE"))
     op.add_column(
@@ -120,3 +137,5 @@ def downgrade() -> None:
     for column in ("last_seen_at", "missed_runs", "state"):
         op.drop_column("monitoring_links", column)
     grant_app("monitoring_links", ("SELECT", "INSERT", "DELETE"))  # 0207's grant
+    for column in DEVICE_COLUMNS:
+        op.drop_column("monitoring_devices", column)
