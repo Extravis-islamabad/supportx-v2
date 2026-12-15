@@ -64,17 +64,21 @@ async def test_a_pure_requester_never_sees_approvals(world: World) -> None:
 async def test_named_on_a_live_item_or_in_its_group_may_approve(world: World) -> None:
     a = world.a
     named, member = await fresh(world, a, "Named Approver"), await fresh(world, a, "Group Member")
-    assert not (await summary(world, a, named))["may_approve"]
-    assert not (await summary(world, a, member))["may_approve"]
+    # In the group before the person's first request: the policy caches a subject, and this
+    # SQL membership skips the app's own cache refresh (a group edit through the API does it).
     group = await group_with(world, a, member)
+    assert not (await summary(world, a, named))["may_approve"]
+    assert not (await summary(world, a, member))["may_approve"]  # no item names the group yet
     item = await an_item(
         world,
         a,
         approval={
+            # The first stage at the top as well, as the item API takes stages (WP-047a S2a).
+            "approvers": [{"kind": "person", "person_id": str(named)}],
             "stages": [
                 {"approvers": [{"kind": "person", "person_id": str(named)}]},
                 {"approvers": [{"kind": "group", "group_id": str(group)}]},
-            ]
+            ],
         },
     )
     assert item["status"] == "published", item
