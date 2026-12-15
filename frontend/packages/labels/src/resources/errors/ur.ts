@@ -242,9 +242,13 @@ export const ur: LabelResource = {
     'اس آئٹم کی درخواستیں موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اس کے بجائے اسے ختم کریں۔',
   'errors.catalog_item_incomplete': 'طے شدہ وقت پر آئٹم مکمل نہیں تھا، اس لیے یہ مسودہ ہی رہا۔',
   'errors.catalog_item_not_found': 'یہ کیٹلاگ آئٹم موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_not_published': 'یہ آئٹم ابھی شائع نہیں ہوا۔ پہلے اسے شائع کریں۔',
+  'errors.catalog_item_nothing_to_discard': 'رد کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
+  'errors.catalog_item_nothing_to_publish': 'شائع کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
   'errors.catalog_item_retired':
     'یہ آئٹم اب پیش نہیں کیا جاتا، اس لیے اسے دوبارہ درخواست نہیں کیا جا سکتا۔',
   'errors.catalog_item_unavailable': 'یہ آئٹم اس وقت آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_version_not_found': 'آئٹم کا یہ ورژن نہیں ملا۔',
   'errors.category_not_found': 'یہ زمرہ موجود نہیں۔',
   'errors.certificate_invalid':
     'سرٹیفکیٹ پڑھا نہیں جا سکا۔ PEM کو اس کی پرائیویٹ کی کے ساتھ پیسٹ کریں۔',

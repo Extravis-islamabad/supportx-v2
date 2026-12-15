@@ -44,7 +44,9 @@ async def answer_names(  # noqa: C901 - one step per kind of record, flat
     """
     if record.catalog_item_id is None or not answers:
         return {}
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     if item is None:
         return {}
     by_kind: dict[str, list[uuid.UUID]] = {}

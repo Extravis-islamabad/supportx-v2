@@ -6482,6 +6482,40 @@
         "type": "object"
       }
     },
+    "service_catalog.item.version_changed": {
+      "1": {
+        "description": "An item's versions moved (WP-047b S4a): published, a draft discarded, or one restored.\n\n`action` is `published`, `discarded` or `restored`; `number` is the live version after a\npublish, or the restored one. IDs and numbers only.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "item_id",
+          "action",
+          "number"
+        ],
+        "title": "CatalogItemVersionChanged",
+        "type": "object"
+      }
+    },
     "service_catalog.settings.changed": {
       "1": {
         "description": "The tenant's catalog settings changed (WP-031).",

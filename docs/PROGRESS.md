@@ -2266,11 +2266,25 @@ with lane C's WP-034.
     under the table in the forms (today the server's codes map to the table as a whole); table
     column titles in Arabic and Urdu in the editor, and `quantity` as a rule condition in the
     editor (the API takes both; lane C's #659 notes 5 and 6).
-- [~] **S3, business and technical views** (REQ-CAT-029, migration 0249, draft; lane B blocks the
+- [x] **S3, business and technical views** (REQ-CAT-029, migration 0249, merged #936; lane B blocks the
   cmdb and visibility parts, lane C the UI): an item's business service (a business-service CI
   the editor may see, through cmdb's public `business_service_ids`; end-of-life follows the
   pickers when newly set); the console's Technical catalogue with each item's service and the
   service's CIs; the portal stays the business view and never sees a service or a CI.
+- [~] **S4a, item versions** (REQ-CAT-025, Professional; migration 0250, draft; lane B reviews
+  the migration and the port, lane C the Versions tab). Plan approved by the coordinator on
+  2026-12-14, in the lower-risk shape:
+  - **The live row is unchanged.** The item row stays the live, published item, so requesters
+    and every request path read it as before. A published item's edits wait in its draft
+    (`catalog_items.draft`).
+  - **Publish** (If-Match) re-runs the full save checks on the merged item (an invalid draft is
+    refused and kept) and keeps a version. Discard and restore (as a new draft) are the other
+    actions. Each is audited and evented.
+  - **Requests keep their version.** A request keeps `catalog_item_version`, and its later steps
+    (fulfilment, the form view, D-192) read that version.
+  - **Compare** lists the questions, stages and tasks that were added, removed or changed.
+  - REQ-CAT-022 (request limits) was already built in WP-047a/S1 with both ACs tested; S4 adds
+    nothing for it.
 - [~] **D-189 + D-192, the charge is the approved estimate; material edits go back** (migration
   0212):
   - `approved_estimate` is fixed when the approval completes (at submission without one) and
