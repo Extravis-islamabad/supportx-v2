@@ -1,9 +1,11 @@
 """A CI's open MonetX problems, read-only (REQ-CMDB-012: "open MonetX problems on the CI page").
 
-What SupportX keeps of a problem is codes only (its severity, state and since; never MonetX's
-text). The title is read live from MonetX through egress, like health, and never stored. When
-MonetX can't be reached, the stored part still shows and the answer says titles are unavailable:
-never an error (the coordinator's conditions, 12-15). Visible only to a reader who may see the CI.
+The list is MonetX's live answer for the CI's devices (severity, state, since and title), so it
+agrees with the health chip's live count even without a webhook; problems SupportX stored from
+the webhook (codes only, never the text) add any the live read didn't name. Titles are never
+stored. When MonetX can't be reached, the stored part still shows and the answer says titles are
+unavailable: never an error (the coordinator's conditions, 12-15). Visible only to a reader who
+may see the CI (404 before MonetX is asked).
 """
 
 import uuid
@@ -21,6 +23,11 @@ from app.core.errors import NotFound
 from app.core.logging import get_logger
 from app.modules import cmdb
 from app.modules.identity_access import Subject
+from app.modules.monitoring_integrations.domain.problems import (
+    ProblemInvalid,
+    ProblemState,
+    parse,
+)
 from app.modules.monitoring_integrations.infra.models import (
     MonitoredDevice,
     MonitoringConnection,
@@ -86,24 +93,41 @@ async def ci_problems(
                 )
             )
         )
-    titles: dict[str, str] = {}
+    # The device's open problems as MonetX reports them now (lane C, #955: the health count is
+    # live, so the list is too); stored rows only add what the live read didn't name.
+    live: dict[str, OpenProblem] = {}
     unavailable = False
-    if stored:
-        for device in devices:
-            connection = await session.get(MonitoringConnection, device.connection_id)
-            if connection is None or not connection.enabled:
-                unavailable = True
-                continue
+    for device in devices:
+        connection = await session.get(MonitoringConnection, device.connection_id)
+        if connection is None or not connection.enabled:
+            unavailable = True
+            continue
+        try:
+            client = await client_for(session, settings, connection)
+            answer = await client.device_problems(device.external_id)
+        except MonitoringUnavailableError as error:
+            log.warning("monitoring_problem_titles_unavailable", code=error.code)
+            unavailable = True
+            continue
+        titles = _titles(answer)
+        for item in answer:
             try:
-                client = await client_for(session, settings, connection)
-                titles |= _titles(await client.device_problems(device.external_id))
-            except MonitoringUnavailableError as error:
-                log.warning("monitoring_problem_titles_unavailable", code=error.code)
-                unavailable = True
-    unique = {p.external_id: p for p in stored}
-    items = [
-        OpenProblem(p.external_id, p.severity, p.state, p.opened_at, titles.get(p.external_id))
-        for p in unique.values()
+                found = parse(item)
+            except ProblemInvalid:
+                continue  # one bad item never hides the rest
+            if found.state is ProblemState.RECOVERED:
+                continue
+            live[found.external_id] = OpenProblem(
+                found.external_id,
+                found.severity.value,
+                found.state.value,
+                found.opened_at,
+                titles.get(found.external_id),
+            )
+    items = list(live.values()) + [
+        OpenProblem(p.external_id, p.severity, p.state, p.opened_at, None)
+        for p in {p.external_id: p for p in stored}.values()
+        if p.external_id not in live
     ]
     # Newest first; one with no start time last (never a None-to-None comparison).
     items.sort(key=lambda p: p.opened_at or _EPOCH, reverse=True)
