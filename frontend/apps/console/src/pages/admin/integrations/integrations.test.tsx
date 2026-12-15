@@ -80,11 +80,15 @@ describe('Admin › Integrations', () => {
       routes: { [`GET ${CATALOGUE}`]: { body: [mailboxKind()] } },
     });
     render(<App />);
-    const email = await screen.findByTestId('connector-category-email');
-    expect(within(email).getByText('البريد الإلكتروني')).toBeTruthy();
-    expect(within(email).getByTestId('connector-status').textContent).toBe('نشط');
+    // The session's locale is applied after the first render: wait for right to left and the
+    // Arabic words before reading them (a CI flake on #956 read the card while still English).
     await waitFor(() => {
       expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+    });
+    const email = await screen.findByTestId('connector-category-email');
+    expect(await within(email).findByText('البريد الإلكتروني')).toBeTruthy();
+    await waitFor(() => {
+      expect(within(email).getByTestId('connector-status').textContent).toBe('نشط');
     });
     expect(within(email).getByText('it@acme.test').tagName).toBe('BDI');
   });
