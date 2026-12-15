@@ -54,6 +54,7 @@ export const ar: LabelResource = {
   'errors.approval_not_found': 'لم يتم العثور على هذه الموافقة.',
   'errors.approval_not_running':
     'لا توجد موافقة قيد الانتظار على {{display_id}}، لذا لا يمكن تغيير الموافقين.',
+  'errors.approval_own_request': 'لا يمكنك الموافقة على طلبك عبر مجموعة تنتمي إليها.',
   'errors.approval_pending': '{{display_id}} ينتظر موافقة بالفعل.',
   'errors.approval_segregation': 'لا يمكنك الموافقة على طلبك بنفسك.',
   'errors.archive_busy': 'لديك تنزيلان قيد التشغيل بالفعل. حاول مرة أخرى بعد دقيقة.',

@@ -172,7 +172,11 @@ export const en = {
   'audit.action.change.approval_fallback_not_needed':
     'The approval administrators were not needed: the role is now held',
   'audit.action.change.approval_rerouted': 'Approval went to the approval administrators',
+  'audit.action.change.approval_self_approved':
+    'Self-approved: their own change, where self-approval is allowed',
   'audit.action.change.approver_joined': 'A new role holder joined the waiting approval',
+  'audit.action.change.approver_refused_own_group':
+    'Refused as an approver: their own change, through a group they belong to',
   'audit.action.change.approver_refused_self_named':
     'Refused as an approver: they named themselves to the role',
   'audit.action.change.approver_removed_from_role':
@@ -439,6 +443,8 @@ export const en = {
   'audit.action.problem.access_changed': 'Changed who can see or work on a problem',
   'audit.action.problem.approval_decided': 'Approved or rejected a problem',
   'audit.action.problem.approval_requested': 'Asked for approval on a problem',
+  'audit.action.problem.approval_self_approved':
+    'Self-approved: their own problem, where self-approval is allowed',
   'audit.action.problem.assigned': 'Changed who a problem is assigned to',
   'audit.action.problem.bulk_started': 'Started a bulk change of problems',
   'audit.action.problem.canceled': 'Cancelled a problem',
@@ -492,7 +498,11 @@ export const en = {
   'audit.action.release.approval_decided': 'Approved or rejected a release',
   'audit.action.release.approval_fallback_not_needed':
     'The approval administrators were not needed: the role is now held',
+  'audit.action.release.approval_self_approved':
+    'Self-approved: their own release, where self-approval is allowed',
   'audit.action.release.approver_joined': 'A new role holder joined the waiting approval',
+  'audit.action.release.approver_refused_own_group':
+    'Refused as an approver: their own release, through a group they belong to',
   'audit.action.release.approver_refused_self_named':
     'Refused as an approver: they named themselves to the role',
   'audit.action.release.approver_removed_from_role':
@@ -564,8 +574,12 @@ export const en = {
     'Asked named people to approve a service request',
   'audit.action.service_request.approval_restarted':
     "A service request's approval started again after a change",
+  'audit.action.service_request.approval_self_approved':
+    'Self-approved: their own request, where self-approval is allowed',
   'audit.action.service_request.approved_automatically':
     'A service request stage was approved automatically',
+  'audit.action.service_request.approver_refused_own_group':
+    'Refused as an approver: their own request, through a group they belong to',
   'audit.action.service_request.approver_was_requester':
     'Left the requester out of their own request’s approvers',
   'audit.action.service_request.approvers_modified': 'Changed the approvers of a service request',

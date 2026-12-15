@@ -98,6 +98,8 @@ export const ur: LabelResource = {
     'آگے بڑھائی گئی، مگر کوئی متبادل، مینیجر یا گروپ رکن اسے نہ لے سکا',
   'approval_route_reason.no_holder': 'منظوری والا کردار ابھی کسی کے پاس نہیں',
   'approval_route_reason.no_manager': 'کوئی مینیجر درج نہیں، اس لیے یہ متبادل منظوری دہندہ کو گئی۔',
+  'approval_route_reason.own_request_via_group':
+    'درخواست گزار منظوری دینے والے گروپ کا رکن ہے، اس لیے اس کا سربراہ یا کوئی منتظم فیصلہ کرتا ہے۔',
   'approval_route_reason.segregation_of_duties':
     'منظوری دینے والا عمل درآمد کرنے والا بھی ہے، جو منظوری نہیں دے سکتا',
   'approval_route_reason.self_approval_blocked':
