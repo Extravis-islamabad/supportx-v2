@@ -1,6 +1,6 @@
 import { Alert, Descriptions, Flex, Progress, Skeleton, Space, Table, Typography } from 'antd';
 
-import { type Entitlements, useEntitlements } from '@supportx/api-client';
+import { type Entitlements, queryKeys, useEntitlements } from '@supportx/api-client';
 import { useTenantChannel } from '@supportx/realtime';
 import {
   NoAccess,
@@ -9,6 +9,7 @@ import {
   type Tone,
   useAccess,
   useDateTime,
+  useAppearance,
   useLabel,
 } from '@supportx/ui';
 
@@ -27,12 +28,15 @@ const STATE_TONE: Record<Entitlements['state'], Tone> = {
 
 function UsageCell({ limit }: { limit: Limit }) {
   const t = useLabel();
+  // Counts in the reader's digits and grouping: "50,000", never "50000" (QA R4-23).
+  const { intlLocale } = useAppearance();
+  const n = (value: number) => new Intl.NumberFormat(intlLocale).format(value);
   if (limit.limit === null) {
     return (
       <Typography.Text>
         {limit.used === null
           ? t('licence_page.unlimited')
-          : t('licence_page.used_unlimited', { used: limit.used })}
+          : t('licence_page.used_unlimited', { used: n(limit.used) })}
       </Typography.Text>
     );
   }
@@ -42,14 +46,14 @@ function UsageCell({ limit }: { limit: Limit }) {
   return (
     <Space direction="vertical" size={2} style={{ width: '100%', minWidth: 180 }}>
       <Typography.Text>
-        {t('licence_page.used_of', { used: limit.used, limit: limit.limit })}
+        {t('licence_page.used_of', { used: n(limit.used), limit: n(limit.limit) })}
       </Typography.Text>
       <Progress
         percent={percent}
         showInfo={false}
         size="small"
         status={percent >= 100 ? 'exception' : 'normal'}
-        aria-label={t('licence_page.used_of', { used: limit.used, limit: limit.limit })}
+        aria-label={t('licence_page.used_of', { used: n(limit.used), limit: n(limit.limit) })}
       />
     </Space>
   );
@@ -60,9 +64,19 @@ export function LicencePage() {
   const dates = useDateTime();
   const { can } = useAccess();
   const plan = useEntitlements(can('licence.manage'));
-  useTenantChannel((message) => {
-    if (message.type === 'entitlements.usage_changed') void plan.refetch();
-  });
+  // A plan change (`entitlements.changed`) shows live as well as usage; a refresh covers both (§8.3).
+  useTenantChannel(
+    (message) => {
+      if (message.covered === true) return;
+      if (
+        message.type === 'entitlements.usage_changed' ||
+        message.type === 'entitlements.changed'
+      ) {
+        void plan.refetch();
+      }
+    },
+    { covers: [queryKeys.entitlements] },
+  );
 
   if (!can('licence.manage')) return <NoAccess titleKey="nav.admin_licence" />;
   if (plan.data === undefined) return <Skeleton active />;
@@ -83,18 +97,19 @@ export function LicencePage() {
           </Descriptions.Item>
           {term !== null && (
             <>
+              {/* The term's dates are calendar days in UTC: the day alone, never "05:00" (QA R4-22). */}
               <Descriptions.Item label={t('licence_page.starts')}>
-                {dates.format(term.starts_at)}
+                {dates.formatDay(term.starts_at.slice(0, 10))}
               </Descriptions.Item>
               <Descriptions.Item label={t('licence_page.expires')}>
                 {term.expires_at === null
                   ? t('licence_page.no_end')
-                  : dates.format(term.expires_at)}
+                  : dates.formatDay(term.expires_at.slice(0, 10))}
               </Descriptions.Item>
               <Descriptions.Item label={t('licence_page.maintenance')}>
                 {term.maintenance_until === null
                   ? t('licence_page.no_end')
-                  : dates.format(term.maintenance_until)}
+                  : dates.formatDay(term.maintenance_until.slice(0, 10))}
               </Descriptions.Item>
               <Descriptions.Item label={t('licence_page.grace_days')}>
                 {t('licence_page.days', { count: term.grace_days })}
