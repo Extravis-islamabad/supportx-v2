@@ -73,7 +73,8 @@ class ApprovalSummary:
     `title` is the record's own text (what a person typed), never a code. `icon`: an icon code
     the inbox maps. `console_link` / `portal_link`: the subject's page in each app, None where
     it has none (the portal then shows the summary in place). `amount`: a decimal string, only
-    for the pending row's approver (D-184) and the kind's cost right (D-164), and always with
+    for the row's approver, pending or decided by them (D-184, D-189), and the kind's cost right
+    (D-164), and always with
     its `currency`. `lines`: at most two.
     """
 
@@ -405,7 +406,7 @@ def may_decide(subject: Subject, row: WorkItemApproval) -> bool:
     if row.state != rules.ApprovalState.PENDING:
         return False
     if row.approver_id is None:
-        return subject.holds(APPROVE_ANY)
+        return subject.active and subject.holds(APPROVE_ANY)
     named = subject.user_id in {row.approver_id, row.on_behalf_of_id}
     return named and subject.active
 

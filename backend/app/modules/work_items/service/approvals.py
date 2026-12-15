@@ -999,7 +999,9 @@ class ApprovalLinkHandler:
             channel=rules.DecisionChannel.EMAIL_LINK,
             source="email",  # history: decided from an e-mail link
         )
-        return {"state": decided.row.state, "record_id": str(row.subject_id)}
+        # A work item's row inserted without the model's default has no subject_id: its record.
+        record_id = row.work_item_id if row.subject_kind == WORK_ITEM_KIND else row.subject_id
+        return {"state": decided.row.state, "record_id": str(record_id)}
 
 
 action_links.register_handler(LINK_ACTION, ApprovalLinkHandler())

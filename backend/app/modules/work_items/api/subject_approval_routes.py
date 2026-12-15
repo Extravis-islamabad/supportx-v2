@@ -73,7 +73,9 @@ class SubjectApprovalOut(BaseModel):
 
     approval_id: uuid.UUID
     approval_version: int
-    subject_kind: str = Field(description="A code: purchase_order, asset_disposal ...")
+    subject_kind: str = Field(
+        description="A code: purchase_order, asset_disposal (label `approval_subject.<code>`)."
+    )
     subject_id: uuid.UUID
     display_id: str | None = Field(description="As at request time.")
     title: str | None = Field(description="As at request time.")
@@ -111,7 +113,8 @@ class SubjectDecisionOut(BaseModel):
     version: int
     completed: str | None = Field(
         default=None,
-        description="Another kind's subject: its outcome when your vote completed it.",
+        description="Another kind's subject: its outcome when your vote completed it (label"
+        " `approval_subject_outcome.<code>`: approved, rejected, canceled).",
     )
 
 
