@@ -930,6 +930,7 @@ export const ar: LabelResource = {
   'reports.changed_from_hint':
     'لم تُحفظ هذه التغييرات. أعد التعيين للرجوع، أو احفظها كتقرير خاص بك.',
   'reports.chart': 'المخطط',
+  'reports.chart_no_values': 'لا شيء لعرضه بعد: لا توجد قيمة في أي فترة.',
   'reports.chart_role': 'مخطط',
   'reports.chart_summary_few':
     'مخطط لـ {{count}} مجموعات حسب {{field}}؛ يحتوي الجدول أدناه على الأرقام نفسها.',

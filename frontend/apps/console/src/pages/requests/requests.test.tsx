@@ -203,6 +203,26 @@ describe('console: service requests', () => {
     expect(banner.textContent).toContain('Fill in Needed by to let it go on.');
   });
 
+  it('QA 12-14 R4-5: the panel names the catalogue item, never its icon alone', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    api();
+    render(<App />);
+    const chip = await screen.findByTestId('sr-panel-item');
+    expect(chip.textContent).toContain('New laptop');
+    expect(screen.queryByTestId('sr-panel-item-loading')).toBeNull();
+  });
+
+  it('QA 12-14 R4-5: a request with no catalogue item never waits on one', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    api({
+      [`GET /api/v1/service-requests/${SR_ID}`]: { body: { ...request, catalog_item_id: null } },
+    });
+    render(<App />);
+    await screen.findByTestId('sr-panel-status');
+    expect(screen.queryByTestId('sr-panel-item-loading')).toBeNull();
+    expect(screen.queryByTestId('sr-panel-item')).toBeNull();
+  });
+
   it('lists requests with their item and approval status', async () => {
     window.history.pushState({}, '', '/requests');
     api();

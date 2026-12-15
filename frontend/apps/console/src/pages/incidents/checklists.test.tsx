@@ -167,6 +167,12 @@ describe('WP-046a S2 on the incident record', () => {
     });
     render(<App />);
     const panel = await screen.findByTestId('record-reminders');
+    // The panel draws its card and title like every other section (QA 12-14 R5-UX-14): the
+    // section's own heading, and no card of its own inside it.
+    const section = panel.closest('section');
+    expect(section?.getAttribute('aria-labelledby')).toBe('panel-reminders');
+    expect(section?.querySelector('h2')?.textContent).toBe('My reminders');
+    expect(section?.querySelector('.ant-card')).toBeNull();
     expect(panel.textContent).toContain('You have no reminders on this record.');
     expect(within(panel).getByTestId('reminder-add-button')).toHaveProperty('disabled', true);
     fireEvent.change(within(panel).getByTestId('reminder-note'), {
