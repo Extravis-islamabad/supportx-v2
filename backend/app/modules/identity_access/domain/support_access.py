@@ -248,6 +248,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "config.announcements",
         ),
         **_never("not_desk", "vendors.create", "vendors.manage", "files.manage", "profile.edit"),
+        # WP-065 L1 (the software catalogue): licences and their costs are commercial, outside
+        # the desk; support neither reads nor changes the catalogue.
+        **_never("not_desk", "software.view", "software.manage", "software.configure"),
     }
 )
 

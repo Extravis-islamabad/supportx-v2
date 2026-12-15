@@ -1249,6 +1249,15 @@ export const en = {
     'Create and change working calendars, holidays and SLA policies.',
   'permission.sla.view': 'View SLA set-up',
   'permission.sla.view.description': 'See working calendars, holidays and SLA policies.',
+  'permission.software.configure': 'Configure the software catalogue',
+  'permission.software.configure.description':
+    'Keep software manufacturers (and merge them), categories and types.',
+  'permission.software.manage': 'Manage software titles',
+  'permission.software.manage.description':
+    'Add, change and remove software titles, change their type and make suites.',
+  'permission.software.view': 'View the software catalogue',
+  'permission.software.view.description':
+    'See software titles, their manufacturers, categories and types.',
   'permission.surveys.manage': 'Design surveys',
   'permission.surveys.manage.description':
     'Create, edit, publish, enable and retire customer surveys.',
@@ -1321,6 +1330,7 @@ export const en = {
   'permission_module.settings': 'Settings',
   'permission_module.sites': 'Sites',
   'permission_module.sla': 'SLA',
+  'permission_module.software': 'Software',
   'permission_module.surveys': 'Surveys',
   'permission_module.users': 'Users',
   'permission_module.vendors': 'Vendors',

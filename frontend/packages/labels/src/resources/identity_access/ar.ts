@@ -1233,6 +1233,14 @@ export const ar: LabelResource = {
   'permission.sla.manage.description': 'إنشاء وتغيير تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
   'permission.sla.view': 'عرض إعداد اتفاقيات مستوى الخدمة',
   'permission.sla.view.description': 'رؤية تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
+  'permission.software.configure': 'إعداد كتالوج البرمجيات',
+  'permission.software.configure.description':
+    'إدارة جهات تصنيع البرمجيات (ودمجها) وفئاتها وأنواعها.',
+  'permission.software.manage': 'إدارة عناوين البرمجيات',
+  'permission.software.manage.description':
+    'إضافة عناوين البرمجيات وتغييرها وإزالتها، وتغيير نوعها وإنشاء الحزم.',
+  'permission.software.view': 'عرض كتالوج البرمجيات',
+  'permission.software.view.description': 'عرض عناوين البرمجيات وجهات تصنيعها وفئاتها وأنواعها.',
   'permission.surveys.manage': 'تصميم الاستبيانات',
   'permission.surveys.manage.description':
     'إنشاء استبيانات العملاء وتعديلها ونشرها وتفعيلها وإيقافها نهائيًا.',
@@ -1304,6 +1312,7 @@ export const ar: LabelResource = {
   'permission_module.settings': 'الإعدادات',
   'permission_module.sites': 'المواقع',
   'permission_module.sla': 'اتفاقيات مستوى الخدمة',
+  'permission_module.software': 'البرمجيات',
   'permission_module.surveys': 'الاستبيانات',
   'permission_module.users': 'المستخدمون',
   'permission_module.vendors': 'الموردون',
