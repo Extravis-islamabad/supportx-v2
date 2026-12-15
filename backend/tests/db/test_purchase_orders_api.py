@@ -323,6 +323,10 @@ async def test_the_ports_give_lines_and_contracts_as_the_reader_may_see_them(
         assert (lines[line_id].quantity, lines[line_id].received_quantity) == (20, 0)
         assert str(lines[line_id].unit_cost) == "5.00"
         assert lines[missing].gone
+        assert lines[line_id].product_id is None
+        # Any number of IDs is answered (read in batches), never silently cut.
+        many = [uuid.uuid4() for _ in range(1_500)] + [line_id]
+        assert len(await purchase_order_lines(session, admin, many)) == 1_501
         assert (await purchase_order_lines(session, tech, [line_id]))[line_id].restricted
         refs = await contract_refs(session, admin, [uuid.UUID(contract["id"]), missing])
         found = refs[uuid.UUID(contract["id"])]

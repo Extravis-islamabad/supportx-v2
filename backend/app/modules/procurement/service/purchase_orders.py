@@ -61,6 +61,7 @@ VIEW_COSTS = "purchase_orders.view_costs"
 MONEY_FIELDS = frozenset({"total"})  # the list's money filter and sort
 LINE_MONEY = frozenset({"unit_cost"})
 RECORD_TYPE = "purchase_order"
+PORT_BATCH = 1_000  # the ports read this many IDs per query; any number is answered
 SITES_VIEW = "sites.view"
 ACTION_RIGHT = {
     PoAction.SUBMIT: EDIT,
@@ -881,6 +882,10 @@ async def order_count_of(session: AsyncSession, vendor_id: uuid.UUID) -> int:
 # --- ports for other modules (rule e; lane A's assets and licences) -----------------------------
 
 
+def _batches(ids: list[uuid.UUID]) -> list[list[uuid.UUID]]:
+    return [ids[i : i + PORT_BATCH] for i in range(0, len(ids), PORT_BATCH)]
+
+
 @dataclass(frozen=True, slots=True)
 class PoLineRef:
     """A purchase order line as another module may show it.
@@ -894,6 +899,8 @@ class PoLineRef:
     purchase_order_display_id: str | None = None
     item_text: str | None = None
     kind: str | None = None
+    # The catalogue product, or for a software line its software title (lane A's L1), by ID.
+    product_id: uuid.UUID | None = None
     quantity: int | None = None
     received_quantity: int | None = None
     unit_cost: Decimal | None = None
@@ -907,20 +914,29 @@ class PoLineRef:
 async def purchase_order_lines(
     session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, PoLineRef]:
-    """{line id: the line}, for every ID asked (unknown or trashed orders' lines are `gone`)."""
-    wanted = list(dict.fromkeys(ids))[: contract_service.ITEMS_PER_CALL]
+    """{line id: the line}, for every ID asked (unknown or trashed orders' lines are `gone`).
+
+    Any number of IDs, read PORT_BATCH at a time.
+    """
+    wanted = list(dict.fromkeys(ids))
     if not wanted:
         return {}
     if not subject.holds(VIEW):
         return {i: PoLineRef(i, restricted=True) for i in wanted}
     cost = may_see_cost(subject)
-    found = (
-        await session.execute(
-            select(PurchaseOrderLine, PurchaseOrder)
-            .join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderLine.purchase_order_id)
-            .where(PurchaseOrderLine.id.in_(wanted), PurchaseOrder.deleted_at.is_(None))
+    found: list[tuple[PurchaseOrderLine, PurchaseOrder]] = []
+    for batch in _batches(wanted):
+        found += (
+            (
+                await session.execute(
+                    select(PurchaseOrderLine, PurchaseOrder)
+                    .join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderLine.purchase_order_id)
+                    .where(PurchaseOrderLine.id.in_(batch), PurchaseOrder.deleted_at.is_(None))
+                )
+            )
+            .tuples()
+            .all()
         )
-    ).tuples()
     out = {
         line.id: PoLineRef(
             id=line.id,
@@ -928,6 +944,7 @@ async def purchase_order_lines(
             purchase_order_display_id=order.display_id,
             item_text=line.item_text,
             kind=line.kind,
+            product_id=line.product_id,
             quantity=line.quantity,
             received_quantity=line.received_quantity,
             unit_cost=line.unit_cost if cost else None,
@@ -958,15 +975,20 @@ class ContractRef:
 async def contract_refs(
     session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, ContractRef]:
-    """{contract id: the contract}, for every ID asked (unknown or trashed ones are `gone`)."""
-    wanted = list(dict.fromkeys(ids))[: contract_service.ITEMS_PER_CALL]
+    """{contract id: the contract}, for every ID asked (unknown or trashed ones are `gone`).
+
+    Any number of IDs, read PORT_BATCH at a time.
+    """
+    wanted = list(dict.fromkeys(ids))
     if not wanted:
         return {}
     if not subject.holds(contract_service.VIEW):
         return {i: ContractRef(i, restricted=True) for i in wanted}
-    found = await session.scalars(
-        select(Contract).where(Contract.id.in_(wanted), Contract.deleted_at.is_(None))
-    )
+    found: list[Contract] = []
+    for batch in _batches(wanted):
+        found += await session.scalars(
+            select(Contract).where(Contract.id.in_(batch), Contract.deleted_at.is_(None))
+        )
     out = {
         c.id: ContractRef(
             id=c.id,
