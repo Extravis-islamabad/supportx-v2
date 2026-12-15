@@ -1275,8 +1275,11 @@ describe('Reports', () => {
       const away = document.querySelector<HTMLAnchorElement>('a[href="/reports"]');
       expect(away).not.toBeNull();
       fireEvent.click(away ?? document.body);
-      expect(await screen.findAllByText('Leave without saving?')).not.toHaveLength(0);
-      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      // Wait for the confirm dialog itself, not for text with the default 1 s: on a loaded CI
+      // runner the modal can mount later (#964's queue run, 2026-12-15).
+      const ask = await screen.findByRole('dialog', {}, { timeout: 10_000 });
+      expect(within(ask).getAllByText('Leave without saving?')).not.toHaveLength(0);
+      fireEvent.click(within(ask).getByRole('button', { name: 'Stay' }));
       // Stayed: the report and its changes are still on screen.
       expect(window.location.pathname).toBe('/reports/builtin/incidents_open_by_priority');
       expect(screen.getByTestId('report-modified')).toBeDefined();
