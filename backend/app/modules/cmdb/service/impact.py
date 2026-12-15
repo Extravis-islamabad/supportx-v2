@@ -188,7 +188,7 @@ async def _level(
     return edges, cut
 
 
-async def _service_types(session: AsyncSession) -> set[uuid.UUID]:
+async def service_type_ids(session: AsyncSession) -> set[uuid.UUID]:
     """The business service type and every type below it."""
     rows = (
         await session.execute(
@@ -282,7 +282,7 @@ async def _answer(
         .tuples()
         .all()
     )
-    service_types = await _service_types(session)
+    service_types = await service_type_ids(session)
 
     def item(
         node: str,

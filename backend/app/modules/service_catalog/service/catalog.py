@@ -24,7 +24,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
-from app.modules import licensing, sla
+from app.modules import cmdb, licensing, sla
 from app.modules.identity_access import Subject, user_contacts
 from app.modules.organization import existing_unit_ids
 from app.modules.service_catalog.domain import pricing
@@ -119,6 +119,8 @@ ITEM_FIELDS = (
     # WP-047a S1
     "max_quantity",
     "asks_needed_by",
+    # WP-047b S3 (REQ-CAT-029): the business service the item belongs to (a CI, cmdb's)
+    "business_service_id",
     # REQ-CAT-022
     "request_limit",
     "request_limit_days",
@@ -156,6 +158,7 @@ _IDS = (
     "template_id",
     "owner_id",
     "workflow_id",
+    "business_service_id",
 )
 
 
@@ -678,6 +681,24 @@ async def _reference_problems(
     return found + [(at, "not_found") for at, person in people.items() if str(person) not in known]
 
 
+async def _business_service_check(
+    session: AsyncSession, subject: Subject, ci_id: uuid.UUID | None
+) -> None:
+    """The item's business service (REQ-CAT-029): a business-service CI the editor may see.
+
+    Checked only when set or changed (an unchanged one stays valid when it later goes end of
+    life, lane B's review). Through cmdb's public interface only (§6.1): a hidden CI, another
+    tenant's, a removed one and a CI of another type are one refusal, never named; and the
+    pickers' rule on end-of-life CIs applies (`can_link`, REQ-CMDB-003 AC1).
+    """
+    if ci_id is None:
+        return
+    if ci_id not in await cmdb.business_service_ids(session, subject, [ci_id]):
+        raise invalid([("business_service_id", "not_a_business_service")])
+    if not await cmdb.can_link(session, subject, ci_id):
+        raise invalid([("business_service_id", "ci_not_linkable")])
+
+
 # --- views ----------------------------------------------------------------------------------------
 
 
@@ -1146,6 +1167,7 @@ async def create_item(
         }
     )
     await _check(session, item, clock)
+    await _business_service_check(session, subject, item.business_service_id)
     await ItemRepository(session).add(item)
     after = snapshot(item)
     await record_item_change(
@@ -1227,6 +1249,8 @@ async def update_item(  # noqa: PLR0913 - the item, its version and the change
         }
     )
     await _check(session, probe, clock)
+    if "business_service_id" in changes:
+        await _business_service_check(session, subject, changes["business_service_id"])
     updated = await ItemRepository(session).update(
         row.id, expected_version=expected_version, changes=changes
     )

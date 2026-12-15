@@ -765,6 +765,7 @@ export const ar: LabelResource = {
     'أضف سبب تجاوز أولًا: بدون سبب للاختيار لا يمكن حل السجلات المتجاوزة.',
   'errors.field.no_default_allowed': 'لا يمكن أن يكون لهذا الحقل قيمة أولية.',
   'errors.field.no_technician': 'لم يُعيَّن أحد لهذا الطلب بعد.',
+  'errors.field.not_a_business_service': 'اختر خدمة أعمال يمكنك رؤيتها.',
   'errors.field.not_a_field': 'هذا الحقل غير موجود لهذا النوع.',
   'errors.field.not_a_form_field': 'هذا الحقل ليس في النموذج.',
   'errors.field.not_a_person_question': 'اختر سؤالًا في هذا النموذج يطلب شخصًا.',

@@ -831,6 +831,7 @@ export const ur: LabelResource = {
     'پہلے خلاف ورزی کی ایک وجہ شامل کریں: انتخاب کے لیے کوئی وجہ نہ ہو تو خلاف ورزی والے ریکارڈ حل نہیں ہو سکیں گے۔',
   'errors.field.no_default_allowed': 'اس فیلڈ کی ابتدائی قدر نہیں ہو سکتی۔',
   'errors.field.no_technician': 'اس درخواست پر ابھی کسی کو مقرر نہیں کیا گیا۔',
+  'errors.field.not_a_business_service': 'ایسی کاروباری سروس منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.not_a_field': 'اس قسم کے لیے یہ فیلڈ موجود نہیں۔',
   'errors.field.not_a_form_field': 'یہ فیلڈ فارم میں نہیں ہے۔',
   'errors.field.not_a_person_question':

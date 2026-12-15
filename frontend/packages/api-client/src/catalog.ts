@@ -33,6 +33,10 @@ export const catalogKeys = {
   settings: ['catalog', 'settings'] as const,
   starter: ['catalog', 'starter'] as const,
   audience: (kind: 'item' | 'category', id: string) => ['catalog', 'audience', kind, id] as const,
+  // WP-047b S3 (REQ-CAT-029): under items, so an item change refreshes the technical view too.
+  technical: [...serviceRequestKeys.items, 'technical'] as const,
+  serviceCisAll: ['catalog', 'business-service'] as const,
+  serviceCis: (serviceId: string) => ['catalog', 'business-service', serviceId, 'cis'] as const,
 };
 
 export interface CatalogItemsQuery {
@@ -290,5 +294,30 @@ export function useSetCatalogAudience(kind: 'item' | 'category', id: string) {
       queryClient.setQueryData(catalogKeys.audience(kind, id), saved);
       void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
     },
+  });
+}
+
+export type TechnicalItem = components['schemas']['TechnicalItemOut'];
+export type CatalogCi = components['schemas']['CatalogCiOut'];
+
+/** The technical catalogue view (staff; REQ-CAT-029): items with their business service. */
+export function useTechnicalCatalog() {
+  return useQuery({
+    queryKey: catalogKeys.technical,
+    queryFn: () => call(api.GET('/api/v1/catalog/technical-view')),
+  });
+}
+
+/** A business service's CIs, one level, as the reader may see them (on expand). */
+export function useBusinessServiceCis(serviceId: string | undefined) {
+  return useQuery({
+    queryKey: catalogKeys.serviceCis(serviceId ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/catalog/business-services/{service_id}/cis', {
+          params: { path: { service_id: serviceId ?? '' } },
+        }),
+      ),
+    enabled: serviceId !== undefined,
   });
 }

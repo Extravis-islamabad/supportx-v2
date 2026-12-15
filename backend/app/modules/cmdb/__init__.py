@@ -94,6 +94,7 @@ from app.modules.cmdb.service.open_counts import (
 from app.modules.cmdb.service.realtime import CHANNELS, ROUTES, ci_field_publications
 from app.modules.cmdb.service.refs import (
     CiRef,
+    business_service_ids,
     can_link,
     can_see,
     ci_refs,
@@ -212,6 +213,7 @@ __all__ = [
     "OpenCounts",
     "OpenCountsPort",
     "Owner",
+    "business_service_ids",
     "can_link",
     "can_see",
     "ci_field_publications",
