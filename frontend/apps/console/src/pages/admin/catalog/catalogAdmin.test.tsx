@@ -273,6 +273,77 @@ describe('Admin › Service catalog', () => {
     expect(body.questions.find((q) => q.key === 'model')?.section).toBe('section_1');
   });
 
+  it("lane C's #659 note 5: a table column's title is set in English, Arabic and Urdu", async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const devices = {
+      key: 'devices',
+      kind: 'table',
+      label: { en: 'Devices' },
+      help: {},
+      required: false,
+      options: [],
+      option_labels: {},
+      max_rows: 5,
+      columns: [{ key: 'model', kind: 'text', label: { en: 'Model' }, required: true }],
+    };
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: { ...laptop, questions: [devices] } },
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: { body: { ...laptop, version: 4 } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Form' }));
+    fireEvent.change(await screen.findByTestId('cat-question-0-column-0-label-ar'), {
+      target: { value: 'الطراز' },
+    });
+    fireEvent.change(screen.getByTestId('cat-question-0-column-0-label-ur'), {
+      target: { value: 'ماڈل' },
+    });
+    fireEvent.click(screen.getByTestId('cat-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    const body = fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)[0]?.body as {
+      questions: { columns?: { label: Record<string, string> }[] }[];
+    };
+    expect(body.questions[0]?.columns?.[0]?.label).toEqual({
+      en: 'Model',
+      ar: 'الطراز',
+      ur: 'ماڈل',
+    });
+  });
+
+  it("lane C's #659 note 6: an item that asks how many offers the quantity as a rule condition", async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const note = {
+      key: 'note',
+      kind: 'text',
+      label: { en: 'Note' },
+      help: {},
+      required: false,
+      options: [],
+      option_labels: {},
+    };
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, max_quantity: 10, questions: [note] },
+      },
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: { body: { ...laptop, version: 4 } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Form' }));
+    // A text question is no condition, so the quantity is the only one, and a new rule takes it.
+    fireEvent.click(await screen.findByTestId('tpl-frule-add'));
+    expect(await screen.findByTestId('tpl-frule-0')).toBeDefined();
+    fireEvent.click(screen.getByTestId('cat-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    const body = fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)[0]?.body as {
+      form_rules: { when: { field: string } }[];
+    };
+    expect(body.form_rules[0]?.when.field).toBe('quantity');
+  });
+
   it('publishing sends only the status, with If-Match on the version opened', async () => {
     window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
     const fake = api({

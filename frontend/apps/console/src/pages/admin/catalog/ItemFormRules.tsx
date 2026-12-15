@@ -11,17 +11,21 @@ import { FormRulesEditor } from '../incidents/FormRulesEditor';
 
 const SECTION = 'section.';
 const CHOICE_KINDS = new Set(['choice', 'multi_choice']);
+const QUANTITY = 'quantity';
 
 export function ItemFormRules({
   value,
   onChange,
   questions,
   sections,
+  asksQuantity = false,
 }: {
   value: CatalogFormRule[];
   onChange: (next: CatalogFormRule[]) => void;
   questions: readonly CatalogQuestion[];
   sections: readonly CatalogFormSection[];
+  /** The item asks how many: the quantity can be a condition too (lane C's #659 note 6). */
+  asksQuantity?: boolean;
 }) {
   const t = useLabel();
   const { locale } = useAppearance();
@@ -52,6 +56,10 @@ export function ItemFormRules({
     if (q.kind === 'yes_no') return [{ name: q.key, type: 'boolean', label: words(q) }];
     return [];
   });
+  if (asksQuantity) {
+    // The server takes `quantity` as a condition on any item form (shared form rules).
+    conditionFields.push({ name: QUANTITY, type: 'integer', label: t('work_item.field.quantity') });
+  }
   const fields = [...questions.map((q) => q.key), ...sections.map((s) => `${SECTION}${s.key}`)];
   return (
     <FormRulesEditor

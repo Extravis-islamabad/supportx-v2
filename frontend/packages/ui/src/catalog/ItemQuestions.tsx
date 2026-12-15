@@ -48,6 +48,13 @@ export function ItemQuestions({
   testId = 'item-questions',
 }: ItemQuestionsProps) {
   const known = new Set(sections.map((s) => s.key));
+  // A table's cell errors come as "<table>.<row>.<column>": each goes under its own cell.
+  const cellsOf = (key: string): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(problems)
+        .filter(([name]) => name.startsWith(`${key}.`))
+        .map(([name, words]) => [name.slice(key.length + 1), words]),
+    );
   const field = (q: CatalogQuestion): ReactNode => (
     <Form.Item
       key={q.key}
@@ -69,6 +76,7 @@ export function ItemQuestions({
         renderPerson={renderPerson}
         renderFiles={renderFiles}
         forUser={forUser}
+        cellProblems={q.kind === 'table' ? cellsOf(q.key) : undefined}
       />
     </Form.Item>
   );

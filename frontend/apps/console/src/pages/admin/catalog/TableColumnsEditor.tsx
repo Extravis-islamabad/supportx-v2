@@ -1,10 +1,11 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Form, Input, InputNumber, Select, Switch } from 'antd';
+import { Button, Card, Flex, Form, InputNumber, Select, Switch } from 'antd';
 
 import type { CatalogQuestion, CatalogQuestionKind } from '@supportx/api-client';
-import { lengthLimit, useLabel } from '@supportx/ui';
+import { useLabel } from '@supportx/ui';
 
 import { keyFrom } from './keys';
+import { PerLanguage } from './PerLanguage';
 import { OptionsEditor } from './QuestionsEditor';
 
 // A table question's columns and row limit (WP-047b S2b; REQ-CAT-010). A column is a simple
@@ -76,19 +77,21 @@ export function TableColumnsEditor({
           }
         >
           <Flex gap={12} wrap>
+            {/* The title in each language, as a question's own text (lane C's #659 note 5). */}
             <Form.Item
               label={t('catalog_admin.table.column_title')}
               required
               style={{ minWidth: 220 }}
             >
-              <Input
-                value={column.label.en ?? ''}
-                count={lengthLimit(120)}
+              <PerLanguage
+                value={column.label}
+                limit={120}
+                what={t('catalog_admin.table.column_title')}
                 disabled={disabled}
-                onChange={(event) => {
-                  put(i, { label: { ...column.label, en: event.target.value } });
+                onChange={(label) => {
+                  put(i, { label });
                 }}
-                data-testid={`${at}-column-${String(i)}-label`}
+                testId={`${at}-column-${String(i)}-label`}
               />
             </Form.Item>
             <Form.Item label={t('catalog_admin.form.kind')} style={{ minWidth: 180 }}>

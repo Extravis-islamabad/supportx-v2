@@ -413,6 +413,7 @@ function ItemEditor({ id }: { id: string | undefined }) {
                         }}
                         questions={draft.questions ?? []}
                         sections={draft.form_sections ?? []}
+                        asksQuantity={draft.max_quantity != null}
                       />
                     </>
                   )}

@@ -2236,10 +2236,9 @@ with lane C's WP-034.
     AC2), an asset "mine" only the requested-for person's and only if the submitter may see it;
     the chosen assets and CIs linked to the request in the same transaction (AC3).
   - Follow-ups: a rule setting an option's price waits for S4 (then a D-192 material edit); the
-    D-192 materiality test for lookup answers once #656 is on main; a table's cell errors shown
-    under the table in the forms (today the server's codes map to the table as a whole); table
-    column titles in Arabic and Urdu in the editor, and `quantity` as a rule condition in the
-    editor (the API takes both; lane C's #659 notes 5 and 6).
+    D-192 materiality test for lookup answers once #656 is on main. Done in S2f (2026-12-14): a
+    table's cell errors under their cells, column titles in Arabic and Urdu in the editor, and
+    `quantity` as a rule condition (lane C's #659 notes 5 and 6).
 - [~] **D-189 + D-192, the charge is the approved estimate; material edits go back** (migration
   0212):
   - `approved_estimate` is fixed when the approval completes (at submission without one) and
