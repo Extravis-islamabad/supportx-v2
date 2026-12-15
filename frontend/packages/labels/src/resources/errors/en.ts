@@ -244,8 +244,12 @@ export const en = {
   'errors.catalog_item_incomplete':
     'The item was not complete at its planned publish time, so it stayed a draft.',
   'errors.catalog_item_not_found': 'This catalogue item does not exist or is not open to you.',
+  'errors.catalog_item_not_published': 'This item is not published yet. Publish it first.',
+  'errors.catalog_item_nothing_to_discard': 'There are no unpublished changes to discard.',
+  'errors.catalog_item_nothing_to_publish': 'There are no unpublished changes to publish.',
   'errors.catalog_item_retired': 'This item is no longer offered, so it cannot be requested again.',
   'errors.catalog_item_unavailable': 'This item is not available to you now.',
+  'errors.catalog_item_version_not_found': 'That version of the item could not be found.',
   'errors.category_not_found': 'This category does not exist.',
   'errors.certificate_invalid':
     'The certificate could not be read. Paste the PEM with its private key.',
@@ -826,6 +830,7 @@ export const en = {
     'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
+  'errors.field.not_a_business_service': 'Choose a business service you can see.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
   'errors.field.not_a_form_field': 'This field is not on the form.',
   'errors.field.not_a_person_question': 'Choose a question of this form that asks for a person.',

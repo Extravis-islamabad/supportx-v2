@@ -49,6 +49,8 @@ const ROUTES = {
   [`GET ${PATH}/automation`]: { body: [] },
   'GET /api/v1/incidents': { body: { items: [], has_more: false, next_cursor: null, total: 0 } },
   'GET /api/v1/incidents/views': { body: [] },
+  // D-226: desks show only with the ESM licence AND the `esm` release flag.
+  'GET /api/v1/release-flags': { body: { esm: true } },
 };
 
 afterEach(() => {
@@ -110,6 +112,20 @@ describe('where you are, in the header and the tab', () => {
       expect(document.title).toBe('INC-42 · Incidents · SupportX');
     });
     expect(screen.getByTestId('header-crumbs').textContent).toBe('Incidents/INC-42');
+  });
+
+  it('with ESM licensed but its release flag off (D-226) there is no desk', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    api({
+      me: SIDE,
+      routes: { ...ROUTES, 'GET /api/v1/release-flags': { body: { esm: false } } },
+    });
+    render(<App />);
+    // The crumbs themselves (the previous test leaves the same tab title behind).
+    await waitFor(() => {
+      expect(screen.getByTestId('header-crumbs').textContent).toBe('Incidents/INC-42');
+    });
+    expect(document.title).toBe('INC-42 · Incidents · SupportX');
   });
 
   it('with the top menu too, the white top bar says where you are (UI pass 2: one top bar)', async () => {

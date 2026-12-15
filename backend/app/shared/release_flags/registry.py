@@ -23,7 +23,7 @@ class ReleaseFlag:
 
 
 # Seeded off (ADR-058 §6): Enterprise modules that aren't built yet (QA 12-14 item 4). `esm`
-# (desks) waits for the product owner's answer.
+# (desks) is hidden for the POC (D-226): its routes refuse and the UI hides desks; no data goes.
 FLAGS: tuple[ReleaseFlag, ...] = (
     ReleaseFlag("projects", default=False, owner="coordinator", label="feature.projects"),
     ReleaseFlag("msp", default=False, owner="coordinator", label="feature.msp"),
@@ -37,6 +37,7 @@ FLAGS: tuple[ReleaseFlag, ...] = (
     ReleaseFlag(
         "compliance_packs", default=False, owner="coordinator", label="feature.compliance_packs"
     ),
+    ReleaseFlag("esm", default=False, owner="lane C", label="feature.esm"),
 )
 
 BY_CODE: dict[str, ReleaseFlag] = {flag.code: flag for flag in FLAGS}

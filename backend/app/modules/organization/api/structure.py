@@ -19,6 +19,7 @@ from app.core.errors import ProblemDetail
 from app.modules.audit import AuditNote, audited
 from app.modules.organization.infra.models import Department, Desk, Site
 from app.modules.organization.service import structure
+from app.shared import release_flags
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
@@ -550,6 +551,9 @@ desks = APIRouter(
 # Per-area configure right (WP-042), settings.manage still grants every area.
 SETTINGS_MANAGE = Depends(require_permission("config.organisation", "settings.manage"))
 ESM = Depends(route_guard("esm"))
+# D-226: desks are hidden for the POC (release flag `esm`, off by default): their writes refuse
+# as if they didn't exist. The list stays readable: records keep their desk and reports name it.
+ESM_RELEASED = Depends(release_flags.released("esm"))
 
 
 @desks.get("", summary="List desks", dependencies=[Depends(require_signed_in())])
@@ -562,7 +566,7 @@ async def list_desks(session: TenantSession) -> list[DeskOut]:
     "",
     summary="Add a desk (ESM)",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[SETTINGS_MANAGE, ESM],
+    dependencies=[ESM_RELEASED, SETTINGS_MANAGE, ESM],
     response_model=DeskOut,
     responses={201: {"model": DeskOut, "description": "Created (or replayed)."}},
 )
@@ -588,6 +592,7 @@ async def create_desk(
     "/{desk_id}",
     summary="Change a desk (ESM)",
     dependencies=[
+        ESM_RELEASED,
         SETTINGS_MANAGE,
         ESM,
         audited("desk.changed", object_type="desk", object_param="desk_id"),
