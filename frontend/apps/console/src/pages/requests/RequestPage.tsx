@@ -58,6 +58,7 @@ import {
   Tabs,
 } from '@supportx/ui';
 
+import { useEsm } from '../../useEsm';
 import { RecordWorkflows, WorkflowWaitingBanner } from '../workflows/RecordWorkflows';
 import { IncidentConversation, type Typing } from '../incidents/IncidentConversation';
 import { labelled, personName } from '../incidents/labels';
@@ -794,7 +795,7 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
 function RequestCrumbs({ item }: { item: ServiceRequest }) {
   const t = useLabel();
   const { locale } = useAppearance();
-  const esm = useLicence().has('esm');
+  const esm = useEsm();
   const desks = useStructure('desks', esm, true);
   const desk = esm ? desks.data?.find((d) => d.id === item.desk_id) : undefined;
   usePageCrumbs([

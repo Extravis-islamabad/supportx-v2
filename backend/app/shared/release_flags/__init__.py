@@ -9,14 +9,17 @@ flag must call `configure(settings)` in its own start first; until then every fl
 registry default (lane B's #932 review).
 """
 
+from collections.abc import Callable
+
 from openfeature import api
 from openfeature.provider.in_memory_provider import InMemoryFlag, InMemoryProvider
 
 from app.core.config import Settings
+from app.core.errors import NotFound
 from app.core.logging import get_logger
 from app.shared.release_flags.registry import BY_CODE, FLAGS, ReleaseFlag
 
-__all__ = ["FLAGS", "ReleaseFlag", "configure", "enabled", "values"]
+__all__ = ["FLAGS", "ReleaseFlag", "configure", "enabled", "released", "values"]
 
 # Our own OpenFeature domain, so nothing else in the process can swap this provider.
 DOMAIN = "supportx-release-flags"
@@ -50,3 +53,18 @@ def enabled(code: str) -> bool:
 def values() -> dict[str, bool]:
     """Every registered flag's value, by code."""
     return {flag.code: enabled(flag.code) for flag in FLAGS}
+
+
+def released(code: str) -> Callable[[], None]:
+    """A route dependency: the route answers 404 `not_found` while flag `code` is off.
+
+    Unfinished work is hidden on the server too, not only in the UI (ADR-058: "the server can
+    hide an API"): to a caller the route doesn't exist yet. It is a release check, never a
+    licence one; entitlements keep their own guard beside it (rule 5f).
+    """
+
+    def check() -> None:
+        if not enabled(code):
+            raise NotFound
+
+    return check

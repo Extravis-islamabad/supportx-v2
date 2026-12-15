@@ -258,6 +258,16 @@ async def test_req_sr_016_request_again_fills_the_form_and_lists_what_it_dropped
         headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
     )
     assert changed.status_code == 200, changed.text
+    # A published item's edit waits until it is published (WP-047b S4a, REQ-CAT-025 AC3).
+    published = await world.call(
+        "POST",
+        f"/catalog/items/{item['id']}/publish",
+        a,
+        a.admin,
+        json={},
+        headers={"If-Match": f'"{changed.json()["version"]}"', **CONSOLE},
+    )
+    assert published.status_code == 200, published.text
     later = (
         await world.call("GET", f"{PORTAL}/{record['id']}/request-again", a, a.requester)
     ).json()

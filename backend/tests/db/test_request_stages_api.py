@@ -396,6 +396,16 @@ async def test_a_downgrade_finishes_requests_in_flight_and_refuses_new_ones_clea
         headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
     )
     assert reduced.status_code == 200, reduced.text
+    # The reduced approval goes live when published (WP-047b S4a, REQ-CAT-025 AC3).
+    published = await world.call(
+        "POST",
+        f"{path}/publish",
+        org,
+        admin,
+        json={},
+        headers={"If-Match": f'"{reduced.json()["version"]}"', **CONSOLE},
+    )
+    assert published.status_code == 200, published.text
     later = await raise_request(
         world, org, requester, catalog_item_id=item["id"], answers={"model": "air"}
     )

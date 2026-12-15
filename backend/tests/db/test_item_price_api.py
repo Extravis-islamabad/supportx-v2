@@ -71,6 +71,16 @@ async def test_the_estimate_is_taken_at_submission_and_on_changed_answers_only(
         headers={"If-Match": f'"{item["version"]}"', **CONSOLE},
     )
     assert edited.status_code == 200, edited.text
+    # A published item's edit goes live when published (WP-047b S4a, REQ-CAT-025 AC3).
+    published = await world.call(
+        "POST",
+        f"/catalog/items/{item['id']}/publish",
+        a,
+        a.admin,
+        json={},
+        headers={"If-Match": f'"{edited.json()["version"]}"', **CONSOLE},
+    )
+    assert published.status_code == 200, published.text
     assert Decimal((await fresh(world, a, record))["estimated_cost"]) == Decimal("1200.00")
     current = await fresh(world, a, record)
     changed = await world.call(

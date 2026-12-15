@@ -15,6 +15,7 @@ import { ur as licensing } from './licensing/ur.ts';
 import { ur as metadata } from './metadata/ur.ts';
 import { ur as notifications } from './notifications/ur.ts';
 import { ur as organization } from './organization/ur.ts';
+import { ur as procurement } from './procurement/ur.ts';
 import { ur as sla } from './sla/ur.ts';
 import { ur as workItems } from './work_items/ur.ts';
 import type { LabelResource } from './en';
@@ -39,6 +40,7 @@ export const ur: LabelResource = {
   ...metadata,
   ...notifications,
   ...organization,
+  ...procurement,
   ...sla,
   ...workItems,
 };
@@ -61,6 +63,7 @@ export const urByModule = {
   metadata,
   notifications,
   organization,
+  procurement,
   sla,
   work_items: workItems,
 };

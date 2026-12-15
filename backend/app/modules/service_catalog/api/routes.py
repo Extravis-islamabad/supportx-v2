@@ -18,6 +18,7 @@ POST   /api/v1/catalog/starter/publish         choose their group and publish th
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -29,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
 from app.core.errors import NotFound, PermissionDenied
+from app.modules import cmdb
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.modules.organization import base_currency
@@ -49,6 +51,7 @@ from app.modules.service_catalog.domain.items import (
     TaskOwnerKind,
 )
 from app.modules.service_catalog.domain.pricing import ChargeTo, PricePeriod
+from app.modules.service_catalog.domain.versions import PartDiff
 from app.modules.service_catalog.infra.models import CatalogItem, CatalogSettings, ServiceCategory
 from app.modules.service_catalog.service import (
     audience_rules,
@@ -57,6 +60,8 @@ from app.modules.service_catalog.service import (
     search,
     settings,
     starter,
+    versions,
+    views,
 )
 from app.modules.service_catalog.service import catalog as service
 from app.modules.service_catalog.service.common import MANAGE, is_staff
@@ -354,6 +359,8 @@ class CatalogItemIn(BaseModel):
     # WP-047a S1: REQ-SR-014 (Professional: `catalog`) and REQ-SR-015.
     max_quantity: int | None = Field(default=None, ge=1, le=10_000)
     asks_needed_by: bool | None = None
+    # WP-047b S3 (REQ-CAT-029): a business-service CI the editor may see (cmdb's), or null.
+    business_service_id: uuid.UUID | None = None
     # REQ-CAT-022: at most this many requests per person in so many days, and what happens over
     # it; send all three together (all null removes the limit).
     request_limit: int | None = Field(default=None, ge=1, le=100)
@@ -436,6 +443,10 @@ class CatalogItemOut(BaseModel):
         default=None, description="The most one request may ask for; null: no quantity asked."
     )
     asks_needed_by: bool = False
+    business_service_id: uuid.UUID | None = Field(
+        default=None,
+        description="Staff only (REQ-CAT-029): the business service the item belongs to.",
+    )
     request_limit: int | None = Field(
         default=None, description="At most this many requests per person (REQ-CAT-022)."
     )
@@ -453,6 +464,14 @@ class CatalogItemOut(BaseModel):
     missing_translations: list[CatalogMissingTranslation]
     can_manage: bool
     version: int
+    # WP-047b S4a (REQ-CAT-025): staff only; requesters always read the live item.
+    unpublished: bool = Field(
+        default=False,
+        description="Staff: the item shown includes edits not yet published (the working copy).",
+    )
+    published_version: int | None = Field(
+        default=None, description="Staff: the live version's number (null: never published)."
+    )
     expected_delivery: ExpectedDeliveryOut | None = Field(
         default=None,
         description="One item's read only: how long a request usually takes, from the SLA "
@@ -487,6 +506,8 @@ class CatalogItemOut(BaseModel):
             fields["max_quantity"] = None
         if not staff:  # an internal cost is the desk's, never a requester's (REQ-CAT-020)
             fields["internal_cost"] = None
+            # REQ-CAT-029: the portal is the business view; no CI ever reaches it.
+            fields["business_service_id"] = None
             fields["charge_to"] = ChargeTo.REQUESTED_FOR_DEPARTMENT.value
             fields["charge_question_key"] = None
         if not prices_shown:  # D-184: requesters see prices only when the tenant shows them
@@ -515,6 +536,8 @@ class CatalogItemOut(BaseModel):
                 ],
                 "can_manage": view.can_manage,
                 "version": item.version,
+                "unpublished": view.unpublished if staff else False,
+                "published_version": item.published_version if staff else None,
             }
         )
 
@@ -715,6 +738,78 @@ async def delete_category(
 # --- items ----------------------------------------------------------------------------------------
 
 
+class CatalogCiOut(BaseModel):
+    """A CI as the catalogue shows it (cmdb's ref): never more than the reader may see."""
+
+    id: uuid.UUID
+    display_id: str | None = Field(description="CI-12; none when gone or hidden.")
+    name: str | None = Field(description="None when gone or hidden.")
+    type_label_key: str | None = Field(description="A built-in type's label key.")
+    type_names: dict[str, str] = Field(description="A tenant's own type, its name per language.")
+    state_category: str | None = Field(description="The state's category code.")
+    gone: bool = Field(description="The CI was removed.")
+    hidden: bool = Field(description="You may not see this CI.")
+
+    @classmethod
+    def of(cls, ref: cmdb.CiRef) -> "CatalogCiOut":
+        """From cmdb's ref."""
+        return cls(
+            id=ref.id,
+            display_id=ref.display_id,
+            name=ref.name,
+            type_label_key=ref.type_label_key,
+            type_names=dict(ref.type_names),
+            state_category=ref.state_category,
+            gone=ref.gone,
+            hidden=ref.hidden,
+        )
+
+
+class TechnicalItemOut(BaseModel):
+    """One item of the technical view (REQ-CAT-029): the item and its business service."""
+
+    item: CatalogItemOut
+    business_service: CatalogCiOut | None = Field(
+        description="The service the item belongs to, as you may see it; null: none set."
+    )
+
+
+class ServiceCisOut(BaseModel):
+    """A business service's CIs, one level, as you may see them."""
+
+    cis: list[CatalogCiOut]
+    hidden: int = Field(description="CIs you may not see: counted, never named.")
+    more: int = Field(description="More CIs than listed.")
+
+
+@router.get("/technical-view", summary="The technical catalogue view (staff)")
+async def technical_view(session: TenantSession, subject: SignedIn) -> list[TechnicalItemOut]:
+    """Every published item, technician-only ones too, with its business service (AC1, AC2).
+
+    Staff only: the portal is the business view and never shows a business service or a CI.
+    """
+    found = await views.technical_view(session, subject)
+    _, _, currency = await _shown(session, subject, staff=True)
+    return [
+        TechnicalItemOut(
+            item=CatalogItemOut.of(t.view, staff=True, currency=currency),
+            business_service=CatalogCiOut.of(t.service) if t.service else None,
+        )
+        for t in found
+    ]
+
+
+@router.get("/business-services/{service_id}/cis", summary="A business service's CIs (staff)")
+async def service_cis(
+    session: TenantSession, subject: SignedIn, service_id: uuid.UUID
+) -> ServiceCisOut:
+    """The CIs the service relies on, one level, through cmdb (hidden ones counted only)."""
+    linked = await views.service_cis(session, subject, service_id)
+    return ServiceCisOut(
+        cis=[CatalogCiOut.of(r) for r in linked.cis], hidden=linked.hidden, more=linked.more
+    )
+
+
 @router.get("/items", summary="Catalog items you may see")
 async def list_items(
     session: TenantSession,
@@ -889,6 +984,177 @@ async def update_item(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         source=source_of(request),
     )
     note.details = {"changed_fields": sorted(body.model_fields_set)}
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+class CatalogItemVersionOut(BaseModel):
+    """One published version of an item (WP-047b S4a; REQ-CAT-025)."""
+
+    number: int
+    published_at: datetime
+    published_by: uuid.UUID | None
+    live: bool = Field(description="The version requesters raise from now.")
+
+
+class CatalogPartDiffOut(BaseModel):
+    """A question, stage or task that differs between two versions."""
+
+    key: str = Field(description="The question's or task's key, or the stage's number.")
+    kind: Literal["added", "removed", "changed"]
+    fields: list[str] = Field(description="What changed on a changed part (its attribute names).")
+    names: dict[str, str] | None = Field(
+        default=None, description="Its name per language, from its own version."
+    )
+
+
+class CatalogVersionDiffOut(BaseModel):
+    """What changed from one version to another (REQ-CAT-025 AC2)."""
+
+    older: int
+    newer: int
+    questions: list[CatalogPartDiffOut]
+    stages: list[CatalogPartDiffOut]
+    tasks: list[CatalogPartDiffOut]
+    fields: list[str] = Field(description="The other fields that changed, by name.")
+
+
+def _parts(parts: Sequence[PartDiff]) -> list[CatalogPartDiffOut]:
+    return [
+        CatalogPartDiffOut(
+            key=p.key,
+            kind=p.kind.value,
+            fields=list(p.fields),
+            names=None if p.names is None else dict(p.names),
+        )
+        for p in parts
+    ]
+
+
+@router.get("/items/{item_id}/working", summary="A catalog item as its managers edit it")
+async def get_working_item(
+    item_id: uuid.UUID, session: TenantSession, subject: SignedIn, response: Response
+) -> CatalogItemOut:
+    """The live item with its unpublished edits on top (`unpublished`); managers only.
+
+    Requesters and every request read the live item (`GET /items/{id}`), never this.
+    """
+    view = await versions.get_working(session, subject, item_id)
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+@router.post("/items/{item_id}/publish", summary="Publish a catalog item's changes")
+async def publish_item_changes(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    item_id: uuid.UUID,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    request: Request,
+    response: Response,
+    _audit: Annotated[
+        AuditNote,
+        audited("catalog.item_published", object_type="catalog_item", object_param="item_id"),
+    ],
+) -> CatalogItemOut:
+    """Make the unpublished edits live, as a new version (REQ-CAT-025).
+
+    Checked as a save of the merged item: a refusal (422) keeps the edits as they were.
+    """
+    view = await versions.publish_draft(
+        session, subject, item_id, expected_version=version, source=source_of(request)
+    )
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+@router.post(
+    "/items/{item_id}/discard",
+    summary="Discard a catalog item's unpublished changes",
+)
+async def discard_item_changes(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    item_id: uuid.UUID,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    request: Request,
+    response: Response,
+    _audit: Annotated[
+        AuditNote,
+        audited("catalog.item_draft_discarded", object_type="catalog_item", object_param="item_id"),
+    ],
+) -> CatalogItemOut:
+    """Drop the unpublished edits; the live item stays as it is."""
+    view = await versions.discard_draft(
+        session, subject, item_id, expected_version=version, source=source_of(request)
+    )
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+@router.get("/items/{item_id}/versions", summary="A catalog item's published versions")
+async def list_item_versions(
+    item_id: uuid.UUID, session: TenantSession, subject: SignedIn
+) -> list[CatalogItemVersionOut]:
+    """Newest first; managers only."""
+    found = await versions.list_versions(session, subject, item_id)
+    return [
+        CatalogItemVersionOut(
+            number=v.number, published_at=v.published_at, published_by=v.published_by, live=v.live
+        )
+        for v in found
+    ]
+
+
+@router.get("/items/{item_id}/versions/compare", summary="Compare two versions of a catalog item")
+async def compare_item_versions(
+    item_id: uuid.UUID,
+    session: TenantSession,
+    subject: SignedIn,
+    older: Annotated[int, Query(ge=1, alias="from")],
+    newer: Annotated[int, Query(ge=1, alias="to")],
+) -> CatalogVersionDiffOut:
+    """The questions, stages and tasks added, removed or changed, and other fields (AC2)."""
+    diff = await versions.compare_versions(session, subject, item_id, older, newer)
+    return CatalogVersionDiffOut(
+        older=older,
+        newer=newer,
+        questions=_parts(diff.questions),
+        stages=_parts(diff.stages),
+        tasks=_parts(diff.tasks),
+        fields=diff.fields,
+    )
+
+
+@router.post(
+    "/items/{item_id}/versions/{number}/restore",
+    summary="Restore an earlier version as unpublished changes",
+)
+async def restore_item_version(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    item_id: uuid.UUID,
+    number: int,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    request: Request,
+    response: Response,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "catalog.item_version_restored", object_type="catalog_item", object_param="item_id"
+        ),
+    ],
+) -> CatalogItemOut:
+    """The version's fields become the unpublished edits; nothing is live until published (AC3)."""
+    view = await versions.restore_version(
+        session,
+        subject,
+        item_id,
+        number,
+        expected_version=version,
+        source=source_of(request),
+    )
+    note.details = {"version": number}
     set_etag(response, view.item.version)
     return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
 
