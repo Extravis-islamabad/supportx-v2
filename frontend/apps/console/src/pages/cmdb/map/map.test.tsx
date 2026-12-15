@@ -207,7 +207,17 @@ function api(options: { truncated?: boolean } = {}) {
               direction: 'forward',
               ci: { key: 'r1', restricted: true },
             },
+            // R5-13: a CI in the trash within the reader's scope says so, with its ID.
+            {
+              id: null,
+              type_id: RUNS_ON,
+              direction: 'forward',
+              ci: { key: 'r2', restricted: true },
+              ci_fate: 'trashed',
+              ci_fate_display_id: 'CI-54',
+            },
           ],
+          merged_in: ['CI-53'],
           relationships_removed: [
             {
               id: 'e0000000-0000-7000-8000-000000000002',
@@ -390,6 +400,16 @@ describe('CMDB › the Versions tab', () => {
       fireEvent.click(option);
     };
     await pick('ci-versions-from', /^Version 2,/);
+    // R5-13: the newer side offers only versions after the older one.
+    const to = screen.getByTestId('ci-versions-to');
+    fireEvent.mouseDown(to.querySelector('.ant-select-selector') ?? to);
+    await screen.findAllByText(/^Version 3,/);
+    const offered = [
+      ...document.querySelectorAll(
+        '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option',
+      ),
+    ].map((o) => o.textContent);
+    expect(offered.some((o) => /^Version [12],/.test(o))).toBe(false);
     await pick('ci-versions-to', /^Version 3,/);
     fireEvent.click(screen.getByTestId('ci-versions-compare'));
     const attributes = await screen.findByTestId('ci-compare-attributes');
@@ -414,6 +434,10 @@ describe('CMDB › the Versions tab', () => {
     );
     // Relationships: added to a CI the reader may not open, removed from one they may.
     expect(relationships.textContent).toContain("runs on A CI you can't open");
+    expect(relationships.textContent).toContain('runs on CI-54 (in the trash)');
+    expect(screen.getByTestId('ci-compare-merged-in').textContent).toBe(
+      'Merged into this CI: CI-53',
+    );
     expect(relationships.textContent).toContain('runs on Server SRV-01 (CI-2)');
     expect(relationships.textContent).toContain('Added');
     expect(relationships.textContent).toContain('Removed');
