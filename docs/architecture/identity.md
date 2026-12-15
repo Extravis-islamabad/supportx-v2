@@ -255,7 +255,11 @@ lane C's step-0 capture of Keycloak 26.8.1:
   a code exchange that crossed a second boundary carried `amr: []`. The "second factor not used"
   rule then refused it at random, worse on slow links (the recovery-code flake on #798, #872,
   #888 and #936, captured 2026-12-15 as `acr=1 amr=[]`). `amr` says how the session signed in,
-  so it counts for the session's life. A shorter maxAge is raised and a longer one kept.
+  so it counts for the session's life: SupportX's maximum, or the realm's own when an operator
+  set it longer (remember-me's too when it is on). A shorter maxAge is raised and a longer one
+  kept. It takes effect at the next deploy (the identity Job sets it), and for sessions already
+  open too: Keycloak keeps each step's time in the session and reads the maxAge when it issues
+  a token.
   Recency is never read from `amr`: step-up uses `auth_time` (`prompt=login`, `max_age=0`,
   confirm.py; `RecentAuth`).
 - **The passwordless policy** is a security baseline, set again on every run:

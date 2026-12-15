@@ -207,7 +207,7 @@ AMR_REFERENCE_KEY = "default.reference.value"
 # issued in the same second the step finished. Every sign-in whose code exchange crossed a second
 # boundary carried `amr: []` and was refused as no second factor (the recovery-code flake on
 # #798, #872, #888 and #936, captured 2026-12-15 as `acr=1 amr=[]`). `amr` says how the session
-# signed in, so it counts for the session's whole life (SSO_MAX_SECONDS). Recency is never read
+# signed in, so it counts for the session's whole life (`amr_window`). Recency is never read
 # from `amr`: step-up uses `auth_time` (confirm.py, app/core/recent_auth.py).
 AMR_MAX_AGE_KEY = "default.reference.maxAge"
 log = logging.getLogger(__name__)
@@ -1331,6 +1331,18 @@ def amr_max_age(config: dict[str, Any]) -> int:
         return 0
 
 
+def amr_window(realm: dict[str, Any]) -> int:
+    """How long a step counts in `amr`: the longest a session of this realm may live.
+
+    SupportX's own maximum, or the realm's when an operator set it longer, and remember-me's
+    when remember-me is on (lane A's #967 review): a later token of a long session keeps it.
+    """
+    lifespans = [SSO_MAX_SECONDS, int(realm.get("ssoSessionMaxLifespan") or 0)]
+    if realm.get("rememberMe"):
+        lifespans.append(int(realm.get("ssoSessionMaxLifespanRememberMe") or 0))
+    return max(lifespans)
+
+
 def amr_counts(step_time: int, now: int, max_age: int) -> bool:
     """Keycloak 26's rule for a completed step in `amr` (AmrUtils.isAmrValid), in seconds."""
     return step_time + max_age >= now
@@ -1341,8 +1353,9 @@ async def _ensure_amr_references(
 ) -> list[str]:
     """Each sign-in step's `amr` value (pwd, otp, hwk), added or put back (S6a), with a maxAge.
 
-    The maxAge is raised to the session's maximum when missing or shorter (a shorter one drops
-    the step from `amr` while the session lives); a longer one is kept.
+    The maxAge is raised to the longest a session may live (`amr_window`) when missing or
+    shorter (a shorter one drops the step from `amr` while the session lives); a longer one is
+    kept.
 
     The bound browser flow's steps, and the direct-grant flow's (dev quick sign-in): a token
     from either says truthfully which factors were checked.
@@ -1350,6 +1363,9 @@ async def _ensure_amr_references(
     A step Keycloak won't configure (it may report `configurable: false`) is logged and left;
     the deploy goes on. A custom bound flow is skipped.
     """
+    found_realm = await client.get(f"/admin/realms/{realm}", headers=headers)
+    found_realm.raise_for_status()
+    window = amr_window(found_realm.json())
     steps: list[dict[str, Any]] = []
     for flow in (
         await _bound_browser_flow(client, headers, realm),
@@ -1371,7 +1387,7 @@ async def _ensure_amr_references(
                 headers=headers,
                 json={
                     "alias": f"sx-amr-{provider}",
-                    "config": {AMR_REFERENCE_KEY: wanted, AMR_MAX_AGE_KEY: str(SSO_MAX_SECONDS)},
+                    "config": {AMR_REFERENCE_KEY: wanted, AMR_MAX_AGE_KEY: str(window)},
                 },
             )
             if made.is_client_error:
@@ -1390,8 +1406,8 @@ async def _ensure_amr_references(
         if config.get(AMR_REFERENCE_KEY) != wanted:
             config[AMR_REFERENCE_KEY] = wanted
             fixes.append(f"{provider}: amr {wanted} set back")
-        if amr_max_age(config) < SSO_MAX_SECONDS:
-            config[AMR_MAX_AGE_KEY] = str(SSO_MAX_SECONDS)
+        if amr_max_age(config) < window:
+            config[AMR_MAX_AGE_KEY] = str(window)
             fixes.append(f"{provider}: amr kept for the session")
         if not fixes:
             continue

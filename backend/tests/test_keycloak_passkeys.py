@@ -36,6 +36,7 @@ from tooling.keycloak_identity import (
     _ensure_passwordless_policy,
     _ensure_webauthn_actions,
     amr_counts,
+    amr_window,
 )
 
 CAPTURE = json.loads(
@@ -445,3 +446,20 @@ async def test_a_custom_or_missing_direct_grant_flow_is_left_alone(
     missing.direct_grant = False
     await _run(missing)
     assert missing.reference("auth-otp-form") == "otp"
+
+
+async def test_the_amr_window_follows_a_longer_realm_session() -> None:
+    """Lane A's #967 review: a realm whose sessions live longer than SupportX's maximum (or
+    remember-me's, when on) keeps each step in `amr` for that long."""
+    assert amr_window({}) == SSO_MAX_SECONDS
+    assert amr_window({"ssoSessionMaxLifespan": 3600}) == SSO_MAX_SECONDS
+    longer = SSO_MAX_SECONDS * 2
+    assert amr_window({"ssoSessionMaxLifespan": longer}) == longer
+    remember = {"rememberMe": True, "ssoSessionMaxLifespanRememberMe": longer}
+    assert amr_window(remember) == longer
+    assert amr_window({**remember, "rememberMe": False}) == SSO_MAX_SECONDS
+    kc = Keycloak()
+    kc.realm["ssoSessionMaxLifespan"] = longer
+    await _run(kc)
+    otp = str(kc.step("auth-otp-form")["authenticationConfig"])
+    assert kc.configs[otp]["config"][AMR_MAX_AGE_KEY] == str(longer)
