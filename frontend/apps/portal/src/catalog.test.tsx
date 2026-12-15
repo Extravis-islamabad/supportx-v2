@@ -224,6 +224,8 @@ describe('portal catalog', () => {
     });
     expect(add).toHaveProperty('disabled', true); // two is the most
     fireEvent.click(screen.getByTestId('portal-cat-send'));
+    // G6: Send opens "Check your request"; the request goes from there.
+    fireEvent.click(await screen.findByTestId('portal-cat-review-send'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
     });
@@ -292,6 +294,8 @@ describe('portal catalog', () => {
     });
     expect(screen.getByTestId('portal-cat-send')).toHaveProperty('disabled', false);
     fireEvent.click(screen.getByTestId('portal-cat-send'));
+    // G6: Send opens "Check your request"; the request goes from there.
+    fireEvent.click(await screen.findByTestId('portal-cat-review-send'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
     });
@@ -389,6 +393,8 @@ describe('portal catalog', () => {
     expect(send).toHaveProperty('disabled', true); // a required answer is missing
     fireEvent.change(screen.getByTestId('sr-q-account'), { target: { value: 'sara@demo.test' } });
     fireEvent.click(screen.getByTestId('portal-cat-send'));
+    // G6: Send opens "Check your request"; the request goes from there.
+    fireEvent.click(await screen.findByTestId('portal-cat-review-send'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
     });
@@ -399,6 +405,79 @@ describe('portal catalog', () => {
       answers: { account: 'sara@demo.test' },
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+
+  it('G6: Send shows "Check your request"; Back keeps the answers; one key for the form', async () => {
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    let calls = 0;
+    const fake = api({
+      'POST /api/v1/service-requests': () => {
+        calls += 1;
+        // The first try fails on the way (a dropped connection): the same form is sent again.
+        return calls === 1
+          ? {
+              status: 503,
+              body: {
+                status: 503,
+                code: 'unavailable',
+                message_key: 'errors.unavailable',
+                params: {},
+                errors: [],
+              },
+            }
+          : { status: 201, body: { id: SR, display_id: 'SR-9', version: 1 } };
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('portal-cat-description');
+    fireEvent.change(screen.getByTestId('sr-q-account'), { target: { value: 'sara@demo.test' } });
+    fireEvent.click(screen.getByTestId('portal-cat-send'));
+    // The review: what was answered, nothing sent yet, the focus on its heading.
+    const review = await screen.findByTestId('portal-cat-review');
+    expect(within(review).getByText('sara@demo.test')).toBeDefined();
+    expect(within(review).getByText('For me')).toBeDefined();
+    // The approval path as the item gives it: this item has no approval stage.
+    expect(within(review).getByTestId('portal-cat-review-approval').textContent).toBe(
+      'No approval needed',
+    );
+    expect(document.activeElement).toBe(screen.getByTestId('portal-cat-review-heading'));
+    expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(0);
+    fireEvent.click(within(review).getByTestId('portal-cat-review-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    // Back to the form: the answer kept, the focus on Send, and said to screen readers.
+    fireEvent.click(screen.getByTestId('portal-cat-review-back'));
+    expect(screen.queryByTestId('portal-cat-review')).toBeNull();
+    expect(screen.getByTestId<HTMLInputElement>('sr-q-account').value).toBe('sara@demo.test');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId('portal-cat-send'));
+    });
+    expect(screen.getByTestId('portal-cat-announce').textContent).toBe(
+      'Back to the form; your answers are kept.',
+    );
+    fireEvent.click(screen.getByTestId('portal-cat-send'));
+    fireEvent.click(await screen.findByTestId('portal-cat-review-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(2);
+    });
+    // One request: the same idempotency key both times (the server makes it once).
+    const [first, second] = fake.find('POST', '/api/v1/service-requests');
+    expect(second?.headers.get('Idempotency-Key')).toBe(first?.headers.get('Idempotency-Key'));
+  });
+
+  it('G6: no approval line where the tenant hides approvals from requesters (REQ-SR-024 AC3)', async () => {
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: { ...reset, requesters_see_approval: false } },
+    });
+    render(<App />);
+    await screen.findByTestId('portal-cat-description');
+    expect(screen.queryByTestId('portal-cat-approval')).toBeNull();
+    fireEvent.change(screen.getByTestId('sr-q-account'), { target: { value: 'sara@demo.test' } });
+    fireEvent.click(screen.getByTestId('portal-cat-send'));
+    await screen.findByTestId('portal-cat-review');
+    expect(screen.queryByTestId('portal-cat-review-approval')).toBeNull();
   });
 
   it('QA 12-13 P-09: Cancel leaves at once when nothing was typed, and asks first when it was', async () => {
