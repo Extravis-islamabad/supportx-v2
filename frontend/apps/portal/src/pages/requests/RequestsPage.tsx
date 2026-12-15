@@ -139,6 +139,10 @@ export function RequestsPage() {
                   <PortalStatusTag status={item.portal_status} />
                 </Flex>
                 <Typography.Text type="secondary">
+                  <time dateTime={item.created_at} title={format(item.created_at)}>
+                    {t('portal.requests.raised', { when: relative(item.created_at) })}
+                  </time>
+                  {' · '}
                   <time dateTime={item.updated_at} title={format(item.updated_at)}>
                     {t('portal.requests.updated', { when: relative(item.updated_at) })}
                   </time>

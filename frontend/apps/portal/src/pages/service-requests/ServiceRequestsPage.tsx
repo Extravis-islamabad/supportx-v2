@@ -1,17 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, List, Segmented, Typography } from 'antd';
+import { Button, Card, Flex, Input, List, Segmented, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { portalRequestKeys, usePortalRequests, type PortalState } from '@supportx/api-client';
+import {
+  portalRequestKeys,
+  usePortalRequests,
+  type components,
+  type PortalState,
+} from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, useDateTime, useLabel } from '@supportx/ui';
 
+import { useDebounced } from '../../useDebounced';
 import { MyRequestsHeader } from '../requests/MyRequestsHeader';
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 
 const STATES: (PortalState | 'all')[] = ['open', 'closed', 'all'];
+
+type Waiting = components['schemas']['PortalWaitingOut'];
 
 /**
  * The requester's service requests (WP-030 D9, REQ-SR-062): plain statuses (waiting for
@@ -20,11 +29,15 @@ const STATES: (PortalState | 'all')[] = ['open', 'closed', 'all'];
  */
 export function ServiceRequestsPage() {
   const t = useLabel();
+  const listFormat = useListFormat();
   const navigate = useNavigate();
   const { relative, format } = useDateTime();
   const queryClient = useQueryClient();
   const [state, setState] = useState<PortalState | 'all'>('open');
-  const list = usePortalRequests(state === 'all' ? undefined : state);
+  // Searched as the Issues tab is (Haider, 12-15): words of the subject, or the ID.
+  const [search, setSearch] = useState('');
+  const words = useDebounced(search.trim());
+  const list = usePortalRequests(state === 'all' ? undefined : state, words || undefined);
   usePersonalChannel(
     (event) => {
       if (event.covered !== true && event.type === 'work_items.changed') {
@@ -33,6 +46,22 @@ export function ServiceRequestsPage() {
     },
     { covers: [portalRequestKeys.all] },
   );
+  const waitingText = (w: Waiting) => {
+    if (w.kind === 'approval') {
+      const names = w.names ?? [];
+      if (names.length > 0) {
+        return t('portal.requests.waiting_approval_by', { names: listFormat(names) });
+      }
+      return w.administrators
+        ? t('portal.requests.waiting_approval_admins')
+        : t('portal_waiting.approval');
+    }
+    if (w.step != null) return t('portal.requests.now_at', { step: w.step });
+    return t('portal.service_requests.step', {
+      n: String(w.position ?? ''),
+      total: String(w.total ?? ''),
+    });
+  };
   if (list.error) reportError(list.error);
   const items = list.data?.items ?? [];
   return (
@@ -50,18 +79,31 @@ export function ServiceRequestsPage() {
           </Button>
         }
       />
-      <Segmented
-        value={state}
-        onChange={(value) => {
-          setState(value);
-        }}
-        options={STATES.map((s) => ({
-          value: s,
-          label: s === 'all' ? t('portal.requests.all_states') : t(`portal_state.${s}`),
-        }))}
-        aria-label={t('portal.requests.state')}
-        data-testid="portal-service-requests-state"
-      />
+      <Flex gap={8} wrap align="center">
+        <Segmented
+          value={state}
+          onChange={(value) => {
+            setState(value);
+          }}
+          options={STATES.map((s) => ({
+            value: s,
+            label: s === 'all' ? t('portal.requests.all_states') : t(`portal_state.${s}`),
+          }))}
+          aria-label={t('portal.requests.state')}
+          data-testid="portal-service-requests-state"
+        />
+        <Input.Search
+          allowClear
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+          }}
+          placeholder={t('portal.requests.search')}
+          aria-label={t('portal.requests.search')}
+          style={{ flex: '1 1 220px', maxWidth: 360 }}
+          data-testid="portal-service-requests-search"
+        />
+      </Flex>
       <List
         loading={list.isLoading}
         dataSource={items}
@@ -75,9 +117,20 @@ export function ServiceRequestsPage() {
                 </Link>
                 <PortalStatusTag status={r.portal_status} />
               </Flex>
-              <Typography.Text type="secondary" title={format(r.updated_at)}>
-                {t('portal.requests.updated', { when: relative(r.updated_at) })}
-              </Typography.Text>
+              {/* Haider's portal pass, fix 4: what it waits on, and when it was raised. */}
+              {r.waiting_on != null && (
+                <Typography.Text data-testid="portal-service-request-waiting">
+                  {waitingText(r.waiting_on)}
+                </Typography.Text>
+              )}
+              <Flex gap={12} wrap>
+                <Typography.Text type="secondary" title={format(r.created_at)}>
+                  {t('portal.requests.raised', { when: relative(r.created_at) })}
+                </Typography.Text>
+                <Typography.Text type="secondary" title={format(r.updated_at)}>
+                  {t('portal.requests.updated', { when: relative(r.updated_at) })}
+                </Typography.Text>
+              </Flex>
             </Card>
           </List.Item>
         )}

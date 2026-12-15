@@ -98,13 +98,15 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
         {tile('incident', '/requests', t('portal.home.open_issues'))}
         {serviceRequests &&
           tile('service_request', '/service-requests', t('portal.home.open_service_requests'))}
-        {serviceRequests && (
-          <Link to="/approvals" data-testid="portal-summary-approvals">
-            <Card size="small">
-              <Statistic title={t('portal.home.approvals')} value={data.approvals} />
-            </Card>
-          </Link>
-        )}
+        {/* As the menu's Approvals entry: only for someone who approves (Haider, 12-15). */}
+        {serviceRequests &&
+          (data.approvals > 0 || data.may_approve || data.decided_recently > 0) && (
+            <Link to="/approvals" data-testid="portal-summary-approvals">
+              <Card size="small">
+                <Statistic title={t('portal.home.approvals')} value={data.approvals} />
+              </Card>
+            </Link>
+          )}
         {data.tasks > 0 && (
           <Card size="small" data-testid="portal-summary-tasks">
             <Statistic title={t('portal.home.tasks')} value={data.tasks} />

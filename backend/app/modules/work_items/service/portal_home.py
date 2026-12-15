@@ -12,6 +12,7 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, Row, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,8 +22,9 @@ from app.modules.work_items.domain.lifecycle import StatusCategory
 from app.modules.work_items.domain.parts import TaskStatus
 from app.modules.work_items.domain.portal import PortalStatus, Viewer, portal_status
 from app.modules.work_items.domain.types import INCIDENT, SERVICE_REQUEST, WorkItemType
-from app.modules.work_items.infra.models import WorkItem, WorkItemTask
+from app.modules.work_items.infra.models import WorkItem, WorkItemApproval, WorkItemTask
 from app.modules.work_items.service import approvals
+from app.modules.work_items.service.may_approve import may_approve
 from app.modules.work_items.service.portal import OPEN_CATEGORIES
 from app.modules.work_items.service.portal_access import reach_predicate, viewer
 
@@ -36,6 +38,10 @@ class PortalSummary:
     tasks: int
     # Per "My requests" tab, by status: the same rows the tab's open list shows.
     open_by_type: dict[str, dict[PortalStatus, int]]
+    # G2 (Haider, 12-15): the Approvals entry shows for people who approve (may_approve) or
+    # decided something lately (decided_recently, the inbox's "recently decided" window).
+    may_approve: bool
+    decided_recently: int
 
 
 def _mine(user_id: uuid.UUID) -> ColumnElement[bool]:
@@ -72,7 +78,24 @@ async def summary(session: AsyncSession, subject: Subject) -> PortalSummary:
         wtype.code.value: await _open_as_listed(session, seen_by, wtype)
         for wtype in (INCIDENT, SERVICE_REQUEST)
     }
-    return PortalSummary(by, len(waiting), int(tasks or 0), by_type)
+    since = datetime.now(UTC) - timedelta(days=approvals.DECIDED_DAYS)
+    decided = await session.scalar(
+        select(func.count())
+        .select_from(WorkItemApproval)
+        .where(
+            WorkItemApproval.decided_by == subject.user_id,
+            WorkItemApproval.decided_at >= since,
+            WorkItemApproval.deleted_at.is_(None),
+        )
+    )
+    return PortalSummary(
+        open_by_status=by,
+        approvals=len(waiting),
+        tasks=int(tasks or 0),
+        open_by_type=by_type,
+        may_approve=await may_approve(session, subject),
+        decided_recently=int(decided or 0),
+    )
 
 
 async def _open_as_listed(

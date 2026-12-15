@@ -174,7 +174,8 @@ export type PortalSteps = components['schemas']['PortalStepsOut'];
 
 export const portalRequestKeys = {
   all: ['portal', 'service-requests'] as const,
-  list: (state: PortalState | undefined) => ['portal', 'service-requests', 'list', state] as const,
+  list: (state: PortalState | undefined, q?: string) =>
+    ['portal', 'service-requests', 'list', state, q ?? ''] as const,
   detail: (id: string) => ['portal', 'service-requests', 'detail', id] as const,
   conversation: (id: string) => ['portal', 'service-requests', 'conversation', id] as const,
 };
@@ -214,11 +215,12 @@ export function usePortalRequestReply(id: string) {
 }
 
 /** The requester's own service requests (WP-030 D9, REQ-SR-062). */
-export function usePortalRequests(state: PortalState | undefined) {
+export function usePortalRequests(state: PortalState | undefined, q?: string) {
   return useQuery({
-    queryKey: portalRequestKeys.list(state),
+    queryKey: portalRequestKeys.list(state, q),
     queryFn: () =>
-      call(api.GET('/api/v1/portal/service-requests', { params: { query: { state } } })),
+      call(api.GET('/api/v1/portal/service-requests', { params: { query: { state, q } } })),
+    placeholderData: keepPreviousData, // the list stays while a search's words are typed
   });
 }
 

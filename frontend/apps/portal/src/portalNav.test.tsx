@@ -11,7 +11,14 @@ import { App } from './App';
 // inside antd's hidden overflow copies (axe aria-hidden-focus; Stack smoke on #898, 12-14).
 
 const ME = fakeSession({ user_type: 'requester', roles: ['requester'] });
-const SUMMARY = { open_by_status: [], open_by_type: [], approvals: 0, tasks: 0 };
+const SUMMARY = {
+  open_by_status: [],
+  open_by_type: [],
+  approvals: 0,
+  tasks: 0,
+  may_approve: false,
+  decided_recently: 0,
+};
 
 const BASE = {
   'GET /api/v1/auth/me': { body: ME },
@@ -179,7 +186,10 @@ describe('portal: top navigation', () => {
   it('G2: on a phone the menu is a drawer, main destinations first', async () => {
     phone();
     window.history.pushState({}, '', '/announcements');
-    const fake = fakeApi({ ...BASE, 'GET /api/v1/portal/summary': { body: SUMMARY } });
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/portal/summary': { body: { ...SUMMARY, may_approve: true } },
+    });
     restore = fake.restore;
     render(<App />);
     const button = await screen.findByTestId('nav-menu-button');
@@ -195,5 +205,90 @@ describe('portal: top navigation', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/');
     });
+  });
+
+  // Haider, 12-15: Approvals only for someone who approves, by any of four paths.
+  it.each([
+    ['nothing waits, may not approve, decided nothing', {}, false],
+    ['something waits now', { approvals: 1 }, true],
+    ['may approve (named, a group, a manager…)', { may_approve: true }, true],
+    ['decided one in the last 30 days', { decided_recently: 2 }, true],
+  ])('Approvals in the menu and on the home: %s', async (_name, change, shown) => {
+    window.history.pushState({}, '', '/');
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/portal/summary': { body: { ...SUMMARY, ...change } },
+      'GET /api/v1/catalog/items': { body: [] },
+      'GET /api/v1/catalog/items/popular': { body: [] },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId('portal-summary');
+    const names = await entries();
+    expect(names.some((n) => n.startsWith('Approvals'))).toBe(shown); // with its count
+    expect(screen.queryByTestId('portal-summary-approvals') !== null).toBe(shown);
+  });
+
+  it('arriving from an approval mail shows Approvals for the browser session', async () => {
+    window.history.pushState({}, '', '/service-requests/sr-1?from=approvals');
+    const fake = fakeApi({ ...BASE, 'GET /api/v1/portal/summary': { body: SUMMARY } });
+    restore = fake.restore;
+    const view = render(<App />);
+    expect(await entries()).toContain('Approvals');
+    view.unmount();
+    // Elsewhere later in the same session, it stays.
+    window.history.pushState({}, '', '/announcements');
+    render(<App />);
+    expect(await entries()).toContain('Approvals');
+  });
+
+  it('fix 4/5: a service request card says what it waits on; the tab searches', async () => {
+    window.history.pushState({}, '', '/service-requests');
+    const row = (id: string, display: string, waiting: unknown) => ({
+      id,
+      display_id: display,
+      subject: `Laptop ${display}`,
+      portal_status: 'awaiting_approval',
+      reach: 'own',
+      requester_id: ME.user.id,
+      answers: {},
+      created_at: '2026-12-14T09:00:00Z',
+      updated_at: '2026-12-15T09:00:00Z',
+      version: 1,
+      waiting_on: waiting,
+    });
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/portal/summary': { body: SUMMARY },
+      'GET /api/v1/portal/service-requests': {
+        body: {
+          items: [
+            row('a', 'SR-1', { kind: 'approval', names: ['Tariq Mehmood'], administrators: false }),
+            row('b', 'SR-2', { kind: 'approval', names: [], administrators: true }),
+            row('c', 'SR-3', { kind: 'step', names: [], step: 'Install', position: 2, total: 3 }),
+            row('d', 'SR-4', { kind: 'step', names: [], step: null, position: 1, total: 2 }),
+          ],
+          next_cursor: null,
+          has_more: false,
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const text = async (display: string) =>
+      within(await screen.findByTestId(`portal-service-request-${display}`)).getByTestId(
+        'portal-service-request-waiting',
+      ).textContent;
+    expect(await text('SR-1')).toBe('Waiting for approval by Tariq Mehmood');
+    expect(await text('SR-2')).toBe('Waiting for approval by the approval administrators');
+    expect(await text('SR-3')).toBe('Now: Install');
+    expect(await text('SR-4')).toBe('Step 1 of 2');
+    expect(
+      within(screen.getByTestId('portal-service-request-SR-1')).getByText(/^Raised /),
+    ).toBeDefined();
+    const box = screen.getByTestId('portal-service-requests-search');
+    const input = box instanceof HTMLInputElement ? box : box.querySelector('input');
+    if (input === null) throw new Error('no search input');
+    fireEvent.change(input, { target: { value: 'laptop' } });
   });
 });

@@ -62,6 +62,12 @@ class PortalSummaryOut(BaseModel):
         description='Per "My requests" tab (incident, service_request): its open records by '
         "status, counted as that tab lists them (your own and any wider reach you hold).",
     )
+    may_approve: bool = Field(
+        description="You approve: something waits for you, you may decide approvals, or you "
+        "could be asked (a catalogue item, workflow or stage names you, your group or your role "
+        "as a manager). The portal shows Approvals for it; never which rule matched."
+    )
+    decided_recently: int = Field(description="Approvals you decided in the last 30 days.")
 
 
 @router.get("/summary", summary="Your requests, approvals and tasks at a glance")
@@ -76,6 +82,8 @@ async def portal_summary(session: TenantSession, subject: SignedIn) -> PortalSum
         ],
         approvals=found.approvals,
         tasks=found.tasks,
+        may_approve=found.may_approve,
+        decided_recently=found.decided_recently,
         open_by_type=[
             PortalTypeCount(type=kind, status=s, count=n)
             for kind in TAB_TYPES

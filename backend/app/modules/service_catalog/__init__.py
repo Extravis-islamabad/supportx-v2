@@ -6,7 +6,8 @@ group (REQ-SR-001: every service request has an item), in a tree of categories, 
 Licensed with `service_request` (Essentials, catalog basics, D-133); the advanced parts need
 `catalog` (Professional).
 
-Public interface for other modules: `item_decides` (an existing request's item, for the
+Public interface for other modules: `approver_reach` (who live items could ask to approve,
+the portal's Approvals entry), `item_decides` (an existing request's item, for the
 approval engine), `requester_question_keys` (the answers a requester may see,
 WP-047a), `request_item` (what an item decides for a new service request, with its
 form's answers checked), `RequestItem`, `PlanStep`, `rules_of`, `catalog_settings` (the tenant's
@@ -18,12 +19,13 @@ answers them: it depends on the catalog, so the catalog cannot ask it directly).
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.service_catalog.api.routes import router
-from app.modules.service_catalog.domain.items import ESTIMATED_COST, REQUESTER_GROUPS
+from app.modules.service_catalog.domain.items import ESTIMATED_COST, REQUESTER_GROUPS, ApproverKind
 from app.modules.service_catalog.domain.pricing import ChargeTo, PricePeriod
 from app.modules.service_catalog.domain.pricing import estimate as estimate_cost
 from app.modules.service_catalog.events import EVENTS
 from app.modules.service_catalog.infra import models  # noqa: F401 - registers the tables
 from app.modules.service_catalog.service import person_data, report_names
+from app.modules.service_catalog.service.approver_reach import ApproverReach, approver_reach
 from app.modules.service_catalog.service.catalog import (
     MANAGE,
     AgainForm,
@@ -94,6 +96,8 @@ __all__ = [
     "ESTIMATED_COST",
     "REQUESTER_GROUPS",
     "AgainForm",
+    "ApproverKind",
+    "ApproverReach",
     "ApproverSpec",
     "ChargeTo",
     "PlanStep",
@@ -102,6 +106,7 @@ __all__ = [
     "StageSpec",
     "again_form",
     "approver_question_keys",
+    "approver_reach",
     "catalog_settings",
     "estimate_cost",
     "item_decides",

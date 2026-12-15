@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { MenuOutlined } from '@ant-design/icons';
 import { Badge, Button, Flex, Grid, Layout, Menu, Tooltip, Typography, type MenuProps } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { clearAllKeptDrafts } from '@supportx/forms';
@@ -37,6 +37,7 @@ import {
   useLicence,
 } from '@supportx/ui';
 
+import { cameForApproval, rememberApprovalVisit } from './approverVisit';
 import { MY_SURVEYS_CHANGED } from './portalEvents';
 import { MY_REQUEST_TABS } from './pages/requests/myRequestTabs';
 
@@ -44,16 +45,21 @@ interface NavEntry {
   path: string;
   labelKey: LabelKey;
   feature?: Feature;
-  /** Shown only while the person has some (or is on the page): most never get tasks or surveys. */
-  shownWhen?: 'tasks' | 'surveys';
+  /** Shown only while the person has some (or is on the page): most never get any (G2). */
+  shownWhen?: 'tasks' | 'surveys' | 'approvals';
 }
 
 const NAV: NavEntry[] = [
   { path: '/', labelKey: 'nav.home' },
   // G1: one "My requests" over issues, service requests and changes (tabs on the page).
   { path: '/requests', labelKey: 'nav.my_requests' },
-  // A requester can be an approver (REQ-SR-022 AC2).
-  { path: '/approvals', labelKey: 'portal.approvals.title', feature: 'service_request' },
+  // A requester can be an approver (REQ-SR-022 AC2); only approvers see it (Haider, 12-15).
+  {
+    path: '/approvals',
+    labelKey: 'portal.approvals.title',
+    feature: 'service_request',
+    shownWhen: 'approvals',
+  },
   // WP-047a S5: fulfilment tasks given to someone outside the desk (REQ-SR-050).
   {
     path: '/tasks',
@@ -113,14 +119,21 @@ export function PortalLayout() {
       if (event.covered === true) return; // the hook refreshed both already (§8.3)
       if (event.type === 'service_catalog.changed') {
         void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
+        // An item's approvers changed: whether the person may approve can change with them.
+        void queryClient.invalidateQueries({ queryKey: SUMMARY });
       }
       // WP-032 D8: a portal setting changed: open portals take it at once (REQ-PRT-031 AC2).
       if (event.type === 'work_items.portal_settings_changed') {
         void queryClient.invalidateQueries({ queryKey: portalSettingsKey });
       }
     },
-    { covers: [catalogKeys.all, portalSettingsKey] },
+    { covers: [catalogKeys.all, portalSettingsKey, SUMMARY] },
   );
+  // Path 4: arriving from an approval mail shows Approvals for the browser session.
+  const viaApprovalMail = fromApprovals || pathname.startsWith('/requests/approval-link');
+  useEffect(() => {
+    if (viaApprovalMail) rememberApprovalVisit();
+  }, [viaApprovalMail]);
   // The menu's counts (approvals, tasks, surveys) and the header's approver role: live on the
   // person's own channel, so Tasks or Surveys appear and leave with no refresh (G2).
   const summary = usePortalSummary();
@@ -151,8 +164,21 @@ export function PortalLayout() {
   );
   if (session === undefined || session === null) return null;
   const area = selected(pathname, search);
-  const counts = { tasks: summary.data?.tasks ?? 0, surveys: surveys.data?.length ?? 0 };
   const approvals = summary.data?.approvals ?? 0;
+  // Approvals (Haider, 12-15): something waits now, the person may approve (server-side, through
+  // the catalogue, workflows, stages and their groups and reports), decided one lately, or came
+  // from an approval mail this session.
+  const approver =
+    approvals > 0 ||
+    summary.data?.may_approve === true ||
+    (summary.data?.decided_recently ?? 0) > 0 ||
+    viaApprovalMail ||
+    cameForApproval();
+  const counts = {
+    tasks: summary.data?.tasks ?? 0,
+    surveys: surveys.data?.length ?? 0,
+    approvals: approver ? 1 : 0,
+  };
   const shown = NAV.filter(
     (item) =>
       (!item.feature || licence.has(item.feature)) &&
