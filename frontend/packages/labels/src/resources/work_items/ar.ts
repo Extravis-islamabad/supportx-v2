@@ -2166,6 +2166,7 @@ export const ar: LabelResource = {
   'portal.catalog.delivery_short.working_hours_zero': 'فورًا',
   'portal.catalog.empty': 'الكتالوج فارغ حاليًا.',
   'portal.catalog.empty_category': 'لا يوجد ما يمكن طلبه هنا بعد.',
+  'portal.catalog.empty_hint': 'ستظهر هنا الخدمات التي يمكنك طلبها.',
   'portal.catalog.estimate': 'التكلفة التقديرية: {{amount}}',
   'portal.catalog.expected_on': 'التسليم المتوقع: {{date}}',
   'portal.catalog.featured': 'الأكثر طلبًا',

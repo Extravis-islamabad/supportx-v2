@@ -1948,6 +1948,7 @@ export const en = {
   'portal.catalog.delivery_short.working_hours_other': 'About {{count}} working hours',
   'portal.catalog.empty': 'The catalogue is empty for now.',
   'portal.catalog.empty_category': 'Nothing to request here yet.',
+  'portal.catalog.empty_hint': 'Services you can request will show up here.',
   'portal.catalog.estimate': 'Estimated cost: {{amount}}',
   'portal.catalog.expected_on': 'Expected delivery: {{date}}',
   'portal.catalog.featured': 'Popular',
