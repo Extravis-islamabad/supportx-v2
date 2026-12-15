@@ -189,6 +189,7 @@ async def test_built_in_types_are_made_once_with_their_impact(world: World) -> N
         "backed_up_by",
         "located_in",
         "managed_by",
+        "network_link",  # Haider 12-15: MonetX's links
     }
     assert {k: v["id"] for k, v in first.items()} == {k: v["id"] for k, v in again.items()}
     assert first["runs_on"]["carries_impact"] is True
@@ -197,7 +198,8 @@ async def test_built_in_types_are_made_once_with_their_impact(world: World) -> N
         "SELECT count(*) AS n FROM cmdb_relationship_types WHERE tenant_id = $1 AND built_in",
         a.tenant,
     )
-    assert built_in[0]["n"] == 8
+    assert built_in[0]["n"] == 9  # Appendix A's eight and network_link
+    assert first["network_link"]["carries_impact"] is True
     locked = await world.call(
         "DELETE",
         f"{BASE}/relationship-types/{first['runs_on']['id']}",

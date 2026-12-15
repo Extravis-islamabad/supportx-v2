@@ -59,6 +59,10 @@ paths:
                         id: { type: string }
                         from: { type: string }
                         to: { type: string }
+                        # ASSUMPTION (D-172, to confirm with the MonetX team; 0252): the link's
+                        # kind, for the admin's link-kind map. Optional: missing or unmapped
+                        # becomes `connected_to`.
+                        kind: { type: string }
                   next_cursor: { type: [string, "null"] }
   /api/v1/health:
     get:
@@ -88,11 +92,12 @@ paths:
     get:
       summary: Problems changed since a time (SupportX's catch-up, WP-053 S7a)
       parameters:
-        # `since` is required unless `device_id` is given.
+        # `since` is required unless `device_ids` is given.
         - { name: since, in: query, schema: { type: string, format: date-time } }
-        # ASSUMPTION (D-172, to confirm with the MonetX team; 12-15): one device's problems, for
-        # their titles on SupportX's CI page (REQ-CMDB-012). Titles are read live, never stored.
-        - { name: device_id, in: query, schema: { type: string } }
+        # ASSUMPTION (D-172, to confirm with the MonetX team; 12-15): devices' problems, for their
+        # titles on SupportX's CI page (REQ-CMDB-012); a comma-separated list, many allowed, as
+        # Zabbix 7.0's problem.get `hostids` (MonetX is built on Zabbix 7.0). Never stored.
+        - { name: device_ids, in: query, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
         - { name: cursor, in: query, schema: { type: string } }
       responses:

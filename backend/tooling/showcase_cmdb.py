@@ -162,7 +162,7 @@ CIS = (
 
 # (from, relationship type, to): "from <forward name> to". Impact flows by each type's direction
 # (cmdb/domain/impact.py): depends_on, runs_on and virtualised_by carry a failure of `to` to
-# `from`; part_of a failure of the part to the whole; connected_to both ways.
+# `from`; part_of a failure of the part to the whole; connected_to and network_link both ways.
 LINKS: tuple[tuple[str, str, str], ...] = (
     # Services on their applications.
     ("Payroll", "depends_on", "Payroll engine"),
@@ -222,6 +222,8 @@ LINKS: tuple[tuple[str, str, str], ...] = (
     ("Storage array SAN-01", "connected_to", "Backup server"),
     ("VM host HQ-01", "connected_to", "Distribution switch floor 1"),
     ("VM host HQ-02", "connected_to", "Distribution switch floor 1"),
+    # The WAN link to Dubai, as MonetX reports it (network_link, Haider 12-15): both ways.
+    ("Core switch HQ", "network_link", "Dubai switch"),
     ("Storage array SAN-01", "connected_to", "Distribution switch floor 1"),
     ("Distribution switch floor 1", "connected_to", "Core switch HQ"),
     ("Distribution switch floor 2", "connected_to", "Core switch HQ"),

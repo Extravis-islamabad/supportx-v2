@@ -811,6 +811,11 @@ export const en = {
     'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_kind_invalid': 'Each MonetX kind needs 1 to 60 characters.',
+  'errors.field.monitoring_kind_map_invalid': 'Give a list of MonetX kinds and what each becomes.',
+  'errors.field.monitoring_kind_map_too_large': 'At most 100 kinds can be mapped.',
+  'errors.field.monitoring_kind_not_lowercase': 'Write each MonetX kind in lowercase.',
+  'errors.field.monitoring_kind_target_unknown': 'Choose a type that exists.',
   'errors.field.monitoring_link_template_invalid':
     "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
