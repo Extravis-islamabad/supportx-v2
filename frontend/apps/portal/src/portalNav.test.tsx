@@ -265,6 +265,11 @@ describe('portal: top navigation', () => {
           items: [
             row('a', 'SR-1', { kind: 'approval', names: ['Tariq Mehmood'], administrators: false }),
             row('b', 'SR-2', { kind: 'approval', names: [], administrators: true }),
+            row('e', 'SR-5', {
+              kind: 'approval',
+              names: ['Tariq Mehmood', 'Sara Khan', 'Bilal Hussain', 'Ali Raza'],
+              administrators: false,
+            }),
             row('c', 'SR-3', { kind: 'step', names: [], step: 'Install', position: 2, total: 3 }),
             row('d', 'SR-4', { kind: 'step', names: [], step: null, position: 1, total: 2 }),
           ],
@@ -281,8 +286,9 @@ describe('portal: top navigation', () => {
       ).textContent;
     expect(await text('SR-1')).toBe('Waiting for approval by Tariq Mehmood');
     expect(await text('SR-2')).toBe('Waiting for approval by the approval administrators');
-    expect(await text('SR-3')).toBe('Now: Install');
-    expect(await text('SR-4')).toBe('Step 1 of 2');
+    expect(await text('SR-5')).toBe('Waiting for approval by Tariq Mehmood, Sara Khan +2');
+    expect(await text('SR-3')).toBe('Step 2 of 3 · Install');
+    expect(await text('SR-4')).toBe('Step 1 of 2 · Fulfilment'); // an internal step stays unnamed
     expect(
       within(screen.getByTestId('portal-service-request-SR-1')).getByText(/^Raised /),
     ).toBeDefined();

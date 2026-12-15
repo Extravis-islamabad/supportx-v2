@@ -46,20 +46,26 @@ export function ServiceRequestsPage() {
     },
     { covers: [portalRequestKeys.all] },
   );
+  // Haider, 12-15: name what it waits on. Approvers by name (D-180), two then "+N"; a step by
+  // its place and name, "Fulfilment" for an internal one (its name stays hidden, REQ-SR-051).
   const waitingText = (w: Waiting) => {
     if (w.kind === 'approval') {
       const names = w.names ?? [];
       if (names.length > 0) {
-        return t('portal.requests.waiting_approval_by', { names: listFormat(names) });
+        const shown = listFormat(names.slice(0, 2));
+        const more = names.length - 2;
+        return t('portal.requests.waiting_approval_by', {
+          names: more > 0 ? t('portal.requests.names_more', { names: shown, more }) : shown,
+        });
       }
       return w.administrators
         ? t('portal.requests.waiting_approval_admins')
         : t('portal_waiting.approval');
     }
-    if (w.step != null) return t('portal.requests.now_at', { step: w.step });
-    return t('portal.service_requests.step', {
+    return t('portal.requests.step_named', {
       n: String(w.position ?? ''),
       total: String(w.total ?? ''),
+      step: w.step ?? t('portal.requests.fulfilment'),
     });
   };
   if (list.error) reportError(list.error);
