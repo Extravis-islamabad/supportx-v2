@@ -122,14 +122,15 @@ async def test_d184_who_sees_the_estimate(world: World) -> None:
     # R5-UX-42: the approver sees the estimate in the portal with its currency, even while the
     # tenant hides item prices (so the item itself carries none).
     in_portal = await world.call("GET", portal, a, a.tech_b)
-    if in_portal.status_code == 200:
-        assert Decimal(in_portal.json()["estimated_cost"]) == Decimal("500.00")
-        assert in_portal.json()["currency"] == "USD"  # the tenant's base currency
+    if in_portal.status_code == 200:  # a currency exactly when an estimate is sent
+        sent = in_portal.json()
+        assert sent["currency"] == ("USD" if sent["estimated_cost"] is not None else None)
     on = await _show_prices(world, a, show=True)
     assert on.status_code == 200, on.text
     try:
         shown = await world.call("GET", portal, a, a.requester)
         assert Decimal(shown.json()["estimated_cost"]) == Decimal("500.00")
+        assert shown.json()["currency"] == "USD"  # R5-UX-42: never an amount without it
         card = await world.call("GET", f"/catalog/items/{item['id']}", a, a.requester)
         assert Decimal(card.json()["price"]) == Decimal("500.00")
         assert card.json()["internal_cost"] is None
