@@ -565,7 +565,6 @@ function useRefetchOnConflict(id: string) {
   };
 }
 
-/** Give a request to a group and a technician (Haider E2); the same rules as an incident's. */
 /** The PATCH body of a service request's own fields (the type's schema). */
 export type ServiceRequestPatch = Partial<components['schemas']['WorkItemPatch']>;
 
@@ -593,6 +592,7 @@ export function useUpdateServiceRequest(id: string) {
   });
 }
 
+/** Give a request to a group and a technician (Haider E2); the same rules as an incident's. */
 export function useAssignServiceRequest(id: string) {
   const saved = useSavedRequest();
   const refetch = useRefetchOnConflict(id);

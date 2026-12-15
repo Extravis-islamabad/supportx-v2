@@ -1,7 +1,7 @@
 import { EnvironmentOutlined, ShoppingCartOutlined, TeamOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Descriptions, Flex, Result, Skeleton, Typography } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
@@ -211,6 +211,9 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   const [assignPreset, setAssignPreset] = useState<
     { groupId?: string | null; technicianId?: string | null } | undefined
   >(undefined);
+  // The value that opened the assign dialog gets focus back when it closes (lane C, #959): the
+  // dialog's body unmounts, so Ant Design's own return of focus has nothing to go back to.
+  const focusAfterAssign = useRef<string | null>(null);
   const updateInline = useUpdateServiceRequest(r.id);
   const assignInline = useAssignServiceRequest(r.id);
   const mayEdit = (field: string) =>
@@ -471,27 +474,30 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                         {itemName(item.data, locale)}
                       </ChipValue>
                     </PropertyRow>
-                    {(groupName !== undefined || mayAssign) && (
-                      <PropertyRow label={t('work_item.field.group_id')}>
-                        {/* A group move needs a reason and may hand it over (D-053): the value
+                    {/* A hidden group (ADR-047) stays hidden, assign rights or not (lane B, #959). */}
+                    {!(r.hidden_fields ?? []).includes('group_id') &&
+                      (groupName !== undefined || mayAssign) && (
+                        <PropertyRow label={t('work_item.field.group_id')}>
+                          {/* A group move needs a reason and may hand it over (D-053): the value
                             opens the assign dialog, preset. */}
-                        {mayAssign ? (
-                          <EditableValue
-                            label={t('work_item.field.group_id')}
-                            testId="sr-panel-edit-group_id"
-                            empty={groupName === undefined}
-                            onEdit={() => {
-                              setAssignPreset({ groupId: r.group_id });
-                              setAssigning(true);
-                            }}
-                          >
+                          {mayAssign ? (
+                            <EditableValue
+                              label={t('work_item.field.group_id')}
+                              testId="sr-panel-edit-group_id"
+                              empty={groupName === undefined}
+                              onEdit={() => {
+                                focusAfterAssign.current = 'sr-panel-edit-group_id';
+                                setAssignPreset({ groupId: r.group_id });
+                                setAssigning(true);
+                              }}
+                            >
+                              <ChipValue icon={<TeamOutlined />}>{groupName ?? ''}</ChipValue>
+                            </EditableValue>
+                          ) : (
                             <ChipValue icon={<TeamOutlined />}>{groupName ?? ''}</ChipValue>
-                          </EditableValue>
-                        ) : (
-                          <ChipValue icon={<TeamOutlined />}>{groupName ?? ''}</ChipValue>
-                        )}
-                      </PropertyRow>
-                    )}
+                          )}
+                        </PropertyRow>
+                      )}
                     <PropertyRow label={t('work_item.field.technician_id')}>
                       <InlineField<string | null>
                         field="technician_id"
@@ -755,6 +761,13 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
         onClose={() => {
           setAssigning(false);
           setAssignPreset(undefined);
+          const back = focusAfterAssign.current;
+          focusAfterAssign.current = null;
+          if (back !== null) {
+            window.setTimeout(() => {
+              document.querySelector<HTMLElement>(`[data-testid="${back}"]`)?.focus();
+            });
+          }
         }}
         refresh={reload}
       />
