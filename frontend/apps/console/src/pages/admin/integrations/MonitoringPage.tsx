@@ -1,3 +1,4 @@
+import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -675,22 +676,22 @@ function ConnectionForm({
         label={t('monitoring.connection.base_url')}
         htmlFor={`${prefix}-url`}
         required
-        validateStatus={
-          urlError !== null || (baseUrl !== '' && !urlOk)
-            ? 'error'
-            : /^http:\/\//i.test(baseUrl.trim())
-              ? 'warning'
-              : undefined
-        }
+        validateStatus={urlError !== null || (baseUrl !== '' && !urlOk) ? 'error' : undefined}
         help={
           urlError ??
-          (baseUrl !== '' && !urlOk
-            ? t('monitoring.connection.base_url_invalid')
-            : // Plain http works only for a host the installation lists (a dev receiver): said
-              // before saving, not after a silent failure (lane C's QA, 12-15).
-              /^http:\/\//i.test(baseUrl.trim())
-              ? t('monitoring.connection.base_url_http_warning')
-              : t('monitoring.connection.base_url_help'))
+          (baseUrl !== '' && !urlOk ? (
+            t('monitoring.connection.base_url_invalid')
+          ) : /^http:\/\//i.test(baseUrl.trim()) ? (
+            // Plain http works only for a host the installation lists (a dev receiver): said
+            // before saving (lane C's QA, 12-15). In the text colour with a warning icon, never
+            // Ant Design's warning yellow (1.90:1 at 12 px; lane C's #955 check).
+            <Typography.Text data-testid="monitoring-connection-http-warning">
+              <ExclamationCircleOutlined aria-hidden />{' '}
+              {t('monitoring.connection.base_url_http_warning')}
+            </Typography.Text>
+          ) : (
+            t('monitoring.connection.base_url_help')
+          ))
         }
       >
         <Input
@@ -956,8 +957,9 @@ function TopologyRuns({ connectionId }: { connectionId: string }) {
           {
             key: 'what',
             title: t('monitoring.runs.what'),
+            // The outcome only once the run is done; a running one says nothing yet (lane C, #955).
             render: (_, run) =>
-              run.error_code !== null ? (
+              run.state === 'running' ? null : run.error_code !== null ? (
                 <Typography.Text type="danger">
                   {t(`monitoring_reason.${run.error_code}`)}
                 </Typography.Text>

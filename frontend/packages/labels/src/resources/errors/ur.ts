@@ -57,6 +57,7 @@ export const ur: LabelResource = {
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
+  'errors.approval_own_request': 'آپ اپنی درخواست اپنے گروپ کے ذریعے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
@@ -242,9 +243,13 @@ export const ur: LabelResource = {
     'اس آئٹم کی درخواستیں موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اس کے بجائے اسے ختم کریں۔',
   'errors.catalog_item_incomplete': 'طے شدہ وقت پر آئٹم مکمل نہیں تھا، اس لیے یہ مسودہ ہی رہا۔',
   'errors.catalog_item_not_found': 'یہ کیٹلاگ آئٹم موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_not_published': 'یہ آئٹم ابھی شائع نہیں ہوا۔ پہلے اسے شائع کریں۔',
+  'errors.catalog_item_nothing_to_discard': 'رد کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
+  'errors.catalog_item_nothing_to_publish': 'شائع کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
   'errors.catalog_item_retired':
     'یہ آئٹم اب پیش نہیں کیا جاتا، اس لیے اسے دوبارہ درخواست نہیں کیا جا سکتا۔',
   'errors.catalog_item_unavailable': 'یہ آئٹم اس وقت آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_version_not_found': 'آئٹم کا یہ ورژن نہیں ملا۔',
   'errors.category_not_found': 'یہ زمرہ موجود نہیں۔',
   'errors.certificate_invalid':
     'سرٹیفکیٹ پڑھا نہیں جا سکا۔ PEM کو اس کی پرائیویٹ کی کے ساتھ پیسٹ کریں۔',
@@ -275,6 +280,20 @@ export const ur: LabelResource = {
   'errors.console_requester_only': 'یہ اکاؤنٹ درخواست گزار پورٹل استعمال کرتا ہے، کنسول نہیں۔',
   'errors.contact_editing_off':
     'آپ کی تنظیم یہاں رابطے کی تفصیلات بدلنے کی اجازت نہیں دیتی۔ سروس ڈیسک سے پوچھیں۔',
+  'errors.contract_action_not_allowed': 'اس حالت کے معاہدے پر یہ نہیں ہو سکتا۔',
+  'errors.contract_cannot_activate':
+    'یہ معاہدہ ابھی فعال نہیں ہو سکتا۔ اس کی تاریخیں اور وینڈر دیکھیں۔',
+  'errors.contract_closed': 'یہ معاہدہ {{status}} ہے اور تبدیل نہیں ہو سکتا۔',
+  'errors.contract_has_children':
+    'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
+  'errors.contract_not_found': 'یہ معاہدہ موجود نہیں یا حذف ہو چکا ہے۔',
+  'errors.contract_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی؛ اسے ریٹائر کریں۔',
+  'errors.contract_type_exists': 'اس کوڈ کی معاہدے کی قسم پہلے سے موجود ہے۔',
+  'errors.contract_type_in_use_one':
+    'ایک معاہدہ یہ قسم استعمال کرتا ہے، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
+  'errors.contract_type_in_use_other':
+    '{{count}} معاہدے یہ قسم استعمال کرتے ہیں، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
+  'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
   'errors.cost_rate_date_taken': 'اس فرد کی اسی وقت سے ایک لاگت پہلے سے ہے۔ اسی کو بدلیں۔',
@@ -553,6 +572,16 @@ export const ur: LabelResource = {
   'errors.field.conflict_blocks':
     'روکنے والا ٹکراؤ تسلیم نہیں کیا جا سکتا۔ کوئی اور وقت چنیں، یا اجازت رکھنے والا وجہ کے ساتھ اسے آگے بڑھنے دے سکتا ہے۔',
   'errors.field.conflict_not_found': 'یہ ٹکراؤ اب موجود نہیں۔ فہرست موجودہ ٹکراؤ دکھاتی ہے۔',
+  'errors.field.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ کے بعد ہونی چاہیے۔',
+  'errors.field.contract_end_required': 'مقررہ مدت کے معاہدے کو اختتامی تاریخ درکار ہے۔',
+  'errors.field.contract_open_term_has_end':
+    'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
+  'errors.field.contract_parent_loop':
+    'معاہدہ براہِ راست یا دوسروں کے ذریعے اپنا والد نہیں ہو سکتا۔',
+  'errors.field.contract_type_built_in': 'بلٹ اِن قسم کا نام بدلا نہیں جا سکتا۔',
+  'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
+  'errors.field.contract_type_name_too_long':
+    'قسم کا نام زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.country_invalid': 'فہرست میں سے ملک چنیں۔',
   'errors.field.criteria_required': 'کم از کم ایک چیز بتائیں جسے اصول گزرنے دے۔',
   'errors.field.criteria_too_large': 'یہ اصول بہت کچھ بتاتا ہے۔ اسے چھوٹے اصولوں میں بانٹیں۔',
@@ -812,6 +841,7 @@ export const ur: LabelResource = {
     'پہلے خلاف ورزی کی ایک وجہ شامل کریں: انتخاب کے لیے کوئی وجہ نہ ہو تو خلاف ورزی والے ریکارڈ حل نہیں ہو سکیں گے۔',
   'errors.field.no_default_allowed': 'اس فیلڈ کی ابتدائی قدر نہیں ہو سکتی۔',
   'errors.field.no_technician': 'اس درخواست پر ابھی کسی کو مقرر نہیں کیا گیا۔',
+  'errors.field.not_a_business_service': 'ایسی کاروباری سروس منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.not_a_field': 'اس قسم کے لیے یہ فیلڈ موجود نہیں۔',
   'errors.field.not_a_form_field': 'یہ فیلڈ فارم میں نہیں ہے۔',
   'errors.field.not_a_person_question':
@@ -915,6 +945,8 @@ export const ur: LabelResource = {
   'errors.field.role_held_by_record':
     'یہ کردار ریکارڈ کے اپنے فیلڈ سے آتا ہے۔ اسے تفصیلات کے پینل میں بدلیں۔',
   'errors.field.rule_too_deep': 'شرطیں زیادہ سے زیادہ تین سطحوں تک ایک دوسرے کے اندر ہو سکتی ہیں۔',
+  'errors.field.same_as_resolution_update_only':
+    'صرف اپ ڈیٹ ہدف ہی حل کے ہدف کا کیلنڈر استعمال کر سکتا ہے۔',
   'errors.field.same_folder': 'اس کی رپورٹس کے لیے کوئی دوسرا فولڈر منتخب کریں۔',
   'errors.field.schedule_never_runs': 'ان تاریخوں کے ساتھ شیڈول کبھی نہیں چلے گا۔',
   'errors.field.scope_not_allowed': 'یہ دائرہ اس اجازت کے لیے دستیاب نہیں۔',

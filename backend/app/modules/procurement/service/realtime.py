@@ -1,16 +1,42 @@
-"""Vendors on realtime (WP-011 pattern; docs/architecture/realtime.md).
+"""Procurement on realtime (WP-011 pattern; docs/architecture/realtime.md; architecture.md §8.1).
 
-Vendors are shared reference data every purchasing and asset screen reads: a change goes to the
-tenant-wide channel with the vendor's ID and changed field names, and open screens refetch
-through the API, which checks permissions.
+Channels this module decides about:
+    t:{tenant}:broadcast         a vendor changed (shared reference data every purchasing and
+                                 asset screen reads): its ID and changed field names
+    t:{tenant}:queue:contracts…  the contract list (LiveList; contracts are tenant-wide in V1, so
+                                 one audience: everyone holding contracts.view)
+    t:{tenant}:contract:{id}     one contract, for whoever may read contracts (with presence)
+
+Payloads carry IDs, the status code, changed field names and the version only (rule c); open
+screens refetch through the API, which checks permissions.
 """
 
+import uuid
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.procurement.infra.models import Contract
+from app.modules.procurement.service.contracts import DELETE as CONTRACTS_DELETE
+from app.modules.procurement.service.contracts import VIEW as CONTRACTS_VIEW
 from app.shared.events import EventEnvelope
-from app.shared.realtime import Publication, RealtimeEffects, RealtimeRoute, broadcast
+from app.shared.realtime import (
+    ChannelAccess,
+    ChannelRequest,
+    ChannelSpec,
+    LiveList,
+    Publication,
+    RealtimeEffects,
+    RealtimeRoute,
+    broadcast,
+    record,
+)
 
 VENDORS_CHANGED = "procurement.vendors_changed"
+CONTRACT_TYPES_CHANGED = "procurement.contract_types_changed"
+CONTRACT_KIND = "contract"
+CONTRACT_CHANGED = "procurement.contract.changed"
+CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
 
 
 async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
@@ -29,4 +55,65 @@ async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> Rea
     )
 
 
-ROUTES = [RealtimeRoute(("procurement.vendor.changed",), _vendor_changed)]
+async def _contract_type_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """Every screen showing types (pickers, lists, the admin) refetches them (REQ-CON-002)."""
+    del session
+    kind = str(envelope.payload["type_id"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                CONTRACT_TYPES_CHANGED,
+                ids=(kind,),
+                fields=tuple(envelope.payload.get("changed_fields", ())),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
+async def _contract_channel(request: ChannelRequest) -> ChannelAccess | None:
+    try:
+        contract_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    # Tenant-wide in V1: whoever reads contracts may follow any of the tenant's (RLS keeps the
+    # channel's tenant to the reader's own). A contract in the trash is followed only by those who
+    # may see the trash (contracts.delete), as its list (lane C's #934 review).
+    if not request.subject.holds(CONTRACTS_VIEW):
+        return None
+    deleted_at = await request.session.scalar(
+        select(Contract.deleted_at).where(Contract.id == contract_id)
+    )
+    if deleted_at is not None and not request.subject.holds(CONTRACTS_DELETE):
+        return None
+    return ChannelAccess(presence=True)
+
+
+async def _contract_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    contract = uuid.UUID(str(envelope.payload["contract_id"]))
+    fields = tuple(envelope.payload.get("changed_fields", ()))
+    actor = envelope.actor.id if envelope.actor.type == "user" else None
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, CONTRACT_KIND, contract),
+                CONTRACT_CHANGED,
+                ids=(str(contract),),
+                fields=fields,
+                version=envelope.aggregate_version,
+                actor_id=actor,
+            ),
+            *CONTRACTS.publications(envelope.tenant_id, CONTRACT_CHANGED, contract, actor_id=actor),
+        ]
+    )
+
+
+CHANNELS = [CONTRACTS.spec(), ChannelSpec(kind=CONTRACT_KIND, authorize=_contract_channel)]
+
+ROUTES = [
+    RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
+    RealtimeRoute(("procurement.contract.changed",), _contract_changed),
+    RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
+]

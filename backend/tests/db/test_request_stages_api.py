@@ -179,14 +179,14 @@ async def test_every_stage_skipped_approves_the_request_at_once(world: World) ->
 
 
 async def test_the_requester_never_approves_their_own_request(world: World) -> None:
-    """The coordinator's S2 condition 2: left out even with self-approval on, and audited."""
+    """S2 condition 2: without the item's "self-approval allowed", left out, and audited."""
     a = world.a
     before = await world.sql(
         "SELECT count(*) AS n FROM audit_entries WHERE tenant_id = $1 AND action = $2",
         a.tenant,
         "service_request.approver_was_requester",
     )
-    record = await _raised(world, a, [_person(a.requester, self_approval=True), _person(a.tech_b)])
+    record = await _raised(world, a, [_person(a.requester), _person(a.tech_b)])
     [entry] = _of(await approvals(world, a, a.admin, record), 1)
     assert (entry["approver_id"], entry["origin"], entry["route_reason"]) == (
         None,
@@ -199,6 +199,22 @@ async def test_the_requester_never_approves_their_own_request(world: World) -> N
         "service_request.approver_was_requester",
     )
     assert after[0]["n"] == before[0]["n"] + 1
+
+
+async def test_the_item_flag_lets_the_requester_approve_their_own_request(world: World) -> None:
+    """D-223's answer (Haider, 2026-12-15): with "self-approval allowed" the flag wins.
+
+    The requester is the stage's approver (no longer left out under condition 2), and their
+    decision is audited as self-approved (tests/db/test_own_group_approval_api.py).
+    """
+    a = world.a
+    record = await _raised(world, a, [_person(a.requester, self_approval=True), _person(a.tech_b)])
+    [entry] = _of(await approvals(world, a, a.admin, record), 1)
+    assert (entry["approver_id"], entry["origin"], entry["route_reason"]) == (
+        str(a.requester),
+        "named",
+        None,
+    )
 
 
 async def test_a_stage_naming_nobody_goes_to_the_administrators_recorded(world: World) -> None:
@@ -396,6 +412,16 @@ async def test_a_downgrade_finishes_requests_in_flight_and_refuses_new_ones_clea
         headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
     )
     assert reduced.status_code == 200, reduced.text
+    # The reduced approval goes live when published (WP-047b S4a, REQ-CAT-025 AC3).
+    published = await world.call(
+        "POST",
+        f"{path}/publish",
+        org,
+        admin,
+        json={},
+        headers={"If-Match": f'"{reduced.json()["version"]}"', **CONSOLE},
+    )
+    assert published.status_code == 200, published.text
     later = await raise_request(
         world, org, requester, catalog_item_id=item["id"], answers={"model": "air"}
     )

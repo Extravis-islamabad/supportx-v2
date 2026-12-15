@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '../test/render';
+import { contrastRatio } from '../tones';
 import { HandedOff } from './handedOff';
 import { InlineField } from './InlineField';
 
@@ -167,7 +168,16 @@ describe('InlineField', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
     expect(screen.queryByTestId('inline-changed-site_id')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'live update' }));
-    expect(screen.getByTestId('inline-changed-site_id').textContent).toContain('Site');
+    const note = screen.getByTestId('inline-changed-site_id');
+    expect(note.textContent).toContain('Site');
+    // Readable on the light card (lane C's #959 review: antd's warning yellow was 1.90:1).
+    const hex = (rgb: string) =>
+      '#' +
+      (rgb.match(/\d+/g) ?? [])
+        .slice(0, 3)
+        .map((n) => Number(n).toString(16).padStart(2, '0'))
+        .join('');
+    expect(contrastRatio(hex(note.style.color), '#ffffff')).toBeGreaterThanOrEqual(4.5);
     fireEvent.click(screen.getByTestId('inline-save-site_id'));
     await waitFor(() => {
       expect(save).toHaveBeenCalledWith({ site_id: 'hq' }, 4);

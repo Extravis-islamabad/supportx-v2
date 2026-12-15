@@ -1,23 +1,34 @@
-"""Procurement module (architecture.md §2.11, §6.1; parity 07 §29): vendors for now.
+"""Procurement module (architecture.md §2.11, §6.1; parity 07 §29-32): vendors and contracts.
 
-WP-049a session 2 brings the minimal part assets need: vendors as first-class records
-(REQ-PUR-001), with their own list and API. WP-054 adds purchase requests, orders and contracts
-here, with no ADR (the approved WP-049 plan). Licensed with the `procurement` feature.
+WP-049a session 2 brought vendors as first-class records (REQ-PUR-001). WP-054 S1 adds contracts
+(REQ-CON-001..005, 011, 012, 015), with no ADR (the approved WP-049 and WP-054 plans). Licensed
+with the `procurement` feature.
 
-Public interface for other modules: `vendor_problem` (may a record name this vendor: not found,
-or inactive and not already its vendor), `vendor_names` (for display), and
-`register_vendor_usage` (a module whose records name vendors says how many do, so a vendor in
-use cannot be deleted). WP-049b S4b (REQ-AST-053, the vendor import from the asset screens):
-`create_vendor` and `update_vendor` (the same calls as the API, with their permissions),
-`find_vendor` and `find_vendor_id` (by name; S4c: `find_vendors`, many names in one query), and
-the permissions `VENDORS_CREATE` and `VENDORS_MANAGE`.
+Public interface for other modules:
+- vendors: `vendor_problem` (may a record name this vendor), `vendor_names` (display),
+  `register_vendor_usage` (a module whose records name vendors says how many do, so a vendor in
+  use cannot be deleted); the import calls `create_vendor`, `update_vendor`, `find_vendor`,
+  `find_vendor_id`, `find_vendors`, and the permissions `VENDORS_CREATE`, `VENDORS_MANAGE`;
+- contracts: `register_item_resolver(kind, resolver)` (assets and cmdb resolve the IDs a
+  contract covers, rule e) and `CoveredItem`, the shape a resolver returns.
 """
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.events import EVENTS
-from app.modules.procurement.service.realtime import ROUTES
+from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service import person_data
+from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
+from app.modules.procurement.service.contracts import (
+    CoveredItem,
+    contract_count_of,
+    expiry_sweep,
+    register_item_resolver,
+    unregister_item_resolver,
+)
+from app.modules.procurement.service.realtime import CHANNELS, ROUTES
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -33,27 +44,49 @@ from app.modules.procurement.service.vendors import (
     vendor_report_names,
 )
 from app.shared.reporting import register_names
+from app.shared.schedules import ScheduleSpec
 
 FEATURE = "procurement"
 
-# Technicians see vendors (asset forms show and pick them); adding and changing vendors is for
-# admins and the roles they make, until the product owner says otherwise.
+# Technicians see vendors and contracts (asset forms show and pick them, the asset and CI pages
+# show their contracts); adding and changing them is for admins and the roles they make, until
+# the product owner says otherwise.
 PERMISSIONS = (
     PermissionSpec(VIEW, FEATURE, defaults=(("technician", "all"),)),
     PermissionSpec(CREATE, FEATURE),
     PermissionSpec(MANAGE, FEATURE),
+    PermissionSpec(contract_service.VIEW, FEATURE, defaults=(("technician", "all"),)),
+    PermissionSpec(contract_service.CREATE, FEATURE),
+    PermissionSpec(contract_service.EDIT, FEATURE),
+    PermissionSpec(contract_service.CANCEL, FEATURE),
+    PermissionSpec(contract_service.DELETE, FEATURE),
+    # REQ-CON-002: the contract types (add, rename, colour, retire, remove).
+    PermissionSpec(contract_service.CONFIGURE, FEATURE),
+    # D-164: a contract's cost (admins and the roles they make; no built-in role holds it).
+    PermissionSpec(contract_service.VIEW_COSTS, FEATURE),
 )
 
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
 register_names("vendor", vendor_report_names)
+# A vendor named on a live contract cannot be deleted (vendors.delete counts every module's).
+register_vendor_usage(contract_count_of)
+# ADR-052 §4: an erased person's contracts pass to their successor.
+person_data.register()
 
 module = ModuleSpec(
     name="procurement",
-    routers=[router],
+    routers=[router, contract_router],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
+    channels=CHANNELS,
     realtime=ROUTES,
+    schedules=[
+        # REQ-CON-003 AC1: hourly, so each tenant's midnight is caught in its own time zone.
+        ScheduleSpec(
+            "procurement__contract_expiry", 3600, expiry_sweep, when_read_only=EXPIRY_READ_ONLY
+        ),
+    ],
 )
 
 VENDORS_CREATE = CREATE
@@ -62,12 +95,15 @@ VENDORS_MANAGE = MANAGE
 __all__ = [
     "VENDORS_CREATE",
     "VENDORS_MANAGE",
+    "CoveredItem",
     "create_vendor",
     "find_vendor",
     "find_vendor_id",
     "find_vendors",
     "module",
+    "register_item_resolver",
     "register_vendor_usage",
+    "unregister_item_resolver",
     "update_vendor",
     "vendor_names",
     "vendor_problem",

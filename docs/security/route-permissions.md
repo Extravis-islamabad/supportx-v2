@@ -315,6 +315,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/automation/workflows/{workflow_id}/versions` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/{workflow_id}/versions/{number}/occupancy` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/{workflow_id}/versions/{number}/steps` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
+| GET | `/api/v1/catalog/business-services/{service_id}/cis` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | DELETE | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
@@ -330,12 +331,19 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/discard` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/publish` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/versions` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/versions/compare` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/versions/{number}/restore` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/working` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/starter` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/starter/publish` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/technical-view` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/change-boards` | `changes.view` or `config.service_desk` or `settings.manage` | changes.view: all/site/group/own; config.service_desk: all; settings.manage: all | `change` (module, permission); `incident` (permission) |
 | POST | `/api/v1/change-boards` | `changes.manage_boards` or `settings.manage` | changes.manage_boards: all; settings.manage: all | `change` (module, permission) |
 | DELETE | `/api/v1/change-boards/{board_id}` | `changes.manage_boards` or `settings.manage` | changes.manage_boards: all; settings.manage: all | `change` (module, permission) |
@@ -1225,6 +1233,19 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/worklogs` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | PATCH | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/procurement/contract-types` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contract-types` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contract-types/{type_id}` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/contract-types/{type_id}` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/restore` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/{action}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
@@ -2031,6 +2052,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | team_lead | `changes.take` | group | group |
 | team_lead | `changes.view` | all | all |
 | team_lead | `cmdb.view` | all | all |
+| team_lead | `contracts.view` | all | all |
 | team_lead | `dashboards.create` | own | own |
 | team_lead | `departments.view` | all | all |
 | team_lead | `groups.manage_own` | all | all |
@@ -2121,6 +2143,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `changes.take` | group | all |
 | technician | `changes.view` | all | all |
 | technician | `cmdb.view` | all | all |
+| technician | `contracts.view` | all | all |
 | technician | `dashboards.create` | own | own |
 | technician | `departments.view` | all | all |
 | technician | `groups.view` | all | all |
@@ -2247,6 +2270,13 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `config.organisation` | all | all |
 | tenant_admin | `config.reports` | all | all |
 | tenant_admin | `config.service_desk` | all | all |
+| tenant_admin | `contracts.cancel` | all | all |
+| tenant_admin | `contracts.configure` | all | all |
+| tenant_admin | `contracts.create` | all | all |
+| tenant_admin | `contracts.delete` | all | all |
+| tenant_admin | `contracts.edit` | all | all |
+| tenant_admin | `contracts.view` | all | all |
+| tenant_admin | `contracts.view_costs` | all | all |
 | tenant_admin | `dashboards.create` | own | own |
 | tenant_admin | `dashboards.manage_defaults` | all | all |
 | tenant_admin | `dashboards.share` | all | all |
