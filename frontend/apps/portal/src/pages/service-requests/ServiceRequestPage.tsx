@@ -52,7 +52,7 @@ import {
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 import { RequestConversation } from './RequestConversation';
 import { DecisionDialog } from '../approvals/DecisionDialog';
-import { moneyText, periodText } from '../catalog/price';
+import { currencyOf, moneyText, periodText } from '../catalog/price';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
@@ -338,7 +338,11 @@ export function ServiceRequestPage() {
               <span data-testid="portal-sr-estimate">
                 {periodText(
                   t,
-                  moneyText(r.estimated_cost, item.data?.currency, intlLocale) ?? '',
+                  moneyText(
+                    r.estimated_cost,
+                    currencyOf(item.data?.currency, r.currency),
+                    intlLocale,
+                  ) ?? '',
                   r.estimate_period,
                 )}
               </span>
