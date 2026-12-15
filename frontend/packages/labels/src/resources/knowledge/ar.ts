@@ -350,7 +350,7 @@ export const ar: LabelResource = {
   'knowledge.portal.featured': 'مميّزة',
   'knowledge.portal.intro': 'إجابات وأدلة يمكنك استخدامها بنفسك.',
   'knowledge.portal.no_results': 'لا توجد مقالات تطابق هذه الكلمات.',
-  'knowledge.portal.no_results_hint': 'جرّب كلمات أخرى، أو اسأل مكتب الخدمة.',
+  'knowledge.portal.no_results_hint': 'جرّب كلمات أخرى، أو أبلغ عن مشكلة.',
   'knowledge.portal.off_body': 'لا تشارك مؤسستك مقالات المعرفة في البوابة.',
   'knowledge.portal.off_title': 'المعرفة غير متاحة',
   'knowledge.portal.popular': 'الأكثر شيوعًا',

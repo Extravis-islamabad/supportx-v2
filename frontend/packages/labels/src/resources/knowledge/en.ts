@@ -344,7 +344,7 @@ export const en = {
   'knowledge.portal.featured': 'Featured',
   'knowledge.portal.intro': 'Answers and guides you can use on your own.',
   'knowledge.portal.no_results': 'No articles match these words.',
-  'knowledge.portal.no_results_hint': 'Try other words, or ask the service desk.',
+  'knowledge.portal.no_results_hint': 'Try other words, or report an issue.',
   'knowledge.portal.off_body': 'Your organisation does not share knowledge articles in the portal.',
   'knowledge.portal.off_title': 'Knowledge is not available',
   'knowledge.portal.popular': 'Popular',

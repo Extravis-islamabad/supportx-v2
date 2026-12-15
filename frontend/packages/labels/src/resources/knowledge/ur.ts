@@ -346,7 +346,7 @@ export const ur: LabelResource = {
   'knowledge.portal.featured': 'نمایاں',
   'knowledge.portal.intro': 'جوابات اور رہنمائی جنہیں آپ خود استعمال کر سکتے ہیں۔',
   'knowledge.portal.no_results': 'ان الفاظ سے کوئی مضمون نہیں ملا۔',
-  'knowledge.portal.no_results_hint': 'دوسرے الفاظ آزمائیں، یا سروس ڈیسک سے پوچھیں۔',
+  'knowledge.portal.no_results_hint': 'دوسرے الفاظ آزمائیں، یا مسئلہ بتائیں۔',
   'knowledge.portal.off_body': 'آپ کی تنظیم پورٹل میں علمی مضامین شیئر نہیں کرتی۔',
   'knowledge.portal.off_title': 'علمی ذخیرہ دستیاب نہیں',
   'knowledge.portal.popular': 'مقبول',
