@@ -95,6 +95,8 @@ export const en = {
     'Escalated, but no backup, manager or group member could take it',
   'approval_route_reason.no_holder': 'Nobody holds the approving role yet',
   'approval_route_reason.no_manager': 'No manager on record, so it went to the fallback approver.',
+  'approval_route_reason.own_request_via_group':
+    'The requester belongs to the approving group, so its lead or an administrator decides.',
   'approval_route_reason.segregation_of_duties':
     'The approver is also the implementer, who may not approve',
   'approval_route_reason.self_approval_blocked':

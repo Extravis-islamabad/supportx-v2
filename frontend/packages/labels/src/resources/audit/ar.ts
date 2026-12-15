@@ -171,7 +171,9 @@ export const ar: LabelResource = {
   'audit.action.change.approval_fallback_not_needed':
     'لم تعد هناك حاجة إلى مسؤولي الموافقات: أصبح للدور حامل',
   'audit.action.change.approval_rerouted': 'أُحيلت الموافقة إلى مسؤولي الموافقات',
+  'audit.action.change.approval_self_approved': 'وافق ذاتيًا: تغييره هو، حيث يُسمح بالموافقة الذاتية',
   'audit.action.change.approver_joined': 'انضم حامل دور جديد إلى الموافقة المنتظرة',
+  'audit.action.change.approver_refused_own_group': 'رُفض كمعتمِد: تغييره هو، عبر مجموعة ينتمي إليها',
   'audit.action.change.approver_refused_self_named': 'رُفض كموافِق: عيّن نفسه في الدور',
   'audit.action.change.approver_removed_from_role': 'أُغلقت الموافقة المنتظرة لحامل دور سابق',
   'audit.action.change.assigned': 'غيّر إسناد تغيير',
@@ -426,6 +428,8 @@ export const ar: LabelResource = {
   'audit.action.problem.access_changed': 'غيّر صلاحيات الوصول إلى مشكلة',
   'audit.action.problem.approval_decided': 'وافق على مشكلة أو رفضها',
   'audit.action.problem.approval_requested': 'طلب موافقة على مشكلة',
+  'audit.action.problem.approval_self_approved':
+    'وافق ذاتيًا: مشكلته هو، حيث يُسمح بالموافقة الذاتية',
   'audit.action.problem.assigned': 'غيّر إسناد مشكلة',
   'audit.action.problem.bulk_started': 'بدأ تغييرًا جماعيًا للمشكلات',
   'audit.action.problem.canceled': 'ألغى مشكلة',
@@ -479,7 +483,11 @@ export const ar: LabelResource = {
   'audit.action.release.approval_decided': 'وافق على إصدار أو رفضه',
   'audit.action.release.approval_fallback_not_needed':
     'لم تعد هناك حاجة إلى مسؤولي الموافقات: أصبح للدور حامل',
+  'audit.action.release.approval_self_approved':
+    'وافق ذاتيًا: إصداره هو، حيث يُسمح بالموافقة الذاتية',
   'audit.action.release.approver_joined': 'انضم حامل دور جديد إلى الموافقة المنتظرة',
+  'audit.action.release.approver_refused_own_group':
+    'رُفض كمعتمِد: إصداره هو، عبر مجموعة ينتمي إليها',
   'audit.action.release.approver_refused_self_named': 'رُفض كموافِق: عيّن نفسه في الدور',
   'audit.action.release.approver_removed_from_role': 'أُغلقت الموافقة المنتظرة لحامل دور سابق',
   'audit.action.release.assigned': 'غيّر إسناد إصدار',
@@ -546,8 +554,12 @@ export const ar: LabelResource = {
   'audit.action.service_request.approval_mail_ignored': 'لم يُطبِّق ردًا بالبريد على موافقة',
   'audit.action.service_request.approval_requested': 'طلب من أشخاص محددين الموافقة على طلب خدمة',
   'audit.action.service_request.approval_restarted': 'بدأت موافقة طلب خدمة من جديد بعد تغيير',
+  'audit.action.service_request.approval_self_approved':
+    'وافق ذاتيًا: طلبه هو، حيث يُسمح بالموافقة الذاتية',
   'audit.action.service_request.approved_automatically':
     'تمت الموافقة تلقائيًا على مرحلة من طلب خدمة',
+  'audit.action.service_request.approver_refused_own_group':
+    'رُفض كمعتمِد: طلبه هو، عبر مجموعة ينتمي إليها',
   'audit.action.service_request.approver_was_requester': 'استبعد مقدّم الطلب من معتمدي طلبه',
   'audit.action.service_request.approvers_modified': 'غيّر الموافقين على طلب خدمة',
   'audit.action.service_request.assigned': 'غيّر إسناد طلب خدمة',
