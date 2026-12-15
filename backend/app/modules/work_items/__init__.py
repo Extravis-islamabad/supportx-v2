@@ -64,6 +64,7 @@ from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
+from app.modules.work_items.api.subject_approval_routes import router as subject_approval_router
 from app.modules.work_items.api.survey_answer_routes import portal_router as survey_portal_router
 from app.modules.work_items.api.survey_answer_routes import public_router as survey_link_router
 from app.modules.work_items.api.survey_routes import router as survey_router
@@ -319,6 +320,7 @@ module = ModuleSpec(
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
+        subject_approval_router,  # ADR-060: approvals of other records, and any approval by ID
         survey_router,  # the survey engine SV1: definitions for lane C's designer
         delegation_router,  # WP-047a S3b (REQ-SR-035): approval delegations
         change_board_router,  # WP-045b S2
@@ -346,6 +348,7 @@ module = ModuleSpec(
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
         None,  # approval settings: the engine is core, every type with approvals uses them
+        None,  # ADR-060: other records' approvals; each kind's module is licensed on its own
         None,  # surveys: incidents and requests are both Essentials; rights decide
         SERVICE_REQUEST.feature,  # approval delegations (WP-047a S3b): request approvals
         CHANGE.feature,  # change advisory boards
@@ -473,8 +476,26 @@ module = ModuleSpec(
 )
 
 # Ports for other modules (WP-020f): open work on a record, and channels that tell requesters.
+# ADR-060: approvals for other records, the port procurement and assets call.
+from app.modules.work_items.domain.approval_subjects import (  # noqa: E402 - the port, grouped
+    ApprovalSubject,
+    StageSpec,
+    SubjectPolicy,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - the port, grouped
+    ApprovalSummary,
+    SubjectOutcome,
+    register_subject_kind,
+    unregister_subject_kind,
+)
+from app.modules.work_items.service.subject_approvals import cancel as cancel_approval  # noqa: E402
+from app.modules.work_items.service.subject_approvals import request as request_approval  # noqa: E402
+from app.modules.work_items.service.subject_approvals import state_of as approval_state_of  # noqa: E402
+
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    "ApprovalSubject",
+    "ApprovalSummary",
     # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
     "ExternalProblemRefused",
     "ExternalRecordRef",
@@ -482,7 +503,12 @@ __all__ = [
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
+    "StageSpec",
+    "SubjectOutcome",
+    "SubjectPolicy",
     "add_requester_reply",
+    "approval_state_of",
+    "cancel_approval",
     "clear_problem_kind_labels",
     "create_from_external_problem",
     "external_problem_recovered",
@@ -495,8 +521,11 @@ __all__ = [
     "register_open_work",
     "register_problem_kind_labels",
     "register_requester_channel",
+    "register_subject_kind",
+    "request_approval",
     "resolution_notified",
     "unregister_open_work",
     "unregister_requester_channel",
+    "unregister_subject_kind",
     "update_from_external_problem",
 ]

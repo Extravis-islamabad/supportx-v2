@@ -55,6 +55,10 @@ export const en = {
   'errors.approval_not_found': 'This approval was not found.',
   'errors.approval_not_running':
     '{{display_id}} has no approval waiting, so its approvers can no longer be changed.',
+  'errors.approval_one_by_one':
+    'This one is decided on its own, with its amount in view: open it to approve.',
+  'errors.approval_own_side':
+    "You raised this, or are deciding for the person who did, so you can't approve it.",
   'errors.approval_pending': '{{display_id}} already waits for an approval.',
   'errors.approval_segregation': 'You cannot approve your own request.',
   'errors.archive_busy': 'You already have two downloads running. Try again in a minute.',

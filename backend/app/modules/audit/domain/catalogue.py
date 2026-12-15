@@ -494,6 +494,8 @@ ACTIONS: dict[str, Action] = _actions(
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
+    # ADR-060: any approval decided by its ID (another record's, or a work item's).
+    ("approval.decided", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),

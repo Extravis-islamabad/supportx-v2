@@ -1,0 +1,396 @@
+"""Approvals for other records (ADR-060): the port, the one decide, the inbox, the policy.
+
+The incident world (org A: admin, lead, three technicians, two requesters; org B for isolation)
+with two test kinds registered here: `test_money` (a money kind: its own side never approves,
+§5) and `test_plain`. Each shared rule runs for a test kind as the ADR asks (self, delegation,
+link, reroute, rules any/all/majority, stages, cancel); the PO's own refusals come with B2.
+"""
+
+import json
+import uuid
+from collections.abc import Iterator, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+
+from app.core.errors import PermissionDenied
+from app.core.tenancy import TenantContext
+from app.modules.identity_access import Subject, subject_for
+from app.modules.work_items import (
+    ApprovalSubject,
+    ApprovalSummary,
+    StageSpec,
+    SubjectOutcome,
+    SubjectPolicy,
+    approval_state_of,
+    cancel_approval,
+    register_subject_kind,
+    request_approval,
+    unregister_subject_kind,
+)
+from app.modules.work_items.domain.approvals import LevelRule
+from app.modules.work_items.service import approval_mail
+from app.modules.work_items.service import approvals as engine
+from app.modules.work_items.service.realtime import ROUTES
+from app.shared.events import EventEnvelope
+from app.shared.realtime.channels import personal
+from tests.db import test_incidents_api
+from tests.db.test_approvals_api import approvals, manager_of, waiting
+from tests.db.test_incidents_api import Org, World, problem
+from tests.db.test_knowledge_api import _match, _new
+
+pytestmark = pytest.mark.db
+world = test_incidents_api.world  # the incident world fixture, reused
+
+MONEY, PLAIN = "test_money", "test_plain"
+
+
+@pytest.fixture(autouse=True)
+def kinds() -> Iterator[None]:
+    async def summaries(
+        session: object, viewer: Subject, ids: Sequence[uuid.UUID]
+    ) -> Mapping[uuid.UUID, ApprovalSummary]:
+        del session, viewer
+        return {
+            i: ApprovalSummary(
+                title="Laptops", icon="cart", console_link=f"/x/{i}", amount="10.00", currency="PKR"
+            )
+            for i in ids
+        }
+
+    register_subject_kind(MONEY, SubjectPolicy(money=True, audit_action="x"), summaries)
+    register_subject_kind(PLAIN, SubjectPolicy(money=False, audit_action="y"))
+    yield
+    unregister_subject_kind(MONEY)
+    unregister_subject_kind(PLAIN)
+
+
+def _subject(org: Org, kind: str = MONEY, **kw: Any) -> ApprovalSubject:  # noqa: ANN401 - fields
+    return ApprovalSubject(
+        kind=kind,
+        id=kw.pop("id", uuid.uuid4()),
+        title=kw.pop("title", "Laptops for Lahore"),
+        display_id=kw.pop("display_id", "PO-7"),
+        requester_id=kw.pop("requester_id", org.requester),
+        for_id=kw.pop("for_id", None),
+    )
+
+
+async def _request(world: World, org: Org, subject: ApprovalSubject, *stages: StageSpec) -> int:
+    async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+        return await request_approval(session, org.admin, subject, list(stages))
+
+
+async def _rows(world: World, org: Org, subject: ApprovalSubject) -> list[Any]:
+    return await world.sql(
+        "SELECT id, approver_id, on_behalf_of_id, state, stage, version, origin, route_reason,"
+        " self_approval FROM work_item_approvals WHERE tenant_id = $1 AND subject_id = $2"
+        " ORDER BY stage, created_at",
+        org.tenant,
+        subject.id,
+    )
+
+
+async def _decide(
+    world: World,
+    org: Org,
+    user: uuid.UUID,
+    row: Any,  # noqa: ANN401 - an asyncpg record
+    decision: str = "approve",
+    **body: Any,  # noqa: ANN401 - row, JSON
+) -> Any:  # noqa: ANN401 - httpx response
+    return await world.call(
+        "POST",
+        f"/approvals/{row['id']}/decision",
+        org,
+        user,
+        json={"decision": decision, **body},
+        headers=_match(row["version"]),
+    )
+
+
+async def _state(world: World, org: Org, subject: ApprovalSubject) -> SubjectOutcome | None:
+    async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+        return (await approval_state_of(session, subject.kind, [subject.id]))[subject.id]
+
+
+async def _decided_events(world: World, org: Org, subject: ApprovalSubject) -> list[dict[str, Any]]:
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'work_items.approval.decided' ORDER BY created_at",
+        org.tenant,
+    )
+    payloads = [json.loads(r["envelope"])["payload"] for r in rows]
+    return [p for p in payloads if p["subject_id"] == str(subject.id)]
+
+
+async def test_one_stage_any_approves_and_the_module_hears_once(world: World) -> None:
+    a = world.a
+    subject = _subject(a)
+    assert await _request(world, a, subject, StageSpec((a.tech_a, a.tech_b))) == 1
+    rows = await _rows(world, a, subject)
+    assert [r["state"] for r in rows] == ["pending", "pending"]
+    assert all(not r["self_approval"] for r in rows)  # §5: a money row never allows it
+    assert await _state(world, a, subject) is SubjectOutcome.PENDING
+    # The inbox lists it for each approver, with its module's summary.
+    mine = (await world.call("GET", "/approvals/subjects/mine", a, a.tech_a)).json()["items"]
+    entry = next(m for m in mine if m["subject_id"] == str(subject.id))
+    assert (entry["display_id"], entry["title"]) == ("PO-7", "Laptops for Lahore")
+    assert entry["summary"]["amount"] == "10.00"
+    decided = await _decide(world, a, a.tech_a, rows[0])
+    assert decided.status_code == 200, decided.text
+    assert decided.json()["completed"] == "approved"
+    after = await _rows(world, a, subject)
+    assert [r["state"] for r in after] == ["approved", "not_needed"]
+    assert await _state(world, a, subject) is SubjectOutcome.APPROVED
+    events = await _decided_events(world, a, subject)
+    assert [(e["outcome"], e["round"]) for e in events] == [("approved", 1)]
+    # Decided: off the other approver's inbox.
+    mine_b = (await world.call("GET", "/approvals/subjects/mine", a, a.tech_b)).json()["items"]
+    assert str(subject.id) not in {m["subject_id"] for m in mine_b}
+
+
+async def test_stages_open_in_turn_and_all_or_majority_decide_a_stage(world: World) -> None:
+    a = world.a
+    subject = _subject(a, PLAIN)
+    await _request(
+        world,
+        a,
+        subject,
+        StageSpec((a.tech_a, a.tech_b), LevelRule.ALL),
+        StageSpec((a.lead, a.tech_c, a.admin), LevelRule.MAJORITY),
+    )
+    first = await _rows(world, a, subject)
+    assert [r["stage"] for r in first] == [1, 1]  # stage 2 waits
+    by_first = {r["approver_id"]: r for r in first}
+    assert (await _decide(world, a, a.tech_a, by_first[a.tech_a])).status_code == 200
+    assert len(await _rows(world, a, subject)) == 2  # all: one more to go
+    assert (await _decide(world, a, a.tech_b, by_first[a.tech_b])).status_code == 200
+    second = [r for r in await _rows(world, a, subject) if r["stage"] == 2]
+    assert len(second) == 3
+    by = {r["approver_id"]: r for r in second}
+    await _decide(world, a, a.lead, by[a.lead], "reject", comment="Too much")
+    assert await _state(world, a, subject) is SubjectOutcome.PENDING
+    await _decide(world, a, a.tech_c, by[a.tech_c], "reject", comment="No")
+    assert await _state(world, a, subject) is SubjectOutcome.REJECTED  # 2 of 3 can't approve
+    assert [e["outcome"] for e in await _decided_events(world, a, subject)] == ["rejected"]
+
+
+async def test_a_money_kinds_own_side_never_approves(world: World) -> None:
+    """§5: dropped from a stage when it opens, refused at the decision (even as an
+    administrator), never offered in the inbox; a stage of only them goes to the administrators."""
+    a = world.a
+    subject = _subject(a, requester_id=a.tech_a, for_id=a.tech_b)
+    await _request(world, a, subject, StageSpec((a.tech_a, a.tech_b, a.lead)))
+    rows = await _rows(world, a, subject)
+    assert [r["approver_id"] for r in rows] == [a.lead]  # the own side never holds a row
+    alone = _subject(a, requester_id=a.tech_c)
+    await _request(world, a, alone, StageSpec((a.tech_c,)))
+    [held] = await _rows(world, a, alone)
+    assert held["approver_id"] is None
+    assert (held["origin"], held["route_reason"]) == ("administrators", "self_approval_blocked")
+    # The admin may decide an administrators' row, but not their own subject's.
+    own = _subject(a, requester_id=a.admin)
+    await _request(world, a, own, StageSpec(()))
+    [admins] = await _rows(world, a, own)
+    assert problem(await _decide(world, a, a.admin, admins)) == (403, "approval_own_side")
+    # The coordinator's edge: the requester is the only one who could decide the administrators'
+    # row. It stays open with its reason, never approved automatically.
+    [still] = await _rows(world, a, own)
+    assert (still["state"], still["origin"], still["route_reason"]) == (
+        "pending",
+        "administrators",
+        "no_approver",
+    )
+    assert await _state(world, a, own) is SubjectOutcome.PENDING
+    assert str(own.id) not in {
+        m["subject_id"]
+        for m in (await world.call("GET", "/approvals/subjects/mine", a, a.admin)).json()["items"]
+    }
+    refused = await world.sql(
+        "SELECT reason_code FROM audit_entries WHERE tenant_id = $1 AND action = 'approval.decided'"
+        " AND outcome <> 'done'",
+        a.tenant,
+    )
+    assert "approval_own_side" in {r["reason_code"] for r in refused}
+    # A plain kind keeps its own side out only when asked: nothing is dropped.
+    plain = _subject(a, PLAIN, requester_id=a.tech_a)
+    await _request(world, a, plain, StageSpec((a.tech_a,)))
+    assert [r["approver_id"] for r in await _rows(world, a, plain)] == [a.tech_a]
+
+
+async def _end_delegations(world: World, org: Org) -> None:
+    await world.sql(
+        "UPDATE approval_delegations SET ended_at = starts_at WHERE tenant_id = $1"
+        " AND ended_at IS NULL",
+        org.tenant,
+    )
+
+
+async def test_a_delegate_decides_but_never_for_the_own_side(world: World) -> None:
+    a = world.a
+    await _end_delegations(world, a)
+    now = datetime.now(UTC)
+    window = {
+        "starts_at": (now - timedelta(minutes=1)).isoformat(),
+        "ends_at": (now + timedelta(days=2)).isoformat(),
+    }
+    made = await world.call(
+        "POST", "/approval-delegations", a, a.lead,
+        json={"delegate_id": str(a.tech_c), **window}, headers=_new(),
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    subject = _subject(a)
+    await _request(world, a, subject, StageSpec((a.lead,)))
+    [row] = await _rows(world, a, subject)
+    assert (row["approver_id"], row["on_behalf_of_id"]) == (a.tech_c, a.lead)
+    # The delegate's own PO, where the delegator is the approver: never routed to them.
+    theirs = _subject(a, requester_id=a.tech_c)
+    await _request(world, a, theirs, StageSpec((a.lead,)))
+    [kept] = await _rows(world, a, theirs)
+    assert (kept["approver_id"], kept["on_behalf_of_id"]) == (a.lead, None)
+    # The delegator still may decide the routed one.
+    assert (await _decide(world, a, a.lead, row)).status_code == 200
+    await _end_delegations(world, a)  # the world's other tests route as before
+
+
+async def test_the_approval_link_gets_the_same_policy_check(world: World) -> None:
+    a = world.a
+    own = _subject(a, requester_id=a.admin)
+    await _request(world, a, own, StageSpec(()))
+    [row] = await _rows(world, a, own)
+    handler = engine.ApprovalLinkHandler()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        admin = await subject_for(session, a.tenant, a.admin)
+        summary = await handler.summary(session, admin, row["id"])
+        assert (summary["display_id"], summary["can_decide"]) == ("PO-7", False)
+        with pytest.raises(PermissionDenied) as refused:
+            await handler.act(session, admin, row["id"], {"decision": "approve"})
+        assert refused.value.instance_code == "approval_own_side"
+    other = _subject(a)
+    await _request(world, a, other, StageSpec((a.lead,)))
+    [lead_row] = await _rows(world, a, other)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        lead = await subject_for(session, a.tenant, a.lead)
+        done = await handler.act(session, lead, lead_row["id"], {"decision": "approve"})
+    assert done["state"] == "approved"
+
+
+async def test_cancel_a_new_round_and_a_leavers_row_goes_to_the_administrators(
+    world: World,
+) -> None:
+    a = world.a
+    subject = _subject(a)
+    await _request(world, a, subject, StageSpec((a.tech_a,)))
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await cancel_approval(session, a.admin, subject)
+    assert await _state(world, a, subject) is SubjectOutcome.CANCELED
+    assert [e["outcome"] for e in await _decided_events(world, a, subject)] == ["canceled"]
+    assert await _request(world, a, subject, StageSpec((a.tech_a,))) == 2  # asked again
+    assert await _state(world, a, subject) is SubjectOutcome.PENDING
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await engine.reroute_from(session, a.tech_a) >= 1
+    pending = [r for r in await _rows(world, a, subject) if r["state"] == "pending"]
+    assert [(r["approver_id"], r["origin"]) for r in pending] == [(None, "administrators")]
+
+
+async def test_a_work_items_approval_by_id_is_decided_as_before(world: World) -> None:
+    """The one decide: a work item's row through /approvals/{id} goes the existing way."""
+    rows = await world.sql(
+        "SELECT count(*) AS n FROM work_item_approvals WHERE subject_kind = 'work_item'"
+        " AND subject_id IS DISTINCT FROM work_item_id"
+    )
+    assert rows[0]["n"] == 0  # every work item's row is its own subject (the default)
+    missing = await world.call(
+        "POST", f"/approvals/{uuid.uuid4()}/decision", world.a, world.a.admin,
+        json={"decision": "approve"}, headers=_match(1),
+    )  # fmt: skip
+    assert problem(missing) == (404, "approval_not_found")
+
+
+async def test_events_reach_the_inbox_live_and_rows_are_isolated_by_rls(world: World) -> None:
+    a, b = world.a, world.b
+    subject = _subject(a)
+    await _request(world, a, subject, StageSpec((a.tech_a,)))
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'work_items.approval.subject_changed' ORDER BY created_at DESC LIMIT 1",
+        a.tenant,
+    )
+    envelope = EventEnvelope.model_validate(json.loads(rows[0]["envelope"]))
+    assert set(envelope.payload) == {
+        "subject_kind", "subject_id", "approval_id", "approver_id", "state", "change",
+    }  # fmt: skip
+    route = next(r for r in ROUTES if envelope.event_type in r.event_types)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        effects = await route.route(envelope, session)
+    assert personal(a.tenant, a.tech_a).name in {p.channel.name for p in effects.publications}
+    async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
+        found = await session.scalar(
+            text("SELECT count(*) FROM work_item_approvals WHERE subject_kind = :k"), {"k": MONEY}
+        )
+        assert found == 0
+    [row] = await _rows(world, a, subject)
+    assert problem(await _decide(world, b, b.admin, row)) == (404, "approval_not_found")
+
+
+async def test_bulk_skips_another_records_approval_and_a_record_url_cannot_decide_it(
+    world: World,
+) -> None:
+    """Lane A's #ADR-060 notes 1 and 3: a mixed batch decides the request and skips the PO's
+    approval with its code (§7); a work item's decision URL never reaches a subject row."""
+    a = world.a
+    await manager_of(world, a.requester, a.tech_a)
+    record = await waiting(world, a)
+    [entry] = await approvals(world, a, a.tech_a, record)
+    subject = _subject(a)
+    await _request(world, a, subject, StageSpec((a.tech_a,)))
+    [row] = await _rows(world, a, subject)
+    work = {"record_id": record["id"], "approval_id": entry["id"], "version": entry["version"]}
+    money = {"record_id": record["id"], "approval_id": str(row["id"]), "version": row["version"]}
+    done = await world.call(
+        "POST", "/service-requests/approvals/decisions", a, a.tech_a,
+        json={"items": [work, money]},
+    )  # fmt: skip
+    assert done.status_code == 200, done.text
+    outcomes = {i["approval_id"]: (i["decided"], i["code"]) for i in done.json()["items"]}
+    assert outcomes[entry["id"]] == (True, None)
+    assert outcomes[str(row["id"])] == (False, "approval_one_by_one")
+    assert [r["state"] for r in await _rows(world, a, subject)] == ["pending"]
+    around = await world.call(
+        "POST",
+        f"/service-requests/{record['id']}/approvals/{row['id']}/decision",
+        a,
+        a.tech_a,
+        json={"decision": "approve"},
+        headers=_match(row["version"]),
+    )
+    assert problem(around)[0] == 404
+    assert [r["state"] for r in await _rows(world, a, subject)] == ["pending"]
+
+
+async def test_a_mail_reply_never_decides_another_records_approval(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane A's note 2: until PR 2 sends approval mail for other kinds, a reply whose thread
+    points at a subject (a stale or forged mail) is no approval reply at all; the row stays."""
+    a = world.a
+    subject = _subject(a)
+    await _request(world, a, subject, StageSpec((a.tech_a,)))
+
+    async def mails(*_: Any, **__: Any) -> list[tuple[uuid.UUID, uuid.UUID, datetime]]:  # noqa: ANN401 - the port's arguments
+        return [(subject.id, a.tech_a, datetime.now(UTC) + timedelta(minutes=1))]
+
+    monkeypatch.setattr(approval_mail, "mail_recipients_for", mails)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        found = await approval_mail.TARGET.decide_from_mail(
+            session,
+            thread_ids=["<approval@mail.alpha.test>"],
+            sender_id=a.tech_a,
+            sender_verified=True,
+            text="approve",
+        )
+    assert found is None
+    assert [r["state"] for r in await _rows(world, a, subject)] == ["pending"]

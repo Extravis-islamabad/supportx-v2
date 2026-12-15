@@ -77,6 +77,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/approval-delegations/{delegation_id}/end` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/approvals/settings` | signed_in | - | - |
 | PATCH | `/api/v1/approvals/settings` | signed_in | - | - |
+| GET | `/api/v1/approvals/subjects/decided` | signed_in | - | - |
+| GET | `/api/v1/approvals/subjects/mine` | signed_in | - | - |
+| POST | `/api/v1/approvals/{approval_id}/decision` | signed_in | - | - |
 | GET | `/api/v1/assets` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/acknowledgements/{acknowledgement_id}/answer` | signed_in | - | `assets` (module) |
