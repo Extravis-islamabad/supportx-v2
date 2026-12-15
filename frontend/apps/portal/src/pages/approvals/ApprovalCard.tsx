@@ -108,14 +108,17 @@ export function ApprovalCard({
             </ToneTag>
           )}
         </Flex>
-        {amount !== null && (
-          <Flex vertical gap={0} data-testid={`portal-approval-estimate-${a.display_id}`}>
-            <Typography.Text type="secondary">{t('portal.approvals.estimate')}</Typography.Text>
+        {/* Every card says it (Haider, 12-15): "No estimate" when the item has no price. */}
+        <Flex vertical gap={0} data-testid={`portal-approval-estimate-${a.display_id}`}>
+          <Typography.Text type="secondary">{t('portal.approvals.estimate')}</Typography.Text>
+          {amount !== null ? (
             <Typography.Text strong style={{ fontSize: 16 }}>
               {periodText(t, amount, a.estimate_period)}
             </Typography.Text>
-          </Flex>
-        )}
+          ) : (
+            <Typography.Text type="secondary">{t('portal.approvals.no_estimate')}</Typography.Text>
+          )}
+        </Flex>
         <Flex gap={8} wrap style={{ marginTop: 'auto' }}>
           <PreviewLocked>
             <Button

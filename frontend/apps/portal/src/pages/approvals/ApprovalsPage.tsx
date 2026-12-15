@@ -120,7 +120,8 @@ export function ApprovalsPage() {
   const items: Waiting[] = [
     ...(mine.data?.items ?? []).map((a) => ({ ...a, type: 'service-requests' as const })),
     ...(changes.data?.items ?? []).map((a) => ({ ...a, type: 'changes' as const })),
-  ];
+    // Oldest waiting first across both kinds (Haider, 12-15): what waited longest is decided first.
+  ].sort((x, y) => x.created_at.localeCompare(y.created_at));
   const people = {
     ...(decided.data?.people ?? {}),
     ...(changes.data?.people ?? {}),

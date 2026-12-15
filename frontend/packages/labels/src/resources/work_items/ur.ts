@@ -1861,6 +1861,8 @@ export const ur: LabelResource = {
   'plan_section_add.test': 'آزمائش کا منصوبہ شامل کریں',
   'plan_step_kind.asset_handover': 'اثاثہ حوالے کریں',
   'plan_step_kind.task': 'کام',
+  'portal.approval.comment_to_approve': 'منظوری کے لیے تبصرہ لکھیں',
+  'portal.approval.comment_to_reject': 'مسترد کرنے کے لیے تبصرہ لکھیں',
   'portal.approvals.approve_picked_one': '1 درخواست منظور کریں',
   'portal.approvals.approve_picked_other': '{{count}} درخواستیں منظور کریں',
   'portal.approvals.change': 'تبدیلی',
@@ -1875,6 +1877,7 @@ export const ur: LabelResource = {
   'portal.approvals.kpi_old': '2 دن سے زیادہ سے منتظر',
   'portal.approvals.kpi_waiting': 'آپ کی منتظر',
   'portal.approvals.needs_comment': 'تبصرہ ضروری ہے',
+  'portal.approvals.no_estimate': 'کوئی تخمینہ نہیں',
   'portal.approvals.no_match': 'کوئی منظوری ان فلٹرز سے میل نہیں کھاتی۔',
   'portal.approvals.one_at_a_time':
     'تبدیلیوں اور تبصرہ طلب درخواستوں کا فیصلہ ایک ایک کر کے ہوتا ہے۔',

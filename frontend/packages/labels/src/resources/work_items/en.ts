@@ -1852,6 +1852,8 @@ export const en = {
   'plan_section_add.test': 'Add test plan',
   'plan_step_kind.asset_handover': 'Hand over an asset',
   'plan_step_kind.task': 'Task',
+  'portal.approval.comment_to_approve': 'Add a comment to approve',
+  'portal.approval.comment_to_reject': 'Add a comment to reject',
   'portal.approvals.approve_picked_one': 'Approve 1 request',
   'portal.approvals.approve_picked_other': 'Approve {{count}} requests',
   'portal.approvals.change': 'Change',
@@ -1866,6 +1868,7 @@ export const en = {
   'portal.approvals.kpi_old': 'Waiting over 2 days',
   'portal.approvals.kpi_waiting': 'Waiting for you',
   'portal.approvals.needs_comment': 'Needs a comment',
+  'portal.approvals.no_estimate': 'No estimate',
   'portal.approvals.no_match': 'No approval matches these filters.',
   'portal.approvals.one_at_a_time':
     'Changes and requests that need a comment are decided one at a time.',
