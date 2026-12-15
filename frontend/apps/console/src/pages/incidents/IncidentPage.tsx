@@ -83,6 +83,7 @@ import {
   Tabs,
 } from '@supportx/ui';
 
+import { useEsm } from '../../useEsm';
 import { CopyDialog } from './CopyDialog';
 import { AttachSimilarDialog, MajorDialog, MajorTag } from './MajorIncident';
 import { PrintDialog } from './IncidentPrint';
@@ -2159,7 +2160,7 @@ function Description({
 function IncidentCrumbs({ item }: { item: Incident }) {
   const t = useLabel();
   const { locale } = useAppearance();
-  const esm = useLicence().has('esm');
+  const esm = useEsm();
   const desks = useStructure('desks', esm, true);
   const desk = esm ? desks.data?.find((d) => d.id === item.desk_id) : undefined;
   usePageCrumbs([
