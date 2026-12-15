@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,7 +96,7 @@ async def ensure_system_types(session: AsyncSession) -> None:
             .values(id=new_id(), tenant_id=tenant, meaning=meaning.value, system=True, name=None)
             .on_conflict_do_nothing(
                 index_elements=[SoftwareType.tenant_id, SoftwareType.meaning],
-                index_where=SoftwareType.system.is_(True),
+                index_where=text("system"),  # the partial unique index's own predicate
             )
         )
 

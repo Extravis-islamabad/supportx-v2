@@ -151,9 +151,10 @@ async def test_merging_manufacturers_moves_their_titles_with_history(world: Worl
         a.tenant,
         uuid.UUID(moved.json()["id"]),
     )
-    assert [(h["field"], h["reason"]) for h in history] == [
-        ("manufacturer_id", "software_manufacturers_merged")
-    ]
+    # The title's creation set it once; the merge records the move, with its reason.
+    assert ("manufacturer_id", "software_manufacturers_merged") in {
+        (h["field"], h["reason"]) for h in history
+    }
     makers = await world.call("GET", f"{BASE}/manufacturers", a, a.admin)
     assert merged["id"] not in {m["id"] for m in makers.json()}  # merged ones left out
     assert problem(

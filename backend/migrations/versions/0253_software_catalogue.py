@@ -65,7 +65,7 @@ def _record_columns() -> list[sa.Column[Any]]:  # Any: columns of several SQL ty
         ),
         sa.Column("created_by", sa.Uuid(), nullable=True),
         sa.Column("updated_by", sa.Uuid(), nullable=True),
-        sa.Column("version", sa.Integer(), server_default="1", nullable=False),
+        sa.Column("version", sa.BigInteger(), server_default="1", nullable=False),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
     ]
 
@@ -255,8 +255,10 @@ def upgrade() -> None:
         "software_suite_members",
         ["tenant_id", "member_id"],
     )
-    # A membership is a link: added and removed (no history of its own beyond the audit).
-    _secure("software_suite_members", ("SELECT", "INSERT", "DELETE"))
+    # A membership is a link: added and removed, `created_by` set by the service (no actor-audit
+    # trigger, which needs `updated_by`; as asset_group_members, 0113).
+    enable_tenant_rls("software_suite_members")
+    grant_app("software_suite_members", ("SELECT", "INSERT", "DELETE"))
 
 
 def downgrade() -> None:
