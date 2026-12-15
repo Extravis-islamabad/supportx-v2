@@ -34,11 +34,12 @@ from app.modules.work_items.domain.approvals import LevelRule
 from app.modules.work_items.service import approval_mail
 from app.modules.work_items.service import approvals as engine
 from app.modules.work_items.service.realtime import ROUTES
+from app.shared import action_links
 from app.shared.events import EventEnvelope
 from app.shared.realtime.channels import personal
 from tests.db import test_incidents_api
 from tests.db.test_approvals_api import approvals, manager_of, waiting
-from tests.db.test_incidents_api import Org, World, problem
+from tests.db.test_incidents_api import CONSOLE, Org, World, problem
 from tests.db.test_knowledge_api import _match, _new
 
 pytestmark = pytest.mark.db
@@ -394,3 +395,37 @@ async def test_a_mail_reply_never_decides_another_records_approval(
         )
     assert found is None
     assert [r["state"] for r in await _rows(world, a, subject)] == ["pending"]
+
+
+async def test_a_refused_link_decision_on_a_money_row_is_audited(world: World) -> None:
+    """Lane A's #969 note 2: a link that reaches the own side (forged or stale) is refused by
+    the policy, audited, and the row stays open."""
+    a = world.a
+    own = _subject(a, requester_id=a.admin)
+    await _request(world, a, own, StageSpec(()))
+    [row] = await _rows(world, a, own)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        token = await action_links.issue(
+            session,
+            recipient_id=a.admin,
+            action=engine.LINK_ACTION,
+            object_type=engine.LINK_OBJECT,
+            object_id=row["id"],
+            object_version=row["version"],
+        )
+    used = await world.call(
+        "POST",
+        "/action-links/use",
+        a,
+        a.admin,
+        json={"token": token, "body": {"decision": "approve"}},
+        headers=CONSOLE,
+    )
+    assert problem(used) == (403, "approval_own_side")
+    audit = await world.sql(
+        "SELECT reason_code FROM audit_entries WHERE tenant_id = $1"
+        " AND action = 'action_link.used' AND outcome <> 'done'",
+        a.tenant,
+    )
+    assert "approval_own_side" in {r["reason_code"] for r in audit}
+    assert [r["state"] for r in await _rows(world, a, own)] == ["pending"]
