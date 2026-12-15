@@ -2068,6 +2068,9 @@
   "cmdb.view": [
    "all"
   ],
+  "contracts.view": [
+   "all"
+  ],
   "dashboards.create": [
    "own"
   ],
@@ -2361,6 +2364,9 @@
   "cmdb.view": [
    "all"
   ],
+  "contracts.view": [
+   "all"
+  ],
   "dashboards.create": [
    "own"
   ],
@@ -2651,6 +2657,9 @@
   "cmdb.view": [
    "all"
   ],
+  "contracts.view": [
+   "all"
+  ],
   "dashboards.create": [
    "own"
   ],
@@ -2927,6 +2936,9 @@
    "all"
   ],
   "cmdb.view": [
+   "all"
+  ],
+  "contracts.view": [
    "all"
   ],
   "dashboards.create": [

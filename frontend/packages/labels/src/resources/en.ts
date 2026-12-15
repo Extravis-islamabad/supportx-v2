@@ -15,6 +15,7 @@ import { en as licensing } from './licensing/en.ts';
 import { en as metadata } from './metadata/en.ts';
 import { en as notifications } from './notifications/en.ts';
 import { en as organization } from './organization/en.ts';
+import { en as procurement } from './procurement/en.ts';
 import { en as sla } from './sla/en.ts';
 import { en as workItems } from './work_items/en.ts';
 
@@ -38,6 +39,7 @@ export const en = {
   ...metadata,
   ...notifications,
   ...organization,
+  ...procurement,
   ...sla,
   ...workItems,
 } as const;
@@ -61,6 +63,7 @@ export const enByModule = {
   metadata,
   notifications,
   organization,
+  procurement,
   sla,
   work_items: workItems,
 };

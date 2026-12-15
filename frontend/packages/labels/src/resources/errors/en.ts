@@ -276,6 +276,20 @@ export const en = {
   'errors.console_requester_only': 'This account uses the requester portal, not the console.',
   'errors.contact_editing_off':
     'Your organisation does not let you change your contact details here. Ask your service desk.',
+  'errors.contract_action_not_allowed': "That can't be done to a contract in this status.",
+  'errors.contract_cannot_activate':
+    "This contract can't be activated yet. Check its dates and vendor.",
+  'errors.contract_closed': "This contract is {{status}} and can't be changed.",
+  'errors.contract_has_children':
+    'Other contracts have this one as their parent ({{children}}). Change them first.',
+  'errors.contract_not_found': "This contract doesn't exist or was deleted.",
+  'errors.contract_type_built_in': "A built-in contract type can't be removed; retire it instead.",
+  'errors.contract_type_exists': 'A contract type with this code exists already.',
+  'errors.contract_type_in_use_one':
+    "One contract uses this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_in_use_other':
+    "{{count}} contracts use this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
   'errors.cost_rate_date_taken':
@@ -555,6 +569,14 @@ export const en = {
     'A blocking conflict cannot be acknowledged. Choose another time, or someone allowed to may let it go ahead with a reason.',
   'errors.field.conflict_not_found':
     'This conflict is no longer there. The list shows the conflicts now.',
+  'errors.field.contract_end_before_start': 'The end date must be after the start date.',
+  'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
+  'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
+  'errors.field.contract_parent_loop':
+    "A contract can't be its own parent, directly or through others.",
+  'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
+  'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
+  'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
   'errors.field.country_invalid': 'Choose a country from the list.',
   'errors.field.criteria_required': 'Name at least one thing the rule lets through.',
   'errors.field.criteria_too_large': 'This rule names too much. Split it into smaller rules.',

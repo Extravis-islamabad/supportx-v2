@@ -254,6 +254,25 @@ export const ar: LabelResource = {
   'errors.conflict': 'قام شخص آخر بتعديل هذا العنصر. أعد التحميل لعرض أحدث إصدار.',
   'errors.console_requester_only': 'يستخدم هذا الحساب بوابة مقدمي الطلبات، وليس وحدة التحكم.',
   'errors.contact_editing_off': 'لا تسمح مؤسستك بتغيير بيانات الاتصال هنا. اسأل مكتب الخدمة.',
+  'errors.contract_action_not_allowed': 'لا يمكن تنفيذ ذلك على عقد بهذه الحالة.',
+  'errors.contract_cannot_activate': 'لا يمكن تفعيل هذا العقد بعد. تحقّق من تواريخه ومورده.',
+  'errors.contract_closed': 'هذا العقد {{status}} ولا يمكن تغييره.',
+  'errors.contract_has_children': 'توجد عقود أخرى هذا العقد أصل لها ({{children}}). غيّرها أولًا.',
+  'errors.contract_not_found': 'هذا العقد غير موجود أو تم حذفه.',
+  'errors.contract_type_built_in': 'لا يمكن إزالة نوع عقد مدمج؛ أوقفه بدلًا من ذلك.',
+  'errors.contract_type_exists': 'يوجد نوع عقد بهذا الرمز بالفعل.',
+  'errors.contract_type_in_use_few':
+    'يستخدم {{count}} عقود هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_many':
+    'يستخدم {{count}} عقدًا هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_one':
+    'يستخدم عقد واحد هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_other':
+    'يستخدم {{count}} عقد هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_two':
+    'يستخدم عقدان هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
+  'errors.contract_type_in_use_zero': 'لا يستخدم أي عقد هذا النوع.',
+  'errors.contract_type_not_found': 'نوع العقد هذا غير موجود أو أُزيل.',
   'errors.conversation_entry_not_found': 'لم يعد هذا الرد أو الملاحظة موجودًا.',
   'errors.copy_reference': 'نسخ المرجع',
   'errors.cost_rate_date_taken': 'لهذا الشخص تكلفة تبدأ من هذا الوقت. غيّرها بدلًا من ذلك.',
@@ -504,6 +523,13 @@ export const ar: LabelResource = {
   'errors.field.conflict_blocks':
     'لا يمكن الإقرار بتعارض مانع. اختر وقتًا آخر، أو يمكن لمن يملك الصلاحية السماح بالمتابعة مع ذكر السبب.',
   'errors.field.conflict_not_found': 'لم يعد هذا التعارض موجودًا. تعرض القائمة التعارضات الحالية.',
+  'errors.field.contract_end_before_start': 'يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.',
+  'errors.field.contract_end_required': 'يحتاج العقد محدد المدة إلى تاريخ انتهاء.',
+  'errors.field.contract_open_term_has_end': 'العقد مفتوح المدة ليس له تاريخ انتهاء.',
+  'errors.field.contract_parent_loop': 'لا يمكن أن يكون العقد أصلًا لنفسه، مباشرة أو عبر عقود أخرى.',
+  'errors.field.contract_type_built_in': 'لا يمكن تغيير اسم نوع مدمج.',
+  'errors.field.contract_type_inactive': 'نوع العقد هذا غير نشط ولا يمكن اختياره.',
+  'errors.field.contract_type_name_too_long': 'يمكن أن يصل اسم النوع إلى {{max}} حرفًا كحد أقصى.',
   'errors.field.country_invalid': 'اختر دولة من القائمة.',
   'errors.field.criteria_required': 'حدّد شيئًا واحدًا على الأقل تسمح به القاعدة.',
   'errors.field.criteria_too_large': 'تتضمن هذه القاعدة الكثير. قسّمها إلى قواعد أصغر.',
