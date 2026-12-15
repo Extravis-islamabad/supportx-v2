@@ -26,6 +26,7 @@ const OTHER = 'a0000000-0000-7000-8000-000000000004';
 const RUNS_ON = 'a0000000-0000-7000-8000-000000000005';
 const now = new Date().toISOString();
 const HEALTH = '/api/v1/monitoring/health';
+const PROBLEMS = '/api/v1/monitoring/health/problems';
 
 const ci = {
   id: CI,
@@ -117,7 +118,7 @@ function healthRoute(states: Map<string, Record<string, unknown>>): FakeRoute {
   });
 }
 
-function api(health: FakeRoute) {
+function api(health: FakeRoute, problems?: FakeRoute) {
   const fake = consoleApi({
     routes: {
       'GET /api/v1/custom-fields': { body: [] },
@@ -182,6 +183,7 @@ function api(health: FakeRoute) {
       },
       'GET /api/v1/realtime/lists/cmdb': { body: { channels: ['t:tenant:cmdb:all'] } },
       [`GET ${HEALTH}`]: health,
+      ...(problems === undefined ? {} : { [`GET ${PROBLEMS}`]: problems }),
     },
   });
   restore = fake.restore;
@@ -223,6 +225,46 @@ describe('REQ-CMDB-012 › the CI page', () => {
     expect(screen.getByTestId('ci-health').textContent).toContain('2 problems');
     // Only the health was read again, not the record.
     expect(fake.find('GET', `/api/v1/cmdb/cis/${CI}`).length).toBe(detailReads);
+  });
+
+  it('reads the open problems again when the health changes, and says when they cannot be read', async () => {
+    // Rule 5c (lane C's on-stack check, 12-15): MonetX turning unreachable changes the chip, and
+    // the problems are read again with it; an empty unreadable answer says so, never silence.
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    const states = new Map([[CI, healthOf(CI, 'down', { problem_count: 1 })]]);
+    let problems: Record<string, unknown> = {
+      items: [
+        {
+          external_id: 'p-1',
+          severity: 'critical',
+          state: 'open',
+          opened_at: now,
+          title: 'Core router unreachable',
+        },
+      ],
+      titles_unavailable: false,
+    };
+    const fake = api(healthRoute(states), () => ({ body: problems }));
+    window.history.pushState({}, '', `/cmdb/${CI}`);
+    render(<Shown />);
+    expect((await screen.findByTestId('ci-open-problems')).textContent).toContain(
+      'Core router unreachable',
+    );
+    const reads = fake.find('GET', PROBLEMS).length;
+    await waitFor(() => {
+      expect(realtime.channels().some((name) => name.endsWith(`:ci:${CI}`))).toBe(true);
+    });
+    states.set(CI, healthOf(CI, 'unknown', { reason: 'monitoring_unreachable' }));
+    problems = { items: [], titles_unavailable: true };
+    act(() => {
+      realtime.publish(`:ci:${CI}`, { type: 'cmdb.ci.changed', ids: [CI], fields: ['health'] });
+    });
+    expect((await screen.findByTestId('ci-problems-unreadable')).textContent).toBe(
+      "Problems can't be read from MonetX just now.",
+    );
+    expect(fake.find('GET', PROBLEMS).length).toBeGreaterThan(reads);
+    expect(screen.queryByTestId('ci-open-problems')).toBeNull(); // the old list is gone
   });
 
   it('shows nothing for a CI MonetX does not watch', async () => {
