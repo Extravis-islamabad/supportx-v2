@@ -169,16 +169,16 @@ def test_an_empty_device_map_is_the_built_in_one() -> None:
     assert ci_type_for("switch", {"router": "router_ci"}) == "network_device"  # others built in
 
 
-def test_a_link_with_no_kind_or_an_unknown_kind_is_connected_to() -> None:
+def test_a_link_with_no_kind_or_an_unknown_kind_is_a_network_link() -> None:
     from app.modules.monitoring_integrations.domain.monitoring import (  # noqa: PLC0415 - local
         relationship_type_for,
     )
 
     mapped = {"uplink": "depends_on"}
-    assert relationship_type_for(mapped, None) == "connected_to"  # MonetX sent no kind
-    assert relationship_type_for(mapped, "lacp") == "connected_to"  # a kind nobody mapped
+    assert relationship_type_for(mapped, None) == "network_link"  # MonetX sent no kind
+    assert relationship_type_for(mapped, "lacp") == "network_link"  # a kind nobody mapped
     assert relationship_type_for(mapped, "UPLINK") == "depends_on"
-    assert relationship_type_for({}, "uplink") == "connected_to"
+    assert relationship_type_for({}, "uplink") == "network_link"
 
 
 def test_a_kind_map_is_checked_before_it_is_saved() -> None:

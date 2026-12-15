@@ -103,7 +103,7 @@ class MonitoringConnectionIn(BaseModel):
         default_factory=dict,
         description=(
             "MonetX link kind (lowercase) → relationship type code; unmapped or missing is "
-            "`connected_to`. Applies from the next import only."
+            "`network_link`. Applies from the next import only."
         ),
     )
     problem_url_template: str | None = Field(

@@ -20,7 +20,7 @@ import { nameOf } from '../../cmdb/names';
 import { relationshipTypeName } from '../../cmdb/map/words';
 
 const DEFAULT_CI_TYPE = 'hardware';
-const DEFAULT_RELATIONSHIP = 'connected_to';
+const DEFAULT_RELATIONSHIP = 'network_link';
 
 interface Row {
   /** MonetX's own word for the kind (outside text, shown as it came), never a SupportX code. */

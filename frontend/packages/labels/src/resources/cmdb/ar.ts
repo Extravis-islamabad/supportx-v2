@@ -592,6 +592,8 @@ export const ar: LabelResource = {
   'cmdb_relationship.located_in.inverse': 'يضم',
   'cmdb_relationship.managed_by.forward': 'يُدار بواسطة',
   'cmdb_relationship.managed_by.inverse': 'يدير',
+  'cmdb_relationship.network_link.forward': 'رابط شبكي مع',
+  'cmdb_relationship.network_link.inverse': 'رابط شبكي مع',
   'cmdb_relationship.part_of.forward': 'جزء من',
   'cmdb_relationship.part_of.inverse': 'يحتوي على',
   'cmdb_relationship.runs_on.forward': 'يعمل على',

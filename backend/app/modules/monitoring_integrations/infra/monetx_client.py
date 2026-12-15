@@ -230,10 +230,11 @@ class MonetXClient:
     async def device_problems(self, device_id: str) -> list[Mapping[str, Any]]:
         """One device's problems, as MonetX sent them (REQ-CMDB-012's titles on the CI page).
 
-        ASSUMED (D-172, to confirm with the MonetX team): a `device_id` filter on the same list
-        S7a reads, with `since` then optional. Raw items, GET only, bounded like every list.
+        ASSUMED (D-172, to confirm with the MonetX team): a `device_ids` filter (a comma-separated
+        list, as Zabbix 7.0's problem.get takes `hostids`; MonetX is built on Zabbix 7.0) on the
+        same list S7a reads, with `since` then optional. Raw items, GET only, bounded.
         """
-        return await self._pages("/api/v1/problems", {"device_id": device_id})
+        return await self._pages("/api/v1/problems", {"device_ids": device_id})
 
     async def health(self, device_ids: Sequence[str]) -> dict[str, DeviceHealth]:
         """Health of these devices; a device MonetX doesn't report is left out."""

@@ -566,6 +566,8 @@ export const en = {
   'cmdb_relationship.located_in.inverse': 'houses',
   'cmdb_relationship.managed_by.forward': 'managed by',
   'cmdb_relationship.managed_by.inverse': 'manages',
+  'cmdb_relationship.network_link.forward': 'network link with',
+  'cmdb_relationship.network_link.inverse': 'network link with',
   'cmdb_relationship.part_of.forward': 'part of',
   'cmdb_relationship.part_of.inverse': 'contains',
   'cmdb_relationship.runs_on.forward': 'runs on',

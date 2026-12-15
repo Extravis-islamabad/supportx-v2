@@ -526,7 +526,7 @@ export const en = {
   'monitoring.kinds.from': 'Set by',
   'monitoring.kinds.kind': 'MonetX kind',
   'monitoring.kinds.links': 'Link kinds',
-  'monitoring.kinds.links_other': 'Any other link, or one with no kind, becomes Connected to.',
+  'monitoring.kinds.links_other': 'Any other link, or one with no kind, becomes a network link.',
   'monitoring.kinds.new_kind': 'MonetX kind, in lowercase',
   'monitoring.kinds.next_import':
     'Changes apply from the next import. CIs and relationships already made keep their type.',

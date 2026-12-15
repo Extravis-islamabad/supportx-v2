@@ -111,6 +111,7 @@ function routes(extra: Record<string, FakeRoute> = {}): Record<string, FakeRoute
       body: {
         items: [
           { id: 'r1', code: 'connected_to', names_forward: {}, names_inverse: {} },
+          { id: 'r3', code: 'network_link', names_forward: {}, names_inverse: {} },
           { id: 'r2', code: 'depends_on', names_forward: {}, names_inverse: {} },
         ],
       },

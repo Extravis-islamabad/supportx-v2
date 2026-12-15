@@ -567,6 +567,8 @@ export const ur: LabelResource = {
   'cmdb_relationship.located_in.inverse': 'کو جگہ دیتا ہے',
   'cmdb_relationship.managed_by.forward': 'کے زیرِ انتظام ہے',
   'cmdb_relationship.managed_by.inverse': 'کا انتظام کرتا ہے',
+  'cmdb_relationship.network_link.forward': 'کے ساتھ نیٹ ورک ربط',
+  'cmdb_relationship.network_link.inverse': 'کے ساتھ نیٹ ورک ربط',
   'cmdb_relationship.part_of.forward': 'کا حصہ ہے',
   'cmdb_relationship.part_of.inverse': 'پر مشتمل ہے',
   'cmdb_relationship.runs_on.forward': 'پر چلتا ہے',

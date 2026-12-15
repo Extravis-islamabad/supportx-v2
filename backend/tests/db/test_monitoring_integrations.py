@@ -501,7 +501,7 @@ async def test_a_link_ends_after_three_and_comes_back_as_the_same_relationship(
     assert [e["action"] for e in events] == ["added", "stale", "removed", "added"]  # all live
 
 
-async def test_link_kinds_map_onto_relationship_types_and_default_to_connected_to(
+async def test_link_kinds_map_onto_relationship_types_and_default_to_a_network_link(
     world: World, monetx: FakeMonetX
 ) -> None:
     monetx.devices = [{"id": f"d{i}", "name": f"node-{i}", "kind": "switch"} for i in range(1, 5)]
@@ -519,7 +519,7 @@ async def test_link_kinds_map_onto_relationship_types_and_default_to_connected_t
         " WHERE r.tenant_id = $1 AND r.deleted_at IS NULL ORDER BY t.code",
         world.a.tenant,
     )
-    assert [r["code"] for r in rows] == ["connected_to", "connected_to", "depends_on"]
+    assert [r["code"] for r in rows] == ["depends_on", "network_link", "network_link"]
 
 
 async def test_a_device_kind_map_applies_from_the_next_import_and_is_checked(
@@ -851,7 +851,7 @@ async def test_a_cis_open_problems_show_with_live_titles_never_stored(
     assert [(p["external_id"], p["severity"], p["title"]) for p in body["items"]] == [
         ("p-open", "critical", title)  # the recovered one is not open; the title as sent
     ]
-    assert any(p == "/api/v1/problems" and q.get("device_id") == "d1" for p, q in monetx.reads)
+    assert any(p == "/api/v1/problems" and q.get("device_ids") == "d1" for p, q in monetx.reads)
     stored = await world.sql(
         "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1"
         " AND row_to_json(monitoring_problems)::text LIKE '%' || $2 || '%'",
@@ -1058,3 +1058,19 @@ async def test_a_ci_ended_before_0252_takes_the_hint_never_a_null_state(
     await _back(world, monetx, connection)
     assert await _state_code(world, device.ci_id) == "retired"
     assert await _seen_again(world, device.ci_id) is not None
+
+
+async def test_an_existing_tenant_gets_the_new_network_link_type(world: World) -> None:
+    """ensure_types adds a built-in the tenant lacks (Haider 12-15: network_link, MonetX's links),
+    so a tenant made before this release has it too; its other types are left as they are."""
+    first = await world.call("GET", "/cmdb/relationship-types", world.a, world.a.admin)
+    assert first.status_code == 200, first.text
+    assert "network_link" in {t["code"] for t in first.json()["items"]}
+    await world.sql(  # as a tenant from before this release: the type never made
+        "DELETE FROM cmdb_relationship_types WHERE tenant_id = $1 AND code = 'network_link'",
+        world.a.tenant,
+    )
+    again = await world.call("GET", "/cmdb/relationship-types", world.a, world.a.admin)
+    codes = [t["code"] for t in again.json()["items"]]
+    assert codes.count("network_link") == 1
+    assert codes.count("connected_to") == 1  # never made twice

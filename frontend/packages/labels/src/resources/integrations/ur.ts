@@ -526,7 +526,7 @@ export const ur: LabelResource = {
   'monitoring.kinds.from': 'مقرر کردہ',
   'monitoring.kinds.kind': 'MonetX قسم',
   'monitoring.kinds.links': 'روابط کی اقسام',
-  'monitoring.kinds.links_other': 'کوئی اور ربط، یا بغیر قسم کا ربط، «سے منسلک» بنتا ہے۔',
+  'monitoring.kinds.links_other': 'کوئی اور ربط، یا بغیر قسم کا ربط، نیٹ ورک ربط بنتا ہے۔',
   'monitoring.kinds.new_kind': 'MonetX قسم، چھوٹے حروف میں',
   'monitoring.kinds.next_import':
     'تبدیلیاں اگلی درآمد سے لاگو ہوں گی۔ پہلے سے بنے کنفیگریشن آئٹم اور تعلقات اپنی قسم رکھتے ہیں۔',

@@ -193,7 +193,7 @@ _KINDS: Mapping[str, str] = {
 
 BUILT_IN_DEVICE_KINDS = _KINDS
 DEFAULT_CI_TYPE = "hardware"
-DEFAULT_RELATIONSHIP_TYPE = "connected_to"
+DEFAULT_RELATIONSHIP_TYPE = "network_link"  # Haider 12-15: every MonetX link, until MonetX says
 KIND_MAX = 60  # a MonetX kind word, as a map key
 KIND_MAP_MAX = 100  # entries per map
 
@@ -215,7 +215,7 @@ def ci_type_for(kind: object, overrides: Mapping[str, Any] | None = None) -> str
 
 
 def relationship_type_for(overrides: Mapping[str, Any], kind: object) -> str:
-    """The relationship type code a MonetX link kind becomes; `connected_to` unless mapped."""
+    """The relationship type code a MonetX link kind becomes; `network_link` unless mapped."""
     if kind is None:
         return DEFAULT_RELATIONSHIP_TYPE
     chosen = overrides.get(_kind_key(kind))

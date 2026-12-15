@@ -521,7 +521,7 @@ export const ar: LabelResource = {
   'monitoring.kinds.from': 'حدّده',
   'monitoring.kinds.kind': 'نوع MonetX',
   'monitoring.kinds.links': 'أنواع الروابط',
-  'monitoring.kinds.links_other': 'أي رابط آخر، أو رابط بلا نوع، يصبح «متصل بـ».',
+  'monitoring.kinds.links_other': 'أي رابط آخر، أو رابط بلا نوع، يصبح رابطًا شبكيًا.',
   'monitoring.kinds.new_kind': 'نوع MonetX بأحرف صغيرة',
   'monitoring.kinds.next_import':
     'تُطبّق التغييرات من الاستيراد التالي. تحتفظ عناصر التهيئة والعلاقات الموجودة بنوعها.',

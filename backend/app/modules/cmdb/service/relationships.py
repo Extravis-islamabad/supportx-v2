@@ -87,14 +87,21 @@ def _now() -> datetime:
 
 
 async def ensure_types(session: AsyncSession) -> None:
-    """The tenant's built-in relationship types, made once (idempotent, race-safe)."""
+    """The tenant's built-in relationship types, made once (idempotent, race-safe).
+
+    Any built-in the tenant lacks is added, so a later release's new built-in (`network_link`,
+    0252) reaches existing tenants; one the tenant already has, even removed, is never re-made.
+    """
     if session.info.get("cmdb.relationship_types"):
         return
     await ensure_defaults(session)
-    have = await session.scalar(
-        select(RelationshipType.id).where(RelationshipType.built_in.is_(True)).limit(1)
+    have = set(
+        await session.scalars(
+            select(RelationshipType.code).where(RelationshipType.built_in.is_(True))
+        )
     )
-    if have is None:
+    missing = [(code, impact) for code, impact in rel.BUILT_IN_TYPES if code not in have]
+    if missing:
         tenant = tenant_of(session)
         await session.execute(
             insert(RelationshipType)
@@ -109,7 +116,7 @@ async def ensure_types(session: AsyncSession) -> None:
                         "names_inverse": {},
                         "carries_impact": impact,
                     }
-                    for code, impact in rel.BUILT_IN_TYPES
+                    for code, impact in missing
                 ]
             )
             .on_conflict_do_nothing(

@@ -120,7 +120,7 @@ async def monitored_link(
         return None
     await relationships.ensure_types(session)
     kind = None
-    # The admin's mapped type, else `connected_to` (a type removed since never fails the import).
+    # The admin's mapped type, else `network_link` (a type removed since never fails the import).
     for code in dict.fromkeys((type_code, FALLBACK_RELATIONSHIP_TYPE)):
         kind = await session.scalar(
             select(RelationshipType).where(
@@ -172,7 +172,7 @@ async def monitored_link(
     return made.id
 
 
-FALLBACK_RELATIONSHIP_TYPE = "connected_to"
+FALLBACK_RELATIONSHIP_TYPE = "network_link"
 
 # How history names what the MonetX import did to one of its links (0252; `cmdb.field.<name>`).
 LINK_NOT_SEEN = "relationship_not_seen"
