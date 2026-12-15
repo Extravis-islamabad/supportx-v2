@@ -243,6 +243,9 @@ export const ar: LabelResource = {
     'لا يزال هناك سؤال مفتوح على هذه الموافقة. انتظر الإجابة، أو اتخذ القرار.',
   'errors.client_id_invalid': 'أدخل معرّف التطبيق (العميل) لتطبيق المزامنة.',
   'errors.closure_rules': 'هناك أمور مطلوبة قبل تنفيذ هذا الإجراء.',
+  'errors.cmdb_import_ambiguous_state': 'لأكثر من حالة هذا الاسم: استخدم رمزها.',
+  'errors.cmdb_import_unknown_impact': 'استخدم منخفض أو متوسط أو مرتفع أو حرج.',
+  'errors.cmdb_import_unknown_state': 'لا توجد حالة بهذا الاسم أو الرمز.',
   'errors.command_in_flight':
     'هذا التشغيل ينتظر خطوة ستنتقل إلى نوع آخر من الخطوات. دعها تنتهي أولًا.',
   'errors.config_version_not_found': 'لم تعد تلك النسخة محفوظة.',
@@ -490,6 +493,9 @@ export const ar: LabelResource = {
   'errors.field.child_has_children': 'لهذا الحادث حوادث فرعية، فلا يمكن أن يصبح فرعيًا.',
   'errors.field.choices_required': 'أضف خيارًا واحدًا على الأقل.',
   'errors.field.ci_not_linkable': 'لا يمكنك ربط عنصر التهيئة هذا، أو أنه غير موجود.',
+  'errors.field.cmdb_import_ambiguous_state': 'لأكثر من حالة هذا الاسم: استخدم رمزها.',
+  'errors.field.cmdb_import_unknown_impact': 'استخدم منخفض أو متوسط أو مرتفع أو حرج.',
+  'errors.field.cmdb_import_unknown_state': 'لا توجد حالة بهذا الاسم أو الرمز.',
   'errors.field.code_taken': 'هذا الرمز مستخدم بالفعل.',
   'errors.field.column_not_sortable': 'لا يمكن ترتيب السجلات حسب هذا العمود، لأنه قد يحمل عدة قيم.',
   'errors.field.comment_required': 'أضف تعليقًا: هذا البند يتطلب تعليقًا.',
@@ -711,6 +717,8 @@ export const ar: LabelResource = {
     'حدد حدّي جلسة الهاتف معًا، أو اتركهما فارغين لاستخدام حدود الويب.',
   'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
   'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
+  'errors.field.monitoring_base_url_insecure':
+    'استخدم عنوانًا يبدأ بـ https://: لا يُرسل رمز الواجهة البرمجية عبر http العادي أبدًا.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
   'errors.field.monitoring_link_template_invalid':
     'أدخل عنوانًا على MonetX الخاص بهذا الاتصال (المضيف والمنفذ نفسيهما)، يبدأ بـ https:// أو http://، دون اسم مستخدم فيه، ولا يحوي إلا العنصر النائب المعروض.',
@@ -821,6 +829,7 @@ export const ar: LabelResource = {
   'errors.field.role_disabled': 'هذا الدور متوقف: لا يمكن منحه لأي شخص جديد.',
   'errors.field.role_held_by_record': 'يتبع هذا الدور حقلًا في السجل نفسه. غيّره من لوحة التفاصيل.',
   'errors.field.rule_too_deep': 'تتداخل الشروط ثلاثة مستويات كحد أقصى.',
+  'errors.field.same_as_resolution_update_only': 'يمكن لهدف التحديث فقط استخدام تقويم هدف الحل.',
   'errors.field.same_folder': 'اختر مجلدًا مختلفًا لتقاريره.',
   'errors.field.schedule_never_runs': 'بهذه التواريخ لن تعمل الجدولة أبدًا.',
   'errors.field.scope_not_allowed': 'هذا النطاق غير متاح لهذه الصلاحية.',
@@ -902,6 +911,7 @@ export const ar: LabelResource = {
   'errors.field.survey_one_required':
     'اختر استبيانًا واحدًا: تقارير نتائج الاستبيانات المجهولة تشمل استبيانًا واحدًا في كل مرة.',
   'errors.field.system_calendar_fixed': 'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
+  'errors.field.system_only': 'لا يضبط هذا الرمز إلا رفض الموافقة.',
   'errors.field.target_amount_invalid': 'أدخل عددًا صحيحًا من 1 إلى 100000.',
   'errors.field.target_duplicate': 'هذا الهدف محدد بالفعل لهذه الأولوية.',
   'errors.field.task_field_required': 'املأ هذا الحقل قبل إكمال المهمة.',

@@ -67,6 +67,7 @@ import { isBuiltIn, TRASH, useAssetViewChoices } from './views';
 import { useSiteNames } from './live';
 import { AssetListExport } from './AssetExport';
 import { CustomFieldFilter } from './CustomFieldFilter';
+import { STATE_TONES } from './stateTones';
 import { withCondition } from './customFilter';
 import { BulkActionsDialog, MergeDialog, SelectAllOfferBar } from './BatchActions';
 import { selectAllOffer } from './batch';
@@ -77,6 +78,7 @@ import { bodyOf, draftOf, type AssetDraft } from './draft';
 import { useAssetSaveProblems } from './problems';
 import { SelectPageBox } from '../incidents/list/ColumnChooser';
 import { AssetColumnChooser } from './AssetColumns';
+import { pinsState, usePaneWidth } from './pinning';
 import { columnCatalogue, FIRST_COLUMN, shownColumns, type AssetColumnKey } from './columns';
 import { NO_AMOUNT } from './money';
 import { MyExportsButton } from '../reports/exports';
@@ -104,7 +106,7 @@ const OWN_WIDTHS: Record<string, number> = {
   name: 220,
   user: 160,
   department: 170,
-  parent: 130,
+  parent: 160, // "Parent asset" and a tag like SX-LAP-001 whole (QA 12-13 C-10)
   product: 190,
   type: 150,
   site: 180,
@@ -147,6 +149,8 @@ function branchIds(nodes: TypeNode[], id: string): string[] {
 
 export function AssetsPage() {
   const t = useLabel();
+  // The box the table scrolls in: State is pinned only while the table fits it (`pinsState`).
+  const [paneRef, paneWidth] = usePaneWidth();
   const { locale, intlLocale } = useAppearance();
   const access = useAccess();
   const navigate = useNavigate();
@@ -348,9 +352,8 @@ export function AssetsPage() {
     if (parts.length === 0) return null;
     return parts.length === 1 ? (parts[0] ?? null) : { and: parts };
   };
-  // The tag pinned at the start; the state at the end while it is the last column (a pinned
-  // column in the middle would cover the ones beside it).
-  const lastKey = shownKeys[shownKeys.length - 1];
+  // The tag pinned at the start (at rest it covers nothing: the list starts there); the state at
+  // the end only while the whole table fits its pane (`pinsState`, QA 12-14 R4-17).
   const column = (key: string) => ({
     key,
     title: titleOf(key),
@@ -358,10 +361,13 @@ export function AssetsPage() {
     fixed:
       key === FIRST_COLUMN
         ? startSide
-        : key === 'state' && key === lastKey && !trash
+        : pinsState({ key, lastKey: shownKeys[shownKeys.length - 1], trash, tableWidth, paneWidth })
           ? endSide
           : undefined,
     onHeaderCell: () => widths.header(key),
+    // Text a column cannot hold ends in an ellipsis (its whole value in the tooltip), never cut
+    // under the pinned State column (QA 12-13 C-10, 12-14 R4-17).
+    ellipsis: { showTitle: true },
   });
   // The table's own width: it scrolls inside its box when the box is narrower (never the page).
   const tableWidth =
@@ -372,8 +378,9 @@ export function AssetsPage() {
     const found = types.data?.find((x) => x.id === id);
     return found === undefined ? '' : nameOf(found.names, locale);
   };
+  const stateOf = (id: string) => states.data?.find((x) => x.id === id);
   const stateName = (id: string) => {
-    const found = states.data?.find((x) => x.id === id);
+    const found = stateOf(id);
     return found === undefined ? '' : nameOf(found.names, locale);
   };
   // In the asset's own currency, as its purchase card shows it; a dash while unknown.
@@ -406,7 +413,14 @@ export function AssetsPage() {
     type: (asset) => <CellText>{typeName(asset.product_type_id)}</CellText>,
     site: (asset) => (asset.site_id == null ? '' : <bdi dir="auto">{siteName(asset.site_id)}</bdi>),
     serial: (asset) => <bdi dir="ltr">{asset.serial_number ?? ''}</bdi>,
-    state: (asset) => <ToneTag tone="default">{stateName(asset.state_id)}</ToneTag>,
+    // Coloured by the state's category, as on the record: "In use" and "In stock" told apart (R4-18).
+    // No tag until the states load: never a grey one that turns green (lane C's #937 note).
+    state: (asset) => {
+      const category = stateOf(asset.state_id)?.category;
+      return category === undefined ? null : (
+        <ToneTag tone={STATE_TONES[category]}>{stateName(asset.state_id)}</ToneTag>
+      );
+    },
     barcode: (asset) => text(asset.barcode, 'ltr'),
     location: (asset) => text(asset.location),
     acquired_on: (asset) => dates.formatDay(asset.acquired_on),
@@ -825,93 +839,95 @@ export function AssetsPage() {
               clearSelection();
             }}
           />
-          <Table<AssetRecord>
-            size="small"
-            rowKey="id"
-            rowSelection={
-              selectable
-                ? {
-                    // Pinned with the tag, at the start side (the width the table's sum counts).
-                    fixed: startSide,
-                    columnWidth: SELECT_WIDTH,
-                    selectedRowKeys: selected,
-                    // Labelled boxes; the header one is safe in antd's hidden measure row (axe
-                    // label and aria-hidden-focus, found once the showcase had assets).
-                    columnTitle: (
-                      <SelectPageBox
-                        checked={rows.length > 0 && selected.length === rows.length}
-                        indeterminate={selected.length > 0 && selected.length < rows.length}
-                        onChange={(checked) => {
-                          setAllFor(null); // a change to the ticks is a choice of rows again
-                          setSelected(checked ? rows.map((r) => r.id).slice(0, BULK_MAX) : []);
-                        }}
-                        label={t('assets.bulk_move.select_page')}
-                      />
-                    ),
-                    onChange: (keys) => {
-                      setAllFor(null);
-                      setSelected(keys.map(String).slice(0, BULK_MAX));
-                    },
-                    getCheckboxProps: (row) => ({
-                      title: t('assets.bulk_move.select_row', { name: row.tag ?? row.name }),
-                    }),
-                  }
-                : undefined
-            }
-            pagination={false}
-            components={widths.components}
-            loading={list.isLoading}
-            dataSource={rows}
-            scroll={{ x: tableWidth }}
-            locale={{
-              // Nothing to say while the first page loads; a search or type with no match says so.
-              emptyText: list.isLoading ? (
-                <span />
-              ) : (
-                <EmptyText>
-                  {t(
-                    view === 'recently_discovered'
-                      ? 'assets.views.discovered_empty'
-                      : debounced.trim() !== '' || typeId !== undefined || view !== 'all'
-                        ? 'assets.record.no_match'
-                        : 'assets.record.none',
-                  )}
-                </EmptyText>
-              ),
-            }}
-            onRow={(asset) => ({
-              onClick: () => {
-                if (!trash) void navigate(`/assets/${asset.id}`);
-              },
-              style: { cursor: !trash ? 'pointer' : undefined },
-            })}
-            columns={[
-              ...shownKeys.map((key) => ({
-                ...column(key),
-                render: (_: unknown, asset: AssetRecord) => cells[key as AssetColumnKey](asset),
-              })),
-              ...(trash
-                ? [
-                    {
-                      key: 'restore',
-                      title: <span className="sr-only">{t('assets.admin.actions')}</span>,
-                      render: (_: unknown, asset: AssetRecord) => (
-                        <WriteButton
-                          type="link"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            restoreAsset(asset.id);
+          <div ref={paneRef} style={{ minWidth: 0 }}>
+            <Table<AssetRecord>
+              size="small"
+              rowKey="id"
+              rowSelection={
+                selectable
+                  ? {
+                      // Pinned with the tag, at the start side (the width the table's sum counts).
+                      fixed: startSide,
+                      columnWidth: SELECT_WIDTH,
+                      selectedRowKeys: selected,
+                      // Labelled boxes; the header one is safe in antd's hidden measure row (axe
+                      // label and aria-hidden-focus, found once the showcase had assets).
+                      columnTitle: (
+                        <SelectPageBox
+                          checked={rows.length > 0 && selected.length === rows.length}
+                          indeterminate={selected.length > 0 && selected.length < rows.length}
+                          onChange={(checked) => {
+                            setAllFor(null); // a change to the ticks is a choice of rows again
+                            setSelected(checked ? rows.map((r) => r.id).slice(0, BULK_MAX) : []);
                           }}
-                          data-testid={`asset-restore-${asset.id}`}
-                        >
-                          {t('assets.record.restore')}
-                        </WriteButton>
+                          label={t('assets.bulk_move.select_page')}
+                        />
                       ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+                      onChange: (keys) => {
+                        setAllFor(null);
+                        setSelected(keys.map(String).slice(0, BULK_MAX));
+                      },
+                      getCheckboxProps: (row) => ({
+                        title: t('assets.bulk_move.select_row', { name: row.tag ?? row.name }),
+                      }),
+                    }
+                  : undefined
+              }
+              pagination={false}
+              components={widths.components}
+              loading={list.isLoading}
+              dataSource={rows}
+              scroll={{ x: tableWidth }}
+              locale={{
+                // Nothing to say while the first page loads; a search or type with no match says so.
+                emptyText: list.isLoading ? (
+                  <span />
+                ) : (
+                  <EmptyText>
+                    {t(
+                      view === 'recently_discovered'
+                        ? 'assets.views.discovered_empty'
+                        : debounced.trim() !== '' || typeId !== undefined || view !== 'all'
+                          ? 'assets.record.no_match'
+                          : 'assets.record.none',
+                    )}
+                  </EmptyText>
+                ),
+              }}
+              onRow={(asset) => ({
+                onClick: () => {
+                  if (!trash) void navigate(`/assets/${asset.id}`);
+                },
+                style: { cursor: !trash ? 'pointer' : undefined },
+              })}
+              columns={[
+                ...shownKeys.map((key) => ({
+                  ...column(key),
+                  render: (_: unknown, asset: AssetRecord) => cells[key as AssetColumnKey](asset),
+                })),
+                ...(trash
+                  ? [
+                      {
+                        key: 'restore',
+                        title: <span className="sr-only">{t('assets.admin.actions')}</span>,
+                        render: (_: unknown, asset: AssetRecord) => (
+                          <WriteButton
+                            type="link"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              restoreAsset(asset.id);
+                            }}
+                            data-testid={`asset-restore-${asset.id}`}
+                          >
+                            {t('assets.record.restore')}
+                          </WriteButton>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </div>
           {list.hasNextPage && (
             <Button
               onClick={() => {

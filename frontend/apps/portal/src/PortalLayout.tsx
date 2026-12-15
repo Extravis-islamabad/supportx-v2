@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Flex, Layout, Menu, Typography } from 'antd';
-import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { clearAllKeptDrafts } from '@supportx/forms';
 import {
@@ -52,7 +52,9 @@ const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
 ];
 
 /** The menu entry of a path: its own, or the area it lies in (`/requests/…` is My requests). */
-function selected(pathname: string): string {
+function selected(pathname: string, search: string): string {
+  // A request opened from Approvals belongs to Approvals (QA 12-14 R4-2).
+  if (new URLSearchParams(search).get('from') === 'approvals') return '/approvals';
   const area = NAV.find((item) => item.path !== '/' && pathname.startsWith(`${item.path}/`));
   return area?.path ?? pathname;
 }
@@ -62,14 +64,17 @@ export function PortalLayout() {
   const t = useLabel();
   const { branding, locale } = useAppearance();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   // The browser tab names the page, then the portal (QA9-F-07): the deepest route's title.
   const titleKey = useMatches()
     .map((m) => (m.handle as { titleKey?: LabelKey } | undefined)?.titleKey)
     .filter((k): k is LabelKey => k !== undefined)
     .at(-1);
+  // A request opened from Approvals is titled as Approvals, like the menu (QA 12-14 C-02 re-check).
+  const fromApprovals = new URLSearchParams(search).get('from') === 'approvals';
+  const shownKey: LabelKey | undefined = fromApprovals ? 'portal.approvals.title' : titleKey;
   useDocumentTitle(
-    titleKey === undefined ? [] : [{ label: t(titleKey) }],
+    shownKey === undefined ? [] : [{ label: t(shownKey) }],
     brandText(branding, 'portalName', locale) ?? t('app.portal.name'),
   );
   const session = useSession().data;
@@ -128,11 +133,25 @@ export function PortalLayout() {
       <nav aria-label={t('nav.main')}>
         <Menu
           mode="horizontal"
-          selectedKeys={[selected(pathname)]}
+          selectedKeys={[selected(pathname, search)]}
+          // The keyboard's way: Enter on a menu item goes there. A click on the link itself is the
+          // link's own (new tab, middle click), so it is not navigated twice.
+          onClick={({ key, domEvent }) => {
+            if (domEvent.target instanceof Element && domEvent.target.closest('a') !== null) return;
+            void navigate(key);
+          }}
           items={NAV.filter((item) => !item.feature || licence.has(item.feature)).map((item) => ({
             key: item.path,
-            label: t(item.labelKey),
-            onClick: () => void navigate(item.path),
+            // A real link (QA 12-13 P-01): open in a new tab, copy the address, and read as a link
+            // by screen readers. antd stretches a menu item's link over the whole item. Out of
+            // the tab order: the menu item is the focus stop, and antd keeps hidden copies of
+            // the items (aria-hidden) to measure overflow, which must hold nothing focusable
+            // (axe aria-hidden-focus, Stack smoke on #898).
+            label: (
+              <Link to={item.path} tabIndex={-1}>
+                {t(item.labelKey)}
+              </Link>
+            ),
           }))}
         />
       </nav>

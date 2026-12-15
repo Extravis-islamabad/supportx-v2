@@ -399,6 +399,26 @@ describe('portal catalog', () => {
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
+  it('QA 12-13 P-09: Cancel leaves at once when nothing was typed, and asks first when it was', async () => {
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    api({ [`GET /api/v1/catalog/items/${ITEM}`]: { body: reset } });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('portal-cat-cancel'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/catalog');
+    });
+
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    const subject = await screen.findByTestId('portal-cat-subject');
+    fireEvent.change(subject, { target: { value: 'Locked out again' } });
+    fireEvent.click(screen.getByTestId('portal-cat-cancel'));
+    const dialog = await screen.findByRole('dialog');
+    expect(window.location.pathname).toBe(`/catalog/items/${ITEM}`); // still here, asked first
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(window.location.pathname).toBe(`/catalog/items/${ITEM}`);
+  });
+
   it('Haider 2026-11-10 (F): the item says what is included and who approves; Cancel then Send, Send says why it is off', async () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     api({

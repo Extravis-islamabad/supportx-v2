@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -133,7 +133,7 @@ function impact(truncated = false, partial = false) {
   };
 }
 
-function api(truncated = false, partial = false) {
+function api(truncated = false, partial = false, body: object = impact(truncated, partial)) {
   const fake = consoleApi({
     routes: {
       'GET /api/v1/custom-fields': { body: [] },
@@ -144,7 +144,7 @@ function api(truncated = false, partial = false) {
       [`GET /api/v1/cmdb/cis/${CI}/history`]: {
         body: { items: [], has_more: false, next_cursor: null },
       },
-      [`GET /api/v1/cmdb/cis/${CI}/impact`]: { body: impact(truncated, partial) },
+      [`GET /api/v1/cmdb/cis/${CI}/impact`]: { body },
       'GET /api/v1/realtime/lists/cmdb': { body: { channels: ['t:tenant:cmdb:all'] } },
       'GET /api/v1/cmdb/relationship-types': { body: { items: [dependsOn] } },
     },
@@ -224,5 +224,44 @@ describe('CMDB › the Impact tab', () => {
     render(<Shown />);
     const summary = await screen.findByTestId('ci-impact-summary');
     expect(summary.textContent).toContain('2, of services you can see');
+  });
+
+  it("reaching no other CI names the users as the service's own subscribers (R4-19)", async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(false, false, {
+      ...impact(),
+      cis: [],
+      services: [],
+      restricted: 0,
+      affected_users: 22,
+      affected_users_reason: null,
+    });
+    window.history.pushState({}, '', `/cmdb/${CI}?tab=impact`);
+    render(<Shown />);
+    const empty = await screen.findByTestId('ci-impact-empty');
+    expect(empty.textContent).toContain('No other CI is reached at this depth.');
+    expect(empty.textContent).toContain("this service's own subscribers");
+    expect(screen.getByTestId('ci-impact-summary').textContent).toContain('22');
+  });
+
+  it('reaching nothing and counting no users keeps the plain words', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(false, false, { ...impact(), cis: [], services: [], restricted: 0 });
+    window.history.pushState({}, '', `/cmdb/${CI}?tab=impact`);
+    render(<Shown />);
+    const empty = await screen.findByTestId('ci-impact-empty');
+    expect(empty.textContent).toContain('Nothing is reached at this depth.');
+  });
+
+  it('the top bar and the tab title name the CI: CMDB › CI-1 (R4-15)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api();
+    window.history.pushState({}, '', `/cmdb/${CI}?tab=impact`);
+    render(<Shown />);
+    await screen.findByTestId('ci-impact-tab');
+    await waitFor(() => {
+      expect(document.title).toContain('CI-1');
+    });
+    expect(document.title).toContain('CMDB');
   });
 });

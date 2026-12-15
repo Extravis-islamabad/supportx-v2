@@ -31,7 +31,7 @@
   `frontend/packages/eslint-plugin/channel-covers-pending.json` (93 at merge: lane A 48, lane B 45).
   Each lane removes its files as it converts them, and the list is deleted when it's empty.
   - [x] API, lint rule, package test and lane C's 23 files.
-  - [ ] Lane A's files, including the S3a ServiceRequestPage.
+  - [x] Lane A's files, including the S3a ServiceRequestPage (none left on the pending list, 2026-12-14; the 10 admin and identity files went to lanes B and C).
   - [ ] Lane B's files.
   - [ ] The empty list deleted (its own one-line PR).
 - **Blockers:** None. Homebrew, k3d 5.9.0, kubectl 1.37.1, Helm 4.3.1 and Rust 1.99.1 are installed
@@ -40,6 +40,28 @@
   the account billing problem is fixed; then set back to private (D-015).
 
 ### Known gaps
+
+- **Approvals from before 0243, and owner rows, stay open when their person leaves (lane A,
+  2026-12-11; lane B's plan approval, condition 6).** Since 0243 a change's or release's open
+  approval closes when its person leaves the role that put them there. These rows do not:
+  - rows opened before 0243 carry no source, so a role change never closes them (today's
+    behaviour, until their level is decided or the record moves on);
+  - a workflow approval node's rows (`workflow_approvals`), even when the node names a record
+    role: they record no source yet, so they stay open until the node is decided;
+  - a service request's stage rows other than an owner's (a person, a manager, a group's
+    member, an answer): a request stage names no record roles, so nothing removes them;
+  - a service request's asset-owner and CI-owner rows record their asset or CI (`source_ref`),
+    but nothing closes them when the ownership moves yet: work_items may not query assets or the
+    CMDB (rule e). **Follow-up, lane B:** `assets.owner_changed` and `cmdb.ci_owner_changed`
+    through the outbox (record ID, old and new owner, version; IDs only); then lane A adds the
+    work_items consumer, which opens the new owner's row first and closes the old owner's (or
+    their delegate's) open row, under the same swap rule.
+- **Merged and converted records close with no closure code (the coordinator, 2026-12-11).** An
+  approval rejection that closes a change or a request now closes it with the system code
+  "approval_rejected" (seed v8). A merge or a convert keeps no code on purpose: the status
+  (Merged, Converted) says why. Any future "closed without a code" count must leave those two
+  statuses out; no report counts it today. The change success rate is unaffected: it counts
+  implementation outcomes, which a rejected change never has.
 
 - **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
   console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:
@@ -3907,7 +3929,7 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
 - **Follow-ups noted:** a workflow note in the recipient's language (S2 note templates); the
   `users.preview` test once that permission lands (lane B).
 
-### [~] WP-053 — CMDB (lane B; plan wp-053-cmdb-plan-lane-b.md; session 1 built 2026-11-16)
+### [~] WP-053 — CMDB (lane B; plan wp-053-cmdb-plan-lane-b.md; built 2026-11-16 to 12-08; REQ-CMDB-022 waits for WP-054)
 
 - [x] **Session 1, the foundation (migration 0173, down revision 0169; REQ-CMDB-001..005, 031,
   024's write side; D-172):**
@@ -3930,15 +3952,39 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   - Erasure port `cmdb` (band 500): owned CIs move to the successor; in `REQUIRED_PORTS`.
   - Console: CMDB home (template C, type tree filter), CI record (A), new CI (B), setup page
     for types, states and settings (E, `/admin/cmdb`).
-- [ ] Open from S1:
-  - the CMDB mentions port (snapshots keep description text: a definer redaction like 0167),
-    the next PR, before the erasure screens; until then erasure approval is refused;
-  - CI custom fields through metadata (a type-subtree scope; lane A reviews metadata);
-  - the ADR-047 field catalogue (once every CI read path withholds fields);
-  - a person picker for the CI owner in the form; list followers are not told when a CI leaves
-    their site or group.
-- [ ] Sessions 2+: relationships, impact maps, baselines, retention setting (D-172 c), MonetX on
-  a fixture (D-172 d), the custom rule builder (`fine_grained_access`, Enterprise).
+- [x] Open from S1, since closed: the CMDB mentions port, with snapshots redacted by a definer
+  (0176, #533); CI custom fields through metadata's type-subtree scope (0175, #535); the ADR-047
+  field catalogue for CIs (#550). The CI's "owned by" is its owner group (REQ-CMDB-002), so no
+  person picker is needed.
+- [ ] Still open from S1: list followers aren't told when a CI leaves their site or group.
+- [x] **WP-053 close-out (lane B, 2026-12-14; audited against parity file 07).** Every V1 CMDB
+  requirement is built except REQ-CMDB-022, with the PR that built it:
+  - REQ-CMDB-001..005 (types, records, states, create/copy/change, lists and views), 024
+    (version history) and 031 (permissions): #524 (S1);
+  - 006..009 (relationship types, add/remove, the map, business views): #546 (S2);
+  - 010, 011 and 030 (impact by depth and direction, one impact service, restricted items on maps
+    and paths): #563 (S3b);
+  - 012 (live health from MonetX): #640 (S6) and #746 (chips on CIs and maps);
+  - 013 and 014 (topology import; what disappears is stale, then ended, never deleted): #640;
+  - 015 and 016 (sync rules from assets and discovery; the source of each attribute): #574 (S4a);
+  - 017 and 018 (merge duplicates; import CIs and relationships): #577 (S4b);
+  - 019 (associations with counters): #605; 020 (downtime records): #608 (S5b);
+  - 023 (rules, triggers and notifications on CIs): #615 (S5d);
+  - 025 and 026 (baselines, compare): #641 (S7b);
+  - 029 (fine-grained access): #560 (S3a) and #753 (the state criterion);
+  - 032 (report sources): #606 (S5a);
+  - monitoring problems into incidents (REQ-INT, through cmdb): #660, #680.
+  - **Not built:** REQ-CMDB-022 (contracts on CIs). It needs contracts, so it's built in WP-054.
+    021, 027 and 028 are LATER.
+  - Built isn't counted as done until a QA round passes it (the coordinator, 2026-12-14). Round 4
+    (12-12) covered the CMDB list and a CI's Details, Map and Impact tabs only. **Not yet
+    QA-covered:** 001 (CI types admin), 003 (states admin, and end-of-life hidden from pickers),
+    004 (copy a CI), 006 and 007 (relationship types, adding and removing relationships), 009
+    (business views), 012 to 014 (MonetX health, topology runs, a CI going stale and ended: on the
+    fixture), 015 and 016 (sync rules, the source of an attribute), 017 (merge), 018 (import), 019
+    (associations), 020 (downtimes), 023 (rules and triggers on CIs), 024 (the history tab), 025
+    and 026 (baselines and compare), 029 and 030 (access rules, restricted items on the map and
+    impact), 032 (CMDB reports), and the monitoring problems admin page.
 - [x] **S5a's reports home (lane C, after #606; REQ-CMDB-032, REQ-RPT-015):**
   - a CMDB tab on the reports home, holding both sources' built-in and saved reports;
   - two built-ins, "CIs by type and state" and "CI relationships";

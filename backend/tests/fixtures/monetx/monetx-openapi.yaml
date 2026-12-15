@@ -88,7 +88,11 @@ paths:
     get:
       summary: Problems changed since a time (SupportX's catch-up, WP-053 S7a)
       parameters:
-        - { name: since, in: query, required: true, schema: { type: string, format: date-time } }
+        # `since` is required unless `device_id` is given.
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        # ASSUMPTION (D-172, to confirm with the MonetX team; 12-15): one device's problems, for
+        # their titles on SupportX's CI page (REQ-CMDB-012). Titles are read live, never stored.
+        - { name: device_id, in: query, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
         - { name: cursor, in: query, schema: { type: string } }
       responses:

@@ -45,6 +45,8 @@ export {
   type ResizableHeaderProps,
 } from './ResizableHeader';
 export { useColumnWidths } from './useColumnWidths';
+export { fitColumns, type FitColumn } from './fitColumns';
+export { usePaneWidth } from './usePaneWidth';
 export { CellText } from './CellText';
 export { RestrictedValue } from './RestrictedValue';
 export { restrictionOf, type RestrictionKind } from './restriction';

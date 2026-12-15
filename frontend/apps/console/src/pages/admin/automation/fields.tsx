@@ -54,6 +54,10 @@ function codeLabelOf(
       return t(`work_item_channel.${code}`);
     case 'status_category':
       return t(`status_category.${code}`);
+    // A CI's impact scale (R5-14: the value picker read "high").
+    case 'business_impact':
+    case 'criticality':
+      return t(`cmdb_impact.${code}`);
     default: {
       const found = custom?.find((f) => `custom.${f.key}` === name);
       return found === undefined ? code : choiceName(t, found, code, locale);
@@ -184,6 +188,7 @@ export function ValueInput({
         mode={multiple || field.kind === 'codes' ? 'multiple' : undefined}
         value={value as string | string[] | undefined}
         onChange={onChange}
+        placeholder={t('automation.value_pick')}
         options={(field.values ?? []).map((code) => ({ value: code, label: codeLabel(code) }))}
       />
     );
@@ -283,8 +288,11 @@ export function ConditionBuilder({
   onChange,
   allowOp = () => true,
   invalid = () => false,
+  recordType = 'incident',
 }: {
   fields: RuleFieldOut[];
+  /** Whose fields: a CI's are named by the CMDB's labels. */
+  recordType?: string;
   value: Conditions;
   onChange: (next: Conditions) => void;
   /** Whether row `index` has a problem from the server (marked, QA WP-029 BUG-03). */
@@ -293,7 +301,7 @@ export function ConditionBuilder({
   allowOp?: (field: string, op: string) => boolean;
 }) {
   const t = useLabel();
-  const name = useFieldName();
+  const name = useFieldName(recordType);
   const byName = new Map(fields.map((f) => [f.name, f]));
   const update = (index: number, row: Condition) => {
     onChange({ ...value, rows: value.rows.map((r, i) => (i === index ? row : r)) });

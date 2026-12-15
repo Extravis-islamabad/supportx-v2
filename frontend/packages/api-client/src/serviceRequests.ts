@@ -565,6 +565,33 @@ function useRefetchOnConflict(id: string) {
   };
 }
 
+/** The PATCH body of a service request's own fields (the type's schema). */
+export type ServiceRequestPatch = Partial<components['schemas']['WorkItemPatch']>;
+
+/**
+ * Edit a request's fields in place (R5-UX-13): the same PATCH and If-Match as the form, so the
+ * server's field access (ADR-047), rules and history apply.
+ */
+export function useUpdateServiceRequest(id: string) {
+  const saved = useSavedRequest();
+  const refetch = useRefetchOnConflict(id);
+  const once = useSingleFlight(
+    ({ changes, version }: { changes: ServiceRequestPatch; version: number }) =>
+      call(
+        api.PATCH('/api/v1/service-requests/{record_id}', {
+          params: { path: { record_id: id }, header: ifMatch(version) },
+          body: { confirm_lose_access: false, ...changes },
+        }),
+      ),
+  );
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: once,
+    onSuccess: saved,
+    onError: refetch,
+  });
+}
+
 /** Give a request to a group and a technician (Haider E2); the same rules as an incident's. */
 export function useAssignServiceRequest(id: string) {
   const saved = useSavedRequest();

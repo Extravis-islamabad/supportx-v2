@@ -394,7 +394,14 @@ RELEASE_MEASURES: tuple[MeasureSpec, ...] = (
         Unit.PERCENT,
         Better.UP,
         where={"field": "deployed_on_time", "op": "eq", "value": True},
-        of={"field": "deployment_ended", "op": "eq", "value": True},
+        # Of the deployments that can be judged: ended with a planned end. One with no
+        # scheduled end is neither on time nor late (QA 12-14 R4-20: unplanned ones read as 0%).
+        of={
+            "or": [
+                {"field": "deployed_on_time", "op": "eq", "value": True},
+                {"field": "deployed_late", "op": "eq", "value": True},
+            ]
+        },
     ),
     MeasureSpec(
         "overdue_count",

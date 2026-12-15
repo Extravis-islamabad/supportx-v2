@@ -172,6 +172,8 @@ export const ur: LabelResource = {
   'audit.action.change.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
   'audit.action.change.approver_refused_self_named':
     'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
+  'audit.action.change.approver_removed_from_role':
+    'کردار کے سابق حامل کی منتظر منظوری بند کر دی گئی',
   'audit.action.change.assigned': 'تبدیلی کی تفویض بدلی',
   'audit.action.change.board_changed': 'تبدیلیوں کا مشاورتی بورڈ تبدیل کیا',
   'audit.action.change.bulk_started': 'تبدیلیوں کی اجتماعی تبدیلی شروع کی',
@@ -477,6 +479,8 @@ export const ur: LabelResource = {
   'audit.action.release.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
   'audit.action.release.approver_refused_self_named':
     'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
+  'audit.action.release.approver_removed_from_role':
+    'کردار کے سابق حامل کی منتظر منظوری بند کر دی گئی',
   'audit.action.release.assigned': 'ریلیز کی تفویض بدلی',
   'audit.action.release.bulk_started': 'ریلیزز کی اجتماعی تبدیلی شروع کی',
   'audit.action.release.canceled': 'ریلیز کو منسوخ کیا',
@@ -1303,6 +1307,8 @@ export const ur: LabelResource = {
     'اپنی مرضی کے خانے کی مہر بندی شروع یا مکمل ہوئی',
   'event_type.metadata.custom_field.seal_paused': 'اپنی مرضی کے خانے کی مہر بندی رک گئی',
   'event_type.monitoring_integrations.connection.changed': 'MonetX کنکشن تبدیل ہوا',
+  'event_type.monitoring_integrations.device.seen_changed':
+    'MonetX میں کنفیگریشن آئٹم کی موجودگی بدلی',
   'event_type.monitoring_integrations.health.changed': 'کنفیگریشن آئٹم کی صحت بدلی',
   'event_type.monitoring_integrations.policy.changed': 'MonetX مسئلہ پالیسی بدلی',
   'event_type.monitoring_integrations.problem.handled': 'MonetX مسئلہ نمٹایا گیا',

@@ -260,6 +260,7 @@ export {
   type PausedCategory,
   type ReadOnlyPaused,
 } from './entitlements';
+export { useReleaseFlag, useReleaseFlags, type ReleaseFlags } from './releaseFlags';
 export {
   usePermissionCatalogue,
   useRole,
@@ -424,6 +425,11 @@ export {
   useCreateMonitoringConnection,
   useMonetxLinks,
   useMonitoringConnections,
+  useTopologyRuns,
+  useCiProblems,
+  type CiProblems,
+  useImportTopologyNow,
+  type TopologyRun,
   useTestMonitoringConnection,
   useUpdateMonitoringConnection,
   useProblemPolicy,
@@ -1322,6 +1328,8 @@ export {
   delegationKeys,
   useChangeApprovers,
   useAssignServiceRequest,
+  useUpdateServiceRequest,
+  type ServiceRequestPatch,
   useTakeServiceRequest,
   useServiceRequestAction,
   useActionLink,

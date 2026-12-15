@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  Empty,
   Flex,
   Form,
   Input,
@@ -1071,6 +1072,31 @@ export function Results({
             ? `${name}: ${said(series[0]?.values[i] ?? null)}`
             : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`))}`,
         );
+  // Every point without a value (a rate with nothing to measure yet): no chart at all, rather
+  // than an empty one on a made-up 0–1 axis (QA 12-14 R4-20). The table still lists the groups.
+  const blank =
+    chart !== 'gauge' &&
+    series.length > 0 &&
+    series.every((s) => s.values.every((value) => value === null));
+  if (blank) {
+    return (
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t('reports.chart_no_values')}
+          data-testid="report-chart-empty"
+        />
+        {view === 'both' ? (
+          table
+        ) : (
+          <details>
+            <summary>{t('reports.data_table')}</summary>
+            {table}
+          </details>
+        )}
+      </Space>
+    );
+  }
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Chart

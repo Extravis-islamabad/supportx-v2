@@ -163,6 +163,86 @@ describe('portal: approvals', () => {
     expect(fake.find('POST', withdraw)[0]?.headers.get('If-Match')).toBe('"4"');
   });
 
+  it('QA 12-14 R4-2/R4-3/R4-4/R4-12: opened from Approvals, the approver decides on the request', async () => {
+    const ITEM = '01a1a2b3-0000-7000-8000-00000000c001';
+    window.history.pushState({}, '', `/service-requests/${RECORD}?from=approvals`);
+    const decision = `/api/v1/service-requests/${RECORD}/approvals/${APPROVAL}/decision`;
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      [`GET /api/v1/portal/service-requests/${RECORD}`]: {
+        body: {
+          id: RECORD,
+          display_id: 'SR-7',
+          subject: 'Laptop for Sara',
+          portal_status: 'awaiting_approval',
+          reach: 'approver',
+          requester_id: PERSON,
+          on_behalf_of_id: null,
+          catalog_item_id: ITEM,
+          answers: { licence: 'no', app: 'Notepad++' },
+          approval_status: 'pending',
+          created_at: '2026-11-04T08:00:00Z',
+          updated_at: '2026-11-04T08:00:00Z',
+          resolution: null,
+          version: 4,
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${RECORD}/steps`]: {
+        body: { items: [], done: 0, total: 0 },
+      },
+      [`GET /api/v1/service-requests/${RECORD}/approvals`]: { body: { items: [], people: {} } },
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: {
+          id: ITEM,
+          names: { en: 'Install software' },
+          questions: [
+            {
+              key: 'licence',
+              label: { en: 'Is a licence needed?' },
+              kind: 'text',
+              required: false,
+            },
+            { key: 'app', label: { en: 'Application' }, kind: 'text', required: false },
+          ],
+        },
+      },
+      [`POST ${decision}`]: { body: { id: APPROVAL, state: 'approved', version: 2 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    // R4-2: Approvals is the marked area, and the decision is on the page.
+    const approve = await screen.findByTestId('portal-sr-approve');
+    const marked = document.querySelector('nav .ant-menu-item-selected');
+    expect(marked?.textContent).toBe('Approvals');
+    expect(screen.getAllByRole('link', { name: 'Approvals' }).length).toBe(2); // nav and back
+    // The browser tab says Approvals too, never "My service requests" (C-02 re-check).
+    await waitFor(() => {
+      expect(document.title.startsWith('Approvals')).toBe(true);
+    });
+    expect(document.title).not.toContain('My service requests');
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-service-request-answers').textContent).toContain(
+        'Notepad++',
+      );
+    });
+    // R4-4: a question ending in "?" carries its own punctuation (no second colon is added).
+    const licence = screen.getByText('Is a licence needed?');
+    expect(licence.className).toContain('sx-own-colon');
+    // R4-12: a typed answer is isolated from the line's direction.
+    expect(screen.getByText('Notepad++').tagName).toBe('BDI');
+    fireEvent.click(approve);
+    // R4-3: the dialog names the request being decided.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('portal-approval-decided-record').textContent).toBe(
+      'SR-7 · Laptop for Sara',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => {
+      expect(fake.find('POST', decision)).toHaveLength(1);
+    });
+  });
+
   it('a fulfilled request asks the requester to confirm receipt (REQ-SR-059)', async () => {
     const me = fakeSession({ user_type: 'requester', roles: ['requester'] });
     window.history.pushState({}, '', `/service-requests/${RECORD}`);

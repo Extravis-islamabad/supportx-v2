@@ -27,7 +27,7 @@ from app.core.tenancy import TenantContext
 from app.modules.cmdb.domain.merge import NOT_PERMITTED
 from app.modules.cmdb.service import imports, links
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
-from tests.db.test_cmdb_api import _ci, _types
+from tests.db.test_cmdb_api import _ci, _eol_in_pickers, _states, _types
 from tests.db.test_cmdb_custom_fields import _field, _role_id
 from tests.db.test_cmdb_custom_fields import _rule as field_rule
 from tests.db.test_cmdb_relationships import _given, _link, _rel_types
@@ -378,6 +378,40 @@ async def test_a_restore_after_a_merge_warns_and_moves_nothing_back(world: World
     assert [str(r["from_ci_id"]) for r in held] == [keep["id"]]
 
 
+async def test_the_merge_pick_offers_a_retired_duplicate_the_other_pickers_hide(
+    world: World,
+) -> None:
+    """R5-8: `include_end_of_life` widens the tenant's setting for the merge, never the scope."""
+    a = world.a
+    await _eol_in_pickers(world, a, left_out=True)
+    try:
+        retired = (await _states(world, a))["retired"]["id"]
+        made = await _ci(world, a, "Retired dupe R5-8", state_id=retired)
+        assert made.status_code == 201, made.text
+        params = {"search": "Retired dupe R5-8"}
+        hidden = await world.call("GET", f"{BASE}/cis/picker", a, a.admin, params=params)
+        assert hidden.json()["items"] == []
+        merge_pick = await world.call(
+            "GET",
+            f"{BASE}/cis/picker",
+            a,
+            a.admin,
+            params={**params, "include_end_of_life": "true"},
+        )
+        assert [c["id"] for c in merge_pick.json()["items"]] == [made.json()["id"]]
+        # Never wider than the reader's scope: a requester who can't see CIs still gets none.
+        refused = await world.call(
+            "GET",
+            f"{BASE}/cis/picker",
+            a,
+            a.requester,
+            params={**params, "include_end_of_life": "true"},
+        )
+        assert refused.status_code == 403 or refused.json()["items"] == []
+    finally:
+        await _eol_in_pickers(world, a, left_out=False)
+
+
 async def test_cis_of_two_types_are_never_merged(world: World) -> None:
     a = world.a
     app = await _made(world, a, "Type app", "application")
@@ -472,6 +506,53 @@ async def test_a_dry_run_changes_nothing_then_the_run_adds_and_a_reimport_duplic
         checked["id"],
     )
     assert events[0]["n"] >= 3  # queued, running, checked, then the run's own
+
+
+async def test_states_and_impacts_import_by_the_words_people_see(world: World) -> None:
+    """R5-10: a file filled in from the screen imports. State and impact take their label in
+    any language and case, or their code; a value naming nothing says so in the row's column."""
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    sheet = (
+        "Name,State,Business impact,Criticality\n"
+        f"By words {tag},In use,High,low\n"
+        f"By Arabic {tag},قيد الاستخدام,مرتفع,حرج\n"
+        f"By code {tag},in_use,medium,critical\n"
+        f"Unknown {tag},Nonexistent state,High,Low\n"
+        f"Bad impact {tag},In use,Huge,Low\n"
+    ).encode()
+    checked = await _worked(world, a, await _upload(world, a, sheet, type_code="server"))
+    assert (checked["created_count"], checked["failed_count"]) == (3, 2), checked["problems"]
+    problems = {(p["row"], p["field"], p["code"]) for p in checked["problems"]}
+    assert (5, "state", "cmdb_import_unknown_state") in problems
+    assert (6, "business_impact", "cmdb_import_unknown_impact") in problems
+    # A tenant state named like a built-in's label: the name is refused, the code still works.
+    made = await world.call(
+        "POST",
+        f"{BASE}/ci-states",
+        a,
+        a.admin,
+        json={"api_name": f"in_use_{tag}", "names": {"en": "In use"}, "category": "active"},
+        headers=_new(),
+    )
+    assert made.status_code == 201, made.text
+    twice = (f"Name,State\nTwin {tag},In use\nCoded {tag},in_use_{tag}\n").encode()
+    second = await _worked(world, a, await _upload(world, a, twice, type_code="server"))
+    assert (second["created_count"], second["failed_count"]) == (1, 1), second["problems"]
+    assert {p["code"] for p in second["problems"]} == {"cmdb_import_ambiguous_state"}
+    # A tenant state NAMED like another's code never makes that code ambiguous (lane C, #950).
+    named_like_code = await world.call(
+        "POST",
+        f"{BASE}/ci-states",
+        a,
+        a.admin,
+        json={"api_name": f"odd_{tag}", "names": {"en": "in_use"}, "category": "active"},
+        headers=_new(),
+    )
+    assert named_like_code.status_code == 201, named_like_code.text
+    coded = f"Name,State\nCode wins {tag},in_use\n".encode()
+    third = await _worked(world, a, await _upload(world, a, coded, type_code="server"))
+    assert (third["created_count"], third["failed_count"]) == (1, 0), third["problems"]
 
 
 def _sources(ci: dict[str, Any]) -> dict[str, str]:

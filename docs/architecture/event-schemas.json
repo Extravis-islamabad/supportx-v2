@@ -5673,6 +5673,28 @@
         "type": "object"
       }
     },
+    "monitoring_integrations.device.seen_changed": {
+      "1": {
+        "description": "A mapped device's topology state changed (seen, stale, ended): its CI's ID and the code.\n\nSo a CI not seen in the last import says so on screen at once, before it retires (lane C's\nMonetX QA, 12-15); reaches the same channels as health.",
+        "properties": {
+          "ci_id": {
+            "format": "uuid",
+            "title": "Ci Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ci_id",
+          "state"
+        ],
+        "title": "DeviceSeenChanged",
+        "type": "object"
+      }
+    },
     "monitoring_integrations.health.changed": {
       "1": {
         "description": "A watched CI's health changed: the state code only (the coordinator's S6 condition 4).",

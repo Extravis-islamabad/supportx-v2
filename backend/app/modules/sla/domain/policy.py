@@ -172,18 +172,39 @@ class TargetRow:
     priority: str | None  # None: every priority without a row of its own
     amount: int | None  # None: not tracked
     unit: TargetUnit
-    source: CalendarSource = CalendarSource.SITE
+    # None: "same as resolution" (D-224), an update row only: it takes its priority's resolution
+    # row's calendar (its source and fixed calendar).
+    source: CalendarSource | None = CalendarSource.SITE
     fixed_calendar_id: uuid.UUID | None = None
 
 
+def _row_for(rows: Sequence[TargetRow], kind: TargetKind, priority: str | None) -> TargetRow | None:
+    own = next((r for r in rows if r.kind is kind and r.priority == priority), None)
+    return own or next((r for r in rows if r.kind is kind and r.priority is None), None)
+
+
 def targets_for(rows: Sequence[TargetRow], priority: str | None) -> dict[TargetKind, TargetRow]:
-    """Per kind, the row for `priority`, else the all-priorities row; untracked rows dropped."""
+    """Per kind, the row for `priority`, else the all-priorities row; untracked rows dropped.
+
+    D-224 (Haider, 2026-12-14): an update row with no calendar of its own takes the calendar of
+    its priority's resolution row, tracked or not; with no resolution row, the site's.
+    """
     chosen: dict[TargetKind, TargetRow] = {}
     for kind in TargetKind:
-        own = next((r for r in rows if r.kind is kind and r.priority == priority), None)
-        row = own or next((r for r in rows if r.kind is kind and r.priority is None), None)
-        if row is not None and row.amount is not None:
-            chosen[kind] = row
+        row = _row_for(rows, kind, priority)
+        if row is None or row.amount is None:
+            continue
+        if row.source is None:
+            resolution = _row_for(rows, TargetKind.RESOLUTION, priority)
+            source = resolution.source if resolution is not None else None
+            row = replace(
+                row,
+                source=source or CalendarSource.SITE,
+                fixed_calendar_id=(
+                    resolution.fixed_calendar_id if resolution is not None and source else None
+                ),
+            )
+        chosen[kind] = row
     return chosen
 
 
@@ -208,6 +229,8 @@ def target_problems(rows: Sequence[TargetRow]) -> list[tuple[int, str]]:
         seen.add(key)
         if row.amount is not None and not 1 <= row.amount <= 100_000:  # noqa: PLR2004 - sane bound
             problems.append((index, "target_amount_invalid"))
+        if row.source is None and row.kind is not TargetKind.UPDATE:  # D-224
+            problems.append((index, "same_as_resolution_update_only"))
         if row.source is CalendarSource.FIXED and row.fixed_calendar_id is None:
             problems.append((index, "fixed_calendar_required"))
         if row.source is not CalendarSource.FIXED and row.fixed_calendar_id is not None:

@@ -201,6 +201,7 @@ export const ur: LabelResource = {
   'automation.triggers.own_change': 'اپنی تبدیلی پر بھی چلائیں',
   'automation.triggers.own_change.help': 'بند: اس ٹرگر کی اپنی تبدیلی اسے دوبارہ نہیں چلاتی۔',
   'automation.type_picker': 'ریکارڈ کی قسم',
+  'automation.value_pick': 'قدر منتخب کریں',
   'automation.why.assigned': 'گروپ کے اندر {{method}} سے خودکار تفویض۔',
   'automation.why.assigned_loads':
     'گروپ کے اندر {{method}} سے خودکار تفویض؛ موازنہ شدہ بوجھ: {{loads}}۔',

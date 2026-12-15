@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from 'react';
 import { Link } from 'react-router';
 
@@ -172,6 +173,15 @@ export function CiMap(props: CiMapProps) {
   const relName = (e: ShownEdge) =>
     relationshipName(t, locale, typeOf.get(e.edge.type_id), 'forward');
 
+  // Which nodes are shown, as one key: the canvas fits again when it changes (R5-7).
+  const nodeKeys = useMemo(
+    () =>
+      graph.nodes
+        .map((n) => n.key)
+        .sort()
+        .join('|'),
+    [graph.nodes],
+  );
   const nodes: CiFlowNode[] = graph.nodes.map((n) => {
     const at = shown.get(n.key) ?? { x: 0, y: 0 };
     const nodeHealth = healthOf(n);
@@ -451,6 +461,16 @@ export function CiMap(props: CiMapProps) {
           edges={edges}
           nodeTypes={NODE_TYPES}
           onNodesChange={onNodesChange}
+          // A click opens the node's actions too, as Enter does (R5-6: a mouse could reach
+          // them only through the keyboard). A drag is not a click; a CI you can't open has none.
+          onNodeClick={(_event, node) => {
+            if (byKey.get(node.id)?.node.restricted !== true) setMenu(node.id);
+          }}
+          // Right-click too, instead of the browser's own menu (lane C's R5-6 ask).
+          onNodeContextMenu={(event, node) => {
+            event.preventDefault();
+            if (byKey.get(node.id)?.node.restricted !== true) setMenu(node.id);
+          }}
           nodesConnectable={false}
           edgesFocusable={false}
           disableKeyboardA11y
@@ -475,7 +495,7 @@ export function CiMap(props: CiMapProps) {
           }}
         >
           <Background gap={20} />
-          <FitWhenReady />
+          <FitWhenReady nodeKeys={nodeKeys} box={container} />
           <Controls position={rtl ? 'bottom-right' : 'bottom-left'} showInteractive={false} />
           {menuNode !== undefined && (
             <Panel position={rtl ? 'top-left' : 'top-right'}>
@@ -543,16 +563,53 @@ export function CiMap(props: CiMapProps) {
   );
 }
 
-/** Fit once the nodes have their sizes (the designer's QA V-02 fix, reused). */
-function FitWhenReady() {
+/**
+ * Fit once the nodes have their sizes (the designer's QA V-02 fix, reused). Later, only when a
+ * node that just appeared falls outside what the canvas shows (R5-7): an expand inside the view
+ * keeps the person's own pan and zoom (lane C's #947 note), a removal never moves the view.
+ */
+function FitWhenReady({
+  nodeKeys,
+  box,
+}: {
+  nodeKeys: string;
+  box: RefObject<HTMLDivElement | null>;
+}) {
   const flow = useReactFlow();
   const ready = useNodesInitialized();
-  const done = useRef(false);
+  const fitted = useRef<string | null>(null);
   useEffect(() => {
-    if (!ready || done.current) return;
-    done.current = true;
-    window.requestAnimationFrame(() => void flow.fitView(FIT));
-  }, [ready, flow]);
+    if (!ready || fitted.current === nodeKeys) return;
+    const before = fitted.current;
+    fitted.current = nodeKeys;
+    const fit = () => {
+      window.requestAnimationFrame(() => void flow.fitView(FIT));
+    };
+    if (before === null) {
+      fit();
+      return;
+    }
+    const known = new Set(before.split('|'));
+    const added = nodeKeys.split('|').filter((key) => key !== '' && !known.has(key));
+    if (added.length === 0) return;
+    const size = box.current?.getBoundingClientRect();
+    if (size === undefined) {
+      fit();
+      return;
+    }
+    const { x, y, zoom } = flow.getViewport();
+    const left = -x / zoom;
+    const top = -y / zoom;
+    const right = left + size.width / zoom;
+    const bottom = top + size.height / zoom;
+    const outside = added.some((key) => {
+      const node = flow.getNode(key);
+      if (node === undefined) return false;
+      const { x: nx, y: ny } = node.position;
+      return nx < left || ny < top || nx + MAP_NODE_WIDTH > right || ny + MAP_NODE_HEIGHT > bottom;
+    });
+    if (outside) fit();
+  }, [ready, flow, nodeKeys, box]);
   return null;
 }
 

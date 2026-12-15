@@ -12,6 +12,7 @@ import {
   Select,
   Space,
   Switch,
+  Table,
   Typography,
 } from 'antd';
 import { useState } from 'react';
@@ -29,7 +30,10 @@ import {
   useTestMonitoringConnection,
   useUnmappedMonitoringGroups,
   useUpdateMonitoringConnection,
+  useImportTopologyNow,
+  useTopologyRuns,
   type MonitoringConnection,
+  type TopologyRun,
   type MonitoringConnectionTest,
   type NewWebhookSecret,
   type ProblemPolicy,
@@ -37,7 +41,17 @@ import {
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { useTenantChannel } from '@supportx/realtime';
-import { lengthLimit, useAccess, useAppearance, useDateTime, useLabel } from '@supportx/ui';
+import {
+  lengthLimit,
+  reportError,
+  ToneTag,
+  WriteButton,
+  useAccess,
+  useAppearance,
+  useDateTime,
+  useLabel,
+  type Tone,
+} from '@supportx/ui';
 
 import { templateLabel } from '../../incidents/labels';
 import { GroupPicker, SitePicker, UserPicker } from '../../incidents/pickers';
@@ -588,6 +602,8 @@ function ConnectionForm({
     device_url_template: connection?.device_url_template ?? '',
   });
   const [linkErrors, setLinkErrors] = useState<Partial<Record<LinkField, string>>>({});
+  // The server's refusal of the address, under its field (lane C's QA: http said nothing).
+  const [urlError, setUrlError] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[] | null>(null);
   const urlOk = validBaseUrl(baseUrl);
   const prefix = `monitoring-connection-${connection?.id ?? 'new'}`;
@@ -618,12 +634,19 @@ function ConnectionForm({
       onError: (error: unknown) => {
         const byField = linkErrorsOf(error, t);
         setLinkErrors(byField);
-        // A link's refusal shows under its field; anything else in the summary.
+        const url =
+          error instanceof ApiError
+            ? error.fieldErrors.find((field) => field.field === 'body.base_url')
+            : undefined;
+        setUrlError(url === undefined ? null : t(`errors.field.${url.code}`, url.params));
+        // A link's or the address's refusal shows under its field; anything else in the summary.
         const rest =
           error instanceof ApiError &&
           error.fieldErrors.length > 0 &&
-          error.fieldErrors.every((field) =>
-            LINK_FIELDS.some((key) => field.field === `body.${key}`),
+          error.fieldErrors.every(
+            (field) =>
+              field.field === 'body.base_url' ||
+              LINK_FIELDS.some((key) => field.field === `body.${key}`),
           )
             ? null
             : refusal(error);
@@ -651,11 +674,22 @@ function ConnectionForm({
         label={t('monitoring.connection.base_url')}
         htmlFor={`${prefix}-url`}
         required
-        validateStatus={baseUrl !== '' && !urlOk ? 'error' : undefined}
+        validateStatus={
+          urlError !== null || (baseUrl !== '' && !urlOk)
+            ? 'error'
+            : /^http:\/\//i.test(baseUrl.trim())
+              ? 'warning'
+              : undefined
+        }
         help={
-          baseUrl !== '' && !urlOk
+          urlError ??
+          (baseUrl !== '' && !urlOk
             ? t('monitoring.connection.base_url_invalid')
-            : t('monitoring.connection.base_url_help')
+            : // Plain http works only for a host the installation lists (a dev receiver): said
+              // before saving, not after a silent failure (lane C's QA, 12-15).
+              /^http:\/\//i.test(baseUrl.trim())
+              ? t('monitoring.connection.base_url_http_warning')
+              : t('monitoring.connection.base_url_help'))
         }
       >
         <Input
@@ -665,6 +699,7 @@ function ConnectionForm({
           count={lengthLimit(500)}
           onChange={(event) => {
             setBaseUrl(event.target.value);
+            setUrlError(null);
           }}
           placeholder={t('monitoring.connection.base_url_example')}
           data-testid="monitoring-connection-url"
@@ -788,17 +823,24 @@ function ConnectionSection({ connection }: { connection: MonitoringConnection })
       <Typography.Text>
         <bdi dir="ltr">{connection.base_url}</bdi>
       </Typography.Text>
+      {/* Two facts, two tags: never read as one run-on line (lane C's QA, 12-15). */}
       <Space wrap>
-        <Typography.Text type="secondary">
+        <ToneTag
+          tone={connection.enabled ? 'success' : 'default'}
+          testId="monitoring-connection-state"
+        >
           {connection.enabled
             ? t('monitoring.connection.is_enabled')
             : t('monitoring.connection.is_disabled')}
-        </Typography.Text>
-        <Typography.Text type="secondary" data-testid="monitoring-connection-token-state">
+        </ToneTag>
+        <ToneTag
+          tone={connection.has_secret ? 'info' : 'warning'}
+          testId="monitoring-connection-token-state"
+        >
           {connection.has_secret
             ? t('monitoring.connection.token_set')
             : t('monitoring.connection.token_not_set')}
-        </Typography.Text>
+        </ToneTag>
       </Space>
       <Space wrap>
         <Button
@@ -839,6 +881,83 @@ function ConnectionSection({ connection }: { connection: MonitoringConnection })
           }
         />
       )}
+      <TopologyRuns connectionId={connection.id} />
+    </Flex>
+  );
+}
+
+const RUN_TONES: Record<string, Tone> = { running: 'info', done: 'success', failed: 'error' };
+// What an import counted, in the order people read it; an unknown key is never shown raw.
+const RUN_COUNTS = ['created', 'updated', 'linked', 'unlinked', 'stale', 'ended'] as const;
+
+/**
+ * REQ-CMDB-013: the connection's topology imports, newest first, and "Import now" (it starts within
+ * a minute; one already waiting is returned, never a second). Live: a run's change arrives on the
+ * tenant channel the page already follows (monitoring.connections_changed).
+ */
+function TopologyRuns({ connectionId }: { connectionId: string }) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const dates = useDateTime();
+  const runs = useTopologyRuns(connectionId);
+  const importNow = useImportTopologyNow();
+  return (
+    <Flex vertical gap={8} data-testid="monitoring-runs">
+      <Flex justify="space-between" align="center" wrap gap={8}>
+        <Typography.Text strong>{t('monitoring.runs.title')}</Typography.Text>
+        <WriteButton
+          loading={importNow.isPending}
+          onClick={() => {
+            importNow.mutate(connectionId, {
+              onSuccess: () => {
+                void message.success(t('monitoring.runs.requested'));
+              },
+              onError: reportError,
+            });
+          }}
+          data-testid="monitoring-import-now"
+        >
+          {t('monitoring.runs.import_now')}
+        </WriteButton>
+      </Flex>
+      <Table<TopologyRun>
+        rowKey="id"
+        size="small"
+        pagination={false}
+        loading={runs.isPending}
+        dataSource={runs.data ?? []}
+        locale={{ emptyText: t('monitoring.runs.none') }}
+        columns={[
+          {
+            key: 'state',
+            title: t('monitoring.runs.state'),
+            render: (_, run) => (
+              <ToneTag tone={RUN_TONES[run.state] ?? 'default'}>
+                {t(`monitoring_run_state.${run.state}`)}
+              </ToneTag>
+            ),
+          },
+          {
+            key: 'started',
+            title: t('monitoring.runs.started'),
+            render: (_, run) => dates.format(run.started_at),
+          },
+          {
+            key: 'what',
+            title: t('monitoring.runs.what'),
+            render: (_, run) =>
+              run.error_code !== null ? (
+                <Typography.Text type="danger">
+                  {t(`monitoring_reason.${run.error_code}`)}
+                </Typography.Text>
+              ) : (
+                RUN_COUNTS.filter((key) => (run.counts[key] ?? 0) > 0)
+                  .map((key) => t(`monitoring.runs.count_${key}`, { n: run.counts[key] }))
+                  .join(' · ') || t('monitoring.runs.no_change')
+              ),
+          },
+        ]}
+      />
     </Flex>
   );
 }

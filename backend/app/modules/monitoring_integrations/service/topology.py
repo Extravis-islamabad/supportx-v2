@@ -1,4 +1,4 @@
-"""The MonetX topology import (WP-053 S6; REQ-CMDB-031, REQ-INT-041): devices and links → CMDB.
+"""The MonetX topology import (WP-053 S6; REQ-CMDB-013, REQ-CMDB-014, REQ-INT-041): devices → CIs.
 
 - Hourly per connection, or at once after "run now" (a `running` run row waits for the next
   tick of the schedule). One import per connection at a time: its row is locked SKIP LOCKED.
@@ -32,7 +32,7 @@ from app.modules.monitoring_integrations.domain.monitoring import (
     ci_type_for,
     site_for,
 )
-from app.modules.monitoring_integrations.events import TopologyRunChanged
+from app.modules.monitoring_integrations.events import DeviceSeenChanged, TopologyRunChanged
 from app.modules.monitoring_integrations.infra.models import (
     MonitoredDevice,
     MonitoredLink,
@@ -59,6 +59,14 @@ SOURCE: Final[Source] = "integration"
 def _tenant(session: AsyncSession) -> uuid.UUID:
     tenant: uuid.UUID = session.info[SESSION_TENANT_KEY].tenant_id
     return tenant
+
+
+async def _seen_changed(session: AsyncSession, row: MonitoredDevice, before: str | None) -> None:
+    """Tell the CI's screens when its device's seen state changes (never on a new row)."""
+    if before is not None and before != row.state:
+        await record_event(
+            session, DeviceSeenChanged(ci_id=row.ci_id, state=row.state), aggregate_id=row.ci_id
+        )
 
 
 async def request_run(session: AsyncSession, connection_id: uuid.UUID) -> TopologyRun:
@@ -156,8 +164,10 @@ async def _import_devices(
             update = await cmdb.monitored_ci_update(session, row.ci_id, values, source=SOURCE)
             if update is not None and update.changed:
                 counts["updated"] += 1
+        before = row.state
         after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=DeviceState.SEEN)
         row.state, row.missed_runs, row.last_seen_at = after.state.value, after.missed_runs, now
+        await _seen_changed(session, row, before)
         row.host_group = device.group[:200] if device.group else None  # S7a's group mapping
         seen[device.id] = row.ci_id
     for external, row in known.items():
@@ -166,7 +176,9 @@ async def _import_devices(
         after = after_run(
             seen=False, missed_runs=row.missed_runs or 0, state=DeviceState(row.state)
         )
+        before = row.state
         row.state, row.missed_runs = after.state.value, after.missed_runs
+        await _seen_changed(session, row, before)
         counts[after.state.value] += 1
         if after.retire:
             await cmdb.monitored_retire(session, row.ci_id, source=SOURCE)
@@ -221,7 +233,11 @@ async def _import_links(
 async def run_connection(
     session: AsyncSession, settings: Settings, connection: MonitoringConnection, run: TopologyRun
 ) -> TopologyRun:
-    """One import; the run finishes `done` with counts, or `failed` with a labelled code."""
+    """One import; the run finishes `done` with counts, or `failed` with a labelled code.
+
+    REQ-CMDB-013 (topology import from MonetX) and REQ-CMDB-014 (what disappears is marked
+    stale, then ended, never deleted) start here.
+    """
     try:
         client = await client_for(session, settings, connection)
         devices = await client.devices()

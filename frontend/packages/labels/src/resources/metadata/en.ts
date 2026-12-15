@@ -52,6 +52,8 @@ export const en = {
   'custom_fields.currency_help': 'Three-letter code, such as USD, SAR or PKR.',
   'custom_fields.default': 'Starting value',
   'custom_fields.default_help': 'Filled in on new incidents; people can change it.',
+  'custom_fields.default_help_change': 'Filled in on new changes; people can change it.',
+  'custom_fields.default_help_ci': 'Filled in on new configuration items; people can change it.',
   'custom_fields.display': 'Show as',
   'custom_fields.filter_field': 'Field',
   'custom_fields.filter_value': 'Value of {{field}}',
@@ -103,6 +105,7 @@ export const en = {
     'Required on every new incident. Templates can also make a field required for their incidents only.',
   'custom_fields.required_help_change':
     'Required on every new change. Templates can also make a field required for their changes only.',
+  'custom_fields.required_help_ci': 'Required on every new configuration item of this type.',
   'custom_fields.restore': 'Bring back',
   'custom_fields.retire': 'Retire',
   'custom_fields.retire_recommended': 'Retire (recommended)',

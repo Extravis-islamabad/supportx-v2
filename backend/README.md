@@ -38,3 +38,14 @@ python -m app                # production-style entry point (uvicorn, no reload)
 | `tooling/rls_guard.py` | tenant-isolation guard (`make db-guard`, CI) |
 
 Tenant isolation is explained in `docs/architecture/tenancy.md`.
+
+## A stand-in MonetX for local QA
+
+`tests/dev_servers/monetx.py` serves the MonetX read API SupportX assumes (D-172) from a canned
+world, for on-screen QA of the MonetX features on a local dev stack. Run it with
+`cd backend && uv run python -m tests.dev_servers.monetx --port 18930`. Then set
+`SUPPORTX_EGRESS_ALLOW=localhost` and `SUPPORTX_EGRESS_EXTRA_PORTS=18930` (dev profile only),
+and add a MonetX connection with base URL `http://localhost:18930` and the made-up token
+`fake-monetx-dev-token`. The host is listed by **name**: a token goes over plain http only to a
+host the installation lists by name (an IP entry is a network, and is refused as insecure). It
+sits under `tests/` so it never ships: no image copies `tests/`.

@@ -808,6 +808,95 @@ async def test_as_of_and_compare_show_attributes_and_relationships(world: World)
     assert problem(hidden) == (404, "cmdb_ci_not_found")
 
 
+async def test_compare_says_trashed_and_merged_never_cant_open(world: World) -> None:
+    """R5-13: a related CI in the trash within the reader's scope says so with its ID, a CI
+    merged into this one is named, and one outside the reader's scope stays a bare placeholder."""
+    from tests.db.test_cmdb_merge_import import _merge  # noqa: PLC0415 - one helper, reused
+
+    a = world.a
+    server = await _made(world, a, "Fate server", site_id=str(a.s1))
+    rack = await _made(world, a, "Fate rack", site_id=str(a.s2))
+    assert (await _link(world, a, server, "located_in", [rack])).status_code == 201
+    rack_now = await _get(world, a, rack)
+    gone = await world.call(
+        "DELETE", f"{BASE}/cis/{rack['id']}", a, a.admin, headers=_match(rack_now["version"])
+    )
+    assert gone.status_code == 204, gone.text
+    versions = await world.call("GET", f"{BASE}/cis/{server['id']}/versions", a, a.admin)
+    newest = versions.json()["items"][0]["version"]
+    compared = await world.call(
+        "GET", f"{BASE}/cis/{server['id']}/compare", a, a.admin, params={"from": 1, "to": newest}
+    )
+    assert compared.status_code == 200, compared.text
+    links = compared.json()["relationships_added"] + compared.json()["relationships_removed"]
+    trashed = [r for r in links if r["ci"]["restricted"]]
+    assert trashed
+    assert {(r["ci_fate"], r["ci_fate_display_id"]) for r in trashed} == {
+        ("trashed", rack["display_id"])
+    }
+    # A reader whose scope doesn't cover the rack's site: no fate, no ID.
+    await _given(world, a, a.requester, "Site one fate reader", [("cmdb.view", "site")])
+    limited = await world.call(
+        "GET",
+        f"{BASE}/cis/{server['id']}/compare",
+        a,
+        a.requester,
+        params={"from": 1, "to": newest},
+    )
+    assert limited.status_code == 200, limited.text
+    assert rack["display_id"] not in limited.text
+    assert all(
+        r["ci_fate"] is None
+        for r in limited.json()["relationships_added"] + limited.json()["relationships_removed"]
+    )
+    # A duplicate merged in: the comparison names the merge, not "no changes".
+    dupe = await _made(world, a, "Fate server (old)", site_id=str(a.s1))
+    before = await _get(world, a, server)
+    merged = await _merge(world, a, before, await _get(world, a, dupe))
+    assert merged.status_code in (200, 201), merged.text
+    after = await world.call("GET", f"{BASE}/cis/{server['id']}/versions", a, a.admin)
+    latest = after.json()["items"][0]["version"]
+    named = await world.call(
+        "GET",
+        f"{BASE}/cis/{server['id']}/compare",
+        a,
+        a.admin,
+        params={"from": before["version"], "to": latest},
+    )
+    assert named.status_code == 200, named.text
+    assert named.json()["merged_in"] == [dupe["display_id"]]
+    # A related CI merged into one at another site: an admin reads "merged into", a reader whose
+    # scope doesn't cover the survivor gets neither the fate nor any ID (the coordinator).
+    old_rack = await _made(world, a, "Fate rack old", site_id=str(a.s2))
+    new_rack = await _made(world, a, "Fate rack new", site_id=str(a.s2))
+    linked = await _get(world, a, server)
+    assert (await _link(world, a, linked, "located_in", [old_rack])).status_code == 201
+    folded = await _merge(world, a, await _get(world, a, new_rack), await _get(world, a, old_rack))
+    assert folded.status_code in (200, 201), folded.text
+    tail = await world.call("GET", f"{BASE}/cis/{server['id']}/versions", a, a.admin)
+    last = tail.json()["items"][0]["version"]
+    # From the version that holds the link to the old rack: the merge moved it to the new one, so
+    # the old rack's link is the one removed, and it reads as merged.
+    span = {"from": linked["version"] + 1, "to": last}
+    seen = await world.call("GET", f"{BASE}/cis/{server['id']}/compare", a, a.admin, params=span)
+    fates = {
+        (r["ci_fate"], r["ci_fate_display_id"])
+        for r in seen.json()["relationships_added"] + seen.json()["relationships_removed"]
+        if r["ci"]["restricted"]
+    }
+    assert ("merged", new_rack["display_id"]) in fates
+    unseen = await world.call(
+        "GET", f"{BASE}/cis/{server['id']}/compare", a, a.requester, params=span
+    )
+    assert unseen.status_code == 200, unseen.text
+    assert new_rack["display_id"] not in unseen.text
+    assert old_rack["display_id"] not in unseen.text
+    assert all(
+        r["ci_fate"] is None
+        for r in unseen.json()["relationships_added"] + unseen.json()["relationships_removed"]
+    )
+
+
 async def test_an_old_version_names_a_related_ci_as_it_is_now(world: World) -> None:
     """Lane C's refinement (S2 §7.3): snapshots keep the related CI's ID and the type only, never
     its name. A reader who sees it now reads its current name; one who doesn't reads "restricted",

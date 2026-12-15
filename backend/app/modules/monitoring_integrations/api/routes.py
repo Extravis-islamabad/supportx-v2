@@ -25,6 +25,7 @@ from app.modules.identity_access import Subject
 from app.modules.monitoring_integrations.domain.links import TEMPLATE_MAX
 from app.modules.monitoring_integrations.domain.monitoring import HEALTH_IDS_MAX
 from app.modules.monitoring_integrations.infra.models import TopologyRun
+from app.modules.monitoring_integrations.service import ci_problems as ci_problems_service
 from app.modules.monitoring_integrations.service import connections as service
 from app.modules.monitoring_integrations.service import health as health_service
 from app.modules.monitoring_integrations.service import links as links_service
@@ -189,6 +190,10 @@ class CiHealthOut(BaseModel):
     since: datetime | None
     problem_count: int
     reason: str | None
+    not_seen_since: datetime | None = Field(
+        default=None,
+        description="While MonetX's last import missed this CI's device: when it was last seen.",
+    )
 
 
 class CiHealthList(BaseModel):
@@ -383,6 +388,46 @@ async def list_unmapped_groups(
     ]
 
 
+class CiProblemOut(BaseModel):
+    """One open MonetX problem of a CI. `title` is MonetX's own text: show it as plain text."""
+
+    external_id: str
+    severity: str = Field(description="critical, major, minor or warning (monitoring_severity).")
+    state: str = Field(description="open or updated (monitoring_problem_state).")
+    opened_at: datetime | None
+    title: str | None = Field(description="Read live, never stored; null when unavailable.")
+
+
+class CiProblemsOut(BaseModel):
+    """A CI's open MonetX problems (REQ-CMDB-012), newest first."""
+
+    items: list[CiProblemOut]
+    titles_unavailable: bool = Field(
+        description="MonetX couldn't be read now: the problems show without their titles."
+    )
+
+
+@health_router.get("/problems", summary="Open MonetX problems of a CI")
+async def get_ci_problems(
+    session: TenantSession, subject: Viewer, settings: AppSettings, ci_id: uuid.UUID
+) -> CiProblemsOut:
+    """Read-only. A CI you may not see is 404; MonetX unreachable is never an error."""
+    found = await ci_problems_service.ci_problems(session, subject, settings, ci_id)
+    return CiProblemsOut(
+        items=[
+            CiProblemOut(
+                external_id=p.external_id,
+                severity=p.severity,
+                state=p.state,
+                opened_at=p.opened_at,
+                title=p.title,
+            )
+            for p in found.items
+        ],
+        titles_unavailable=found.titles_unavailable,
+    )
+
+
 @health_router.get("", summary="Health of CIs from MonetX")
 async def get_health(
     session: TenantSession,
@@ -392,6 +437,7 @@ async def get_health(
 ) -> CiHealthList:
     """Up to 200 CIs. A CI you may not see is absent; one MonetX doesn't watch is `unmonitored`."""
     found = await health_service.health_for(session, subject, settings, ci_ids)
+    unseen = await health_service.not_seen_since(session, list(found))
     return CiHealthList(
         items=[
             CiHealthOut(
@@ -400,6 +446,7 @@ async def get_health(
                 since=h.since,
                 problem_count=h.problem_count,
                 reason=h.reason,
+                not_seen_since=unseen.get(ci_id),
             )
             for ci_id, h in found.items()
         ]

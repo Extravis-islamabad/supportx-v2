@@ -19,6 +19,7 @@ import {
   NoAccess,
   NotInPlan,
   PageHeader,
+  ToneTag,
   WriteButton,
   loadedEmpty,
   reportError,
@@ -32,7 +33,10 @@ import {
 import { SEARCH_DELAY_MS, useDebounced } from '../../useDebounced';
 import { nameOf, typeTree } from './names';
 import { CiImportDrawer } from './CiImportDrawer';
+import { CiTypeIcon } from './CiTypeIcon';
+import { impactTone, stateTone } from './look';
 import { useCmdbRight } from './rights';
+import { useLiveCiHealth } from './health/useLiveCiHealth';
 
 /**
  * The CMDB home (template C, D-147): the type tree as the first filter, a search by name, the
@@ -86,6 +90,10 @@ export function CmdbPage() {
   );
 
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
+  // REQ-CMDB-014: a CI MonetX's last import missed says so here too, before it retires (lane C's
+  // MonetX QA, 12-15). Read in batches, live; the trash asks nothing.
+  const shownIds = useMemo(() => (trash ? [] : rows.map((row) => row.id)), [rows, trash]);
+  const health = useLiveCiHealth(shownIds);
   const typeName = useMemo(() => {
     const found = new Map(
       (types.data?.items ?? []).map((x) => [x.id, nameOf(t, locale, x, 'cmdb_ci_type')]),
@@ -98,6 +106,15 @@ export function CmdbPage() {
     );
     return (id: string) => found.get(id) ?? '';
   }, [states.data, t, locale]);
+  const stateOf = useMemo(() => {
+    const found = new Map((states.data?.items ?? []).map((x) => [x.id, x]));
+    return (id: string) => found.get(id);
+  }, [states.data]);
+  // The server's count when it gives one, else the rows once all are loaded (as Assets).
+  const total =
+    list.data === undefined
+      ? undefined
+      : (list.data.pages[0]?.estimated_total ?? (list.hasNextPage ? undefined : rows.length));
   const tree = useMemo(
     () => typeTree(types.data?.items ?? [], (x) => nameOf(t, locale, x, 'cmdb_ci_type')),
     [types.data, t, locale],
@@ -111,6 +128,8 @@ export function CmdbPage() {
       header={
         <PageHeader
           title={t('cmdb.title')}
+          count={total == null ? undefined : String(total)}
+          testId="cmdb-header"
           extra={
             <Flex gap={8} wrap>
               <Button onClick={() => void navigate('/cmdb/views')} data-testid="cmdb-views-link">
@@ -198,32 +217,87 @@ export function CmdbPage() {
           dataSource={rows}
           pagination={false}
           locale={{ emptyText: loadedEmpty(list.isPending, t('cmdb.empty')) }}
+          // The whole row opens the CI, as on every other list; the trash opens nothing.
+          onRow={(row) => ({
+            onClick: () => {
+              if (!trash) void navigate(`/cmdb/${row.id}`);
+            },
+            style: { cursor: trash ? undefined : 'pointer' },
+          })}
           columns={[
             {
               key: 'id',
               title: t('cmdb.field.display_id'),
               width: 1,
+              // Bold, in the text colour, as the IDs on every other list (R5-UX-30).
               render: (_, row) => {
-                const id = <bdi style={{ whiteSpace: 'nowrap' }}>{row.display_id}</bdi>;
-                return trash ? id : <Link to={`/cmdb/${row.id}`}>{id}</Link>;
+                const id = (
+                  <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                    {row.display_id}
+                  </strong>
+                );
+                return trash ? (
+                  id
+                ) : (
+                  <Link
+                    to={`/cmdb/${row.id}`}
+                    style={{ color: 'inherit' }}
+                    onClick={(event) => {
+                      event.stopPropagation(); // the row's own click would navigate again
+                    }}
+                  >
+                    {id}
+                  </Link>
+                );
               },
             },
-            { key: 'name', title: t('cmdb.field.name'), render: (_, row) => <bdi>{row.name}</bdi> },
+            {
+              key: 'name',
+              title: t('cmdb.field.name'),
+              render: (_, row) => {
+                const since = health.byId.get(row.id)?.not_seen_since ?? null;
+                return since === null ? (
+                  <bdi>{row.name}</bdi>
+                ) : (
+                  <Flex gap={6} wrap align="center">
+                    <bdi>{row.name}</bdi>
+                    <ToneTag tone="warning" testId={`cmdb-not-seen-${row.display_id}`}>
+                      {t('cmdb.health.not_seen_since', { at: dates.format(since) })}
+                    </ToneTag>
+                  </Flex>
+                );
+              },
+            },
             {
               key: 'type',
               title: t('cmdb.field.type_id'),
-              render: (_, row) => typeName(row.type_id),
+              render: (_, row) => (
+                <Flex align="center" gap={6}>
+                  <CiTypeIcon types={types.data?.items ?? []} typeId={row.type_id} />
+                  <bdi>{typeName(row.type_id)}</bdi>
+                </Flex>
+              ),
             },
             {
               key: 'state',
               title: t('cmdb.field.state_id'),
-              render: (_, row) => stateName(row.state_id),
+              render: (_, row) => {
+                const state = stateOf(row.state_id);
+                // No tag until the states load: never a grey one that turns green (lane C, #937).
+                return state === undefined ? null : (
+                  <ToneTag tone={stateTone(state)}>{stateName(row.state_id)}</ToneTag>
+                );
+              },
             },
             {
               key: 'impact',
               title: t('cmdb.field.business_impact'),
               render: (_, row) =>
-                row.business_impact === null ? '' : t(`cmdb_impact.${row.business_impact}`),
+                row.business_impact === null ? null : (
+                  <ToneTag tone={impactTone(row.business_impact)}>
+                    {t(`cmdb_impact.${row.business_impact}`)}
+                  </ToneTag>
+                ),
             },
             {
               key: 'updated',

@@ -19,6 +19,7 @@ dependencies = [
     "maxminddb>=2.6",
     "nats-py>=2.16.0",
     "nh3>=0.3.7",
+    "openfeature-sdk>=0.11.0",
     "openpyxl>=3.1.5",
     "opentelemetry-api>=1.45.1",
     "opentelemetry-exporter-prometheus>=0.66b1",
@@ -289,6 +290,14 @@ name = "Only the ai module's gateway talks to model providers"
 type = "forbidden"
 source_modules = ["app.core", "app.shared", "app.main", "workers", "tooling"]
 forbidden_modules = ["app.modules.ai.service.providers"]
+
+[[tool.importlinter.contracts]]
+# ADR-058 (lane B's #932 review): release flags hide unfinished work and never gate licensing, so
+# the licensing module and the entitlement guard never import them, directly or indirectly.
+name = "Release flags never reach licensing"
+type = "forbidden"
+source_modules = ["app.modules.licensing", "app.core.entitlements"]
+forbidden_modules = ["app.shared.release_flags"]
 
 [[tool.importlinter.contracts]]
 # WP-046b S4 (lane C, REQ-INC-129): work_items announces through announcements' public package;

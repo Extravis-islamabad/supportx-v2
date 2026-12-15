@@ -1261,18 +1261,24 @@ async def from_assets(  # noqa: PLR0913 - the assets and the CIs' shared fields,
 # --- picker (REQ-CMDB-031) ------------------------------------------------------------------------
 
 
-async def picker(
+async def picker(  # noqa: PLR0913 - the reader, then keyword-only filters
     session: AsyncSession,
     subject: Subject,
     *,
     search: str | None,
     type_id: uuid.UUID | None,
     limit: int = 20,
+    include_end_of_life: bool = False,
 ) -> list[Ci]:
-    """CIs to choose from: what the person may see, end-of-life ones left out if the tenant says."""
+    """CIs to choose from: what the person may see, end-of-life ones left out if the tenant says.
+
+    `include_end_of_life`: the merge's duplicate picker (R5-8) offers retired CIs too, since a
+    retired duplicate is exactly what a merge clears away. It widens the setting, never the
+    reader's scope (`visible_rows`).
+    """
     settings = await get_settings(session)
     rows = visible_rows(subject)
-    if settings.exclude_eol_from_pickers:
+    if settings.exclude_eol_from_pickers and not include_end_of_life:
         rows = rows.where(
             Ci.state_id.in_(
                 select(CiState.id).where(CiState.category == domain.CiStateCategory.ACTIVE.value)

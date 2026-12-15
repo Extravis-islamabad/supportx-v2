@@ -8,6 +8,14 @@ import { fakePermissions } from '@supportx/api-client/testing';
 
 import { consoleApi, fakeSession } from '../../test/api';
 
+// The select's option, not a list cell with the same text (cells carry a title for their ellipsis).
+async function optionTitled(title: string): Promise<HTMLElement> {
+  const found = await screen.findAllByTitle(title);
+  const option = found.find((el) => el.closest('.ant-select-dropdown') !== null);
+  if (option === undefined) throw new Error(`no option titled ${title}`);
+  return option;
+}
+
 // WP-049a s2: the asset list, one asset and vendors.
 
 let restore: () => void = () => undefined;
@@ -142,7 +150,10 @@ describe('console: assets', () => {
     expect(cells.getByText('AST-7')).toBeTruthy();
     expect(cells.getByText('Finance laptop')).toBeTruthy();
     expect(cells.getByText('Laptop')).toBeTruthy();
-    expect(cells.getByText('In stock')).toBeTruthy();
+    // Coloured by its category, as on the record, so "In stock" and "In use" differ (R4-18).
+    expect(cells.getByText('In stock').closest('[data-tone]')?.getAttribute('data-tone')).toBe(
+      'info',
+    );
     fireEvent.change(screen.getByTestId('assets-search'), { target: { value: 'CN0X7Q' } });
     await waitFor(() => {
       expect(
@@ -510,7 +521,7 @@ describe('console: assets', () => {
     const dialog = await screen.findByTestId('asset-bulk-dialog');
     fireEvent.click(within(dialog).getByText('Change state'));
     fireEvent.mouseDown(within(dialog).getByRole('combobox'));
-    fireEvent.click(await screen.findByTitle('In stock'));
+    fireEvent.click(await optionTitled('In stock'));
     fireEvent.click(screen.getByTestId('asset-bulk-start'));
     await waitFor(() => {
       expect(screen.getByTestId('asset-bulk-summary').textContent).toBe('Done: 1. Skipped: 1.');
@@ -735,7 +746,7 @@ describe('console: assets', () => {
     fireEvent.mouseDown(
       within(within(dialog).getByTestId('asset-group-state')).getByRole('combobox'),
     );
-    fireEvent.click(await screen.findByTitle('In stock'));
+    fireEvent.click(await optionTitled('In stock'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add group' }));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/assets/groups')).toHaveLength(1);
