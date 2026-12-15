@@ -23,6 +23,9 @@ blocks the review.
 - **0244:** widens `work_item_approvals`' reason CHECK; the downgrade refuses while a row uses
   the code. No data step. `docs/decisions/D-223.md`; labels in English, Arabic and Urdu.
 
+- **Follow-up (lane B's #964 note):** a delegate standing in for the requester is checked as
+  themselves today; ADR-060's "actual decider" rule extends it when that engine work lands.
+
 **Tests:** domain (7, with the flag keeping the requester), `tests/db/test_own_group_approval_api.py`
 (7: refusal and audit, peers decide, lead, administrators, change level and decision time, and
 the answer: through the group with the flag, and a direct self-approval, both audited), the approvals suites (102),

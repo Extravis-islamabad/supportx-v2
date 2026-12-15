@@ -233,3 +233,28 @@ async def test_d223_answer_a_direct_self_approval_is_audited_too(world: World) -
     decided = await decide(world, a, a.requester, record, entry, "approve")
     assert decided.status_code == 200, decided.text
     assert len(await _audited(world, a, record, SELF_APPROVED)) == 1
+
+
+async def test_d223_answer_an_own_side_rejection_is_not_audited_as_self_approved(
+    world: World,
+) -> None:
+    """Lane B's #964 note: the tag is for approvals; a requester rejecting their own isn't one."""
+    a = world.a
+    item = await an_item(
+        world,
+        a,
+        approval={
+            "approvers": [{"kind": "person", "person_id": str(a.requester)}],
+            "self_approval": True,
+        },
+    )
+    made = await raise_request(
+        world, a, a.requester, catalog_item_id=item["id"], answers={"model": "air"}
+    )
+    record = dict(made.json())
+    [entry] = await approvals(world, a, a.requester, record)
+    rejected = await decide(
+        world, a, a.requester, record, entry, "reject", comment="Not needed after all"
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert await _audited(world, a, record, SELF_APPROVED) == []

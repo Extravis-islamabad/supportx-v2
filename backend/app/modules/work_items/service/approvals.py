@@ -372,10 +372,11 @@ async def decide(  # noqa: PLR0913 - the decision and its context, explicit
     row.version += 1
     await session.flush()
     await approval_event(session, record, row, "decided")
-    if subject.user_id in {record.requester_id, requested_for(record)}:
-        # D-223 answer (Haider, 2026-12-15): one's own request is approved only where the item
-        # (or stage) allows self-approval, directly or through one's own group, and every such
-        # decision is audited as self-approved. Here, so the record page, the inbox, bulk
+    if approved and subject.user_id in {record.requester_id, requested_for(record)}:
+        # D-223 answer (Haider, 2026-12-15): one's own request is approved only where the
+        # catalogue item allows self-approval, directly or through one's own group, and every
+        # such approval is audited as self-approved (an own-side rejection is not one; lane B's
+        # #964 note). Here, so the record page, the inbox, bulk
         # approval, the mail and the link all tag it the same way.
         await record_audit(
             session,
