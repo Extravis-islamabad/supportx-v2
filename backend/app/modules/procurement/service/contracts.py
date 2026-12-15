@@ -88,6 +88,7 @@ CONFIGURE = "contracts.configure"
 VIEW_COSTS = "contracts.view_costs"
 MONEY_FIELDS = frozenset({"cost"})
 RECORD_TYPE = "contract"
+SWEEP_BATCH = 500  # the hourly sweeps read this many contracts at a time, until none are left
 ITEMS_PER_CALL = 1_000  # bulk ≤ 1,000 (§10); a larger set arrives in batches
 PAGE_DEFAULT, PAGE_MAX = 25, 100
 # Each tenant's built-in types, made the first time its contracts are used (labels by code).
@@ -1256,8 +1257,10 @@ async def remind_due(session: AsyncSession, today: date) -> int:
     Each lead time is written once per period (a unique key), so a rerun sends nothing twice.
     """
     horizon = today + timedelta(days=rules.REMINDER_DAYS_MAX)
-    rows = list(
-        await session.scalars(
+    sent = 0
+    after: uuid.UUID | None = None
+    while True:  # keyset batches: every contract in the horizon, however many (lane A, #970)
+        statement = (
             select(Contract)
             .where(
                 Contract.deleted_at.is_(None),
@@ -1267,9 +1270,19 @@ async def remind_due(session: AsyncSession, today: date) -> int:
                 Contract.ends_on <= horizon,
             )
             .order_by(Contract.id)
-            .limit(2000)
+            .limit(SWEEP_BATCH)
         )
-    )
+        if after is not None:
+            statement = statement.where(Contract.id > after)
+        rows = list(await session.scalars(statement))
+        if not rows:
+            return sent
+        after = rows[-1].id
+        sent += await _remind_rows(session, rows, today)
+
+
+async def _remind_rows(session: AsyncSession, rows: list[Contract], today: date) -> int:
+    """One batch of `remind_due`."""
     sent = 0
     for row in rows:
         assert row.ends_on is not None  # noqa: S101 - a fixed term has an end (a check)
@@ -1314,8 +1327,12 @@ async def auto_renew_due(session: AsyncSession, today: date) -> int:
 
     Before the expiry: one switched off before its end is never renewed (AC2), and expires.
     """
-    due = list(
-        await session.scalars(
+    # Every one due, in batches: a renewed one leaves the query (status renewed), so each pass
+    # takes the next (lane A, #970); the bound stops a loop on a row that cannot renew.
+    due: list[uuid.UUID] = []
+    after: uuid.UUID | None = None
+    while True:
+        statement = (
             select(Contract.id)
             .where(
                 Contract.deleted_at.is_(None),
@@ -1325,9 +1342,15 @@ async def auto_renew_due(session: AsyncSession, today: date) -> int:
                 Contract.ends_on < today,
             )
             .order_by(Contract.id)
-            .limit(500)
+            .limit(SWEEP_BATCH)
         )
-    )
+        if after is not None:
+            statement = statement.where(Contract.id > after)
+        batch = list(await session.scalars(statement))
+        if not batch:
+            break
+        due += batch
+        after = batch[-1]
     renewed = 0
     for contract_id in due:
         row = await session.get(Contract, contract_id)
@@ -1357,8 +1380,10 @@ async def expire_due(session: AsyncSession, today: date) -> int:
     Rows another runner holds are skipped and caught by the next run; each is recorded as
     automatic (`system`), with its own event.
     """
-    due = list(
-        await session.scalars(
+    expired = 0
+    after: uuid.UUID | None = None
+    while True:  # keyset batches: every one due, however many (lane A, #970)
+        statement = (
             select(Contract)
             .where(
                 Contract.deleted_at.is_(None),
@@ -1367,16 +1392,21 @@ async def expire_due(session: AsyncSession, today: date) -> int:
                 Contract.ends_on < today,
             )
             .order_by(Contract.id)
-            .limit(500)
+            .limit(SWEEP_BATCH)
             .with_for_update(skip_locked=True)
         )
-    )
-    for row in due:
-        row.status = ContractStatus.EXPIRED
-        row.status_changed_at = datetime.now(UTC)
-        changes = [Change("status", ContractStatus.ACTIVE.value, ContractStatus.EXPIRED.value)]
-        await _saved(session, None, row, changes, action="status_changed", source="system")
-    return len(due)
+        if after is not None:
+            statement = statement.where(Contract.id > after)
+        due = list(await session.scalars(statement))
+        if not due:
+            return expired
+        after = due[-1].id
+        for row in due:
+            row.status = ContractStatus.EXPIRED
+            row.status_changed_at = datetime.now(UTC)
+            changes = [Change("status", ContractStatus.ACTIVE.value, ContractStatus.EXPIRED.value)]
+            await _saved(session, None, row, changes, action="status_changed", source="system")
+        expired += len(due)
 
 
 # Paused for a read-only tenant (D-212: no writes); the next writable run catches up, as every

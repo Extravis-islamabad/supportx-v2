@@ -104,6 +104,7 @@ class ContractNotifications:
         }
         if event_code == RENEWAL_DUE:
             variables["contract.days_left"] = str(envelope.payload.get("days", ""))
+        # Never the cost, for anyone (D-164): public and full variables are the same safe set.
         return RecordContext(
             record_id=record.id,
             display_id=record.display_id,

@@ -230,3 +230,19 @@ async def test_reminders_go_to_the_owner_and_named_people_who_read_contracts(
 
 def contract_id_of(contract: dict[str, Any]) -> uuid.UUID:
     return uuid.UUID(contract["id"])
+
+
+async def test_every_contract_is_swept_however_many(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane A's #970 review: the sweeps page through every contract due, never a fixed first
+    batch (a contract past it would have its reminders passed over unsent)."""
+    monkeypatch.setattr(service, "SWEEP_BATCH", 2)
+    ends = TODAY + timedelta(days=6)
+    made = [await _active(world, ends) for _ in range(3)]
+    await _sweep(world, TODAY)
+    for contract in made:
+        assert await _due_events(world, contract["id"]) == [7]
+    gone = [await _active(world, TODAY - timedelta(days=1)) for _ in range(3)]
+    await _sweep(world, TODAY)
+    assert {(await _read(world, c))["status"] for c in gone} == {"expired"}
