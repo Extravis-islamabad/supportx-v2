@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { CatalogIcon, ToneTag, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { PreviewLocked } from '../../preview/PreviewLocked';
-import { moneyText, periodText } from '../catalog/price';
+import { currencyOf, moneyText, periodText } from '../catalog/price';
 import type { Waiting } from './DecisionDialog';
 import { spanWords, waitedMs, waitingTone } from './waiting';
 
@@ -31,7 +31,8 @@ export function ApprovalCard({
   const t = useLabel();
   const { locale, intlLocale } = useAppearance();
   const waited = waitedMs(a.created_at, now);
-  const amount = moneyText(a.estimate, a.currency, intlLocale);
+  // Never an amount without its currency (R5-UX-43/#972): the first one known, else no label.
+  const amount = moneyText(a.estimate, currencyOf(a.currency), intlLocale);
   const title = (
     <Typography.Text strong>
       <span dir="ltr">{a.display_id}</span> · <bdi>{a.subject}</bdi>
