@@ -1,7 +1,7 @@
 """WP-047b S3 (REQ-CAT-029): a catalogue item's business service.
 
 Revision ID: 0249
-Revises: 0242 (re-pointed to main's head at its turn)
+Revises: 0246 (main's head at its queue turn)
 
 The technical catalogue view shows the business service each item belongs to. The item stores
 the CI's ID only: cmdb owns CIs, so there is no cross-module foreign key (§6.1); the service
@@ -16,7 +16,7 @@ from alembic import op
 
 revision: str = "0249"
 # Re-pointed to main's head at this PR's migration turn (after lane B's 0246-0248).
-down_revision: str | None = "0242"
+down_revision: str | None = "0246"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

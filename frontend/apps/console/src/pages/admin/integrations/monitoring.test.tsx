@@ -309,6 +309,47 @@ describe('Admin › Integrations › Monitoring', () => {
       });
     });
 
+    it('warns about plain http in the text colour, never warning yellow (lane C, #955)', async () => {
+      window.history.pushState({}, '', PAGE);
+      api({ me: MANAGER, routes: routes({ [`GET ${CONNECTIONS}`]: { body: [] } }) });
+      render(<App />);
+      fireEvent.click(await screen.findByTestId('monitoring-connection-add'));
+      fireEvent.change(screen.getByTestId('monitoring-connection-url'), {
+        target: { value: 'http://localhost:8099' },
+      });
+      const warning = await screen.findByTestId('monitoring-connection-http-warning');
+      expect(warning.className).not.toMatch(/warning/); // no Ant Design warning colour
+      expect(warning.closest('.ant-form-item-has-warning')).toBeNull();
+    });
+
+    it('shows the outcome of a run only once it is done (lane C, #955)', async () => {
+      window.history.pushState({}, '', PAGE);
+      const run = {
+        id: 'run-1',
+        started_at: '2026-12-15T09:00:00Z',
+        finished_at: null,
+        counts: {},
+        error_code: null,
+      };
+      api({
+        me: MANAGER,
+        routes: routes({
+          [`GET ${CONNECTIONS}/${ID}/runs`]: {
+            body: [
+              { ...run, state: 'running' },
+              { ...run, id: 'run-0', state: 'done', finished_at: '2026-12-15T08:01:00Z' },
+            ],
+          },
+        }),
+      });
+      render(<App />);
+      const runs = await screen.findByTestId('monitoring-runs');
+      await waitFor(() => {
+        expect(within(runs).getByText('Running')).toBeTruthy();
+      });
+      expect(within(runs).getAllByText('Nothing changed')).toHaveLength(1); // the done one only
+    });
+
     it('refuses an address that is not a web address before sending anything', async () => {
       window.history.pushState({}, '', PAGE);
       const fake = api({ me: MANAGER, routes: routes({ [`GET ${CONNECTIONS}`]: { body: [] } }) });

@@ -98,10 +98,12 @@ from app.modules.cmdb.service.refs import (
     can_link,
     can_see,
     ci_refs,
+    contract_items,
     visible_ci_ids,
 )
 from app.modules.cmdb.service.sync import WHEN_READ_ONLY as SYNC_RUNS_READ_ONLY
 from app.modules.cmdb.service.sync import on_asset_changed, run_sync_rules
+from app.modules.procurement import register_item_resolver
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
 from app.shared.tenants import Keep
@@ -132,6 +134,9 @@ PERMISSIONS = (
     # The type tree, the states and the settings: admins and custom roles.
     PermissionSpec(CONFIGURE, FEATURE),
 )
+
+# The CIs a contract covers, resolved here (WP-054; procurement never reads CMDB tables).
+register_item_resolver("ci", contract_items)
 
 module = ModuleSpec(
     name="cmdb",

@@ -25,6 +25,7 @@ from app.modules.cmdb.service.catalogue import get_settings
 from app.modules.cmdb.service.cis import visible_rows
 from app.modules.cmdb.service.impact import service_type_ids
 from app.modules.identity_access import Subject
+from app.modules.procurement import CoveredItem
 
 REFS_MAX = 500
 
@@ -161,3 +162,17 @@ async def ci_refs(
             type_names=dict(kind.names) if kind and not kind.built_in else {},
         )
     return out
+
+
+async def contract_items(
+    session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, CoveredItem]:
+    """CIs a contract covers, as procurement shows them (WP-054; REQ-CMDB-022 builds on it).
+
+    The same rule as `ci_refs`: gone or hidden CIs are marked, never named.
+    """
+    refs = await ci_refs(session, subject, ids)
+    return {
+        ci_id: CoveredItem(ci_id, ref.display_id, ref.name, gone=ref.gone, hidden=ref.hidden)
+        for ci_id, ref in refs.items()
+    }

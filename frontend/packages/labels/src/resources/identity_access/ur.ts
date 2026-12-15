@@ -894,6 +894,23 @@ export const ur: LabelResource = {
   'permission.config.service_desk': 'سروس ڈیسک ترتیب دیں',
   'permission.config.service_desk.description':
     'واقعات کے لیول، زمرے، سانچے، جواب کے سانچے اور حسب ضرورت فیلڈز۔',
+  'permission.contracts.cancel': 'معاہدے منسوخ کریں',
+  'permission.contracts.cancel.description': 'وجہ کے ساتھ معاہدہ منسوخ کریں۔',
+  'permission.contracts.configure': 'معاہدوں کی ترتیب',
+  'permission.contracts.configure.description':
+    'معاہدوں کی اقسام سنبھالیں: شامل، نام، رنگ، ریٹائر اور ہٹائیں۔',
+  'permission.contracts.create': 'معاہدے شامل کریں',
+  'permission.contracts.create.description': 'معاہدہ مسودے کے طور پر شامل کریں۔',
+  'permission.contracts.delete': 'معاہدے حذف کریں',
+  'permission.contracts.delete.description': 'معاہدے ردی کی ٹوکری میں ڈالیں اور واپس لائیں۔',
+  'permission.contracts.edit': 'معاہدوں میں ترمیم کریں',
+  'permission.contracts.edit.description':
+    'معاہدہ تبدیل کریں، مسودہ فعال کریں اور اس کا احاطہ بدلیں۔',
+  'permission.contracts.view': 'معاہدے دیکھیں',
+  'permission.contracts.view.description': 'معاہدے، ان کا احاطہ اور ان کی تاریخ دیکھیں۔',
+  'permission.contracts.view_costs': 'معاہدوں کی لاگت دیکھیں',
+  'permission.contracts.view_costs.description':
+    'معاہدے کی لاگت دیکھیں اور مقرر کریں۔ اس کے بغیر لاگت کبھی دکھائی یا بھیجی نہیں جاتی۔',
   'permission.dashboards.create': 'ڈیش بورڈ بنانا',
   'permission.dashboards.create.description':
     'اپنے ڈیش بورڈ بنانا اور تیار شدہ یا شیئر شدہ ڈیش بورڈ کاپی کرنا۔',
@@ -1296,6 +1313,7 @@ export const ur: LabelResource = {
   'permission_module.changes': 'تبدیلیاں',
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'ترتیب',
+  'permission_module.contracts': 'معاہدے',
   'permission_module.dashboards': 'ڈیش بورڈ',
   'permission_module.departments': 'شعبے',
   'permission_module.files': 'فائلیں',
