@@ -60,7 +60,8 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
       setTexts(showing.map((child) => child.textContent.trim()));
       setCritical(showing.some((child) => child.querySelector(CRITICAL) !== null));
       setOwnClose(first?.querySelector('.ant-alert-close-icon') != null);
-      const alert = first?.querySelector('.ant-alert');
+      // The notice may be the alert itself (a bordered notice), or hold one (a banner).
+      const alert = first?.matches('.ant-alert') ? first : first?.querySelector('.ant-alert');
       const colour = alert == null ? '' : window.getComputedStyle(alert).backgroundColor;
       setTone(colour === '' || colour === 'rgba(0, 0, 0, 0)' ? null : colour);
     };
@@ -100,13 +101,13 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
   return (
     <div data-testid={testId} data-notice-strip="true" hidden={hidden || undefined}>
       {/* Hidden notices stay mounted, so their own live state (and focus order) is kept. A
-          compact strip: the banners lose their tall padding; on a phone the text keeps the
-          page's 16 px gutter and the dismiss stays off the edge (QA 12-14 R5-UX-38). */}
+          compact strip: the banners lose their tall padding. On a phone the band itself keeps
+          the page's 16 px gutter on both sides, whatever kind of notice it holds (logical
+          padding, so right to left needs no rule of its own; QA 12-15 R5-UX-38 re-check). */}
       <style>{`[${COLLAPSED}="true"] > [${EXTRA}="true"] { display: none; }
 [data-notice-strip] .ant-alert-banner { padding-block: 4px; }
 @media (max-width: 575px) {
-  [data-notice-strip] .ant-alert-banner { padding-inline: 16px; }
-  [data-notice-strip] > div { padding-inline-end: 8px; }
+  [data-notice-strip] > div { padding-inline: 16px; }
 }`}</style>
       {/* One band: the notice, "N more" and the dismiss sit together in the leading notice's
           colour, never loose on white beside a coloured box (C-02). */}

@@ -1176,6 +1176,28 @@ describe('Reports', () => {
       expect(chart?.getAttribute('dir')).toBe('rtl');
     });
 
+    it('QA 12-14 R4-20: a chart with no value at all says so, never a made-up axis', async () => {
+      api({
+        me: fakeSession(),
+        routes: {
+          ...withFilter(OPEN, 'bar'),
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              rows: RESULT.rows.map((row) => ({ ...row, values: [null] })),
+              totals: [null],
+            },
+          },
+        },
+      });
+      render(<App />);
+      const empty = await screen.findByTestId('report-chart-empty');
+      expect(empty.textContent).toContain('Nothing to show yet');
+      expect(
+        document.querySelector('[data-testid="report-result"] [data-testid="chart"]'),
+      ).toBeNull();
+    });
+
     it('BUG-07: every option shows its whole label, in every list of the product', async () => {
       api({ me: fakeSession(), routes: routes() });
       render(<App />);

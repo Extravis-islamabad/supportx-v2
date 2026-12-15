@@ -37,7 +37,28 @@ export interface CiHealthChipProps {
  * (`unmonitored`) shows nothing: most CIs aren't devices, and a chip on each would be noise. A CI
  * whose health couldn't be read (a `reason`) says "Health unavailable" (AC2).
  */
-export function CiHealthChip({ health, unavailable, focusable, testId }: CiHealthChipProps) {
+export function CiHealthChip(props: CiHealthChipProps) {
+  const t = useLabel();
+  const dates = useDateTime();
+  const unseen = props.health?.not_seen_since;
+  const tag = <HealthTag {...props} />;
+  if (unseen == null) return tag;
+  // Missed by MonetX's last import: said before the CI retires (lane C's MonetX QA, 12-15).
+  return (
+    <>
+      {tag}
+      <ToneTag
+        tone="warning"
+        icon={<DisconnectOutlined />}
+        testId={`${props.testId ?? 'ci-health'}-not-seen`}
+      >
+        {t('cmdb.health.not_seen_since', { at: dates.format(unseen) })}
+      </ToneTag>
+    </>
+  );
+}
+
+function HealthTag({ health, unavailable, focusable, testId }: CiHealthChipProps) {
   const t = useLabel();
   const dates = useDateTime();
   const id = testId ?? 'ci-health';

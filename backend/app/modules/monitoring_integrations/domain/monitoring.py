@@ -53,6 +53,9 @@ ADDRESS_BLOCKED = "monitoring_address_blocked"
 NO_SECRET = "monitoring_secret_missing"  # noqa: S105 - a reason code
 REFUSED = "monitoring_refused"
 INVALID_ANSWER = "monitoring_invalid_answer"
+# The token would travel over plain http to a host the installation doesn't list by name (egress
+# `insecure`): MonetX needs https (lane C's QA, 12-15). Never "unreachable": the network is fine.
+INSECURE = "monitoring_insecure"
 TOO_LARGE = "monitoring_too_large"  # more items than one import holds (lane C, #640)
 
 ENDED_AFTER = 3  # missed runs in a row before a device is ended

@@ -656,15 +656,25 @@ async def list_trash(session: TenantSession, query: CisQuery, subject: View) -> 
 
 
 @router.get("/cis/picker", summary="CIs to choose from")
-async def picker(
+async def picker(  # noqa: PLR0913, PLR0917 - FastAPI query parameters
     session: TenantSession,
     subject: View,
     search: Annotated[str | None, Query(max_length=200)] = None,
     type_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=cis.PICKER_MAX)] = 20,
+    include_end_of_life: Annotated[  # noqa: FBT002 - a query flag, by name in the URL
+        bool, Query(description="Offer end-of-life CIs whatever the settings (the merge's pick).")
+    ] = False,
 ) -> CiPickerOut:
     """CIs you may see by name or ID; end-of-life ones left out when the settings say so."""
-    rows = await cis.picker(session, subject, search=search, type_id=type_id, limit=limit)
+    rows = await cis.picker(
+        session,
+        subject,
+        search=search,
+        type_id=type_id,
+        limit=limit,
+        include_end_of_life=include_end_of_life,
+    )
     return CiPickerOut(items=[CiListItem.of(r) for r in rows])
 
 

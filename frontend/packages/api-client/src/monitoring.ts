@@ -25,12 +25,15 @@ export const monitoringKeys = {
   connections: ['monitoring', 'connections'] as const,
   policy: (connectionId: string) => ['monitoring', 'policy', connectionId] as const,
   unmapped: (connectionId: string) => ['monitoring', 'unmapped', connectionId] as const,
+  runs: (connectionId: string) => ['monitoring', 'runs', connectionId] as const,
   allLinks: ['monitoring', 'links'] as const,
   links: (ciIds: readonly string[], workItemIds: readonly string[]) =>
     ['monitoring', 'links', [...ciIds].sort(), [...workItemIds].sort()] as const,
   /** Every CI health answer (a prefix: a live health change refreshes them all). */
   health: ['monitoring', 'health'] as const,
   healthOf: (ciIds: readonly string[]) => ['monitoring', 'health', ciIds] as const,
+  /** Under `health`: a live health change refreshes a CI's open problems too. */
+  problemsOf: (ciId: string) => ['monitoring', 'health', 'problems', ciId] as const,
 };
 
 /**
@@ -290,5 +293,51 @@ export function useTestMonitoringConnection() {
         }),
       ),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: monitoringKeys.connections }),
+  });
+}
+
+export type TopologyRun = components['schemas']['TopologyRunOut'];
+
+/** A connection's latest topology imports, newest first (REQ-CMDB-013; monitoring.manage). */
+export function useTopologyRuns(connectionId: string, enabled = true) {
+  return useQuery({
+    queryKey: monitoringKeys.runs(connectionId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/monitoring/connections/{connection_id}/runs', {
+          params: { path: { connection_id: connectionId } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+/** Import the topology now: it starts within a minute (a waiting run is returned instead). */
+export function useImportTopologyNow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (connectionId: string) =>
+      call(
+        api.POST('/api/v1/monitoring/connections/{connection_id}/runs', {
+          params: { path: { connection_id: connectionId } },
+        }),
+      ),
+    onSuccess: (_run, connectionId) =>
+      void queryClient.invalidateQueries({ queryKey: monitoringKeys.runs(connectionId) }),
+  });
+}
+
+export type CiProblems = components['schemas']['CiProblemsOut'];
+
+/** A CI's open MonetX problems, read-only (REQ-CMDB-012); titles read live, never stored. */
+export function useCiProblems(ciId: string, enabled = true) {
+  return useQuery({
+    queryKey: monitoringKeys.problemsOf(ciId),
+    queryFn: () =>
+      call(api.GET('/api/v1/monitoring/health/problems', { params: { query: { ci_id: ciId } } })),
+    enabled,
+    // A side panel: MonetX's trouble is said in the panel, never a toast over the page.
+    meta: { silent: true },
   });
 }

@@ -7,9 +7,9 @@ never includes it, so it can never ship. Nothing in app/, workers/ or tooling/ i
 
     cd backend && uv run python -m tests.dev_servers.monetx --port 18930
 
-Then, on a dev-profile stack only: SUPPORTX_EGRESS_ALLOW=127.0.0.1/32 and
+Then, on a dev-profile stack only: SUPPORTX_EGRESS_ALLOW=localhost and
 SUPPORTX_EGRESS_EXTRA_PORTS=18930 (loopback is refused outside dev and test), and a MonetX
-connection with base URL http://127.0.0.1:18930 and the token below. The token is a fixed,
+connection with base URL http://localhost:18930 and the token below. The token is a fixed,
 public, made-up value: it guards nothing and must never be used anywhere real.
 """
 
@@ -43,6 +43,9 @@ def answer(world: dict[str, Any], path: str, query: dict[str, str]) -> tuple[int
     """The status and JSON body for one GET, as the OpenAPI fixture describes it."""
     if path in ("/api/v1/devices", "/api/v1/links", "/api/v1/problems"):
         rows = world[path.rsplit("/", 1)[-1]]
+        if path == "/api/v1/problems" and query.get("device_id"):
+            # ASSUMED (D-172): one device's problems, as SupportX reads their titles.
+            rows = [p for p in rows if query["device_id"] in (p.get("device_ids") or [])]
         try:
             start = int(query.get("cursor") or 0)
             limit = min(int(query.get("limit") or PAGE_MAX), PAGE_MAX)
@@ -98,7 +101,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=18930)
     args = parser.parse_args()
     server = serve(args.port)
-    print(f"fake MonetX on http://127.0.0.1:{args.port} (token {FAKE_TOKEN})")  # noqa: T201
+    print(f"fake MonetX on http://localhost:{args.port} (token {FAKE_TOKEN})")  # noqa: T201
     try:
         server.serve_forever()
     except KeyboardInterrupt:

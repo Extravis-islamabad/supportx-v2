@@ -130,7 +130,20 @@ function ImportProgress({
         </>
       )}
       {job.status === 'checked' && (
-        <WriteButton type="primary" loading={running} onClick={onRun} data-testid="ci-import-run">
+        // Nothing would be added or changed (every row refused, or all as they are): nothing to
+        // run, so the button says why instead of running an empty import (R5-11).
+        <WriteButton
+          type="primary"
+          loading={running}
+          onClick={onRun}
+          disabled={job.created_count + job.updated_count === 0}
+          whyDisabled={
+            job.created_count + job.updated_count === 0
+              ? t('cmdb.import.nothing_to_run')
+              : undefined
+          }
+          data-testid="ci-import-run"
+        >
           {t('cmdb.import.run')}
         </WriteButton>
       )}

@@ -151,6 +151,21 @@ def _problem(field: str, code: str) -> FieldError:
     return FieldError(field=f"body.{field}", code=code, message_key=f"errors.field.{code}")
 
 
+def _url_problem(url: str, http_hosts: frozenset[str]) -> str | None:
+    """Why an address can't be MonetX's, or None.
+
+    Plain http only to a host the installation lists by name (a dev or test receiver), as egress
+    decides at send time: anywhere else the token would travel in clear (lane C, 12-15).
+    """
+    if not _url_ok(url):
+        return "monitoring_base_url_invalid"
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower().rstrip(".")
+    if parts.scheme == "http" and host not in http_hosts:
+        return "monitoring_base_url_insecure"
+    return None
+
+
 def _url_ok(url: str) -> bool:
     parts = urlsplit(url)
     return (
@@ -198,7 +213,10 @@ def _templates(
 
 
 def _checked(
-    values: Mapping[str, Any], current: MonitoringConnection | None = None
+    values: Mapping[str, Any],
+    current: MonitoringConnection | None = None,
+    *,
+    http_hosts: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """The fields to store, or 422 with every problem (codes only)."""
     problems: list[FieldError] = []
@@ -209,8 +227,8 @@ def _checked(
             problems.append(_problem("name", "invalid_value"))
     if "base_url" in values:
         out["base_url"] = str(values["base_url"] or "").strip().rstrip("/")
-        if not _url_ok(out["base_url"]):
-            problems.append(_problem("base_url", "monitoring_base_url_invalid"))
+        if (code := _url_problem(out["base_url"], http_hosts)) is not None:
+            problems.append(_problem("base_url", code))
     if "site_map" in values:
         site_map = _site_map(values["site_map"] or {})
         if site_map is None:
@@ -265,7 +283,10 @@ async def create_connection(
 ) -> ConnectionView:
     """A new connection (the plan must include MonetX)."""
     await licensing.require_feature(_tenant(session), FEATURE)
-    fields = _checked({"enabled": True, "site_map": {}, **values})
+    fields = _checked(
+        {"enabled": True, "site_map": {}, **values},
+        http_hosts=installation_allowance(settings).hosts,
+    )
     if "name" not in fields or "base_url" not in fields:
         missing = [f for f in ("name", "base_url") if f not in fields]
         raise ValidationFailed(errors=[_problem(f, "required") for f in missing])
@@ -300,7 +321,11 @@ async def update_connection(  # noqa: PLR0913 - the row, its changes, the token 
     """Change a connection; a new token replaces the old one (rotated, same reference)."""
     await licensing.require_feature(_tenant(session), FEATURE)
     repository = ConnectionRepository(session)
-    fields = _checked(values, await repository.get(connection_id))
+    fields = _checked(
+        values,
+        await repository.get(connection_id),
+        http_hosts=installation_allowance(settings).hosts,
+    )
     if "name" in fields and await _name_taken(session, fields["name"], connection_id):
         raise Conflict(code="monitoring_connection_name_taken")
     row = await repository.update(connection_id, expected_version=expected_version, changes=fields)

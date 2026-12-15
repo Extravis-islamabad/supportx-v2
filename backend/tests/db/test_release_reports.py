@@ -117,6 +117,43 @@ async def test_req_rel_060_ac2_on_time_is_of_the_deployments_that_ended(world: W
     assert refused.status_code == 422, refused.text
 
 
+async def test_r4_20_a_deployment_with_no_planned_end_is_neither_on_time_nor_late(
+    world: World,
+) -> None:
+    """QA 12-14 R4-20: releases run through every stage with no schedule read as "0% on time".
+
+    A deployment with no scheduled end can't be judged, so it stays out of the rate; with
+    only such deployments there is no rate at all (none, never 0%).
+    """
+    a = world.a
+    made = await _three(world, a)
+    unplanned = await a_release(world, a)
+    await _deployment(
+        world,
+        a,
+        unplanned,
+        actual_start="2026-11-02T20:00:00Z",
+        actual_end="2026-11-02T21:00:00Z",
+        reason="From the deployment log",
+    )
+    totals = await _totals(world, a, a.admin, ["on_time_rate"])
+    assert totals["on_time_rate"] == 50  # still 1 of the 2 that had a planned end
+    late = {"field": "deployed_late", "op": "eq", "value": True}
+    assert await _listed(world, a, a.admin, late) == {made[1]["id"]}
+    # The organisation with only an unplanned deployment has no rate.
+    b = world.b
+    alone = await a_release(world, b)
+    await _deployment(
+        world,
+        b,
+        alone,
+        actual_start="2026-11-02T20:00:00Z",
+        actual_end="2026-11-02T21:00:00Z",
+        reason="From the deployment log",
+    )
+    assert (await _totals(world, b, b.admin, ["on_time_rate"]))["on_time_rate"] is None
+
+
 async def test_req_rel_060_a_group_scoped_viewer_counts_only_their_groups_releases(
     world: World,
 ) -> None:

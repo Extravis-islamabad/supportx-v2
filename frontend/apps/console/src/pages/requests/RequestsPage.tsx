@@ -35,6 +35,7 @@ import {
   useAccess,
   useAppearance,
   useColumnWidths,
+  usePaneWidth,
   useDateTime,
   useLabel,
 } from '@supportx/ui';
@@ -73,6 +74,22 @@ const OWN_WIDTHS = {
 };
 // The selection column's width, counted in the table's least width.
 const SELECT_WIDTH = 48;
+// Fit the pane (QA 12-14 R5-UX-18; lane C's #956 review): Status, Due and Priority ("P3 –
+// Medium") keep their common values whole, the subject and the item share the room left over,
+// and the table scrolls only when these minimums cannot fit (a phone). Nine columns at 1470: the
+// subject starts narrowest (it ends in "…" and takes the room left over), so the update time
+// shows whole (lane C: a cut date-time hides the part people scan for).
+const FIT_MINS = {
+  id: 90,
+  subject: 110,
+  item: 110,
+  status: 170,
+  priority: 130,
+  technician: 110,
+  due: 160,
+  approval: 100,
+  updated: 160,
+};
 
 /** The view counts as tiles: the number large, the view's name below; pressing one filters. */
 function ViewTiles({ active, onPick }: { active?: string; onPick: (view?: string) => void }) {
@@ -187,6 +204,7 @@ export function RequestsPage() {
   const [bulkAction, setBulkAction] = useState<'assign' | 'take' | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const canBulk = can('requests.edit');
+  const [paneRef, paneWidth] = usePaneWidth();
   const text = useDebounced(search.trim(), SEARCH_DELAY_MS);
   // The approval filter and the search through the filter DSL: the list route reads no
   // approval_status parameter, so the old one filtered nothing (QA10V-05).
@@ -236,13 +254,20 @@ export function RequestsPage() {
     defaults: OWN_WIDTHS,
     minWidths: { subject: SUBJECT_MIN },
     label: (key) => t('layout.resize_column', { column: titles[key] ?? '' }),
+    fit: {
+      pane: paneWidth,
+      mins: FIT_MINS,
+      grow: { subject: 2, item: 1 },
+      extra: canBulk ? SELECT_WIDTH : 0,
+    },
   });
   const tableWidth =
+    widths.fitted?.total ??
     (canBulk ? SELECT_WIDTH : 0) +
-    Object.keys(titles).reduce(
-      (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
-      0,
-    );
+      Object.keys(titles).reduce(
+        (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
+        0,
+      );
   const people = list.data?.people ?? {};
   return (
     // The list template (D-124, Haider 2026-11-10): ListPage spaces it; one FilterBar.
@@ -366,173 +391,181 @@ export function RequestsPage() {
           setJobId(null);
         }}
       />
-      <Table
-        rowKey="id"
-        loading={list.isPending}
-        rowSelection={
-          canBulk
-            ? {
-                fixed: true,
-                columnWidth: SELECT_WIDTH, // as counted in tableWidth
-                selectedRowKeys: selection.ids,
-                onChange: (keys) => {
-                  setSelection({ ids: keys.map(String), all: false });
-                },
-                getCheckboxProps: (row) => ({
-                  title: t('incidents.bulk.select_row', { id: row.display_id }),
-                }),
-              }
-            : undefined
-        }
-        dataSource={rows}
-        pagination={false}
-        // The columns' own widths: a fixed 960 below their sum cut the last column (QA 12-12 #11).
-        scroll={{ x: tableWidth }}
-        data-testid="sr-list"
-        onRow={(row) => ({
-          // The whole row opens it, as on incidents; the ID stays a link for the keyboard.
-          onClick: () => void navigate(`/requests/${row.id}`),
-          style: { cursor: 'pointer' },
-        })}
-        components={widths.components}
-        locale={{
-          // An empty state only once the answer is in (QA 2026-11-04 #5 on incidents, same here).
-          // Never while the first load runs (as lane C's loadedEmpty); the empty state here also
-          // offers to raise a request, so it keeps its own shape.
-          emptyText: list.isPending ? (
-            <span data-testid="empty-loading" />
-          ) : (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t(
-                view === undefined && approval === undefined && text === ''
-                  ? 'requests.empty'
-                  : 'requests.empty_view',
-              )}
-              data-testid="sr-empty"
-            >
-              {create && (
-                // The header's New request is the screen's one primary button.
-                <Button onClick={() => void navigate('/requests/new')}>{t('requests.new')}</Button>
-              )}
-            </Empty>
-          ),
-        }}
-        columns={[
-          {
-            key: 'id',
-            title: t('incidents.col.id'),
-            width: widths.width('id'),
-            onHeaderCell: () => widths.header('id'),
-            fixed: 'left' as const,
-            render: (_, row) => (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  whiteSpace: 'nowrap',
-                }}
+      <div ref={paneRef} style={{ minWidth: 0 }}>
+        <Table
+          rowKey="id"
+          loading={list.isPending}
+          rowSelection={
+            canBulk
+              ? {
+                  fixed: true,
+                  columnWidth: SELECT_WIDTH, // as counted in tableWidth
+                  selectedRowKeys: selection.ids,
+                  onChange: (keys) => {
+                    setSelection({ ids: keys.map(String), all: false });
+                  },
+                  getCheckboxProps: (row) => ({
+                    title: t('incidents.bulk.select_row', { id: row.display_id }),
+                  }),
+                }
+              : undefined
+          }
+          dataSource={rows}
+          pagination={false}
+          // The columns' own widths: a fixed 960 below their sum cut the last column (QA 12-12 #11).
+          scroll={{ x: tableWidth }}
+          data-testid="sr-list"
+          onRow={(row) => ({
+            // The whole row opens it, as on incidents; the ID stays a link for the keyboard.
+            onClick: () => void navigate(`/requests/${row.id}`),
+            style: { cursor: 'pointer' },
+          })}
+          components={widths.components}
+          locale={{
+            // An empty state only once the answer is in (QA 2026-11-04 #5 on incidents, same here).
+            // Never while the first load runs (as lane C's loadedEmpty); the empty state here also
+            // offers to raise a request, so it keeps its own shape.
+            emptyText: list.isPending ? (
+              <span data-testid="empty-loading" />
+            ) : (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t(
+                  view === undefined && approval === undefined && text === ''
+                    ? 'requests.empty'
+                    : 'requests.empty_view',
+                )}
+                data-testid="sr-empty"
               >
-                <ChannelIcon channel={row.channel} />
-                {/* Bold and in the text colour, as the incident list's IDs (QA10V-05). */}
-                <Link
-                  to={`/requests/${row.id}`}
-                  style={{ color: 'inherit' }}
-                  // The row opens it too: one navigation, one history entry (lane C, #351).
-                  onClick={(event) => {
-                    event.stopPropagation();
+                {create && (
+                  // The header's New request is the screen's one primary button.
+                  <Button onClick={() => void navigate('/requests/new')}>
+                    {t('requests.new')}
+                  </Button>
+                )}
+              </Empty>
+            ),
+          }}
+          columns={[
+            {
+              key: 'id',
+              title: t('incidents.col.id'),
+              width: widths.width('id'),
+              onHeaderCell: () => widths.header('id'),
+              fixed: 'left' as const,
+              render: (_, row) => (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    whiteSpace: 'nowrap',
                   }}
-                  data-testid={`sr-row-${row.display_id}`}
                 >
-                  <strong dir="ltr">{row.display_id}</strong>
-                </Link>
-              </span>
-            ),
-          },
-          {
-            key: 'subject',
-            title: t('work_item.field.subject'),
-            width: widths.width('subject'),
-            onHeaderCell: () => widths.header('subject'),
-            fixed: 'left' as const,
-            ellipsis: true,
-            render: (_, row) => <CellText title={row.subject}>{row.subject}</CellText>,
-          },
-          {
-            key: 'item',
-            title: t('requests.item'),
-            width: widths.width('item'),
-            onHeaderCell: () => widths.header('item'),
-            ellipsis: true,
-            render: (_, row) => (
-              <CellText>{itemName(byId.get(row.catalog_item_id ?? ''), locale)}</CellText>
-            ),
-          },
-          {
-            key: 'status',
-            title: t('work_item.field.status'),
-            width: widths.width('status'),
-            onHeaderCell: () => widths.header('status'),
-            // The dot chip of incidents and problems (QA10V-05).
-            render: (_, row) => <StatusTag status={row.status} catalogue={catalogue.data} />,
-          },
-          {
-            key: 'priority',
-            title: titles.priority,
-            width: widths.width('priority'),
-            onHeaderCell: () => widths.header('priority'),
-            render: (_, row) => (
-              <PriorityTag priority={row.priority} source={row.priority_source} />
-            ),
-          },
-          {
-            key: 'technician',
-            title: titles.technician,
-            width: widths.width('technician'),
-            onHeaderCell: () => widths.header('technician'),
-            render: (_, row) => (
-              <CellText>{personName(people, row.technician_id, hidden)}</CellText>
-            ),
-          },
-          {
-            key: 'due',
-            title: titles.due,
-            width: widths.width('due'),
-            onHeaderCell: () => widths.header('due'),
-            render: (_, row) => (
-              <SlaTag
-                policyId={row.sla_policy_id}
-                dueAt={row.resolution_due_at}
-                state={row.resolution_sla_state}
-                resolvedAt={row.resolved_at}
-                format={format}
-              />
-            ),
-          },
-          {
-            key: 'approval',
-            title: t('requests.approval'),
-            width: widths.width('approval'),
-            onHeaderCell: () => widths.header('approval'),
-            // Said once (QA-2026-11-11 V-16): while the status itself is "Awaiting approval",
-            // the column stays empty; it names the outcome once there is one.
-            render: (_, row) =>
-              row.approval_status == null ||
-              row.approval_status === 'not_needed' ||
-              (row.approval_status === 'pending' && row.status === 'awaiting_approval')
-                ? ''
-                : t(`approval_status.${row.approval_status}`),
-          },
-          {
-            key: 'updated',
-            title: t('incidents.col.updated'),
-            width: widths.width('updated'),
-            onHeaderCell: () => widths.header('updated'),
-            render: (_, row) => format(row.updated_at),
-          },
-        ]}
-      />
+                  <ChannelIcon channel={row.channel} />
+                  {/* Bold and in the text colour, as the incident list's IDs (QA10V-05). */}
+                  <Link
+                    to={`/requests/${row.id}`}
+                    style={{ color: 'inherit' }}
+                    // The row opens it too: one navigation, one history entry (lane C, #351).
+                    onClick={(event) => {
+                      event.stopPropagation();
+                    }}
+                    data-testid={`sr-row-${row.display_id}`}
+                  >
+                    <strong dir="ltr">{row.display_id}</strong>
+                  </Link>
+                </span>
+              ),
+            },
+            {
+              key: 'subject',
+              title: t('work_item.field.subject'),
+              width: widths.width('subject'),
+              onHeaderCell: () => widths.header('subject'),
+              fixed: 'left' as const,
+              ellipsis: true,
+              render: (_, row) => <CellText title={row.subject}>{row.subject}</CellText>,
+            },
+            {
+              key: 'item',
+              title: t('requests.item'),
+              width: widths.width('item'),
+              onHeaderCell: () => widths.header('item'),
+              ellipsis: true,
+              render: (_, row) => (
+                <CellText>{itemName(byId.get(row.catalog_item_id ?? ''), locale)}</CellText>
+              ),
+            },
+            {
+              key: 'status',
+              title: t('work_item.field.status'),
+              width: widths.width('status'),
+              onHeaderCell: () => widths.header('status'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              // The dot chip of incidents and problems (QA10V-05).
+              render: (_, row) => <StatusTag status={row.status} catalogue={catalogue.data} />,
+            },
+            {
+              key: 'priority',
+              title: titles.priority,
+              width: widths.width('priority'),
+              onHeaderCell: () => widths.header('priority'),
+              render: (_, row) => (
+                <PriorityTag priority={row.priority} source={row.priority_source} />
+              ),
+            },
+            {
+              key: 'technician',
+              title: titles.technician,
+              width: widths.width('technician'),
+              onHeaderCell: () => widths.header('technician'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              render: (_, row) => (
+                <CellText>{personName(people, row.technician_id, hidden)}</CellText>
+              ),
+            },
+            {
+              key: 'due',
+              title: titles.due,
+              width: widths.width('due'),
+              onHeaderCell: () => widths.header('due'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              render: (_, row) => (
+                <SlaTag
+                  policyId={row.sla_policy_id}
+                  dueAt={row.resolution_due_at}
+                  state={row.resolution_sla_state}
+                  resolvedAt={row.resolved_at}
+                  format={format}
+                />
+              ),
+            },
+            {
+              key: 'approval',
+              title: t('requests.approval'),
+              width: widths.width('approval'),
+              onHeaderCell: () => widths.header('approval'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              // Said once (QA-2026-11-11 V-16): while the status itself is "Awaiting approval",
+              // the column stays empty; it names the outcome once there is one.
+              render: (_, row) =>
+                row.approval_status == null ||
+                row.approval_status === 'not_needed' ||
+                (row.approval_status === 'pending' && row.status === 'awaiting_approval')
+                  ? ''
+                  : t(`approval_status.${row.approval_status}`),
+            },
+            {
+              key: 'updated',
+              title: t('incidents.col.updated'),
+              width: widths.width('updated'),
+              onHeaderCell: () => widths.header('updated'),
+              render: (_, row) => format(row.updated_at),
+            },
+          ]}
+        />
+      </div>
     </ListPage>
   );
 }

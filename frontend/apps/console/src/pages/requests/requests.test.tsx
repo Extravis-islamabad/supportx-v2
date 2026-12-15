@@ -203,6 +203,26 @@ describe('console: service requests', () => {
     expect(banner.textContent).toContain('Fill in Needed by to let it go on.');
   });
 
+  it('QA 12-14 R4-5: the panel names the catalogue item, never its icon alone', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    api();
+    render(<App />);
+    const chip = await screen.findByTestId('sr-panel-item');
+    expect(chip.textContent).toContain('New laptop');
+    expect(screen.queryByTestId('sr-panel-item-loading')).toBeNull();
+  });
+
+  it('QA 12-14 R4-5: a request with no catalogue item never waits on one', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    api({
+      [`GET /api/v1/service-requests/${SR_ID}`]: { body: { ...request, catalog_item_id: null } },
+    });
+    render(<App />);
+    await screen.findByTestId('sr-panel-status');
+    expect(screen.queryByTestId('sr-panel-item-loading')).toBeNull();
+    expect(screen.queryByTestId('sr-panel-item')).toBeNull();
+  });
+
   it('lists requests with their item and approval status', async () => {
     window.history.pushState({}, '', '/requests');
     api();
@@ -235,7 +255,9 @@ describe('console: service requests', () => {
     });
     const [saved] = fake.find('PUT', '/api/v1/service-requests/list-settings/all');
     const columns = (saved?.body as { columns: { key: string; width: number | null }[] }).columns;
-    expect(columns.find((c) => c.key === 'id')?.width).toBe(166);
+    // One step wider than the width it was drawn at: with the list fitted to its pane (R5-UX-18),
+    // an unmeasured pane (jsdom) draws the ID at its minimum, 90.
+    expect(columns.find((c) => c.key === 'id')?.width).toBe(106);
     expect(fake.find('PUT', '/api/v1/incidents/list-settings/all')).toHaveLength(0);
   });
 

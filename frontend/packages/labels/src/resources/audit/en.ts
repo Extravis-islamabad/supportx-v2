@@ -172,6 +172,8 @@ export const en = {
   'audit.action.change.approver_joined': 'A new role holder joined the waiting approval',
   'audit.action.change.approver_refused_self_named':
     'Refused as an approver: they named themselves to the role',
+  'audit.action.change.approver_removed_from_role':
+    'The waiting approval of a former role holder was closed',
   'audit.action.change.assigned': 'Changed who a change is assigned to',
   'audit.action.change.board_changed': 'Changed a change advisory board',
   'audit.action.change.bulk_started': 'Started a bulk change of changes',
@@ -490,6 +492,8 @@ export const en = {
   'audit.action.release.approver_joined': 'A new role holder joined the waiting approval',
   'audit.action.release.approver_refused_self_named':
     'Refused as an approver: they named themselves to the role',
+  'audit.action.release.approver_removed_from_role':
+    'The waiting approval of a former role holder was closed',
   'audit.action.release.assigned': 'Changed who a release is assigned to',
   'audit.action.release.bulk_started': 'Started a bulk change of releases',
   'audit.action.release.canceled': 'Cancelled a release',
@@ -1317,6 +1321,7 @@ export const en = {
   'event_type.metadata.custom_field.seal_changed': 'Custom field sealing started or finished',
   'event_type.metadata.custom_field.seal_paused': 'Custom field sealing paused',
   'event_type.monitoring_integrations.connection.changed': 'MonetX connection changed',
+  'event_type.monitoring_integrations.device.seen_changed': 'CI seen in MonetX changed',
   'event_type.monitoring_integrations.health.changed': 'CI health changed',
   'event_type.monitoring_integrations.policy.changed': 'MonetX problem policy changed',
   'event_type.monitoring_integrations.problem.handled': 'MonetX problem handled',

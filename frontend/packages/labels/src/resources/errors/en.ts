@@ -264,6 +264,9 @@ export const en = {
     'A question on this approval is still open. Wait for the answer, or decide.',
   'errors.client_id_invalid': "Enter the sync app's application (client) ID.",
   'errors.closure_rules': 'Some things are needed before this can be done.',
+  'errors.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
   'errors.config_version_not_found': 'That version is no longer kept.',
@@ -551,6 +554,9 @@ export const en = {
     'That incident has children of its own, so it cannot become a child.',
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
+  'errors.field.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.field.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.field.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.field.code_taken': 'Another one already uses this code.',
   'errors.field.column_not_sortable':
     "Records can't be sorted by this column, as it can hold several values.",
@@ -793,6 +799,8 @@ export const en = {
     'Set both mobile session limits, or neither to use the web limits.',
   'errors.field.mobile_out_of_range': 'Use between 1 and 60 minutes.',
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
+  'errors.field.monitoring_base_url_insecure':
+    'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
   'errors.field.monitoring_link_template_invalid':
@@ -913,6 +921,8 @@ export const en = {
   'errors.field.role_held_by_record':
     "This role follows the record's own field. Change it in the details panel.",
   'errors.field.rule_too_deep': 'Conditions nest at most three levels.',
+  'errors.field.same_as_resolution_update_only':
+    'Only an update target can use the resolution target’s calendar.',
   'errors.field.same_folder': 'Choose a different folder for its reports.',
   'errors.field.schedule_never_runs': 'With these dates the schedule would never run.',
   'errors.field.scope_not_allowed': 'This scope is not available for this permission.',

@@ -36,6 +36,7 @@ import { CiImportDrawer } from './CiImportDrawer';
 import { CiTypeIcon } from './CiTypeIcon';
 import { impactTone, stateTone } from './look';
 import { useCmdbRight } from './rights';
+import { useLiveCiHealth } from './health/useLiveCiHealth';
 
 /**
  * The CMDB home (template C, D-147): the type tree as the first filter, a search by name, the
@@ -89,6 +90,10 @@ export function CmdbPage() {
   );
 
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
+  // REQ-CMDB-014: a CI MonetX's last import missed says so here too, before it retires (lane C's
+  // MonetX QA, 12-15). Read in batches, live; the trash asks nothing.
+  const shownIds = useMemo(() => (trash ? [] : rows.map((row) => row.id)), [rows, trash]);
+  const health = useLiveCiHealth(shownIds);
   const typeName = useMemo(() => {
     const found = new Map(
       (types.data?.items ?? []).map((x) => [x.id, nameOf(t, locale, x, 'cmdb_ci_type')]),
@@ -246,7 +251,23 @@ export function CmdbPage() {
                 );
               },
             },
-            { key: 'name', title: t('cmdb.field.name'), render: (_, row) => <bdi>{row.name}</bdi> },
+            {
+              key: 'name',
+              title: t('cmdb.field.name'),
+              render: (_, row) => {
+                const since = health.byId.get(row.id)?.not_seen_since ?? null;
+                return since === null ? (
+                  <bdi>{row.name}</bdi>
+                ) : (
+                  <Flex gap={6} wrap align="center">
+                    <bdi>{row.name}</bdi>
+                    <ToneTag tone="warning" testId={`cmdb-not-seen-${row.display_id}`}>
+                      {t('cmdb.health.not_seen_since', { at: dates.format(since) })}
+                    </ToneTag>
+                  </Flex>
+                );
+              },
+            },
             {
               key: 'type',
               title: t('cmdb.field.type_id'),

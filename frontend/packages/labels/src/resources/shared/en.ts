@@ -151,6 +151,8 @@ export const en = {
   'layout.alerts_count_one': '{{count}} alert',
   'layout.alerts_count_other': '{{count}} alerts',
   'layout.also_above': 'Also above',
+  'layout.changed_meanwhile':
+    'Someone else changed {{field}} while you were editing. Saving asks before it replaces their change.',
   'layout.dismiss': 'Hide this line',
   'layout.done': 'Done',
   'layout.edit_field': 'Edit {{field}}',
@@ -175,6 +177,7 @@ export const en = {
   'layout.resize_column': 'Width of {{column}}: use the arrow keys',
   'layout.restricted_hidden': 'Not shown to you',
   'layout.restricted_masked': 'Masked',
+  'layout.saved': 'Saved.',
   'layout.star': 'Add to favourites',
   'layout.tabs_earlier': 'Earlier tabs',
   'layout.tabs_later': 'Later tabs',
@@ -914,7 +917,8 @@ export const en = {
     'Time zone, formats, fiscal year, base currency and the languages offered.',
   'setup.page.instance.keywords':
     'instance, time zone, timezone, date format, week start, fiscal year, currency, languages, country',
-  'setup.page.integrations.description': 'Connectors and directories such as Entra ID and LDAP.',
+  'setup.page.integrations.description':
+    'MonetX monitoring: read-only health, problems and topology.',
   'setup.page.integrations.keywords':
     'integrations, connectors, directory, entra, azure ad, ldap, active directory, sync',
   'setup.page.knowledge-import.description':

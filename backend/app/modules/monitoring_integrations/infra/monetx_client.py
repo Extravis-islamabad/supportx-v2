@@ -21,6 +21,7 @@ from urllib.parse import urlencode
 
 from app.modules.monitoring_integrations.domain.monitoring import (
     ADDRESS_BLOCKED,
+    INSECURE,
     INVALID_ANSWER,
     REFUSED,
     TOO_LARGE,
@@ -133,6 +134,8 @@ def _reason(error: EgressError) -> str:
     """
     if error.code == "blocked":
         return ADDRESS_BLOCKED
+    if error.code == "insecure":
+        return INSECURE
     if error.status in _HTTP_REFUSED:
         return REFUSED
     return UNREACHABLE
@@ -220,6 +223,14 @@ class MonetXClient:
         stops the rest. Bounded like every list (`MAX_ITEMS`).
         """
         return await self._pages("/api/v1/problems", {"since": since.isoformat()})
+
+    async def device_problems(self, device_id: str) -> list[Mapping[str, Any]]:
+        """One device's problems, as MonetX sent them (REQ-CMDB-012's titles on the CI page).
+
+        ASSUMED (D-172, to confirm with the MonetX team): a `device_id` filter on the same list
+        S7a reads, with `since` then optional. Raw items, GET only, bounded like every list.
+        """
+        return await self._pages("/api/v1/problems", {"device_id": device_id})
 
     async def health(self, device_ids: Sequence[str]) -> dict[str, DeviceHealth]:
         """Health of these devices; a device MonetX doesn't report is left out."""

@@ -25,6 +25,14 @@ export const POLL_INTERVAL_MS = 15_000;
 /** A followed channel that was refused or ended is tried again after these delays (then every last one). */
 export const RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 
+/**
+ * A channel the API refuses (code 1, unauthorized) is asked again only these few times, quietly:
+ * enough for an access cache that was stale after a permission change (QA BUG-02), never for
+ * ever with a "paused" banner (QA 12-14 R4-1, R5-1b: an approver on a request channel they may
+ * not follow, a CI address that doesn't exist). The screen works without the channel.
+ */
+export const DENIED_RETRY_DELAYS_MS = [2_000, 5_000, 10_000] as const;
+
 type MessageListener = (message: RealtimeMessage) => void;
 type PresenceListener = (members: PresenceMember[]) => void;
 
@@ -41,6 +49,8 @@ interface ChannelEntry {
   liveOnce: boolean;
   retries: number;
   retryTimer: ReturnType<typeof setTimeout> | null;
+  /** Refused since it was last live: catch up when it comes back, without a banner meanwhile. */
+  refused: boolean;
 }
 
 /** What centrifuge-js needs from us; tests replace it with a fake. */
@@ -166,6 +176,15 @@ export class RealtimeConnection {
       this.reconnects = 0;
       this.setStatus(this.anyLost() ? 'limited' : 'connected');
       if (wasPolling) this.refreshAll(); // reconcile what changed while we were polling
+      // A (re)connection, which is also how an access change arrives (code 4000): channels that
+      // were refused and stopped asking try again with fresh tokens and a fresh set of quiet
+      // retries, so a role added later brings them back live without leaving the page.
+      for (const entry of this.channels.values()) {
+        if (entry.denied && entry.retryTimer === null) {
+          entry.retries = 0;
+          entry.subscription.subscribe();
+        }
+      }
     });
     this.client.on('disconnected', (ctx) => {
       this.clearTimers();
@@ -323,13 +342,15 @@ export class RealtimeConnection {
       liveOnce: false,
       retries: 0,
       retryTimer: null,
+      refused: false,
     };
     subscription.on('publication', (ctx) => {
       if (isMessage(ctx.data)) this.deliver(entry, ctx.data);
     });
     subscription.on('subscribed', (ctx) => {
       entry.denied = false;
-      const wasLost = entry.lost;
+      const wasLost = entry.lost || entry.refused;
+      entry.refused = false;
       this.stopRetry(entry);
       const first = !entry.liveOnce;
       entry.liveOnce = true;
@@ -348,14 +369,17 @@ export class RealtimeConnection {
     });
     subscription.on('unsubscribed', (ctx) => {
       // Code 1 = unauthorized: the API refused the token (permission removed, or its access
-      // cache not yet refreshed after a change). Other codes: the server ended it. While a screen
-      // still follows the channel it is never left silently dead (QA BUG-02): the connection
-      // reports "limited" (a banner shows it) and retries with backoff. A screen that really
-      // lost access shows "not found" and leaves the channel, which stops the retries.
+      // cache not yet refreshed after a change). The screen works without the channel, so it is
+      // retried quietly a few times (no banner) and then left alone until the next reconnect
+      // (R4-1). Other codes: the server ended it. While a screen still follows the channel it is
+      // never left silently dead (QA BUG-02): the connection reports "limited" (a banner shows
+      // it) and retries with backoff. Leaving the channel stops either kind of retry.
       entry.denied = ctx.code === 1;
       entry.members.clear();
       this.notifyPresence(entry);
-      if (this.channels.get(channel) === entry) this.scheduleRetry(entry);
+      if (this.channels.get(channel) !== entry) return;
+      if (entry.denied) this.scheduleDeniedRetry(entry);
+      else this.scheduleRetry(entry);
     });
     subscription.on('join', (ctx) => {
       entry.members.set(ctx.info.client, member(ctx.info.client, ctx.info.connInfo));
@@ -402,6 +426,34 @@ export class RealtimeConnection {
     if (this.status === 'connected') this.setStatus('limited');
     if (entry.retryTimer !== null) return;
     const delay = RETRY_DELAYS_MS[Math.min(entry.retries, RETRY_DELAYS_MS.length - 1)] ?? 30_000;
+    entry.retries += 1;
+    entry.retryTimer = setTimeout(() => {
+      entry.retryTimer = null;
+      if (this.channels.get(entry.subscription.channel) === entry) entry.subscription.subscribe();
+    }, delay);
+  }
+
+  /** A refusal: retried quietly a few times (no "limited" status), then left alone. */
+  private scheduleDeniedRetry(entry: ChannelEntry): void {
+    if (this.ended) return;
+    if (!entry.refused) {
+      // First refusal of this run: its quiet retries start from the first delay, even when the
+      // channel was lost before (its backoff count must not use them up), and a refused channel
+      // no longer counts as lost, so "limited" clears if nothing else is lost.
+      entry.refused = true;
+      entry.retries = 0;
+      if (entry.lost) {
+        entry.lost = false;
+        if (this.status === 'limited' && !this.anyLost()) this.setStatus('connected');
+      }
+    }
+    if (entry.retryTimer !== null) return;
+    const delay = DENIED_RETRY_DELAYS_MS[entry.retries];
+    if (delay === undefined) {
+      // Once, so a console shows why this screen isn't live; never shown to the person.
+      console.warn(`realtime: ${entry.subscription.channel} refused; not asking again`);
+      return;
+    }
     entry.retries += 1;
     entry.retryTimer = setTimeout(() => {
       entry.retryTimer = null;

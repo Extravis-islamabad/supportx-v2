@@ -550,6 +550,9 @@ ACTIONS: dict[str, Action] = _actions(
     # QA P5-05: a role's new holder joined a level still waiting on it.
     ("change.approver_joined", AuditCategory.RECORDS, "work_items"),
     ("release.approver_joined", AuditCategory.RECORDS, "work_items"),
+    # 0243: a holder who left the role leaves the waiting approval (lane B's plan approval).
+    ("change.approver_removed_from_role", AuditCategory.RECORDS, "work_items"),
+    ("release.approver_removed_from_role", AuditCategory.RECORDS, "work_items"),
     ("change.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("release.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("change.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),

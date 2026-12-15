@@ -1083,4 +1083,5 @@ export const ur: LabelResource = {
   'my_assets.none_bookable': 'بُک کرنے کو کچھ نہیں۔',
   'my_assets.report_issue': 'مسئلہ رپورٹ کریں',
   'my_assets.title': 'میرے اثاثے',
+  'report_field.parent_asset_id': 'بنیادی اثاثہ',
 };

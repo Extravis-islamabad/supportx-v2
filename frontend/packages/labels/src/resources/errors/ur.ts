@@ -262,6 +262,9 @@ export const ur: LabelResource = {
     'اس منظوری پر ایک سوال ابھی کھلا ہے۔ جواب کا انتظار کریں، یا فیصلہ کریں۔',
   'errors.client_id_invalid': 'سنک ایپ کی ایپلیکیشن (کلائنٹ) آئی ڈی درج کریں۔',
   'errors.closure_rules': 'یہ کرنے سے پہلے کچھ چیزیں درکار ہیں۔',
+  'errors.cmdb_import_ambiguous_state': 'ایک سے زیادہ حالتوں کا یہ نام ہے: اس کا کوڈ استعمال کریں۔',
+  'errors.cmdb_import_unknown_impact': 'کم، درمیانہ، زیادہ یا نازک استعمال کریں۔',
+  'errors.cmdb_import_unknown_state': 'اس نام یا کوڈ کی کوئی حالت نہیں۔',
   'errors.command_in_flight':
     'یہ رن ایک ایسے مرحلے کا انتظار کر رہا ہے جو دوسری قسم کے مرحلے پر جائے گا۔ پہلے اسے مکمل ہونے دیں۔',
   'errors.config_version_not_found': 'وہ نسخہ اب محفوظ نہیں ہے۔',
@@ -549,6 +552,10 @@ export const ur: LabelResource = {
     'اس واقعے کے اپنے ذیلی واقعات ہیں، اس لیے یہ ذیلی نہیں بن سکتا۔',
   'errors.field.choices_required': 'کم از کم ایک انتخاب شامل کریں۔',
   'errors.field.ci_not_linkable': 'آپ یہ کنفیگریشن آئٹم منسلک نہیں کر سکتے، یا یہ موجود نہیں۔',
+  'errors.field.cmdb_import_ambiguous_state':
+    'ایک سے زیادہ حالتوں کا یہ نام ہے: اس کا کوڈ استعمال کریں۔',
+  'errors.field.cmdb_import_unknown_impact': 'کم، درمیانہ، زیادہ یا نازک استعمال کریں۔',
+  'errors.field.cmdb_import_unknown_state': 'اس نام یا کوڈ کی کوئی حالت نہیں۔',
   'errors.field.code_taken': 'یہ کوڈ پہلے سے استعمال میں ہے۔',
   'errors.field.column_not_sortable':
     'ریکارڈز کو اس کالم کے مطابق ترتیب نہیں دیا جا سکتا، کیونکہ اس میں کئی قدریں ہو سکتی ہیں۔',
@@ -797,6 +804,8 @@ export const ur: LabelResource = {
     'موبائل سیشن کی دونوں حدیں مقرر کریں، یا ویب کی حدیں استعمال کرنے کے لیے دونوں خالی چھوڑیں۔',
   'errors.field.mobile_out_of_range': '1 سے 60 منٹ کے درمیان رکھیں۔',
   'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
+  'errors.field.monitoring_base_url_insecure':
+    'https:// والا پتہ استعمال کریں: API ٹوکن کبھی سادہ http پر نہیں بھیجا جاتا۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
   'errors.field.monitoring_link_template_invalid':
@@ -923,6 +932,8 @@ export const ur: LabelResource = {
   'errors.field.role_held_by_record':
     'یہ کردار ریکارڈ کے اپنے فیلڈ سے آتا ہے۔ اسے تفصیلات کے پینل میں بدلیں۔',
   'errors.field.rule_too_deep': 'شرطیں زیادہ سے زیادہ تین سطحوں تک ایک دوسرے کے اندر ہو سکتی ہیں۔',
+  'errors.field.same_as_resolution_update_only':
+    'صرف اپ ڈیٹ ہدف ہی حل کے ہدف کا کیلنڈر استعمال کر سکتا ہے۔',
   'errors.field.same_folder': 'اس کی رپورٹس کے لیے کوئی دوسرا فولڈر منتخب کریں۔',
   'errors.field.schedule_never_runs': 'ان تاریخوں کے ساتھ شیڈول کبھی نہیں چلے گا۔',
   'errors.field.scope_not_allowed': 'یہ دائرہ اس اجازت کے لیے دستیاب نہیں۔',
