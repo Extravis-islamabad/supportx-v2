@@ -42,6 +42,7 @@ from app.modules.organization.infra.models import (
 from app.modules.organization.service import instance, units
 from app.modules.organization.service.calendars import calendar_usable
 from app.modules.organization.service.usage import UnitType, usage
+from app.shared import release_flags
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 
@@ -237,7 +238,13 @@ async def count_desks(session: AsyncSession) -> int:
 
 
 async def create_licensed_desk(session: AsyncSession, values: Mapping[str, Any]) -> Desk:
-    """A new desk within the licence limit `desks` (403 `desk_limit_reached` when full)."""
+    """A new desk within the licence limit `desks` (403 `desk_limit_reached` when full).
+
+    D-226: refused as not found while desks are hidden (release flag `esm`); the route checks
+    too, this keeps a caller outside HTTP from adding one.
+    """
+    if not release_flags.enabled("esm"):
+        raise NotFound(code="not_found")
     await default_desk(session)
     await reserve_capacity(session, LimitKey.DESKS, code="desk_limit_reached")
     return await save_desk(session, None, values)
@@ -553,7 +560,10 @@ async def save_group(  # noqa: C901 - one rule per setting, flat
     if "lead_id" in values:
         changes["lead_id"] = values["lead_id"]
     if "desk_id" in values and values["desk_id"] is not None:
-        if not await desk_exists(session, values["desk_id"]):
+        if not await desk_exists(session, values["desk_id"]) or (
+            # D-226: while desks are hidden, a group can only be on the IT desk.
+            not release_flags.enabled("esm") and values["desk_id"] != await default_desk_id(session)
+        ):
             problems.append(("desk_id", "desk_not_found"))
         changes["desk_id"] = values["desk_id"]
     if "disabled" in values:
