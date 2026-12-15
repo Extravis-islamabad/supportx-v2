@@ -908,6 +908,9 @@ export const ar: LabelResource = {
   'permission.contracts.view_costs': 'عرض تكاليف العقود',
   'permission.contracts.view_costs.description':
     'عرض تكلفة العقد وتعيينها. من دونها لا تُعرض التكلفة ولا تُرسل أبدًا.',
+  'permission.cost_centres.manage': 'إدارة مراكز التكلفة',
+  'permission.cost_centres.manage.description':
+    'إضافة مراكز التكلفة وإعادة تسميتها وإيقافها وإزالتها وتحديد مالكيها الماليين.',
   'permission.dashboards.create': 'إنشاء لوحات المعلومات',
   'permission.dashboards.create.description':
     'إنشاء لوحات معلوماتك ونسخ اللوحات الجاهزة أو المشتركة.',
@@ -1299,6 +1302,7 @@ export const ar: LabelResource = {
   'permission_module.cmdb': 'قاعدة بيانات التهيئة',
   'permission_module.config': 'الإعداد',
   'permission_module.contracts': 'العقود',
+  'permission_module.cost_centres': 'مراكز التكلفة',
   'permission_module.dashboards': 'لوحات المعلومات',
   'permission_module.departments': 'الأقسام',
   'permission_module.files': 'الملفات',

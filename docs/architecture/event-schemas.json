@@ -6108,6 +6108,41 @@
         "type": "object"
       }
     },
+    "organization.cost_centre.changed": {
+      "1": {
+        "description": "A cost centre was added, changed (code, names, owner, retired) or removed (D-231).\n\nIDs and changed field names only: pickers and lists showing cost centres refetch them.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "cost_centre_id": {
+            "format": "uuid",
+            "title": "Cost Centre Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cost_centre_id",
+          "action",
+          "changed_fields"
+        ],
+        "title": "CostCentreChanged",
+        "type": "object"
+      }
+    },
     "organization.department.changed": {
       "1": {
         "description": "A department was created, changed, made inactive or removed (WP-021).",

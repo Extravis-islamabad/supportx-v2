@@ -633,6 +633,8 @@ class WorkItem(TenantEntity):
 
     __tablename__ = "work_items"
     __table_args__ = (
+        # WP-065 B7 (0264): charge-back reports by cost centre.
+        Index("ix_work_items_charge_cost_centre_id", "tenant_id", "charge_cost_centre_id"),
         UniqueConstraint("tenant_id", "id", name="uq_work_items_tenant_id_id"),
         UniqueConstraint("tenant_id", "display_id", name="uq_work_items_tenant_id_display_id"),
         CheckConstraint("cardinality(notify_emails) <= 20", name="notify_emails_max"),
@@ -959,6 +961,8 @@ class WorkItem(TenantEntity):
     approved_estimate_period: Mapped[str | None] = mapped_column(String(10))
     charge_department_id: Mapped[uuid.UUID | None]
     charge_cost_centre: Mapped[str | None] = mapped_column(String(100))
+    # WP-065 B7 (0264, D-231): the organization's cost centre by ID; the text keeps its code.
+    charge_cost_centre_id: Mapped[uuid.UUID | None]
     charged_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     charged_at: Mapped[datetime | None]
     expected_delivery_at: Mapped[datetime | None]

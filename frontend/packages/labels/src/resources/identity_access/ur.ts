@@ -911,6 +911,9 @@ export const ur: LabelResource = {
   'permission.contracts.view_costs': 'معاہدوں کی لاگت دیکھیں',
   'permission.contracts.view_costs.description':
     'معاہدے کی لاگت دیکھیں اور مقرر کریں۔ اس کے بغیر لاگت کبھی دکھائی یا بھیجی نہیں جاتی۔',
+  'permission.cost_centres.manage': 'لاگت مراکز کا انتظام',
+  'permission.cost_centres.manage.description':
+    'لاگت مراکز شامل کریں، نام بدلیں، بند کریں، ہٹائیں اور ان کے مالیاتی مالک مقرر کریں۔',
   'permission.dashboards.create': 'ڈیش بورڈ بنانا',
   'permission.dashboards.create.description':
     'اپنے ڈیش بورڈ بنانا اور تیار شدہ یا شیئر شدہ ڈیش بورڈ کاپی کرنا۔',
@@ -1314,6 +1317,7 @@ export const ur: LabelResource = {
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'ترتیب',
   'permission_module.contracts': 'معاہدے',
+  'permission_module.cost_centres': 'لاگت مراکز',
   'permission_module.dashboards': 'ڈیش بورڈ',
   'permission_module.departments': 'شعبے',
   'permission_module.files': 'فائلیں',

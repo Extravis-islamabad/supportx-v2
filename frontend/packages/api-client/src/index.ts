@@ -2087,3 +2087,12 @@ export {
   type ConfigVersion,
   type ConfigVersionDetail,
 } from './configHistory';
+export {
+  useCostCentres,
+  useCreateCostCentre,
+  useDeleteCostCentre,
+  useUpdateCostCentre,
+  type CostCentre,
+  type CostCentreInput,
+  type CostCentrePatch,
+} from './costCentres';

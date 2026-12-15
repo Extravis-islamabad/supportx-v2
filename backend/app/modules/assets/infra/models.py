@@ -322,6 +322,7 @@ class Asset(TenantEntity):
         ),
         Index("ix_assets_custom", "custom", postgresql_using="gin"),
         Index("ix_assets_cost_centre", "tenant_id", "cost_centre"),  # 0131: reports group by it
+        Index("ix_assets_cost_centre_id", "tenant_id", "cost_centre_id"),  # 0264
         # 0134: the overdue-scan rule (REQ-AST-056) reads the last good scan.
         Index(
             "ix_assets_last_scanned",
@@ -360,6 +361,9 @@ class Asset(TenantEntity):
     # 0131 (REQ-AST-038): free text until WP-054 brings real cost centres; the GL code
     # defaults from the product.
     cost_centre: Mapped[str | None] = mapped_column(String(60))
+    # WP-065 B7 (0264, D-231): the organization's cost centre by ID (rule e: no foreign key);
+    # `cost_centre` keeps its code beside it.
+    cost_centre_id: Mapped[uuid.UUID | None]
     gl_code: Mapped[str | None] = mapped_column(String(40))
     # 0131 (REQ-AST-037): the asset's own depreciation (a method or "none"); NULL: the product's.
     depreciation_method: Mapped[str | None] = mapped_column(String(30))

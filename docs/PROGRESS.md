@@ -857,6 +857,15 @@ Lane B, demo slice first:
 - [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
 - [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
+  Built 2026-12-15 (PR in review):
+  - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
+  - assets and charged requests name one by ID beside the kept code (dual write); the asset form picks one; imports, bulk edits and older clients name it by code or name, and an unknown one is refused;
+  - a request's charge resolves its answer to a cost centre once, at charge time;
+  - 0264 folds existing texts (trimmed, case aside) into cost centres per tenant, idempotently; a text too long for a code is left unmapped with a NOTICE; the downgrade is guarded (refuses once admins entered any);
+  - reports group assets by cost centre and by financial owner (money withheld without view_financials).
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the purchase order's cost centre to an ID (after #968 merges);
+  - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
 - [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
 - [ ] B9 Disposal approval (REQ-AST-064; 0266).
 

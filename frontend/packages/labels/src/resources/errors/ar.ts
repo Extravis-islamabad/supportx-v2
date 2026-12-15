@@ -275,6 +275,18 @@ export const ar: LabelResource = {
   'errors.contract_type_not_found': 'نوع العقد هذا غير موجود أو أُزيل.',
   'errors.conversation_entry_not_found': 'لم يعد هذا الرد أو الملاحظة موجودًا.',
   'errors.copy_reference': 'نسخ المرجع',
+  'errors.cost_centre_in_use_few':
+    'تستخدم {{count}} سجلات مركز التكلفة هذا، فلا يمكن إزالته. أوقفه بدلًا من ذلك.',
+  'errors.cost_centre_in_use_many':
+    'يستخدم {{count}} سجلًا مركز التكلفة هذا، فلا يمكن إزالته. أوقفه بدلًا من ذلك.',
+  'errors.cost_centre_in_use_one':
+    'يستخدم سجل واحد مركز التكلفة هذا، فلا يمكن إزالته. أوقفه بدلًا من ذلك.',
+  'errors.cost_centre_in_use_other':
+    'يستخدم {{count}} سجل مركز التكلفة هذا، فلا يمكن إزالته. أوقفه بدلًا من ذلك.',
+  'errors.cost_centre_in_use_two':
+    'يستخدم سجلان مركز التكلفة هذا، فلا يمكن إزالته. أوقفه بدلًا من ذلك.',
+  'errors.cost_centre_in_use_zero': 'لا يستخدم أي سجل مركز التكلفة هذا.',
+  'errors.cost_centre_not_found': 'مركز التكلفة هذا غير موجود أو أُزيل.',
   'errors.cost_rate_date_taken': 'لهذا الشخص تكلفة تبدأ من هذا الوقت. غيّرها بدلًا من ذلك.',
   'errors.cost_rate_not_found': 'التكلفة غير موجودة.',
   'errors.cost_rate_superseded':
@@ -530,6 +542,10 @@ export const ar: LabelResource = {
   'errors.field.contract_type_built_in': 'لا يمكن تغيير اسم نوع مدمج.',
   'errors.field.contract_type_inactive': 'نوع العقد هذا غير نشط ولا يمكن اختياره.',
   'errors.field.contract_type_name_too_long': 'يمكن أن يصل اسم النوع إلى {{max}} حرفًا كحد أقصى.',
+  'errors.field.cost_centre_code_taken': 'لمركز تكلفة آخر هذا الرمز.',
+  'errors.field.cost_centre_inactive': 'مركز التكلفة هذا موقوف ولا يمكن اختياره.',
+  'errors.field.cost_centre_unknown':
+    'لا يوجد مركز تكلفة بهذا الرمز أو الاسم. اختر واحدًا من القائمة.',
   'errors.field.country_invalid': 'اختر دولة من القائمة.',
   'errors.field.criteria_required': 'حدّد شيئًا واحدًا على الأقل تسمح به القاعدة.',
   'errors.field.criteria_too_large': 'تتضمن هذه القاعدة الكثير. قسّمها إلى قواعد أصغر.',

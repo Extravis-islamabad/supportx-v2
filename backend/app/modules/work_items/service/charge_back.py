@@ -10,14 +10,17 @@ owner decides (the coordinator asked Haider; a tenant setting may switch it late
 shows the actual cost beside it.
 """
 
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import service_catalog
 from app.modules.identity_access import person_placement
+from app.modules.organization import CostCentreRef, cost_centre_refs, find_cost_centre
 from app.modules.work_items.domain.lifecycle import StatusCategory
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.infra.models import WorkItem
@@ -42,6 +45,19 @@ def _cost_centre(answer: Any) -> str | None:  # noqa: ANN401 - a stored form ans
     return text[:COST_CENTRE_MAX] or None
 
 
+async def _resolve(session: AsyncSession, answer: Any) -> CostCentreRef | None:  # noqa: ANN401 - a stored form answer
+    """The answer's cost centre: its ID (the picker) or its code (older answers), else None."""
+    text = str(answer).strip() if answer not in (None, "", []) else ""
+    if not text:
+        return None
+    try:
+        by_id = (await cost_centre_refs(session, [uuid.UUID(text)]))[uuid.UUID(text)]
+    except ValueError:
+        found = await find_cost_centre(session, text)
+        return None if found is None else (await cost_centre_refs(session, [found.id]))[found.id]
+    return None if by_id.gone else by_id
+
+
 async def freeze_on_fulfilment(session: AsyncSession, record: WorkItem) -> None:
     """Freeze the charge once, when a request first becomes fulfilled (REQ-CAT-021 AC1).
 
@@ -58,9 +74,14 @@ async def freeze_on_fulfilment(session: AsyncSession, record: WorkItem) -> None:
     if item is None:
         return
     if item.charge_to == service_catalog.ChargeTo.QUESTION.value:
-        record.charge_cost_centre = _cost_centre(
-            (record.answers or {}).get(item.charge_question_key or "")
-        )
+        answer = (record.answers or {}).get(item.charge_question_key or "")
+        record.charge_cost_centre = _cost_centre(answer)
+        # WP-065 B7 (D-231): resolved to the cost centre once, now, and kept: a later rename or
+        # retirement never moves a charge already made (lane A).
+        centre = await _resolve(session, answer)
+        if centre is not None:
+            record.charge_cost_centre_id = centre.id
+            record.charge_cost_centre = centre.code
     else:
         person = record.on_behalf_of_id or record.requester_id
         if person is not None:
@@ -70,4 +91,12 @@ async def freeze_on_fulfilment(session: AsyncSession, record: WorkItem) -> None:
     await session.flush()
 
 
-__all__ = ["charge_basis", "freeze_on_fulfilment"]
+async def cost_centre_count_of(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
+    """How many requests were charged to a cost centre (it can't be removed while any were)."""
+    count = await session.scalar(
+        select(func.count()).where(WorkItem.charge_cost_centre_id == cost_centre_id)
+    )
+    return int(count or 0)
+
+
+__all__ = ["charge_basis", "cost_centre_count_of", "freeze_on_fulfilment"]

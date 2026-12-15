@@ -74,7 +74,12 @@ from app.modules.identity_access import (
     unrestricted,
 )
 from app.modules.licensing import LimitKey, reserve_capacity
-from app.modules.organization import existing_unit_ids
+from app.modules.organization import (
+    cost_centre_problem,
+    cost_centre_refs,
+    existing_unit_ids,
+    find_cost_centre,
+)
 from app.modules.procurement import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.db.display_ids import (
@@ -127,6 +132,7 @@ ASSET_FIELDS = ResourceFields(
         "updated_at": FilterField(Asset.updated_at, FieldType.DATETIME, sortable=True),
         # 0131 (REQ-AST-038): free text, as typed; reports group by it.
         "cost_centre": FilterField(Asset.cost_centre, FieldType.STRING, sortable=True),
+        "cost_centre_id": FilterField(Asset.cost_centre_id, FieldType.UUID),  # WP-065 B7
         "gl_code": FilterField(Asset.gl_code, FieldType.STRING, sortable=True),
     },
     id_column=Asset.id,
@@ -173,7 +179,14 @@ _TEXT_FIELDS = {
 _IDENTIFIERS = ("tag", "serial_number", "barcode")
 _AMOUNTS = ("purchase_price", "purchase_tax")
 _DATES = ("acquired_on", "warranty_expires_on", "expires_on")
-_IDS = ("product_id", "vendor_id", "site_id", "managed_by_group_id", "purchase_order_id")
+_IDS = (
+    "product_id",
+    "vendor_id",
+    "site_id",
+    "managed_by_group_id",
+    "purchase_order_id",
+    "cost_centre_id",  # WP-065 B7 (D-231)
+)
 
 
 # The asset as it is saved is one the person may manage (their scope: site, or group's sites and
@@ -416,11 +429,45 @@ def _note_unique(session: AsyncSession, row: Asset) -> None:
             known["held"].setdefault(key, row.tag or row.name)
 
 
-async def _link_problems(
-    session: AsyncSession, cleaned: Mapping[str, Any], current: Asset | None
+async def _cost_centre_problems(  # noqa: PLR0911 - one answer per way a cost centre is named
+    session: AsyncSession, cleaned: dict[str, Any], current: Asset | None
 ) -> list[Problem]:
-    """The vendor and site the asset names (other modules' records), checked."""
-    problems: list[Problem] = []
+    """The cost centre (organization's, D-231), checked, with its ID and code both kept.
+
+    By ID from the picker, or by code or name from an import, a batch or an older client; an
+    unknown text is refused, never made into a cost centre on the fly.
+    """
+    if "cost_centre_id" in cleaned:
+        chosen = cleaned["cost_centre_id"]
+        if chosen is None:
+            cleaned["cost_centre"] = None
+            return []
+        code = await cost_centre_problem(
+            session, chosen, current=None if current is None else current.cost_centre_id
+        )
+        if code is not None:
+            return [Problem("cost_centre_id", code)]
+        cleaned["cost_centre"] = (await cost_centre_refs(session, [chosen]))[chosen].code
+        return []
+    if "cost_centre" not in cleaned:
+        return []
+    if cleaned["cost_centre"] is None:
+        cleaned["cost_centre_id"] = None
+        return []
+    found = await find_cost_centre(session, cleaned["cost_centre"])
+    if found is None:
+        return [Problem("cost_centre", "cost_centre_unknown")]
+    if not found.is_active and (current is None or current.cost_centre_id != found.id):
+        return [Problem("cost_centre", "cost_centre_inactive")]
+    cleaned["cost_centre_id"], cleaned["cost_centre"] = found.id, found.code
+    return []
+
+
+async def _link_problems(
+    session: AsyncSession, cleaned: dict[str, Any], current: Asset | None
+) -> list[Problem]:
+    """The vendor, site and cost centre the asset names (other modules' records), checked."""
+    problems: list[Problem] = await _cost_centre_problems(session, cleaned, current)
     vendor = cleaned.get("vendor_id")
     if vendor is not None:
         code = await vendor_problem(
@@ -1013,3 +1060,13 @@ async def assets_naming_vendor(session: AsyncSession, vendor_id: uuid.UUID) -> i
         select(func.count()).select_from(Asset).where(Asset.vendor_id == vendor_id)
     )
     return int(found or 0)
+
+
+async def cost_centre_count_of(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
+    """How many live assets name a cost centre (it can't be removed while any do; D-231)."""
+    count = await session.scalar(
+        select(func.count()).where(
+            Asset.cost_centre_id == cost_centre_id, Asset.deleted_at.is_(None)
+        )
+    )
+    return int(count or 0)
