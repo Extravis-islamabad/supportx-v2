@@ -185,6 +185,8 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   const [replyMode, setReplyMode] = useState<ReplyMode>('reply');
   const questions = item.data?.questions ?? [];
   const money = useMoney(item.data?.currency); // base currency (D-164), named by the item
+  // R5-UX-43: the estimate in the currency it was taken in; none proven, no currency label.
+  const estimateMoney = useMoney(r.estimate_currency);
   const sites = useUnits('sites');
   const siteName = sites.data?.find((u) => u.id === r.site_id)?.name;
   const groups = useUnits('groups');
@@ -659,9 +661,9 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                       <span data-testid="sr-estimate">
                         {r.estimate_period != null && r.estimate_period !== 'once'
                           ? t(`requests.price_per.${r.estimate_period}`, {
-                              amount: money(r.estimated_cost) ?? '',
+                              amount: estimateMoney(r.estimated_cost) ?? '',
                             })
-                          : money(r.estimated_cost)}
+                          : estimateMoney(r.estimated_cost)}
                       </span>
                     </Descriptions.Item>
                   )}

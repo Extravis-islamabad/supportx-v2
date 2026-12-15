@@ -79,6 +79,7 @@ from app.modules.identity_access import (
     worker_policy,
 )
 from app.modules.organization import (
+    base_currency,
     default_desk_id,
     existing_departments,
     existing_unit_ids,
@@ -1966,7 +1967,13 @@ def require_writable(subject: Subject, wtype: WorkItemType, changed: Sequence[st
 
 # D-189: the approved estimate shows exactly as the estimate does (the coordinator's condition 2).
 ESTIMATE_FIELDS = frozenset(
-    {"estimated_cost", "estimate_period", "approved_estimate", "approved_estimate_period"}
+    {
+        "estimated_cost",
+        "estimate_period",
+        "estimate_currency",  # R5-UX-43: withheld with the amount
+        "approved_estimate",
+        "approved_estimate_period",
+    }
 )
 CHARGE_FIELDS = frozenset(
     {"charged_amount", "charge_department_id", "charge_cost_centre", "charged_at"}
@@ -2797,7 +2804,10 @@ def _item_columns(
     # D-189: with no approval to wait for, the estimate is approved as it is submitted.
     approved: dict[str, Any] = {}
     if not item.needs_approval:
-        estimate = estimate_columns(item, values.get("answers") or {}, values.get("quantity"))
+        # The amount only: its currency is the estimate's own (estimate_currency, R5-UX-43).
+        estimate = estimate_columns(
+            item, values.get("answers") or {}, values.get("quantity"), currency=None
+        )
         approved = {
             "approved_estimate": estimate["estimated_cost"],
             "approved_estimate_period": estimate["estimate_period"],
@@ -2976,17 +2986,24 @@ async def _check_request_details(
 
 
 def estimate_columns(
-    item: service_catalog.RequestItem, answers: Mapping[str, Any], quantity: int | None
+    item: service_catalog.RequestItem,
+    answers: Mapping[str, Any],
+    quantity: int | None,
+    *,
+    currency: str | None,
 ) -> dict[str, Any]:
     """The request's estimate from its item, snapshotted now (WP-047b S1; D-184, REQ-SR-014).
 
     (The price + the chosen options' prices) times the quantity, in base currency (D-164).
     Taken at submission and when the answers or quantity change, never on later item edits.
+    R5-UX-43 (0268): the base currency is snapshotted with it, so a later change of the
+    tenant's currency never relabels an amount raised in the old one.
     """
     amount = service_catalog.estimate_cost(item.price, item.option_prices, answers, quantity)
     return {
         "estimated_cost": amount,
         "estimate_period": item.price_period if amount is not None else None,
+        "estimate_currency": currency if amount is not None else None,
     }
 
 
@@ -3011,7 +3028,10 @@ async def _delivery_columns(  # noqa: PLR0913 - the request, its moment and its 
         "quantity": values.get("quantity"),
         "needed_by": values.get("needed_by"),
         **estimate_columns(
-            item, ruled_answers(item, values.get("answers")), values.get("quantity")
+            item,
+            ruled_answers(item, values.get("answers")),
+            values.get("quantity"),
+            currency=await base_currency(session),
         ),
         "expected_delivery_at": await sla.delivery_at(
             session,
@@ -6174,7 +6194,12 @@ async def save_request_answers(  # noqa: PLR0913 - the request, its new values a
     if quantity is not None and quantity != record.quantity:
         changes["quantity"] = quantity
     if changes and item is not None:  # WP-047b S1 (D-184): the estimate follows, no history line
-        fresh = estimate_columns(item, answers, changes.get("quantity", record.quantity))
+        fresh = estimate_columns(
+            item,
+            answers,
+            changes.get("quantity", record.quantity),
+            currency=await base_currency(session),
+        )
         changes |= {k: v for k, v in fresh.items() if getattr(record, k) != v}
     if not changes:
         if record.version != expected_version:

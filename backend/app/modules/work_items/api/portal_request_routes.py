@@ -79,6 +79,10 @@ class PortalRequestOut(BaseModel):
     # side only when the tenant shows prices (off by default). Never the charge or actual cost.
     estimated_cost: Decimal | None = None
     estimate_period: str | None = None
+    estimate_currency: str | None = Field(
+        default=None,
+        description="The currency the estimate was taken in (R5-UX-43); null: show no label.",
+    )
     created_at: datetime
     updated_at: datetime
     resolution: str | None = None
@@ -138,6 +142,7 @@ def _out(found: service.PortalRecord, *, prices_shown: bool = False) -> PortalRe
         needed_earlier=sr_rules.needed_earlier(r.needed_by, r.expected_delivery_at),
         estimated_cost=r.estimated_cost if money else None,
         estimate_period=r.estimate_period if money and r.estimated_cost is not None else None,
+        estimate_currency=(r.estimate_currency if money and r.estimated_cost is not None else None),
         created_at=r.created_at,
         updated_at=r.updated_at,
         resolution=r.resolution,
