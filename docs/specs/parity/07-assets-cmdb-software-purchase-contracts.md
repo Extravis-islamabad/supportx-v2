@@ -275,11 +275,11 @@ Edition (lowest edition that includes it): Essentials 0, Professional 182, Enter
 | [REQ-PUR-013](#req-pur-013--payments) | Payments | SAME | LATER | Professional |
 | [REQ-PUR-014](#req-pur-014--other-po-actions) | Other PO actions | SAME | LATER | Professional |
 | [REQ-PUR-015](#req-pur-015--purchase-defaults-templates-and-closure-rules) | Purchase defaults, templates and closure rules | SAME | LATER | Professional |
-| [REQ-PUR-016](#req-pur-016--po-notifications) | PO notifications | SAME | LATER | Professional |
+| [REQ-PUR-016](#req-pur-016--po-notifications) | PO notifications | SAME | V1 | Professional |
 | [REQ-PUR-017](#req-pur-017--cost-centres-and-gl-codes) | Cost centres and GL codes | SAME | V1 | Professional |
 | [REQ-PUR-018](#req-pur-018--budgets-per-cost-centre) | Budgets per cost centre | NEW | LATER | Professional |
 | [REQ-PUR-019](#req-pur-019--currencies) | Currencies | BETTER | LATER | Professional |
-| [REQ-PUR-020](#req-pur-020--purchase-permissions-and-data) | Purchase permissions and data | SAME | LATER | Professional |
+| [REQ-PUR-020](#req-pur-020--purchase-permissions-and-data) | Purchase permissions and data | SAME | V1 | Professional |
 | [REQ-PUR-021](#req-pur-021--receiving-through-an-api-and-a-phone-friendly-page) | Receiving through an API and a phone-friendly page | NEW | V1 | Professional |
 | [REQ-PUR-022](#req-pur-022--vendor-scorecards) | Vendor scorecards | NEW | V1 | Professional |
 | [REQ-CON-001](#req-con-001--contract-record) | Contract record | SAME | V1 | Professional |
@@ -2834,7 +2834,7 @@ and paid.
 
 - **Decision:** SAME.
 - **Source:** sdp-area-12 §Screens (notification rules: purchase tab); sdp-area-07 §Automation (mail notification checkboxes in approve and order dialogs)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. A PO overdue by one day notifies its owner once.
   2. With mail not configured, the in-app notification still arrives (REQ-INC-060).
@@ -2894,7 +2894,7 @@ dashboards (file 09) and can be imported (REQ-AST-053).
 
 - **Decision:** SAME.
 - **Source:** sdp-area-11 §Fields (role matrix: purchase; advanced purchase permissions; purchase order approver; role purchase config); sdp-area-09 §Screens (purchase reports, canned purchase dashboard)
-- **Priority:** LATER · **Edition:** Professional
+- **Priority:** V1 (D-228) · **Edition:** Professional
 - **Acceptance criteria:**
   1. A role without "cancel PO" sees the action disabled with a reason.
   2. The purchase dashboard counts update live when a PO changes status.
