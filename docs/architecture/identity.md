@@ -249,6 +249,15 @@ lane C's step-0 capture of Keycloak 26.8.1:
   spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after). Only the dev realm's
   quick-sign-in client allows the password grant (D-200), so elsewhere it changes nothing. A custom
   bound direct-grant flow is skipped.
+  Each of these configs also sets `default.reference.maxAge` to the SSO session maximum (30
+  days). Keycloak keeps a step in `amr` only while `step time + maxAge >= now`, and the default
+  is 0. So before this fix the token had to be issued in the same second the step finished, and
+  a code exchange that crossed a second boundary carried `amr: []`. The "second factor not used"
+  rule then refused it at random, worse on slow links (the recovery-code flake on #798, #872,
+  #888 and #936, captured 2026-12-15 as `acr=1 amr=[]`). `amr` says how the session signed in,
+  so it counts for the session's life. A shorter maxAge is raised and a longer one kept.
+  Recency is never read from `amr`: step-up uses `auth_time` (`prompt=login`, `max_age=0`,
+  confirm.py; `RecentAuth`).
 - **The passwordless policy** is a security baseline, set again on every run:
   - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
     `…RequireResidentKey` is deprecated in 26.x and never written);
