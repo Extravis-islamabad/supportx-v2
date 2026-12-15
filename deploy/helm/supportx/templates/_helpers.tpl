@@ -105,11 +105,16 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{/* Image reference for our own images: registry override, tag or digest. */}}
+{{- /*
+With a mirror (images.registry), the source registry is replaced, never kept as a path: the first
+segment is a registry when it has a dot or a port, or is localhost (Docker's own rule), so
+localhost:5000/... and 10.0.0.5:30500/... move too (#926; lane C's review).
+*/ -}}
 {{- define "supportx.image" -}}
 {{- $img := index .root.Values.images .name -}}
 {{- $repo := $img.repository -}}
 {{- if .root.Values.images.registry -}}
-{{- $repo = printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^[^/]+\\.[^/]+/" $repo "") -}}
+{{- $repo = printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^([^/]*[.:][^/]*|localhost)/" $repo "") -}}
 {{- end -}}
 {{- if $img.digest -}}
 {{- printf "%s@%s" $repo $img.digest -}}
@@ -121,7 +126,7 @@ app.kubernetes.io/component: {{ .component }}
 {{/* Third-party image with the registry override applied. */}}
 {{- define "supportx.thirdPartyImage" -}}
 {{- if .root.Values.images.registry -}}
-{{- printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^[^/]+\\.[^/]+/" .image "") -}}
+{{- printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^([^/]*[.:][^/]*|localhost)/" .image "") -}}
 {{- else -}}
 {{- .image -}}
 {{- end -}}
@@ -211,6 +216,9 @@ here so a Secret from before it gets the application's own clear startup refusal
   valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: keycloak-identity-secret}}
 - name: SUPPORTX_MULTI_TENANT
   value: {{ .Values.multiTenant | quote }}
+{{- /* Release flags (ADR-058): which unfinished work is shown yet; never licensing. */}}
+- name: SUPPORTX_RELEASE_FLAGS
+  value: {{ toJson (.Values.releaseFlags | default dict) | quote }}
 {{- if .Values.mail.smtpHost }}
 - {name: SUPPORTX_MAIL_SMTP_HOST, value: {{ .Values.mail.smtpHost | quote }}}
 - {name: SUPPORTX_MAIL_SMTP_PORT, value: {{ .Values.mail.smtpPort | quote }}}

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '../test/render';
@@ -268,6 +268,56 @@ describe('NoticeStack', () => {
     fireEvent.click(screen.getByTestId('notices-toggle'));
     expect(screen.getByTestId('notices-toggle').getAttribute('aria-expanded')).toBe('true');
     expect(hidden?.getAttribute('data-notices-collapsed')).toBe('false');
+  });
+
+  it('QA 12-13 C-02: the strip never shrinks under the pointer while notices show', async () => {
+    let report: () => void = () => undefined;
+    let height = 120;
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = function FakeResizeObserver(callback: () => void) {
+      report = callback;
+      return { observe: () => undefined, disconnect: () => undefined, unobserve: () => undefined };
+    } as unknown as typeof ResizeObserver;
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => ({ height }) as DOMRect);
+    try {
+      const { rerender } = renderUi(
+        <NoticeStack testId="notices">
+          <Notice text="Event delivery is stalled: relay, processing, live updates" />
+        </NoticeStack>,
+      );
+      act(() => {
+        report();
+      });
+      height = 40; // two of the three services recovered: the notice is shorter
+      act(() => {
+        report();
+      });
+      const band = screen
+        .getByTestId('notices')
+        .querySelector<HTMLElement>('[data-notices-collapsed]')?.parentElement;
+      expect(band?.style.minHeight).toBe('120px');
+      // Once the pointer leaves the strip, a band left taller than its notice shrinks (C-02
+      // re-check): no blank band is left behind.
+      if (band == null) throw new Error('no band');
+      fireEvent.pointerLeave(band);
+      expect(band.style.minHeight).toBe('');
+      rerender(
+        <NoticeStack testId="notices">
+          <Notice text={null} />
+        </NoticeStack>,
+      );
+      await waitFor(() => {
+        const after = screen
+          .getByTestId('notices')
+          .querySelector<HTMLElement>('[data-notices-collapsed]')?.parentElement;
+        expect(after?.style.minHeight).toBe('');
+      });
+    } finally {
+      rect.mockRestore();
+      globalThis.ResizeObserver = original;
+    }
   });
 
   it('D-147: one strip, "N more" on its line, dismissed until a notice is added', () => {

@@ -328,6 +328,12 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
     assert [s.detail for s in answer.steps if s.name == "clamav started"] == ["1 copy"]
     assert answer.next[-1].startswith("supportx-install first-tenant")
     assert "signatures" not in " ".join(answer.next)  # online: ClamAV fetches its own
+    # up reads no licence state, so a licensed re-run prints them too: each says when it applies.
+    assert [line.rsplit("(", 1)[-1] for line in answer.next] == [
+        "no licence yet: send it to Extravis; you get a signed licence back)",
+        "no licence yet, or a renewal)",
+        "no tenant yet)",
+    ]
 
 
 def test_a_second_up_with_helm_owning_replicas_needs_no_handover(
@@ -422,6 +428,11 @@ def test_up_after_a_failed_up_resumes_the_activation_on_its_first_upgrade(
     ] in run.commands
 
 
+# The activation Job's creation time: made by this run's hook, or kept from an earlier `up`.
+THIS_RUN = "2999-01-01T00:00:00Z"
+EARLIER_RUN = "2020-01-01T00:00:00Z"
+
+
 def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -432,6 +443,7 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
         "helm status supportx": (0, DEPLOYED),
         "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
         "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "get job supportx-licence-activate": (0, THIS_RUN),
         "logs job/supportx-licence-activate": (0, hook_log),
     }
     answer, run = _up(monkeypatch, tmp_path, answers)
@@ -444,8 +456,11 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     assert not [c for c in run.commands if "scale" in c]  # ClamAV not started on a refusal
 
 
-@pytest.mark.parametrize("code", ["rebind_key_present", "key_mismatch", "cluster_unverified",
-                                  "not_initialised", "key_forbidden"])  # fmt: skip
+REFUSALS = ["rebind_key_present", "key_mismatch", "key_corrupt", "cluster_unverified",
+            "not_initialised", "key_forbidden"]  # fmt: skip
+
+
+@pytest.mark.parametrize("code", REFUSALS)
 def test_each_activation_refusal_has_its_own_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: str
 ) -> None:
@@ -453,6 +468,7 @@ def test_each_activation_refusal_has_its_own_line(
         "helm status supportx": (0, DEPLOYED),
         "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
         "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "get job supportx-licence-activate": (0, THIS_RUN),
         "logs job/supportx-licence-activate": (0, json.dumps({"error": code}) + "\n"),
     }
     answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
@@ -465,6 +481,25 @@ def test_each_activation_refusal_has_its_own_line(
         assert "support-bundle" in detail
     assert "helm failed" not in detail
     assert len(_helm_upgrades(run)) == 1
+
+
+def test_a_refusal_kept_from_an_earlier_run_never_hides_this_runs_helm_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Lane C's #913 note b: an earlier up's activation failed (its Job kept); this run's helm
+    # failed before its hook ran. helm's own error is the answer, not the old refusal.
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+        "clamav.replicas=0": (1, "Error: UPGRADE FAILED: resource not ready"),
+        "get job supportx-licence-activate": (0, EARLIER_RUN),
+        "logs job/supportx-licence-activate": (0, '{"error": "rebind_needed"}\n'),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert answer.steps[-1].name == "supportx"
+    assert answer.steps[-1].detail == "helm failed: Error: UPGRADE FAILED: resource not ready"
+    assert not [c for c in run.commands if c[:5] == ["kubectl", "-n", "supportx", "logs",
+                                                      "job/supportx-licence-activate"]]  # fmt: skip
 
 
 def test_any_other_helm_failure_is_reported_as_helm_said(
@@ -533,6 +568,21 @@ def test_a_licence_goes_in_on_stdin_and_a_large_file_is_refused(tmp_path: Path) 
     assert run.commands[0][-3:] == ["workers.licence_check", "--import", "/dev/stdin"]
     licence.write_bytes(b"x" * (il.MAX_LICENCE + 1))
     assert il.import_licence(argparse.Namespace(file=str(licence)), Fake()).refused
+
+
+@pytest.mark.parametrize(
+    ("code", "words"),
+    [("key_field_missing", "--rebind-licence"), ("key_corrupt", "don't rebind")],
+)
+def test_a_refused_activation_request_says_what_to_do(code: str, words: str) -> None:
+    # Lane C's #924 note: a gone or corrupt key names its next step, not a bare code.
+    run = Fake({"exec": (1, json.dumps({"error": code}) + "\n")})
+    answer = il.activation_request(argparse.Namespace(out=None), run)
+    assert not answer.ok
+    detail = answer.steps[-1].detail
+    assert detail.startswith(f"refused: {code}: ")
+    assert words in detail
+    assert "support-bundle" in detail
 
 
 def test_a_refused_licence_shows_the_code() -> None:
@@ -994,7 +1044,9 @@ def test_up_waits_for_the_licence_workers_first_check_bounded() -> None:
         return 0, ""
 
     assert ic._first_licence_check(answer, run)
-    assert answer.steps[-1].detail == "checked the installation: ready for a licence"
+    assert answer.steps[-1].detail == (
+        "checked the installation: a licence can be imported (an imported licence is kept)"
+    )
     answer = st.Answer("up")
     assert not ic._first_licence_check(answer, Fake({"get secret": (0, "")}))
     assert "support-bundle" in answer.steps[-1].detail

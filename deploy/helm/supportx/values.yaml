@@ -692,6 +692,11 @@ directory:
   ldap:
     enabled: false
 
+# Release flags (ADR-058): which unfinished work is shown yet, {code: true|false}. Codes come
+# from the registry (app/shared/release_flags); an unknown code is ignored. Never licensing: the
+# licence still says what the edition includes. Changing one means an API restart.
+releaseFlags: {}
+
 # Outgoing mail (WP-039, D-089 D3, D-099): the one place mail is configured. SupportX sends
 # through it, and the keycloak-identity Job writes the same server into Keycloak's realm (password
 # and invitation e-mails). Empty host = not configured. The password, if any, is the app secret's

@@ -1260,6 +1260,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/realtime/lists/{name}` | signed_in | - | - |
 | POST | `/api/v1/realtime/subscription-token` | signed_in | - | - |
 | GET | `/api/v1/release-calendar` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
+| GET | `/api/v1/release-flags` | signed_in | - | - |
 | GET | `/api/v1/releases` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/releases` | `releases.create` | releases.create: all | `release` (module, permission) |
 | POST | `/api/v1/releases/approvals/decisions` | signed_in | - | `release` (module) |

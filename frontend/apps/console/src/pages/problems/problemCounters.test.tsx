@@ -91,6 +91,6 @@ describe('REQ-PRB-074: problem counters', () => {
       ).toBe(true);
     });
     expect(screen.getByTestId('prb-counter-my_overdue').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('prb-view').textContent).toContain('Overdue (2)');
+    expect(screen.getByTestId('prb-view').textContent).toContain('Assigned to me, overdue (2)');
   });
 });

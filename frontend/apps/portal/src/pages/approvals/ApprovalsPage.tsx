@@ -16,21 +16,19 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import {
-  ApiError,
   serviceRequestKeys,
   typeApprovalsKey,
   useApproveMany,
-  useDecideApproval,
   useMyApprovals,
   useMyDecidedApprovals,
   useMyTypeApprovals,
-  type PendingApproval,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import { lengthLimit, reportError, useDateTime, useLabel } from '@supportx/ui';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 import { usePreviewMode } from '../../preview/previewMode';
+import { DecisionDialog, type Waiting } from './DecisionDialog';
 
 // What waits for me and what I decided (under my approvals), and changes waiting for me (§8.3).
 const COVERS = [serviceRequestKeys.myApprovals, typeApprovalsKey('changes')] as const;
@@ -38,9 +36,6 @@ const COVERS = [serviceRequestKeys.myApprovals, typeApprovalsKey('changes')] as 
 const COMMENT_MAX = 4000;
 const BULK_MAX = 20; // D-143: approve at most this many at once
 const MY_APPROVALS_CHANGED = 'work_items.my_approvals_changed';
-
-/** An approval in the list: a service request's, or a change's (WP-045d S4a). */
-type Waiting = PendingApproval & { type: 'service-requests' | 'changes' };
 
 /**
  * Approvals waiting for you, in the portal (WP-030 s2, REQ-PRT-008, REQ-SR-025): a
@@ -59,7 +54,6 @@ export function ApprovalsPage() {
   // Optional: without changes on the plan it answers with an error and simply lists none.
   const changes = useMyTypeApprovals('changes');
   const decided = useMyDecidedApprovals();
-  const decide = useDecideApproval();
   const approveMany = useApproveMany();
   // Bulk approve (WP-032 D6, REQ-PRT-008 AC1): the ones ticked, confirmed by name, one comment.
   const [picked, setPicked] = useState<string[]>([]);
@@ -67,9 +61,6 @@ export function ApprovalsPage() {
   const [bulkComment, setBulkComment] = useState('');
   const [skipped, setSkipped] = useState<string[]>([]);
   const [open, setOpen] = useState<{ item: Waiting; decision: 'approve' | 'reject' }>();
-  const [comment, setComment] = useState('');
-  const [isPrivate, setPrivate] = useState(false);
-  const [problems, setProblems] = useState<string[]>([]);
   const refresh = (type: string) => {
     if (type === MY_APPROVALS_CHANGED) {
       // A request withdrawn meanwhile leaves the inbox live (AC3).
@@ -100,11 +91,7 @@ export function ApprovalsPage() {
   const pastItems = decided.data?.items ?? [];
   const close = () => {
     setOpen(undefined);
-    setComment('');
-    setPrivate(false);
-    setProblems([]);
   };
-  const needed = open !== undefined && (open.decision === 'reject' || open.item.comments_required);
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={1}>{t('portal.approvals.title')}</Typography.Title>
@@ -177,7 +164,9 @@ export function ApprovalsPage() {
                     requester only. */}
                 {a.type === 'service-requests' ? (
                   <Link
-                    to={`/service-requests/${a.record_id}`}
+                    // Opened from Approvals, it stays in that context: the nav marks Approvals and
+                    // the page offers the decision (QA 12-14 R4-2).
+                    to={`/service-requests/${a.record_id}?from=approvals`}
                     data-testid={`portal-approval-open-${a.display_id}`}
                   >
                     <Typography.Text strong>
@@ -318,75 +307,7 @@ export function ApprovalsPage() {
         </Modal>
       )}
       {open !== undefined && (
-        <Modal
-          open
-          title={t(open.decision === 'approve' ? 'requests.approve' : 'requests.reject')}
-          okText={t(open.decision === 'approve' ? 'requests.approve' : 'requests.reject')}
-          okButtonProps={{
-            disabled: (needed && comment.trim() === '') || preview !== null,
-            loading: decide.isPending,
-            danger: open.decision === 'reject',
-          }}
-          cancelText={t('actions.cancel')}
-          onCancel={close}
-          onOk={() => {
-            decide.mutate(
-              {
-                recordId: open.item.record_id,
-                approvalId: open.item.approval_id,
-                version: open.item.approval_version,
-                type: open.item.type,
-                body: {
-                  decision: open.decision,
-                  comment: comment.trim() || null,
-                  private: isPrivate,
-                },
-              },
-              {
-                onSuccess: close,
-                onError: (error) => {
-                  if (error instanceof ApiError && error.status === 422) {
-                    setProblems(error.fieldErrors.map((f) => t(f.message_key, f.params ?? {})));
-                    return;
-                  }
-                  close();
-                  reportError(error);
-                },
-              },
-            );
-          }}
-        >
-          <Form layout="vertical">
-            <Form.Item
-              label={t(
-                open.decision === 'reject' ? 'requests.reject_reason' : 'requests.decision_comment',
-              )}
-              htmlFor="portal-approval-comment"
-              required={needed}
-              validateStatus={problems.length > 0 ? 'error' : undefined}
-              help={problems.length > 0 ? problems.join(' ') : undefined}
-            >
-              <Input.TextArea
-                id="portal-approval-comment"
-                data-testid="portal-approval-comment"
-                value={comment}
-                count={lengthLimit(COMMENT_MAX)}
-                autoSize={{ minRows: 3 }}
-                onChange={(e) => {
-                  setComment(e.target.value);
-                }}
-              />
-            </Form.Item>
-            <Checkbox
-              checked={isPrivate}
-              onChange={(e) => {
-                setPrivate(e.target.checked);
-              }}
-            >
-              {t('requests.private_comment')}
-            </Checkbox>
-          </Form>
-        </Modal>
+        <DecisionDialog item={open.item} decision={open.decision} onClose={close} />
       )}
     </Space>
   );
