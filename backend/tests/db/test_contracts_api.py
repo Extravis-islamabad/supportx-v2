@@ -510,6 +510,47 @@ async def test_admins_keep_types_with_a_colour_and_a_used_type_stays(world: Worl
     assert events
 
 
+async def test_view_only_cannot_change_or_remove_a_type_and_a_trashed_use_still_counts(
+    world: World,
+) -> None:
+    """Lane C's #934 review: PATCH and DELETE of a type need contracts.configure too, and a type
+    whose only contract is in the trash is still in use (the trash can be restored)."""
+    a = world.a
+    made = await world.call(
+        "POST",
+        TYPES,
+        a,
+        a.admin,
+        json={"api_name": "colocation", "names": {"en": "Colocation"}},
+        headers=_new(),
+    )
+    assert made.status_code == 201, made.text
+    kind = made.json()
+    changed = await world.call(
+        "PATCH",
+        f"{TYPES}/{kind['id']}",
+        a,
+        a.tech_a,
+        json={"colour": "red"},
+        headers=_match(kind["version"]),
+    )
+    assert problem(changed)[0] == 403
+    removed = await world.call(
+        "DELETE", f"{TYPES}/{kind['id']}", a, a.tech_a, headers=_match(kind["version"])
+    )
+    assert problem(removed)[0] == 403
+    vendor = await _vendor(world, a, "Colo Co")
+    contract = (await _add(world, a, vendor=vendor, type_id=kind["id"], name="Rack space")).json()
+    trashed = await world.call(
+        "DELETE", f"{BASE}/{contract['id']}", a, a.admin, headers=_match(contract["version"])
+    )
+    assert trashed.status_code == 204, trashed.text
+    used = await world.call(
+        "DELETE", f"{TYPES}/{kind['id']}", a, a.admin, headers=_match(kind["version"])
+    )
+    assert problem(used) == (409, "contract_type_in_use")
+
+
 async def test_contracts_are_isolated_by_rls(world: World) -> None:
     a, b = world.a, world.b
     vendor, warranty = await _vendor(world, a), await _type(world, a)
