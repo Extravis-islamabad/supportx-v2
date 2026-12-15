@@ -168,8 +168,11 @@ test('QA P5-05: a normal change gets past plan approval once a change manager is
       change_type: 'normal',
     });
     await page.goto(`/changes/${change.id}`);
-    // The details panel offers the change owner (the Roles tab sends people there).
-    await expect(page.getByTestId('change-owner')).toBeVisible(LIVE);
+    // The details panel offers the change owner (the Roles tab sends people there): a value that
+    // edits in place, like every panel value (R5-UX-13/22), not a live select at rest.
+    await expect(
+      page.getByTestId('change-props').getByRole('button', { name: 'Edit Change owner' }),
+    ).toBeVisible(LIVE);
 
     // Submission: accepted by the approval administrators (nobody is line manager here).
     await startMove(page, 'change-moves', 'change-more', 'submission_awaiting_acceptance');
