@@ -220,6 +220,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
     "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
     "ImpactRecordOut.type": "work_item_type",  # REQ-PRB-007 AC2
+    "PortalTypeCount.type": "work_item_type",  # portal pass G1: the home tile per tab
     "SlaPolicyTestCheckedOut.outcome": "sla_test_outcome",  # REQ-SLA-032
     "NotifySet": "notify_set",  # REQ-NTF-025
     "CandidateOut.outcome": "assignment_candidate",  # REQ-ASG-015

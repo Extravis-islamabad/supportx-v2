@@ -10,7 +10,7 @@ import uuid
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_approvals_api import manager_of
 from tests.db.test_incident_settings_api import admin_write
-from tests.db.test_incidents_api import Org, World
+from tests.db.test_incidents_api import Org, World, role
 from tests.db.test_service_requests_api import an_item, raise_request
 
 pytestmark = MODULE_LOOP
@@ -29,6 +29,7 @@ async def counts(world: World, org: Org, user: uuid.UUID) -> dict[str, object]:
         "open": {e["status"]: e["count"] for e in body["open_by_status"]},
         "approvals": body["approvals"],
         "tasks": body["tasks"],
+        "by_type": {(e["type"], e["status"]): e["count"] for e in body["open_by_type"]},
     }
 
 
@@ -47,6 +48,8 @@ async def test_the_summary_counts_only_my_own_open_work(world: World) -> None:
         "open": {"received": 1, "awaiting_approval": 1},
         "approvals": 0,
         "tasks": 0,
+        # G1: each "My requests" tab's own count, so the home tile matches the tab it opens.
+        "by_type": {("incident", "received"): 1, ("service_request", "awaiting_approval"): 1},
     }
     # The manager has the approval waiting; another person and another tenant see nothing.
     assert (await counts(world, a, a.tech_a))["approvals"] == 1
@@ -106,3 +109,35 @@ async def test_a_request_says_when_to_expect_it_only_if_the_tenant_shows_it(worl
     assert switched.status_code == 200, switched.text
     shown = (await world.call("GET", path, a, a.requester)).json()
     assert shown["resolution_due_at"] is not None
+
+
+async def test_a_tab_count_follows_the_tabs_reach_while_the_status_line_stays_own(
+    world: World,
+) -> None:
+    """G1: with department reach, "My requests" lists a colleague's incident, so its count does."""
+    a = world.a
+    team = uuid.uuid4()
+    await world.sql(
+        "INSERT INTO departments (id, tenant_id, name) VALUES ($1, $2, $3)",
+        team,
+        a.tenant,
+        "Home tiles",
+    )
+    await world.sql("UPDATE users SET department_id = $1 WHERE id = $2", team, a.requester2)
+    await world.create(a, a.admin, requester_id=str(a.admin), department_id=str(team))
+    before = await counts(world, a, a.requester2)
+    granted = await role(
+        world, a, "Home department viewer", [("work_items.view_department", "all")]
+    )
+    assigned = await world.call("PUT", f"/users/{a.requester2}/roles/{granted}", a, a.admin)
+    assert assigned.status_code in {200, 204}, assigned.text
+    after = await counts(world, a, a.requester2)
+    assert after["open"] == before["open"]  # the status line: still their own records only
+    tab = ("incident", "received")
+    assert tabs(after).get(tab, 0) == tabs(before).get(tab, 0) + 1
+
+
+def tabs(found: dict[str, object]) -> dict[tuple[str, str], int]:
+    by_type = found["by_type"]
+    assert isinstance(by_type, dict)
+    return {(str(k[0]), str(k[1])): int(v) for k, v in by_type.items()}

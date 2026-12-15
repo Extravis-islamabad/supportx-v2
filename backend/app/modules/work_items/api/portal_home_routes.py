@@ -4,7 +4,7 @@ GET /api/v1/portal/summary   your open requests by status, approvals waiting, op
 """
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,6 +25,9 @@ from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 
 SearchSource = Literal["items", "articles", "announcements", "requests"]
+# The "My requests" tabs with a home tile, in the tiles' order (G1).
+TabType = Literal["incident", "service_request"]
+TAB_TYPES: tuple[TabType, ...] = get_args(TabType)
 
 router = APIRouter(
     prefix="/portal", tags=["portal"], dependencies=[Depends(rate_limit("work_items"))]
@@ -39,14 +42,26 @@ class PortalStatusCount(BaseModel):
     count: int
 
 
+class PortalTypeCount(BaseModel):
+    """How many open records of one type, in one status, its "My requests" tab lists."""
+
+    type: TabType
+    status: PortalStatus
+    count: int
+
+
 class PortalSummaryOut(BaseModel):
-    """The home page's counts (only your own records)."""
+    """The home page's counts: your own records; open_by_type as the tabs list them."""
 
     open_by_status: list[PortalStatusCount] = Field(
         description="Your open incidents and service requests by the status you are told."
     )
     approvals: int = Field(description="Approvals waiting for your decision.")
     tasks: int = Field(description="Tasks you own that are not done.")
+    open_by_type: list[PortalTypeCount] = Field(
+        description='Per "My requests" tab (incident, service_request): its open records by '
+        "status, counted as that tab lists them (your own and any wider reach you hold).",
+    )
 
 
 @router.get("/summary", summary="Your requests, approvals and tasks at a glance")
@@ -61,6 +76,12 @@ async def portal_summary(session: TenantSession, subject: SignedIn) -> PortalSum
         ],
         approvals=found.approvals,
         tasks=found.tasks,
+        open_by_type=[
+            PortalTypeCount(type=kind, status=s, count=n)
+            for kind in TAB_TYPES
+            for s in PortalStatus
+            if (n := found.open_by_type.get(kind, {}).get(s, 0))
+        ],
     )
 
 

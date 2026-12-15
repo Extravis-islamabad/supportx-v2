@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, Flex, List, Segmented, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import { Button, Card, Flex, List, Segmented, Typography } from 'antd';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { portalRequestKeys, usePortalRequests, type PortalState } from '@supportx/api-client';
 import { usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, useDateTime, useLabel } from '@supportx/ui';
 
+import { MyRequestsHeader } from '../requests/MyRequestsHeader';
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 
 const STATES: (PortalState | 'all')[] = ['open', 'closed', 'all'];
@@ -18,6 +20,7 @@ const STATES: (PortalState | 'all')[] = ['open', 'closed', 'all'];
  */
 export function ServiceRequestsPage() {
   const t = useLabel();
+  const navigate = useNavigate();
   const { relative, format } = useDateTime();
   const queryClient = useQueryClient();
   const [state, setState] = useState<PortalState | 'all'>('open');
@@ -34,9 +37,19 @@ export function ServiceRequestsPage() {
   const items = list.data?.items ?? [];
   return (
     <Flex vertical gap={16}>
-      <Typography.Title level={1} style={{ margin: 0 }}>
-        {t('portal.service_requests.title')}
-      </Typography.Title>
+      <MyRequestsHeader
+        action={
+          <Button
+            type="primary"
+            size="large"
+            icon={<PlusOutlined />}
+            onClick={() => void navigate('/catalog')}
+            data-testid="portal-service-requests-new"
+          >
+            {t('portal.home.request')}
+          </Button>
+        }
+      />
       <Segmented
         value={state}
         onChange={(value) => {

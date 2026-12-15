@@ -1,12 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Flex, Layout, Menu, Typography } from 'antd';
+import { MenuOutlined } from '@ant-design/icons';
+import { Badge, Button, Flex, Grid, Layout, Menu, Tooltip, Typography, type MenuProps } from 'antd';
+import { useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { clearAllKeptDrafts } from '@supportx/forms';
 import {
   catalogKeys,
+  portalKeys,
   portalSettingsKey,
+  surveyKeys,
   useLogout,
+  usePendingSurveys,
+  usePortalSummary,
   useSession,
   useSetUiLocale,
   type Feature,
@@ -19,6 +25,8 @@ import {
   BrandLogo,
   brandText,
   ConnectivityBanner,
+  Drawer,
+  headerRole,
   LicenceBanners,
   LocaleNotice,
   MfaReminder,
@@ -29,40 +37,56 @@ import {
   useLicence,
 } from '@supportx/ui';
 
-const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
+import { MY_SURVEYS_CHANGED } from './portalEvents';
+import { MY_REQUEST_TABS } from './pages/requests/myRequestTabs';
+
+interface NavEntry {
+  path: string;
+  labelKey: LabelKey;
+  feature?: Feature;
+  /** Shown only while the person has some (or is on the page): most never get tasks or surveys. */
+  shownWhen?: 'tasks' | 'surveys';
+}
+
+const NAV: NavEntry[] = [
   { path: '/', labelKey: 'nav.home' },
+  // G1: one "My requests" over issues, service requests and changes (tabs on the page).
   { path: '/requests', labelKey: 'nav.my_requests' },
-  // WP-030 D9: the requester's service requests, and approvals waiting for them (a requester can be an approver, REQ-SR-022 AC2).
-  {
-    path: '/service-requests',
-    labelKey: 'portal.service_requests.title',
-    feature: 'service_request',
-  },
+  // A requester can be an approver (REQ-SR-022 AC2).
   { path: '/approvals', labelKey: 'portal.approvals.title', feature: 'service_request' },
   // WP-047a S5: fulfilment tasks given to someone outside the desk (REQ-SR-050).
-  { path: '/tasks', labelKey: 'portal.tasks.title', feature: 'service_request' },
+  {
+    path: '/tasks',
+    labelKey: 'portal.tasks.title',
+    feature: 'service_request',
+    shownWhen: 'tasks',
+  },
   // Survey engine SV2c: your open surveys, answerable without mail (REQ-PRT-012, ADM-076).
-  { path: '/surveys', labelKey: 'portal.surveys.title' },
-  // WP-045d S4a: the changes a requester raised (REQ-CHG-109).
-  { path: '/changes', labelKey: 'portal.changes.title', feature: 'change' },
+  { path: '/surveys', labelKey: 'portal.surveys.title', shownWhen: 'surveys' },
   { path: '/catalog', labelKey: 'nav.catalog' },
   { path: '/knowledge', labelKey: 'nav.knowledge', feature: 'knowledge' },
   { path: '/announcements', labelKey: 'announcements.title' },
   { path: '/my-assets', labelKey: 'my_assets.title', feature: 'assets' },
 ];
 
+/** The phone drawer's first group: where a requester or approver mostly goes (G2). */
+const PHONE_FIRST = ['/', '/catalog', '/requests', '/approvals'];
+
+const SUMMARY = [...portalKeys.all, 'summary'] as const;
+
 /** The menu entry of a path: its own, or the area it lies in (`/requests/…` is My requests). */
 function selected(pathname: string, search: string): string {
   // A request opened from Approvals belongs to Approvals (QA 12-14 R4-2).
   if (new URLSearchParams(search).get('from') === 'approvals') return '/approvals';
-  const area = NAV.find((item) => item.path !== '/' && pathname.startsWith(`${item.path}/`));
-  return area?.path ?? pathname;
+  const top = `/${pathname.split('/')[1] ?? ''}`;
+  // Every kind of request is a tab of My requests (G1).
+  return MY_REQUEST_TABS.some((tab) => tab.path === top) ? '/requests' : top;
 }
 
 /** Portal frame: one header with a simple top navigation; no sidebar, no command palette. */
 export function PortalLayout() {
   const t = useLabel();
-  const { branding, locale } = useAppearance();
+  const { branding, locale, direction } = useAppearance();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   // The browser tab names the page, then the portal (QA9-F-07): the deepest route's title.
@@ -97,6 +121,24 @@ export function PortalLayout() {
     },
     { covers: [catalogKeys.all, portalSettingsKey] },
   );
+  // The menu's counts (approvals, tasks, surveys) and the header's approver role: live on the
+  // person's own channel, so Tasks or Surveys appear and leave with no refresh (G2).
+  const summary = usePortalSummary();
+  const surveys = usePendingSurveys(locale);
+  usePersonalChannel(
+    (event) => {
+      if (event.covered === true) return; // the hook refreshed them already (§8.3)
+      void queryClient.invalidateQueries({ queryKey: SUMMARY });
+      if (event.type === MY_SURVEYS_CHANGED) {
+        void queryClient.invalidateQueries({ queryKey: surveyKeys.all });
+      }
+    },
+    { covers: [SUMMARY, surveyKeys.all] },
+  );
+  const screens = Grid.useBreakpoint();
+  // Phones as the console's shell decides them (AppShell): measured below `md`.
+  const phone = screens.md === false && (screens.xs === true || screens.sm === true);
+  const [drawer, setDrawer] = useState(false);
   // REQ-CAT-015 AC3: the person's own access changed (a new department, site, group or role):
   // the catalog shows what is now open to them, without signing in again.
   usePersonalChannel(
@@ -108,11 +150,73 @@ export function PortalLayout() {
     { covers: [catalogKeys.all] },
   );
   if (session === undefined || session === null) return null;
+  const area = selected(pathname, search);
+  const counts = { tasks: summary.data?.tasks ?? 0, surveys: surveys.data?.length ?? 0 };
+  const approvals = summary.data?.approvals ?? 0;
+  const shown = NAV.filter(
+    (item) =>
+      (!item.feature || licence.has(item.feature)) &&
+      (item.shownWhen === undefined || counts[item.shownWhen] > 0 || area === item.path),
+  );
+  const entry = (item: NavEntry) => ({
+    key: item.path,
+    // A real link (QA 12-13 P-01): open in a new tab, copy the address, and read as a link by
+    // screen readers. antd stretches a menu item's link over the whole item. Out of the tab
+    // order: the menu item is the focus stop, and antd keeps hidden copies of the items
+    // (aria-hidden) to measure overflow, which must hold nothing focusable (axe
+    // aria-hidden-focus, Stack smoke on #898).
+    label: (
+      <Link to={item.path} tabIndex={-1}>
+        {t(item.labelKey)}
+        {item.path === '/approvals' && approvals > 0 && (
+          <Badge
+            count={approvals}
+            size="small"
+            style={{ marginInlineStart: 6 }}
+            data-testid="portal-nav-approvals-count"
+          />
+        )}
+      </Link>
+    ),
+  });
+  // The keyboard's way: Enter on a menu item goes there. A click on the link itself is the
+  // link's own (new tab, middle click), so it is not navigated twice.
+  const onMenuClick: MenuProps['onClick'] = ({ key, domEvent }) => {
+    setDrawer(false);
+    if (domEvent.target instanceof Element && domEvent.target.closest('a') !== null) return;
+    void navigate(key);
+  };
+  const first = PHONE_FIRST.flatMap((path) => shown.filter((item) => item.path === path));
+  const rest = shown.filter((item) => !PHONE_FIRST.includes(item.path));
+  // G2: on a phone the eleven-tab bar hid most of the portal behind "…"; the console's pattern
+  // instead, a menu button opening the navigation in a drawer, main destinations first. Not a
+  // bottom bar: it would stack with the approval page's sticky Approve/Reject bar (G5).
+  const menuButton = (
+    <Tooltip title={t('nav.open_menu')}>
+      <Button
+        type="text"
+        icon={<MenuOutlined />}
+        aria-label={t('nav.open_menu')}
+        aria-expanded={drawer}
+        aria-controls="portal-nav-drawer"
+        onClick={() => {
+          setDrawer(true);
+        }}
+        data-testid="nav-menu-button"
+      />
+    </Tooltip>
+  );
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <AppHeader
         appName="app.portal.name"
         session={session}
+        menu={phone ? menuButton : undefined}
+        roleText={
+          approvals > 0
+            ? t('portal.role.with_approver', { role: headerRole(t, session.user) })
+            : undefined
+        }
         start={
           <Flex align="center" gap={12} style={{ flex: 1, minWidth: 0 }}>
             <BrandLogo height={28} />
@@ -130,31 +234,44 @@ export function PortalLayout() {
           setUiLocale.mutate(locale, { onError: reportError });
         }}
       />
-      <nav aria-label={t('nav.main')}>
-        <Menu
-          mode="horizontal"
-          selectedKeys={[selected(pathname, search)]}
-          // The keyboard's way: Enter on a menu item goes there. A click on the link itself is the
-          // link's own (new tab, middle click), so it is not navigated twice.
-          onClick={({ key, domEvent }) => {
-            if (domEvent.target instanceof Element && domEvent.target.closest('a') !== null) return;
-            void navigate(key);
+      {phone ? (
+        <Drawer
+          open={drawer}
+          onClose={() => {
+            setDrawer(false);
           }}
-          items={NAV.filter((item) => !item.feature || licence.has(item.feature)).map((item) => ({
-            key: item.path,
-            // A real link (QA 12-13 P-01): open in a new tab, copy the address, and read as a link
-            // by screen readers. antd stretches a menu item's link over the whole item. Out of
-            // the tab order: the menu item is the focus stop, and antd keeps hidden copies of
-            // the items (aria-hidden) to measure overflow, which must hold nothing focusable
-            // (axe aria-hidden-focus, Stack smoke on #898).
-            label: (
-              <Link to={item.path} tabIndex={-1}>
-                {t(item.labelKey)}
-              </Link>
-            ),
-          }))}
-        />
-      </nav>
+          // The start side: left, or right when the page reads right to left.
+          placement={direction === 'rtl' ? 'right' : 'left'}
+          width={280}
+          title={<BrandLogo height={28} />}
+          closable
+          forceRender // the navigation is in the page even while closed (tests, screen readers)
+          styles={{ body: { padding: 0 } }}
+          id="portal-nav-drawer"
+        >
+          <nav aria-label={t('nav.main')} data-testid="portal-nav-drawer">
+            <Menu
+              mode="inline"
+              selectedKeys={[area]}
+              onClick={onMenuClick}
+              items={[
+                ...first.map(entry),
+                ...(rest.length > 0 ? [{ type: 'divider' as const }] : []),
+                ...rest.map(entry),
+              ]}
+            />
+          </nav>
+        </Drawer>
+      ) : (
+        <nav aria-label={t('nav.main')}>
+          <Menu
+            mode="horizontal"
+            selectedKeys={[area]}
+            onClick={onMenuClick}
+            items={shown.map(entry)}
+          />
+        </nav>
+      )}
       <ConnectivityBanner />
       <LocaleNotice navigationKey={pathname} />
       {pathname !== '/account' && <MfaReminder />}

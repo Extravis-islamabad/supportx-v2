@@ -52,8 +52,11 @@ function Start({
   );
 }
 
-/** My open requests by status, approvals waiting and open tasks; live on my channel. */
-function Summary({ approvals: showApprovals }: { approvals: boolean }) {
+/**
+ * My open requests per kind and status, approvals waiting and open tasks; live on my channel.
+ * With service requests licensed: their tile and the approvals tile too.
+ */
+function Summary({ serviceRequests }: { serviceRequests: boolean }) {
   const t = useLabel();
   const listFormat = useListFormat();
   const summary = usePortalSummary();
@@ -71,26 +74,31 @@ function Summary({ approvals: showApprovals }: { approvals: boolean }) {
     );
   }
   if (data === undefined) return null;
-  const open = data.open_by_status.reduce((n, e) => n + e.count, 0);
+  // G1: one tile per "My requests" tab, counted as that tab lists them (open_by_type), so the
+  // number on the tile is the number of rows the tab it opens shows.
+  const tile = (kind: 'incident' | 'service_request', to: string, title: string) => {
+    const rows = data.open_by_type.filter((e) => e.type === kind);
+    return (
+      <Link to={to} data-testid={`portal-summary-open-${kind}`}>
+        <Card size="small">
+          <Statistic title={title} value={rows.reduce((n, e) => n + e.count, 0)} />
+          <Typography.Text type="secondary">
+            {listFormat(rows.map((e) => `${t(`portal_status.${e.status}`)}: ${String(e.count)}`))}
+          </Typography.Text>
+        </Card>
+      </Link>
+    );
+  };
   return (
     <section aria-labelledby="summary-heading" data-testid="portal-summary">
       <Typography.Title level={2} id="summary-heading">
         {t('portal.home.summary')}
       </Typography.Title>
       <Flex gap={12} wrap>
-        <Link to="/requests" data-testid="portal-summary-open">
-          <Card size="small">
-            <Statistic title={t('portal.home.open_requests')} value={open} />
-            <Typography.Text type="secondary">
-              {listFormat(
-                data.open_by_status.map(
-                  (e) => `${t(`portal_status.${e.status}`)}: ${String(e.count)}`,
-                ),
-              )}
-            </Typography.Text>
-          </Card>
-        </Link>
-        {showApprovals && (
+        {tile('incident', '/requests', t('portal.home.open_issues'))}
+        {serviceRequests &&
+          tile('service_request', '/service-requests', t('portal.home.open_service_requests'))}
+        {serviceRequests && (
           <Link to="/approvals" data-testid="portal-summary-approvals">
             <Card size="small">
               <Statistic title={t('portal.home.approvals')} value={data.approvals} />
@@ -254,7 +262,7 @@ export function HomePage() {
         />
       </div>
       <Flex vertical gap={32} style={{ marginBottom: 32 }}>
-        <Summary approvals={catalog} />
+        <Summary serviceRequests={catalog} />
         {catalog && <Items />}
       </Flex>
       <AnnouncementsList level={2} />

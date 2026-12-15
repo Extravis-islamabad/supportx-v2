@@ -6,10 +6,11 @@ import { surveyKeys, useAnswerSurvey, usePendingSurveys } from '@supportx/api-cl
 import { refreshQueries, usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, useAppearance, useDateTime, useLabel } from '@supportx/ui';
 
+import { MY_SURVEYS_CHANGED } from '../../portalEvents';
 import { SurveyForm } from './SurveyForm';
 
 // Sent on your own channel when a survey is sent to you or one of yours is answered.
-export const MY_SURVEYS_CHANGED = 'work_items.my_surveys_changed';
+export { MY_SURVEYS_CHANGED } from '../../portalEvents';
 
 /**
  * Your surveys (survey engine SV2c; REQ-PRT-012, ADM-076): the open ones, each answerable here,
