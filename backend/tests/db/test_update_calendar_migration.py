@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0244"  # 0245's down revision
+BEFORE = "0243"  # 0245's down revision
 
 
 async def _nullable(url: str) -> bool:

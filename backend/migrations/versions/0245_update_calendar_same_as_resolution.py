@@ -1,7 +1,7 @@
 """D-224: an SLA update target may take its priority's resolution calendar.
 
 Revision ID: 0245
-Revises: 0244
+Revises: 0243 (re-pointed 12-15: D-223's 0244 waits on Haider and does not hold the line)
 
 Haider (2026-12-14, D-224): "An SLA update target with no calendar of its own uses the same
 calendar as its priority's resolution target." `sla_policy_targets.source` becomes nullable; NULL
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0245"
-down_revision: str | None = "0244"
+down_revision: str | None = "0243"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

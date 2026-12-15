@@ -1,7 +1,8 @@
 ### 2026-12-14 — D-224: an update target can follow its resolution calendar (lane A)
 
-Haider's item 91 (D-224), WP-048a; migration **0245** on 0244 (the coordinator's order 0243 →
-0244 → 0245). Lane B reviews the migration, lane C the editor.
+Haider's item 91 (D-224), WP-048a; migration **0245** on 0243. It was built on D-223's 0244;
+the coordinator re-ordered the line on 12-15 (D-223 waits on Haider and does not hold it), so
+0245 now follows #898's 0243 directly. Lane B reviews the migration, lane C the editor.
 
 - **Domain:** `TargetRow.source` may be None on an update row ("same as resolution");
   `targets_for` gives such a row its priority's resolution row's source and fixed calendar (else
