@@ -159,13 +159,11 @@ async def test_tenant_b_neither_sees_nor_changes_tenant_as_rows(world: World, ta
             params,
         )
         assert seen.scalar_one() == 0
-        # monitoring_links is insert/delete only (the app has no UPDATE on it): try the delete.
-        write = (
-            f"DELETE FROM {table} WHERE tenant_id = :a"  # noqa: S608 - fixed table names
-            if table == "monitoring_links"
-            else f"UPDATE {table} SET updated_at = now() WHERE tenant_id = :a"  # noqa: S608
+        # Every table is updated, never deleted, by the app (links too since 0252).
+        changed = await session.execute(
+            text(f"UPDATE {table} SET updated_at = now() WHERE tenant_id = :a"),  # noqa: S608
+            params,
         )
-        changed = await session.execute(text(write), params)
         assert changed.rowcount == 0
 
 
@@ -391,19 +389,194 @@ async def test_only_links_the_import_made_are_ever_removed(
     )
     assert drawn.status_code == 201, drawn.text
 
-    # MonetX drops l12 and never knew d2 → d3: only l12 goes.
+    # MonetX drops l12 and never knew d2 → d3: only l12 ends, after three imports (0252).
     monetx.links = []
-    await _run_now(world, a, created["id"])
-    await _import(world, a)
-    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
-        live = {
-            (str(f), str(t))
-            for f, t in await session.execute(
-                text("SELECT from_ci_id, to_ci_id FROM cmdb_relationships WHERE deleted_at IS NULL")
+    for _ in range(3):
+        await _run_now(world, a, created["id"])
+        await _import(world, a)
+    live = await _live_links(world, a)
+    assert (str(devices["d2"].ci_id), str(devices["d3"].ci_id)) in live  # drawn by hand: kept
+    assert (str(devices["d1"].ci_id), str(devices["d2"].ci_id)) not in live  # the import's: ended
+
+
+async def _live_links(world: World, org: Org) -> dict[tuple[str, str], tuple[str, Any]]:
+    """(from, to) → (relationship ID, stale_since) of every live relationship."""
+    async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+        return {
+            (str(f), str(t)): (str(i), stale)
+            for i, f, t, stale in await session.execute(
+                text(
+                    "SELECT id, from_ci_id, to_ci_id, stale_since FROM cmdb_relationships"
+                    " WHERE deleted_at IS NULL"
+                )
             )
         }
-    assert (str(devices["d2"].ci_id), str(devices["d3"].ci_id)) in live  # drawn by hand: kept
-    assert (str(devices["d1"].ci_id), str(devices["d2"].ci_id)) not in live  # the import's: gone
+
+
+async def _link_history(world: World, org: Org, ci_id: uuid.UUID) -> list[tuple[str, str]]:
+    rows = await world.sql(
+        "SELECT kind, field FROM field_changes WHERE tenant_id = $1 AND record_type = 'ci'"
+        " AND record_id = $2 AND field LIKE 'relationship%' ORDER BY occurred_at, id",
+        org.tenant,
+        ci_id,
+    )
+    return [(r["kind"], r["field"]) for r in rows]
+
+
+async def _links_world(world: World, monetx: FakeMonetX) -> tuple[str, dict[str, MonitoredDevice]]:
+    monetx.devices = [
+        {"id": "sw", "name": "switch-1", "kind": "switch"},
+        {"id": "srv", "name": "payroll-1", "kind": "server"},
+    ]
+    monetx.links = [{"id": "lnk-3", "from": "sw", "to": "srv"}]
+    created = (await _add(world, world.a)).json()
+    await _run_now(world, world.a, created["id"])
+    await _import(world, world.a)
+    return created["id"], await _devices(world, world.a)
+
+
+async def _again(world: World, connection: str) -> None:
+    await _run_now(world, world.a, connection)
+    await _import(world, world.a)
+
+
+async def test_a_link_blip_keeps_the_same_relationship_stale_then_current(  # REQ-CMDB-014 AC1
+    world: World, monetx: FakeMonetX
+) -> None:
+    connection, devices = await _links_world(world, monetx)
+    pair = (str(devices["sw"].ci_id), str(devices["srv"].ci_id))
+    (first, stale) = (await _live_links(world, world.a))[pair]
+    assert stale is None
+    link = monetx.links
+    monetx.links = []
+    for misses in (1, 2):  # shorter than three: stale, never ended
+        await _again(world, connection)
+        rid, stale = (await _live_links(world, world.a))[pair]
+        assert (rid, stale is not None) == (first, True), misses
+    monetx.links = link
+    await _again(world, connection)
+    assert (await _live_links(world, world.a))[pair] == (first, None)  # the same, current
+    history = await _link_history(world, world.a, devices["srv"].ci_id)
+    assert history == [
+        ("child_added", "relationship"),
+        ("child_changed", "relationship_not_seen"),
+        ("child_changed", "relationship_seen_again"),
+    ]  # never removed and added again
+    rows = await world.sql(
+        "SELECT state, missed_runs FROM monitoring_links WHERE tenant_id = $1", world.a.tenant
+    )
+    assert [(r["state"], r["missed_runs"]) for r in rows] == [("seen", 0)]  # the count reset
+
+
+async def test_a_link_ends_after_three_and_comes_back_as_the_same_relationship(
+    world: World, monetx: FakeMonetX
+) -> None:
+    connection, devices = await _links_world(world, monetx)
+    pair = (str(devices["sw"].ci_id), str(devices["srv"].ci_id))
+    first, _ = (await _live_links(world, world.a))[pair]
+    link = monetx.links
+    monetx.links = []
+    for _ in range(3):
+        await _again(world, connection)
+    assert pair not in await _live_links(world, world.a)  # ended: soft-deleted
+    rows = await world.sql(
+        "SELECT state, missed_runs FROM monitoring_links WHERE tenant_id = $1", world.a.tenant
+    )
+    assert [(r["state"], r["missed_runs"]) for r in rows] == [("ended", 3)]  # the row is kept
+    await _again(world, connection)  # a fourth miss counts nothing more
+    monetx.links = link
+    await _again(world, connection)
+    assert (await _live_links(world, world.a))[pair] == (first, None)  # restored, not new
+    assert await _link_history(world, world.a, devices["sw"].ci_id) == [
+        ("child_added", "relationship"),
+        ("child_changed", "relationship_not_seen"),
+        ("child_removed", "relationship_ended"),
+        ("child_added", "relationship_restored"),
+    ]
+    events = await world.sql(
+        "SELECT envelope->'payload'->>'action' AS action FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'cmdb.relationship.changed' ORDER BY created_at",
+        world.a.tenant,
+    )
+    assert [e["action"] for e in events] == ["added", "stale", "removed", "added"]  # all live
+
+
+async def test_link_kinds_map_onto_relationship_types_and_default_to_connected_to(
+    world: World, monetx: FakeMonetX
+) -> None:
+    monetx.devices = [{"id": f"d{i}", "name": f"node-{i}", "kind": "switch"} for i in range(1, 5)]
+    monetx.links = [
+        {"id": "none", "from": "d1", "to": "d2"},  # MonetX sends no kind
+        {"id": "odd", "from": "d2", "to": "d3", "kind": "lacp"},  # a kind nobody mapped
+        {"id": "up", "from": "d3", "to": "d4", "kind": "uplink"},
+    ]
+    created = (await _add(world, world.a, link_kinds={"uplink": "depends_on"})).json()
+    assert created["link_kinds"] == {"uplink": "depends_on"}, created
+    await _run_now(world, world.a, created["id"])
+    await _import(world, world.a)
+    rows = await world.sql(
+        "SELECT t.code FROM cmdb_relationships r JOIN cmdb_relationship_types t ON t.id = r.type_id"
+        " WHERE r.tenant_id = $1 AND r.deleted_at IS NULL ORDER BY t.code",
+        world.a.tenant,
+    )
+    assert [r["code"] for r in rows] == ["connected_to", "connected_to", "depends_on"]
+
+
+async def test_a_device_kind_map_applies_from_the_next_import_and_is_checked(
+    world: World, monetx: FakeMonetX
+) -> None:
+    monetx.devices = [{"id": "r1", "name": "edge-r1", "kind": "router"}]
+    created = (await _add(world, world.a)).json()
+    assert created["device_kinds"] == {}
+    assert created["built_in_device_kinds"]["router"] == "network_device"  # the effective map
+    await _run_now(world, world.a, created["id"])
+    await _import(world, world.a)
+    refused = await world.call(
+        "PUT",
+        f"{BASE}/{created['id']}",
+        world.a,
+        world.a.admin,
+        json={"name": created["name"], "base_url": created["base_url"],
+              "device_kinds": {"router": "toaster", "Switch": "server"}},
+        headers={"If-Match": f'"{created["version"]}"'},
+    )  # fmt: skip
+    assert refused.status_code == 422, refused.text
+    assert set(field_codes(refused)) == {"device_kinds"}  # codes only, per field
+    saved = await world.call(
+        "PUT",
+        f"{BASE}/{created['id']}",
+        world.a,
+        world.a.admin,
+        json={"name": created["name"], "base_url": created["base_url"],
+              "device_kinds": {"router": "server"}},
+        headers={"If-Match": f'"{created["version"]}"'},
+    )  # fmt: skip
+    assert saved.status_code == 200, saved.text
+    # A save that doesn't send the maps keeps them.
+    kept = await world.call(
+        "PUT",
+        f"{BASE}/{created['id']}",
+        world.a,
+        world.a.admin,
+        json={"name": created["name"], "base_url": created["base_url"]},
+        headers={"If-Match": f'"{saved.json()["version"]}"'},
+    )
+    assert kept.json()["device_kinds"] == {"router": "server"}, kept.text
+    old = (await _devices(world, world.a))["r1"]
+    monetx.devices.append({"id": "r2", "name": "edge-r2", "kind": "router"})
+    await _run_now(world, world.a, created["id"])
+    await _import(world, world.a)
+    new = (await _devices(world, world.a))["r2"]
+    types = {
+        str(r["id"]): r["api_name"]
+        for r in await world.sql(
+            "SELECT c.id, t.api_name FROM cmdb_cis c JOIN cmdb_ci_types t ON t.id = c.type_id"
+            " WHERE c.tenant_id = $1",
+            world.a.tenant,
+        )
+    }
+    assert types[str(old.ci_id)] == "network_device"  # never retyped
+    assert types[str(new.ci_id)] == "server"  # the next import uses the map
 
 
 # --- health ---------------------------------------------------------------------------------------

@@ -23,6 +23,7 @@ from app.modules.monitoring_integrations.domain.monitoring import (
     ADDRESS_BLOCKED,
     INSECURE,
     INVALID_ANSWER,
+    KIND_MAX,
     REFUSED,
     TOO_LARGE,
     UNREACHABLE,
@@ -62,6 +63,7 @@ class Link:
     id: str
     from_id: str
     to_id: str
+    kind: str | None = None  # ASSUMED (D-172, 0252): the link's kind, for the admin's map
 
 
 @dataclass(frozen=True)
@@ -212,6 +214,7 @@ class MonetXClient:
                 id=_text(item.get("id"), "id"),
                 from_id=_text(item.get("from"), "from"),
                 to_id=_text(item.get("to"), "to"),
+                kind=item["kind"][:KIND_MAX] if isinstance(item.get("kind"), str) else None,
             )
             for item in await self._pages("/api/v1/links")
         ]

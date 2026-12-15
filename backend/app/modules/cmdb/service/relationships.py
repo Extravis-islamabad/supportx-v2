@@ -405,11 +405,17 @@ async def _touch(  # noqa: PLR0913, PLR0917 - the CI, what happened and the sour
     session: AsyncSession,
     subject: Subject | None,
     record: Ci,
-    kind: Literal["child_added", "child_removed"],
+    kind: Literal["child_added", "child_changed", "child_removed"],
     links: Sequence[dict[str, str]],
     source: Source,
+    *,
+    field: str = LINK_FIELD,
 ) -> None:
-    """A new version of one end: history naming each link, and a snapshot with its links."""
+    """A new version of one end: history naming each link, and a snapshot with its links.
+
+    `field` names what happened to the link when it isn't a plain add or remove (the MonetX
+    import's stale, seen again, ended and restored, 0252), so history says it in its own words.
+    """
     record.version += 1
     record.updated_at = _now()
     saved_by = None if subject is None else subject.user_id  # None: the sync identity
@@ -422,9 +428,11 @@ async def _touch(  # noqa: PLR0913, PLR0917 - the CI, what happened and the sour
         version=record.version,
         kind=kind,
         changes=[
-            Change(LINK_FIELD, None, dict(link))
+            Change(field, None, dict(link))
             if kind == "child_added"
-            else Change(LINK_FIELD, dict(link), None)
+            else Change(field, dict(link), dict(link))
+            if kind == "child_changed"
+            else Change(field, dict(link), None)
             for link in links
         ],
         source=source,
@@ -708,6 +716,8 @@ class GraphEdge:
     from_key: str
     to_key: str
     version: int | None
+    # When the MonetX import last missed it (0252); only when both ends show, like its ID.
+    stale_since: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -845,16 +855,14 @@ async def _graph(session: AsyncSession, subject: Subject, walk: rel.Walk) -> Gra
         for i in ids
     ]
     versions: dict[uuid.UUID, int] = {}
+    stale: dict[uuid.UUID, datetime | None] = {}
     if walk.edges:
-        versions = dict(
-            (
-                await session.execute(
-                    select(Relationship.id, Relationship.version).where(
-                        Relationship.id.in_([uuid.UUID(e.id) for e in walk.edges])
-                    )
-                )
-            ).all()
-        )
+        for rid, version, since in await session.execute(
+            select(Relationship.id, Relationship.version, Relationship.stale_since).where(
+                Relationship.id.in_([uuid.UUID(e.id) for e in walk.edges])
+            )
+        ):
+            versions[rid], stale[rid] = version, since
     edges: list[GraphEdge] = []
     for edge in walk.edges:
         both = edge.from_id not in hidden and edge.to_id not in hidden
@@ -866,6 +874,7 @@ async def _graph(session: AsyncSession, subject: Subject, walk: rel.Walk) -> Gra
                 from_key=key(edge.from_id),
                 to_key=key(edge.to_id),
                 version=versions.get(rid) if both else None,
+                stale_since=stale.get(rid) if both else None,
             )
         )
     return Graph(nodes, edges, walk.truncated, counts is not None)

@@ -39,6 +39,8 @@ class MonitoringConnection(TenantEntity):
     __table_args__ = (
         UniqueConstraint("tenant_id", "id", name="uq_monitoring_connections_tenant_id_id"),
         CheckConstraint("kind IN ('monetx')", name="kind_code"),
+        CheckConstraint("jsonb_typeof(device_kinds) = 'object'", name="device_kinds_object"),
+        CheckConstraint("jsonb_typeof(link_kinds) = 'object'", name="link_kinds_object"),
         CheckConstraint("length(name) BETWEEN 1 AND 120", name="name_length"),
         Index(
             "uq_monitoring_connections_name",
@@ -55,6 +57,9 @@ class MonitoringConnection(TenantEntity):
     secret_ref: Mapped[uuid.UUID | None]
     tls: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     site_map: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    # The admin's MonetX kind maps (0252): empty means the built-in map; next import only.
+    device_kinds: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    link_kinds: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     last_run_at: Mapped[datetime | None]
     last_error_code: Mapped[str | None] = mapped_column(String(60))
@@ -131,11 +136,17 @@ class MonitoredDevice(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
 
 
 class MonitoredLink(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
-    """A relationship the import made (so a hand-made one is never removed)."""
+    """A relationship the import made (so a hand-made one is never removed).
+
+    Stale after 1 missed import, ended after 3, like a device (0252); never deleted, so a link
+    that comes back restores the same relationship.
+    """
 
     __tablename__ = "monitoring_links"
     __table_args__ = (
         _connection_fk("monitoring_links"),
+        CheckConstraint("state IN ('seen', 'stale', 'ended')", name="state_code"),
+        CheckConstraint("missed_runs >= 0", name="missed_runs"),
         Index(
             "uq_monitoring_links_external",
             "tenant_id",
@@ -148,6 +159,9 @@ class MonitoredLink(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     connection_id: Mapped[uuid.UUID]
     external_id: Mapped[str] = mapped_column(String(400))
     relationship_id: Mapped[uuid.UUID]
+    state: Mapped[str] = mapped_column(String(20), server_default="seen")
+    missed_runs: Mapped[int] = mapped_column(Integer, server_default="0")
+    last_seen_at: Mapped[datetime | None]
 
 
 class MonitoringPolicy(TenantEntity):

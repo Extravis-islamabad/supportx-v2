@@ -714,6 +714,11 @@ export const ar: LabelResource = {
   'errors.field.monitoring_base_url_insecure':
     'استخدم عنوانًا يبدأ بـ https://: لا يُرسل رمز الواجهة البرمجية عبر http العادي أبدًا.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
+  'errors.field.monitoring_kind_invalid': 'يحتاج كل نوع في MonetX إلى 1 إلى 60 حرفًا.',
+  'errors.field.monitoring_kind_map_invalid': 'أدخل قائمة بأنواع MonetX وما يصبح عليه كل منها.',
+  'errors.field.monitoring_kind_map_too_large': 'يمكن ربط 100 نوع على الأكثر.',
+  'errors.field.monitoring_kind_not_lowercase': 'اكتب كل نوع من MonetX بأحرف صغيرة.',
+  'errors.field.monitoring_kind_target_unknown': 'اختر نوعًا موجودًا.',
   'errors.field.monitoring_link_template_invalid':
     'أدخل عنوانًا على MonetX الخاص بهذا الاتصال (المضيف والمنفذ نفسيهما)، يبدأ بـ https:// أو http://، دون اسم مستخدم فيه، ولا يحوي إلا العنصر النائب المعروض.',
   'errors.field.monitoring_not_a_service_account': 'اختر حساب خدمة.',

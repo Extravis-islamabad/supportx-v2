@@ -110,12 +110,18 @@ class DeviceAfterRun:
     state: DeviceState
     missed_runs: int
     retire: bool
+    # Seen again after it ended: bring the same record back, with history (0252; a link's
+    # relationship is restored, never a new one made).
+    restore: bool = False
 
 
 def after_run(*, seen: bool, missed_runs: int, state: DeviceState) -> DeviceAfterRun:
-    """Seen resets it; missed once makes it stale; missed `ENDED_AFTER` times in a row ends it."""
+    """Seen resets it; missed once makes it stale; missed `ENDED_AFTER` times in a row ends it.
+
+    One rule for devices and links (each row counts its own misses).
+    """
     if seen:
-        return DeviceAfterRun(DeviceState.SEEN, 0, retire=False)
+        return DeviceAfterRun(DeviceState.SEEN, 0, retire=False, restore=state is DeviceState.ENDED)
     missed = missed_runs + 1
     if missed >= ENDED_AFTER:
         return DeviceAfterRun(DeviceState.ENDED, missed, retire=state is not DeviceState.ENDED)
@@ -185,6 +191,49 @@ _KINDS: Mapping[str, str] = {
 }
 
 
-def ci_type_for(kind: object) -> str:
-    """The CI type API name a MonetX device kind becomes."""
-    return _KINDS.get(str(kind).strip().lower(), "hardware")
+BUILT_IN_DEVICE_KINDS = _KINDS
+DEFAULT_CI_TYPE = "hardware"
+DEFAULT_RELATIONSHIP_TYPE = "connected_to"
+KIND_MAX = 60  # a MonetX kind word, as a map key
+KIND_MAP_MAX = 100  # entries per map
+
+
+def _kind_key(kind: object) -> str:
+    return str(kind).strip().lower()
+
+
+def ci_type_for(kind: object, overrides: Mapping[str, Any] | None = None) -> str:
+    """The CI type API name a MonetX device kind becomes: the admin's map, else the built-in one.
+
+    An empty admin map is today's built-in map, so an upgrade changes no import (0252).
+    """
+    key = _kind_key(kind)
+    chosen = (overrides or {}).get(key)
+    if isinstance(chosen, str) and chosen:
+        return chosen
+    return _KINDS.get(key, DEFAULT_CI_TYPE)
+
+
+def relationship_type_for(overrides: Mapping[str, Any], kind: object) -> str:
+    """The relationship type code a MonetX link kind becomes; `connected_to` unless mapped."""
+    if kind is None:
+        return DEFAULT_RELATIONSHIP_TYPE
+    chosen = overrides.get(_kind_key(kind))
+    return chosen if isinstance(chosen, str) and chosen else DEFAULT_RELATIONSHIP_TYPE
+
+
+def kind_map_problems(value: object, allowed: frozenset[str]) -> list[str]:
+    """Why a kind map can't be saved (codes): an object of kind word -> an allowed target."""
+    if not isinstance(value, Mapping):
+        return ["monitoring_kind_map_invalid"]
+    if len(value) > KIND_MAP_MAX:
+        return ["monitoring_kind_map_too_large"]
+    problems: set[str] = set()
+    for key, target in value.items():
+        if not isinstance(key, str) or not key.strip() or len(key) > KIND_MAX:
+            problems.add("monitoring_kind_invalid")
+        elif key != _kind_key(key):
+            problems.add("monitoring_kind_not_lowercase")
+        if not isinstance(target, str) or target not in allowed:
+            problems.add("monitoring_kind_target_unknown")
+    return sorted(problems)

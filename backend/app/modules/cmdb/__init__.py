@@ -81,8 +81,11 @@ from app.modules.cmdb.service.monitoring_sync import (
     monitored_ci_create,
     monitored_ci_update,
     monitored_link,
+    monitored_link_seen,
+    monitored_relink,
     monitored_retire,
     monitored_unlink,
+    monitoring_targets,
 )
 from app.modules.cmdb.service.open_counts import (
     LINKED_TYPES,
@@ -211,8 +214,11 @@ __all__ = [
     "monitored_ci_create",
     "monitored_ci_update",
     "monitored_link",
+    "monitored_link_seen",
+    "monitored_relink",
     "monitored_retire",
     "monitored_unlink",
+    "monitoring_targets",
     "owners_of",
     "register_ci_linked_records",
     "register_ci_links",

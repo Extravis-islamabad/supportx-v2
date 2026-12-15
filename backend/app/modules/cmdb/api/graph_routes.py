@@ -257,6 +257,9 @@ class CiEdgeOut(BaseModel):
     from_key: str
     to_key: str
     version: int | None
+    stale_since: datetime | None = Field(
+        default=None, description="MonetX's last import missed this link: since when (0252)."
+    )
 
 
 class CiGraphOut(BaseModel):
@@ -284,7 +287,12 @@ def _graph(graph: relationships.Graph) -> CiGraphOut:
         nodes=nodes,
         edges=[
             CiEdgeOut(
-                id=e.id, type_id=e.type_id, from_key=e.from_key, to_key=e.to_key, version=e.version
+                id=e.id,
+                type_id=e.type_id,
+                from_key=e.from_key,
+                to_key=e.to_key,
+                version=e.version,
+                stale_since=e.stale_since,
             )
             for e in graph.edges
         ],

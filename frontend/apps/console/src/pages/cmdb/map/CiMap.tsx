@@ -211,17 +211,24 @@ export function CiMap(props: CiMapProps) {
     const name = relName(e);
     const from = byKey.get(e.from);
     const to = byKey.get(e.to);
+    // MonetX's last import missed it (0252): dashed, and said in words, never by line alone.
+    const stale = e.edge.stale_since ?? null;
+    const shown =
+      stale === null
+        ? name
+        : t('cmdb.map.edge_not_seen', { relationship: name, at: dates.format(stale) });
     return {
       id: e.key,
       source: e.from,
       target: e.to,
       type: 'straight',
-      label: name,
+      label: shown,
       markerEnd: { type: MarkerType.ArrowClosed },
+      ...(stale === null ? {} : { style: { strokeDasharray: '6 4' } }),
       // Never React Flow's own "Edge from <id> to <id>": the link in words.
       ariaLabel: t('cmdb.map.edge_aria', {
         from: from === undefined ? '' : nodeName(t, from.node),
-        relationship: name,
+        relationship: shown,
         to: to === undefined ? '' : nodeName(t, to.node),
       }),
       focusable: false,
@@ -762,6 +769,7 @@ function MapList({
   healthOf: (n: ShownNode) => CiHealth | undefined;
 }) {
   const t = useLabel();
+  const dates = useDateTime();
   const { locale } = useAppearance();
   return (
     <section id={id} tabIndex={-1} aria-label={t('cmdb.map.as_list')} data-testid="ci-map-list">
@@ -794,10 +802,19 @@ function MapList({
                 )}
                 {out.map((e) => {
                   const to = byKey.get(e.to);
+                  const stale = e.edge.stale_since ?? null;
                   return (
                     <Typography.Text key={e.key}>
                       <bdi>{relName(e)}</bdi>{' '}
                       <bdi>{to === undefined ? '' : nodeName(t, to.node)}</bdi>
+                      {stale !== null && (
+                        <>
+                          {' '}
+                          <ToneTag tone="warning" testId={`ci-map-list-stale-${e.key}`}>
+                            {t('cmdb.health.not_seen_since', { at: dates.format(stale) })}
+                          </ToneTag>
+                        </>
+                      )}
                     </Typography.Text>
                   );
                 })}

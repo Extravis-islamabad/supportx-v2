@@ -16,7 +16,7 @@ attributes stamped `monetx` so the tenant's precedence applies (S4): a value a s
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +31,7 @@ from app.modules.cmdb.events import RelationshipsChanged
 from app.modules.cmdb.infra.models import Ci, CiState, CiType, Relationship, RelationshipType
 from app.modules.cmdb.service import cis, relationships
 from app.modules.cmdb.service.catalogue import ensure_defaults, get_settings
+from app.modules.cmdb.service.cis import LINK_FIELD
 from app.shared.clock import system_clock
 from app.shared.events import record_event
 from app.shared.history import Source
@@ -118,11 +119,16 @@ async def monitored_link(
     if from_ci_id == to_ci_id:
         return None
     await relationships.ensure_types(session)
-    kind = await session.scalar(
-        select(RelationshipType).where(
-            RelationshipType.code == type_code, RelationshipType.deleted_at.is_(None)
+    kind = None
+    # The admin's mapped type, else `connected_to` (a type removed since never fails the import).
+    for code in dict.fromkeys((type_code, FALLBACK_RELATIONSHIP_TYPE)):
+        kind = await session.scalar(
+            select(RelationshipType).where(
+                RelationshipType.code == code, RelationshipType.deleted_at.is_(None)
+            )
         )
-    )
+        if kind is not None:
+            break
     if kind is None:
         return None
     rows = await relationships._locked(session, [from_ci_id, to_ci_id])  # noqa: SLF001 - own module
@@ -166,10 +172,121 @@ async def monitored_link(
     return made.id
 
 
-async def monitored_unlink(
+FALLBACK_RELATIONSHIP_TYPE = "connected_to"
+
+# How history names what the MonetX import did to one of its links (0252; `cmdb.field.<name>`).
+LINK_NOT_SEEN = "relationship_not_seen"
+LINK_SEEN_AGAIN = "relationship_seen_again"
+LINK_ENDED = "relationship_ended"
+LINK_RESTORED = "relationship_restored"
+
+
+async def _both_ends(  # noqa: PLR0913, PLR0917 - the row, what happened, its history words
+    session: AsyncSession,
+    row: Relationship,
+    rows: Mapping[uuid.UUID, Ci],
+    kind: Literal["child_added", "child_changed", "child_removed"],
+    field: str,
+    source: Source,
+) -> None:
+    for ci_id, other, direction in (
+        (row.from_ci_id, row.to_ci_id, rel.RelationshipDirection.FORWARD),
+        (row.to_ci_id, row.from_ci_id, rel.RelationshipDirection.INVERSE),
+    ):
+        if ci_id in rows:
+            await relationships._touch(  # noqa: SLF001 - own module
+                session, None, rows[ci_id], kind,
+                [relationships._link(row.type_id, direction, other)], source,  # noqa: SLF001
+                field=field,
+            )  # fmt: skip
+
+
+async def _changed(
+    session: AsyncSession, row: Relationship, rows: Mapping[uuid.UUID, Ci], action: str
+) -> None:
+    await record_event(
+        session,
+        RelationshipsChanged(
+            ci_id=row.from_ci_id,
+            action=action,
+            type_id=row.type_id,
+            relationship_ids=[row.id],
+            other_ci_ids=[row.to_ci_id],
+        ),
+        aggregate_id=row.from_ci_id,
+        aggregate_version=rows[row.from_ci_id].version if row.from_ci_id in rows else None,
+    )
+
+
+async def monitored_link_seen(
+    session: AsyncSession, relationship_id: uuid.UUID, *, stale: bool, source: Source
+) -> bool:
+    """Mark a relationship the import made stale (missed by the last import) or current again.
+
+    REQ-CMDB-014 AC1: a link missing from one import is stale, never removed. Both ends get a
+    version and history in their own words; the map and lists hear it (action `stale` or
+    `current`). False when nothing changed or the relationship is gone.
+    """
+    row = await session.scalar(
+        select(Relationship).where(
+            Relationship.id == relationship_id, Relationship.deleted_at.is_(None)
+        )
+    )
+    if row is None or (row.stale_since is not None) == stale:
+        return False
+    rows = await relationships._locked(session, [row.from_ci_id, row.to_ci_id])  # noqa: SLF001
+    row.stale_since = system_clock.now() if stale else None
+    await session.flush()
+    field = LINK_NOT_SEEN if stale else LINK_SEEN_AGAIN
+    await _both_ends(session, row, rows, "child_changed", field, source)
+    await _changed(session, row, rows, "stale" if stale else "current")
+    return True
+
+
+async def monitored_relink(
     session: AsyncSession, relationship_id: uuid.UUID, *, source: Source
 ) -> bool:
-    """Remove a relationship the import made (soft delete; both ends get a version)."""
+    """Bring back the same relationship the import ended, when MonetX reports the link again.
+
+    Never a silent un-delete: both ends get a version and "restored: reported by MonetX again".
+    False when it isn't ended, or one end is gone, or the same link was drawn again meanwhile
+    (that one stays; the import then holds nothing).
+    """
+    row = await session.scalar(
+        select(Relationship).where(
+            Relationship.id == relationship_id, Relationship.deleted_at.is_not(None)
+        )
+    )
+    if row is None:
+        return False
+    rows = await relationships._locked(session, [row.from_ci_id, row.to_ci_id])  # noqa: SLF001
+    if len(rows) < 2:  # noqa: PLR2004 - both ends
+        return False
+    again = await session.scalar(
+        select(Relationship.id).where(
+            Relationship.type_id == row.type_id,
+            Relationship.from_ci_id == row.from_ci_id,
+            Relationship.to_ci_id == row.to_ci_id,
+            Relationship.deleted_at.is_(None),
+        )
+    )
+    if again is not None:
+        return False
+    row.deleted_at, row.stale_since = None, None
+    await session.flush()
+    await _both_ends(session, row, rows, "child_added", LINK_RESTORED, source)
+    await _changed(session, row, rows, "added")
+    return True
+
+
+async def monitored_unlink(
+    session: AsyncSession, relationship_id: uuid.UUID, *, source: Source, ended: bool = False
+) -> bool:
+    """Remove a relationship the import made (soft delete; both ends get a version).
+
+    `ended`: MonetX stopped reporting it for `ENDED_AFTER` imports, said so in history ("ended:
+    no longer reported by MonetX", 0252) rather than as a plain removal.
+    """
     row = await session.scalar(
         select(Relationship).where(
             Relationship.id == relationship_id, Relationship.deleted_at.is_(None)
@@ -180,27 +297,9 @@ async def monitored_unlink(
     rows = await relationships._locked(session, [row.from_ci_id, row.to_ci_id])  # noqa: SLF001
     row.deleted_at = system_clock.now()
     await session.flush()
-    for ci_id, other, direction in (
-        (row.from_ci_id, row.to_ci_id, rel.RelationshipDirection.FORWARD),
-        (row.to_ci_id, row.from_ci_id, rel.RelationshipDirection.INVERSE),
-    ):
-        if ci_id in rows:
-            await relationships._touch(  # noqa: SLF001 - own module
-                session, None, rows[ci_id], "child_removed",
-                [relationships._link(row.type_id, direction, other)], source,  # noqa: SLF001
-            )  # fmt: skip
-    await record_event(
-        session,
-        RelationshipsChanged(
-            ci_id=row.from_ci_id,
-            action="removed",
-            type_id=row.type_id,
-            relationship_ids=[row.id],
-            other_ci_ids=[row.to_ci_id],
-        ),
-        aggregate_id=row.from_ci_id,
-        aggregate_version=rows[row.from_ci_id].version if row.from_ci_id in rows else None,
-    )
+    field = LINK_ENDED if ended else LINK_FIELD
+    await _both_ends(session, row, rows, "child_removed", field, source)
+    await _changed(session, row, rows, "removed")
     return True
 
 
@@ -230,3 +329,14 @@ async def monitored_retire(session: AsyncSession, ci_id: uuid.UUID, *, source: S
         return False
     await cis.sync_update(session, record, {"state_id": ended}, source=source, stamp_as=STAMP)
     return True
+
+
+async def monitoring_targets(session: AsyncSession) -> tuple[frozenset[str], frozenset[str]]:
+    """What the MonetX kind maps may name: CI type API names and relationship type codes (0252)."""
+    await ensure_defaults(session)
+    await relationships.ensure_types(session)
+    ci_types = await session.scalars(select(CiType.api_name).where(CiType.deleted_at.is_(None)))
+    links = await session.scalars(
+        select(RelationshipType.code).where(RelationshipType.deleted_at.is_(None))
+    )
+    return frozenset(ci_types), frozenset(links)

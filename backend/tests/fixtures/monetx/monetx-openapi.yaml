@@ -59,6 +59,10 @@ paths:
                         id: { type: string }
                         from: { type: string }
                         to: { type: string }
+                        # ASSUMPTION (D-172, to confirm with the MonetX team; 0252): the link's
+                        # kind, for the admin's link-kind map. Optional: missing or unmapped
+                        # becomes `connected_to`.
+                        kind: { type: string }
                   next_cursor: { type: [string, "null"] }
   /api/v1/health:
     get:
