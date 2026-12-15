@@ -104,6 +104,7 @@ DEPRECIATION_FIELDS = ("depreciation_method", "useful_life_years", "salvage_valu
 # without `assets.view_financials` reads (API, list, history) or writes them.
 MONEY_FIELDS = ("purchase_price", "purchase_tax", "purchase_total", *DEPRECIATION_FIELDS)
 RECORD_TYPE = "asset"
+UNRECORDED = frozenset({"cost_centre_id"})  # WP-065 B7: shown through `cost_centre`
 ENTITY = "asset"  # metadata.CustomFieldEntity.ASSET
 LIMIT_CODE = "asset_limit_reached"
 
@@ -665,7 +666,9 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, the changes, how, wher
         kind="created"
         if action == "created"
         else ("deleted" if action == "deleted" else "updated"),
-        changes=changes,
+        # The cost centre's ID never reaches history: its code beside it says which (rule d;
+        # lane A's #971 review).
+        changes=[c for c in changes if c.field not in UNRECORDED],
         source=source,
         reason=reason,
     )
@@ -1063,10 +1066,9 @@ async def assets_naming_vendor(session: AsyncSession, vendor_id: uuid.UUID) -> i
 
 
 async def cost_centre_count_of(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
-    """How many live assets name a cost centre (it can't be removed while any do; D-231)."""
-    count = await session.scalar(
-        select(func.count()).where(
-            Asset.cost_centre_id == cost_centre_id, Asset.deleted_at.is_(None)
-        )
-    )
+    """How many assets name a cost centre, the trash's too (D-231; lane A's #971 review).
+
+    A trashed asset can come back: it must never come back naming a removed cost centre.
+    """
+    count = await session.scalar(select(func.count()).where(Asset.cost_centre_id == cost_centre_id))
     return int(count or 0)

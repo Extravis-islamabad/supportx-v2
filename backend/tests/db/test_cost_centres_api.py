@@ -119,6 +119,29 @@ async def test_an_asset_names_its_cost_centre_by_id_or_by_code_and_keeps_both(
         refs = await cost_centre_refs(session, [uuid.UUID(unused["id"]), uuid.UUID(centre["id"])])
     assert refs[uuid.UUID(unused["id"])].gone
     assert refs[uuid.UUID(centre["id"])].code == "CC-3100"
+    # The ID never reaches history: the code beside it says which (lane A's #971 review).
+    fields = await world.sql(
+        "SELECT field FROM field_changes WHERE tenant_id = $1 AND record_id = $2",
+        a.tenant,
+        uuid.UUID(by_id.json()["id"]),
+    )
+    assert "cost_centre" in {r["field"] for r in fields}
+    assert "cost_centre_id" not in {r["field"] for r in fields}
+
+
+async def test_a_cost_centre_a_trashed_asset_names_stays(world: World) -> None:
+    """Lane A's #971 review: a trashed asset can come back, never naming a removed one."""
+    a = world.a
+    centre = await _centre(world, a, "CC-TRASH")
+    asset = (await _asset(world, a, cost_centre_id=centre["id"])).json()
+    trashed = await world.call(
+        "DELETE", f"/assets/{asset['id']}", a, a.admin, headers=_match(asset["version"])
+    )
+    assert trashed.status_code == 204, trashed.text
+    refused = await world.call(
+        "DELETE", f"{BASE}/{centre['id']}", a, a.admin, headers=_match(centre["version"])
+    )
+    assert problem(refused) == (409, "cost_centre_in_use")
 
 
 async def test_cost_centres_are_isolated_by_rls(world: World) -> None:
