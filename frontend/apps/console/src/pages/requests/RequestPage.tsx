@@ -413,9 +413,16 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                       </PropertyRow>
                     )}
                     <PropertyRow label={t('requests.item')}>
-                      <ChipValue icon={<ShoppingCartOutlined />}>
-                        {itemName(item.data, locale)}
-                      </ChipValue>
+                      {/* While the item loads, a placeholder: never the cart icon with no name
+                          beside it (QA 12-14 R4-5). `isLoading`, not `isPending`: a request with
+                          no item never fetches, and must not wait forever. */}
+                      {item.isLoading ? (
+                        <Skeleton.Input active size="small" data-testid="sr-panel-item-loading" />
+                      ) : itemName(item.data, locale) === '' ? null : (
+                        <ChipValue icon={<ShoppingCartOutlined />} testId="sr-panel-item">
+                          {itemName(item.data, locale)}
+                        </ChipValue>
+                      )}
                     </PropertyRow>
                     {groupName !== undefined && (
                       <PropertyRow label={t('work_item.field.group_id')}>

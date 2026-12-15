@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { isRtlLocale, LabelsProvider, type Locale } from '@supportx/labels';
 
 import { ANT_LOCALES } from './antdLocales';
+import { TABLE_FADE_CSS } from './tableFade';
 import { fontFaces, type UrduScript } from './fonts/fonts';
 import {
   AppearanceContext,
@@ -95,28 +96,19 @@ const PAGE_CSS =
   // Text for screen readers only (a name where the screen shows initials or an icon).
   '.sx-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; ' +
   'clip: rect(0 0 0 0); white-space: nowrap; } ' +
-  // An in-place edit button (template A): out of sight until it has keyboard focus.
-  '.sx-edit-trigger { position: absolute; width: 1px; height: 1px; overflow: hidden; ' +
-  'clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; background: none; } ' +
-  '.sx-edit-trigger:focus-visible { position: static; width: auto; height: auto; overflow: visible; ' +
-  'clip: auto; margin-inline-start: 6px; cursor: pointer; color: inherit; } ' +
+  // An in-place edit (template A; QA 12-14 R5-UX-13): the value's pencil, at its end. Shown on
+  // hover and while anything in the value has focus, and always where there is no hover
+  // (touch); at rest the value's light edge (EditableValue) says it can be edited.
+  '.sx-edit-trigger { border: 0; padding: 0 2px; background: none; cursor: pointer; ' +
+  'color: inherit; opacity: 0; flex: none; line-height: 1; } ' +
+  '.sx-editable:hover .sx-edit-trigger, .sx-editable:focus-within .sx-edit-trigger { opacity: 1; } ' +
+  '@media (hover: none), (pointer: coarse) { .sx-edit-trigger { opacity: 1; } } ' +
   // No space before a label's colon (en typography; D-147 polish).
   '.ant-descriptions-item-label::after { margin-inline-start: 0 !important; } ' +
   '.ant-table-content { overflow-x: auto; } ' +
-  // A table that scrolls sideways fades out at the edge its rows go under (QA 12-14 R5-UX-18,
-  // lane C's re-check: a line alone read as "cut", a fade reads as "more this way"), in the
-  // table's own colour (--sx-table-fade, set from the theme), on whichever side it is.
-  '.ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after, ' +
-  '.ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
-  'width: 32px; box-shadow: none !important; } ' +
-  '.ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after { ' +
-  'background: linear-gradient(to left, var(--sx-table-fade), transparent); } ' +
-  '.ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
-  'background: linear-gradient(to right, var(--sx-table-fade), transparent); } ' +
-  '[dir="rtl"] .ant-table-ping-right:not(.ant-table-has-fix-right) .ant-table-container::after { ' +
-  'background: linear-gradient(to right, var(--sx-table-fade), transparent); } ' +
-  '[dir="rtl"] .ant-table-ping-left:not(.ant-table-has-fix-left) .ant-table-container::before { ' +
-  'background: linear-gradient(to left, var(--sx-table-fade), transparent); } ' +
+  // A table that scrolls sideways fades out at the edge its rows go under, in the table's own
+  // colour (--sx-table-fade, set from the theme), in both directions (tableFade.ts).
+  TABLE_FADE_CSS +
   // Printing a record (WP-044c S1): the page's content only, without the navigation, the
   // header, the actions and anything marked not for print.
   '@media print { .ant-layout-sider, .ant-layout-header, [data-sx-no-print], ' +

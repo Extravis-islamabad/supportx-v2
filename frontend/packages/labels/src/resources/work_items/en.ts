@@ -3144,6 +3144,7 @@ export const en = {
   'work_item.field.copied_from': 'Copied from',
   'work_item.field.custom': 'A custom field',
   'work_item.field.department_id': 'Department',
+  'work_item.field.deployed_late': 'Deployed late',
   'work_item.field.deployed_on_time': 'Deployed on time',
   'work_item.field.deployment_ended': 'Deployment ended',
   'work_item.field.description': 'Description',

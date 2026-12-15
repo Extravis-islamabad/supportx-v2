@@ -1,5 +1,5 @@
 import { DeleteOutlined } from '@ant-design/icons';
-import { Button, Card, Checkbox, Flex, Input, List, Select, Typography } from 'antd';
+import { Button, Checkbox, Flex, Input, List, Select, Typography } from 'antd';
 import { useState, type ReactNode } from 'react';
 
 import {
@@ -60,7 +60,9 @@ export function RecordReminders({
   };
   const rows = found.data ?? [];
   return (
-    <Card size="small" title={t('reminders.title')} data-testid="record-reminders">
+    // The panel draws the card and its title, as for every other section (QA 12-14 R5-UX-14: a
+    // card of its own had a 12 px title, 2 px out of line with the others).
+    <div data-testid="record-reminders">
       <List
         size="small"
         loading={found.isPending}
@@ -100,7 +102,7 @@ export function RecordReminders({
           {t('reminders.add')}
         </WriteButton>
       </Flex>
-    </Card>
+    </div>
   );
 }
 

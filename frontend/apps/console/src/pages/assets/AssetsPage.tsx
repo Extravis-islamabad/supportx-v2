@@ -414,12 +414,11 @@ export function AssetsPage() {
     site: (asset) => (asset.site_id == null ? '' : <bdi dir="auto">{siteName(asset.site_id)}</bdi>),
     serial: (asset) => <bdi dir="ltr">{asset.serial_number ?? ''}</bdi>,
     // Coloured by the state's category, as on the record: "In use" and "In stock" told apart (R4-18).
+    // No tag until the states load: never a grey one that turns green (lane C's #937 note).
     state: (asset) => {
       const category = stateOf(asset.state_id)?.category;
-      return (
-        <ToneTag tone={category === undefined ? 'default' : STATE_TONES[category]}>
-          {stateName(asset.state_id)}
-        </ToneTag>
+      return category === undefined ? null : (
+        <ToneTag tone={STATE_TONES[category]}>{stateName(asset.state_id)}</ToneTag>
       );
     },
     barcode: (asset) => text(asset.barcode, 'ltr'),

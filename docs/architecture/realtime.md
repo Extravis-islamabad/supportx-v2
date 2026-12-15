@@ -78,6 +78,16 @@ and says so in a banner). After a reconnect it replays missed messages from Cent
 if too much was missed it refreshes the affected screens instead. Record pages show who else has
 them open. `<html data-realtime-status data-realtime-transport>` shows the state for diagnostics.
 
+A channel the server ends is retried with backoff (2, 5, 10, then every 30 seconds) under a "live
+updates paused" banner. A channel the API *refuses* (`realtime_channel_denied`) is different: the
+screen works without it, so it is asked again only three times, quietly (2, 5 and 10 seconds,
+enough for an access cache that was stale after a permission change), then left alone with one
+console warning and no banner (QA 12-14 R4-1, R5-1b). Every attempt fetches a fresh subscription
+token; only the API's own refusal (403) counts, as a 401 ends the session and a network error or
+5xx is retried as an ended channel. A stopped refusal asks again on the next (re)connection, which
+is also how an access change arrives (code 4000), or when a screen opens the channel anew: a role
+added later brings it back live without leaving the page.
+
 ## Making a new module's screens live, in 3 steps
 
 1. **Say who may join** — in the module's `ModuleSpec(channels=[...])`:

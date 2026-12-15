@@ -26,6 +26,7 @@ import {
   useDateTime,
   useLabel,
   useColumnWidths,
+  usePaneWidth,
 } from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
@@ -58,6 +59,24 @@ const OWN_WIDTHS = {
   end: 170,
   tasks: 110,
   updated: 170,
+};
+// Fit the pane (QA 12-14 R5-UX-18; lane C's settings): Stage and Status hold "Waiting for
+// approval", the release manager and engineer hold a name (people columns), the subject takes the
+// room left over, and the release type (often empty) gives way first. Twelve columns do not fit
+// 1470 px whole, so the later ones scroll behind the edge fade, never these.
+const FIT_MINS = {
+  id: 100,
+  subject: 160,
+  type: 90,
+  stage: 170,
+  status: 170,
+  priority: 130,
+  manager: 150,
+  engineer: 150,
+  version: 90,
+  end: 130,
+  tasks: 80,
+  updated: 160,
 };
 // The release list's views (REQ-REL-055, Appendix A; labels `work_item_view.*`).
 const VIEWS = [
@@ -126,6 +145,7 @@ export function ReleasesPage() {
     tasks: t('releases.col.tasks'),
     updated: t('releases.col.updated'),
   };
+  const [paneRef, paneWidth] = usePaneWidth();
   const widths = useColumnWidths({
     kind: 'releases',
     viewKey: view,
@@ -133,6 +153,12 @@ export function ReleasesPage() {
     defaults: OWN_WIDTHS,
     minWidths: { subject: SUBJECT_MIN },
     label: (key) => t('layout.resize_column', { column: titles[key] ?? '' }),
+    fit: {
+      pane: paneWidth,
+      mins: FIT_MINS,
+      grow: { subject: 1 },
+      extra: can('releases.edit') ? SELECT_WIDTH : 0,
+    },
   });
   const [search, setSearch] = useState('');
   // Picked rows for the bulk actions (REQ-REL-057).
@@ -144,11 +170,12 @@ export function ReleasesPage() {
   const [jobId, setJobId] = useState<string | null>(null);
   const canBulk = can('releases.edit');
   const tableWidth =
+    widths.fitted?.total ??
     (canBulk ? SELECT_WIDTH : 0) +
-    Object.keys(titles).reduce(
-      (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
-      0,
-    );
+      Object.keys(titles).reduce(
+        (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
+        0,
+      );
   const text = useDebounced(search, 300);
   const list = useReleases({
     view: view === 'all' ? undefined : view,
@@ -340,179 +367,187 @@ export function ReleasesPage() {
           setJobId(null);
         }}
       />
-      <Table<ReleaseListItem>
-        rowKey="id"
-        data-testid="releases-table"
-        loading={list.isPending}
-        dataSource={rows}
-        pagination={false}
-        // The columns' own widths, as saved or resized: a fixed figure below their sum pushed
-        // the last column past the scroll area at 1470 px (QA 12-12 #11).
-        scroll={{ x: tableWidth }}
-        components={widths.components}
-        rowSelection={
-          canBulk
-            ? {
-                fixed: true,
-                columnWidth: SELECT_WIDTH, // as counted in tableWidth
-                selectedRowKeys: selection.ids,
-                onChange: (keys) => {
-                  setSelection({ ids: keys.map(String), all: false });
-                },
-                getCheckboxProps: (row) => ({
-                  title: t('incidents.bulk.select_row', { id: row.display_id }),
-                }),
-              }
-            : undefined
-        }
-        locale={{
-          // Nothing to say while the first page loads: no "No releases yet." under the spinner
-          // (QA10-P4-15).
-          emptyText: loadedEmpty(
-            list.isPending,
-            t(text.trim() !== '' || view !== 'all' ? 'releases.no_match' : 'releases.empty'),
-          ),
-        }}
-        onRow={(row) => ({
-          onClick: () => void navigate(`/releases/${row.id}`),
-          style: { cursor: 'pointer' },
-          'data-testid': `release-row-${row.display_id}`,
-        })}
-        columns={[
-          {
-            key: 'id',
-            title: t('incidents.col.id'),
-            width: widths.width('id'),
-            onHeaderCell: () => widths.header('id'),
-            fixed: 'left' as const,
-            // A link: the row's click alone left it unreachable by keyboard.
-            render: (_, row) => (
-              <Link
-                to={`/releases/${row.id}`}
-                style={{ color: 'inherit' }}
-                onClick={(event) => {
-                  event.stopPropagation(); // the row's own click would navigate again
-                }}
-                data-testid={`release-link-${row.display_id}`}
-              >
-                <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                  {row.display_id}
-                </strong>
-              </Link>
+      <div ref={paneRef} style={{ minWidth: 0 }}>
+        <Table<ReleaseListItem>
+          rowKey="id"
+          data-testid="releases-table"
+          loading={list.isPending}
+          dataSource={rows}
+          pagination={false}
+          // The columns' own widths, as saved or resized: a fixed figure below their sum pushed
+          // the last column past the scroll area at 1470 px (QA 12-12 #11).
+          scroll={{ x: tableWidth }}
+          components={widths.components}
+          rowSelection={
+            canBulk
+              ? {
+                  fixed: true,
+                  columnWidth: SELECT_WIDTH, // as counted in tableWidth
+                  selectedRowKeys: selection.ids,
+                  onChange: (keys) => {
+                    setSelection({ ids: keys.map(String), all: false });
+                  },
+                  getCheckboxProps: (row) => ({
+                    title: t('incidents.bulk.select_row', { id: row.display_id }),
+                  }),
+                }
+              : undefined
+          }
+          locale={{
+            // Nothing to say while the first page loads: no "No releases yet." under the spinner
+            // (QA10-P4-15).
+            emptyText: loadedEmpty(
+              list.isPending,
+              t(text.trim() !== '' || view !== 'all' ? 'releases.no_match' : 'releases.empty'),
             ),
-          },
-          {
-            key: 'subject',
-            title: t('work_item.field.subject'),
-            width: widths.width('subject'),
-            onHeaderCell: () => widths.header('subject'),
-            fixed: 'left' as const,
-            render: (_, row) => (
-              <Flex gap={8} align="center" style={{ minWidth: 0 }}>
-                <CellText title={row.subject}>{row.subject}</CellText>
-                {row.stage_path === EMERGENCY_PATH && (
-                  <ToneTag
-                    tone="error"
-                    icon={<ThunderboltOutlined />}
-                    testId={`release-emergency-${row.display_id}`}
-                  >
-                    {t('releases.emergency')}
-                  </ToneTag>
-                )}
-              </Flex>
-            ),
-          },
-          {
-            key: 'type',
-            title: titles.type,
-            width: widths.width('type'),
-            onHeaderCell: () => widths.header('type'),
-            render: (_, row) => (
-              <CellText title={typeName(facts[row.id]?.release_type)}>
-                {typeName(facts[row.id]?.release_type)}
-              </CellText>
-            ),
-          },
-          {
-            key: 'stage',
-            title: t('work_item.field.stage'),
-            width: widths.width('stage'),
-            onHeaderCell: () => widths.header('stage'),
-            render: (_, row) => (
-              <Tag data-testid={`release-stage-${row.display_id}`}>{stageName(t, row.stage)}</Tag>
-            ),
-          },
-          {
-            key: 'status',
-            title: t('work_item.field.status'),
-            width: widths.width('status'),
-            onHeaderCell: () => widths.header('status'),
-            // The dot chip of every list (QA10V-06), coloured by the type's own statuses.
-            render: (_, row) => <StatusTag status={row.status} catalogue={settings.data} />,
-          },
-          {
-            key: 'priority',
-            title: titles.priority,
-            width: widths.width('priority'),
-            onHeaderCell: () => widths.header('priority'),
-            // The incident list's tag: the tenant's own priority colours (lane A's #918 note).
-            render: (_, row) => (
-              <PriorityTag priority={row.priority} source={row.priority_source} />
-            ),
-          },
-          ...(['manager', 'engineer'] as const).map((key) => ({
-            key,
-            title: titles[key],
-            width: widths.width(key),
-            onHeaderCell: () => widths.header(key),
-            render: (_: unknown, row: ReleaseListItem) => {
-              const fact = facts[row.id];
-              const name = personName(
-                key === 'manager' ? fact?.release_manager_id : fact?.release_engineer_id,
-              );
-              return <CellText title={name}>{name}</CellText>;
+          }}
+          onRow={(row) => ({
+            onClick: () => void navigate(`/releases/${row.id}`),
+            style: { cursor: 'pointer' },
+            'data-testid': `release-row-${row.display_id}`,
+          })}
+          columns={[
+            {
+              key: 'id',
+              title: t('incidents.col.id'),
+              width: widths.width('id'),
+              onHeaderCell: () => widths.header('id'),
+              fixed: 'left' as const,
+              // A link: the row's click alone left it unreachable by keyboard.
+              render: (_, row) => (
+                <Link
+                  to={`/releases/${row.id}`}
+                  style={{ color: 'inherit' }}
+                  onClick={(event) => {
+                    event.stopPropagation(); // the row's own click would navigate again
+                  }}
+                  data-testid={`release-link-${row.display_id}`}
+                >
+                  <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                    {row.display_id}
+                  </strong>
+                </Link>
+              ),
             },
-          })),
-          {
-            key: 'version',
-            title: titles.version,
-            width: widths.width('version'),
-            onHeaderCell: () => widths.header('version'),
-            render: (_, row) => <bdi dir="ltr">{facts[row.id]?.release_version ?? ''}</bdi>,
-          },
-          {
-            key: 'end',
-            title: titles.end,
-            width: widths.width('end'),
-            onHeaderCell: () => widths.header('end'),
-            render: (_, row) => {
-              const end = facts[row.id]?.scheduled_end;
-              return end ? <span style={{ whiteSpace: 'nowrap' }}>{format(end)}</span> : '';
+            {
+              key: 'subject',
+              title: t('work_item.field.subject'),
+              width: widths.width('subject'),
+              onHeaderCell: () => widths.header('subject'),
+              fixed: 'left' as const,
+              render: (_, row) => (
+                <Flex gap={8} align="center" style={{ minWidth: 0 }}>
+                  <CellText title={row.subject}>{row.subject}</CellText>
+                  {row.stage_path === EMERGENCY_PATH && (
+                    <ToneTag
+                      tone="error"
+                      icon={<ThunderboltOutlined />}
+                      testId={`release-emergency-${row.display_id}`}
+                    >
+                      {t('releases.emergency')}
+                    </ToneTag>
+                  )}
+                </Flex>
+              ),
             },
-          },
-          {
-            key: 'tasks',
-            title: titles.tasks,
-            width: widths.width('tasks'),
-            onHeaderCell: () => widths.header('tasks'),
-            render: (_, row) => {
-              const fact = facts[row.id];
-              return fact && fact.tasks_total > 0
-                ? t('releases.tasks_done', { done: fact.tasks_done, total: fact.tasks_total })
-                : '';
+            {
+              key: 'type',
+              title: titles.type,
+              width: widths.width('type'),
+              onHeaderCell: () => widths.header('type'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              render: (_, row) => (
+                <CellText title={typeName(facts[row.id]?.release_type)}>
+                  {typeName(facts[row.id]?.release_type)}
+                </CellText>
+              ),
             },
-          },
-          {
-            key: 'updated',
-            title: t('releases.col.updated'),
-            width: widths.width('updated'),
-            onHeaderCell: () => widths.header('updated'),
-            render: (_, row) => (
-              <span style={{ whiteSpace: 'nowrap' }}>{format(row.updated_at)}</span>
-            ),
-          },
-        ]}
-      />
+            {
+              key: 'stage',
+              title: t('work_item.field.stage'),
+              width: widths.width('stage'),
+              onHeaderCell: () => widths.header('stage'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              render: (_, row) => (
+                <Tag data-testid={`release-stage-${row.display_id}`}>{stageName(t, row.stage)}</Tag>
+              ),
+            },
+            {
+              key: 'status',
+              title: t('work_item.field.status'),
+              width: widths.width('status'),
+              onHeaderCell: () => widths.header('status'),
+              ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              // The dot chip of every list (QA10V-06), coloured by the type's own statuses.
+              render: (_, row) => <StatusTag status={row.status} catalogue={settings.data} />,
+            },
+            {
+              key: 'priority',
+              title: titles.priority,
+              width: widths.width('priority'),
+              onHeaderCell: () => widths.header('priority'),
+              // The incident list's tag: the tenant's own priority colours (lane A's #918 note).
+              render: (_, row) => (
+                <PriorityTag priority={row.priority} source={row.priority_source} />
+              ),
+            },
+            ...(['manager', 'engineer'] as const).map((key) => ({
+              key,
+              title: titles[key],
+              width: widths.width(key),
+              onHeaderCell: () => widths.header(key),
+              // A long name ends in "…" (R5-UX-18); CellText already gives the whole name as its
+              // title, so the cell adds none of its own.
+              ellipsis: { showTitle: false },
+              render: (_: unknown, row: ReleaseListItem) => {
+                const fact = facts[row.id];
+                const name = personName(
+                  key === 'manager' ? fact?.release_manager_id : fact?.release_engineer_id,
+                );
+                return <CellText title={name}>{name}</CellText>;
+              },
+            })),
+            {
+              key: 'version',
+              title: titles.version,
+              width: widths.width('version'),
+              onHeaderCell: () => widths.header('version'),
+              render: (_, row) => <bdi dir="ltr">{facts[row.id]?.release_version ?? ''}</bdi>,
+            },
+            {
+              key: 'end',
+              title: titles.end,
+              width: widths.width('end'),
+              onHeaderCell: () => widths.header('end'),
+              render: (_, row) => {
+                const end = facts[row.id]?.scheduled_end;
+                return end ? <span style={{ whiteSpace: 'nowrap' }}>{format(end)}</span> : '';
+              },
+            },
+            {
+              key: 'tasks',
+              title: titles.tasks,
+              width: widths.width('tasks'),
+              onHeaderCell: () => widths.header('tasks'),
+              render: (_, row) => {
+                const fact = facts[row.id];
+                return fact && fact.tasks_total > 0
+                  ? t('releases.tasks_done', { done: fact.tasks_done, total: fact.tasks_total })
+                  : '';
+              },
+            },
+            {
+              key: 'updated',
+              title: t('releases.col.updated'),
+              width: widths.width('updated'),
+              onHeaderCell: () => widths.header('updated'),
+              render: (_, row) => (
+                <span style={{ whiteSpace: 'nowrap' }}>{format(row.updated_at)}</span>
+              ),
+            },
+          ]}
+        />
+      </div>
     </ListPage>
   );
 }

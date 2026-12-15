@@ -198,6 +198,7 @@ export const en = {
   'automation.triggers.own_change': 'Also run on its own change',
   'automation.triggers.own_change.help': 'Off: a change this trigger made never runs it again.',
   'automation.type_picker': 'Kind of record',
+  'automation.value_pick': 'Choose a value',
   'automation.why.assigned': 'Auto-assigned by {{method}} within the group.',
   'automation.why.assigned_loads':
     'Auto-assigned by {{method}} within the group; loads compared: {{loads}}.',

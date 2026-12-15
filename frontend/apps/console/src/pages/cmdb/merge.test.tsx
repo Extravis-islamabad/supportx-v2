@@ -117,6 +117,7 @@ function api() {
           errors: [],
         },
       },
+      'POST /api/v1/cmdb/merges': { status: 201, body: { survivor: kept } },
       'GET /api/v1/cmdb/cis/picker': {
         body: { items: [{ ...dupe, history_count: undefined }] },
       },
@@ -164,6 +165,15 @@ describe('CMDB › merging duplicates', () => {
     expect(screen.getAllByText('Payroll app').length).toBeGreaterThan(0);
   });
 
+  it('R5-1: an address that is not a CI ID says "not found" and asks the API nothing', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api();
+    window.history.pushState({}, '', '/cmdb/not-a-ci');
+    render(<Shown />);
+    expect(await screen.findByTestId('ci-not-found')).toBeDefined();
+    expect(fake.find('GET', '/api/v1/cmdb/cis/not-a-ci')).toHaveLength(0);
+  });
+
   it('names each value in the merge drawer, never by its ID', async () => {
     setDefaultClientFactory(inertClientFactory);
     api();
@@ -181,5 +191,41 @@ describe('CMDB › merging duplicates', () => {
     expect(fields.textContent).not.toContain(SITE);
     expect(fields.textContent).not.toContain(STATE);
     expect(fields.textContent).not.toMatch(/cmdb_|_id\b/);
+  });
+
+  it('R5-8/R5-9: retired CIs offered, sides named, equal rows hidden, a confirm, then a toast', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api();
+    window.history.pushState({}, '', `/cmdb/${CI}`);
+    render(<Shown />);
+    await screen.findByTestId('ci-panel');
+    const menu = await openMoreActions('ci-actions');
+    fireEvent.click(within(menu).getByTestId('ci-merge'));
+    const drawer = await screen.findByTestId('ci-merge-drawer');
+    const pick = within(drawer).getByTestId('ci-merge-pick');
+    fireEvent.mouseDown(pick.querySelector('input') ?? pick);
+    fireEvent.click(await screen.findByText('CI-11 · Payroll app (old)'));
+    // The duplicate's pick asks for end-of-life CIs too.
+    expect(
+      fake
+        .find('GET', '/api/v1/cmdb/cis/picker')
+        .some((call) => call.url.searchParams.get('include_end_of_life') === 'true'),
+    ).toBe(true);
+    const fields = await within(drawer).findByTestId('ci-merge-fields');
+    expect(fields.textContent).toContain('CI-10 (kept)');
+    expect(fields.textContent).toContain('CI-11 (the duplicate)');
+    // The state reads the same on both: no row asks about it.
+    expect(within(fields).queryByTestId('ci-merge-choice-state_id-survivor')).toBeNull();
+    expect(within(fields).getByTestId('ci-merge-choice-site_id-merged')).toBeDefined();
+    fireEvent.click(within(drawer).getByTestId('ci-merge-submit'));
+    // Nothing is sent before the confirm.
+    expect(fake.find('POST', '/api/v1/cmdb/merges')).toHaveLength(0);
+    fireEvent.click(await screen.findByTestId('ci-merge-confirm'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/cmdb/merges')).toHaveLength(1);
+    });
+    expect(
+      await screen.findByText('Merged. CI-11 now opens this configuration item.'),
+    ).toBeDefined();
   });
 });
