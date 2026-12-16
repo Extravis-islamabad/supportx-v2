@@ -186,15 +186,21 @@ async def list_users(
     return await paginate(session, visible_rows, query)
 
 
-async def people_matching(session: AsyncSession, text: str, *, limit: int = 200) -> list[uuid.UUID]:
+async def people_matching(
+    session: AsyncSession, text: str, *, limit: int = 200, viewer: Subject | None = None
+) -> list[uuid.UUID]:
     """IDs of the tenant's people whose name or email matches `text`, best first.
 
     For other modules' searches by person ("incidents requested by Ahmed"): they filter their own
     records by these IDs and their own scope, so this reveals nothing on its own. A support
     session matches names only, and is refused (403 person_search_masked) when names are masked
     (D-180, person_search).
+
+    `viewer` without the directory (users.view, a requester): names only, never an address, so
+    a picker can't answer "does x@corp exist?" (lane B, D-237). Staff keep e-mail search.
     """
-    found = await person_match(session, text)
+    names_only = viewer is not None and not viewer.holds("users.view")
+    found = await person_match(session, text, names_only=names_only)
     if found is None:
         return []
     rows = await session.scalars(

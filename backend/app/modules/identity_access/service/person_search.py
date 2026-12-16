@@ -35,14 +35,16 @@ def _like(text: str) -> str:
     return f"%{escaped}%"
 
 
-async def person_match(session: AsyncSession, text: str) -> Match | None:
+async def person_match(
+    session: AsyncSession, text: str, *, names_only: bool = False
+) -> Match | None:
     """The predicate and rank for a person search by `text`; None when nothing is searchable.
 
     Raises 403 `person_search_masked` when the request withholds names.
     """
     if names_masked(session):
         refuse_masked_person_search(session)
-    if contacts_masked(session):
+    if names_only or contacts_masked(session):
         return name_only_match(text)
     return await ENGINE.match(session, PEOPLE, text)
 

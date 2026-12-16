@@ -395,7 +395,10 @@ async def on_behalf_people(
     session: AsyncSession, subject: Subject, text: str, wtype: WorkItemType = INCIDENT
 ) -> list[tuple[uuid.UUID, str]]:
     """(id, name) of people matching `text` the subject may report for, best match first."""
-    candidates = await people_matching(session, text.strip(), limit=ON_BEHALF_LIMIT * 5)
+    # Names only for a requester: never an address match (lane B, D-237).
+    candidates = await people_matching(
+        session, text.strip(), limit=ON_BEHALF_LIMIT * 5, viewer=subject
+    )
     allowed = (await items.may_raise_for_people(session, subject, wtype, candidates))[
         :ON_BEHALF_LIMIT
     ]
