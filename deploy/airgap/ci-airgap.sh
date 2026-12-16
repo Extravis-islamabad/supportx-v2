@@ -160,7 +160,20 @@ install_all() {
   # The Temporal server's own state too (#898's run 48785776936: the Job waited its whole
   # deadline and nothing said why the server never answered): its pod's phase, readiness,
   # restarts and last exit, and its warnings and errors only, redacted (public logs).
-  ( while sleep 30; do
+  # A Temporal start its startup probe gave up on (PLAT-flake-2) is restarted: the stuck
+  # container's own log is then kept once, its warnings and errors only, through
+  # ci-log-lines.sh (the coordinator's #997 review), so the start that never served can be
+  # read, not only that it was replaced.
+  ( shown_previous=""
+    while sleep 30; do
+      restarted=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal \
+        -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}' 2>/dev/null || true)
+      if [ -z "$shown_previous" ] && [ "${restarted:-0}" -gt 0 ] 2>/dev/null; then
+        shown_previous=1
+        echo "temporal server restarted ($restarted): the stuck start's warnings and errors"
+        kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal --previous --tail=500 \
+          --prefix 2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" || true
+      fi
       kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal-namespace --tail=2 \
         --prefix 2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" --redact || true
       kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[*]}temporal server {.metadata.name}: {.status.phase} ready={.status.containerStatuses[0].ready} restarts={.status.containerStatuses[0].restartCount} last={.status.containerStatuses[0].lastState.terminated.reason} waiting={.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}' \
