@@ -1422,6 +1422,8 @@ export const ur: LabelResource = {
   'event_type.work_items.list_settings.changed': 'فہرست کی ترتیبات تبدیل ہوئیں',
   'event_type.work_items.major.changed': 'بڑے واقعے کی حیثیت بدلی',
   'event_type.work_items.manual.notice': 'ہاتھ سے بھیجی گئی اطلاع',
+  'event_type.work_items.order.changed': 'آرڈر بدل گیا',
+  'event_type.work_items.order.submitted': 'آرڈر بھیجا گیا',
   'event_type.work_items.part.changed': 'کام، ورک لاگ یا ربط تبدیل ہوا',
   'event_type.work_items.portal_settings.changed': 'پورٹل کی ترتیبات تبدیل ہوئیں',
   'event_type.work_items.problem_repeat.changed': 'بار بار واقعات کا اصول یا مجموعہ بدلا',

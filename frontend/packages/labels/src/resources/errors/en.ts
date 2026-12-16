@@ -866,6 +866,7 @@ export const en = {
   'errors.field.operator_not_allowed': 'This comparison cannot be used with this field.',
   'errors.field.order_incomplete':
     'The list changed while you were reordering. Reload and try again.',
+  'errors.field.order_lines_count': 'An order has 1 to {{max}} items.',
   'errors.field.order_must_list_every_value': 'The list changed meanwhile. Reload and try again.',
   'errors.field.out_of_range': 'This number is outside the allowed range.',
   'errors.field.owner_not_allowed': 'This person may not manage announcements, so cannot own one.',
@@ -1444,6 +1445,7 @@ export const en = {
   'errors.one_target_required': 'Choose either a role or a support group.',
   'errors.open_work_blocked': 'This cannot be done while this work is open: {{items}}.',
   'errors.open_work_unconfirmed': 'Work is still open: {{items}}. Confirm to go ahead anyway.',
+  'errors.order_not_found': 'This order does not exist, or you cannot see it.',
   'errors.order_out_of_date': 'The list changed meanwhile. Reload it and order again.',
   'errors.out_of_range': 'This value is outside the allowed range.',
   'errors.own_profile_only': 'You can only change your own preferences.',

@@ -68,6 +68,10 @@ class PortalRequestOut(BaseModel):
     requester_id: uuid.UUID
     on_behalf_of_id: uuid.UUID | None = None
     catalog_item_id: uuid.UUID | None = None
+    order_id: uuid.UUID | None = Field(
+        default=None,
+        description="The order it was raised in with other items (WP-047b S4b; REQ-SR-013).",
+    )
     answers: dict[str, Any] = Field(default_factory=dict)
     approval_status: str | None = None
     # WP-047a S1: how many (REQ-SR-014), when needed and when expected (REQ-SR-015).
@@ -143,6 +147,7 @@ def _out(
         requester_id=r.requester_id,
         on_behalf_of_id=r.on_behalf_of_id,
         catalog_item_id=r.catalog_item_id,
+        order_id=r.order_id,
         answers=dict(found.answers),  # filtered by the service: the requester's questions only
         approval_status=r.approval_status,
         quantity=r.quantity,

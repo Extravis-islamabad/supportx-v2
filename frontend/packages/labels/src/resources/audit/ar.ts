@@ -1403,6 +1403,8 @@ export const ar: LabelResource = {
   'event_type.work_items.list_settings.changed': 'تم تغيير إعدادات القائمة',
   'event_type.work_items.major.changed': 'تغيّرت حالة الحادثة الكبرى',
   'event_type.work_items.manual.notice': 'إشعار أُرسل يدوياً',
+  'event_type.work_items.order.changed': 'تغيّر الطلب المجمّع',
+  'event_type.work_items.order.submitted': 'أُرسل الطلب المجمّع',
   'event_type.work_items.part.changed': 'تغيّرت مهمة أو سجل عمل أو رابط',
   'event_type.work_items.portal_settings.changed': 'تغيّرت إعدادات البوابة',
   'event_type.work_items.problem_repeat.changed': 'تغيّرت قاعدة أو مجموعة حوادث متكررة',

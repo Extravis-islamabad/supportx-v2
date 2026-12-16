@@ -56,6 +56,7 @@ from app.modules.work_items.api.checklist_routes import my_reminders_router
 from app.modules.work_items.api.delegation_routes import router as delegation_router
 from app.modules.work_items.api.draft_routes import router as draft_router
 from app.modules.work_items.api.notify_links import public_router as notify_links_router
+from app.modules.work_items.api.order_routes import router as order_router
 from app.modules.work_items.api.parts_routes import my_tasks_router, my_timers_router
 from app.modules.work_items.api.portal_change_routes import router as portal_change_router
 from app.modules.work_items.api.portal_home_routes import router as portal_home_router
@@ -100,6 +101,7 @@ from app.modules.work_items.service import (
     field_catalogue,
     inbound_mail,
     notifications,
+    orders,
     parts,
     person_data,
     person_mentions,
@@ -307,6 +309,8 @@ tenant_defaults.register("work_items", _seed_defaults)
 module = ModuleSpec(
     name="work_items",
     routers=[
+        # WP-047b S4b: before the service request routes, so `orders` is never a record ID.
+        order_router,
         *(build_router(wtype) for wtype in TYPES.values()),
         # ADM-024 (B): why a person may or may not open a record (roles.manage only)
         *(build_access_router(wtype) for wtype in TYPES.values()),
@@ -335,6 +339,7 @@ module = ModuleSpec(
         my_timers_router,  # WP-046a S3: your running timers (REQ-INC-069)
     ],
     router_features=[
+        SERVICE_REQUEST.feature,  # orders of several items (WP-047b S4b)
         *(wtype.feature for wtype in TYPES.values()),
         *(wtype.feature for wtype in TYPES.values()),  # ADM-024 (B), per type
         INCIDENT.feature,  # the portal
@@ -372,7 +377,7 @@ module = ModuleSpec(
         *portal.PERMISSIONS,  # WP-028 D2 (pending the product owner)
         *SURVEY_PERMISSIONS,  # the survey engine: surveys.manage, surveys.view_results
     ),
-    channels=CHANNELS,
+    channels=[*CHANNELS, orders.ORDER_CHANNEL],  # WP-047b S4b: an order's page
     realtime=ROUTES,
     # REQ-SR-023 AC2: a deactivated approver's pending approvals go to the fallback.
     consumers=[
@@ -384,6 +389,7 @@ module = ModuleSpec(
         search_rebuild.FIELD_ACCESS_CHANGED,  # ADR-047 §6: search text rebuilt, closed meanwhile
         view_audit.VIEW_AUDIT,  # D-176: shared views naming a restricted field go private
         workflow_waits.WORKFLOW_WAITS,  # WP-047a S5 follow-up (REQ-SR-053 AC1)
+        orders.ORDER_STATUS,  # WP-047b S4b (REQ-SR-013 AC3): an order follows its requests
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],

@@ -29,6 +29,7 @@ import {
   usePortalRequestAnswerNames,
   usePortalRequestAgain,
   usePortalRequestSteps,
+  useServiceRequestOrder,
   useSession,
   useWithdrawRequest,
 } from '@supportx/api-client';
@@ -82,6 +83,8 @@ export function ServiceRequestPage() {
   const steps = usePortalRequestSteps(id);
   const approvals = useApprovals(id);
   const item = useCatalogItem(record.data?.catalog_item_id ?? undefined);
+  // WP-047b S4b: sent with other items; the strip shows only when the order is theirs to read.
+  const order = useServiceRequestOrder(record.data?.order_id);
   // "Request again" (WP-047a S1; REQ-SR-016): one's own requests only (the server's rule too).
   const again = usePortalRequestAgain(record.data?.reach === 'own' ? id : null);
   const navigate = useNavigate();
@@ -235,6 +238,21 @@ export function ServiceRequestPage() {
             ))}
         </Flex>
       </Flex>
+      {order.data !== undefined && (
+        <Alert
+          type="info"
+          data-testid="portal-request-order"
+          message={
+            <Flex gap={4} wrap>
+              <span>{t('portal.order.part_of')}</span>
+              <Link to={`/service-requests/orders/${order.data.id}`}>
+                <span dir="ltr">{order.data.display_id}</span>
+              </Link>
+            </Flex>
+          }
+          description={t('portal.order.part_of_hint')}
+        />
+      )}
       {r.portal_status === 'resolved' && mine && (
         <Card title={t('portal.service_requests.received_title')} data-testid="portal-receipt">
           {r.resolution != null && <RichTextView html={r.resolution} />}

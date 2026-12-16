@@ -112,15 +112,14 @@ from app.modules.work_items.domain.types import (
 from app.modules.work_items.infra.models import WorkItem, WorkItemCategory, WorkItemDowntime
 from app.modules.work_items.service import (
     answer_names,
-    asset_links,
     change_links,
     ci_links,
     custom_values,
     drafts,
-    form_links,
     reads,
     record_copies,
     release_links,
+    request_raise,
     requester_requests,
     resolution,
     restarts,
@@ -164,7 +163,6 @@ CONFLICT: Responses = {
 
 
 # REQ-AST-025: the record types that link assets (the incident and request forms, e-mail).
-_WITH_ASSETS = frozenset({WorkItemTypeCode.INCIDENT, WorkItemTypeCode.SERVICE_REQUEST})
 
 
 class BreachReasonIn(BaseModel):
@@ -3366,39 +3364,11 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
 
         async def run() -> Created:
             values = body.model_dump(exclude_unset=True)
-            from_record = values.pop("from_record_id", None)
-            if from_record is not None and wtype.code is not WorkItemTypeCode.CHANGE:
-                raise service.field_errors([("from_record_id", "not_allowed")])
             draft_form_key = values.pop("draft_form_key", None)
-            asset_ids = values.pop("asset_ids", None) or []
-            if asset_ids and wtype.code not in _WITH_ASSETS:
-                raise service.field_errors([("asset_ids", "not_allowed")])
-            ci_ids = values.pop("ci_ids", None) or []
-            if ci_ids and not ci_links.links_cis(wtype):
-                raise service.field_errors([("ci_ids", "not_allowed")])
-            view = await service.create(
-                session,
-                subject,
-                wtype,
-                values,
-                source=source_of(request),
-                holders=policy,
-            )
-            if from_record is not None:  # REQ-CHG-002: linked to its source, on both records
-                await change_links.link_new(
-                    session, subject, view.record, from_record, source=source_of(request)
-                )
-            if asset_ids:  # REQ-AST-025: in the same transaction as the record
-                await asset_links.link_new(
-                    session, subject, view.record, asset_ids, source=source_of(request)
-                )
-            if ci_ids:  # WP-053 S5 (REQ-SR-019 AC1): attached even with no CI field shown
-                await ci_links.link_new(
-                    session, subject, view.record, ci_ids, source=source_of(request)
-                )
-            # WP-047b S2c (REQ-CAT-009 AC3): a request's chosen assets and CIs, linked.
-            await form_links.link_form_records(
-                session, subject, view.record, source=source_of(request)
+            # The record and what was chosen with it (its source, assets, CIs, answers' records),
+            # as each line of an order raises it too (WP-047b S4b).
+            view = await request_raise.raise_record(
+                session, subject, wtype, values, source=source_of(request), holders=policy
             )
             # REQ-INC-019: the sender's own kept draft of the form goes with the save (lane B 8).
             await drafts.saved(session, subject.user_id, draft_form_key)
@@ -4676,7 +4646,7 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
         add_children_routes(router, wtype)  # WP-046b S2: parent and child incidents
         add_incident_merge_routes(router, wtype)  # WP-046b S2: merge with preview, and undo
     # REQ-AST-025: assets on incidents and requests (the forms and the e-mail ask for them).
-    if wtype.code in _WITH_ASSETS:
+    if wtype.code in request_raise.WITH_ASSETS:
         add_asset_routes(router, wtype)
     # WP-053 S5 (REQ-CMDB-019): CIs on incidents, requests, problems, changes and releases.
     if ci_links.links_cis(wtype):

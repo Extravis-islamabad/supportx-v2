@@ -1499,6 +1499,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/service-requests/my-approvals` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/my-approvals/decided` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/my-tasks` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/service-requests/orders` | `requests.create` | requests.create: all | `service_request` (module, permission) |
+| GET | `/api/v1/service-requests/orders/{order_id}` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/reply-templates` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/reply-templates` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/reply-templates/manage` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |

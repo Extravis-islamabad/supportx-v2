@@ -106,6 +106,14 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        // WP-047b S4b (REQ-SR-013): an order of several items, the requests in it you may see.
+        path: 'service-requests/orders/:id',
+        handle: { titleKey: 'portal.order.title' },
+        lazy: async () => ({
+          Component: (await import('./pages/service-requests/OrderPage')).OrderPage,
+        }),
+      },
+      {
         // WP-047a S4 (REQ-SR-017 AC2): a request made from mail asks its missing answers.
         path: 'service-requests/:id/complete',
         handle: { titleKey: 'portal.complete.title' },
