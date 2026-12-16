@@ -46,6 +46,7 @@ async def _seed(url: str) -> dict[str, uuid.UUID]:
         centres = {
             "it": ("CC-4100", "Information Technology", a, False),
             "fin": ("CC-2000", "Finance", a, False),
+            "hr": ("CC-3000", " Human  Resources", a, False),  # spaces folded on both sides
             "twin1": ("CC-7001", "Operations", a, False),
             "twin2": ("CC-7002", "Operations", a, False),  # the same English name: ambiguous
             "gone": ("CC-9000", "Old projects", a, True),  # removed: never matched
@@ -66,6 +67,7 @@ async def _seed(url: str) -> dict[str, uuid.UUID]:
         orders = {
             "by_code": "  cc-4100 ",  # trimmed, case aside
             "by_name": "finance",  # the one live centre with that English name
+            "spaced_name": "human resources",
             "ambiguous": "Operations",  # two centres: names none
             "close_miss": "CC-41OO",  # letter O, not zero: never fuzzy
             "removed": "CC-9000",
@@ -118,12 +120,15 @@ def test_0271_backfills_exact_matches_only_and_downgrades_keeping_every_text(
         before = asyncio.run(_orders(database.admin_url, ids["a"]))
         db_testing.migrate(database.migrator_url, "0271")
         after = asyncio.run(_orders(database.admin_url, ids["a"]))
-        chosen = {key: after[ids[f"po_{key}"]][0] for key in (
-            "by_code", "by_name", "ambiguous", "close_miss", "removed", "other_tenant", "empty"
-        )}  # fmt: skip
+        cases = [
+            *("by_code", "by_name", "spaced_name", "ambiguous"),
+            *("close_miss", "removed", "other_tenant", "empty"),
+        ]
+        chosen = {key: after[ids[f"po_{key}"]][0] for key in cases}
         assert chosen == {
             "by_code": ids["it"],
             "by_name": ids["fin"],
+            "spaced_name": ids["hr"],
             "ambiguous": None,
             "close_miss": None,
             "removed": None,

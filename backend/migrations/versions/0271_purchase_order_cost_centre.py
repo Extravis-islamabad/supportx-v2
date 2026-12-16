@@ -47,10 +47,12 @@ BEGIN
         -- Else by English name, only when exactly one live centre has it.
         UPDATE purchase_orders AS p SET cost_centre_id = named.id
         FROM (
-            SELECT lower(names ->> 'en') AS name, min(id::text)::uuid AS id
+            -- Both sides folded alike (trimmed, spaces folded, case aside; lane A's #1004 review).
+            SELECT lower(regexp_replace(btrim(names ->> 'en'), '\\s+', ' ', 'g')) AS name,
+                   min(id::text)::uuid AS id
             FROM cost_centres
             WHERE tenant_id = t AND deleted_at IS NULL AND names ->> 'en' IS NOT NULL
-            GROUP BY lower(names ->> 'en')
+            GROUP BY lower(regexp_replace(btrim(names ->> 'en'), '\\s+', ' ', 'g'))
             HAVING count(*) = 1
         ) AS named
         WHERE p.tenant_id = t
