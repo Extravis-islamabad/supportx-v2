@@ -1367,6 +1367,23 @@ async def ensure_releases(admin: Api, requester: str) -> int:
     return made_now
 
 
+async def ensure_po_numbering(admin: Api) -> bool:
+    """D-234: the showcase numbers its purchase orders PO-2026-0142 (the bid's screenshots).
+
+    Saved once: a tenant that already chose a format (or this one) is left as it is.
+    """
+    current = await admin.call("GET", "/api/v1/procurement/settings")
+    if current["version"] > 0:
+        return False
+    await admin.call(
+        "PATCH",
+        "/api/v1/procurement/settings",
+        json={"prefix": "PO", "with_year": True, "padding": 4},
+        version=0,
+    )
+    return True
+
+
 async def fill_lane_a(
     admin: Api,
     people: Mapping[str, str],
@@ -1429,6 +1446,7 @@ class Report:
     audit: int = 0  # a running audit, started, with its marks (WP-049b s3)
     scans: int = 0  # scans of one asset through the discovery port (WP-049b s3)
     cmdb: int = 0  # CI types, CIs, relationships, views, subscribers, a rule (showcase_cmdb)
+    po_numbering: bool = False  # D-234: PO-YYYY-NNNN saved now
     backdated: int = 0
     freshened: int = 0  # step 7: seed records moved to read as of today
     # Between the steps only: step 6's candidates and who acts.
@@ -1507,6 +1525,7 @@ async def fill(
         report.scans = await _ensure_scans(settings, admin)
         # WP-053: CIs and their relationships, so the map and the impact tab show real depth.
         report.cmdb = await cmdb.ensure_cmdb(admin, key, sites, groups)
+        report.po_numbering = await ensure_po_numbering(admin)
         report.admin_id = signed_in[ADMIN.email]
         # Only the seed's own incidents (lane C's shared definition), never others; step 6 also
         # checks each was made by the seed's admin.
@@ -1808,6 +1827,7 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f"  assets made now (products, assets, holders, a loan, a group): {report.assets}\n"
         f"  stock made now (consumables, movements, a minimum, a booking): {report.stock}\n"
         f"  CMDB made now (types, CIs, relationships, views, subscribers, a rule): {report.cmdb}\n"
+        f"  purchase order numbering set now (PO-YYYY-NNNN): {report.po_numbering}\n"
         f"  service requests made now: {report.service_requests}; problems made now:"
         f" {report.problems}; rules made now: {report.rules}; managers set now:"
         f" {report.managers}; catalog items featured now: {report.featured}\n"
