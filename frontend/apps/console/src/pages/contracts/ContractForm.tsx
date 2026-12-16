@@ -1,4 +1,15 @@
-import { App, DatePicker, Flex, Form, Input, InputNumber, Radio, Select, Switch } from 'antd';
+import {
+  App,
+  Button,
+  DatePicker,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+  Switch,
+} from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 
@@ -7,6 +18,7 @@ import {
   useContractTypes,
   useCreateContract,
   useUnits,
+  useTenantSettings,
   useUpdateContract,
   useVendors,
   type Contract,
@@ -134,6 +146,10 @@ export function ContractFormDrawer({
   const { message } = App.useApp();
   const { can } = useAccess();
   const costs = can('contracts.view_costs');
+  // The cost is in the contract's currency, or the tenant's for a new one (as PO prices are;
+  // the coordinator's #970 QA, the R5-UX-42 class).
+  const base = useTenantSettings(costs && contract === undefined).data?.base_currency;
+  const currency = contract?.currency ?? base;
   const [form] = Form.useForm<Draft>();
   const types = useContractTypes();
   const vendors = useVendors(true);
@@ -210,7 +226,10 @@ export function ContractFormDrawer({
       onClose={onClose}
       data-testid="contract-form"
       footer={
-        <Flex justify="end">
+        <Flex justify="end" gap={8}>
+          <Button onClick={onClose} data-testid="contract-cancel">
+            {t('actions.cancel')}
+          </Button>
           <WriteButton
             type="primary"
             loading={create.isPending || update.isPending}
@@ -300,7 +319,10 @@ export function ContractFormDrawer({
           )}
         </Flex>
         {costs && (
-          <Form.Item name="cost" label={t('contract.field.cost')}>
+          <Form.Item
+            name="cost"
+            label={currency ? t('contract.field.cost_in', { currency }) : t('contract.field.cost')}
+          >
             <InputNumber
               min={0}
               step={0.01}

@@ -1,6 +1,7 @@
 // identity_access labels (see ../README.md). English is the reference.
 export const en = {
   'access.ask_admin': 'Ask your administrator for access.',
+  'access.grant_in_roles': 'Access is managed in Admin › Roles.',
   'access.groups': 'Support groups',
   'access.new_groups': 'New support group name',
   'access.new_sites': 'New site name',

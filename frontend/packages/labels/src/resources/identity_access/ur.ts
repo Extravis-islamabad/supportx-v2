@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ur: LabelResource = {
   'access.ask_admin': 'رسائی کے لیے اپنے منتظم سے کہیں۔',
+  'access.grant_in_roles': 'رسائی کا انتظام ایڈمن › کردار میں ہوتا ہے۔',
   'access.groups': 'سپورٹ گروپس',
   'access.new_groups': 'نئے سپورٹ گروپ کا نام',
   'access.new_sites': 'نئی سائٹ کا نام',

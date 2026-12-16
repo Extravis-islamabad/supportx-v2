@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ar: LabelResource = {
   'access.ask_admin': 'اطلب الصلاحية من المسؤول.',
+  'access.grant_in_roles': 'يُدار الوصول من الإدارة › الأدوار.',
   'access.groups': 'مجموعات الدعم',
   'access.new_groups': 'اسم مجموعة دعم جديدة',
   'access.new_sites': 'اسم موقع جديد',
