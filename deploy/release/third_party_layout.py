@@ -36,9 +36,10 @@ Copy = Callable[[str, Path, str], None]
 ORAS = os.environ.get("ORAS", "oras")  # pinned by the release workflow (setup-oras)
 
 
-# A registry's passing trouble: worth another try. A missing manifest, a refused login or a bad
-# reference never gets better by waiting, so it fails at once (the coordinator, 12-17: twice in
-# an hour on one image, which said nothing about why).
+# A registry's passing trouble: worth another try (the coordinator, 12-17: twice in an hour on
+# one image, with nothing to say why). A missing manifest or a bad reference never gets better by
+# waiting, so it fails at once. The one login message retried is marked below: our pulls are
+# anonymous, so it can only be Docker Hub's block.
 TRANSIENT = re.compile(
     r"toomanyrequests|too many requests|\b429\b|\b50[0234]\b|timeout|timed out|"
     r"connection reset|connection refused|EOF|i/o timeout|TLS handshake|temporar|"
