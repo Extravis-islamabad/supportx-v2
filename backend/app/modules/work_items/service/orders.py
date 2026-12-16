@@ -30,6 +30,7 @@ from app.modules.work_items.service.realtime import ORDER_KIND
 from app.shared.db.display_ids import next_display_id
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.history import Source
+from app.shared.ids import new_id
 from app.shared.realtime import ChannelAccess, ChannelRequest, ChannelSpec
 from app.shared.tenants import Keep
 
@@ -113,7 +114,7 @@ async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
             ]
         )
     order = ServiceRequestOrder(
-        id=uuid.uuid4(),
+        id=new_id(),
         tenant_id=subject.tenant_id,
         display_id=await next_display_id(session, ORDER_PREFIX),
         requester_id=requester_id,
@@ -146,6 +147,11 @@ async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
             raise _line_error(index, error) from error
         view.record.order_id = order.id
         made.append(view.record)
+    # Lane A's review: a request can be born ended (a rule closing it as it is raised), and then
+    # no status change ever reaches the close consumer; the order starts as its requests are.
+    if (wanted := rules.status_for(c for _, c in _states(made))) is not rules.OrderStatus.OPEN:
+        order.status = wanted.value
+        order.closed_at = datetime.now(UTC)
     await session.flush()
     await record_event(
         session,

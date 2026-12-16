@@ -163,7 +163,6 @@ CONFLICT: Responses = {
 
 
 # REQ-AST-025: the record types that link assets (the incident and request forms, e-mail).
-_WITH_ASSETS = frozenset({WorkItemTypeCode.INCIDENT, WorkItemTypeCode.SERVICE_REQUEST})
 
 
 class BreachReasonIn(BaseModel):
@@ -4647,7 +4646,7 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
         add_children_routes(router, wtype)  # WP-046b S2: parent and child incidents
         add_incident_merge_routes(router, wtype)  # WP-046b S2: merge with preview, and undo
     # REQ-AST-025: assets on incidents and requests (the forms and the e-mail ask for them).
-    if wtype.code in _WITH_ASSETS:
+    if wtype.code in request_raise.WITH_ASSETS:
         add_asset_routes(router, wtype)
     # WP-053 S5 (REQ-CMDB-019): CIs on incidents, requests, problems, changes and releases.
     if ci_links.links_cis(wtype):

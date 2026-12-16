@@ -10,12 +10,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from sqlalchemy import select, update
 
 from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
 from app.modules.work_items.infra.models import ServiceRequestOrder
-from app.modules.work_items.service import orders
+from app.modules.work_items.service import orders, request_raise
 from app.shared.events import Actor, EventEnvelope, claim
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_approvals_api import MANAGER, manager_of
@@ -68,6 +69,7 @@ async def test_ac1_one_request_per_line_in_one_order(world: World) -> None:
     assert made.status_code == 201, made.text
     body = made.json()
     assert body["display_id"].startswith("ORD-")
+    assert uuid.UUID(body["id"]).version == 7
     assert (body["status"], body["source"], body["hidden"]) == ("open", "cart", 0)
     kids = await children(world, body["id"])
     assert len(kids) == 2
@@ -114,6 +116,27 @@ async def test_a_failed_order_uses_no_order_number(world: World) -> None:
     number = int(first.json()["display_id"].split("-")[1])
     assert second.json()["display_id"] == f"ORD-{number + 1}"
     assert failed.json().get("id") is None
+
+
+async def test_an_order_whose_requests_are_born_ended_starts_closed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane A's review: a request ended as it is raised (a rule closing it) sends no status
+    change, so the order must start closed rather than wait for one forever."""
+    a = world.a
+    item = await an_item(world, a)
+    real = request_raise.raise_record
+
+    async def born_rejected(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401 - passed through
+        view = await real(*args, **kwargs)
+        view.record.status, view.record.status_category = "rejected", "closed"
+        return view
+
+    monkeypatch.setattr(request_raise, "raise_record", born_rejected)
+    made = await submit(world, a, a.requester, [line(item)])
+    assert made.status_code == 201, made.text
+    assert made.json()["status"] == "closed"
+    assert made.json()["closed_at"] is not None
 
 
 async def test_more_than_twenty_lines_is_refused(world: World) -> None:
