@@ -1,20 +1,25 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
-import { Card, Flex, Tag, Typography } from 'antd';
+import { Card, Flex, Typography } from 'antd';
 import { Link } from 'react-router';
 
 import type { CatalogCategory, CatalogItem } from '@supportx/api-client';
 import { CatalogIcon, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { entryPath } from './entries';
+import { deliveryText } from './delivery';
 import { priceText } from './price';
 
-/** One item as a card: its icon, name, summary, and "needs approval" when it has an approval stage. */
+/**
+ * One item as a card: its icon, name, summary, price (when shown) and how long it usually takes.
+ * Haider's portal review (12-15): the delivery time, not a "Needs approval" tag on nearly every
+ * card; whether it needs approval is on the item's page.
+ */
 export function ItemCard({ item }: { item: CatalogItem }) {
   const t = useLabel();
   const { locale, direction, intlLocale } = useAppearance();
   const price = priceText(t, item, intlLocale); // D-184: only when the tenant shows prices
-  // Not when the tenant hides approvals from requesters (REQ-SR-024 AC3).
-  const approval = item.requesters_see_approval && (item.approval?.approvers ?? []).length > 0;
+  const delivery = deliveryText(t, item.expected_delivery, { short: true }); // null: no SLA
+  const fullDelivery = deliveryText(t, item.expected_delivery);
   return (
     <Link
       to={entryPath(item)}
@@ -32,12 +37,15 @@ export function ItemCard({ item }: { item: CatalogItem }) {
             {price !== null && (
               <Typography.Text data-testid={`portal-cat-price-${item.id}`}>{price}</Typography.Text>
             )}
-            {approval && (
-              <span>
-                <Tag data-testid={`portal-cat-needs-approval-${item.id}`}>
-                  {t('portal.catalog.needs_approval')}
-                </Tag>
-              </span>
+            {delivery !== null && (
+              <Typography.Text
+                type="secondary"
+                ellipsis={{ tooltip: fullDelivery }}
+                aria-label={fullDelivery ?? undefined}
+                data-testid={`portal-cat-delivery-${item.id}`}
+              >
+                {delivery}
+              </Typography.Text>
             )}
           </Flex>
           {direction === 'rtl' ? <LeftOutlined aria-hidden /> : <RightOutlined aria-hidden />}

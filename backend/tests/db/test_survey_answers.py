@@ -23,8 +23,8 @@ from app.modules.work_items.service import realtime
 from app.shared.events import EventEnvelope
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_branding_api import slug_of
-from tests.db.test_incidents_api import Org, World, make_org, problem
-from tests.db.test_survey_sending import _closed, _deliver, _survey
+from tests.db.test_incidents_api import CONSOLE, Org, World, make_org, problem
+from tests.db.test_survey_sending import SURVEYS, _closed, _deliver, _survey
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
 
@@ -63,6 +63,106 @@ async def _answer(world: World, org: Org, user: uuid.UUID, invite: uuid.UUID) ->
         "POST", f"/portal/surveys/{invite}/answer", org, user,
         json={"answers": {"overall": "good"}}, headers=PORTAL,
     )  # fmt: skip
+
+
+async def test_req_adm_070_ac3_a_level_added_keeps_past_answers_on_their_level(
+    world: World,
+) -> None:
+    """REQ-ADM-070 AC3 (lane A's recipe, 2026-12-16): answers store the level's code, so adding
+    a level in the middle of the scale (and relabelling one) keeps a past answer on its own
+    level, in the record and in the results, never moved by position."""
+    org = await make_org(world, f"Scale grows {uuid.uuid4().hex[:6]}")
+    three = [
+        {"code": "poor", "label": {"en": "Poor"}},
+        {"code": "good", "label": {"en": "Good"}},
+        {"code": "great", "label": {"en": "Great"}},
+    ]
+    first = await _invite(world, org, scale=three)
+    answered = await world.call(
+        "POST", f"/portal/surveys/{first}/answer", org, org.requester,
+        json={"answers": {"overall": "good"}}, headers=PORTAL,
+    )  # fmt: skip
+    assert answered.status_code == 204, answered.text
+    (invite,) = await world.sql("SELECT definition_id FROM survey_invites WHERE id = $1", first)
+    definition = str(invite["definition_id"])
+    row = (await world.call("GET", f"{SURVEYS}/{definition}", org, org.admin)).json()
+    opened = await world.call(
+        "POST", f"{SURVEYS}/{definition}/draft", org, org.admin,
+        headers={"If-Match": f'"{row["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert opened.status_code == 200, opened.text
+    four = [
+        {"code": "poor", "label": {"en": "Poor"}},
+        {"code": "ok", "label": {"en": "OK"}},  # added in the middle
+        {"code": "good", "label": {"en": "Fine"}},  # relabelled
+        {"code": "great", "label": {"en": "Great"}},
+    ]
+    checked = await world.call(
+        "POST", f"{SURVEYS}/validate?definition_id={definition}", org, org.admin,
+        json={**opened.json()["draft"], "scale": four}, headers=CONSOLE,
+    )  # fmt: skip
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["warnings"] == []  # an added level is no warning; only a dropped one
+    changed = await world.call(
+        "PATCH", f"{SURVEYS}/{definition}", org, org.admin, json={"scale": four},
+        headers={"If-Match": f'"{opened.json()["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert changed.status_code == 200, changed.text
+    published = await world.call(
+        "POST", f"{SURVEYS}/{definition}/publish", org, org.admin,
+        headers={"If-Match": f'"{changed.json()["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert published.status_code == 200, published.text
+    assert published.json()["published_version"] == 2
+    item = await world.create(org, org.admin)
+    assert await _deliver(world, _closed(org, item))
+    (second,) = await world.sql(
+        "SELECT id, version_number FROM survey_invites WHERE tenant_id = $1 AND work_item_id = $2",
+        org.tenant,
+        uuid.UUID(item["id"]),
+    )
+    assert second["version_number"] == 2
+    answered = await world.call(
+        "POST", f"/portal/surveys/{second['id']}/answer", org, org.requester,
+        json={"answers": {"overall": "ok"}}, headers=PORTAL,
+    )  # fmt: skip
+    assert answered.status_code == 204, answered.text
+    stored = await world.sql(
+        "SELECT invite_id, level FROM survey_responses WHERE tenant_id = $1", org.tenant
+    )
+    assert {(r["invite_id"], r["level"]) for r in stored} == {(first, "good"), (second["id"], "ok")}
+    results = await world.call(
+        "POST", "/reports/run", org, org.admin, headers=CONSOLE,
+        json={"definition": {
+            "entity": "survey_response",
+            "filter": {"field": "survey", "op": "eq", "value": definition},
+            "group_by": [{"field": "survey_level"}],
+        }},
+    )  # fmt: skip
+    assert results.status_code == 200, results.text
+    counts = {r["keys"][0].rsplit(":", 1)[-1]: r["values"][0] for r in results.json()["rows"]}
+    assert counts == {"good": 1, "ok": 1}  # the old answer is still "good", not shifted to "ok"
+
+
+async def test_req_adm_070_ac2_the_api_refuses_an_answer_without_a_required_one(
+    world: World,
+) -> None:
+    """REQ-ADM-070 AC2, the API half (the browser half is the portal's surveys.test.tsx): no
+    answer to the required rating is refused with the field named, and nothing is saved."""
+    org = await make_org(world, f"Answer required {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org)
+    refused = await world.call(
+        "POST", f"/portal/surveys/{invite}/answer", org, org.requester,
+        json={"answers": {}}, headers=PORTAL,
+    )  # fmt: skip
+    assert refused.status_code == 422, refused.text
+    assert [(e["field"], e["code"]) for e in refused.json()["errors"]] == [
+        ("body.answers.overall", "required")
+    ], refused.text
+    saved = await world.sql(
+        "SELECT count(*) AS n FROM survey_responses WHERE tenant_id = $1", org.tenant
+    )
+    assert saved[0]["n"] == 0
 
 
 async def _answered_events(world: World, org: Org) -> list[dict[str, Any]]:

@@ -247,6 +247,7 @@ describe('RealtimeProvider and hooks', () => {
     expect(queryClient.getQueryState(queryKeys.entitlements)?.isInvalidated).toBe(true);
   });
 
+  // Also REQ-ADM-031 AC3: after a group is joined, every open queue view asks again.
   it('ADR-047: an access change makes every open record ask again (a field just hidden)', () => {
     const record = ['incidents', 'record', 'i-1'];
     queryClient.setQueryData(record, { stale: false });

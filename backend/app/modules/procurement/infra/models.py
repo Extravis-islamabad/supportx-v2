@@ -1,4 +1,8 @@
-"""Procurement tables (WP-049a s2: vendors; WP-054 S1: contracts, their types and items)."""
+"""Procurement tables.
+
+WP-049a s2: vendors; WP-054 S1: contracts, their types and items; WP-065 B1: purchase orders
+and their lines.
+"""
 
 import uuid
 from datetime import date, datetime
@@ -24,7 +28,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, Unmapped, mapped_column, unmapped_column
 
-from app.shared.db.models import Base, TenantEntity, TenantKeyed
+from app.shared.db.models import Base, TenantEntity, TenantKeyed, utc_now
 
 CONTRACT_STATUSES = ("draft", "active", "expired", "renewed", "canceled")
 CONTRACT_TERMS = ("fixed", "open")
@@ -140,6 +144,25 @@ class Contract(TenantEntity):
         ),
         CheckConstraint("comments IS NULL OR length(comments) <= 10000", name="comments_length"),
         CheckConstraint("parent_id IS DISTINCT FROM id", name="not_own_parent"),
+        # WP-065 B4 (0261; REQ-CON-006..008, D-230): renewals and their reminders.
+        ForeignKeyConstraint(
+            ["tenant_id", "renewed_from_id"],
+            ["contracts.tenant_id", "contracts.id"],
+            name="fk_contracts_renewed_from",
+        ),
+        CheckConstraint(
+            "reminder_days IS NULL OR (cardinality(reminder_days) BETWEEN 1 AND 10"
+            " AND 0 < ALL(reminder_days) AND 3650 >= ALL(reminder_days))",
+            name="reminder_days_valid",
+        ),
+        CheckConstraint("cardinality(notify_ids) <= 10", name="notify_ids_count"),
+        CheckConstraint(
+            "(NOT auto_renew OR renew_months IS NOT NULL)"
+            " AND (renew_months IS NULL OR renew_months BETWEEN 1 AND 120)",
+            name="auto_renew_months",
+        ),
+        CheckConstraint("renewed_from_id IS DISTINCT FROM id", name="not_own_renewal"),
+        Index("ix_contracts_tenant_renewed_from", "tenant_id", "renewed_from_id"),
         Index("ix_contracts_tenant_updated", "tenant_id", "updated_at", "id"),
         Index("ix_contracts_tenant_status_ends", "tenant_id", "status", "ends_on", "id"),
         Index("ix_contracts_tenant_vendor", "tenant_id", "vendor_id", "id"),
@@ -174,6 +197,39 @@ class Contract(TenantEntity):
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(CONTRACT_SEARCH_VECTOR, persisted=True)
     )
+    # WP-065 B4 (0261): NULL reminds at the default lead times (90/60/30/7, D-230).
+    reminder_days: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    notify_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid()), server_default=text("'{}'::uuid[]")
+    )
+    auto_renew: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    renew_months: Mapped[int | None] = mapped_column(Integer)
+    renewed_from_id: Mapped[uuid.UUID | None]
+
+
+class ContractReminder(TenantKeyed, Base):
+    """A renewal reminder due for one period of a contract, written once (REQ-CON-006)."""
+
+    __tablename__ = "contract_reminders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "contract_id"],
+            ["contracts.tenant_id", "contracts.id"],
+            name="fk_contract_reminders_contract",
+        ),
+        UniqueConstraint(
+            "tenant_id", "contract_id", "ends_on", "days", name="uq_contract_reminders_due"
+        ),
+        CheckConstraint("days > 0", name="days_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    contract_id: Mapped[uuid.UUID]
+    ends_on: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(Integer)
+    # False: passed over (a longer lead time already gone when the contract was made or edited).
+    sent: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class ContractItem(TenantKeyed, Base):
@@ -200,3 +256,131 @@ class ContractItem(TenantKeyed, Base):
     item_id: Mapped[uuid.UUID]
     added_at: Mapped[datetime] = mapped_column(server_default=func.now())
     added_by: Mapped[uuid.UUID | None]
+
+
+PO_STATUSES = (
+    "draft",
+    "pending_approval",
+    "approved",
+    "ordered",
+    "partly_received",
+    "received",
+    "closed",
+    "canceled",
+)
+PO_LINE_KINDS = ("asset", "consumable", "software", "service")
+PO_SEARCH_VECTOR = (
+    "sx_search_vector(title || ' ' || display_id || ' ' || replace(display_id, '-', ' '),"
+    " coalesce(cost_centre, '') || ' ' || coalesce(notes, ''))"
+)
+
+
+class PurchaseOrder(TenantEntity):
+    """One purchase order (WP-065 B1; PUR-005..008)."""
+
+    __tablename__ = "purchase_orders"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_purchase_orders_tenant_id_id"),
+        UniqueConstraint("tenant_id", "display_id", name="uq_purchase_orders_tenant_id_display_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "vendor_id"],
+            ["vendors.tenant_id", "vendors.id"],
+            name="fk_purchase_orders_vendor",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "contract_id"],
+            ["contracts.tenant_id", "contracts.id"],
+            name="fk_purchase_orders_contract",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "requester_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_purchase_orders_requester",
+        ),
+        CheckConstraint("length(btrim(title)) BETWEEN 1 AND 200", name="title_length"),
+        CheckConstraint(_codes("status", PO_STATUSES), name="status_code"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency_code"),
+        CheckConstraint(
+            "tax_rate IS NULL OR (tax_rate >= 0 AND tax_rate <= 100)", name="tax_rate_range"
+        ),
+        CheckConstraint(
+            "subtotal >= 0 AND tax_amount >= 0 AND total = subtotal + tax_amount",
+            name="totals",
+        ),
+        CheckConstraint(
+            "cost_centre IS NULL OR length(cost_centre) <= 100", name="cost_centre_length"
+        ),
+        CheckConstraint(
+            "deliver_note IS NULL OR length(deliver_note) <= 300", name="deliver_note_length"
+        ),
+        CheckConstraint("notes IS NULL OR length(notes) <= 10000", name="notes_length"),
+        Index("ix_purchase_orders_tenant_updated", "tenant_id", "updated_at", "id"),
+        Index("ix_purchase_orders_tenant_status", "tenant_id", "status", "needed_by", "id"),
+        Index("ix_purchase_orders_tenant_vendor", "tenant_id", "vendor_id", "id"),
+        Index("ix_purchase_orders_tenant_contract", "tenant_id", "contract_id"),
+        Index("ix_purchase_orders_tenant_requester", "tenant_id", "requester_id"),
+        Index("ix_purchase_orders_custom", "custom", postgresql_using="gin"),
+        Index("ix_purchase_orders_search_vector", "search_vector", postgresql_using="gin"),
+    )
+
+    display_id: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(200))
+    vendor_id: Mapped[uuid.UUID]
+    contract_id: Mapped[uuid.UUID | None]
+    requester_id: Mapped[uuid.UUID]
+    status: Mapped[str] = mapped_column(String(20), server_default="draft")
+    # Free text until cost centres are records (B7, D-231).
+    cost_centre: Mapped[str | None] = mapped_column(String(100))
+    # A site by ID (organization's; rule e: no foreign key) and where in it.
+    deliver_site_id: Mapped[uuid.UUID | None]
+    deliver_note: Mapped[str | None] = mapped_column(String(300))
+    needed_by: Mapped[date | None] = mapped_column(Date)
+    # The tenant's one currency until REQ-PUR-019, stored per row (as contracts).
+    currency: Mapped[str] = mapped_column(String(3))
+    # Sales tax in percent (18.00 = 18 %); null: none.
+    tax_rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # Kept by the service on every line change (the list sorts and filters on total).
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(16, 2), server_default="0")
+    tax_amount: Mapped[Decimal] = mapped_column(Numeric(16, 2), server_default="0")
+    total: Mapped[Decimal] = mapped_column(Numeric(16, 2), server_default="0")
+    notes: Mapped[str | None] = mapped_column(Text)
+    status_changed_at: Mapped[datetime | None]
+    custom: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    search_vector: Unmapped[Any] = unmapped_column(
+        TSVECTOR, Computed(PO_SEARCH_VECTOR, persisted=True)
+    )
+
+
+class PurchaseOrderLine(TenantKeyed, Base):
+    """One line of an order: changed with its order (the order's version and history)."""
+
+    __tablename__ = "purchase_order_lines"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "purchase_order_id"],
+            ["purchase_orders.tenant_id", "purchase_orders.id"],
+            name="fk_purchase_order_lines_order",
+        ),
+        CheckConstraint(_codes("kind", PO_LINE_KINDS), name="kind_code"),
+        CheckConstraint("length(btrim(item_text)) BETWEEN 1 AND 300", name="item_text_length"),
+        CheckConstraint("quantity BETWEEN 1 AND 1000000", name="quantity_range"),
+        CheckConstraint(
+            "received_quantity >= 0 AND received_quantity <= quantity", name="received_range"
+        ),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="unit_cost_not_negative"),
+        Index("ix_purchase_order_lines_order", "tenant_id", "purchase_order_id", "position"),
+        Index("ix_purchase_order_lines_product", "tenant_id", "product_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    purchase_order_id: Mapped[uuid.UUID]
+    position: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))
+    item_text: Mapped[str] = mapped_column(String(300))
+    # A catalogue product by ID (assets'; rule e: no foreign key).
+    product_id: Mapped[uuid.UUID | None]
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    received_quantity: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)

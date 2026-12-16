@@ -57,6 +57,11 @@ export const ur: LabelResource = {
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
+  'errors.approval_one_by_one':
+    'اس کا فیصلہ الگ سے، اس کی رقم دیکھ کر ہوتا ہے: منظور کرنے کے لیے اسے کھولیں۔',
+  'errors.approval_own_request': 'آپ اپنی درخواست اپنے گروپ کے ذریعے منظور نہیں کر سکتے۔',
+  'errors.approval_own_side':
+    'یہ آپ نے درج کیا ہے یا آپ درج کرنے والے کی جانب سے فیصلہ کر رہے ہیں، اس لیے آپ اسے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
@@ -242,9 +247,13 @@ export const ur: LabelResource = {
     'اس آئٹم کی درخواستیں موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اس کے بجائے اسے ختم کریں۔',
   'errors.catalog_item_incomplete': 'طے شدہ وقت پر آئٹم مکمل نہیں تھا، اس لیے یہ مسودہ ہی رہا۔',
   'errors.catalog_item_not_found': 'یہ کیٹلاگ آئٹم موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_not_published': 'یہ آئٹم ابھی شائع نہیں ہوا۔ پہلے اسے شائع کریں۔',
+  'errors.catalog_item_nothing_to_discard': 'رد کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
+  'errors.catalog_item_nothing_to_publish': 'شائع کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
   'errors.catalog_item_retired':
     'یہ آئٹم اب پیش نہیں کیا جاتا، اس لیے اسے دوبارہ درخواست نہیں کیا جا سکتا۔',
   'errors.catalog_item_unavailable': 'یہ آئٹم اس وقت آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_version_not_found': 'آئٹم کا یہ ورژن نہیں ملا۔',
   'errors.category_not_found': 'یہ زمرہ موجود نہیں۔',
   'errors.certificate_invalid':
     'سرٹیفکیٹ پڑھا نہیں جا سکا۔ PEM کو اس کی پرائیویٹ کی کے ساتھ پیسٹ کریں۔',
@@ -278,6 +287,7 @@ export const ur: LabelResource = {
   'errors.contract_action_not_allowed': 'اس حالت کے معاہدے پر یہ نہیں ہو سکتا۔',
   'errors.contract_cannot_activate':
     'یہ معاہدہ ابھی فعال نہیں ہو سکتا۔ اس کی تاریخیں اور وینڈر دیکھیں۔',
+  'errors.contract_cannot_renew': 'صرف فعال یا ختم شدہ مقررہ مدت کا معاہدہ تجدید ہو سکتا ہے۔',
   'errors.contract_closed': 'یہ معاہدہ {{status}} ہے اور تبدیل نہیں ہو سکتا۔',
   'errors.contract_has_children':
     'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
@@ -572,12 +582,17 @@ export const ur: LabelResource = {
   'errors.field.conflict_blocks':
     'روکنے والا ٹکراؤ تسلیم نہیں کیا جا سکتا۔ کوئی اور وقت چنیں، یا اجازت رکھنے والا وجہ کے ساتھ اسے آگے بڑھنے دے سکتا ہے۔',
   'errors.field.conflict_not_found': 'یہ ٹکراؤ اب موجود نہیں۔ فہرست موجودہ ٹکراؤ دکھاتی ہے۔',
+  'errors.field.contract_auto_renew_fixed_only': 'صرف مقررہ مدت کا معاہدہ خود بخود تجدید ہوتا ہے۔',
   'errors.field.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ کے بعد ہونی چاہیے۔',
   'errors.field.contract_end_required': 'مقررہ مدت کے معاہدے کو اختتامی تاریخ درکار ہے۔',
   'errors.field.contract_open_term_has_end':
     'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
   'errors.field.contract_parent_loop':
     'معاہدہ براہِ راست یا دوسروں کے ذریعے اپنا والد نہیں ہو سکتا۔',
+  'errors.field.contract_reminder_days_range': 'ہر یاددہانی دنوں کی پوری تعداد ہے، 1 سے 3650 تک۔',
+  'errors.field.contract_reminder_days_repeat': 'ہر پیشگی مدت صرف ایک بار۔',
+  'errors.field.contract_reminders_count': '1 سے {{max}} تک یاددہانیاں مقرر کریں۔',
+  'errors.field.contract_renewal_starts_early': 'نئی مدت موجودہ مدت کے آغاز کے بعد شروع ہوتی ہے۔',
   'errors.field.contract_type_built_in': 'بلٹ اِن قسم کا نام بدلا نہیں جا سکتا۔',
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
   'errors.field.contract_type_name_too_long':
@@ -818,6 +833,11 @@ export const ur: LabelResource = {
     'https:// والا پتہ استعمال کریں: API ٹوکن کبھی سادہ http پر نہیں بھیجا جاتا۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_kind_invalid': 'ہر MonetX قسم میں 1 سے 60 حروف ہوں۔',
+  'errors.field.monitoring_kind_map_invalid': 'MonetX اقسام کی فہرست دیں اور ہر ایک کیا بنے گی۔',
+  'errors.field.monitoring_kind_map_too_large': 'زیادہ سے زیادہ 100 اقسام جوڑی جا سکتی ہیں۔',
+  'errors.field.monitoring_kind_not_lowercase': 'ہر MonetX قسم چھوٹے حروف میں لکھیں۔',
+  'errors.field.monitoring_kind_target_unknown': 'موجود قسم منتخب کریں۔',
   'errors.field.monitoring_link_template_invalid':
     'اس کنکشن کے MonetX پر (اسی ہوسٹ اور پورٹ کے ساتھ) ایسا پتہ درج کریں جو https:// یا http:// سے شروع ہو، اس میں صارف نام نہ ہو، اور صرف دکھایا گیا پلیس ہولڈر ہو۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
@@ -908,6 +928,7 @@ export const ur: LabelResource = {
   'errors.field.port_not_allowed': 'میل پورٹ استعمال کریں: 993 (TLS) یا 143۔',
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
+  'errors.field.purchase_order_contract_vendor': 'اس آرڈر کے فروش کنندہ کا معاہدہ منتخب کریں۔',
   'errors.field.quantity_over_max': 'آپ زیادہ سے زیادہ {{max}} مانگ سکتے ہیں۔',
   'errors.field.question_too_long': 'سوال زیادہ سے زیادہ 2,000 حروف کا ہو سکتا ہے۔',
   'errors.field.range_end_before_start': 'اختتام آغاز کے بعد ہونا چاہیے۔',
@@ -1495,6 +1516,13 @@ export const ur: LabelResource = {
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
   'errors.privilege_escalation': 'آپ وہ رسائی نہیں دے سکتے جو خود آپ کے پاس نہیں۔',
   'errors.problem_closed': '{{display_id}} بند ہے، اس لیے ضم نہیں ہو سکتا۔',
+  'errors.purchase_order_action_not_allowed': 'اس حیثیت کے خریداری آرڈر پر یہ نہیں ہو سکتا۔',
+  'errors.purchase_order_action_refused': 'یہ خریداری آرڈر ابھی اس کے لیے تیار نہیں۔',
+  'errors.purchase_order_line_not_found': 'یہ سطر موجود نہیں یا ہٹا دی گئی۔',
+  'errors.purchase_order_not_deletable':
+    'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
+  'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
+  'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
   'errors.quick_sign_in_not_configured':
     'اس اسٹیک پر فوری سائن اِن سیٹ اپ نہیں: make dev-quick-sign-in چلائیں۔',
   'errors.quick_sign_in_refused': 'Keycloak نے یہ فوری سائن اِن مسترد کر دیا۔',

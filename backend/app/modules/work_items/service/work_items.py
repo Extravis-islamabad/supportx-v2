@@ -2804,6 +2804,8 @@ def _item_columns(
         }
     return {
         "catalog_item_id": item.item_id,
+        # WP-047b S4a (REQ-CAT-025 AC1): the item's version it is raised on, kept for good.
+        "catalog_item_version": item.version,
         "answers": ruled_answers(item, values.get("answers")),
         "approval_status": status.value,
         "sla_counts_approval": item.needs_approval and item.count_approval_time,
@@ -5991,7 +5993,9 @@ async def refresh_expected_delivery(
     """
     if record.catalog_item_id is None:
         return
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     expected = (
         None
         if item is None

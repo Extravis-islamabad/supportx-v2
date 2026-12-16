@@ -156,9 +156,21 @@ export const queryKeys = {
     all: ['cost-centres'] as const, // organization.cost_centre.changed refetches everything here
     list: (retired: boolean) => ['cost-centres', 'list', retired] as const,
   },
+  contracts: {
+    all: ['contracts'] as const,
+    list: (query: object) => ['contracts', 'list', query] as const,
+    detail: (id: string, trashed: boolean) => ['contracts', 'detail', id, trashed] as const,
+    items: (id: string, kind: string) => ['contracts', 'items', id, kind] as const,
+    types: ['contracts', 'types'] as const,
+  },
   vendors: {
     all: ['vendors'] as const, // procurement.vendors_changed refetches everything here
     list: (activeOnly: boolean) => ['vendors', 'list', activeOnly] as const,
+  },
+  purchaseOrders: {
+    all: ['purchase-orders'] as const,
+    list: (query: object) => ['purchase-orders', 'list', query] as const,
+    detail: (id: string, trashed: boolean) => ['purchase-orders', 'detail', id, trashed] as const,
   },
   cmdb: {
     all: ['cmdb'] as const,

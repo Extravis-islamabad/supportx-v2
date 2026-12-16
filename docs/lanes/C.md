@@ -12,39 +12,37 @@ WP-057 security hardening. Lane C blocks files, permissions, outbound calls, CI 
 
 ## Current WP
 
-**WP-057 S5c (2026-11-24):** roles and support groups from identity provider groups (REQ-SEC-014), migration
-0201.
-- The plan is approved by lane B (who blocks it, with six conditions) and by the coordinator.
-- Step 0, lane B's real-Keycloak spike on the transport, comes first.
-- Then S5c-1 (backend) and S5c-2 (screens).
+**Release 1 verify-and-cite pass, reports and survey admin (2026-12-16, branch
+`test/r1-cite-reports-surveys`, no migration).** Each R1 row in the area gets a test that asserts
+its acceptance criteria and cites the ID (a partial cite names the AC). Unbuilt criteria go to
+the coordinator as sized gaps.
 
-**After S5c:** WP-057 S6, then the D-175 queue: WP-060, 061, 063, 059b/c, 062b, and the MVP gaps.
+**Also in flight:**
+- **WP-047b S4b-1, orders (#981, draft, migration 0251):** reviewed by lane A and the
+  coordinator; it waits for its migration turn after lane B's demo chain.
+- **WP-047b S4b-2, the portal cart:** plan approved 2026-12-16; built after #981 merges (no
+  migration).
+- **Portal polish drafts waiting on the product owner:** #966, #973, #974 (migration 0268 at
+  its turn), #976.
 
-**Merged 2026-11-24:**
-- #609: realtime `covers` plus the `channel-covers` rule;
-- #613: the D-180 masked-names Vitest;
-- #614: the reports-home CMDB tab.
-
-**In the queue:** #616 (portal covers).
-
-**Waiting on the product owner:** asset delete by vendor support (`assets.delete`, or
-`assets.manage` never).
+**Next:** the same pass for people, groups and sites (ADM-001/007/031/032/037/039; the owning
+lane reviews), then the AI deployment rows (AI-003/004/058).
 
 ## Branch
 
-- `fix/channel-covers-portal` (#616, queued)
-- `chore/lane-c-ci-bundle-11-24` (this bundle: the route map's Feature column)
+- `test/r1-cite-reports-surveys` (this pass)
+- `feat/wp-047b-s4b1-orders-lanec` (#981)
 
 ## Worktree
 
-- `../supportx-v2-portalcovers`
-- `../supportx-v2-cibundle`
+- `../supportx-v2-cite`
+- `../supportx-v2-portal`
 
 ## Claimed migration
 
 - **Merged:** 0027, 0029, 0031, 0035, 0036, 0041, 0046, 0048, 0050, 0051, 0055, 0060, 0061,
   0066 to 0069 and 0071. Later ones are in each PR and in `backend/migrations/versions`.
-- **Claimed:** 0201, WP-057 S5c-1 (`idp_group_mappings`, `access_sources`, `managed`).
+- **Claimed:** 0251 (WP-047b S4b-1, #981) and 0268 (R5-UX-43, #974).
 
 ## Claimed decisions
 

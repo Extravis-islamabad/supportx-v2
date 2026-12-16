@@ -1,6 +1,7 @@
 """Names of a contract's references, as the reader may see them (WP-054 S1; rule d).
 
-A contract points at an owner (a person), a vendor, sites and a parent contract. The list and the
+A contract points at an owner (a person), the people it tells of renewals (WP-065 B4), a vendor,
+sites and a parent contract. The list and the
 record name them here, never by ID. Each kind is named once per response:
 
 - the owner by display name (identity_access.user_names), as every history line names its actor;
@@ -39,7 +40,7 @@ async def names_for(
 ) -> dict[str, RefName]:
     """{referenced id: how it reads} for every reference of `rows`, one query per kind."""
     rows = list(rows)
-    people = {str(r.owner_id) for r in rows}
+    people = {str(r.owner_id) for r in rows} | {str(p) for r in rows for p in (r.notify_ids or [])}
     vendors = {r.vendor_id for r in rows}
     sites = {str(s) for r in rows for s in (r.site_ids or [])}
     parents = {r.parent_id for r in rows if r.parent_id is not None}

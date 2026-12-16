@@ -1123,6 +1123,22 @@ export const ur: LabelResource = {
     'مسائل کی بنیادی وجہ پڑھیں، جو کسی حفاظتی کمزوری کو بیان کر سکتی ہے۔',
   'permission.profile.edit': 'اپنی پروفائل میں ترمیم کریں',
   'permission.profile.edit.description': 'اپنا جوابی دستخط اور ٹائم زون تبدیل کریں۔',
+  'permission.purchase_orders.cancel': 'خریداری آرڈرز منسوخ کریں',
+  'permission.purchase_orders.cancel.description':
+    'کچھ پہنچنے سے پہلے خریداری آرڈر وجہ کے ساتھ منسوخ کریں۔',
+  'permission.purchase_orders.create': 'خریداری آرڈرز درج کریں',
+  'permission.purchase_orders.create.description': 'خریداری آرڈر بطور مسودہ درج کریں۔',
+  'permission.purchase_orders.delete': 'خریداری آرڈرز حذف کریں',
+  'permission.purchase_orders.delete.description':
+    'مسودہ یا منسوخ خریداری آرڈرز ردی کی ٹوکری میں ڈالیں اور بحال کریں۔',
+  'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
+  'permission.purchase_orders.edit.description':
+    'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.view': 'خریداری آرڈرز دیکھیں',
+  'permission.purchase_orders.view.description': 'خریداری آرڈرز، ان کی سطریں اور تاریخ دیکھیں۔',
+  'permission.purchase_orders.view_costs': 'خریداری آرڈر کی قیمتیں دیکھیں',
+  'permission.purchase_orders.view_costs.description':
+    'فی اکائی قیمتیں، سطر کے مجموعے، ٹیکس اور کل دیکھیں اور درج کریں۔ اس کے بغیر یہ کبھی دکھائی یا بھیجی نہیں جاتیں۔',
   'permission.releases.add_note': 'ریلیزز پر نجی نوٹس شامل کریں',
   'permission.releases.add_note.description': 'ریلیزز پر صرف عملے کے لیے نوٹس لکھیں۔',
   'permission.releases.approve': 'ریلیزز کی منظوری دیں',
@@ -1333,6 +1349,7 @@ export const ur: LabelResource = {
   'permission_module.people': 'ذاتی ڈیٹا',
   'permission_module.problems': 'مسائل',
   'permission_module.profile': 'پروفائل',
+  'permission_module.purchase_orders': 'خریداری آرڈرز',
   'permission_module.releases': 'ریلیزز',
   'permission_module.reports': 'رپورٹس',
   'permission_module.requests': 'سروس درخواستیں',

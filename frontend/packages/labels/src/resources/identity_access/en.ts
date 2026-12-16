@@ -1127,6 +1127,23 @@ export const en = {
     'Read the root cause of problems, which may describe a security weakness.',
   'permission.profile.edit': 'Edit own profile',
   'permission.profile.edit.description': 'Change your own reply signature and time zone.',
+  'permission.purchase_orders.cancel': 'Cancel purchase orders',
+  'permission.purchase_orders.cancel.description':
+    'Cancel a purchase order before anything arrives, with a reason.',
+  'permission.purchase_orders.create': 'Raise purchase orders',
+  'permission.purchase_orders.create.description': 'Raise a purchase order as a draft.',
+  'permission.purchase_orders.delete': 'Delete purchase orders',
+  'permission.purchase_orders.delete.description':
+    'Move draft or cancelled purchase orders to the trash and restore them.',
+  'permission.purchase_orders.edit': 'Edit purchase orders',
+  'permission.purchase_orders.edit.description':
+    'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.view': 'See purchase orders',
+  'permission.purchase_orders.view.description':
+    'See purchase orders, their lines and their history.',
+  'permission.purchase_orders.view_costs': 'See purchase order prices',
+  'permission.purchase_orders.view_costs.description':
+    'See and set unit prices, line totals, tax and totals. Without it they are never shown or sent.',
   'permission.releases.add_note': 'Add private notes on releases',
   'permission.releases.add_note.description': 'Write staff-only notes on releases.',
   'permission.releases.approve': 'Approve releases',
@@ -1336,6 +1353,7 @@ export const en = {
   'permission_module.people': 'Personal data',
   'permission_module.problems': 'Problems',
   'permission_module.profile': 'Profile',
+  'permission_module.purchase_orders': 'Purchase orders',
   'permission_module.releases': 'Releases',
   'permission_module.reports': 'Reports',
   'permission_module.requests': 'Service requests',

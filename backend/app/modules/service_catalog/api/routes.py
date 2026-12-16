@@ -18,6 +18,7 @@ POST   /api/v1/catalog/starter/publish         choose their group and publish th
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -50,6 +51,7 @@ from app.modules.service_catalog.domain.items import (
     TaskOwnerKind,
 )
 from app.modules.service_catalog.domain.pricing import ChargeTo, PricePeriod
+from app.modules.service_catalog.domain.versions import PartDiff
 from app.modules.service_catalog.infra.models import CatalogItem, CatalogSettings, ServiceCategory
 from app.modules.service_catalog.service import (
     audience_rules,
@@ -58,6 +60,7 @@ from app.modules.service_catalog.service import (
     search,
     settings,
     starter,
+    versions,
     views,
 )
 from app.modules.service_catalog.service import catalog as service
@@ -461,10 +464,20 @@ class CatalogItemOut(BaseModel):
     missing_translations: list[CatalogMissingTranslation]
     can_manage: bool
     version: int
+    # WP-047b S4a (REQ-CAT-025): staff only; requesters always read the live item.
+    unpublished: bool = Field(
+        default=False,
+        description="Staff: the item shown includes edits not yet published (the working copy).",
+    )
+    published_version: int | None = Field(
+        default=None, description="Staff: the live version's number (null: never published)."
+    )
     expected_delivery: ExpectedDeliveryOut | None = Field(
         default=None,
-        description="One item's read only: how long a request usually takes, from the SLA "
-        "that would apply (null: no SLA applies, so nothing is said).",
+        description="How long a request usually takes, from the SLA that would apply at the "
+        "item's default priority (also when requesters set the priority: it is the usual "
+        "figure). Null: no SLA applies, so nothing is said. Lists give it without `at`, and "
+        "never for an item shown with unpublished edits (staff).",
     )
 
     @classmethod
@@ -525,6 +538,8 @@ class CatalogItemOut(BaseModel):
                 ],
                 "can_manage": view.can_manage,
                 "version": item.version,
+                "unpublished": view.unpublished if staff else False,
+                "published_version": item.published_version if staff else None,
             }
         )
 
@@ -815,12 +830,13 @@ async def list_items(
         featured=featured,
     )
     offered, prices, currency = await _shown(session, subject, staff=staff)
-    return [
+    outs = [
         CatalogItemOut.of(
             v, staff=staff, quantity_offered=offered, prices_shown=prices, currency=currency
         )
         for v in views
     ]
+    return await _with_delivery(session, views, outs)
 
 
 async def _shown(session: AsyncSession, subject: Subject, *, staff: bool) -> tuple[bool, bool, str]:
@@ -831,6 +847,36 @@ async def _shown(session: AsyncSession, subject: Subject, *, staff: bool) -> tup
     licensed = await service.quantity_licensed(subject)  # both are the catalog feature
     shown = licensed and (await settings.read(session)).requesters_see_prices
     return licensed, shown, currency
+
+
+async def _with_delivery(
+    session: AsyncSession, views: Sequence[service.ItemView], outs: list[CatalogItemOut]
+) -> list[CatalogItemOut]:
+    """Lists say how long each item usually takes (Haider's portal review, 12-15; lane A's OK).
+
+    One SLA read per (policy, default priority) in this request, kept in a local dict (never
+    shared between requests or tenants), and no `at`, the per-item clock count of one item's
+    read. Only the live row counts: an item shown with unpublished edits (staff) says nothing,
+    so a working copy's SLA never shows (lane A's condition 2).
+    """
+    memo: dict[tuple[uuid.UUID | None, str | None], ExpectedDeliveryOut | None] = {}
+    for view, out in zip(views, outs, strict=True):
+        if view.unpublished:
+            continue
+        key = (view.item.sla_policy_id, view.item.default_priority)
+        if key not in memo:
+            target = await service.expected_delivery(session, view.item)
+            memo[key] = (
+                None
+                if target is None
+                else ExpectedDeliveryOut(
+                    amount=target.amount,
+                    unit=target.unit,
+                    around_the_clock=target.around_the_clock,
+                )
+            )
+        out.expected_delivery = memo[key]
+    return outs
 
 
 class ItemNameOut(BaseModel):
@@ -870,12 +916,13 @@ async def popular_items(
     staff = is_staff(subject)
     views = await service.popular_items(session, subject, limit=limit)
     offered, prices, currency = await _shown(session, subject, staff=staff)
-    return [
+    outs = [
         CatalogItemOut.of(
             v, staff=staff, quantity_offered=offered, prices_shown=prices, currency=currency
         )
         for v in views
     ]
+    return await _with_delivery(session, views, outs)
 
 
 @router.get("/items/search", summary="Search the catalog items you may see")
@@ -888,12 +935,14 @@ async def search_items(
     """Names, keywords, summaries and descriptions in every language; best match first."""
     staff = is_staff(subject)
     offered, prices, currency = await _shown(session, subject, staff=staff)
-    return [
+    views = await search.search_items(session, subject, q, limit=limit)
+    outs = [
         CatalogItemOut.of(
             v, staff=staff, quantity_offered=offered, prices_shown=prices, currency=currency
         )
-        for v in await search.search_items(session, subject, q, limit=limit)
+        for v in views
     ]
+    return await _with_delivery(session, views, outs)
 
 
 @router.get("/items/{item_id}", summary="One catalog item")
@@ -971,6 +1020,177 @@ async def update_item(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         source=source_of(request),
     )
     note.details = {"changed_fields": sorted(body.model_fields_set)}
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+class CatalogItemVersionOut(BaseModel):
+    """One published version of an item (WP-047b S4a; REQ-CAT-025)."""
+
+    number: int
+    published_at: datetime
+    published_by: uuid.UUID | None
+    live: bool = Field(description="The version requesters raise from now.")
+
+
+class CatalogPartDiffOut(BaseModel):
+    """A question, stage or task that differs between two versions."""
+
+    key: str = Field(description="The question's or task's key, or the stage's number.")
+    kind: Literal["added", "removed", "changed"]
+    fields: list[str] = Field(description="What changed on a changed part (its attribute names).")
+    names: dict[str, str] | None = Field(
+        default=None, description="Its name per language, from its own version."
+    )
+
+
+class CatalogVersionDiffOut(BaseModel):
+    """What changed from one version to another (REQ-CAT-025 AC2)."""
+
+    older: int
+    newer: int
+    questions: list[CatalogPartDiffOut]
+    stages: list[CatalogPartDiffOut]
+    tasks: list[CatalogPartDiffOut]
+    fields: list[str] = Field(description="The other fields that changed, by name.")
+
+
+def _parts(parts: Sequence[PartDiff]) -> list[CatalogPartDiffOut]:
+    return [
+        CatalogPartDiffOut(
+            key=p.key,
+            kind=p.kind.value,
+            fields=list(p.fields),
+            names=None if p.names is None else dict(p.names),
+        )
+        for p in parts
+    ]
+
+
+@router.get("/items/{item_id}/working", summary="A catalog item as its managers edit it")
+async def get_working_item(
+    item_id: uuid.UUID, session: TenantSession, subject: SignedIn, response: Response
+) -> CatalogItemOut:
+    """The live item with its unpublished edits on top (`unpublished`); managers only.
+
+    Requesters and every request read the live item (`GET /items/{id}`), never this.
+    """
+    view = await versions.get_working(session, subject, item_id)
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+@router.post("/items/{item_id}/publish", summary="Publish a catalog item's changes")
+async def publish_item_changes(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    item_id: uuid.UUID,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    request: Request,
+    response: Response,
+    _audit: Annotated[
+        AuditNote,
+        audited("catalog.item_published", object_type="catalog_item", object_param="item_id"),
+    ],
+) -> CatalogItemOut:
+    """Make the unpublished edits live, as a new version (REQ-CAT-025).
+
+    Checked as a save of the merged item: a refusal (422) keeps the edits as they were.
+    """
+    view = await versions.publish_draft(
+        session, subject, item_id, expected_version=version, source=source_of(request)
+    )
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+@router.post(
+    "/items/{item_id}/discard",
+    summary="Discard a catalog item's unpublished changes",
+)
+async def discard_item_changes(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    item_id: uuid.UUID,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    request: Request,
+    response: Response,
+    _audit: Annotated[
+        AuditNote,
+        audited("catalog.item_draft_discarded", object_type="catalog_item", object_param="item_id"),
+    ],
+) -> CatalogItemOut:
+    """Drop the unpublished edits; the live item stays as it is."""
+    view = await versions.discard_draft(
+        session, subject, item_id, expected_version=version, source=source_of(request)
+    )
+    set_etag(response, view.item.version)
+    return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
+
+
+@router.get("/items/{item_id}/versions", summary="A catalog item's published versions")
+async def list_item_versions(
+    item_id: uuid.UUID, session: TenantSession, subject: SignedIn
+) -> list[CatalogItemVersionOut]:
+    """Newest first; managers only."""
+    found = await versions.list_versions(session, subject, item_id)
+    return [
+        CatalogItemVersionOut(
+            number=v.number, published_at=v.published_at, published_by=v.published_by, live=v.live
+        )
+        for v in found
+    ]
+
+
+@router.get("/items/{item_id}/versions/compare", summary="Compare two versions of a catalog item")
+async def compare_item_versions(
+    item_id: uuid.UUID,
+    session: TenantSession,
+    subject: SignedIn,
+    older: Annotated[int, Query(ge=1, alias="from")],
+    newer: Annotated[int, Query(ge=1, alias="to")],
+) -> CatalogVersionDiffOut:
+    """The questions, stages and tasks added, removed or changed, and other fields (AC2)."""
+    diff = await versions.compare_versions(session, subject, item_id, older, newer)
+    return CatalogVersionDiffOut(
+        older=older,
+        newer=newer,
+        questions=_parts(diff.questions),
+        stages=_parts(diff.stages),
+        tasks=_parts(diff.tasks),
+        fields=diff.fields,
+    )
+
+
+@router.post(
+    "/items/{item_id}/versions/{number}/restore",
+    summary="Restore an earlier version as unpublished changes",
+)
+async def restore_item_version(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    item_id: uuid.UUID,
+    number: int,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    request: Request,
+    response: Response,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "catalog.item_version_restored", object_type="catalog_item", object_param="item_id"
+        ),
+    ],
+) -> CatalogItemOut:
+    """The version's fields become the unpublished edits; nothing is live until published (AC3)."""
+    view = await versions.restore_version(
+        session,
+        subject,
+        item_id,
+        number,
+        expected_version=version,
+        source=source_of(request),
+    )
+    note.details = {"version": number}
     set_etag(response, view.item.version)
     return CatalogItemOut.of(view, staff=True, currency=await base_currency(session))
 

@@ -77,6 +77,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/approval-delegations/{delegation_id}/end` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/approvals/settings` | signed_in | - | - |
 | PATCH | `/api/v1/approvals/settings` | signed_in | - | - |
+| GET | `/api/v1/approvals/subjects/decided` | signed_in | - | - |
+| GET | `/api/v1/approvals/subjects/mine` | signed_in | - | - |
+| POST | `/api/v1/approvals/{approval_id}/decision` | signed_in | - | - |
 | GET | `/api/v1/assets` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/acknowledgements/{acknowledgement_id}/answer` | signed_in | - | `assets` (module) |
@@ -331,6 +334,12 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/discard` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/publish` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/versions` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/versions/compare` | signed_in | - | `service_request` (module) |
+| POST | `/api/v1/catalog/items/{item_id}/versions/{number}/restore` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{item_id}/working` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
@@ -1242,8 +1251,20 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/renew` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}/renewals` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/restore` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/{action}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/restore` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
@@ -2356,6 +2377,12 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `problems.view_costs` | all | all |
 | tenant_admin | `problems.view_root_cause` | all | all |
 | tenant_admin | `profile.edit` | own | own |
+| tenant_admin | `purchase_orders.cancel` | all | all |
+| tenant_admin | `purchase_orders.create` | all | all |
+| tenant_admin | `purchase_orders.delete` | all | all |
+| tenant_admin | `purchase_orders.edit` | all | all |
+| tenant_admin | `purchase_orders.view` | all | all |
+| tenant_admin | `purchase_orders.view_costs` | all | all |
 | tenant_admin | `releases.add_note` | all | all |
 | tenant_admin | `releases.approve` | all | all |
 | tenant_admin | `releases.assign` | all | all |

@@ -13,10 +13,10 @@
 
 import uuid
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -30,6 +30,7 @@ from app.modules.monitoring_integrations.domain.monitoring import (
     RunState,
     after_run,
     ci_type_for,
+    relationship_type_for,
     site_for,
 )
 from app.modules.monitoring_integrations.events import DeviceSeenChanged, TopologyRunChanged
@@ -52,7 +53,6 @@ from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 EVERY = timedelta(hours=1)
-LINK_TYPE = "connected_to"
 SOURCE: Final[Source] = "integration"
 
 
@@ -149,7 +149,10 @@ async def _import_devices(
         row = known.get(device.id)
         if row is None:
             ci_id = await cmdb.monitored_ci_create(
-                session, type_api_name=ci_type_for(device.kind), values=values, source=SOURCE
+                session,
+                type_api_name=ci_type_for(device.kind, connection.device_kinds),
+                values=values,
+                source=SOURCE,
             )
             row = MonitoredDevice(
                 tenant_id=connection.tenant_id,
@@ -165,7 +168,10 @@ async def _import_devices(
             if update is not None and update.changed:
                 counts["updated"] += 1
         before = row.state
-        after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=DeviceState.SEEN)
+        state = DeviceState(row.state or DeviceState.SEEN.value)
+        after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=state)
+        if after.restore or row.seen_again_at is not None:
+            await _device_back(session, row, counts, now, first=after.restore)
         row.state, row.missed_runs, row.last_seen_at = after.state.value, after.missed_runs, now
         await _seen_changed(session, row, before)
         row.host_group = device.group[:200] if device.group else None  # S7a's group mapping
@@ -181,7 +187,11 @@ async def _import_devices(
         await _seen_changed(session, row, before)
         counts[after.state.value] += 1
         if after.retire:
-            await cmdb.monitored_retire(session, row.ci_id, source=SOURCE)
+            retired = await cmdb.monitored_retire(session, row.ci_id, source=SOURCE)
+            row.seen_again_at = None
+            if retired is not None:  # kept, so the device coming back can put it back (0252)
+                row.pre_end_state_id = retired.from_state_id
+                row.ended_version = retired.version
     await session.flush()
     return seen, counts
 
@@ -192,8 +202,14 @@ async def _import_links(
     links: list[Link],
     seen: dict[str, uuid.UUID],
 ) -> Counter[str]:
-    """Links between seen devices; links the import made and MonetX dropped are removed."""
+    """Links between seen devices, each with the devices' rule (REQ-CMDB-014 AC1, 0252).
+
+    A link the import made that MonetX didn't report is stale after one import and ended after
+    `ENDED_AFTER` in a row (its relationship soft-deleted with its own history words); its row is
+    kept, so the link coming back restores the SAME relationship, never a new one.
+    """
     counts: Counter[str] = Counter()
+    now = system_clock.now()
     made = {
         m.external_id: m
         for m in await session.scalars(
@@ -206,9 +222,13 @@ async def _import_links(
         if a is None or b is None or a == b:
             continue
         current.add(link.id)
-        if link.id in made:
+        row = made.get(link.id)
+        if row is not None:
+            await _link_seen_again(session, row, counts)
+            row.last_seen_at = now
             continue
-        relationship = await cmdb.monitored_link(session, a, b, type_code=LINK_TYPE, source=SOURCE)
+        type_code = relationship_type_for(connection.link_kinds or {}, link.kind)
+        relationship = await cmdb.monitored_link(session, a, b, type_code=type_code, source=SOURCE)
         if relationship is None:
             continue  # already there (a person drew it): never ours, so never removed
         session.add(
@@ -217,17 +237,75 @@ async def _import_links(
                 connection_id=connection.id,
                 external_id=link.id,
                 relationship_id=relationship,
+                state=DeviceState.SEEN.value,
+                missed_runs=0,
+                last_seen_at=now,
             )
         )
         counts["linked"] += 1
     for external, row in made.items():
-        if external in current:
-            continue
-        await cmdb.monitored_unlink(session, row.relationship_id, source=SOURCE)
-        await session.execute(delete(MonitoredLink).where(MonitoredLink.id == row.id))
-        counts["unlinked"] += 1
+        if external not in current:
+            await _link_missed(session, row, counts)
     await session.flush()
     return counts
+
+
+async def _device_back(
+    session: AsyncSession,
+    row: MonitoredDevice,
+    counts: Counter[str],
+    now: datetime,
+    *,
+    first: bool,
+) -> None:
+    """A device MonetX reports again after the import ended its CI (the coordinator's ruling E).
+
+    The first time back: the CI's earlier state is restored if nobody changed the state since;
+    else, and on every later import while the CI stays ended, "Seen in MonetX again since" shows
+    and a person decides. A CI ended before 0252 has no earlier state kept: the hint.
+    """
+    retired = (
+        cmdb.Retired(row.pre_end_state_id, row.ended_version)
+        if first and row.pre_end_state_id is not None and row.ended_version is not None
+        else None
+    )
+    outcome = await cmdb.monitored_unretire(session, row.ci_id, retired=retired, source=SOURCE)
+    row.pre_end_state_id, row.ended_version = None, None
+    if outcome == cmdb.RESTORED:
+        counts["restored"] += 1
+        row.seen_again_at = None
+    elif outcome == cmdb.CHANGED:
+        row.seen_again_at = row.seen_again_at or now
+    else:
+        row.seen_again_at = None
+
+
+async def _link_seen_again(session: AsyncSession, row: MonitoredLink, counts: Counter[str]) -> None:
+    """MonetX reports a link the import made: current again, or restored when it had ended."""
+    state = DeviceState(row.state or DeviceState.SEEN.value)
+    after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=state)
+    if after.restore:
+        if not await cmdb.monitored_relink(session, row.relationship_id, source=SOURCE):
+            return  # drawn again by hand meanwhile (or an end is gone): it stays ended
+        counts["relinked"] += 1
+    elif state is DeviceState.STALE:
+        await cmdb.monitored_link_seen(session, row.relationship_id, stale=False, source=SOURCE)
+    row.state, row.missed_runs = after.state.value, after.missed_runs
+
+
+async def _link_missed(session: AsyncSession, row: MonitoredLink, counts: Counter[str]) -> None:
+    """MonetX didn't report a link the import made: stale, or ended after `ENDED_AFTER` runs."""
+    state = DeviceState(row.state or DeviceState.SEEN.value)
+    if state is DeviceState.ENDED:
+        return  # already ended: nothing more to count
+    after = after_run(seen=False, missed_runs=row.missed_runs or 0, state=state)
+    if after.retire:
+        await cmdb.monitored_unlink(session, row.relationship_id, source=SOURCE, ended=True)
+        counts["unlinked"] += 1
+    elif state is DeviceState.SEEN:
+        await cmdb.monitored_link_seen(session, row.relationship_id, stale=True, source=SOURCE)
+        counts["links_stale"] += 1
+    row.state, row.missed_runs = after.state.value, after.missed_runs
 
 
 async def run_connection(

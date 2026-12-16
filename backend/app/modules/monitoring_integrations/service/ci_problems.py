@@ -2,10 +2,10 @@
 
 The list is MonetX's live answer for the CI's devices (severity, state, since and title), so it
 agrees with the health chip's live count even without a webhook; problems SupportX stored from
-the webhook (codes only, never the text) add any the live read didn't name. Titles are never
-stored. When MonetX can't be reached, the stored part still shows and the answer says titles are
-unavailable: never an error (the coordinator's conditions, 12-15). Visible only to a reader who
-may see the CI (404 before MonetX is asked).
+the webhook (codes only, never the text) stand in for a device MonetX couldn't be asked about.
+Titles are never stored. When MonetX can't be reached, the stored part still shows and the
+answer says titles are unavailable: never an error (the coordinator's conditions, 12-15).
+Visible only to a reader who may see the CI (404 before MonetX is asked).
 """
 
 import uuid
@@ -71,6 +71,19 @@ def _titles(items: list[Mapping[str, Any]]) -> dict[str, str]:
     return found
 
 
+async def _stored_open(session: AsyncSession, device: MonitoredDevice) -> list[MonitoringProblem]:
+    """What the webhook stored as open for a device (codes only): when MonetX can't be asked."""
+    return list(
+        await session.scalars(
+            select(MonitoringProblem).where(
+                MonitoringProblem.connection_id == device.connection_id,
+                MonitoringProblem.state != RECOVERED,
+                MonitoringProblem.device_ids.cast(JSONB).contains([device.external_id]),
+            )
+        )
+    )
+
+
 async def ci_problems(
     session: AsyncSession, subject: Subject, settings: Settings, ci_id: uuid.UUID
 ) -> CiProblems:
@@ -82,32 +95,25 @@ async def ci_problems(
     )
     if not devices:
         return CiProblems([], titles_unavailable=False)
-    stored: list[MonitoringProblem] = []
-    for device in devices:
-        stored += list(
-            await session.scalars(
-                select(MonitoringProblem).where(
-                    MonitoringProblem.connection_id == device.connection_id,
-                    MonitoringProblem.state != RECOVERED,
-                    MonitoringProblem.device_ids.cast(JSONB).contains([device.external_id]),
-                )
-            )
-        )
     # The device's open problems as MonetX reports them now (lane C, #955: the health count is
-    # live, so the list is too); stored rows only add what the live read didn't name.
+    # live, so the list is too). Stored rows stand in only for a device MonetX couldn't be asked
+    # about: when it answered, a stored row it didn't name has recovered (a missed webhook), so
+    # it never comes back as open (lane C's #955 follow-up).
     live: dict[str, OpenProblem] = {}
+    stored: list[MonitoringProblem] = []
     unavailable = False
     for device in devices:
         connection = await session.get(MonitoringConnection, device.connection_id)
-        if connection is None or not connection.enabled:
+        answer: list[Mapping[str, Any]] | None = None
+        if connection is not None and connection.enabled:
+            try:
+                client = await client_for(session, settings, connection)
+                answer = await client.device_problems(device.external_id)
+            except MonitoringUnavailableError as error:
+                log.warning("monitoring_problem_titles_unavailable", code=error.code)
+        if answer is None:
             unavailable = True
-            continue
-        try:
-            client = await client_for(session, settings, connection)
-            answer = await client.device_problems(device.external_id)
-        except MonitoringUnavailableError as error:
-            log.warning("monitoring_problem_titles_unavailable", code=error.code)
-            unavailable = True
+            stored += await _stored_open(session, device)
             continue
         titles = _titles(answer)
         for item in answer:
