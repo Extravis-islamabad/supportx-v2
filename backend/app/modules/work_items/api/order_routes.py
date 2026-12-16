@@ -17,6 +17,7 @@ from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
 from app.modules.identity_access import PolicyService, Subject, get_policy
 from app.modules.work_items.domain import orders as rules
+from app.modules.work_items.domain.lifecycle import StatusCategory
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.service import orders as service
 from app.shared.api.idempotency import Created, Idempotency
@@ -66,6 +67,7 @@ class RequestOrderItemOut(BaseModel):
     catalog_item_id: uuid.UUID | None
     status: str
     status_category: str
+    part: rules.OrderPart = Field(description="How it counts in the order's progress.")
 
 
 class RequestOrderPartCount(BaseModel):
@@ -117,6 +119,7 @@ class RequestOrderOut(BaseModel):
                     catalog_item_id=r.catalog_item_id,
                     status=r.status,
                     status_category=r.status_category,
+                    part=rules.part_of(r.status, StatusCategory(r.status_category)),
                 )
                 for r in view.requests
             ],
