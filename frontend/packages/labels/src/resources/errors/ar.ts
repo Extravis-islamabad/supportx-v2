@@ -659,6 +659,7 @@ export const ar: LabelResource = {
   'errors.field.idp_groups_saml_unsupported':
     'متابعة المجموعات تعمل مع إعدادات OpenID Connect فقط حاليًا.',
   'errors.field.import_duplicate_in_file': 'القيمة نفسها موجودة في صف سابق (الصف {{row}}).',
+  'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
@@ -1116,6 +1117,8 @@ export const ar: LabelResource = {
   'errors.import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
   'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
+  'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
   'errors.import_run_not_checked': 'افحص هذا الملف أولًا.',
   'errors.import_run_not_found': 'عملية الاستيراد هذه غير موجودة أو لا يحق لك رؤيتها.',

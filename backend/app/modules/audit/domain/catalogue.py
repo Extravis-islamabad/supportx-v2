@@ -604,6 +604,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("import.run_started", AuditCategory.DATA, "system"),
     ("import.run_confirmed", AuditCategory.DATA, "system"),
     ("import.run_cancelled", AuditCategory.DATA, "system"),
+    ("import.row_decided", AuditCategory.DATA, "system"),
     ("file.archive_downloaded", AuditCategory.DATA, "system"),  # WP-046a S2: a bulk export
     ("file.copied", AuditCategory.RECORDS, "system"),  # WP-046a S5c: onto a copied record
     ("file.blocked", AuditCategory.SECURITY, "system"),

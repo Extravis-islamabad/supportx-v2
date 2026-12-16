@@ -310,6 +310,7 @@ export const ur: LabelResource = {
   'audit.action.idp_group_mapping.privileged_opt_in_changed':
     'بدلا کہ کیا گروپ میپنگ منتظم کی رسائی دے سکتی ہے',
   'audit.action.idp_group_mapping.removed': 'گروپ میپنگ ہٹائی',
+  'audit.action.import.row_decided': 'جائزے میں درآمد شدہ قطار کا فیصلہ کیا',
   'audit.action.import.run_cancelled': 'ڈیٹا درآمد منسوخ کی',
   'audit.action.import.run_confirmed': 'جانچی گئی ڈیٹا درآمد اصل میں چلائی',
   'audit.action.import.run_started': 'ڈیٹا درآمد شروع کی',

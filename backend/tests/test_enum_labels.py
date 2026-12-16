@@ -41,6 +41,7 @@ ENUM_PREFIXES: dict[str, str] = {
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
     "ImportRunMode": "import_mode",
+    "ImportDecision": "import_decision",
     "ImportOutcome": "import_outcome",
     "ImportRunStatus": "import_status",
     "KbImportStatus": "kb_import_status",

@@ -30,7 +30,7 @@ from app.modules.system.service.files import api_services
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.files.service.core import FileServices
-from app.shared.imports.domain import ImportOutcome, ImportRunMode, ImportRunStatus
+from app.shared.imports.domain import ImportDecision, ImportOutcome, ImportRunMode, ImportRunStatus
 from app.shared.imports.models import ImportRow, ImportRun
 
 router = APIRouter(prefix="/imports", tags=["imports"])
@@ -316,6 +316,40 @@ async def cancel_run(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     note.object_id = str(run.id)
     set_etag(response, run.version)
     return ImportRunOut.of(run)
+
+
+class ImportDecisionIn(BaseModel):
+    """A person's decision on a row in review (merge names the record to apply it to)."""
+
+    decision: ImportDecision
+    merge_into: uuid.UUID | None = None
+
+
+@router.post("/runs/{run_id}/rows/{row_id}/decision", summary="Decide a row in review")
+async def decide_row(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    run_id: uuid.UUID,
+    row_id: uuid.UUID,
+    body: ImportDecisionIn,
+    session: TenantSession,
+    subject: SignedIn,
+    version: ExpectedVersion,
+    response: Response,
+    note: Annotated[AuditNote, audited("import.row_decided", object_type="import_run")],
+) -> ImportRowOut:
+    """Accept as new, merge into a record you may edit, or reject (If-Match on the row)."""
+    row = await imports.decide(
+        session,
+        subject,
+        run_id,
+        row_id,
+        decision=body.decision,
+        merge_into=body.merge_into,
+        expected_version=version,
+    )
+    note.object_id = str(run_id)
+    note.details = {"row": row.row_number, "decision": body.decision.value}
+    set_etag(response, row.version)
+    return ImportRowOut.of(row)
 
 
 __all__ = ["router"]

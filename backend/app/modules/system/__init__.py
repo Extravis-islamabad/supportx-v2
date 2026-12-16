@@ -278,11 +278,20 @@ module = ModuleSpec(
         ScheduleSpec(
             "system__imports", 30, imports.run_imports, when_read_only=imports.WHEN_READ_ONLY
         ),
+        # ADR-061 B6: files, unreviewed rows and old runs go after their retention.
+        ScheduleSpec(
+            "system__imports_purge", 3600, imports.purge, when_read_only=imports.PURGE_READ_ONLY
+        ),
     ],
     usage_counters={"storage_gb": files.storage_gb_used},
 )
 
 # ADR-061 B2: an import's uploaded file opens only for its run's readers (private).
 register_owner_access(imports.IMPORT_RUN_FILE_ACCESS)
+
+# ADR-061 B6: erasure reaches imports, as the run's actor and as a subject.
+from app.modules.system.service import import_erasure as _import_erasure  # noqa: E402
+
+_import_erasure.register()
 
 __all__ = ["module"]

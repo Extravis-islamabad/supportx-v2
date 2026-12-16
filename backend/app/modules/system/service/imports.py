@@ -16,8 +16,9 @@ the import API, the worker schedule and the file owner check for `import_run` (l
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -28,8 +29,10 @@ from app.modules import licensing
 from app.modules.identity_access import Subject, subject_for
 from app.modules.system.service import files as file_jobs
 from app.shared import sheets
+from app.shared.events import record_event
 from app.shared.files.ports import Action, Actor, Owner, OwnerType
 from app.shared.files.service.access import read_file
+from app.shared.files.service.cleanup import purge_record
 from app.shared.files.service.core import FileServices
 from app.shared.files.service.uploads import Target as FileTarget
 from app.shared.files.service.uploads import upload
@@ -37,14 +40,17 @@ from app.shared.history.conflicts import stale_version
 from app.shared.imports import domain, runs
 from app.shared.imports.domain import (
     ImportActorType,
+    ImportDecision,
+    ImportRowState,
     ImportRunMode,
     ImportRunStatus,
     ImportTrigger,
     SourceRow,
 )
+from app.shared.imports.events import ImportRowDecided
 from app.shared.imports.models import ImportRow, ImportRun
-from app.shared.imports.ports import Target, target
-from app.shared.tenants import PausedCategory, Refuse, each_tenant
+from app.shared.imports.ports import ImportActor, RowInput, Target, target
+from app.shared.tenants import Keep, PausedCategory, Refuse, each_tenant
 
 RECORD_TYPE = "import_run"
 MAX_FILE_BYTES = sheets.MAX_FILE_BYTES
@@ -58,6 +64,7 @@ OWNER_NOT_FOUND = "file_owner_not_found"
 # ADR-055 (D-201): a run asked for while the licence is read-only fails, labelled; the person
 # uploads it again after a restore (as the asset and knowledge imports do).
 WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+PURGE_READ_ONLY = Keep("D-201: housekeeping keeps running")
 
 
 def _not_found(code: str = RUN_NOT_FOUND) -> NotFound:
@@ -301,6 +308,87 @@ async def cancel(
     return run
 
 
+ROW_NOT_FOUND = "import_row_not_found"
+ROW_DECIDED = "import_row_decided"
+MERGE_TARGET_NEEDED = "import_merge_target_needed"
+
+
+async def decide(  # noqa: PLR0913 - the row, the decision and its version, explicit
+    session: AsyncSession,
+    subject: Subject,
+    run_id: uuid.UUID,
+    row_id: uuid.UUID,
+    *,
+    decision: ImportDecision,
+    merge_into: uuid.UUID | None,
+    expected_version: int,
+) -> ImportRow:
+    """A person's decision on a row in review (ADR-061 §5; lane B's B3).
+
+    Made as the PERSON, never a source's system identity; accept and merge go through the
+    target's `resolve` (its services check that `merge_into` is a record they may edit, inside
+    the source's scope); reject changes no record. If-Match on the row.
+    """
+    run = await get(session, subject, run_id)
+    found = await importable(subject, run.target)
+    row = await session.scalar(
+        select(ImportRow)
+        .where(ImportRow.id == row_id, ImportRow.run_id == run.id)
+        .with_for_update()
+    )
+    if row is None:
+        raise _not_found(ROW_NOT_FOUND)
+    if row.version != expected_version:
+        raise await stale_version(
+            session, row, expected_version=expected_version, record_type="import_row",
+            record_id=row.id,
+        )  # fmt: skip
+    if row.state != ImportRowState.OPEN:
+        raise Conflict(code=ROW_DECIDED, params={"state": row.state or ""})
+    if decision is ImportDecision.MERGE and merge_into is None:
+        raise ValidationFailed(
+            errors=[
+                FieldError(
+                    field="body.merge_into",
+                    code=MERGE_TARGET_NEEDED,
+                    message_key=f"errors.field.{MERGE_TARGET_NEEDED}",
+                )
+            ]
+        )
+    person = ImportActor(subject.tenant_id, ImportActorType.USER, subject.user_id)
+    if decision is ImportDecision.REJECT:
+        row.state = ImportRowState.REJECTED.value
+    else:
+        values = (row.review or {}).get("values") or {}
+        result = await found.resolve(
+            session,
+            person,
+            runs.context_of(run),
+            RowInput(row.row_number, {str(k): str(v) for k, v in dict(values).items()}),
+            decision=decision,
+            merge_into=merge_into,
+        )
+        row.record_id = result.record_id
+        row.state = (
+            ImportRowState.MERGED if decision is ImportDecision.MERGE else ImportRowState.ACCEPTED
+        ).value
+    row.decision, row.merged_into = decision.value, merge_into
+    row.decided_by, row.decided_at = subject.user_id, datetime.now(UTC)
+    row.version += 1
+    run.awaiting_review_count = max(0, run.awaiting_review_count - 1)
+    run.version += 1
+    await session.flush()
+    await record_event(
+        session,
+        ImportRowDecided(
+            run_id=run.id, row_id=row.id, decision=decision.value, decided_by=subject.user_id
+        ),
+        aggregate_id=run.id,
+    )
+    await runs.changed(session, run)
+    return row
+
+
 # --- the worker -----------------------------------------------------------------------------
 
 
@@ -354,6 +442,80 @@ async def run_imports(database: Database, settings: Settings) -> None:
             await runs.process(database, tenant, run_id, read)
 
 
+PURGE_PER_TICK = 200
+
+
+async def purge(database: Database, settings: Settings) -> None:
+    """Schedule, hourly, every tenant: the retention of ADR-061 §10 (B6).
+
+    - a finished run's uploaded file is deleted after `imports_file_retention_days`, through
+      the files service's own record purge (never SQL on the files tables); its header (the
+      file's own headings) goes with it;
+    - a row still in review after `imports_review_days` expires, and its payload is blanked;
+    - a finished run and its kept rows go after `imports_run_retention_days`.
+    """
+    now = datetime.now(UTC)
+    services = file_jobs.services()
+    async for turn in each_tenant(  # Keep: each tenant's ID
+        database, purpose="system__imports_purge", when_read_only=PURGE_READ_ONLY
+    ):
+        await _purge_tenant(database, services, turn, settings, now)
+
+
+async def _purge_tenant(
+    database: Database,
+    services: FileServices,
+    tenant: uuid.UUID,
+    settings: Settings,
+    now: datetime,
+) -> None:
+    finished = func.coalesce(ImportRun.finished_at, ImportRun.updated_at)
+    ended = ImportRun.status.in_([s.value for s in domain.FINISHED])
+    async with database.tenant_session(TenantContext(tenant)) as session:
+        file_cutoff = now - timedelta(days=settings.imports_file_retention_days)
+        with_files = list(
+            await session.scalars(
+                select(ImportRun)
+                .where(ended, ImportRun.file_id.is_not(None), finished < file_cutoff)
+                .order_by(ImportRun.created_at, ImportRun.id)
+                .limit(PURGE_PER_TICK)
+                .with_for_update(skip_locked=True)
+            )
+        )
+        for run in with_files:
+            gone = await purge_record(session, services, RECORD_TYPE, run.id)
+            if gone.left:
+                continue  # storage refused: keep the link, try again later
+            run.file_id, run.file_deleted_at, run.header = None, now, None
+            run.version += 1
+        review_cutoff = now - timedelta(days=settings.imports_review_days)
+        stale = list(
+            await session.scalars(
+                select(ImportRow)
+                .where(ImportRow.state == ImportRowState.OPEN, ImportRow.created_at < review_cutoff)
+                .limit(PURGE_PER_TICK)
+                .with_for_update(skip_locked=True)
+            )
+        )
+        for row in stale:
+            row.state, row.review = ImportRowState.EXPIRED.value, None
+            row.version += 1
+            owner = await session.get(ImportRun, row.run_id)
+            if owner is not None:
+                owner.awaiting_review_count = max(0, owner.awaiting_review_count - 1)
+                owner.version += 1
+        run_cutoff = now - timedelta(days=settings.imports_run_retention_days)
+        old = list(
+            await session.scalars(
+                select(ImportRun.id)
+                .where(ended, ImportRun.file_id.is_(None), finished < run_cutoff)
+                .limit(PURGE_PER_TICK)
+            )
+        )
+        if old:
+            await session.execute(delete(ImportRun).where(ImportRun.id.in_(old)))
+
+
 # --- the file's owner check (B2) -------------------------------------------------------------
 
 
@@ -401,11 +563,13 @@ __all__ = [
     "Preview",
     "UploadReader",
     "cancel",
+    "decide",
     "get",
     "importable",
     "importable_targets",
     "may_read",
     "preview",
+    "purge",
     "recent",
     "rows_of",
     "run_imports",

@@ -719,6 +719,7 @@ export const ur: LabelResource = {
   'errors.field.idp_groups_saml_unsupported':
     'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
   'errors.field.import_duplicate_in_file': 'یہی قدر پچھلی قطار میں ہے (قطار {{row}})۔',
+  'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
@@ -1219,6 +1220,8 @@ export const ur: LabelResource = {
   'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
+  'errors.import_row_not_found': 'یہ قطار موجود نہیں۔',
   'errors.import_run_finished': 'یہ درآمد پہلے ہی مکمل ہو چکی ہے۔',
   'errors.import_run_not_checked': 'پہلے اس فائل کی جانچ کریں۔',
   'errors.import_run_not_found': 'یہ درآمد موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',

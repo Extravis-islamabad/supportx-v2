@@ -714,6 +714,7 @@ export const en = {
   'errors.field.idp_groups_saml_unsupported':
     'Following groups works with OpenID Connect set-ups only for now.',
   'errors.field.import_duplicate_in_file': 'The same value is on an earlier row (row {{row}}).',
+  'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
@@ -1205,6 +1206,8 @@ export const en = {
   'errors.import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
+  'errors.import_row_decided': 'Someone has already decided this row.',
+  'errors.import_row_not_found': 'This row does not exist.',
   'errors.import_run_finished': 'This import has already finished.',
   'errors.import_run_not_checked': 'Run a check of this file first.',
   'errors.import_run_not_found': 'This import does not exist or is not yours to see.',

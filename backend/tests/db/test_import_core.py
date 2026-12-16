@@ -12,6 +12,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import asyncpg
@@ -107,8 +108,18 @@ class WidgetTarget:
             found.append(RowResult(row.number, ImportOutcome.CREATED, record_id=uuid.uuid4()))
         return found
 
-    async def resolve(self, *_: Any, **__: Any) -> RowResult:  # noqa: ANN401
-        raise NotImplementedError
+    async def resolve(
+        self,
+        session: Any,  # noqa: ANN401 - AsyncSession
+        actor: ImportActor,
+        context: RunContext,
+        row: RowInput,
+        *,
+        decision: Any,  # noqa: ANN401 - ImportDecision
+        merge_into: uuid.UUID | None,
+    ) -> RowResult:
+        await next_display_id(session, "TST")  # accepted: made like any row
+        return RowResult(row.number, ImportOutcome.CREATED, record_id=uuid.uuid4())
 
     async def visible(self, *_: Any) -> Sequence[bool]:  # noqa: ANN401
         return []
@@ -348,3 +359,135 @@ async def test_rls_another_tenant_never_sees_or_writes_runs(world: World) -> Non
             await a_run_for_a_from_b()
     finally:
         await database.dispose()
+
+
+async def test_a_row_in_review_is_decided_once_by_a_person(world: World, widget: Any) -> None:  # noqa: ANN401
+    """ADR-061 §5 and lane B's B3: accept goes through the target's resolve as the person; the
+    row is decided once (a second decision is refused), with If-Match; a stranger gets 404."""
+    from app.core.errors import Conflict, NotFound  # noqa: PLC0415 - this test only
+    from app.modules.identity_access import subject_for  # noqa: PLC0415
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+    from app.shared.imports.domain import ImportDecision  # noqa: PLC0415
+
+    a = world.a
+    before = await _counter(world, a)
+    run_id = await _new_run(world, a, dry_run=False)
+    await _process(world, a, run_id, _file("one", "review"))
+    assert (await _run(world, a, run_id))["awaiting_review_count"] == 1
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            row = (
+                await session.execute(select(ImportRow).where(ImportRow.run_id == run_id))
+            ).scalar_one()
+            admin = await subject_for(session, a.tenant, a.admin)
+            stranger = await subject_for(session, a.tenant, a.requester)
+            with pytest.raises(NotFound):
+                await service.decide(
+                    session, stranger, run_id, row.id, decision=ImportDecision.ACCEPT,
+                    merge_into=None, expected_version=row.version,
+                )  # fmt: skip
+            with pytest.raises(Conflict):
+                await service.decide(
+                    session, admin, run_id, row.id, decision=ImportDecision.ACCEPT,
+                    merge_into=None, expected_version=row.version + 7,
+                )  # fmt: skip
+            decided = await service.decide(
+                session, admin, run_id, row.id, decision=ImportDecision.ACCEPT,
+                merge_into=None, expected_version=row.version,
+            )  # fmt: skip
+            assert (decided.state, decided.decided_by) == ("accepted", a.admin)
+            with pytest.raises(Conflict):
+                await service.decide(
+                    session, admin, run_id, row.id, decision=ImportDecision.REJECT,
+                    merge_into=None, expected_version=decided.version,
+                )  # fmt: skip
+    finally:
+        await database.dispose()
+    assert (await _run(world, a, run_id))["awaiting_review_count"] == 0
+    assert await _counter(world, a) == before + 2  # the row "one" and the accepted one
+
+
+async def _sql(world: World, statement: str, *args: Any) -> None:  # noqa: ANN401
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        await conn.execute(statement, *args)
+    finally:
+        await conn.close()
+
+
+async def test_retention_expires_old_reviews_and_drops_old_runs(world: World, widget: Any) -> None:  # noqa: ANN401
+    """ADR-061 §10 B6: a row left in review expires (its payload blanked), and a run past its
+    retention goes with its rows. (File deletion goes through the files service: CI.)"""
+    from app.core.config import get_settings  # noqa: PLC0415
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+
+    a = world.a
+    reviewed = await _new_run(world, a, dry_run=False)
+    await _process(world, a, reviewed, _file("review"))
+    await _sql(
+        world, "UPDATE import_rows SET created_at = now() - interval '100 days' WHERE run_id = $1",
+        reviewed,
+    )  # fmt: skip
+    old = await _new_run(world, a, dry_run=True)
+    await _process(world, a, old, _file("one"))
+    await _sql(
+        world, "UPDATE import_runs SET finished_at = now() - interval '400 days' WHERE id = $1", old
+    )
+    database = await _db(world)
+    try:
+        await service._purge_tenant(  # noqa: SLF001 - one tenant's retention, without file storage
+            database,
+            None,  # type: ignore[arg-type]  # no file storage here: these runs have no file
+            a.tenant,
+            get_settings(),
+            datetime.now(UTC),
+        )
+    finally:
+        await database.dispose()
+    kept = await _kept(world, reviewed)
+    assert [(k["state"], k["problems"]) for k in kept] == [("expired", [])]
+    assert (await _run(world, a, reviewed))["awaiting_review_count"] == 0
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        assert await conn.fetchval("SELECT count(*) FROM import_runs WHERE id = $1", old) == 0
+    finally:
+        await conn.close()
+
+
+async def test_erasure_reaches_imports_as_actor_and_as_subject(world: World, widget: Any) -> None:  # noqa: ANN401
+    """ADR-061 §10 B6 (lane B): as the run's actor, their runs' headings and rows are blanked;
+    as a subject, the rows whose record is them are blanked. Counts and outcomes stay."""
+    from app.modules.system.service.import_erasure import PORT  # noqa: PLC0415
+
+    a = world.a
+    theirs = await _new_run(world, a, dry_run=False)
+    await _process(world, a, theirs, _file("bad", "review"))
+    about = uuid.uuid4()
+    await _sql(
+        world,
+        "UPDATE import_rows SET record_id = $1 WHERE run_id = $2 AND outcome = 'needs_review'",
+        about,
+        theirs,
+    )
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant)) as session:
+            first = await PORT.erase_person(
+                session, a.admin, successor_id=a.admin, keep_files={}, now=datetime.now(UTC),
+                cursor=None,
+            )  # fmt: skip
+            assert first.counts["import_rows_blanked"] == 2
+            assert first.cursor == "subject"
+        assert (await _run(world, a, theirs))["header"] is None
+        async with database.tenant_session(TenantContext(a.tenant)) as session:
+            second = await PORT.erase_person(
+                session, about, successor_id=a.admin, keep_files={}, now=datetime.now(UTC),
+                cursor=None,
+            )  # fmt: skip
+            # Already blank (the actor's pass): idempotent, nothing more to clear.
+            assert second.counts["import_rows_blanked"] == 0
+    finally:
+        await database.dispose()
+    run = await _run(world, a, theirs)
+    assert (run["failed_count"], run["needs_review_count"]) == (1, 1)  # counts stay

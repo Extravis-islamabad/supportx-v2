@@ -708,6 +708,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/imports/runs/{run_id}` | signed_in | - | - |
 | POST | `/api/v1/imports/runs/{run_id}/cancel` | signed_in | - | - |
 | GET | `/api/v1/imports/runs/{run_id}/rows` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/rows/{row_id}/decision` | signed_in | - | - |
 | POST | `/api/v1/imports/runs/{run_id}/start` | signed_in | - | - |
 | GET | `/api/v1/imports/targets` | signed_in | - | - |
 | GET | `/api/v1/incidents` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |

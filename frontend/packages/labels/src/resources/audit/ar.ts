@@ -305,6 +305,7 @@ export const ar: LabelResource = {
   'audit.action.idp_group_mapping.privileged_opt_in_changed':
     'غيّر ما إذا كان ربط المجموعات يمنح صلاحيات المسؤول',
   'audit.action.idp_group_mapping.removed': 'أزال ربط مجموعة',
+  'audit.action.import.row_decided': 'بتّ في صف مستورد قيد المراجعة',
   'audit.action.import.run_cancelled': 'ألغى استيراد بيانات',
   'audit.action.import.run_confirmed': 'نفّذ استيراد بيانات تم فحصه فعليًا',
   'audit.action.import.run_started': 'بدأ استيراد بيانات',

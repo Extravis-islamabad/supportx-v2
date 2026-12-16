@@ -314,6 +314,7 @@ export const en = {
   'audit.action.idp_group_mapping.privileged_opt_in_changed':
     'Changed whether group mappings may give admin access',
   'audit.action.idp_group_mapping.removed': 'Removed a group mapping',
+  'audit.action.import.row_decided': 'Decided an imported row in review',
   'audit.action.import.run_cancelled': 'Cancelled a data import',
   'audit.action.import.run_confirmed': 'Ran a checked data import for real',
   'audit.action.import.run_started': 'Started a data import',
