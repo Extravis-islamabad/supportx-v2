@@ -130,6 +130,21 @@ describe('portal: an order of several items', () => {
     ).toBeDefined();
   });
 
+  it('a failure other than not found offers to try again, never "not found"', async () => {
+    window.history.pushState({}, '', `/service-requests/orders/${ORDER}`);
+    const fake = fakeApi({
+      ...BASE,
+      [`GET /api/v1/service-requests/orders/${ORDER}`]: {
+        status: 503,
+        body: { type: 'about:blank', title: 'Unavailable', status: 503, code: 'unavailable' },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    expect(await screen.findByTestId('portal-order-retry')).toBeDefined();
+    expect(screen.queryByText('This order does not exist or is not yours to see.')).toBeNull();
+  });
+
   it('a request of an order leads to the order', async () => {
     const me = fakeSession({ user_type: 'requester', roles: ['requester'] });
     window.history.pushState({}, '', `/service-requests/${LAPTOP}`);

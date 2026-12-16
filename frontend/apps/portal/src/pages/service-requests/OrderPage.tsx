@@ -1,10 +1,32 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, Flex, List, Result, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Flex, List, Result, Skeleton, Typography } from 'antd';
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { orderKeys, useServiceRequestOrder } from '@supportx/api-client';
+import {
+  ApiError,
+  orderKeys,
+  useServiceRequestOrder,
+  type ServiceRequestOrder,
+} from '@supportx/api-client';
 import { refreshQueries, useRecordEvents } from '@supportx/realtime';
-import { useDateTime, useLabel } from '@supportx/ui';
+import { reportError, ToneTag, useDateTime, useLabel, type Tone } from '@supportx/ui';
+
+type Part = ServiceRequestOrder['progress'][number]['part'];
+
+// The same tones as a request's own status (PortalStatusTag), so an order reads like the rest
+// of the portal (the coordinator's #981 review).
+const STATUS_TONE: Record<ServiceRequestOrder['status'], Tone> = {
+  open: 'purple',
+  closed: 'default',
+};
+const PART_TONE: Record<Part, Tone> = {
+  in_progress: 'purple',
+  fulfilled: 'success',
+  closed: 'default',
+  rejected: 'error',
+  canceled: 'default',
+};
 
 /**
  * One order of several catalogue items (WP-047b S4b; REQ-SR-013 AC2): its status, how its
@@ -27,7 +49,35 @@ export function OrderPage() {
     },
     { covers: [orderKeys.detail(id)] },
   );
+  // A 404 is an answer (not theirs, or no such order); any other failure is reported once.
+  const failure = order.error;
+  useEffect(() => {
+    if (failure && !(failure instanceof ApiError && failure.status === 404)) reportError(failure);
+  }, [failure]);
   if (order.isLoading) return <Skeleton active />;
+  if (order.error && !(order.error instanceof ApiError && order.error.status === 404)) {
+    return (
+      <Flex vertical gap={16}>
+        <Alert
+          type="warning"
+          showIcon
+          message={t('portal.order.load_failed')}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                void order.refetch();
+              }}
+              data-testid="portal-order-retry"
+            >
+              {t('portal.order.retry')}
+            </Button>
+          }
+        />
+        <Link to="/service-requests">{t('portal.service_requests.back')}</Link>
+      </Flex>
+    );
+  }
   if (order.data === undefined) {
     return (
       <Result
@@ -49,7 +99,9 @@ export function OrderPage() {
             {o.display_id}
           </span>
         </Typography.Title>
-        <Tag data-testid="portal-order-status">{t(`order_status.${o.status}`)}</Tag>
+        <ToneTag tone={STATUS_TONE[o.status]} testId="portal-order-status">
+          {t(`order_status.${o.status}`)}
+        </ToneTag>
       </Flex>
       <Typography.Text type="secondary">
         {o.closed_at != null
@@ -59,9 +111,9 @@ export function OrderPage() {
       {parts.length > 0 && (
         <Flex gap={8} wrap data-testid="portal-order-progress">
           {parts.map((p) => (
-            <Tag key={p.part} data-testid={`portal-order-part-${p.part}`}>
+            <ToneTag key={p.part} tone={PART_TONE[p.part]} testId={`portal-order-part-${p.part}`}>
               {t(`order_part.${p.part}`)}: {p.count}
-            </Tag>
+            </ToneTag>
           ))}
         </Flex>
       )}
@@ -72,7 +124,10 @@ export function OrderPage() {
           <List
             dataSource={o.requests}
             renderItem={(r) => (
-              <List.Item key={r.id} extra={<Tag>{t(`order_part.${r.part}`)}</Tag>}>
+              <List.Item
+                key={r.id}
+                extra={<ToneTag tone={PART_TONE[r.part]}>{t(`order_part.${r.part}`)}</ToneTag>}
+              >
                 <Link to={`/service-requests/${r.id}`} data-testid="portal-order-request">
                   <span dir="ltr">{r.display_id}</span> · <bdi>{r.subject}</bdi>
                 </Link>

@@ -2038,11 +2038,13 @@ export const en = {
   'portal.order.closed_on': 'Closed {{date}}',
   'portal.order.hidden_one': '1 more request in this order is not shown to you.',
   'portal.order.hidden_other': '{{count}} more requests in this order are not shown to you.',
+  'portal.order.load_failed': 'This order could not be loaded just now.',
   'portal.order.none_shown': 'None of its requests is shown to you.',
   'portal.order.not_found': 'This order does not exist or is not yours to see.',
   'portal.order.part_of': 'Part of order',
   'portal.order.part_of_hint': 'Sent together with other items. Each item is a request of its own.',
   'portal.order.requests': 'Requests in this order',
+  'portal.order.retry': 'Try again',
   'portal.order.sent': 'Sent {{date}}',
   'portal.order.title': 'Order',
   'portal.preview.banner':

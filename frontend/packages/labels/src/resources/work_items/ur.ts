@@ -2048,11 +2048,13 @@ export const ur: LabelResource = {
   'portal.order.closed_on': 'بند ہوا {{date}}',
   'portal.order.hidden_one': 'اس آرڈر کی 1 اور درخواست آپ کو نہیں دکھائی جاتی۔',
   'portal.order.hidden_other': 'اس آرڈر کی {{count}} اور درخواستیں آپ کو نہیں دکھائی جاتیں۔',
+  'portal.order.load_failed': 'یہ آرڈر ابھی لوڈ نہیں ہو سکا۔',
   'portal.order.none_shown': 'اس کی کوئی درخواست آپ کو نہیں دکھائی جاتی۔',
   'portal.order.not_found': 'یہ آرڈر موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
   'portal.order.part_of': 'اس آرڈر کا حصہ:',
   'portal.order.part_of_hint': 'دوسری اشیا کے ساتھ بھیجی گئی۔ ہر شے اپنی الگ درخواست ہے۔',
   'portal.order.requests': 'اس آرڈر کی درخواستیں',
+  'portal.order.retry': 'دوبارہ کوشش کریں',
   'portal.order.sent': 'بھیجا گیا {{date}}',
   'portal.order.title': 'آرڈر',
   'portal.preview.banner':
