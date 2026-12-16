@@ -1773,6 +1773,41 @@ def _fields_of(item: CatalogItem) -> dict[str, Any]:
     return {attr.key: getattr(item, attr.key) for attr in sa_inspect(CatalogItem).column_attrs}
 
 
+@dataclass(frozen=True)
+class AttachmentKeys:
+    """Where an item's form asks for files (WP-047b S4b-2; lane A's read for the cart).
+
+    Its attachment questions shown to the requester, and its tables' attachment columns.
+    """
+
+    questions: frozenset[str]
+    table_columns: Mapping[str, frozenset[str]]
+
+    def __bool__(self) -> bool:
+        return bool(self.questions or self.table_columns)
+
+
+async def attachment_keys(session: AsyncSession, item_id: uuid.UUID) -> AttachmentKeys | None:
+    """The item's file-asking keys as a request is raised from it (None: no such item).
+
+    Read-only and as the raise reads the item (its rules), so the cart can keep out what can't be
+    kept in a draft: upload IDs are never held (lane B's rules on file answers, items.py).
+    """
+    item = await session.get(CatalogItem, item_id)
+    if item is None or item.deleted_at is not None:
+        return None
+    questions = [q for q in rules_of(item).questions if QuestionAudience.REQUESTER in q.shown_to]
+    return AttachmentKeys(
+        questions=frozenset(q.key for q in questions if q.kind is QuestionKind.ATTACHMENT),
+        table_columns={
+            q.key: frozenset(c.key for c in q.columns if c.kind is QuestionKind.ATTACHMENT)
+            for q in questions
+            if q.kind is QuestionKind.TABLE
+            and any(c.kind is QuestionKind.ATTACHMENT for c in q.columns)
+        },
+    )
+
+
 async def item_decides(
     session: AsyncSession, item_id: uuid.UUID, version: int | None = None
 ) -> RequestItem | None:

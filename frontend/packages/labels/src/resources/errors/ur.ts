@@ -239,6 +239,7 @@ export const ur: LabelResource = {
   'errors.cannot_deactivate_self': 'آپ خود کو غیر فعال نہیں کر سکتے۔',
   'errors.cannot_publish': 'یہ اعلان ابھی شائع نہیں کیا جا سکتا۔',
   'errors.cannot_stop_own_sign_in': 'آپ اپنا سائن اِن خود بند نہیں کر سکتے۔',
+  'errors.cart_changed': 'آپ کا کارٹ کسی دوسری ونڈو میں بدل گیا۔ اسے دیکھ کر دوبارہ بھیجیں۔',
   'errors.catalog_item_in_use':
     'اس آئٹم کی درخواستیں موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اس کے بجائے اسے ختم کریں۔',
   'errors.catalog_item_incomplete': 'طے شدہ وقت پر آئٹم مکمل نہیں تھا، اس لیے یہ مسودہ ہی رہا۔',
@@ -529,6 +530,8 @@ export const ur: LabelResource = {
     'آپ اس کی حد کے اندر پہلے ہی درخواست کر چکے ہیں ({{days}} دنوں میں {{limit}}): {{earlier}} دیکھیں۔',
   'errors.field.catalog_item_limit_reached_unnamed':
     'یہ چیز اس وقت اس شخص کے لیے طلب نہیں کی جا سکتی۔',
+  'errors.field.catalog_item_not_for_cart':
+    'یہ آئٹم فائلیں مانگتا ہے، اس لیے کارٹ میں نہیں جا سکتا۔ اسے الگ سے درخواست کریں۔',
   'errors.field.catalog_item_not_for_person':
     'یہ آئٹم اس شخص کے لیے دستیاب نہیں جس کے لیے آپ درخواست کر رہے ہیں۔',
   'errors.field.catalog_item_not_found': 'کیٹلاگ سے ایسا آئٹم منتخب کریں جو آپ کے لیے دستیاب ہو۔',

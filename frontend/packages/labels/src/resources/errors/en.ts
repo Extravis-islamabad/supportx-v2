@@ -241,6 +241,7 @@ export const en = {
   'errors.cannot_deactivate_self': 'You cannot deactivate yourself.',
   'errors.cannot_publish': 'This announcement cannot be published yet.',
   'errors.cannot_stop_own_sign_in': 'You cannot stop your own sign-in.',
+  'errors.cart_changed': 'Your cart changed in another window. Check it and submit again.',
   'errors.catalog_item_in_use':
     'This item has requests, so it cannot be deleted. Retire it instead.',
   'errors.catalog_item_incomplete':
@@ -534,6 +535,8 @@ export const en = {
     'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed':
     "This item can't be requested for this person right now.",
+  'errors.field.catalog_item_not_for_cart':
+    "This item asks for files, so it can't go in the cart. Request it on its own.",
   'errors.field.catalog_item_not_for_person':
     "This item isn't available to the person you're requesting for.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalogue that is open to you.',

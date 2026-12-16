@@ -609,6 +609,8 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PUT | `/api/v1/dashboards/{ref}/shares` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
+| GET | `/api/v1/drafts/cart/count` | signed_in | - | `incident` (module) |
+| GET | `/api/v1/drafts/cart/offered` | signed_in | - | `incident` (module) |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
@@ -1500,6 +1502,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/service-requests/my-approvals/decided` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/my-tasks` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/service-requests/orders` | `requests.create` | requests.create: all | `service_request` (module, permission) |
+| POST | `/api/v1/service-requests/orders/check-line` | `requests.create` | requests.create: all | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/orders/{order_id}` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/reply-templates` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/reply-templates` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |

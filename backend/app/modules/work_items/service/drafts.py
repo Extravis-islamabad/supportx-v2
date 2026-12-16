@@ -29,6 +29,7 @@ from app.core.database import Database
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
+from app.modules import service_catalog
 from app.modules.work_items.domain import drafts as rules
 from app.modules.work_items.events import WorkItemDraftChanged
 from app.modules.work_items.infra.models import WorkItemDraft
@@ -97,6 +98,20 @@ async def get(
     return Kept(row.version, row.updated_at, values)
 
 
+async def cart_count(session: AsyncSession, settings: Settings, owner_id: uuid.UUID) -> int:
+    """How many lines the person's cart holds (WP-047b S4b-2): the header badge.
+
+    Counted here from the sealed body, so the browser never needs the lines for it (the
+    coordinator's condition b); no cart, or one that can't be read, counts 0.
+    """
+    try:
+        kept = await get(session, settings, owner_id, rules.CART)
+    except NotFound:
+        return 0
+    lines = (kept.values or {}).get("lines")
+    return len(lines) if isinstance(lines, list) else 0
+
+
 async def _announce(
     session: AsyncSession, owner_id: uuid.UUID, form_key: str, version: int
 ) -> None:
@@ -121,7 +136,7 @@ async def put(  # noqa: PLR0913, PLR0917 - the draft and its version, explicit
     """Keep the caller's draft (If-Match: 0 for a new one); its new version."""
     wtype = _type_of(form_key)
     try:
-        plain = rules.checked(values)
+        plain = rules.checked_for(form_key, values)
     except rules.DraftRefused as refused:
         raise ValidationFailed(
             errors=[
@@ -188,6 +203,52 @@ async def discard(session: AsyncSession, owner_id: uuid.UUID, form_key: str) -> 
     await _announce(session, owner_id, form_key, version)
 
 
+async def cart_offered(
+    session: AsyncSession, settings: Settings, owner_id: uuid.UUID
+) -> list[bool]:
+    """Per line of the person's cart, in order: whether its item is still offered for a cart.
+
+    False for an item retired, unpublished or deleted since, or one whose form now asks for files
+    (the plan's "no longer offered": it stays in the cart, marked, and submit refuses it by line).
+    Who may raise it is checked again at submit, per line.
+    """
+    try:
+        kept = await get(session, settings, owner_id, rules.CART)
+    except NotFound:
+        return []
+    lines = (kept.values or {}).get("lines")
+    found: list[bool] = []
+    for line in lines if isinstance(lines, list) else []:
+        try:
+            item_id = uuid.UUID(str(line.get("catalog_item_id")))
+        except (ValueError, AttributeError):
+            found.append(False)
+            continue
+        found.append(
+            await service_catalog.item_requestable(session, item_id)
+            and not await service_catalog.attachment_keys(session, item_id)
+        )
+    return found
+
+
+CART_CHANGED = "cart_changed"
+
+
+async def take_cart(session: AsyncSession, owner_id: uuid.UUID, expected_version: int) -> None:
+    """The cart was submitted as an order (WP-047b S4b-2): it goes, in the order's transaction.
+
+    Only the cart the page showed: changed or emptied in another tab since, it is a 409 and
+    nothing is made (the coordinator's condition: never a silent partial order).
+    """
+    row = await _row(session, owner_id, rules.CART, lock=True)
+    if row is None or row.version != expected_version:
+        raise Conflict(code=CART_CHANGED)
+    version = row.version + 1
+    await session.delete(row)
+    await session.flush()
+    await _announce(session, owner_id, rules.CART, version)
+
+
 async def saved(session: AsyncSession, owner_id: uuid.UUID, form_key: str | None) -> None:
     """The record was saved: the caller's own draft of that form goes (lane B's condition 8).
 
@@ -243,9 +304,12 @@ OWNER_LEFT = ConsumerSpec(
 
 
 __all__ = [
+    "CART_CHANGED",
     "DRAFT",
     "OWNER_LEFT",
     "Kept",
+    "cart_count",
+    "cart_offered",
     "discard",
     "forget_owner",
     "get",
@@ -253,4 +317,5 @@ __all__ = [
     "purge_schedule",
     "put",
     "saved",
+    "take_cart",
 ]

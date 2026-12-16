@@ -56,6 +56,12 @@ class RequestOrderIn(BaseModel):
         default=None, description="Raising for someone else (REQ-SR-010); yourself when absent."
     )
     on_behalf_of_id: uuid.UUID | None = None
+    cart_version: int | None = Field(
+        default=None,
+        ge=1,
+        description="Sent from your cart at this version (S4b-2): the cart is emptied with the "
+        "order; changed in another tab since, 409 cart_changed and nothing is made.",
+    )
 
 
 class RequestOrderItemOut(BaseModel):
@@ -161,11 +167,48 @@ async def submit_order(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
             channel=_CHANNEL.get(source, "api"),
             source=source,
             holders=policy,
+            cart_version=body.cart_version,
         )
         out = RequestOrderOut.of(view)
         return Created(body=out, headers={"Location": f"/api/v1/service-requests/orders/{out.id}"})
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+
+class RequestOrderLineCheckIn(RequestOrderLineIn):
+    """One line to check before it goes in the cart, and for whom."""
+
+    requester_id: uuid.UUID | None = Field(
+        default=None, description="Raising for someone else (REQ-SR-010); yourself when absent."
+    )
+    on_behalf_of_id: uuid.UUID | None = None
+
+
+@router.post(
+    "/check-line",
+    summary="Check a cart line without raising anything",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def check_line(
+    body: RequestOrderLineCheckIn,
+    session: TenantSession,
+    subject: Create,
+    request: Request,
+    policy: Policy,
+) -> None:
+    """Raised as a submit would, then rolled back: 204, or the line's own 422 (S4b-2).
+
+    Leaves no record, number, history, audit, mail or event behind.
+    """
+    await service.check_line(
+        session,
+        subject,
+        service.OrderLine(body.catalog_item_id, body.answers, body.quantity, body.subject),
+        requester_id=body.requester_id or subject.user_id,
+        on_behalf_of_id=body.on_behalf_of_id,
+        source=source_of(request),
+        holders=policy,
+    )
 
 
 @router.get("/{order_id}", summary="One order and the requests you may see")

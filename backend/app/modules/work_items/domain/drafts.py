@@ -11,10 +11,16 @@ Lane B's conditions shape the rules here:
 """
 
 import json
+import uuid
 from datetime import timedelta
 from typing import Any
 
-FORMS: dict[str, str] = {"incident-new": "incident"}  # form key -> the work item type it makes
+# form key -> the work item type it makes. `cart` (WP-047b S4b-2): the portal cart, the lines of
+# one order of several catalogue items, kept for its owner until they submit or it expires.
+FORMS: dict[str, str] = {"incident-new": "incident", "cart": "service_request"}
+CART = "cart"
+CART_LINES_MAX = 20  # spec 02 §limits: items in a cart or a bundle (as an order's lines)
+_LINE_KEYS = frozenset({"catalog_item_id", "answers", "quantity", "subject"})
 BODY_MAX = 64 * 1024
 KEPT_FOR = timedelta(days=30)
 MAX_KEYS = 200
@@ -64,6 +70,93 @@ def checked(values: Any) -> str:  # noqa: ANN401 - the request's JSON
     if len(text.encode("utf-8")) > BODY_MAX:
         raise DraftRefused(TOO_LARGE)
     return text
+
+
+def _cart_value(value: Any, budget: list[int]) -> bool:  # noqa: ANN401 - JSON
+    """A cart answer: a plain value, a list of plain values, or table rows of plain values.
+
+    Every key at every level is counted against the cart's one budget (lane A's condition c)
+    and refused when it names a file (condition a).
+    """
+    if _plain_scalar_or_list(value):
+        return True
+    if not isinstance(value, list):
+        return False
+    for row in value:  # a table answer: rows of plain cells
+        if not isinstance(row, dict) or not _cart_keys(row, budget):
+            return False
+        if not all(_plain_scalar_or_list(cell) for cell in row.values()):
+            return False
+    return True
+
+
+def _cart_keys(mapping: dict[Any, Any], budget: list[int]) -> bool:
+    budget[0] -= len(mapping)
+    if budget[0] < 0:
+        return False
+    return all(
+        isinstance(k, str) and not any(word in k.lower() for word in _FILE_WORDS) for k in mapping
+    )
+
+
+def _whole(value: Any) -> bool:  # noqa: ANN401 - JSON
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _uuid_text(value: Any) -> bool:  # noqa: ANN401 - JSON
+    try:
+        return isinstance(value, str) and str(uuid.UUID(value)) == value.lower()
+    except ValueError:
+        return False
+
+
+def cart_checked(values: Any) -> str:  # noqa: ANN401 - the request's JSON
+    """A cart's lines as the JSON text to seal (WP-047b S4b-2; lane A's conditions a, c, d).
+
+    `{"lines": [{catalog_item_id, answers, quantity, subject}, ...]}`, at most 20 lines. Each line
+    has only those keys, typed: a UUID string, a dict, an int or null, a string or null (d).
+    File words are refused in keys at every level: lines, answers and table rows (a). One budget
+    of MAX_KEYS counts every key of the whole cart (c), and the same BODY_MAX caps its size. What
+    it holds is never trusted: submitting raises each line through create's own checks. Answers
+    to attachment questions never get here (the service strips them before sealing).
+    """
+    if not isinstance(values, dict) or set(values) != {"lines"}:
+        raise DraftRefused(NOT_VALUES)
+    lines = values["lines"]
+    if not isinstance(lines, list) or len(lines) > CART_LINES_MAX:
+        raise DraftRefused(NOT_VALUES)
+    budget = [MAX_KEYS]
+    for line in lines:
+        if (
+            not isinstance(line, dict)
+            or not set(line) <= _LINE_KEYS
+            or "catalog_item_id" not in line
+        ):
+            raise DraftRefused(NOT_VALUES)
+        answers = line.get("answers", {})
+        quantity = line.get("quantity")
+        subject = line.get("subject")
+        if (
+            not _uuid_text(line["catalog_item_id"])
+            or not isinstance(answers, dict)
+            or not (
+                quantity is None or (isinstance(quantity, int) and not isinstance(quantity, bool))
+            )
+            or not (subject is None or isinstance(subject, str))
+            or not _cart_keys(line, budget)
+            or not _cart_keys(answers, budget)
+            or not all(_cart_value(v, budget) for v in answers.values())
+        ):
+            raise DraftRefused(NOT_VALUES)
+    text = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+    if len(text.encode("utf-8")) > BODY_MAX:
+        raise DraftRefused(TOO_LARGE)
+    return text
+
+
+def checked_for(form_key: str, values: Any) -> str:  # noqa: ANN401 - the request's JSON
+    """The values of `form_key`'s draft as the JSON text to seal (the cart has its own shape)."""
+    return cart_checked(values) if form_key == CART else checked(values)
 
 
 def form_type(form_key: str) -> str | None:

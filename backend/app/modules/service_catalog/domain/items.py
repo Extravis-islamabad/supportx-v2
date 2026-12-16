@@ -875,6 +875,14 @@ def _value_problem(q: Question, value: Any) -> str | None:  # noqa: ANN401, C901
     if kind in LOOKUP_KINDS:  # an ID, or IDs when the question takes several (REQ-CAT-009)
         return _lookup_value_problem(q, value)
     if kind is QuestionKind.ATTACHMENT:  # file IDs, stored and scanned by the files module
+        # Only the shape is checked here: today an answer's IDs are inert strings, never a link
+        # and never served (lane B's ruling, 2026-12-16; test_files_api guards it). WHEN file
+        # answers are wired, lane B's rules apply: (1) at create each ID must be a DRAFT file the
+        # requester uploaded (or one already linked to this record on a re-submit), else a field
+        # error answered like not-found, and it is re-linked from the draft to the new record in
+        # the same transaction; (2) files show through the record's file list (files.for_record),
+        # never fetched by the answer's raw IDs; (3) a DB test refuses another person's draft and
+        # it still opens only for its uploader; (4) a cart or draft never keeps upload IDs.
         ok = (
             isinstance(value, list)
             and len(value) <= MAX_ATTACHMENTS

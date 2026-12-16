@@ -223,6 +223,7 @@ export const ar: LabelResource = {
   'errors.cannot_deactivate_self': 'لا يمكنك إلغاء تفعيل حسابك بنفسك.',
   'errors.cannot_publish': 'لا يمكن نشر هذا الإعلان بعد.',
   'errors.cannot_stop_own_sign_in': 'لا يمكنك إيقاف تسجيل دخولك بنفسك.',
+  'errors.cart_changed': 'تغيّرت سلتك في نافذة أخرى. راجعها وأرسلها مرة أخرى.',
   'errors.catalog_item_in_use': 'لهذا العنصر طلبات، لذا لا يمكن حذفه. أوقِفه بدلاً من ذلك.',
   'errors.catalog_item_incomplete': 'لم يكن العنصر مكتملاً في موعد نشره المخطط، فبقي مسودة.',
   'errors.catalog_item_not_found': 'عنصر الكتالوج هذا غير موجود أو غير متاح لك.',
@@ -492,6 +493,8 @@ export const ar: LabelResource = {
   'errors.field.catalog_item_limit_reached':
     'سبق أن طلبت هذا ضمن الحد المسموح ({{limit}} خلال {{days}} يومًا): راجع {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed': 'لا يمكن طلب هذا العنصر لهذا الشخص حاليًا.',
+  'errors.field.catalog_item_not_for_cart':
+    'يطلب هذا العنصر ملفات، لذا لا يمكن إضافته إلى السلة. اطلبه وحده.',
   'errors.field.catalog_item_not_for_person': 'هذا العنصر غير متاح للشخص الذي تطلب له.',
   'errors.field.catalog_item_not_found': 'اختر عنصرًا من الكتالوج متاحًا لك.',
   'errors.field.catalog_item_not_requestable': 'اختر عنصر خدمة منشورًا يمكن للأشخاص طلبه.',

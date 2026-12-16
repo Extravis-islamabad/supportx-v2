@@ -82,6 +82,44 @@ def _may_create(subject: Subject, form_key: str) -> None:
         raise PermissionDenied(params={"permission": wtype.permission("create")})
 
 
+class CartCountOut(BaseModel):
+    """How many items your cart holds (never which)."""
+
+    count: int = Field(ge=0)
+
+
+@router.get(
+    "/cart/count",
+    summary="How many items your cart holds",
+    dependencies=[Depends(rate_limit("work_items"))],
+)
+async def cart_count(
+    session: TenantSession, subject: SignedIn, settings: AppSettings
+) -> CartCountOut:
+    """Yours only; 0 with no cart. Refresh on `work_items.draft_changed` for `cart` (S4b-2)."""
+    _may_create(subject, rules.CART)
+    return CartCountOut(count=await service.cart_count(session, settings, subject.user_id))
+
+
+class CartOfferedOut(BaseModel):
+    """Per line of your cart, in order: whether its item is still offered."""
+
+    offered: list[bool]
+
+
+@router.get(
+    "/cart/offered",
+    summary="Which of your cart's items are still offered",
+    dependencies=[Depends(rate_limit("work_items"))],
+)
+async def cart_offered(
+    session: TenantSession, subject: SignedIn, settings: AppSettings
+) -> CartOfferedOut:
+    """An item retired, hidden or now asking for files stays in the cart, marked (S4b-2)."""
+    _may_create(subject, rules.CART)
+    return CartOfferedOut(offered=await service.cart_offered(session, settings, subject.user_id))
+
+
 @router.get(
     "/{form_key}",
     summary="Your kept draft of a form",

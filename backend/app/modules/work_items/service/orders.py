@@ -18,13 +18,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, FieldError, NotFound, ValidationFailed
+from app.modules import service_catalog
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain import orders as rules
 from app.modules.work_items.domain.lifecycle import StatusCategory
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.events import OrderChanged, OrderSubmitted
 from app.modules.work_items.infra.models import ServiceRequestOrder, WorkItem
-from app.modules.work_items.service import portal_access, request_raise
+from app.modules.work_items.service import drafts, portal_access, request_raise
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.realtime import ORDER_KIND
 from app.shared.db.display_ids import next_display_id
@@ -36,6 +37,7 @@ from app.shared.tenants import Keep
 
 ORDER_PREFIX = "ORD"
 ORDER_NOT_FOUND = "order_not_found"
+NOT_FOR_CART = "catalog_item_not_for_cart"  # its form asks for files (S4b-2)
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,37 @@ class OrderView:
     progress: Mapping[rules.OrderPart, int]
 
 
+class _Attempt:
+    """One line tried in a savepoint, with the session's own state put back if it is undone.
+
+    A savepoint rollback takes back every row, but not what a service keeps beside the session
+    (session.info: pending audit saves, after-commit callbacks, memos of rows written). Lane A's
+    #981 review: a line that is undone must leave none of that, or a callback could fire, or a
+    memo point at a row that no longer exists, when the order (or nothing, for a check) commits.
+    New keys are dropped and lists cut back to their length before the attempt.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.keys = set(session.info)
+        self.lengths = {k: len(v) for k, v in session.info.items() if isinstance(v, list)}
+
+    async def start(self) -> None:
+        self.nested = await self.session.begin_nested()
+
+    async def undo(self) -> None:
+        await self.nested.rollback()
+        info = self.session.info
+        for key in [k for k in info if k not in self.keys]:
+            del info[key]
+        for key, length in self.lengths.items():
+            if isinstance(info.get(key), list):
+                del info[key][length:]
+
+    async def keep(self) -> None:
+        await self.nested.commit()
+
+
 def _line_error(index: int, error: AppError) -> AppError:
     """The line's own error, its fields under `lines.<index>` (REQ-SR-013: errors per line)."""
     errors = [
@@ -83,6 +116,23 @@ def _line_error(index: int, error: AppError) -> AppError:
     )
 
 
+def _all_lines(refused: Sequence[AppError]) -> AppError:
+    """One problem for every bad line, each line's fields under its `lines.<i>`.
+
+    A line refused for something other than its values (no right, an item not found) is
+    reported as it is, first: it is not a form problem the person can fix line by line.
+    """
+    other = [e for e in refused if not isinstance(e, ValidationFailed)]
+    if other:
+        return other[0]
+    if len(refused) == 1:
+        return refused[0]
+    return ValidationFailed(
+        params={"lines": len(refused)},
+        errors=[field for error in refused for field in error.errors],
+    )
+
+
 async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
     session: AsyncSession,
     subject: Subject,
@@ -95,8 +145,12 @@ async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
     bundle_item_id: uuid.UUID | None = None,
     source: Source,
     holders: items.PermissionHolders,
+    cart_version: int | None = None,
 ) -> OrderView:
     """One request per line and the order that groups them, all or none (REQ-SR-013 AC1).
+
+    `cart_version` (S4b-2): sent from the caller's cart at that version; the cart goes in this
+    transaction, and a cart changed since is a 409 before anything is raised.
 
     Each line is raised exactly as a single request is, in this transaction: limits count the
     lines raised before it (REQ-CAT-022 across lines of the same item). A line's problem is
@@ -113,6 +167,8 @@ async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
                 )
             ]
         )
+    if cart_version is not None:  # first: a stale cart wastes no work, and its row stays locked
+        await drafts.take_cart(session, subject.user_id, cart_version)
     order = ServiceRequestOrder(
         id=new_id(),
         tenant_id=subject.tenant_id,
@@ -127,26 +183,32 @@ async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
     session.add(order)
     await session.flush()
     made: list[WorkItem] = []
+    refused: list[AppError] = []
     for index, line in enumerate(lines):
-        values: dict[str, Any] = {
-            "catalog_item_id": line.catalog_item_id,
-            "answers": dict(line.answers),
-            "requester_id": requester_id,
-        }
-        if line.quantity is not None:
-            values["quantity"] = line.quantity
-        if line.subject is not None:
-            values["subject"] = line.subject
-        if on_behalf_of_id is not None:
-            values["on_behalf_of_id"] = on_behalf_of_id
+        # Each line in its own savepoint (lane A's #981 follow-up): a bad one is undone, rows and
+        # session state, so the lines after it are checked against what will really exist, and
+        # every bad line is reported at once, not only the first.
+        attempt = _Attempt(session)
+        await attempt.start()
         try:
             view = await request_raise.raise_record(
-                session, subject, SERVICE_REQUEST, values, source=source, holders=holders
+                session,
+                subject,
+                SERVICE_REQUEST,
+                _line_values(line, requester_id, on_behalf_of_id),
+                source=source,
+                holders=holders,
             )
         except AppError as error:
-            raise _line_error(index, error) from error
+            await attempt.undo()
+            refused.append(_line_error(index, error))
+            continue
+        await attempt.keep()
         view.record.order_id = order.id
         made.append(view.record)
+    if refused:
+        # All or none: the caller's transaction rolls back with the error (no order, no number).
+        raise _all_lines(refused)
     # Lane A's review: a request can be born ended (a rule closing it as it is raised), and then
     # no status change ever reaches the close consumer; the order starts as its requests are.
     if (wanted := rules.status_for(c for _, c in _states(made))) is not rules.OrderStatus.OPEN:
@@ -165,6 +227,68 @@ async def submit(  # noqa: PLR0913 - the order's inputs and the engine's context
         aggregate_version=order.version,
     )
     return OrderView(order, tuple(made), 0, rules.progress(_states(made)))
+
+
+async def check_line(  # noqa: PLR0913 - the line's inputs and the engine's context
+    session: AsyncSession,
+    subject: Subject,
+    line: OrderLine,
+    *,
+    requester_id: uuid.UUID,
+    on_behalf_of_id: uuid.UUID | None = None,
+    source: Source,
+    holders: items.PermissionHolders,
+) -> None:
+    """Whether a cart line would be raised as it stands (WP-047b S4b-2: "Add to cart").
+
+    The line is raised exactly as submit raises it, inside a savepoint that is always rolled
+    back: the same answers, audience, quantity and limit checks, and NO trace (the coordinator's
+    condition). Everything the raise writes lives in this transaction (the record, its number
+    from the counter row, history, audit, queued mail, outbox rows; realtime and mail leave only
+    through the outbox), so the rollback takes all of it back. Raises the line's own error.
+    """
+    # A cart never keeps upload IDs (lane B's rules on file answers): an item whose form asks
+    # for files is requested on its own, never carted (the coordinator, V1: any such question).
+    if await service_catalog.attachment_keys(session, line.catalog_item_id):
+        raise ValidationFailed(
+            errors=[
+                FieldError(
+                    field="body.catalog_item_id",
+                    code=NOT_FOR_CART,
+                    message_key=f"errors.field.{NOT_FOR_CART}",
+                )
+            ]
+        )
+    attempt = _Attempt(session)
+    await attempt.start()
+    try:
+        await request_raise.raise_record(
+            session,
+            subject,
+            SERVICE_REQUEST,
+            _line_values(line, requester_id, on_behalf_of_id),
+            source=source,
+            holders=holders,
+        )
+    finally:
+        await attempt.undo()
+
+
+def _line_values(
+    line: OrderLine, requester_id: uuid.UUID, on_behalf_of_id: uuid.UUID | None
+) -> dict[str, Any]:
+    values: dict[str, Any] = {
+        "catalog_item_id": line.catalog_item_id,
+        "answers": dict(line.answers),
+        "requester_id": requester_id,
+    }
+    if line.quantity is not None:
+        values["quantity"] = line.quantity
+    if line.subject is not None:
+        values["subject"] = line.subject
+    if on_behalf_of_id is not None:
+        values["on_behalf_of_id"] = on_behalf_of_id
+    return values
 
 
 def _states(records: Sequence[WorkItem]) -> list[tuple[str, StatusCategory]]:
@@ -290,12 +414,14 @@ ORDER_STATUS = ConsumerSpec(
 
 
 __all__ = [
+    "NOT_FOR_CART",
     "ORDER_CHANNEL",
     "ORDER_NOT_FOUND",
     "ORDER_PREFIX",
     "ORDER_STATUS",
     "OrderLine",
     "OrderView",
+    "check_line",
     "get",
     "on_child_status",
     "submit",

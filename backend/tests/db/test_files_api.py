@@ -751,3 +751,63 @@ async def test_streamed_upload_creates_a_missing_bucket(storage: S3Storage) -> N
             await fresh.delete("first")
             async with fresh._client() as client:  # noqa: SLF001 - test cleanup of its own bucket
                 await client.delete_bucket(Bucket=fresh.bucket)
+
+
+async def test_an_attachment_answer_naming_someone_elses_upload_links_and_opens_nothing(
+    world: World, files: FileServices
+) -> None:
+    """Lane B's ruling (2026-12-16; the coordinator's guard): an attachment answer is only an
+    ID string today. Naming another person's upload, in the tenant or in another one, creates
+    no link to the request and opens nothing for the requester; the file stays its uploader's.
+    When file answers are wired, lane B's rules apply (see items.py, the attachment check)."""
+    from tests.db.test_service_requests_api import an_item  # noqa: PLC0415 - its item helper
+
+    del files  # the fixture installs the file services (storage, keys, scanner)
+    a, b = world.a, world.b
+    theirs = await upload(world, a, a.requester2, ("draft", a.requester2), b"payslip")
+    assert theirs.status_code == 201, theirs.text
+    elsewhere = await upload(world, b, b.requester, ("draft", b.requester), b"contract")
+    assert elsewhere.status_code == 201, elsewhere.text
+    ids = [theirs.json()["id"], elsewhere.json()["id"]]
+    item = await an_item(
+        world,
+        a,
+        questions=[
+            {
+                "key": "model",
+                "label": {"en": "Model"},
+                "kind": "choice",
+                "required": True,
+                "options": ["air", "pro"],
+            },
+            {"key": "docs", "label": {"en": "Documents"}, "kind": "attachment"},
+        ],
+    )
+    made = await world.call(
+        "POST",
+        "/service-requests",
+        a,
+        a.requester,
+        json={
+            "catalog_item_id": item["id"],
+            "subject": "A laptop",
+            "answers": {"model": "air", "docs": ids},
+        },
+        headers={"Idempotency-Key": str(uuid.uuid4()), "X-SupportX-Client": "portal"},
+    )
+    assert made.status_code == 201, made.text
+    links = await world.sql(
+        "SELECT owner_type, owner_id FROM file_links WHERE file_id = ANY($1::uuid[])",
+        [uuid.UUID(i) for i in ids],
+    )
+    assert {r["owner_type"] for r in links} == {"draft"}  # still only their uploaders' drafts
+    assert all(str(r["owner_id"]) != made.json()["id"] for r in links)
+    for file_id in ids:
+        refused = await world.call(
+            "POST", f"/files/{file_id}/link", a, a.requester, json={"disposition": "attachment"}
+        )
+        assert refused.status_code == 404, refused.text  # not theirs: not found, never named
+    mine = await world.call(
+        "POST", f"/files/{ids[0]}/link", a, a.requester2, json={"disposition": "attachment"}
+    )
+    assert mine.status_code != 404, mine.text  # still its uploader's (open once scanned)
