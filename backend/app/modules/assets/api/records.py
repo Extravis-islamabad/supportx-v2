@@ -121,7 +121,12 @@ class AssetOut(BaseModel):
     expires_on: date | None
     description: str | None
     loanable: bool = Field(default=False, description="May go out on a loan (REQ-AST-029).")
-    cost_centre: str | None = Field(default=None, description="Free text (REQ-AST-038).")
+    cost_centre: str | None = Field(
+        default=None, description="The cost centre's code, kept beside its ID (REQ-AST-038)."
+    )
+    cost_centre_id: uuid.UUID | None = Field(
+        default=None, description="The organization's cost centre (WP-065 B7, D-231)."
+    )
     gl_code: str | None = Field(default=None, description="From the product unless typed.")
     custom: dict[str, Any]
     created_at: datetime
@@ -158,6 +163,7 @@ class AssetOut(BaseModel):
             warranty_expires_on=row.warranty_expires_on,
             loanable=row.loanable,
             cost_centre=row.cost_centre,
+            cost_centre_id=row.cost_centre_id,
             gl_code=row.gl_code,
             expires_on=row.expires_on,
             description=row.description,
@@ -190,7 +196,14 @@ class AssetIn(BaseModel):
     warranty_expires_on: date | None = None
     expires_on: date | None = None
     description: str | None = Field(default=None, max_length=TEXT_MAX)
-    cost_centre: str | None = Field(default=None, max_length=COST_CENTRE_MAX)
+    cost_centre: str | None = Field(
+        default=None,
+        max_length=COST_CENTRE_MAX,
+        description="A cost centre's code or name (imports, older clients); else send its ID.",
+    )
+    cost_centre_id: uuid.UUID | None = Field(
+        default=None, description="The cost centre (the picker); null clears it."
+    )
     gl_code: str | None = Field(default=None, max_length=GL_CODE_MAX)
     depreciation_method: DepreciationChoice | None = Field(
         default=None, description="The asset's own (null: the product's). assets.view_financials."
@@ -222,7 +235,14 @@ class AssetPatch(BaseModel):
     warranty_expires_on: date | None = None
     expires_on: date | None = None
     description: str | None = Field(default=None, max_length=TEXT_MAX)
-    cost_centre: str | None = Field(default=None, max_length=COST_CENTRE_MAX)
+    cost_centre: str | None = Field(
+        default=None,
+        max_length=COST_CENTRE_MAX,
+        description="A cost centre's code or name (imports, older clients); else send its ID.",
+    )
+    cost_centre_id: uuid.UUID | None = Field(
+        default=None, description="The cost centre (the picker); null clears it."
+    )
     gl_code: str | None = Field(default=None, max_length=GL_CODE_MAX)
     depreciation_method: DepreciationChoice | None = Field(
         default=None, description="The asset's own (null: the product's). assets.view_financials."

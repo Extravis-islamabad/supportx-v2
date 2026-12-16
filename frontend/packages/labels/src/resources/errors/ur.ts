@@ -301,6 +301,11 @@ export const ur: LabelResource = {
   'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
+  'errors.cost_centre_in_use_one':
+    'ایک ریکارڈ یہ لاگت مرکز استعمال کرتا ہے، اس لیے اسے ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے بند کریں۔',
+  'errors.cost_centre_in_use_other':
+    '{{count}} ریکارڈ یہ لاگت مرکز استعمال کرتے ہیں، اس لیے اسے ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے بند کریں۔',
+  'errors.cost_centre_not_found': 'یہ لاگت مرکز موجود نہیں یا ہٹا دیا گیا۔',
   'errors.cost_rate_date_taken': 'اس فرد کی اسی وقت سے ایک لاگت پہلے سے ہے۔ اسی کو بدلیں۔',
   'errors.cost_rate_not_found': 'لاگت نہیں ملی۔',
   'errors.cost_rate_superseded':
@@ -592,6 +597,9 @@ export const ur: LabelResource = {
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
   'errors.field.contract_type_name_too_long':
     'قسم کا نام زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
+  'errors.field.cost_centre_code_taken': 'کسی اور لاگت مرکز کا یہی کوڈ ہے۔',
+  'errors.field.cost_centre_inactive': 'یہ لاگت مرکز بند ہے اور منتخب نہیں ہو سکتا۔',
+  'errors.field.cost_centre_unknown': 'اس کوڈ یا نام کا کوئی لاگت مرکز نہیں۔ فہرست سے منتخب کریں۔',
   'errors.field.country_invalid': 'فہرست میں سے ملک چنیں۔',
   'errors.field.criteria_required': 'کم از کم ایک چیز بتائیں جسے اصول گزرنے دے۔',
   'errors.field.criteria_too_large': 'یہ اصول بہت کچھ بتاتا ہے۔ اسے چھوٹے اصولوں میں بانٹیں۔',

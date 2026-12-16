@@ -209,6 +209,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "sites.manage",
             "departments.manage",
             "config.organisation",
+            # WP-065 B7 (D-231): cost centres and their financial owners (the coordinator).
+            "cost_centres.manage",
         ),
         **_never("costs", "users.view_cost_rates", "users.manage_cost_rates"),
         # --- never ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ import { CustomFieldControl } from '../customFields/fields';
 import { fieldName } from '../customFields/values';
 import { nameOf } from '../admin/assets/shared';
 import { typeTree, type TypeNode } from '../admin/assets/tree';
+import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import type { AssetDraft } from './draft';
 
 /**
@@ -96,13 +97,13 @@ export function AssetFields({
     onChange({ ...draft, ...patch });
   };
   const text = (
-    field: 'tag' | 'serial_number' | 'barcode' | 'location' | 'cost_centre' | 'gl_code',
+    field: 'tag' | 'serial_number' | 'barcode' | 'location' | 'gl_code',
     max: number,
   ) => (
     <Form.Item label={t(`assets.record.${field}`)} htmlFor={`asset-${field}`}>
       <Input
         id={`asset-${field}`}
-        dir={field === 'location' || field === 'cost_centre' ? 'auto' : 'ltr'}
+        dir={field === 'location' ? 'auto' : 'ltr'}
         count={lengthLimit(max)}
         placeholder={field === 'tag' && creating ? t('assets.record.tag_auto') : undefined}
         value={draft[field]}
@@ -257,7 +258,12 @@ export function AssetFields({
       </Flex>
       {/* REQ-AST-038: the GL code comes from the product when left empty on a new asset. */}
       <Flex gap={16} wrap>
-        {text('cost_centre', 60)}
+        <CostCentrePicker
+          value={draft.cost_centre_id}
+          onChange={(cost_centre_id) => {
+            set({ cost_centre_id });
+          }}
+        />
         {text('gl_code', 40)}
       </Flex>
       {text('location', 200)}

@@ -303,6 +303,11 @@ export const en = {
   'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
+  'errors.cost_centre_in_use_one':
+    "One record uses this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_in_use_other':
+    "{{count}} records use this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_not_found': "This cost centre doesn't exist or was removed.",
   'errors.cost_rate_date_taken':
     'This person already has a rate from that moment. Change that one instead.',
   'errors.cost_rate_not_found': 'The rate was not found.',
@@ -595,6 +600,10 @@ export const en = {
   'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
   'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
   'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
+  'errors.field.cost_centre_code_taken': 'Another cost centre has this code.',
+  'errors.field.cost_centre_inactive': "This cost centre is retired and can't be picked.",
+  'errors.field.cost_centre_unknown':
+    'No cost centre has this code or name. Pick one from the list.',
   'errors.field.country_invalid': 'Choose a country from the list.',
   'errors.field.criteria_required': 'Name at least one thing the rule lets through.',
   'errors.field.criteria_too_large': 'This rule names too much. Split it into smaller rules.',
