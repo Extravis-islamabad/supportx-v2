@@ -12,9 +12,12 @@ import { useLabel } from '@supportx/ui';
 export function ForWhom({
   value,
   onChange,
+  onName,
 }: {
   value: string | null;
   onChange: (person: string | null) => void;
+  /** The chosen person's name, for a summary that names them (the request form's review). */
+  onName?: (name: string | null) => void;
 }) {
   const t = useLabel();
   const [other, setOther] = useState(value !== null);
@@ -27,7 +30,10 @@ export function ForWhom({
         onChange={(e) => {
           const next = e.target.value === 'other';
           setOther(next);
-          if (!next) onChange(null);
+          if (!next) {
+            onChange(null);
+            onName?.(null);
+          }
         }}
         data-testid="portal-for-whom"
       >
@@ -43,8 +49,10 @@ export function ForWhom({
           aria-label={t('portal.report.search_person')}
           filterOption={false}
           onSearch={setSearch}
-          onChange={(person: string | undefined) => {
+          onChange={(person: string | undefined, option) => {
             onChange(person ?? null);
+            const picked = Array.isArray(option) ? option[0] : option;
+            onName?.(typeof picked?.label === 'string' ? picked.label : null);
           }}
           // QA6-SR-02: never Ant's bare "No data"; say who can be chosen and what to do.
           notFoundContent={

@@ -77,6 +77,7 @@ from app.modules.service_catalog.domain.items import (
     rules_problems,
     uses_stages,
 )
+from app.modules.service_catalog.domain.versions import with_later_defaults
 from app.modules.service_catalog.events import CatalogItemChanged
 from app.modules.service_catalog.infra.models import CatalogItem, CatalogItemVersion
 from app.modules.service_catalog.service import audiences, categories, ports
@@ -137,6 +138,7 @@ ITEM_FIELDS = (
     "sort_order",
     "subject_template",
     "requesters_see_approval",
+    "review_step",  # D-237 (0274): presentation only
     "extra_category_ids",
     # WP-047b S1 (REQ-CAT-020, -021)
     "price",
@@ -1761,7 +1763,8 @@ async def item_at(
     live = await session.get(CatalogItem, item_id)
     if found is None or live is None:
         return None
-    values = stored({k: found.snapshot[k] for k in ITEM_FIELDS if k in found.snapshot})
+    kept = with_later_defaults(found.snapshot)  # a field added later: the value it had then
+    values = stored({k: kept[k] for k in ITEM_FIELDS if k in kept})
     for name in ("price", "internal_cost"):
         if isinstance(values.get(name), str):
             values[name] = Decimal(values[name])

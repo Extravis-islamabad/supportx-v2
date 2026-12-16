@@ -11,6 +11,17 @@ from enum import StrEnum
 from typing import Any
 
 # The other fields a comparison names when they differ (words come from the field's label).
+# Fields added to items after a version could already be kept, with the value every item had
+# before (each column's server default). A version kept earlier has no key: it reads this, the
+# value it had then, never today's live value (lane A's #976 note; review_step: 0274).
+LATER_DEFAULTS: Mapping[str, Any] = {"review_step": True}
+
+
+def with_later_defaults(snapshot: Mapping[str, Any]) -> dict[str, Any]:
+    """A kept version's fields, with the value it had for any field added after it was kept."""
+    return {**LATER_DEFAULTS, **snapshot}
+
+
 COMPARED_FIELDS = (
     "names",
     "descriptions",

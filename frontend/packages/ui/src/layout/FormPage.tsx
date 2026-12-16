@@ -74,11 +74,18 @@ export function FormFooter({
   cancel,
   primary,
   testId,
+  inset = 0,
 }: {
   notice?: ReactNode;
   cancel?: ReactNode;
   primary: ReactNode;
   testId?: string;
+  /**
+   * Space kept below the bar while it sticks (px). A form on a card (the portal's) sets it, so
+   * the bar never sits flush on the window's edge over the card's corner, where it read as cut
+   * off (the coordinator's portal review, G6). The console's full-width forms keep 0.
+   */
+  inset?: number;
 }) {
   const { token } = theme.useToken();
   const wide = useMinWidth(576);
@@ -93,7 +100,7 @@ export function FormFooter({
       data-sticky-footer=""
       style={{
         position: 'sticky',
-        bottom: 0,
+        bottom: inset,
         zIndex: 2,
         marginTop: SPACE.md,
         padding: `${String(SPACE.sm)}px ${String(SPACE.md)}px`,

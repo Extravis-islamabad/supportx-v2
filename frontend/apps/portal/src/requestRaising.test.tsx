@@ -38,6 +38,7 @@ const item: CatalogItem = {
   sort_order: 0,
   subject_template: null,
   requesters_see_approval: true,
+  review_step: true,
   price_period: 'once',
   charge_to: 'requested_for_department',
   starter: false,
@@ -121,6 +122,8 @@ describe('raising a request in the portal (WP-047a S1)', () => {
     fireEvent.change(input, { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: '27 inch' } });
     fireEvent.click(screen.getByTestId('portal-cat-send'));
+    // G6: Send opens "Check your request"; the request goes from there.
+    fireEvent.click(await screen.findByTestId('portal-cat-review-send'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
     });
@@ -170,8 +173,14 @@ describe('raising a request in the portal (WP-047a S1)', () => {
     render(<App />);
     const subject = await screen.findByTestId('portal-cat-subject');
     expect((subject as HTMLInputElement).value).toBe('');
+    // G6: optional, and said so, not a required field with a "filled in" placeholder.
+    expect(screen.getByText('Short title (optional)')).toBeDefined();
+    expect(screen.getByText('Leave it empty and it is named from your answers.')).toBeDefined();
+    expect(subject.getAttribute('placeholder')).toBeNull();
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: '27 inch' } });
     fireEvent.click(screen.getByTestId('portal-cat-send'));
+    // G6: Send opens "Check your request"; the request goes from there.
+    fireEvent.click(await screen.findByTestId('portal-cat-review-send'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
     });

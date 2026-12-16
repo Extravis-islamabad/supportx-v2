@@ -151,6 +151,7 @@ function draftOf(item: CatalogItem | undefined): Draft {
     auto_fulfil: item.auto_fulfil,
     max_quantity: item.max_quantity ?? null,
     asks_needed_by: item.asks_needed_by,
+    review_step: item.review_step,
     // REQ-CAT-022: a limit is sent whole (all three, or all null)
     request_limit: item.request_limit ?? null,
     request_limit_days: item.request_limit_days ?? null,
@@ -805,6 +806,18 @@ function RequestOptions({ draft, set }: TabProps) {
           data-testid="catalog-asks-needed-by"
         />
         <Typography.Text>{t('catalog_admin.asks_needed_by')}</Typography.Text>
+      </Flex>
+      {/* D-237: "Check your request" before sending on the portal; off for a very simple item. */}
+      <Flex align="center" gap={12}>
+        <Switch
+          checked={draft.review_step ?? true}
+          onChange={(review_step) => {
+            set({ review_step });
+          }}
+          aria-label={t('catalog_admin.review_step')}
+          data-testid="catalog-review-step"
+        />
+        <Typography.Text>{t('catalog_admin.review_step')}</Typography.Text>
       </Flex>
       {/* REQ-CAT-022: how often one person may request it, and what happens over that. */}
       <Flex align="center" gap={12} wrap>

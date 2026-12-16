@@ -62,3 +62,12 @@ def test_the_single_stage_form_is_one_stage() -> None:
     single = {"approvers": [{"kind": "requested_for_manager"}]}
     assert stages_of(single) == [single]
     assert stages_of(None) == []
+
+
+def test_a_version_kept_before_a_field_existed_reads_the_value_it_had_then() -> None:
+    """Lane A's #976 note: an old snapshot has no review_step (0274); it reads on, as every
+    item was, never today's live value. A kept value wins."""
+    from app.modules.service_catalog.domain.versions import with_later_defaults  # noqa: PLC0415
+
+    assert with_later_defaults({"names": {"en": "Badge"}})["review_step"] is True
+    assert with_later_defaults({"review_step": False})["review_step"] is False

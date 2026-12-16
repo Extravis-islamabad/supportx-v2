@@ -339,6 +339,11 @@ class CatalogItemIn(BaseModel):
     sort_order: int | None = Field(default=None, ge=0, le=100_000)
     subject_template: str | None = Field(default=None, max_length=200)
     requesters_see_approval: bool | None = None
+    review_step: bool | None = Field(
+        default=None,
+        description='The portal shows "Check your request" before sending (D-237; on by default). '
+        "Presentation only: the server checks a request exactly the same either way.",
+    )
     workflow_id: uuid.UUID | None = Field(
         default=None, description="Its fulfilment workflow: a service request workflow."
     )
@@ -420,6 +425,11 @@ class CatalogItemOut(BaseModel):
     sort_order: int
     subject_template: str | None
     requesters_see_approval: bool
+    review_step: bool = Field(
+        default=True,
+        description='The portal shows "Check your request" before sending (D-237). '
+        "Presentation only: the server checks a request exactly the same either way.",
+    )
     workflow_id: uuid.UUID | None = None
     starter: bool
     questions: list[QuestionIO]
