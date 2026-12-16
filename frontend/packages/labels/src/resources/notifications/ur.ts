@@ -70,6 +70,7 @@ export const ur: LabelResource = {
   'notification_area.change': 'تبدیلیاں',
   'notification_area.cmdb_ci': 'کنفیگریشن آئٹمز',
   'notification_area.connector': 'کنیکٹرز',
+  'notification_area.contract': 'معاہدے',
   'notification_area.custom_field': 'اپنی مرضی کے خانے',
   'notification_area.incident': 'واقعات',
   'notification_area.kb_article': 'علمی ذخیرہ',
@@ -147,6 +148,8 @@ export const ur: LabelResource = {
   'notification_event.cmdb_ci.state_changed': 'کسی کنفیگریشن آئٹم کی حالت بدل گئی',
   'notification_event.connector.failing': 'کنیکٹر نے کام کرنا چھوڑ دیا',
   'notification_event.connector.recovered': 'کنیکٹر دوبارہ کام کر رہا ہے',
+  'notification_event.contract.renewal_due': 'آپ کے یا آپ کے زیرِ نظر معاہدے کی تجدید کا وقت ہے',
+  'notification_event.contract.renewed': 'آپ کا یا آپ کے زیرِ نظر معاہدہ تجدید ہو گیا',
   'notification_event.custom_field.seal_paused': 'حساس فیلڈ کی قدروں کی مہر بندی رک گئی ہے',
   'notification_event.incident.approval_rejected': 'منظوری مسترد ہوئی',
   'notification_event.incident.approval_requested': 'منظوری مانگی گئی',
@@ -273,6 +276,7 @@ export const ur: LabelResource = {
   'notification_recipient.change_owner': 'تبدیلی کا مالک',
   'notification_recipient.ci_owner': 'کنفیگریشن آئٹم کا مالک',
   'notification_recipient.connector_admins': 'وہ لوگ جو یہ کنیکٹر سیٹ اپ کرتے ہیں',
+  'notification_recipient.contract_owner': 'معاہدے کا مالک',
   'notification_recipient.custom_field_admins': 'جو اپنی مرضی کے خانوں کا انتظام کرتے ہیں',
   'notification_recipient.delegate': 'نائب',
   'notification_recipient.delegator': 'تفویض کرنے والا منظوری دہندہ',
@@ -569,6 +573,17 @@ export const ur: LabelResource = {
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} دوبارہ کام کر رہا ہے۔ مزید کچھ کرنے کی ضرورت نہیں۔',
   'notification_template.connector.recovered.in_app': '{{ record.title }} دوبارہ کام کر رہا ہے',
   'notification_template.connector.recovered.subject': '{{ record.title }} دوبارہ کام کر رہا ہے',
+  'notification_template.contract.renewal_due.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ {{ record.display_id }} "{{ record.title }}" {{ contract.ends_on }} کو، {{ contract.days_left }} دن میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
+  'notification_template.contract.renewal_due.in_app':
+    'تجدید {{ contract.days_left }} دن میں: {{ record.title }}',
+  'notification_template.contract.renewal_due.subject':
+    'تجدید {{ contract.days_left }} دن میں: {{ record.display_id }} {{ record.title }}',
+  'notification_template.contract.renewed.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ "{{ record.title }}" تجدید ہو گیا: نئی مدت {{ record.display_id }} ہے اور {{ contract.ends_on }} کو ختم ہوگی۔',
+  'notification_template.contract.renewed.in_app': 'تجدید ہوئی: {{ record.title }}',
+  'notification_template.contract.renewed.subject':
+    'تجدید ہوئی: {{ record.display_id }} {{ record.title }}',
   'notification_template.custom_field.seal_paused.body':
     'سلام {{ recipient.name }}،\nاپنی مرضی کا خانہ {{ record.title }} کے لیے {{ notice.direction }} رک گیا ہے: خفیہ کاری کی کلیدیں دستیاب نہیں ہیں۔ فیلڈ کی قدریں جیسی ہیں ویسی رہیں گی، اور کلیدیں واپس آنے پر کام خود جاری ہو جائے گا۔ براہِ کرم کلیدوں کی ترتیب چیک کریں۔ {{ record.link }}',
   'notification_template.custom_field.seal_paused.in_app':
@@ -1106,6 +1121,9 @@ export const ur: LabelResource = {
   'notification_variable.change.from_status': 'تبدیلی › سابقہ حالت',
   'notification_variable.connector.name': 'کنیکٹر › نام',
   'notification_variable.connector.reason': 'کنیکٹر › وجہ',
+  'notification_variable.contract.days_left': 'معاہدہ › باقی دن',
+  'notification_variable.contract.ends_on': 'معاہدہ › اختتام',
+  'notification_variable.contract.vendor': 'معاہدہ › فروش کنندہ',
   'notification_variable.conversation.author': 'جواب یا نوٹ › مصنف',
   'notification_variable.conversation.excerpt': 'جواب یا نوٹ › متن',
   'notification_variable.custom_field.direction': 'اپنی مرضی کا خانہ › کیا چل رہا تھا',

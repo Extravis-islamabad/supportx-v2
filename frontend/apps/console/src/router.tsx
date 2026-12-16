@@ -102,6 +102,39 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-054 S1 (REQ-CON-001..005, 012): contracts, a new one, and one contract.
+            path: 'contracts',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractsPage')).ContractsPage,
+            }),
+          },
+          {
+            // REQ-CON-002: the contract types, with their colours (contracts.configure).
+            path: 'contracts/types',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractTypesPage')).ContractTypesPage,
+            }),
+          },
+          {
+            path: 'contracts/new',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/NewContractPage')).NewContractPage,
+            }),
+          },
+          {
+            path: 'contracts/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractPage')).ContractPage,
+            }),
+          },
+          {
+            // REQ-PUR-001 AC1 (WP-054 S1): a vendor's own page, its contracts and assets.
+            path: 'vendors/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/VendorPage')).VendorPage,
+            }),
+          },
+          {
             // WP-049a s5 (REQ-AST-030, 031): the loan register.
             path: 'loans',
             lazy: async () => ({

@@ -287,6 +287,7 @@ export const ur: LabelResource = {
   'errors.contract_action_not_allowed': 'اس حالت کے معاہدے پر یہ نہیں ہو سکتا۔',
   'errors.contract_cannot_activate':
     'یہ معاہدہ ابھی فعال نہیں ہو سکتا۔ اس کی تاریخیں اور وینڈر دیکھیں۔',
+  'errors.contract_cannot_renew': 'صرف فعال یا ختم شدہ مقررہ مدت کا معاہدہ تجدید ہو سکتا ہے۔',
   'errors.contract_closed': 'یہ معاہدہ {{status}} ہے اور تبدیل نہیں ہو سکتا۔',
   'errors.contract_has_children':
     'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
@@ -576,12 +577,17 @@ export const ur: LabelResource = {
   'errors.field.conflict_blocks':
     'روکنے والا ٹکراؤ تسلیم نہیں کیا جا سکتا۔ کوئی اور وقت چنیں، یا اجازت رکھنے والا وجہ کے ساتھ اسے آگے بڑھنے دے سکتا ہے۔',
   'errors.field.conflict_not_found': 'یہ ٹکراؤ اب موجود نہیں۔ فہرست موجودہ ٹکراؤ دکھاتی ہے۔',
+  'errors.field.contract_auto_renew_fixed_only': 'صرف مقررہ مدت کا معاہدہ خود بخود تجدید ہوتا ہے۔',
   'errors.field.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ کے بعد ہونی چاہیے۔',
   'errors.field.contract_end_required': 'مقررہ مدت کے معاہدے کو اختتامی تاریخ درکار ہے۔',
   'errors.field.contract_open_term_has_end':
     'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
   'errors.field.contract_parent_loop':
     'معاہدہ براہِ راست یا دوسروں کے ذریعے اپنا والد نہیں ہو سکتا۔',
+  'errors.field.contract_reminder_days_range': 'ہر یاددہانی دنوں کی پوری تعداد ہے، 1 سے 3650 تک۔',
+  'errors.field.contract_reminder_days_repeat': 'ہر پیشگی مدت صرف ایک بار۔',
+  'errors.field.contract_reminders_count': '1 سے {{max}} تک یاددہانیاں مقرر کریں۔',
+  'errors.field.contract_renewal_starts_early': 'نئی مدت موجودہ مدت کے آغاز کے بعد شروع ہوتی ہے۔',
   'errors.field.contract_type_built_in': 'بلٹ اِن قسم کا نام بدلا نہیں جا سکتا۔',
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
   'errors.field.contract_type_name_too_long':
