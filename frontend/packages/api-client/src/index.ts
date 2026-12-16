@@ -1479,6 +1479,8 @@ export {
   usePortalWithdrawCancel,
   usePortalEdit,
   usePortalIncidents,
+  approvalsCountText,
+  usePortalInbox,
   usePortalSummary,
   usePortalSettings,
   usePortalSettingsChange,

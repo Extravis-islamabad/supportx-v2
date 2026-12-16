@@ -27,6 +27,7 @@ from app.modules.work_items.service import approvals
 from app.modules.work_items.service.may_approve import may_approve
 from app.modules.work_items.service.portal import OPEN_CATEGORIES
 from app.modules.work_items.service.portal_access import reach_predicate, viewer
+from app.modules.work_items.service.portal_inbox import portal_inbox
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class PortalSummary:
 
     open_by_status: dict[PortalStatus, int]
     approvals: int
+    approvals_capped: bool  # `approvals` is a lower bound ("200+")
     tasks: int
     # Per "My requests" tab, by status: the same rows the tab's open list shows.
     open_by_type: dict[str, dict[PortalStatus, int]]
@@ -61,7 +63,8 @@ async def summary(session: AsyncSession, subject: Subject) -> PortalSummary:
         .group_by(WorkItem.status, WorkItem.status_category)
     )
     by = _by_status(rows.all())
-    waiting = await approvals.mine(session, subject, SERVICE_REQUEST)
+    # One list for the inbox, the tile and the badge (Haider 12-16): never a parallel count.
+    waiting = await portal_inbox(session, subject)
     tasks = await session.scalar(
         select(func.count())
         .select_from(WorkItemTask)
@@ -90,7 +93,8 @@ async def summary(session: AsyncSession, subject: Subject) -> PortalSummary:
     )
     return PortalSummary(
         open_by_status=by,
-        approvals=len(waiting),
+        approvals=waiting.count,
+        approvals_capped=waiting.capped,
         tasks=int(tasks or 0),
         open_by_type=by_type,
         may_approve=await may_approve(session, subject),

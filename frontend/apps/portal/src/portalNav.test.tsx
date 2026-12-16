@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeApi,
+  fakeEntitlements,
+  fakePortalInbox,
+  fakeSession,
+} from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 import { scriptedRealtime } from '@supportx/realtime/testing';
 
@@ -25,6 +30,9 @@ const BASE = {
   'GET /api/v1/entitlements': { body: fakeEntitlements() },
   'GET /api/v1/announcements/feed': { body: { items: [], next_change_in_seconds: null } },
   'GET /api/v1/service-requests/my-approvals': { body: { items: [], people: {} } },
+  'GET /api/v1/portal/approvals': {
+    body: fakePortalInbox({ service_requests: { items: [], people: {} } }),
+  },
 };
 
 /** What a keyboard can reach: links and buttons not taken out of the tab order. */
@@ -181,6 +189,81 @@ describe('portal: top navigation', () => {
     render(<App />);
     expect((await screen.findByTestId('portal-nav-approvals-count')).textContent).toBe('3');
     expect(screen.getByTestId('user-role').textContent).toBe('Requester · Approver');
+  });
+
+  it('Haider 12-16: the badge, the tile and the inbox are one count, live, "N+" when cut', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    window.history.pushState({}, '', '/approvals');
+    const order = (id: string, link: string | null) => ({
+      approval_id: `a-${id}`,
+      approval_version: 1,
+      subject_kind: 'purchase_order',
+      subject_id: id,
+      display_id: id,
+      title: 'Laptops',
+      requester_id: ME.user.id,
+      for_id: null,
+      on_behalf_of_id: null,
+      stage: 1,
+      round: 1,
+      origin: 'named',
+      comments_required: false,
+      created_at: '2026-12-16T08:00:00Z',
+      state: 'pending',
+      decided_at: null,
+      summary: {
+        title: 'Laptops',
+        icon: 'cart',
+        console_link: `/purchasing/${id}`,
+        portal_link: link,
+        amount: '1020.00',
+        currency: 'PKR',
+        lines: [],
+      },
+    });
+    let summary = { ...SUMMARY, approvals: 2, approvals_capped: false, may_approve: true };
+    let inbox = fakePortalInbox({
+      subjects: { items: [order('PO-1', '/orders/PO-1'), order('PO-2', null)], people: {} },
+    });
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/portal/summary': () => ({ body: summary }),
+      'GET /api/v1/portal/approvals': () => ({ body: inbox }),
+      'GET /api/v1/service-requests/my-approvals/decided': { body: { items: [], people: {} } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('2');
+      expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('2');
+    });
+    // Lane B: the portal's own link, never the console's; none when the kind has no portal page.
+    const linked = await screen.findByTestId('portal-approval-other-link-PO-1');
+    expect(linked.getAttribute('href')).toBe('/orders/PO-1');
+    expect(screen.queryByTestId('portal-approval-other-link-PO-2')).toBeNull();
+    expect(document.querySelector('a[href^="/purchasing/"]')).toBeNull();
+    // D-184: the approver sees the amount of what they approve.
+    expect(screen.getByTestId('portal-approval-other-amount-PO-1').textContent).toContain('1,020');
+    // A decision elsewhere: all the counts drop together, live.
+    summary = { ...summary, approvals: 1 };
+    inbox = fakePortalInbox({ subjects: { items: [order('PO-1', '/orders/PO-1')], people: {} } });
+    act(() => {
+      realtime.publish(`:user:${ME.user.id}`, { type: 'work_items.my_approvals_changed', ids: [] });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('1');
+      expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('1');
+    });
+    // A cut list (the read hit its limit before the filters): "140+", never a short "140".
+    summary = { ...summary, approvals: 140, approvals_capped: true };
+    act(() => {
+      realtime.publish(`:user:${ME.user.id}`, { type: 'work_items.my_approvals_changed', ids: [] });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('140+');
+      expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('140+');
+    });
   });
 
   it('G2: on a phone the menu is a drawer, main destinations first', async () => {
