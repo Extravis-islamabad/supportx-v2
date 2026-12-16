@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -35,12 +36,64 @@ Copy = Callable[[str, Path, str], None]
 ORAS = os.environ.get("ORAS", "oras")  # pinned by the release workflow (setup-oras)
 
 
-def oras_copy(reference: str, layout: Path, tag: str) -> None:
-    """`oras cp` the whole index (every platform) into the layout, under `tag`."""
-    subprocess.run(  # noqa: S603 - oras by path, the arguments are ours
-        [ORAS, "cp", "--to-oci-layout", reference, f"{layout}:{tag}"],
-        check=True, capture_output=True, text=True,
+# A registry's passing trouble: worth another try. A missing manifest, a refused login or a bad
+# reference never gets better by waiting, so it fails at once (the coordinator, 12-17: twice in
+# an hour on one image, which said nothing about why).
+TRANSIENT = re.compile(
+    r"toomanyrequests|too many requests|\b429\b|\b50[0234]\b|timeout|timed out|"
+    r"connection reset|connection refused|EOF|i/o timeout|TLS handshake|temporar|"
+    # Our pulls are anonymous, so no password can be wrong: Docker Hub's IP block answered
+    # anonymous pulls this way on 12-17 (Trivy, run 49901525739). It is the same block as a 429.
+    r"incorrect username or password",
+    re.IGNORECASE,
+)
+ATTEMPTS = 3
+BACKOFF_SECONDS = (10, 30)  # before the second and the third try
+LOG_LINES = HERE.parent / "scripts" / "ci-log-lines.sh"
+Run = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+def _say_why(reference: str, attempt: int, stderr: str) -> None:
+    """The image, the attempt and oras's own words, redacted (the repository is public)."""
+    sys.stderr.write(f"oras cp {reference}: attempt {attempt} of {ATTEMPTS} failed\n")
+    if not stderr.strip():
+        return
+    shown = subprocess.run(  # noqa: S603 - the repository's own script, by path
+        ["bash", str(LOG_LINES), "--redact"],  # noqa: S607 - bash from PATH on the runner
+        input=stderr, capture_output=True, text=True, check=False,
     )  # fmt: skip
+    sys.stderr.write((shown.stdout.rstrip() or "(nothing printable)") + "\n")
+
+
+def oras_copy(
+    reference: str,
+    layout: Path,
+    tag: str,
+    *,
+    run: Run = subprocess.run,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """`oras cp` the whole index (every platform) into the layout, under `tag`.
+
+    A transient failure (a rate limit, a 5xx, a dropped connection) is tried again, at most
+    ATTEMPTS times in all, after BACKOFF_SECONDS; any other fails at once. Each failure prints
+    the image, the attempt and oras's error output through ci-log-lines.sh --redact, so a 429
+    is told from a missing manifest without a credential ever reaching the public log.
+    """
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            run(  # oras by path, the arguments are ours
+                [ORAS, "cp", "--to-oci-layout", reference, f"{layout}:{tag}"],
+                check=True, capture_output=True, text=True,
+            )  # fmt: skip
+        except subprocess.CalledProcessError as failed:
+            stderr = failed.stderr or ""
+            _say_why(reference, attempt, stderr)
+            if attempt == ATTEMPTS or not TRANSIENT.search(stderr):
+                raise
+            sleep(BACKOFF_SECONDS[attempt - 1])
+        else:
+            return
 
 
 def _blob(layout: Path, digest: str) -> Path:
