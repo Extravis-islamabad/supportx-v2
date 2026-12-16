@@ -716,6 +716,7 @@ export const en = {
   'errors.field.import_duplicate_in_file': 'The same value is on an earlier row (row {{row}}).',
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
+  'errors.field.import_person_needed': 'Only a person can run this import.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",

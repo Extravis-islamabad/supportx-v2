@@ -721,6 +721,7 @@ export const ur: LabelResource = {
   'errors.field.import_duplicate_in_file': 'یہی قدر پچھلی قطار میں ہے (قطار {{row}})۔',
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
+  'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',

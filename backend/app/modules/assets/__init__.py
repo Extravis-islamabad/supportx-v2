@@ -50,6 +50,7 @@ from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     erasure_mentions,
+    import_target,
     notifications,
     person_data,
     projection,
@@ -161,6 +162,8 @@ register_item_resolver("asset", contract_items)
 reporting.register()
 projection.register()  # assets joinable in other modules' reports (ADR-056)
 access_criteria.register()  # what fine-grained access rules may narrow assets to (ADR-053)
+# Assets, consumables and vendors on the shared import core (ADR-061 §9, target-first).
+import_target.register()
 
 
 async def _startup(app: FastAPI) -> None:

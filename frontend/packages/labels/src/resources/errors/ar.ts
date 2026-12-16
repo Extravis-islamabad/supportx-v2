@@ -661,6 +661,7 @@ export const ar: LabelResource = {
   'errors.field.import_duplicate_in_file': 'القيمة نفسها موجودة في صف سابق (الصف {{row}}).',
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
+  'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',

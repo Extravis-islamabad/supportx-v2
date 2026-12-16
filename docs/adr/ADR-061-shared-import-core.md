@@ -127,10 +127,16 @@
    review payload: a field the reader may not see is left out of it. The run channel is authorised for its actor and holders of the target's
    permission (§8.2). Discovery's source endpoints are its own (ADR-059).
 
-9. **The existing imports.** Slice 1 moves the **asset import** onto the core, with its
-   behaviour and tests unchanged. `asset_imports` stays readable for history and is contracted
-   in a later migration. People, CMDB and knowledge move later, each by its owner; until then
-   they keep their own code.
+9. **The existing imports (target-first; lane A, 2026-12-16).** S1 adds the **assets Target** on
+   the core (assets, consumables, vendors), built on the SAME row functions the asset import
+   already uses (one copy of every row rule: its lookups, row checks and writes are called by
+   both, never copied), with `concerns` (by owner) and `out_of_scope`. The old `/assets/imports`
+   job and screen keep running unchanged until **S2**, when Admin › Data import replaces the
+   asset import screen and the old run loop is retired; a later migration then contracts
+   `asset_imports`. Until then both paths write through the assets services with their version
+   checks (If-Match), so a run on each never overwrites the other unseen; they share no lock.
+   People, CMDB and knowledge move later, each by its owner; until then they keep their own
+   code.
 
 10. **Security and personal data (lane B's conditions, 2026-12-16; blocking for S1).**
     - **B1, the uploaded file (lane B accepted the stronger form, 2026-12-16):** there is no
@@ -183,8 +189,9 @@
 
 - **S1 (merged by ~5 Jan; 0269):** the tables, readers and limits, the flow (batched check,
   crash-resume, one run per source), the Target port with `resolve`, progress and realtime, the
-  API with the decision endpoint, retention, and the asset import extracted **as its own
-  commit**. Tests: RLS on both tables; a dry run leaving no trace; batched checks with a
+  API with the decision endpoint, retention, and the **assets Target** on
+  the core (target-first, §9) **as its own commit**, with an equivalence test against the old
+  path (outcomes, rows and history) over the existing fixture files. Tests: RLS on both tables; a dry run leaving no trace; batched checks with a
   duplicate key across batches; kill-and-rerun creating nothing twice; one run per source;
   cancel; a scan refusal; the limits; `needs_review` → decide → resolve through a test target;
   field access on review payloads; scope refused from a person; the asset import suites
@@ -196,7 +203,8 @@
   and CSV with a bad encoding, an over-long field or an over-long line is refused; B6,
   erasure as actor and as subject (`concerns`, record_id), and the file and review expiry.
 - **S2 (WP-062b):** the admin screen (Admin › Data import: pick a target, upload, map, check,
-  run, follow live, download the problems), and the people, sites and groups targets.
+  run, follow live, download the problems), the people, sites and groups targets, and the
+  **old asset import run loop retired** (its screen replaced; `asset_imports` contracted later).
 - **S3+ (WP-062b):** the other modules' targets, each reviewed by its owner.
 - **Discovery (ADR-059, lane A):** sources, schedules, connectors and reconciliation on S1.
 
