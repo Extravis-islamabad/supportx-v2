@@ -134,8 +134,14 @@ async def _staged(session: AsyncSession, me: uuid.UUID, groups: frozenset[uuid.U
         if wtype is None or not isinstance(raw, dict):
             continue
         # Only the levels matter here: the outcome statuses are taken as given (they were
-        # checked against the stage's statuses when saved, ADR-041 §2).
-        statuses = {str(raw.get(k)): True for k in ("raised_by", "approved", "rejected")}
+        # checked against the stage's statuses when saved, ADR-041 §2). The parser reads the
+        # map as "is it an outcome": the raising status is not, the two outcomes are. All True
+        # refused every stage (found by the coverage gate on #973), so no level ever matched.
+        statuses = {
+            str(raw.get("raised_by")): False,
+            str(raw.get("approved")): True,
+            str(raw.get("rejected")): True,
+        }
         settings, _problems = rules.parse_stage_approvals(
             raw,
             stage_statuses=statuses,
