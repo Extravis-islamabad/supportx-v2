@@ -187,6 +187,22 @@ export const en = {
   'purchase_order.more': 'Show more',
   'purchase_order.no_lines': 'No items yet.',
   'purchase_order.no_price': 'No price yet',
+  'purchase_order.numbers.example': 'Example:',
+  'purchase_order.numbers.existing_kept': 'Existing purchase orders keep their numbers.',
+  'purchase_order.numbers.next': 'Next order:',
+  'purchase_order.numbers.padding': 'Digits',
+  'purchase_order.numbers.padding_help':
+    'Pad the number with zeros to this many digits (0 for none).',
+  'purchase_order.numbers.prefix': 'Prefix',
+  'purchase_order.numbers.prefix_help': '2 to 6 capital letters, like PO.',
+  'purchase_order.numbers.restart_yearly': 'Restart each year',
+  'purchase_order.numbers.restart_yearly_help':
+    'Start again at 1 every year. Needs the year, so numbers never repeat.',
+  'purchase_order.numbers.saved': 'Purchase order numbering saved.',
+  'purchase_order.numbers.title': 'Purchase order numbers',
+  'purchase_order.numbers.with_year': 'Include the year',
+  'purchase_order.numbers.with_year_help':
+    "The year the order is raised, in your organisation's time zone.",
   'purchase_order.raised_by': 'Raised by {{name}}',
   'purchase_order.reason': 'Reason (optional)',
   'purchase_order.reason_required': 'Give a reason.',

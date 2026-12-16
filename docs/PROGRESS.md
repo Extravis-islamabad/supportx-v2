@@ -891,6 +891,11 @@ Lane B, demo slice first:
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
 - [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
 - [ ] B9 Disposal approval (REQ-AST-064; 0266).
+- [ ] D-234 Purchase order number format as a tenant setting (0270; built 2026-12-16): prefix,
+  the year (raised, in the tenant's time zone), padding, and "restart each year" (only with the
+  year); one continuous counter by default, a counter per year when restarting; switching
+  mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
+  numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import

@@ -740,6 +740,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
+    ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),

@@ -1123,6 +1123,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.cancel': 'خریداری آرڈرز منسوخ کریں',
   'permission.purchase_orders.cancel.description':
     'کچھ پہنچنے سے پہلے خریداری آرڈر وجہ کے ساتھ منسوخ کریں۔',
+  'permission.purchase_orders.configure': 'خریداری آرڈر کی نمبرنگ طے کریں',
+  'permission.purchase_orders.configure.description':
+    'نئے خریداری آرڈرز کی نمبرنگ کا طریقہ منتخب کریں: سابقہ، سال اور ہندسے، اور کیا نمبرنگ ہر سال نئے سرے سے شروع ہو۔ موجودہ نمبر کبھی نہیں بدلتے۔',
   'permission.purchase_orders.create': 'خریداری آرڈرز درج کریں',
   'permission.purchase_orders.create.description': 'خریداری آرڈر بطور مسودہ درج کریں۔',
   'permission.purchase_orders.delete': 'خریداری آرڈرز حذف کریں',

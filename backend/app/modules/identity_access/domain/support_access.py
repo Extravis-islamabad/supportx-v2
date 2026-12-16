@@ -269,6 +269,7 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "purchase_orders.edit",
             "purchase_orders.cancel",
             "purchase_orders.delete",
+            "purchase_orders.configure",  # D-234: the tenant's numbering
         ),
     }
 )

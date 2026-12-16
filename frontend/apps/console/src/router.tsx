@@ -70,6 +70,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // D-234: how purchase orders are numbered (purchase_orders.configure).
+            path: 'settings',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PoNumbersPage')).PoNumbersPage,
+            }),
+          },
+          {
             path: 'orders/new',
             lazy: async () => ({
               Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))
