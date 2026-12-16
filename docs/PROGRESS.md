@@ -848,9 +848,29 @@ Lane B, demo slice first:
 - [ ] B1 Purchase orders, core (REQ-PUR-005..007; migration 0258): POs and lines with a kind
   (asset, consumable, software, service), statuses, `purchase_orders.view_costs` (D-164),
   screens, and the port lane A builds licences against (`purchase_order_lines`,
-  `contract_refs`).
+  `contract_refs`). Built 2026-12-15 (PR in review): `purchase_orders` + `purchase_order_lines`,
+  PO-n numbers, sales tax per order (rate %, totals kept on the row), the rights view, create,
+  edit, cancel, delete and view_costs (no built-in role; support Never), the Purchasing screens
+  (list with views, the record as mock 09: items with "x of y" received, Order and Totals,
+  line editing on a draft; money hidden without view_costs), the Playwright journey. Submit
+  approves at once until B2 brings stages (recorded as a system step). Left for later slices:
+  the approval card and approve/reject (B2), receiving (B3), the PO PDF, a catalogue product
+  picker on lines (the API takes `product_id`), and a year in the number (mock "PO-2026-0142"
+  vs PO-n; kept PO-n like every other record unless Haider asks).
 - [ ] B2 PO approvals with limits (REQ-PUR-008) on ADR-060, approvals for other records (0259);
   if the port isn't on main by ~30 Dec, one stage first.
+  - [ ] ADR-060 PR 1 (0259; lane B, 2026-12-15): the port (request, cancel, state_of), the one
+    decide (`decide_row`) with the money policy complete (own side dropped at open and refused
+    at decide, the actual decider and delegates included; a step of only the own side goes to
+    the administrators, recorded `self_approval_blocked`; nothing approved automatically),
+    the inbox (pending and decided), links, delegation, reroute, bulk skipping other kinds.
+    Groups are expanded to people at request time, so someone joining a group later never gets
+    a row (D-223's "joined while waiting" can't arise for these rows).
+  - [ ] ADR-060 PR 2 (no migration; before 8 Jan; the coordinator's OK 2026-12-15): for other
+    kinds, the approval mail and mail replies, reminders and expiry, the tie chair, and D-223's
+    team-lead fallback in place of the administrators once #964 is on main. Until then a
+    waiting approval is bounded by the inbox and its counts, the record's page, the
+    requester's withdraw and leavers' rows going to the administrators.
 - [ ] B3 Receiving (REQ-PUR-010, REQ-PUR-021; 0260): into assets, consumables and lane A's
   licences in one transaction; the receiving API and the phone-friendly page.
 - [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261).
@@ -2266,6 +2286,25 @@ with lane C's WP-034.
     under the table in the forms (today the server's codes map to the table as a whole); table
     column titles in Arabic and Urdu in the editor, and `quantity` as a rule condition in the
     editor (the API takes both; lane C's #659 notes 5 and 6).
+- [x] **S3, business and technical views** (REQ-CAT-029, migration 0249, merged #936; lane B blocks the
+  cmdb and visibility parts, lane C the UI): an item's business service (a business-service CI
+  the editor may see, through cmdb's public `business_service_ids`; end-of-life follows the
+  pickers when newly set); the console's Technical catalogue with each item's service and the
+  service's CIs; the portal stays the business view and never sees a service or a CI.
+- [~] **S4a, item versions** (REQ-CAT-025, Professional; migration 0250, draft; lane B reviews
+  the migration and the port, lane C the Versions tab). Plan approved by the coordinator on
+  2026-12-14, in the lower-risk shape:
+  - **The live row is unchanged.** The item row stays the live, published item, so requesters
+    and every request path read it as before. A published item's edits wait in its draft
+    (`catalog_items.draft`).
+  - **Publish** (If-Match) re-runs the full save checks on the merged item (an invalid draft is
+    refused and kept) and keeps a version. Discard and restore (as a new draft) are the other
+    actions. Each is audited and evented.
+  - **Requests keep their version.** A request keeps `catalog_item_version`, and its later steps
+    (fulfilment, the form view, D-192) read that version.
+  - **Compare** lists the questions, stages and tasks that were added, removed or changed.
+  - REQ-CAT-022 (request limits) was already built in WP-047a/S1 with both ACs tested; S4 adds
+    nothing for it.
 - [~] **D-189 + D-192, the charge is the approved estimate; material edits go back** (migration
   0212):
   - `approved_estimate` is fixed when the approval completes (at submission without one) and

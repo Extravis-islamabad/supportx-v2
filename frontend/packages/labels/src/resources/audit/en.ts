@@ -23,6 +23,7 @@ export const en = {
   'audit.action.api_key.refused': 'API key refused',
   'audit.action.api_key.revoked': 'Revoked an API key',
   'audit.action.api_key.settings_changed': 'Changed the API key rules',
+  'audit.action.approval.decided': 'Decided an approval',
   'audit.action.approval_delegation.changed': 'An approval delegation was changed',
   'audit.action.approval_delegation.created': 'An approval delegation was set',
   'audit.action.approval_delegation.ended': 'An approval delegation ended',
@@ -159,7 +160,10 @@ export const en = {
   'audit.action.catalog.category_deleted': 'Deleted a catalogue category',
   'audit.action.catalog.item_changed': 'Changed a catalogue item',
   'audit.action.catalog.item_deleted': 'Deleted a catalogue item',
+  'audit.action.catalog.item_draft_discarded': "Discarded a catalogue item's unpublished changes",
+  'audit.action.catalog.item_published': "Published a catalogue item's changes",
   'audit.action.catalog.item_scheduled': 'Ran a planned catalogue change',
+  'audit.action.catalog.item_version_restored': 'Restored an earlier version of a catalogue item',
   'audit.action.catalog.settings_changed': 'Changed the catalogue settings',
   'audit.action.catalog.starter_published': 'Published the starter catalogue',
   'audit.action.catalog.starter_seeded': 'Added the starter catalogue',
@@ -169,7 +173,11 @@ export const en = {
   'audit.action.change.approval_fallback_not_needed':
     'The approval administrators were not needed: the role is now held',
   'audit.action.change.approval_rerouted': 'Approval went to the approval administrators',
+  'audit.action.change.approval_self_approved':
+    'Self-approved: their own change, where self-approval is allowed',
   'audit.action.change.approver_joined': 'A new role holder joined the waiting approval',
+  'audit.action.change.approver_refused_own_group':
+    'Refused as an approver: their own change, through a group they belong to',
   'audit.action.change.approver_refused_self_named':
     'Refused as an approver: they named themselves to the role',
   'audit.action.change.approver_removed_from_role':
@@ -436,6 +444,8 @@ export const en = {
   'audit.action.problem.access_changed': 'Changed who can see or work on a problem',
   'audit.action.problem.approval_decided': 'Approved or rejected a problem',
   'audit.action.problem.approval_requested': 'Asked for approval on a problem',
+  'audit.action.problem.approval_self_approved':
+    'Self-approved: their own problem, where self-approval is allowed',
   'audit.action.problem.assigned': 'Changed who a problem is assigned to',
   'audit.action.problem.bulk_started': 'Started a bulk change of problems',
   'audit.action.problem.canceled': 'Cancelled a problem',
@@ -480,6 +490,12 @@ export const en = {
   'audit.action.problem.unlinked': 'Removed a link from a problem',
   'audit.action.problem.updated': 'Changed a problem',
   'audit.action.problem.view_audit_run': 'Checked the shared views of problems again',
+  'audit.action.purchase_order.created': 'Raised a purchase order',
+  'audit.action.purchase_order.deleted': 'Moved a purchase order to the trash',
+  'audit.action.purchase_order.lines_changed': "Changed a purchase order's lines",
+  'audit.action.purchase_order.restored': 'Restored a purchase order',
+  'audit.action.purchase_order.status_changed': "Changed a purchase order's status",
+  'audit.action.purchase_order.updated': 'Changed a purchase order',
   'audit.action.read.access_information': 'Read roles and access',
   'audit.action.read.audit_log': 'Read the audit log',
   'audit.action.read.exports': 'Opened a full export',
@@ -489,7 +505,11 @@ export const en = {
   'audit.action.release.approval_decided': 'Approved or rejected a release',
   'audit.action.release.approval_fallback_not_needed':
     'The approval administrators were not needed: the role is now held',
+  'audit.action.release.approval_self_approved':
+    'Self-approved: their own release, where self-approval is allowed',
   'audit.action.release.approver_joined': 'A new role holder joined the waiting approval',
+  'audit.action.release.approver_refused_own_group':
+    'Refused as an approver: their own release, through a group they belong to',
   'audit.action.release.approver_refused_self_named':
     'Refused as an approver: they named themselves to the role',
   'audit.action.release.approver_removed_from_role':
@@ -561,8 +581,12 @@ export const en = {
     'Asked named people to approve a service request',
   'audit.action.service_request.approval_restarted':
     "A service request's approval started again after a change",
+  'audit.action.service_request.approval_self_approved':
+    'Self-approved: their own request, where self-approval is allowed',
   'audit.action.service_request.approved_automatically':
     'A service request stage was approved automatically',
+  'audit.action.service_request.approver_refused_own_group':
+    'Refused as an approver: their own request, through a group they belong to',
   'audit.action.service_request.approver_was_requester':
     'Left the requester out of their own request’s approvers',
   'audit.action.service_request.approvers_modified': 'Changed the approvers of a service request',
@@ -752,6 +776,7 @@ export const en = {
   'audit.object.announcement': 'Announcement',
   'audit.object.announcement_settings': 'Announcement settings',
   'audit.object.api_key': 'API key',
+  'audit.object.approval': 'Approval',
   'audit.object.approval_delegation': 'Approval delegation',
   'audit.object.approval_settings': 'Approval settings',
   'audit.object.asset': 'Asset',
@@ -846,6 +871,7 @@ export const en = {
   'audit.object.problem_settings': 'Problem settings',
   'audit.object.problem_task_template': 'Problem task template',
   'audit.object.problem_template': 'Problem template',
+  'audit.object.purchase_order': 'Purchase order',
   'audit.object.record': 'Record',
   'audit.object.release': 'Release',
   'audit.object.release_bulk_job': 'Bulk change of releases',
@@ -1197,6 +1223,7 @@ export const en = {
   'event_type.announcements.announcement.restored': 'Announcement restored',
   'event_type.announcements.announcement.status_changed': 'Announcement status changed',
   'event_type.announcements.announcement.updated': 'Announcement edited',
+  'event_type.announcements.announcement.window_ended': 'Announcement window ended',
   'event_type.announcements.personal.changed': 'Announcement dismissed or followed',
   'event_type.announcements.settings.changed': 'Announcement settings changed',
   'event_type.assets.acknowledgement.changed': 'Asset acknowledgement changed',
@@ -1348,9 +1375,11 @@ export const en = {
   'event_type.organization.tenant_settings.changed': 'Instance settings changed',
   'event_type.procurement.contract.changed': 'Contract changed',
   'event_type.procurement.contract_type.changed': 'Contract type changed',
+  'event_type.procurement.purchase_order.changed': 'Purchase order changed',
   'event_type.procurement.vendor.changed': 'Vendor changed',
   'event_type.service_catalog.category.changed': 'Catalogue category changed',
   'event_type.service_catalog.item.changed': 'Catalogue item changed',
+  'event_type.service_catalog.item.version_changed': 'Catalogue item version changed',
   'event_type.service_catalog.settings.changed': 'Catalogue settings changed',
   'event_type.service_catalog.starter.seeded': 'Starter catalogue added',
   'event_type.sla.breach_reason.given': 'Breach reason given',
@@ -1384,7 +1413,9 @@ export const en = {
   'event_type.system.mail.state_changed': 'Email sent, retried or failed',
   'event_type.work_items.approval.changed': 'Approval opened or decided',
   'event_type.work_items.approval.clarification': 'A question on an approval was asked or answered',
+  'event_type.work_items.approval.decided': 'Approval completed',
   'event_type.work_items.approval.restarted': "A request's approval started again",
+  'event_type.work_items.approval.subject_changed': 'Approval changed',
   'event_type.work_items.approval_delegation.changed':
     'An approval delegation was set, changed or ended',
   'event_type.work_items.approval_settings.changed': 'Approval settings changed',

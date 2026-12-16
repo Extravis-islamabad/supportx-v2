@@ -12,6 +12,7 @@ import {
   NotificationOutlined,
   RocketOutlined,
   SettingOutlined,
+  ShoppingCartOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 
@@ -74,6 +75,15 @@ export const NAV: readonly NavItem[] = [
     icon: <AppstoreOutlined />,
     feature: 'assets',
     permissions: ['assets.view'],
+  },
+  {
+    // WP-065 B1: purchase orders (the procurement licence).
+    key: 'purchasing',
+    path: '/purchasing',
+    labelKey: 'nav.purchasing',
+    icon: <ShoppingCartOutlined />,
+    feature: 'procurement',
+    permissions: ['purchase_orders.view'],
   },
   {
     key: 'cmdb',

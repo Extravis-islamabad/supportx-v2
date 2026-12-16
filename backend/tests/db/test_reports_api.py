@@ -382,6 +382,8 @@ async def test_req_rpt_019_copy_private_then_share_through_a_folder(reports: Wor
 
 
 async def test_saving_an_invalid_definition_is_refused(reports: World) -> None:
+    """REQ-RPT-001 AC2: a field outside the semantic layer is refused with a problem code, and
+    no table or column name reaches the user."""
     world = reports
     a = world.a
     bad = await world.call(
@@ -394,6 +396,9 @@ async def test_saving_an_invalid_definition_is_refused(reports: World) -> None:
     )
     assert bad.status_code == 422
     assert bad.json()["errors"][0]["code"] == "unknown_dimension"
+    text = bad.text.lower()
+    for raw in ("work_items", "select ", "column", "relation", "psycopg", "asyncpg", "sqlalchemy"):
+        assert raw not in text, raw
 
 
 async def test_req_rpt_048_requesters_cannot_run_reports_and_favourites_work(

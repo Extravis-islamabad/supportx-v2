@@ -592,6 +592,45 @@ class WorkItemApprovalChanged(DomainEvent):
     change: ApprovalChange
 
 
+class SubjectApprovalChanged(DomainEvent):
+    """Another record's approval (ADR-060) was opened, decided or closed: the inboxes follow.
+
+    `approver_id` None: the approval administrators hold it. IDs and codes only, never the
+    comment or the subject's title (rule c).
+    """
+
+    event_type: ClassVar[str] = "work_items.approval.subject_changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item_approval"
+
+    subject_kind: str
+    subject_id: uuid.UUID
+    approval_id: uuid.UUID
+    approver_id: uuid.UUID | None
+    state: str
+    change: ApprovalChange
+
+
+SubjectOutcomeCode = Literal["approved", "rejected", "canceled"]
+
+
+class ApprovalDecided(DomainEvent):
+    """Another record's approval completed (ADR-060 §3): its module moves the record.
+
+    Written in the deciding transaction; consumers are idempotent (the event ID, and the round:
+    a newer round's outcome wins).
+    """
+
+    event_type: ClassVar[str] = "work_items.approval.decided"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "approval_subject"
+
+    subject_kind: str
+    subject_id: uuid.UUID
+    outcome: SubjectOutcomeCode
+    round: int
+
+
 ClarificationChange = Literal["asked", "answered", "ended"]
 
 
@@ -896,6 +935,8 @@ class WorkItemSourceRecovered(DomainEvent):
 
 
 EVENTS: tuple[type[DomainEvent], ...] = (
+    SubjectApprovalChanged,
+    ApprovalDecided,
     WorkItemDraftChanged,
     ServiceRequestReadyToFulfil,
     ServiceRequestWorkflowWaiting,

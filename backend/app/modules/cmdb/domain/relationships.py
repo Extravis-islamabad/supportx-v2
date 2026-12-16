@@ -64,6 +64,9 @@ BUILT_IN_TYPES: tuple[tuple[str, bool], ...] = (
     ("depends_on", True),
     ("runs_on", True),
     ("connected_to", True),
+    # A network link between two devices (Haider 12-15: every MonetX link, until MonetX says
+    # which kind; the MonetX import's default). Symmetric: the same words both ways.
+    ("network_link", True),
     ("part_of", True),
     ("virtualised_by", True),
     ("backed_up_by", False),

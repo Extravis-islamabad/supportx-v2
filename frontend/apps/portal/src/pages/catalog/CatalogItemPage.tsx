@@ -58,8 +58,23 @@ const SUBJECT_MAX = 250;
  * requester, for themselves or someone they may raise for. The new request opens at once.
  * One Idempotency-Key per form, so a double tap never makes two.
  */
-/** A picker's search box (select, date, tree): typing there changes nothing until a value is chosen. */
-const SEARCH_ONLY = '.ant-select, .ant-picker, .ant-tree-select, .ant-cascader, [data-search-only]';
+
+/** The calendar day ("2026-12-18") an instant falls on in a zone, for `formatDay`. */
+function dayIn(iso: string, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
+}
+
+/** An SLA short enough that the hour matters: minutes, or hours under a day. */
+function underADay(target: { amount: number; unit: string } | null | undefined): boolean {
+  if (target == null) return false;
+  if (target.unit === 'minutes') return target.amount < 24 * 60;
+  return target.unit === 'hours' && target.amount < 24;
+}
 
 export function CatalogItemPage() {
   const t = useLabel();
@@ -72,15 +87,12 @@ export function CatalogItemPage() {
   const raise = useRaiseServiceRequest();
   const files = useFilesToAttach();
   const [assetIds, setAssetIds] = useState<string[]>([]);
-  // Something typed or chosen in the form: Cancel then asks before it is thrown away (QA 12-13
-  // P-09). A picker's own search box is not input until a value is chosen.
-  const [touched, setTouched] = useState(false);
-  const markTouched = (event: { target: EventTarget }) => {
-    if (event.target instanceof Element && event.target.closest(SEARCH_ONLY) !== null) return;
-    if (!touched) setTouched(true);
-  };
+  // Cancel asks before throwing away what was typed or chosen (QA 12-13 P-09). Read from the
+  // form's own state when Cancel is clicked (`edited`, below), never set from the input event:
+  // R5-UX-44, a capture handler setting state as the first key went in made React drop that
+  // keystroke in a real browser (the field read "otepad++"; a paste was lost entirely).
   const cancel = () => {
-    if (!touched) {
+    if (!edited()) {
       void navigate('/catalog');
       return;
     }
@@ -95,7 +107,7 @@ export function CatalogItemPage() {
   };
   const licence = useLicence();
   const hasAssets = licence.has('assets');
-  const { format } = useDateTime();
+  const { format, formatDay, zone } = useDateTime();
   // "Request again" (WP-047a S1; REQ-SR-016): ?again=<request id> fills the form from it.
   const [search] = useSearchParams();
   const again = usePortalRequestAgain(search.get('again'));
@@ -108,6 +120,20 @@ export function CatalogItemPage() {
   const [subject, setSubject] = useState<string | null>(null);
   const [onBehalf, setOnBehalf] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
+  // What the person changed from the form as it opened: an answer, the title, for whom, the
+  // quantity, needed-by, assets or files. A picker's own search text is never in this state, so
+  // typing there alone is not an edit (as before).
+  function edited(): boolean {
+    return (
+      answers !== null ||
+      subject !== null ||
+      onBehalf !== null ||
+      quantity !== null ||
+      neededBy !== null ||
+      assetIds.length > 0 ||
+      files.files.length > 0
+    );
+  }
 
   if (loaded.isLoading) return <Skeleton active />;
   if (item === undefined || session == null) {
@@ -211,12 +237,18 @@ export function CatalogItemPage() {
               {approval}
             </Typography.Paragraph>
           )}
+          {/* One delivery line (the coordinator's review): the expected date when the SLA gives
+              one, with its time only for an SLA under a day; else how long it usually takes. */}
           {expectedAt !== null && (
             <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-expected">
-              {t('portal.catalog.expected_on', { date: format(expectedAt) })}
+              {t('portal.catalog.expected_on', {
+                date: underADay(item.expected_delivery)
+                  ? format(expectedAt)
+                  : formatDay(dayIn(expectedAt, zone)),
+              })}
             </Typography.Paragraph>
           )}
-          {delivery !== null && (
+          {expectedAt === null && delivery !== null && (
             <Typography.Paragraph
               style={{ margin: approval === null ? 0 : '8px 0 0' }}
               data-testid="portal-cat-delivery"
@@ -243,11 +275,7 @@ export function CatalogItemPage() {
         />
       )}
       <FormCard testId="portal-cat-form">
-        <div
-          onInputCapture={markTouched}
-          onChangeCapture={markTouched}
-          style={{ display: 'contents' }}
-        >
+        <div style={{ display: 'contents' }}>
           <Form
             layout="vertical"
             requiredMark

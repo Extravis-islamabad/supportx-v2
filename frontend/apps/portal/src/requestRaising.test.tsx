@@ -27,6 +27,8 @@ const item: CatalogItem = {
   template_id: null,
   audience: 'everyone',
   status: 'published',
+  unpublished: false,
+  published_version: null,
   enabled: true,
   publish_at: null,
   retire_at: null,
@@ -109,6 +111,10 @@ describe('raising a request in the portal (WP-047a S1)', () => {
     render(<App />);
     const quantity = await screen.findByTestId('portal-cat-quantity');
     expect(screen.getByTestId('portal-cat-expected').textContent).toContain('Expected delivery');
+    // One delivery line (the coordinator's review): the date alone for a days-long SLA, and no
+    // second "usually within" line beside it.
+    expect(screen.getByTestId('portal-cat-expected').textContent).not.toMatch(/\d{2}:\d{2}/);
+    expect(screen.queryByTestId('portal-cat-delivery')).toBeNull();
     expect(screen.getByTestId('portal-cat-needed-by')).toBeDefined();
     const input = quantity instanceof HTMLInputElement ? quantity : quantity.querySelector('input');
     if (input === null) throw new Error('no quantity input');
