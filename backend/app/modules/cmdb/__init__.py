@@ -77,12 +77,20 @@ from app.modules.cmdb.service.linked import (
 )
 from app.modules.cmdb.service.links import CiLinksPort, register_ci_links
 from app.modules.cmdb.service.monitoring_sync import (
+    CHANGED,
+    CURRENT,
+    RESTORED,
     MonitoredUpdate,
+    Retired,
     monitored_ci_create,
     monitored_ci_update,
     monitored_link,
+    monitored_link_seen,
+    monitored_relink,
     monitored_retire,
     monitored_unlink,
+    monitored_unretire,
+    monitoring_targets,
 )
 from app.modules.cmdb.service.open_counts import (
     LINKED_TYPES,
@@ -198,7 +206,10 @@ _automation.register()  # CIs as trigger sources and targets (WP-053 S5d)
 _notifications.register()  # a CI's state change, to its owner and groups (S5d)
 
 __all__ = [
+    "CHANGED",
+    "CURRENT",
     "LINKED_TYPES",
+    "RESTORED",
     "AffectedUsers",
     "CiLinkedRecord",
     "CiLinkedRecords",
@@ -213,6 +224,7 @@ __all__ = [
     "OpenCounts",
     "OpenCountsPort",
     "Owner",
+    "Retired",
     "business_service_ids",
     "can_link",
     "can_see",
@@ -224,8 +236,12 @@ __all__ = [
     "monitored_ci_create",
     "monitored_ci_update",
     "monitored_link",
+    "monitored_link_seen",
+    "monitored_relink",
     "monitored_retire",
     "monitored_unlink",
+    "monitored_unretire",
+    "monitoring_targets",
     "owners_of",
     "register_ci_linked_records",
     "register_ci_links",

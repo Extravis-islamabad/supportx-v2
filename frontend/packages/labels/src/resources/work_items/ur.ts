@@ -1957,6 +1957,7 @@ export const ur: LabelResource = {
   'portal.catalog.delivery_short.working_hours_other': 'تقریباً {{count}} کاروباری گھنٹے',
   'portal.catalog.empty': 'کیٹلاگ فی الحال خالی ہے۔',
   'portal.catalog.empty_category': 'یہاں ابھی مانگنے کو کچھ نہیں۔',
+  'portal.catalog.empty_hint': 'جو خدمات آپ طلب کر سکتے ہیں وہ یہاں نظر آئیں گی۔',
   'portal.catalog.estimate': 'تخمینی لاگت: {{amount}}',
   'portal.catalog.expected_on': 'متوقع ترسیل: {{date}}',
   'portal.catalog.featured': 'مقبول',

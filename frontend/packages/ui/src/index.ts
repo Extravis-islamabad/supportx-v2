@@ -15,6 +15,7 @@ export * from './board';
 export * from './brand';
 export * from './dates';
 export { AppearanceControls } from './AppearanceControls';
+export { EmptyState } from './EmptyState';
 export { EmptyText } from './EmptyText';
 export { AiNotice } from './AiNotice';
 export { loadedEmpty } from './loadedEmpty';

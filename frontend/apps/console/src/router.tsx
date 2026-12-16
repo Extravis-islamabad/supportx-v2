@@ -67,6 +67,32 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        // WP-065 B1: purchase orders.
+        path: 'purchasing',
+        handle: { section: 'purchasing' },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PurchaseOrdersPage')).PurchaseOrdersPage,
+            }),
+          },
+          {
+            path: 'orders/new',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))
+                .NewPurchaseOrderPage,
+            }),
+          },
+          {
+            path: 'orders/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PurchaseOrderPage')).PurchaseOrderPage,
+            }),
+          },
+        ],
+      },
+      {
         // WP-049a s2: the asset list, vendors and one asset.
         path: 'assets',
         handle: { section: 'assets' },

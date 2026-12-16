@@ -326,6 +326,8 @@ class Relationship(TenantEntity):
     type_id: Mapped[uuid.UUID]
     from_ci_id: Mapped[uuid.UUID]
     to_ci_id: Mapped[uuid.UUID]
+    # The MonetX import last missed this link (0252): when; null while current.
+    stale_since: Mapped[datetime | None]
 
 
 class BusinessView(TenantEntity):

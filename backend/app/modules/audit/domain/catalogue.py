@@ -500,6 +500,8 @@ ACTIONS: dict[str, Action] = _actions(
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
+    # ADR-060: any approval decided by its ID (another record's, or a work item's).
+    ("approval.decided", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),
@@ -730,6 +732,13 @@ ACTIONS: dict[str, Action] = _actions(
     ("contract_type.created", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # WP-065 B1: purchase orders.
+    ("purchase_order.created", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.updated", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.status_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     # WP-065 L1, the software catalogue (REQ-SAM-001..004).
     ("software.title_saved", AuditCategory.RECORDS, "assets"),
