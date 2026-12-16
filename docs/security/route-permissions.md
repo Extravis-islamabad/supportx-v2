@@ -1035,6 +1035,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/people/{user_id}/legal-hold/lift` | `audit.manage_holds` | audit.manage_holds: all | - |
 | GET | `/api/v1/people/{user_id}/uploads` | `people.erase` | people.erase: all | - |
 | GET | `/api/v1/permissions` | `roles.view` | roles.view: all | - |
+| GET | `/api/v1/portal/approvals` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/changes` | signed_in | - | `change` (module) |
 | POST | `/api/v1/portal/changes` | signed_in | - | `change` (module) |
 | GET | `/api/v1/portal/changes/templates` | signed_in | - | `change` (module) |

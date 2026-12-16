@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeApi,
+  fakeEntitlements,
+  fakePortalInbox,
+  fakeSession,
+} from '@supportx/api-client/testing';
 
 import { App } from './App';
 
@@ -48,6 +53,9 @@ describe('portal: approvals', () => {
     const fake = fakeApi({
       ...BASE,
       'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ service_requests: WAITING }),
+      },
       [`POST ${decision}`]: { body: {} },
     });
     restore = fake.restore;
@@ -72,6 +80,9 @@ describe('portal: approvals', () => {
     const fake = fakeApi({
       ...BASE,
       'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ service_requests: WAITING }),
+      },
       [`POST ${decision}`]: { body: {} },
     });
     restore = fake.restore;
@@ -212,6 +223,9 @@ describe('portal: approvals', () => {
     const fake = fakeApi({
       ...BASE,
       'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ service_requests: WAITING }),
+      },
       [`GET /api/v1/portal/service-requests/${RECORD}`]: {
         body: {
           id: RECORD,

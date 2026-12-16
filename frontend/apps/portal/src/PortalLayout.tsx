@@ -12,6 +12,7 @@ import {
   surveyKeys,
   useLogout,
   usePendingSurveys,
+  approvalsCountText,
   usePortalSummary,
   useSession,
   useSetUiLocale,
@@ -196,7 +197,7 @@ export function PortalLayout() {
         {t(item.labelKey)}
         {item.path === '/approvals' && approvals > 0 && (
           <Badge
-            count={approvals}
+            count={approvalsCountText(approvals, summary.data?.approvals_capped)}
             size="small"
             style={{ marginInlineStart: 6 }}
             data-testid="portal-nav-approvals-count"

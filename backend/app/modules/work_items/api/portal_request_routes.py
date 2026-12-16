@@ -71,6 +71,9 @@ class PortalWaitingOut(BaseModel):
     step: str | None = Field(default=None, description="The step's name; None when internal.")
     position: int | None = None
     total: int | None = None
+    group: str | None = Field(
+        default=None, description="A step: the name of the group working on it."
+    )
 
     @classmethod
     def of(cls, w: Waiting) -> "PortalWaitingOut":
@@ -82,6 +85,7 @@ class PortalWaitingOut(BaseModel):
             step=w.step,
             position=w.position,
             total=w.total,
+            group=w.group,
         )
 
 
@@ -96,6 +100,9 @@ class PortalRequestOut(BaseModel):
     requester_id: uuid.UUID
     on_behalf_of_id: uuid.UUID | None = None
     catalog_item_id: uuid.UUID | None = None
+    item_icon: str | None = Field(
+        default=None, description="The catalogue item's icon code (lists only; None: none)."
+    )
     answers: dict[str, Any] = Field(default_factory=dict)
     approval_status: str | None = None
     # WP-047a S1: how many (REQ-SR-014), when needed and when expected (REQ-SR-015).
@@ -209,13 +216,21 @@ async def list_portal_requests(
     shown = await _prices_shown(session)
     currency = await base_currency(session)
     waits = await waiting_on(session, [r.record.id for r in rows])
+    # Haider 12-16: each card shows its item's icon (one read for the page).
+    faces = await service_catalog.item_faces(
+        session, sorted({r.record.catalog_item_id for r in rows if r.record.catalog_item_id})
+    )
     return PortalRequestPage(
         items=[
             _out(r, prices_shown=shown, currency=currency).model_copy(
                 update={
                     "waiting_on": PortalWaitingOut.of(w)
                     if (w := waits.get(r.record.id)) is not None
-                    else None
+                    else None,
+                    "item_icon": face.icon
+                    if r.record.catalog_item_id
+                    and (face := faces.get(r.record.catalog_item_id)) is not None
+                    else None,
                 }
             )
             for r in rows

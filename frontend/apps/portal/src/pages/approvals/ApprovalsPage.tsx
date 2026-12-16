@@ -20,12 +20,14 @@ import {
 import { useEffect, useState } from 'react';
 
 import {
+  approvalsCountText,
+  portalKeys,
   serviceRequestKeys,
   typeApprovalsKey,
   useApproveMany,
-  useMyApprovals,
   useMyDecidedApprovals,
-  useMyTypeApprovals,
+  usePortalInbox,
+  usePortalSummary,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
@@ -46,10 +48,11 @@ import { PreviewLocked } from '../../preview/PreviewLocked';
 import { usePreviewMode } from '../../preview/previewMode';
 import { ApprovalCard } from './ApprovalCard';
 import { DecisionDialog, type Waiting } from './DecisionDialog';
+import { OtherApprovals } from './OtherApprovals';
 import { isOld, waitedMs } from './waiting';
 
-// What waits for me and what I decided (under my approvals), and changes waiting for me (§8.3).
-const COVERS = [serviceRequestKeys.myApprovals, typeApprovalsKey('changes')] as const;
+// The one inbox list and its count (under portalKeys.all), and what I decided (§8.3).
+const COVERS = [portalKeys.all, serviceRequestKeys.myApprovals] as const;
 
 const COMMENT_MAX = 4000;
 const BULK_MAX = 20; // D-143: approve at most this many at once
@@ -72,9 +75,13 @@ export function ApprovalsPage() {
   const { format, isToday } = useDateTime();
   const queryClient = useQueryClient();
   const listFormat = useListFormat();
-  const mine = useMyApprovals();
-  // Optional: without changes on the plan it answers with an error and simply lists none.
-  const changes = useMyTypeApprovals('changes');
+  // Haider 12-16: ONE list (service requests, changes, other records) from the same service
+  // call as the summary's count, which the header, the home tile and the menu badge all show.
+  const inbox = usePortalInbox();
+  const summary = usePortalSummary();
+  const mine = { data: inbox.data?.service_requests, isLoading: inbox.isLoading };
+  const changes = { data: inbox.data?.changes };
+  const others = inbox.data?.subjects.items ?? [];
   const decided = useMyDecidedApprovals();
   const approveMany = useApproveMany();
   // Bulk approve (WP-032 D6, REQ-PRT-008 AC1): the ones ticked, confirmed by name, one comment.
@@ -101,6 +108,7 @@ export function ApprovalsPage() {
   const refresh = (type: string) => {
     if (type === MY_APPROVALS_CHANGED) {
       // A request withdrawn meanwhile leaves the inbox live (AC3).
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
       void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
       void queryClient.invalidateQueries({ queryKey: typeApprovalsKey('changes') });
     }
@@ -149,16 +157,21 @@ export function ApprovalsPage() {
     (a) => a.decided_at != null && isToday(a.decided_at),
   ).length;
   const loading = mine.isLoading;
+  // The same number as the tile and the badge: the summary's, from the one list.
+  const waitingCount = approvalsCountText(
+    summary.data?.approvals ?? items.length + others.length,
+    summary.data?.approvals_capped,
+  );
   return (
     <ListPage
       testId="portal-approvals-page"
-      header={<PageHeader title={t('portal.approvals.title')} count={items.length} />}
+      header={<PageHeader title={t('portal.approvals.title')} count={waitingCount} />}
       kpis={
         <Row gutter={[12, 12]}>
           <Col xs={12} md={8}>
             <KpiTile
               label={t('portal.approvals.kpi_waiting')}
-              value={items.length}
+              value={waitingCount}
               testId="portal-approvals-kpi-waiting"
             />
           </Col>
@@ -279,7 +292,7 @@ export function ApprovalsPage() {
             </Col>
           ))}
         </Row>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && others.length === 0 ? (
         <Card data-testid="portal-approvals">
           <Empty
             description={
@@ -292,7 +305,7 @@ export function ApprovalsPage() {
             }
           />
         </Card>
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && items.length > 0 ? (
         <Card data-testid="portal-approvals">
           <Empty description={t('portal.approvals.no_match')} />
         </Card>
@@ -327,6 +340,7 @@ export function ApprovalsPage() {
           ))}
         </Row>
       )}
+      {others.length > 0 && <OtherApprovals items={others} />}
       {picked.length > 0 && (
         // The selection stays in reach while scrolling, as the console's list selection bar.
         <Card

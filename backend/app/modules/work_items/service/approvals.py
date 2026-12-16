@@ -229,10 +229,22 @@ async def modify_refused(
     return None if running else "approval_not_running"
 
 
+MINE_LIMIT = 200  # rows `mine` reads; its filters run after (a separate PR moves them to SQL)
+
+
 async def mine(
-    session: AsyncSession, subject: Subject, wtype: WorkItemType
+    session: AsyncSession,
+    subject: Subject,
+    wtype: WorkItemType,
+    *,
+    capped: list[bool] | None = None,
 ) -> list[PendingApproval]:
-    """The approvals waiting for the subject, oldest first (the console drawer, REQ-SR-025)."""
+    """The approvals waiting for the subject, oldest first (the console drawer, REQ-SR-025).
+
+    `capped`, when given, gets whether the read hit MINE_LIMIT BEFORE filtering: then more may
+    wait than are returned, even when fewer than MINE_LIMIT are (lane B, 12-16).
+    INTERIM: remove `capped` (and MINE_LIMIT) with the SQL-total PR.
+    """
     holders = [
         WorkItemApproval.approver_id == subject.user_id,
         # WP-047a S3b (REQ-SR-035): what a delegation routed to someone else stays in yours.
@@ -251,9 +263,11 @@ async def mine(
             WorkItem.deleted_at.is_(None),
         )
         .order_by(WorkItemApproval.created_at, WorkItemApproval.id)
-        .limit(200)
+        .limit(MINE_LIMIT)
     )
     found = [PendingApproval(a, r) for a, r in rows.all()]
+    if capped is not None:
+        capped.append(len(found) >= MINE_LIMIT)
     # QA6-SR-03: never offer your own request (segregation of duties would refuse it on click).
     return [
         p

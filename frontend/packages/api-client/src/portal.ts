@@ -403,6 +403,24 @@ export function usePortalSummary(enabled = true) {
   });
 }
 
+/**
+ * Everything waiting for the person's decision: service requests, changes and other records
+ * (ADR-060), from the same service call as the summary's `approvals` (Haider 12-16: one count).
+ * Under `portalKeys.all`, so what refreshes the summary refreshes this too.
+ */
+export function usePortalInbox(enabled = true) {
+  return useQuery({
+    queryKey: [...portalKeys.all, 'inbox'],
+    queryFn: () => call(api.GET('/api/v1/portal/approvals')),
+    enabled,
+  });
+}
+
+/** A count that may be a lower bound: "200+" when the server says it was cut (interim). */
+export function approvalsCountText(count: number, capped: boolean | undefined): string {
+  return capped === true ? `${String(count)}+` : String(count);
+}
+
 /** The most requested items the person may see, last 90 days (REQ-CAT-027). */
 export function usePopularCatalogItems(enabled = true) {
   return useQuery({

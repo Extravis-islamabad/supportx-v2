@@ -130,6 +130,13 @@ async def _listed(
     )
 
 
+async def subjects_out(
+    session: TenantSession, found: list[subject_approvals.PendingSubject]
+) -> MySubjectApprovalsOut:
+    """Other kinds' approvals as this API shows them (the portal inbox reads them too)."""
+    return await _listed(session, found)
+
+
 def _item(f: subject_approvals.PendingSubject) -> SubjectApprovalOut:
     return SubjectApprovalOut(
         approval_id=f.row.id,

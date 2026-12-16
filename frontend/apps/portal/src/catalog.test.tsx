@@ -420,14 +420,16 @@ describe('portal catalog', () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     api({ [`GET /api/v1/catalog/items/${ITEM}`]: { body: reset } });
     render(<App />);
-    fireEvent.click(await screen.findByTestId('portal-cat-cancel'));
+    // The lazy item route and the item's read can pass the default 1 s on a busy runner (#985's
+    // ready run): the first render gets 5 s.
+    fireEvent.click(await screen.findByTestId('portal-cat-cancel', {}, { timeout: 5000 }));
     await waitFor(() => {
       expect(window.location.pathname).toBe('/catalog');
     });
 
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    const subject = await screen.findByTestId('portal-cat-subject');
+    const subject = await screen.findByTestId('portal-cat-subject', {}, { timeout: 5000 });
     fireEvent.change(subject, { target: { value: 'Locked out again' } });
     fireEvent.click(screen.getByTestId('portal-cat-cancel'));
     const dialog = await screen.findByRole('dialog');
