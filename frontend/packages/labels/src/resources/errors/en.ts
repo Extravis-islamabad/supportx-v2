@@ -303,6 +303,11 @@ export const en = {
   'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
+  'errors.cost_centre_in_use_one':
+    "One record uses this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_in_use_other':
+    "{{count}} records use this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_not_found': "This cost centre doesn't exist or was removed.",
   'errors.cost_rate_date_taken':
     'This person already has a rate from that moment. Change that one instead.',
   'errors.cost_rate_not_found': 'The rate was not found.',
@@ -595,6 +600,10 @@ export const en = {
   'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
   'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
   'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
+  'errors.field.cost_centre_code_taken': 'Another cost centre has this code.',
+  'errors.field.cost_centre_inactive': "This cost centre is retired and can't be picked.",
+  'errors.field.cost_centre_unknown':
+    'No cost centre has this code or name. Pick one from the list.',
   'errors.field.country_invalid': 'Choose a country from the list.',
   'errors.field.criteria_required': 'Name at least one thing the rule lets through.',
   'errors.field.criteria_too_large': 'This rule names too much. Split it into smaller rules.',
@@ -856,6 +865,8 @@ export const en = {
   'errors.field.not_a_technician': 'Only a technician who works on problems can investigate one.',
   'errors.field.not_allowed': 'This is not allowed together with the other values.',
   'errors.field.not_allowed_for_notes': 'Notes have no recipients.',
+  'errors.field.not_available_yet':
+    "Requesters can't send files with a request yet. Make this question optional.",
   'errors.field.not_eligible': 'This person or group may not hold this role.',
   'errors.field.not_for_personal': 'A personal template is yours only, so it has no groups.',
   'errors.field.not_for_replies': 'Only resolution templates have categories.',
@@ -979,6 +990,7 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
   'errors.field.sso_certificate_missing': 'The metadata has no signing certificate.',
@@ -1070,6 +1082,7 @@ export const en = {
   'errors.field.timezone_required': 'Include a time zone.',
   'errors.field.title_required': 'Enter a title.',
   'errors.field.too_deep': 'Categories have at most three levels.',
+  'errors.field.too_long': 'This is too long.',
   'errors.field.too_many': 'Too many recipients.',
   'errors.field.too_many_actions': 'A rule can have at most {{max}} actions.',
   'errors.field.too_many_addresses': 'Keep at most 20 addresses informed.',
@@ -1614,6 +1627,26 @@ export const en = {
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
   'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
+  'errors.software_category_exists': 'Another category already has this name.',
+  'errors.software_category_in_use_one': '1 software title uses this category. Move it first.',
+  'errors.software_category_in_use_other':
+    '{{count}} software titles use this category. Move them first.',
+  'errors.software_category_not_found': 'This category was not found.',
+  'errors.software_manufacturer_exists': 'Another manufacturer already has this name.',
+  'errors.software_manufacturer_not_found': 'This manufacturer was not found.',
+  'errors.software_merge_same': 'A manufacturer cannot be merged into itself.',
+  'errors.software_merge_title_clash':
+    'Both manufacturers have a title with the same name and version. Rename one first.',
+  'errors.software_title_exists':
+    'A software title with this name and version already exists for this manufacturer.',
+  'errors.software_title_not_a_suite': 'This title is not a suite.',
+  'errors.software_title_not_found': 'This software title was not found.',
+  'errors.software_type_built_in': 'A built-in type cannot be removed.',
+  'errors.software_type_exists': 'Another type already has this name.',
+  'errors.software_type_in_use_one': '1 software title has this type. Change it first.',
+  'errors.software_type_in_use_other':
+    '{{count}} software titles have this type. Change them first.',
+  'errors.software_type_not_found': 'This software type was not found.',
   'errors.special_hours_not_found': 'These special hours do not exist or were removed.',
   'errors.sso_not_tested': 'Test the set-up with a sign-in before switching it on.',
   'errors.sso_provider_limit': 'You can have at most {{max}} single sign-on set-ups.',

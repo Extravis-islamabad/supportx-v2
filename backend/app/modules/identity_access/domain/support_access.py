@@ -209,6 +209,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "sites.manage",
             "departments.manage",
             "config.organisation",
+            # WP-065 B7 (D-231): cost centres and their financial owners (the coordinator).
+            "cost_centres.manage",
         ),
         **_never("costs", "users.view_cost_rates", "users.manage_cost_rates"),
         # --- never ---------------------------------------------------------------------------
@@ -270,6 +272,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "purchase_orders.cancel",
             "purchase_orders.delete",
         ),
+        # WP-065 L1 (the software catalogue): licences and their costs are commercial, outside
+        # the desk; support neither reads nor changes the catalogue.
+        **_never("not_desk", "software.view", "software.manage", "software.configure"),
     }
 )
 

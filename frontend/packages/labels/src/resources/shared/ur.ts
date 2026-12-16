@@ -386,6 +386,7 @@ export const ur: LabelResource = {
   'nav.reports': 'رپورٹس',
   'nav.requester_portal': 'درخواست گزار پورٹل',
   'nav.requests': 'سروس درخواستیں',
+  'nav.software': 'سافٹ ویئر',
   'notification_templates.cancel': 'منسوخ',
   'notification_templates.changed': '{{when}} کو بدلا',
   'notification_templates.changed_elsewhere':

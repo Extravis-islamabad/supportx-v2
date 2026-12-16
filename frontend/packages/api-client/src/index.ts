@@ -2096,6 +2096,32 @@ export {
   type ConfigVersionDetail,
 } from './configHistory';
 export {
+  useCostCentres,
+  useCreateCostCentre,
+  useDeleteCostCentre,
+  useUpdateCostCentre,
+  type CostCentre,
+  type CostCentreInput,
+  type CostCentrePatch,
+} from './costCentres';
+export {
+  softwareKeys,
+  useSoftwareCategories,
+  useSoftwareChange,
+  useSoftwareManufacturers,
+  useSoftwareTitle,
+  useSoftwareTitles,
+  useSoftwareTypes,
+  type SoftwareCategory,
+  type SoftwareChange,
+  type SoftwareManufacturer,
+  type SoftwareTitle,
+  type SoftwareTitleInput,
+  type SoftwareTitlePatch,
+  type SoftwareTitleView,
+  type SoftwareType,
+} from './software';
+export {
   useChangeCoveredItems,
   useContract,
   useContractAction,

@@ -889,12 +889,37 @@ Lane B, demo slice first:
 - [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
 - [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
+  Built 2026-12-15 (PR in review):
+  - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
+  - assets and charged requests name one by ID beside the kept code (dual write); the asset form picks one; imports, bulk edits and older clients name it by code or name, and an unknown one is refused;
+  - a request's charge resolves its answer to a cost centre once, at charge time;
+  - 0264 folds existing texts (trimmed, case aside) into cost centres per tenant, idempotently; a text too long for a code is left unmapped with a NOTICE; the downgrade is guarded (refuses once admins entered any);
+  - reports group assets by cost centre and by financial owner (money withheld without view_financials).
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the purchase order's cost centre to an ID (after #968 merges);
+  - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
 - [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
 - [ ] B9 Disposal approval (REQ-AST-064; 0266).
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
 (D-233).
+- [ ] L1 Software catalogue (REQ-SAM-001..003; migration 0253): titles (name, version,
+  manufacturer, category, type with fixed meanings, suite), manufacturers with merge, categories,
+  built-in and own types, the views (all, suites, unidentified, prohibited), live; the
+  `software_title_refs` port for lane B's PO lines. Built 2026-12-16 (draft PR); the suite
+  members screen is not in this slice.
+- [ ] L2 Licence types and records (REQ-SAM-009..011; 0254): PO and contract links through lane
+  B's port, keys sealed, masked, revealed with a right and audited.
+- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3): `assets.receive_licences` inside lane B's
+  receiving; the PO, contract and vendor pages show their licences.
+- [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
+- [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
+- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
+- [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
+- [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
+- [ ] I3 Generic REST pull through `app/shared/egress`.
+- [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),

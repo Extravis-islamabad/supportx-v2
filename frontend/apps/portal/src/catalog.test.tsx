@@ -487,7 +487,8 @@ describe('portal catalog', () => {
     window.history.pushState({}, '', '/catalog');
     api({ 'GET /api/v1/catalog/items': { body: [long, printer] } });
     render(<App />);
-    const summary = await screen.findByTestId(`portal-cat-summary-${ITEM}`);
+    // A first render: 5 s under a loaded run (as P-09).
+    const summary = await screen.findByTestId(`portal-cat-summary-${ITEM}`, {}, { timeout: 5000 });
     expect(summary.textContent).toBe(long.summaries.en); // all of it, never cut in the page
     expect(summary.className).toContain('ant-typography-ellipsis-multiple-line'); // a 2-line clamp
     expect(summary.style.webkitLineClamp).toBe('2');

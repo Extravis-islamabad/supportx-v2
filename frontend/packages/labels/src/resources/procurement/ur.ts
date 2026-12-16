@@ -30,6 +30,7 @@ export const ur: LabelResource = {
   'contract.field.auto_renew': 'خود بخود تجدید',
   'contract.field.comments': 'تبصرے',
   'contract.field.cost': 'لاگت',
+  'contract.field.cost_in': 'لاگت ({{currency}})',
   'contract.field.covered_assets': 'احاطہ شدہ اثاثے',
   'contract.field.covered_cis': 'احاطہ شدہ کنفیگریشن آئٹمز',
   'contract.field.deleted': 'ردی کی ٹوکری میں',

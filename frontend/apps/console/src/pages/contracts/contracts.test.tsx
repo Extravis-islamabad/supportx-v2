@@ -376,4 +376,31 @@ describe('Contracts (WP-054 S1b)', () => {
     expect(typeof body?.starts_on).toBe('string');
     expect(typeof body?.ends_on).toBe('string');
   });
+
+  it('a new contract: the cost in the tenant currency, and Cancel beside Save (#970 QA)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const withCosts = fakeSession(
+      { roles: ['tenant_admin'] },
+      {
+        permissions: [
+          ...fakePermissions('tenant_admin'),
+          ...['view', 'create', 'view_costs'].map((right) => ({
+            key: `contracts.${right}`,
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          })),
+        ],
+      },
+    );
+    const fake = consoleApi({ me: withCosts, routes: {} });
+    restore = fake.restore;
+    window.history.pushState({}, '', '/assets/contracts/new');
+    render(<Shown />);
+    const form = await screen.findByTestId('contract-form');
+    // The fake tenant's base currency is USD (test/api.ts).
+    expect(await within(form).findByText('Cost (USD)')).toBeDefined();
+    expect(screen.getByTestId('contract-cancel')).toBeDefined();
+    expect(screen.getByTestId('contract-save')).toBeDefined();
+  });
 });

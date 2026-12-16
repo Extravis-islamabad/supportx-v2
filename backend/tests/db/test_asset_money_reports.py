@@ -21,7 +21,11 @@ from tests.db.test_incidents_api import CONSOLE, World
 pytestmark = [pytest.mark.db, MODULE_LOOP]
 __all__ = ["module_world", "shared_world"]  # the fixture, used by name
 
-MONEY = ("assets_book_value_by_cost_centre", "assets_total_cost_of_ownership")
+MONEY = (
+    "assets_book_value_by_cost_centre",
+    "assets_total_cost_of_ownership",
+    "assets_by_financial_owner",  # WP-065 B7: book value too, so money only (D-164)
+)
 
 
 async def _run(world: World, user: uuid.UUID, code: str) -> httpx.Response:
@@ -36,16 +40,28 @@ async def _run(world: World, user: uuid.UUID, code: str) -> httpx.Response:
 
 
 async def test_book_value_by_cost_centre_adds_up_each_centre(world: World) -> None:
+    """WP-065 B7 (D-231): by the organization's cost centre (its ID), and by its owner."""
     a = world.a
-    centre = "CC-REPORT-7"
+    made = await world.call(
+        "POST", "/organization/cost-centres", a, a.admin,
+        json={"code": "CC-REPORT-7", "names": {"en": "Reports"}, "owner_id": str(a.lead)},
+        headers={"Idempotency-Key": "CC-REPORT-7"},
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    centre = made.json()["id"]
     for name in ("Money A", "Money B"):
-        await _asset(world, a, name, purchase_price="1000.00", cost_centre=centre)
+        await _asset(world, a, name, purchase_price="1000.00", cost_centre_id=centre)
     ran = await _run(world, a.admin, "assets_book_value_by_cost_centre")
     assert ran.status_code == 200, ran.text
     rows = {tuple(r["keys"]): r["values"] for r in ran.json()["rows"]}
     book, count = rows[(centre,)]
     assert count == 2
     assert Decimal(str(book)) == Decimal(2000)  # nothing depreciated yet: worth what it cost
+    owned = await _run(world, a.admin, "assets_by_financial_owner")
+    assert owned.status_code == 200, owned.text
+    by_owner = {tuple(r["keys"]): r["values"] for r in owned.json()["rows"]}
+    book, count = by_owner[(str(a.lead),)]
+    assert (count, Decimal(str(book))) == (2, Decimal(2000))
 
 
 async def test_the_money_reports_are_only_for_those_who_see_money(world: World) -> None:

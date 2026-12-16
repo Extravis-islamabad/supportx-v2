@@ -1,0 +1,170 @@
+"""The showcase's purchasing demo (WP-065, the 8 Jan DIBPL demo; the coordinator, 2026-12-16).
+
+Called by showcase_seed.fill as the showcase admin, through the public API (P2), idempotent like
+the rest of the seed: what exists (by name) is left alone, what's missing is added, nothing is
+updated or deleted (rule 5h).
+
+- **Two custom roles**, each given to one existing person (`showcase_seed.PURCHASING_PEOPLE`,
+  the one place to swap a persona):
+  - "Purchasing - buyer" raises orders. It has no money right beyond its own drafts' fields, and
+    it never approves: the money policy refuses the raiser, ADR-060 §5.
+  - "Purchasing - finance" reads the orders and their prices (D-164).
+- **Two vendors** (Dell Technologies, Microsoft) and **three contracts**: one renewing within 30
+  days, so the renewal reminder shows in the demo (REQ-CON-006); one auto-renewing; one with
+  Dell, the vendor the demo's purchase orders go to.
+"""
+
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Any, Protocol
+
+
+class _Api(Protocol):
+    """The seed's request helper (showcase_seed.Api), as this module uses it."""
+
+    async def call(  # noqa: PLR0913 - the helper's own signature
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,  # noqa: ANN401 - a JSON body
+        params: Mapping[str, Any] | None = None,
+        idempotency: str | None = None,
+        version: int | None = None,
+    ) -> Any: ...  # noqa: ANN401 - a JSON answer
+
+    async def all_pages(self, path: str, params: Mapping[str, Any] | None = None) -> list[Any]: ...
+
+
+BUYER = "Purchasing \u2013 buyer"  # an en dash, as the coordinator named the roles
+FINANCE = "Purchasing \u2013 finance"
+ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
+    BUYER: (
+        "Raises purchase orders and reads the vendors and contracts to pick from.",
+        (
+            "purchase_orders.view",
+            "purchase_orders.create",
+            "purchase_orders.edit",
+            "purchase_orders.cancel",
+            "vendors.view",
+            "contracts.view",
+        ),
+    ),
+    FINANCE: (
+        "Reads purchase orders with their prices (approvals are named in the order limits).",
+        ("purchase_orders.view", "purchase_orders.view_costs"),
+    ),
+}
+
+VENDORS = ("Dell Technologies", "Microsoft")
+
+
+@dataclass(frozen=True, slots=True)
+class DemoContract:
+    """A contract the seed makes once, dated from the day it runs."""
+
+    name: str
+    type_api_name: str  # a built-in contract type
+    vendor: str
+    started_days_ago: int
+    ends_in_days: int
+    cost: str  # in the tenant's currency (PKR on the shared showcase)
+    auto_renew_months: int | None = None
+
+
+CONTRACTS = (
+    # Renews within 30 days: the reminder card and the "Renews in N days" tag show (REQ-CON-006).
+    DemoContract(
+        "Dell ProSupport for branch laptops", "support", "Dell Technologies", 345, 20, "4500000.00"
+    ),
+    # Auto-renews for 12 months at its end (REQ-CON-008).
+    DemoContract(
+        "Microsoft 365 E3 subscription",
+        "support",
+        "Microsoft",
+        165,
+        200,
+        "18750000.00",
+        auto_renew_months=12,
+    ),
+    # With Dell, the vendor the demo's purchase orders go to.
+    DemoContract(
+        "PowerEdge server maintenance", "maintenance", "Dell Technologies", 30, 335, "2200000.00"
+    ),
+)
+
+
+async def ensure_roles(
+    admin: _Api, key: Callable[..., str], people: Mapping[str, uuid.UUID]
+) -> list[str]:
+    """The two roles once, each assigned to its person (assigning again changes nothing)."""
+    have = {r["name"]: r for r in await admin.call("GET", "/api/v1/roles")}
+    made: list[str] = []
+    for name, (description, rights) in ROLES.items():
+        role = have.get(name)
+        if role is None:
+            role = await admin.call(
+                "POST",
+                "/api/v1/roles",
+                json={
+                    "name": name,
+                    "description": description,
+                    "permissions": [{"permission": p, "scope": "all"} for p in rights],
+                },
+                idempotency=key("role", name),
+            )
+            made.append(f"role {name} {role['id']}")
+        person = people[name]
+        await admin.call("PUT", f"/api/v1/users/{person}/roles/{role['id']}")
+    return made
+
+
+async def ensure_contracts(
+    admin: _Api, key: Callable[..., str], owner: uuid.UUID, today: date
+) -> list[str]:
+    """The vendors and the three contracts once (by name)."""
+    made: list[str] = []
+    vendors = {v["name"]: v["id"] for v in await admin.all_pages("/api/v1/procurement/vendors")}
+    for name in VENDORS:
+        if name not in vendors:
+            vendor = await admin.call(
+                "POST", "/api/v1/procurement/vendors", json={"name": name},
+                idempotency=key("vendor", name),
+            )  # fmt: skip
+            vendors[name] = vendor["id"]
+            made.append(f"vendor {name} {vendor['id']}")
+    types = {
+        t["api_name"]: t["id"]
+        for t in await admin.call("GET", "/api/v1/procurement/contract-types")
+    }
+    have = {c["name"] for c in await admin.all_pages("/api/v1/procurement/contracts")}
+    for spec in CONTRACTS:
+        if spec.name in have:
+            continue
+        body: dict[str, Any] = {
+            "name": spec.name,
+            "type_id": types[spec.type_api_name],
+            "vendor_id": vendors[spec.vendor],
+            "owner_id": str(owner),
+            "term": "fixed",
+            "starts_on": (today - timedelta(days=spec.started_days_ago)).isoformat(),
+            "ends_on": (today + timedelta(days=spec.ends_in_days)).isoformat(),
+            "cost": spec.cost,
+        }
+        if spec.auto_renew_months is not None:
+            body |= {"auto_renew": True, "renew_months": spec.auto_renew_months}
+        contract = await admin.call(
+            "POST", "/api/v1/procurement/contracts", json=body,
+            idempotency=key("contract", spec.name),
+        )  # fmt: skip
+        made.append(f"contract {spec.name} {contract['id']}")
+        # Active, so the renewal reminder and the record's tags show as in the demo.
+        await admin.call(
+            "POST",
+            f"/api/v1/procurement/contracts/{contract['id']}/activate",
+            json={},
+            version=contract["version"],
+        )
+    return made

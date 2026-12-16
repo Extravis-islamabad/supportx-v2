@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ar: LabelResource = {
   'access.ask_admin': 'اطلب الصلاحية من المسؤول.',
+  'access.grant_in_roles': 'يُدار الوصول من الإدارة › الأدوار.',
   'access.groups': 'مجموعات الدعم',
   'access.new_groups': 'اسم مجموعة دعم جديدة',
   'access.new_sites': 'اسم موقع جديد',
@@ -908,6 +909,9 @@ export const ar: LabelResource = {
   'permission.contracts.view_costs': 'عرض تكاليف العقود',
   'permission.contracts.view_costs.description':
     'عرض تكلفة العقد وتعيينها. من دونها لا تُعرض التكلفة ولا تُرسل أبدًا.',
+  'permission.cost_centres.manage': 'إدارة مراكز التكلفة',
+  'permission.cost_centres.manage.description':
+    'إضافة مراكز التكلفة وإعادة تسميتها وإيقافها وإزالتها وتحديد مالكيها الماليين.',
   'permission.dashboards.create': 'إنشاء لوحات المعلومات',
   'permission.dashboards.create.description':
     'إنشاء لوحات معلوماتك ونسخ اللوحات الجاهزة أو المشتركة.',
@@ -1264,6 +1268,14 @@ export const ar: LabelResource = {
   'permission.sla.manage.description': 'إنشاء وتغيير تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
   'permission.sla.view': 'عرض إعداد اتفاقيات مستوى الخدمة',
   'permission.sla.view.description': 'رؤية تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
+  'permission.software.configure': 'إعداد كتالوج البرمجيات',
+  'permission.software.configure.description':
+    'إدارة جهات تصنيع البرمجيات (ودمجها) وفئاتها وأنواعها.',
+  'permission.software.manage': 'إدارة عناوين البرمجيات',
+  'permission.software.manage.description':
+    'إضافة عناوين البرمجيات وتغييرها وإزالتها، وتغيير نوعها وإنشاء الحزم.',
+  'permission.software.view': 'عرض كتالوج البرمجيات',
+  'permission.software.view.description': 'عرض عناوين البرمجيات وجهات تصنيعها وفئاتها وأنواعها.',
   'permission.surveys.manage': 'تصميم الاستبيانات',
   'permission.surveys.manage.description':
     'إنشاء استبيانات العملاء وتعديلها ونشرها وتفعيلها وإيقافها نهائيًا.',
@@ -1314,6 +1326,7 @@ export const ar: LabelResource = {
   'permission_module.cmdb': 'قاعدة بيانات التهيئة',
   'permission_module.config': 'الإعداد',
   'permission_module.contracts': 'العقود',
+  'permission_module.cost_centres': 'مراكز التكلفة',
   'permission_module.dashboards': 'لوحات المعلومات',
   'permission_module.departments': 'الأقسام',
   'permission_module.files': 'الملفات',
@@ -1337,6 +1350,7 @@ export const ar: LabelResource = {
   'permission_module.settings': 'الإعدادات',
   'permission_module.sites': 'المواقع',
   'permission_module.sla': 'اتفاقيات مستوى الخدمة',
+  'permission_module.software': 'البرمجيات',
   'permission_module.surveys': 'الاستبيانات',
   'permission_module.users': 'المستخدمون',
   'permission_module.vendors': 'الموردون',

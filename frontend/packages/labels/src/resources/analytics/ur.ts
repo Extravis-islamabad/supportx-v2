@@ -513,6 +513,9 @@ export const ur: LabelResource = {
     'ہر لاگت مرکز کے اثاثوں کی آج کی قیمت، سب سے بڑی پہلے۔',
   'report.assets_by_age': 'عمر کے مطابق اثاثے',
   'report.assets_by_age.description': 'ہر اثاثہ کتنا عرصہ پہلے حاصل کیا گیا۔',
+  'report.assets_by_financial_owner': 'مالیاتی مالک کے لحاظ سے اثاثے',
+  'report.assets_by_financial_owner.description':
+    'ہر لاگت مرکز کا مالیاتی مالک کتنے اثاثوں کا ذمہ دار ہے، اور ان کی کتابی قیمت۔',
   'report.assets_by_product_type': 'پروڈکٹ کی قسم کے مطابق اثاثے',
   'report.assets_by_product_type.description':
     'ہر وہ اثاثہ جو آپ دیکھ سکتے ہیں، اس کی پروڈکٹ کی قسم کے مطابق۔',
@@ -828,11 +831,13 @@ export const ur: LabelResource = {
   'report_field.book_value': 'کتابی قدر',
   'report_field.catalog_item_id': 'کیٹلاگ آئٹم',
   'report_field.cost_centre': 'لاگت مرکز',
+  'report_field.cost_centre_id': 'لاگت مرکز',
   'report_field.created_at': 'بنانے کی تاریخ',
   'report_field.created_by': 'بنانے والا',
   'report_field.desk_id': 'ڈیسک',
   'report_field.display_id': 'شناخت',
   'report_field.display_number': 'نمبر',
+  'report_field.financial_owner_id': 'مالیاتی مالک',
   'report_field.first_assigned_at': 'پہلی تفویض',
   'report_field.first_response_breached': 'جواب میں تاخیر',
   'report_field.first_response_due_at': 'جواب کی آخری حد',
