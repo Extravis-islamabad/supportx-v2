@@ -106,6 +106,9 @@ class RouteReason(StrEnum):
     # WP-047a S3a (the coordinator's condition 2): an escalation finds no backup, manager or
     # group member, so it goes to the administrators, recorded.
     NO_ESCALATION_TARGET = "no_escalation_target"
+    # D-223 (Haider, 2026-12-14): the requester or requested-for person reached the step only
+    # through a group they belong to: refused; the group's lead or the fallback asked instead.
+    OWN_REQUEST_VIA_GROUP = "own_request_via_group"
 
 
 class DecisionChannel(StrEnum):

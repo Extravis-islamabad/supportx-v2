@@ -1,4 +1,6 @@
-"""Event contracts published by the procurement module (WP-049a s2: vendors; WP-054: contracts).
+"""Event contracts published by the procurement module.
+
+WP-049a s2: vendors; WP-054: contracts; WP-065 B1: purchase orders.
 
 Payloads carry IDs and changed field *names* only, never a vendor's name or contact details
 (architecture.md §8.2). Consumers that need more read it through the module's service.
@@ -78,9 +80,32 @@ class ContractRenewalDue(DomainEvent):
     days: int
 
 
+PurchaseOrderChange = Literal[
+    "created", "updated", "status_changed", "deleted", "restored", "lines_changed"
+]
+
+
+class PurchaseOrderChanged(DomainEvent):
+    """A purchase order was added, changed, moved status, trashed or restored, or its lines changed.
+
+    WP-065 B1: IDs, the status code and changed field names only (never an amount: money is
+    for readers holding purchase_orders.view_costs, D-164).
+    """
+
+    event_type: ClassVar[str] = "procurement.purchase_order.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "purchase_order"
+
+    purchase_order_id: uuid.UUID
+    action: PurchaseOrderChange
+    status: str
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
     ContractChanged,
     ContractTypeChanged,
     ContractRenewalDue,
+    PurchaseOrderChanged,
 )

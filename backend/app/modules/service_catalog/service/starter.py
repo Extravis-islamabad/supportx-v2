@@ -206,6 +206,8 @@ async def publish_starter(
                 "status": ItemStatus.PUBLISHED.value,
                 "published_at": clock.now(),
                 "publish_at": None,
+                # Going live keeps a version (WP-047b S4a, REQ-CAT-025).
+                "published_version": (row.published_version or 0) + 1,
             }
         else:
             skipped.append(row.id)
@@ -214,6 +216,10 @@ async def publish_starter(
         updated = await catalog.ItemRepository(session).update(
             row.id, expected_version=row.version, changes=changes
         )
+        if ready:
+            await catalog.keep_version(
+                session, None, updated, clock, number=updated.published_version or 1
+            )
         after = catalog.snapshot(updated)
         await catalog.record_item_change(
             session,

@@ -25,7 +25,9 @@ import { useNavigate, useParams } from 'react-router';
 import {
   ApiError,
   useCatalogCategories,
-  useCatalogItem,
+  useDiscardCatalogItemChanges,
+  usePublishCatalogItem,
+  useWorkingCatalogItem,
   useCreateCatalogItem,
   useIncidentTemplates,
   useSlaPolicies,
@@ -56,10 +58,12 @@ import {
 import { UserPicker } from '../../incidents/pickers';
 import { fieldMessages, refusalMessages } from '../incidents/helpers';
 import { LabelsFields, Problems } from '../incidents/shared';
+import { BusinessServicePicker } from './BusinessServicePicker';
 import { AudienceEditor } from './AudienceEditor';
 import { StatusTag } from './CatalogAdminPage';
 import { ICONS } from './icons';
 import { PlanEditor } from './PlanEditor';
+import { ItemVersions } from './ItemVersions';
 import { PreviewDrawer } from './PreviewDrawer';
 import { EscalateToField } from './EscalateToField';
 import { blankStage, stageOf } from './stages';
@@ -83,7 +87,7 @@ const TABS = [
   'audience',
   'life',
 ] as const;
-type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number] | 'versions'; // versions: published items only (S4a)
 // The fields publishing needs, by their name on the form and the tab they are on: a refusal
 // names the field and opens its tab, never a bare "This field is required." (QA10-P3-08).
 const FIELD_PLACES: Record<string, { label: string; tab: Tab }> = {
@@ -126,6 +130,8 @@ function draftOf(item: CatalogItem | undefined): Draft {
     template_id: item.template_id,
     audience: item.audience,
     owner_id: item.owner_id,
+    // WP-047b S3 (REQ-CAT-029)
+    business_service_id: item.business_service_id ?? null,
     featured: item.featured,
     subject_template: item.subject_template,
     requesters_see_approval: item.requesters_see_approval,
@@ -207,7 +213,11 @@ function ItemEditor({ id }: { id: string | undefined }) {
   const { locale } = useAppearance();
   const { message } = App.useApp();
   const navigate = useNavigate();
-  const loaded = useCatalogItem(id);
+  // The working copy (WP-047b S4a): a published item's edits wait here until they are published;
+  // requesters and requests read the live item meanwhile.
+  const loaded = useWorkingCatalogItem(id);
+  const publish = usePublishCatalogItem();
+  const discard = useDiscardCatalogItemChanges();
   const item = loaded.data;
   const [draft, setDraft] = useState<Draft>(() => draftOf(item));
   const [tab, setTab] = useState<Tab>('details');
@@ -362,130 +372,214 @@ function ItemEditor({ id }: { id: string | undefined }) {
       }
     >
       <Problems problems={problems} testId="cat-item-problems" />
+      {item?.unpublished === true && (
+        // REQ-CAT-025 AC3: saved edits wait here; requesters see the live item until published.
+        <Alert
+          type="info"
+          showIcon
+          data-testid="cat-unpublished"
+          message={t('catalog_versions.unpublished_title')}
+          description={t('catalog_versions.unpublished_body', {
+            number: item.published_version ?? 1,
+          })}
+          action={
+            <Space direction="vertical">
+              <WriteButton
+                size="small"
+                type="primary"
+                loading={publish.isPending}
+                disabled={dirty}
+                whyDisabled={t('catalog_versions.save_first')}
+                onClick={() => {
+                  publish.mutate(
+                    { id: item.id, version: item.version },
+                    {
+                      onSuccess: (live) => {
+                        void message.success(
+                          t('catalog_versions.published', { number: live.published_version ?? 1 }),
+                        );
+                        setOpened(live);
+                        setDraft(draftOf(live));
+                      },
+                      onError: failed,
+                    },
+                  );
+                }}
+                data-testid="cat-publish-changes"
+              >
+                {t('catalog_versions.publish')}
+              </WriteButton>
+              <WriteButton
+                size="small"
+                loading={discard.isPending}
+                onClick={() => {
+                  discard.mutate(
+                    { id: item.id, version: item.version },
+                    {
+                      onSuccess: (live) => {
+                        void message.success(t('catalog_versions.discarded'));
+                        setOpened(live);
+                        setDraft(draftOf(live));
+                      },
+                      onError: failed,
+                    },
+                  );
+                }}
+                data-testid="cat-discard-changes"
+              >
+                {t('catalog_versions.discard')}
+              </WriteButton>
+            </Space>
+          }
+        />
+      )}
       <Tabs
         activeKey={tab}
         onChange={(next) => {
           setTab(next as Tab);
         }}
-        items={TABS.map((key) => ({
-          key,
-          label: t(`catalog_admin.tab.${key}`),
-          children: (
-            <Card size="small">
-              <Typography.Paragraph type="secondary">
-                {t(`catalog_admin.tab.${key}_help`)}
-              </Typography.Paragraph>
-              {key === 'details' && <DetailsTab draft={draft} set={set} />}
-              {key === 'form' && (
-                <Flex vertical gap={16}>
-                  <QuestionsEditor
-                    value={draft.questions ?? []}
-                    onChange={(questions) => {
-                      set({ questions });
-                    }}
-                    disabled={draft.kind === 'incident_template'}
-                    priced={licence.has('catalog')}
-                    sections={draft.form_sections ?? []}
-                  />
-                  {draft.kind !== 'incident_template' && (
-                    <>
-                      <FormSectionsEditor
-                        value={draft.form_sections ?? []}
-                        onChange={(form_sections) => {
-                          // A removed section's questions leave it (the server refuses an
-                          // unknown section); a rule still naming it is shown as a problem.
-                          const keys = new Set(form_sections.map((s) => s.key));
-                          set({
-                            form_sections,
-                            questions: (draft.questions ?? []).map((q) =>
-                              q.section != null && !keys.has(q.section)
-                                ? { ...q, section: null }
-                                : q,
-                            ),
-                          });
-                        }}
-                        disabled={false}
-                      />
-                      <ItemFormRules
-                        value={draft.form_rules ?? []}
-                        onChange={(form_rules) => {
-                          set({ form_rules });
-                        }}
-                        questions={draft.questions ?? []}
-                        sections={draft.form_sections ?? []}
-                      />
-                    </>
-                  )}
-                  <Form layout="vertical" component="div">
-                    <Form.Item
-                      label={t('catalog_admin.subject_template')}
-                      help={t('catalog_admin.subject_template_help')}
-                    >
-                      <Input
-                        value={draft.subject_template ?? ''}
-                        count={lengthLimit(200)}
-                        onChange={(event) => {
-                          set({ subject_template: event.target.value || null });
-                        }}
-                        data-testid="cat-subject-template"
-                      />
-                    </Form.Item>
-                  </Form>
-                </Flex>
-              )}
-              {key === 'approval' && <ApprovalTab draft={draft} set={set} />}
-              {key === 'assignment' && <AssignmentTab draft={draft} set={set} />}
-              {key === 'fulfilment' && (
-                <Flex vertical gap={16}>
-                  <PlanEditor
-                    value={draft.plan ?? []}
-                    onChange={(plan) => {
-                      set({ plan });
-                    }}
-                    disabled={draft.kind === 'incident_template'}
-                    questions={draft.questions ?? []}
-                    licensed={licence.has('catalog')}
-                  />
-                  <FulfilmentWorkflow draft={draft} set={set} licensed={licence.has('catalog')} />
-                  <Flex align="center" gap={12}>
-                    <Switch
-                      checked={draft.auto_fulfil ?? true}
-                      onChange={(auto_fulfil) => {
-                        set({ auto_fulfil });
+        items={[
+          ...TABS.map((key) => ({
+            key,
+            label: t(`catalog_admin.tab.${key}`),
+            children: (
+              <Card size="small">
+                <Typography.Paragraph type="secondary">
+                  {t(`catalog_admin.tab.${key}_help`)}
+                </Typography.Paragraph>
+                {key === 'details' && <DetailsTab draft={draft} set={set} />}
+                {key === 'form' && (
+                  <Flex vertical gap={16}>
+                    <QuestionsEditor
+                      value={draft.questions ?? []}
+                      onChange={(questions) => {
+                        set({ questions });
                       }}
-                      aria-label={t('catalog_admin.auto_fulfil')}
+                      disabled={draft.kind === 'incident_template'}
+                      priced={licence.has('catalog')}
+                      sections={draft.form_sections ?? []}
                     />
-                    <Typography.Text>{t('catalog_admin.auto_fulfil')}</Typography.Text>
+                    {draft.kind !== 'incident_template' && (
+                      <>
+                        <FormSectionsEditor
+                          value={draft.form_sections ?? []}
+                          onChange={(form_sections) => {
+                            // A removed section's questions leave it (the server refuses an
+                            // unknown section); a rule still naming it is shown as a problem.
+                            const keys = new Set(form_sections.map((s) => s.key));
+                            set({
+                              form_sections,
+                              questions: (draft.questions ?? []).map((q) =>
+                                q.section != null && !keys.has(q.section)
+                                  ? { ...q, section: null }
+                                  : q,
+                              ),
+                            });
+                          }}
+                          disabled={false}
+                        />
+                        <ItemFormRules
+                          value={draft.form_rules ?? []}
+                          onChange={(form_rules) => {
+                            set({ form_rules });
+                          }}
+                          questions={draft.questions ?? []}
+                          sections={draft.form_sections ?? []}
+                        />
+                      </>
+                    )}
+                    <Form layout="vertical" component="div">
+                      <Form.Item
+                        label={t('catalog_admin.subject_template')}
+                        help={t('catalog_admin.subject_template_help')}
+                      >
+                        <Input
+                          value={draft.subject_template ?? ''}
+                          count={lengthLimit(200)}
+                          onChange={(event) => {
+                            set({ subject_template: event.target.value || null });
+                          }}
+                          data-testid="cat-subject-template"
+                        />
+                      </Form.Item>
+                    </Form>
                   </Flex>
-                  <RequestOptions draft={draft} set={set} />
-                  <PriceOptions draft={draft} set={set} />
-                </Flex>
-              )}
-              {key === 'audience' && item !== undefined && (
-                <AudienceEditor
-                  kind="item"
-                  id={item.id}
-                  onSaved={(version) => {
-                    // My own save moved the item's version: the next save (Publish) carries it,
-                    // never a false "someone else changed this" (QA P4-03).
-                    setOpened((was) => (was === undefined ? was : { ...was, version }));
-                  }}
-                />
-              )}
-              {key === 'life' && (
-                <LifeTab
-                  item={item}
-                  draft={draft}
-                  set={set}
-                  busy={busy}
-                  onStatus={(status) => {
-                    save({ status });
-                  }}
-                />
-              )}
-            </Card>
-          ),
-        }))}
+                )}
+                {key === 'approval' && <ApprovalTab draft={draft} set={set} />}
+                {key === 'assignment' && <AssignmentTab draft={draft} set={set} />}
+                {key === 'fulfilment' && (
+                  <Flex vertical gap={16}>
+                    <PlanEditor
+                      value={draft.plan ?? []}
+                      onChange={(plan) => {
+                        set({ plan });
+                      }}
+                      disabled={draft.kind === 'incident_template'}
+                      questions={draft.questions ?? []}
+                      licensed={licence.has('catalog')}
+                    />
+                    <FulfilmentWorkflow draft={draft} set={set} licensed={licence.has('catalog')} />
+                    <Flex align="center" gap={12}>
+                      <Switch
+                        checked={draft.auto_fulfil ?? true}
+                        onChange={(auto_fulfil) => {
+                          set({ auto_fulfil });
+                        }}
+                        aria-label={t('catalog_admin.auto_fulfil')}
+                      />
+                      <Typography.Text>{t('catalog_admin.auto_fulfil')}</Typography.Text>
+                    </Flex>
+                    <RequestOptions draft={draft} set={set} />
+                    <PriceOptions draft={draft} set={set} />
+                  </Flex>
+                )}
+                {key === 'audience' && item !== undefined && (
+                  <AudienceEditor
+                    kind="item"
+                    id={item.id}
+                    onSaved={(version) => {
+                      // My own save moved the item's version: the next save (Publish) carries it,
+                      // never a false "someone else changed this" (QA P4-03).
+                      setOpened((was) => (was === undefined ? was : { ...was, version }));
+                    }}
+                  />
+                )}
+                {key === 'life' && (
+                  <LifeTab
+                    item={item}
+                    draft={draft}
+                    set={set}
+                    busy={busy}
+                    onStatus={(status) => {
+                      save({ status });
+                    }}
+                  />
+                )}
+              </Card>
+            ),
+          })),
+          // REQ-CAT-025: the versions of an item that has been published.
+          ...(item?.published_version != null
+            ? [
+                {
+                  key: 'versions',
+                  label: t('catalog_versions.tab'),
+                  children: (
+                    <Card size="small">
+                      <ItemVersions
+                        item={item}
+                        dirty={dirty}
+                        onRestored={(restored) => {
+                          setOpened(restored);
+                          setDraft(draftOf(restored));
+                        }}
+                      />
+                    </Card>
+                  ),
+                },
+              ]
+            : []),
+        ]}
       />
       {preview && (
         <PreviewDrawer
@@ -916,6 +1010,14 @@ function DetailsTab({ draft, set }: TabProps) {
             }}
             aria-label={t('catalog_admin.featured')}
             data-testid="cat-featured"
+          />
+        </Form.Item>
+        <Form.Item label={t('catalog_admin.business_service')} style={{ minWidth: 260 }}>
+          <BusinessServicePicker
+            value={draft.business_service_id ?? null}
+            onChange={(business_service_id) => {
+              set({ business_service_id });
+            }}
           />
         </Form.Item>
         <Form.Item label={t('catalog_admin.owner')} style={{ minWidth: 260 }}>

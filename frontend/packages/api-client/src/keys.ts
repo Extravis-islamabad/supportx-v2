@@ -163,6 +163,11 @@ export const queryKeys = {
     all: ['vendors'] as const, // procurement.vendors_changed refetches everything here
     list: (activeOnly: boolean) => ['vendors', 'list', activeOnly] as const,
   },
+  purchaseOrders: {
+    all: ['purchase-orders'] as const,
+    list: (query: object) => ['purchase-orders', 'list', query] as const,
+    detail: (id: string, trashed: boolean) => ['purchase-orders', 'detail', id, trashed] as const,
+  },
   cmdb: {
     all: ['cmdb'] as const,
     types: ['cmdb', 'types'] as const,

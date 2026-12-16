@@ -574,6 +574,45 @@ async def test_chosen_columns_and_sort_are_checked(
     assert {(e["field"], e["code"]) for e in refused.json()["errors"]} == {(field, code)}
 
 
+async def test_req_adm_075_ac3_the_results_export_matches_the_list_filters(
+    exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
+) -> None:
+    """REQ-ADM-075 AC3: the survey results (the survey report, lane A 2026-12-16) exported with
+    the filters on screen hold exactly what the screen counts, per filter."""
+    from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
+
+    world, storage = exporting
+    a = world.a
+    viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
+    survey = await surveys._anonymous(  # noqa: SLF001
+        world, a, ["portal"] * 3 + ["mail"] * 2, anonymous=False
+    )
+    for channel, expected in (("portal", 3), ("mail", 2)):
+        definition = {
+            "entity": RESPONSE,
+            "filter": {
+                "and": [
+                    {"field": "survey", "op": "eq", "value": str(survey)},
+                    {"field": "channel", "op": "eq", "value": channel},
+                ]
+            },
+            "group_by": [{"field": "survey"}],
+        }
+        screen = await world.call(
+            "POST", "/reports/run", a, viewer, json={"definition": definition}, headers=CONSOLE
+        )
+        assert screen.status_code == 200, screen.text
+        assert screen.json()["totals"] == [expected], channel
+        requested = await _request(
+            world, a, viewer, format="csv", content="records", definition=definition
+        )
+        assert requested.status_code == 202, requested.text
+        await _build(migrated_db, storage, a, requested.json()["id"])
+        listed = await world.call("GET", "/reports/exports", a, viewer)
+        mine = next(e for e in listed.json() if e["id"] == requested.json()["id"])
+        assert (mine["status"], mine["row_count"]) == ("ready", expected), mine
+
+
 async def test_d199_exports_never_reach_a_withheld_anonymous_group(
     exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
 ) -> None:

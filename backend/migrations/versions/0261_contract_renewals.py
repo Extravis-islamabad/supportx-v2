@@ -18,7 +18,7 @@ starts with tenant_id. The downgrade refuses while any tenant has a renewal, an 
 contract or a sent reminder (rule 5h).
 
 Revision ID: 0261
-Revises: 0246 (main's head today; re-pointed at its queue turn)
+Revises: 0259 (main's head at its queue turn)
 Created: 2026-12-15
 """
 
@@ -31,7 +31,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0261"
-down_revision: str | None = "0246"  # re-pointed to main's head at its queue turn
+down_revision: str | None = "0259"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

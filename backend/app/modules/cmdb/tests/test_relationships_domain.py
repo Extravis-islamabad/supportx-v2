@@ -69,7 +69,7 @@ def test_a_stored_loop_in_the_type_tree_is_cut() -> None:
 
 def test_built_in_types_follow_appendix_a() -> None:
     codes = dict(rel.BUILT_IN_TYPES)
-    assert len(codes) == 8
+    assert len(codes) == 9  # Appendix A's eight and network_link (Haider 12-15, MonetX links)
     assert [code for code, impact in rel.BUILT_IN_TYPES if not impact] == [
         "backed_up_by",
         "located_in",
