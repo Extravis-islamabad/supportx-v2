@@ -1,4 +1,4 @@
-"""The matrix report through the real run (RPT-033, reports S4a), D-199 included.
+"""The matrix report through the real run (REQ-RPT-033 AC1-AC3, reports S4a), D-199 included.
 
 Rows by the first grouping, columns by the second, totals both ways and a grand total; a date
 axis gets its empty periods. On an anonymous survey's results (D-199) a single withheld cell
@@ -30,6 +30,8 @@ async def _incident(world: World, *, group: uuid.UUID, priority: str) -> uuid.UU
 
 
 async def test_rows_columns_and_totals_both_ways(reports: World) -> None:
+    """REQ-RPT-033 AC1 (priority by group: row and column totals equal the grand total) and AC2
+    (a cell, and a total, drill down to the records behind them)."""
     world, a = reports, reports.a
     for group, priority in [(a.ga, "p1"), (a.ga, "p1"), (a.ga, "p3"), (a.gb, "p3")]:
         await _incident(world, group=group, priority=priority)
@@ -50,12 +52,16 @@ async def test_rows_columns_and_totals_both_ways(reports: World) -> None:
     assert columns == {"p1": 2, "p3": 2}
     assert result["totals"] == [4]
     assert result["matrix_empty"] == [0]  # gb has no p1: a count of nothing
+    # AC2: a cell drills to exactly its records (gb has none of p1, ga two).
+    cell = next(r for r in result["rows"] if r["keys"] == [str(a.ga), "p1"])
+    assert len(await test_reports_api.listed(world, a, a.admin, cell["drill"])) == 2
     # A column total drills to exactly that column's records.
     p3 = next(r for r in result["column_totals"] if r["keys"][0] == "p3")
     assert len(await test_reports_api.listed(world, a, a.admin, p3["drill"])) == 2
 
 
 async def test_a_month_axis_shows_every_month_of_the_range(reports: World) -> None:
+    """REQ-RPT-033 AC3: months across the top show each month of the range, empty ones too."""
     world, a = reports, reports.a
     for when in ("2026-01-10T12:00:00+00:00", "2026-03-10T12:00:00+00:00"):
         item = await _incident(world, group=a.ga, priority="p1")
