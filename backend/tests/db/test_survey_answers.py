@@ -65,6 +65,27 @@ async def _answer(world: World, org: Org, user: uuid.UUID, invite: uuid.UUID) ->
     )  # fmt: skip
 
 
+async def test_req_adm_070_ac2_the_api_refuses_an_answer_without_a_required_one(
+    world: World,
+) -> None:
+    """REQ-ADM-070 AC2, the API half (the browser half is the portal's surveys.test.tsx): no
+    answer to the required rating is refused with the field named, and nothing is saved."""
+    org = await make_org(world, f"Answer required {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org)
+    refused = await world.call(
+        "POST", f"/portal/surveys/{invite}/answer", org, org.requester,
+        json={"answers": {}}, headers=PORTAL,
+    )  # fmt: skip
+    assert refused.status_code == 422, refused.text
+    assert [(e["field"], e["code"]) for e in refused.json()["errors"]] == [
+        ("body.answers.overall", "required")
+    ], refused.text
+    saved = await world.sql(
+        "SELECT count(*) AS n FROM survey_responses WHERE tenant_id = $1", org.tenant
+    )
+    assert saved[0]["n"] == 0
+
+
 async def _answered_events(world: World, org: Org) -> list[dict[str, Any]]:
     rows = await world.sql(
         "SELECT envelope FROM outbox_events WHERE tenant_id = $1 AND event_type = $2 ORDER BY id",
