@@ -1114,7 +1114,7 @@ export const ar: LabelResource = {
   'errors.import_cell_too_long': 'إحدى خلايا الملف طويلة جدًا.',
   'errors.import_file_empty': 'لا يحتوي الملف على صفوف.',
   'errors.import_file_not_readable':
-    'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel ‏(.xlsx) وحاول مرة أخرى.',
+    'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel (.xlsx) وحاول مرة أخرى.',
   'errors.import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
   'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',

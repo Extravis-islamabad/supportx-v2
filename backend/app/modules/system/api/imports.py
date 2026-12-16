@@ -30,12 +30,15 @@ from app.modules.system.service.files import api_services
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import Page
+from app.shared.api.ratelimit import rate_limit
 from app.shared.db.repository import decode_cursor, encode_cursor
 from app.shared.files.service.core import FileServices
 from app.shared.imports.domain import ImportDecision, ImportOutcome, ImportRunMode, ImportRunStatus
 from app.shared.imports.models import ImportRow, ImportRun
 
-router = APIRouter(prefix="/imports", tags=["imports"])
+router = APIRouter(
+    prefix="/imports", tags=["imports"], dependencies=[Depends(rate_limit("imports"))]
+)
 SignedIn = Annotated[Subject, Depends(require_signed_in())]
 Files = Annotated[FileServices, Depends(api_services)]
 TOO_LARGE = "import_file_too_large"

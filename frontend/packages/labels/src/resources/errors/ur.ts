@@ -1217,7 +1217,7 @@ export const ur: LabelResource = {
   'errors.import_cell_too_long': 'فائل کا ایک خانہ بہت لمبا ہے۔',
   'errors.import_file_empty': 'فائل میں کوئی قطار نہیں۔',
   'errors.import_file_not_readable':
-    'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel ‏(.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
+    'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel (.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
