@@ -1,4 +1,4 @@
-import { App, DatePicker, Flex, Form, Input, InputNumber, Select } from 'antd';
+import { App, Button, DatePicker, Flex, Form, Input, InputNumber, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 
@@ -156,7 +156,10 @@ export function PurchaseOrderFormDrawer({
       onClose={onClose}
       data-testid="purchase-order-form"
       footer={
-        <Flex justify="end">
+        <Flex justify="end" gap={8}>
+          <Button onClick={onClose} data-testid="purchase-order-cancel">
+            {t('actions.cancel')}
+          </Button>
           <WriteButton
             type="primary"
             loading={create.isPending || update.isPending}
