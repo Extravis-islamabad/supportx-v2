@@ -44,6 +44,7 @@ from app.modules.assets.api.financials import router as financials_router
 from app.modules.assets.api.labels import router as labels_router
 from app.modules.assets.api.records import router as records_router
 from app.modules.assets.api.routes import router
+from app.modules.assets.api.software import router as software_router
 from app.modules.assets.api.stock import router as stock_router
 from app.modules.assets.domain.scans import ScanFailure, ScanResult, ScanSource, ScanType
 from app.modules.assets.events import EVENTS
@@ -54,6 +55,7 @@ from app.modules.assets.service import (
     person_data,
     projection,
     reporting,
+    software,
     type_tree,
 )
 from app.modules.assets.service.approver_owners import owners_of
@@ -101,6 +103,7 @@ from app.modules.assets.service.refs import (
 from app.modules.assets.service.scans import CLEANUP_WHEN_READ_ONLY as SCAN_CLEANUP_READ_ONLY
 from app.modules.assets.service.scans import OVERDUE_WHEN_READ_ONLY as OVERDUE_SCANS_READ_ONLY
 from app.modules.assets.service.scans import overdue_sweep, record_scan, scan_cleanup_sweep
+from app.modules.assets.service.software import SoftwareTitleRef, software_title_refs
 from app.modules.assets.service.sync_source import (
     SyncedAsset,
     SyncFieldKind,
@@ -152,6 +155,16 @@ PERMISSIONS = (
     # the administrators' (coordinator, 2026-11-11); custom roles may add it. One scope: it
     # shows the money of the assets its holder may see anyway (assets.view's scope decides).
     PermissionSpec(VIEW_FINANCIALS, FEATURE, defaults=(("asset_manager", "all"),)),
+    # The software catalogue (WP-065 L1; REQ-SAM-001..004): technicians read it; asset managers
+    # keep titles and suites; manufacturers, categories and types are the admins' (and any role
+    # they give it to). Vendor support never holds any of them (support_access.py).
+    PermissionSpec(
+        software.VIEW,
+        FEATURE,
+        defaults=(("technician", "all"), ("asset_manager", "all")),
+    ),
+    PermissionSpec(software.MANAGE, FEATURE, defaults=(("asset_manager", "all"),)),
+    PermissionSpec(software.CONFIGURE, FEATURE),
 )
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
@@ -191,6 +204,7 @@ module = ModuleSpec(
         financials_router,
         batch_router,
         records_router,
+        software_router,  # /software/... (WP-065 L1): its own prefix
     ],
     events=EVENTS,
     feature=FEATURE,
@@ -273,6 +287,7 @@ __all__ = [
     "ScanResult",
     "ScanSource",
     "ScanType",
+    "SoftwareTitleRef",
     "SyncFieldKind",
     "SyncedAsset",
     "TicketRequesters",
@@ -289,6 +304,7 @@ __all__ = [
     "register_draft_purchase_requests",
     "register_linked_records",
     "register_ticket_requesters",
+    "software_title_refs",
     "sync_assets",
     "sync_count",
     "sync_filter_fields",

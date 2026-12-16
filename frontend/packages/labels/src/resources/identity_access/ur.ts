@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ur: LabelResource = {
   'access.ask_admin': 'رسائی کے لیے اپنے منتظم سے کہیں۔',
+  'access.grant_in_roles': 'رسائی کا انتظام ایڈمن › کردار میں ہوتا ہے۔',
   'access.groups': 'سپورٹ گروپس',
   'access.new_groups': 'نئے سپورٹ گروپ کا نام',
   'access.new_sites': 'نئی سائٹ کا نام',
@@ -1281,6 +1282,15 @@ export const ur: LabelResource = {
     'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں بنائیں اور بدلیں۔',
   'permission.sla.view': 'ایس ایل اے سیٹ اپ دیکھیں',
   'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں دیکھیں۔',
+  'permission.software.configure': 'سافٹ ویئر کیٹلاگ ترتیب دیں',
+  'permission.software.configure.description':
+    'سافٹ ویئر مینوفیکچررز (اور انہیں ضم کرنا)، زمرے اور اقسام رکھیں۔',
+  'permission.software.manage': 'سافٹ ویئر ٹائٹلز کا انتظام کریں',
+  'permission.software.manage.description':
+    'سافٹ ویئر ٹائٹلز شامل کریں، بدلیں اور ہٹائیں، ان کی قسم بدلیں اور سوئٹس بنائیں۔',
+  'permission.software.view': 'سافٹ ویئر کیٹلاگ دیکھیں',
+  'permission.software.view.description':
+    'سافٹ ویئر ٹائٹلز، ان کے مینوفیکچررز، زمرے اور اقسام دیکھیں۔',
   'permission.surveys.manage': 'سروے ڈیزائن کریں',
   'permission.surveys.manage.description':
     'صارف سروے بنائیں، ترمیم کریں، شائع کریں، فعال کریں اور ریٹائر کریں۔',
@@ -1357,6 +1367,7 @@ export const ur: LabelResource = {
   'permission_module.settings': 'ترتیبات',
   'permission_module.sites': 'سائٹس',
   'permission_module.sla': 'ایس ایل اے',
+  'permission_module.software': 'سافٹ ویئر',
   'permission_module.surveys': 'سروے',
   'permission_module.users': 'صارفین',
   'permission_module.vendors': 'وینڈرز',

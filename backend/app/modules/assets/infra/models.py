@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Computed,
     Date,
     ForeignKey,
@@ -1329,3 +1330,168 @@ class AssetImport(TenantEntity):
     failure_detail: Mapped[str | None] = mapped_column(String(100))
     checked_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+
+
+# --- the software catalogue (WP-065 L1, migration 0253; REQ-SAM-001..004) -----------------------
+
+
+class SoftwareManufacturer(TenantEntity):
+    """A software manufacturer; once merged into another, `merged_into_id` names the survivor."""
+
+    __tablename__ = "software_manufacturers"
+    __table_args__ = (
+        CheckConstraint("char_length(btrim(name)) > 0", name="name_set"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_manufacturers_tenant_id_id", "tenant_id", "id", unique=True),
+        ForeignKeyConstraint(
+            ["tenant_id", "merged_into_id"],
+            ["software_manufacturers.tenant_id", "software_manufacturers.id"],
+            name="fk_software_manufacturers_merged_into",
+            ondelete="RESTRICT",
+        ),
+        Index(
+            "uq_software_manufacturers_tenant_name",
+            "tenant_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL AND merged_into_id IS NULL"),
+        ),
+    )
+
+    name: Mapped[str] = mapped_column(String(200))
+    display_name: Mapped[str | None] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    merged_into_id: Mapped[uuid.UUID | None]
+
+
+class SoftwareCategory(TenantEntity):
+    """A software category (database, development, graphics ...)."""
+
+    __tablename__ = "software_categories"
+    __table_args__ = (
+        CheckConstraint("char_length(btrim(name)) > 0", name="name_set"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_categories_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_categories_tenant_name",
+            "tenant_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+
+
+class SoftwareType(TenantEntity):
+    """A software type with one fixed meaning (REQ-SAM-002); built-in ones have no name."""
+
+    __tablename__ = "software_types"
+    __table_args__ = (
+        CheckConstraint(
+            "meaning IN ('managed', 'prohibited', 'freeware', 'shareware', 'excluded',"
+            " 'unidentified')",
+            name="meaning_code",
+        ),
+        CheckConstraint("system OR char_length(btrim(coalesce(name, ''))) > 0", name="named"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_types_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_types_tenant_system_meaning",
+            "tenant_id",
+            "meaning",
+            unique=True,
+            postgresql_where=text("system"),
+        ),
+        Index(
+            "uq_software_types_tenant_name",
+            "tenant_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL AND name IS NOT NULL"),
+        ),
+    )
+
+    name: Mapped[str | None] = mapped_column(String(200))
+    meaning: Mapped[str] = mapped_column(String(20))
+    system: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class SoftwareTitle(TenantEntity):
+    """A software title (REQ-SAM-001): `version_label` is the product version ("2024")."""
+
+    __tablename__ = "software_titles"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "manufacturer_id"],
+            ["software_manufacturers.tenant_id", "software_manufacturers.id"],
+            name="fk_software_titles_manufacturer",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "category_id"],
+            ["software_categories.tenant_id", "software_categories.id"],
+            name="fk_software_titles_category",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "type_id"],
+            ["software_types.tenant_id", "software_types.id"],
+            name="fk_software_titles_type",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("char_length(btrim(name)) > 0", name="name_set"),
+        CheckConstraint("cost IS NULL OR cost >= 0", name="cost_not_negative"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_titles_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_titles_tenant_identity",
+            "tenant_id",
+            text("coalesce(manufacturer_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
+            text("lower(name)"),
+            text("coalesce(lower(version_label), '')"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_software_titles_tenant_type", "tenant_id", "type_id", "id"),
+        Index("ix_software_titles_tenant_updated", "tenant_id", "updated_at", "id"),
+    )
+
+    name: Mapped[str] = mapped_column(String(300))
+    version_label: Mapped[str | None] = mapped_column(String(100))
+    manufacturer_id: Mapped[uuid.UUID | None]
+    category_id: Mapped[uuid.UUID | None]
+    type_id: Mapped[uuid.UUID]
+    is_suite: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    description: Mapped[str | None] = mapped_column(Text)
+    # Money (D-164): shown and set only with assets.view_financials.
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+
+
+class SoftwareSuiteMember(TenantKeyed, Base):
+    """A suite's member title (REQ-SAM-004): a link, added and removed."""
+
+    __tablename__ = "software_suite_members"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "suite_id"],
+            ["software_titles.tenant_id", "software_titles.id"],
+            name="fk_software_suite_members_suite",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "member_id"],
+            ["software_titles.tenant_id", "software_titles.id"],
+            name="fk_software_suite_members_member",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("suite_id <> member_id", name="not_itself"),
+        Index("ix_software_suite_members_tenant_member", "tenant_id", "member_id"),
+    )
+
+    suite_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    member_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_by: Mapped[uuid.UUID | None]

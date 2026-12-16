@@ -36,6 +36,7 @@ export const ar: LabelResource = {
   'contract.field.auto_renew': 'تجديد تلقائي',
   'contract.field.comments': 'التعليقات',
   'contract.field.cost': 'التكلفة',
+  'contract.field.cost_in': 'التكلفة ({{currency}})',
   'contract.field.covered_assets': 'الأصول المغطاة',
   'contract.field.covered_cis': 'عناصر التهيئة المغطاة',
   'contract.field.deleted': 'في سلة المهملات',

@@ -27,7 +27,7 @@ and without an owner. It refuses, naming the tenant, while admins have entered a
 names, a new one, a change): that is their data (rule 5h; the coordinator, 2026-12-15).
 
 Revision ID: 0264
-Revises: 0249 (main's head today; re-pointed at its queue turn)
+Revises: 0253 (main's head at its queue turn)
 Created: 2026-12-15
 """
 
@@ -40,7 +40,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app, grant_report
 
 revision: str = "0264"
-down_revision: str | None = "0249"  # re-pointed to main's head at its queue turn
+down_revision: str | None = "0253"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

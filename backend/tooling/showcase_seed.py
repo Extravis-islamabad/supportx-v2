@@ -84,6 +84,7 @@ from app.shared.api.idempotency import REPLAYED_HEADER
 from tooling import showcase_assets as assets
 from tooling import showcase_cmdb as cmdb
 from tooling import showcase_lane_a as lane_a
+from tooling import showcase_procurement as procurement
 from tooling.keycloak_theme import admin_token
 
 # Every module's tables on the shared metadata before ensure_tenant seeds the catalog: its items
@@ -119,6 +120,11 @@ APPROVER = SignIn("approver@showcase.test", "Tariq", "Mehmood", ("requester",))
 REQUESTER = SignIn("requester@showcase.test", "Rabia", "Aslam", ("requester",))
 NEW_STARTER = SignIn("newstarter@showcase.test", "Ali", "Raza", ("requester",))
 SIGN_INS = (ADMIN, TECHNICIAN, LEAD, APPROVER, REQUESTER, NEW_STARTER)
+# WP-065's purchasing demo (the coordinator, 2026-12-16): who holds each purchasing role. The one
+# place to swap a persona. Neither is the admin nor the approver, so the demo shows separation of
+# duties: the buyer can't approve, the approver isn't the buyer. Nadia is staff already, so
+# Rabia's and Tariq's portal journeys stay as they are (a custom role opens the console, D-129).
+PURCHASING_PEOPLE = {procurement.BUYER: TECHNICIAN, procurement.FINANCE: LEAD}
 TOTP_KEY_ENV = "SUPPORTX_SHOWCASE_TOTP_KEY"
 # The authenticator's label carries which key it came from (a fingerprint, never the key), so a
 # changed key in the dev .env re-enrols on the next run. A label, as Keycloak's user profile
@@ -1429,6 +1435,7 @@ class Report:
     audit: int = 0  # a running audit, started, with its marks (WP-049b s3)
     scans: int = 0  # scans of one asset through the discovery port (WP-049b s3)
     cmdb: int = 0  # CI types, CIs, relationships, views, subscribers, a rule (showcase_cmdb)
+    purchasing: list[str] = field(default_factory=list)  # roles, vendors, contracts (WP-065)
     backdated: int = 0
     freshened: int = 0  # step 7: seed records moved to read as of today
     # Between the steps only: step 6's candidates and who acts.
@@ -1507,6 +1514,12 @@ async def fill(
         report.scans = await _ensure_scans(settings, admin)
         # WP-053: CIs and their relationships, so the map and the impact tab show real depth.
         report.cmdb = await cmdb.ensure_cmdb(admin, key, sites, groups)
+        # WP-065's purchasing demo: the two roles on their people, vendors and three contracts.
+        holders = {role: signed_in[person.email] for role, person in PURCHASING_PEOPLE.items()}
+        report.purchasing = await procurement.ensure_roles(admin, key, holders)
+        report.purchasing += await procurement.ensure_contracts(
+            admin, key, signed_in[ADMIN.email], datetime.now(UTC).date()
+        )
         report.admin_id = signed_in[ADMIN.email]
         # Only the seed's own incidents (lane C's shared definition), never others; step 6 also
         # checks each was made by the seed's admin.
@@ -1808,6 +1821,8 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f"  assets made now (products, assets, holders, a loan, a group): {report.assets}\n"
         f"  stock made now (consumables, movements, a minimum, a booking): {report.stock}\n"
         f"  CMDB made now (types, CIs, relationships, views, subscribers, a rule): {report.cmdb}\n"
+        f"  purchasing made now (roles, vendors, contracts, with their IDs for dibpl-seed-ids.txt):"
+        f" {'; '.join(report.purchasing) or 'nothing (all present)'}\n"
         f"  service requests made now: {report.service_requests}; problems made now:"
         f" {report.problems}; rules made now: {report.rules}; managers set now:"
         f" {report.managers}; catalog items featured now: {report.featured}\n"

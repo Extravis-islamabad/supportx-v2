@@ -17,7 +17,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0249"  # 0264's down revision on this branch
+BEFORE = "0253"  # 0264's down revision (re-pointed with it at its queue turn)
 MIGRATION = importlib.import_module("migrations.versions.0264_cost_centres")
 
 
