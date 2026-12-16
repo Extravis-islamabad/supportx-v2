@@ -12,7 +12,8 @@ from app.modules.service_catalog.service.catalog import ITEM_FIELDS
 
 MIGRATION = Path(__file__).parents[1] / "migrations/versions/0250_catalog_item_versions.py"
 # Fields added to items after 0250, each with its migration: a merged migration is never
-# edited, so 0250's version 1 lacks them and reads them from the live item (lane B's #949 note).
+# edited, so 0250's version 1 lacks them and reads the value it had then (the service's
+# domain/versions.LATER_DEFAULTS), never the live item's.
 # One line per new item field, with the migration that added it: that cost is on purpose (lane A).
 AFTER_0250 = {"review_step": "0274"}
 

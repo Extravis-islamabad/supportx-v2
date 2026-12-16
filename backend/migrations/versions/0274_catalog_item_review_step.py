@@ -2,8 +2,8 @@
 
 Expand only, no data step: `catalog_items.review_step`, NOT NULL with a server default of true,
 so every existing item keeps the review step (lane A's condition). A published version made
-before this has no such key in its snapshot and reads the live column, as every field added
-after 0250 does (lane B's #949 note), which is true until an admin turns it off and publishes.
+before this has no such key in its snapshot and reads the value it had then, true (the
+service's LATER_DEFAULTS), never today's live column.
 Presentation only: the server checks a request the same either way. The table is already
 tenant-scoped with RLS forced; this only adds a column.
 
@@ -28,20 +28,21 @@ depends_on: str | Sequence[str] | None = None
 TABLE = "catalog_items"
 COLUMN = "review_step"
 
-# Per tenant: the table forces RLS, so a plain count would see no rows (as 0261 does).
-_REFUSE_IF_OFF = f"""
+# Per tenant: the table forces RLS, so a plain count would see no rows (as 0261 does). Written
+# out in full, never formatted (Semgrep sx.sql-format, lane A's #949 note).
+_REFUSE_IF_OFF = """
 DO $$
 DECLARE t uuid;
 BEGIN
     FOR t IN SELECT id FROM tenants LOOP
         PERFORM set_config('app.tenant_id', t::text, true);
-        IF EXISTS (SELECT 1 FROM {TABLE} WHERE NOT {COLUMN}) THEN
+        IF EXISTS (SELECT 1 FROM catalog_items WHERE NOT review_step) THEN
             RAISE EXCEPTION 'downgrade refused: tenant % turned the review step off (rule 5h)', t;
         END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', '', true);
 END $$;
-"""  # noqa: S608 - fixed table and column names, no input
+"""
 
 
 def upgrade() -> None:
