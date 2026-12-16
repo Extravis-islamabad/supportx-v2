@@ -382,6 +382,7 @@ class _LicenceFields(BaseModel):
     owner_id: uuid.UUID | None = None
     purchase_order_line_id: uuid.UUID | None = None
     contract_id: uuid.UUID | None = None
+    cost_centre_id: uuid.UUID | None = None
     description: str | None = Field(default=None, max_length=4000)
 
 

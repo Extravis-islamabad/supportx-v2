@@ -913,8 +913,9 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   B's port, keys sealed, masked, revealed with a right and audited. Built 2026-12-16 (#993,
   lane B approved the backend): the 11 built-in types, licences with keys sealed (the audited
   reveal behind `software.reveal_keys` and a recent sign-in), the licences tab with its PO
-  picker. Follow-ups: the licence types admin screen (built-in types cover the demo); the cost
-  centre through lane B's port once #971 merges, and its default from the PO after their 0271.
+  picker, and the cost centre through lane B's organisation port (D-231). Follow-ups: the licence
+  types admin screen (built-in types cover the demo); the cost centre's default from the PO after
+  lane B's 0271.
 - [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3): `assets.receive_licences` inside lane B's
   receiving; the PO, contract and vendor pages show their licences.
 - [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).

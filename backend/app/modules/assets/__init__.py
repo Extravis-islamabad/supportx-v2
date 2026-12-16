@@ -176,6 +176,8 @@ PERMISSIONS = (
 register_vendor_usage(assets_naming_vendor)
 # WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
 register_cost_centre_usage(asset_cost_centre_count)
+# WP-065 L2: a cost centre a software licence names can't be removed either.
+register_cost_centre_usage(licences.cost_centre_count_of)
 # The assets a contract covers, resolved here (WP-054; procurement never reads asset tables).
 register_item_resolver("asset", contract_items)
 # Assets in the reports library, with their states, product types and products named (lane C's

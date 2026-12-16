@@ -49,7 +49,7 @@ from app.modules.assets.infra.models import (
 from app.modules.assets.service.assets import VIEW_FINANCIALS, _refuse, _require, _tenant
 from app.modules.assets.service.software import CONFIGURE, MANAGE, VIEW
 from app.modules.identity_access import Subject, active_user_ids
-from app.modules.organization import existing_departments, existing_unit_ids
+from app.modules.organization import cost_centre_problem, existing_departments, existing_unit_ids
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.clock import system_clock
 from app.shared.db.display_ids import next_display_id
@@ -59,10 +59,10 @@ from app.shared.history import Change, Source, record_changes
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
 
-REVEAL = "software.reveal_keys"
+REVEAL = "software.reveal_keys"  # see the keys in clear (audited); never the support role
 # Procurement's right to see vendors (a permission key, not an import of its internals; rule 5e):
 # a list row names a licence's vendor only to a reader who may see vendors.
-VENDORS_VIEW = "vendors.view"  # see the keys in clear (audited); never the support role
+VENDORS_VIEW = "vendors.view"
 RECORD_TYPE = "software_licence"
 PREFIX = "LIC"
 KEYS = purpose(module="assets", what="licence_keys")
@@ -91,11 +91,11 @@ LICENCE_FIELDS = (
     "owner_id",
     "purchase_order_line_id",
     "contract_id",
+    "cost_centre_id",  # D-231: the bid's reports by cost centre include licences
     "description",
 )
-# Follow-up (WP-065 L2, lane B #971): `cost_centre_id` becomes settable once organisation's
-# cost_centre_problem port is on main (checked through it, never free text); defaulting it from
-# the PO line follows lane B's 0271 (a PO's cost centre as an ID). The column is in 0254 already.
+# Follow-up: defaulting `cost_centre_id` from the PO line waits for lane B's 0271 (a PO's cost
+# centre as an ID); until then the person picks it, checked through organisation's port.
 _IDS = frozenset(
     {
         "title_id",
@@ -107,6 +107,7 @@ _IDS = frozenset(
         "owner_id",
         "purchase_order_line_id",
         "contract_id",
+        "cost_centre_id",
         "manufacturer_id",
     }
 )
@@ -126,6 +127,7 @@ LICENCE_LIST_FIELDS = ResourceFields(
         "site_id": FilterField(SoftwareLicence.site_id, FieldType.UUID),
         "purchase_order_id": FilterField(SoftwareLicence.purchase_order_id, FieldType.UUID),
         "contract_id": FilterField(SoftwareLicence.contract_id, FieldType.UUID),
+        "cost_centre_id": FilterField(SoftwareLicence.cost_centre_id, FieldType.UUID),
         "expires_on": FilterField(SoftwareLicence.expires_on, FieldType.DATE, sortable=True),
         "updated_at": FilterField(SoftwareLicence.updated_at, FieldType.DATETIME, sortable=True),
         "created_at": FilterField(SoftwareLicence.created_at, FieldType.DATETIME, sortable=True),
@@ -504,7 +506,7 @@ def _day(field: str, value: Any, problems: list[Problem]) -> date | None:  # noq
         return None
 
 
-async def _link_problems(  # noqa: C901, PLR0912 - one owner's check per reference
+async def _link_problems(  # noqa: C901, PLR0912, PLR0915 - one owner's check per reference
     session: AsyncSession,
     subject: Subject,
     merged: Mapping[str, Any],
@@ -567,6 +569,13 @@ async def _link_problems(  # noqa: C901, PLR0912 - one owner's check per referen
             problems.append(Problem("purchase_order_line_id", "software_licence_line_other_title"))
         else:
             order = line.purchase_order_id
+    centre = given.get("cost_centre_id")
+    if centre is not None:  # the current one may stay even when retired (organisation's rule)
+        code = await cost_centre_problem(
+            session, centre, current=None if current is None else current.cost_centre_id
+        )
+        if code is not None:
+            problems.append(Problem("cost_centre_id", code))
     contract = given.get("contract_id")
     if contract is not None:
         found = (await procurement.contract_refs(session, subject, [contract]))[contract]
@@ -769,6 +778,17 @@ async def delete_licence(
     await _licence_changed(session, row, "deleted", [])
 
 
+async def cost_centre_count_of(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
+    """How many licences name a cost centre, the trash's too (D-231, as assets count theirs).
+
+    A trashed licence can come back: it must never come back naming a removed cost centre.
+    """
+    count = await session.scalar(
+        select(func.count()).where(SoftwareLicence.cost_centre_id == cost_centre_id)
+    )
+    return int(count or 0)
+
+
 async def reveal_keys(
     session: AsyncSession,
     subject: Subject,
@@ -883,6 +903,7 @@ __all__ = [
     "RECORD_TYPE",
     "REVEAL",
     "LicenceNames",
+    "cost_centre_count_of",
     "create_licence",
     "create_licence_type",
     "delete_licence",

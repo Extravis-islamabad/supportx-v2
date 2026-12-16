@@ -18,5 +18,5 @@
 
 **Not in this slice.**
 - The licence types admin screen (the API is there; the built-in types cover the demo).
-- The cost centre through lane B's organisation port, once #971 merges; its default from the PO after their 0271.
+- The cost centre's default from the PO, after lane B's 0271 (the licence's own cost centre is settable through organisation's port, and a cost centre a licence names can't be removed).
 - Installed counts and compliance (L4, L5).

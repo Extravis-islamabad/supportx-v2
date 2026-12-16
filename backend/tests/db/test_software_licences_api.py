@@ -410,3 +410,54 @@ async def test_tenant_b_never_reads_or_writes_tenant_as_licences(world: World) -
                 ),
                 {"id": uuid.uuid4(), "t": a.tenant},
             )
+
+
+async def test_a_licence_names_a_live_cost_centre_which_then_stays(world: World) -> None:
+    """D-231 (the bid's reports by cost centre): a licence names a live cost centre through
+    organisation's port; an unknown or retired one is refused; one a licence names isn't removed."""
+    a = world.a
+    title = await _title(world, a)
+    single = (await _types(world, a))["single"]
+    centre = (
+        await world.call(
+            "POST",
+            "/organization/cost-centres",
+            a,
+            a.admin,
+            json={"code": f"CC-{uuid.uuid4().hex[:6].upper()}", "names": {"en": "Licences"}},
+            headers=_new(),
+        )
+    ).json()
+    made = await _licence(
+        world, a, title_id=title["id"], licence_type_id=single["id"], cost_centre_id=centre["id"]
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["cost_centre_id"] == centre["id"]
+    unknown = await _licence(
+        world, a, title_id=title["id"], licence_type_id=single["id"],
+        cost_centre_id=str(uuid.uuid4()),
+    )  # fmt: skip
+    assert [(e["field"], e["code"]) for e in unknown.json()["errors"]] == [
+        ("body.cost_centre_id", "unknown_value")
+    ], unknown.text
+    retired = await world.call(
+        "PATCH", f"/organization/cost-centres/{centre['id']}", a, a.admin,
+        json={"is_active": False}, headers=_match(centre["version"]),
+    )  # fmt: skip
+    assert retired.status_code == 200, retired.text
+    refused = await _licence(
+        world, a, title_id=title["id"], licence_type_id=single["id"], cost_centre_id=centre["id"]
+    )
+    assert [(e["field"], e["code"]) for e in refused.json()["errors"]] == [
+        ("body.cost_centre_id", "cost_centre_inactive")
+    ], refused.text
+    kept = await world.call(
+        "PATCH", f"{BASE}/licences/{made.json()['id']}", a, a.admin,
+        json={"name": "Still here"}, headers=_match(made.json()["version"]),
+    )  # fmt: skip
+    assert kept.status_code == 200, kept.text  # its own, now retired, cost centre may stay
+    gone = await world.call(
+        "DELETE", f"/organization/cost-centres/{centre['id']}", a, a.admin,
+        headers=_match(retired.json()["version"]),
+    )  # fmt: skip
+    assert problem(gone) == (409, "cost_centre_in_use")

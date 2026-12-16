@@ -41,6 +41,7 @@ import {
 } from '@supportx/ui';
 
 import { Problems } from '../admin/incidents/shared';
+import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
 const RENEWAL_DAYS = 90;
@@ -74,6 +75,7 @@ interface Draft {
   purchase_cost: number | null;
   order_id: string | null;
   purchase_order_line_id: string | null;
+  cost_centre_id: string | null;
   description: string;
 }
 
@@ -96,6 +98,7 @@ const draftOf = (row: SoftwareLicenceRow | null): Draft => ({
       : Number(row.purchase_cost),
   order_id: row?.purchase_order_id ?? null,
   purchase_order_line_id: row?.purchase_order_line_id ?? null,
+  cost_centre_id: row?.cost_centre_id ?? null,
   description: row?.description ?? '',
 });
 
@@ -372,6 +375,7 @@ function LicenceDialog({
       renewal: draft.renewal,
       renewal_months: draft.renewal === 'custom' ? draft.renewal_months : null,
       purchase_order_line_id: draft.purchase_order_line_id,
+      cost_centre_id: draft.cost_centre_id,
       description: blank(draft.description),
       ...(seesCost
         ? { purchase_cost: draft.purchase_cost === null ? null : draft.purchase_cost.toFixed(2) }
@@ -557,6 +561,14 @@ function LicenceDialog({
             }}
           />
         </Form.Item>
+        {/* D-231: the bid's reports by cost centre include licences (organisation's port). */}
+        <CostCentrePicker
+          value={draft.cost_centre_id}
+          onChange={(cost_centre_id) => {
+            set({ cost_centre_id });
+          }}
+          testId="licence-cost-centre"
+        />
         {access.can('purchase_orders.view') && (
           <Flex gap={12} wrap>
             <Form.Item
