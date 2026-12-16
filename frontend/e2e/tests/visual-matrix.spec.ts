@@ -2540,7 +2540,13 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
                 // Named before it starts (lane C): a hang still says which shot it was.
                 console.log(`visual-matrix: shooting ${shot.file}`);
                 const started = Date.now();
-                if ((await within(shoot(page, shot, screen), SHOT_DEADLINE)) === 'timed out') {
+                // shoot() fills a draft; it reaches `shot` only if it finished in time. An
+                // abandoned shoot() can't be cancelled and fails later on its closed page, so it
+                // must never write into a shot already recorded (lane C's #995 review).
+                const draft: Shot = { ...shot, warnings: [], axe: [] };
+                const outcome = await within(shoot(page, draft, screen), SHOT_DEADLINE);
+                if (outcome === 'done') Object.assign(shot, draft);
+                if (outcome === 'timed out') {
                   shot.timed_out = true;
                   shot.error = `timed out after ${String(SHOT_DEADLINE / 1000)} s`;
                   console.log(`visual-matrix: TIMED OUT ${shot.file}`);
