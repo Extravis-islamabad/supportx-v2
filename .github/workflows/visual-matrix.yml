@@ -114,6 +114,14 @@ jobs:
             VISUAL_SCREENS
             SUPPORTX_CONSOLE_URL
             SUPPORTX_PORTAL_URL
+      # Whether the API outlived the screens: the older nightly reds (11-25, 12-03) shot against
+      # a dead API (ECONNREFUSED 127.0.0.1:8000) until the step's limit.
+      - name: API still up after the screens
+        if: ${{ always() }}
+        run: |
+          curl -fsS --max-time 10 http://localhost:5174/api/v1/ready >/dev/null && exit 0
+          echo "::warning::the API stopped answering during the screens; its last warnings follow"
+          deploy/scripts/ci-log-lines.sh api.log
       - name: Diagnostics on failure
         if: ${{ failure() }}
         run: |
@@ -156,11 +164,14 @@ jobs:
           python3 - <<'EOF'
           import glob, json, os
           expected = int(os.environ["SHARDS"])
-          shots, skipped, shards, seen = [], set(), [], set()
+          shots, skipped, shards, seen, unfinished = [], set(), [], set(), []
           for path in sorted(glob.glob("visual-matrix/index-*.json")):
               part = json.load(open(path))
               shards.append(part["shard"])
               seen.add(int(part["shard"].split("/")[0]))
+              # Written as it goes (every 25 shots): a shard cut off keeps what it shot.
+              if part.get("done") is False:
+                  unfinished.append(part["shard"])
               shots += part["shots"]
               skipped |= set(part["skipped"])
               os.remove(path)
@@ -169,8 +180,11 @@ jobs:
           # Additive only (lane C's QA tooling reads this shape): a shard without an index file
           # is named here instead of silently shrinking the day's set.
           notes = [f"no shots from shard {n}/{expected} (setup failed)" for n in missing]
+          notes += [f"shard {u} was cut off before it finished (its shots so far are kept)"
+                    for u in unfinished]
           if not shots:
               notes.append("no shots at all in this run")
+          timed_out = [s for s in shots if s.get("timed_out")]
           summary = {
               "shards": shards,
               "shots": len(shots),
@@ -178,6 +192,8 @@ jobs:
               "with_warnings": sum(1 for s in shots if s["warnings"]),
               "with_axe": sum(1 for s in shots if s["axe"]),
               "missing_shards": missing,
+              "unfinished_shards": unfinished,
+              "timed_out": [s["file"] for s in timed_out],
           }
           json.dump({"summary": summary, "skipped": sorted(skipped), "shots": shots,
                      "notes": notes},
@@ -188,6 +204,17 @@ jobs:
                         f"{expected} shards.\n\n")
               for note in notes:
                   out.write(f"- **{note}**\n")
+              # Never a quiet green (the coordinator, 2026-12-16): each shot that passed its 60 s
+              # deadline is named here and as a warning, for the daily scheduled-run check.
+              if timed_out:
+                  out.write(f"\n#### {len(timed_out)} shots timed out (60 s each)\n\n"
+                            "| screen | state | layout | theme | lang | width |\n"
+                            "|---|---|---|---|---|---|\n")
+                  for s in timed_out:
+                      out.write(f"| {s['screen']} | {s.get('state') or ''} | {s['layout']} | "
+                                f"{s['theme']} | {s['lang']} | {s['width']} |\n")
+          for s in timed_out:
+              print(f"::warning title=Visual matrix shot timed out::{s['file']}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"missing={' '.join(str(n) for n in missing)}\n")
               out.write(f"shots={len(shots)}\n")

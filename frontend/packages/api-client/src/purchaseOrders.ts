@@ -1,0 +1,206 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api, call, rememberEtag } from './client';
+import { queryKeys } from './keys';
+import type { components } from './schema';
+
+// Purchase orders (WP-065 B1; PUR-005..008): the list by view, one order with its lines, its
+// lines (changed under the order's version), its actions and the trash. Money (unit prices,
+// totals) is absent without purchase_orders.view_costs (D-164): a screen shows nothing then.
+export type PurchaseOrder = components['schemas']['PurchaseOrderOut'];
+export type PurchaseOrderInput = components['schemas']['PurchaseOrderIn'];
+export type PurchaseOrderPatch = components['schemas']['PurchaseOrderPatch'];
+export type PurchaseOrderLine = components['schemas']['PoLineOut'];
+export type PurchaseOrderLineInput = components['schemas']['PoLineIn'];
+export type PurchaseOrderLinePatch = components['schemas']['PoLinePatch'];
+export type PurchaseOrderView =
+  'all' | 'mine' | 'open' | 'waiting_for_approval' | 'to_receive' | 'closed' | 'trash';
+export type PurchaseOrderAction = 'submit' | 'withdraw' | 'mark_ordered' | 'close' | 'cancel';
+export type PurchaseOrderLineKind = PurchaseOrderLine['kind'];
+
+export interface PurchaseOrdersQuery {
+  view: PurchaseOrderView;
+  search?: string;
+  limit?: number;
+}
+
+const ifMatch = (version: number) => ({ 'If-Match': `"${String(version)}"` });
+const orderPath = (id: string) => `/api/v1/procurement/purchase-orders/${id}`;
+
+export function usePurchaseOrders(query: PurchaseOrdersQuery, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.purchaseOrders.list(query),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/procurement/purchase-orders', {
+          params: {
+            query: {
+              view: query.view,
+              filter: query.search
+                ? JSON.stringify({ field: 'title', op: 'contains', value: query.search })
+                : undefined,
+              limit: query.limit ?? 50,
+              cursor: pageParam ?? undefined,
+              include_total: pageParam === null,
+            },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => (page.has_more ? page.next_cursor : null),
+    enabled,
+  });
+}
+
+export function usePurchaseOrder(id: string | undefined, trashed = false) {
+  return useQuery({
+    queryKey: queryKeys.purchaseOrders.detail(id ?? '', trashed),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/purchase-orders/{order_id}', {
+          params: { path: { order_id: id ?? '' }, query: { trashed: trashed || undefined } },
+        }),
+      ),
+    enabled: id !== undefined,
+    retry: false,
+  });
+}
+
+/** A vendor's live contracts, for an order's contract picker (needs contracts.view). */
+export function useVendorContracts(vendorId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.purchaseOrders.all, 'vendor-contracts', vendorId ?? ''],
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/contracts', {
+          params: {
+            query: {
+              view: 'all',
+              filter: JSON.stringify({ field: 'vendor_id', op: 'eq', value: vendorId }),
+              limit: 100,
+            },
+          },
+        }),
+      ),
+    enabled: enabled && vendorId !== undefined,
+  });
+}
+
+function usePurchaseOrderSaved() {
+  const queryClient = useQueryClient();
+  return (saved: PurchaseOrder) => {
+    rememberEtag(orderPath(saved.id), `"${String(saved.version)}"`);
+    queryClient.setQueryData(queryKeys.purchaseOrders.detail(saved.id, false), saved);
+    void queryClient.invalidateQueries({ queryKey: [...queryKeys.purchaseOrders.all, 'list'] });
+  };
+}
+
+export function useCreatePurchaseOrder() {
+  const saved = usePurchaseOrderSaved();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ body, key }: { body: PurchaseOrderInput; key: string }) =>
+      call(
+        api.POST('/api/v1/procurement/purchase-orders', {
+          params: { header: { 'Idempotency-Key': key } },
+          body,
+        }),
+      ),
+    onSuccess: saved,
+  });
+}
+
+export function useUpdatePurchaseOrder(id: string) {
+  const saved = usePurchaseOrderSaved();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ changes, version }: { changes: PurchaseOrderPatch; version: number }) =>
+      call(
+        api.PATCH('/api/v1/procurement/purchase-orders/{order_id}', {
+          params: { path: { order_id: id }, header: ifMatch(version) },
+          body: changes,
+        }),
+      ),
+    onSuccess: saved,
+  });
+}
+
+/** Add, change or remove one line of a draft, under the order's version (If-Match). */
+export function usePurchaseOrderLine(id: string) {
+  const saved = usePurchaseOrderSaved();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (
+      change:
+        | { op: 'add'; body: PurchaseOrderLineInput; version: number }
+        | { op: 'change'; lineId: string; body: PurchaseOrderLinePatch; version: number }
+        | { op: 'remove'; lineId: string; version: number },
+    ) => {
+      const header = ifMatch(change.version);
+      if (change.op === 'add') {
+        return call(
+          api.POST('/api/v1/procurement/purchase-orders/{order_id}/lines', {
+            params: { path: { order_id: id }, header },
+            body: change.body,
+          }),
+        );
+      }
+      const path = { order_id: id, line_id: change.lineId };
+      if (change.op === 'change') {
+        return call(
+          api.PATCH('/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}', {
+            params: { path, header },
+            body: change.body,
+          }),
+        );
+      }
+      return call(
+        api.DELETE('/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}', {
+          params: { path, header },
+        }),
+      );
+    },
+    onSuccess: saved,
+  });
+}
+
+/** Submit, withdraw, mark ordered, close or cancel (the server's machine decides). */
+export function usePurchaseOrderAction(id: string) {
+  const saved = usePurchaseOrderSaved();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      action,
+      version,
+      reason,
+    }: {
+      action: PurchaseOrderAction;
+      version: number;
+      reason?: string;
+    }) =>
+      call(
+        api.POST('/api/v1/procurement/purchase-orders/{order_id}/{action}', {
+          params: { path: { order_id: id, action }, header: ifMatch(version) },
+          body: { reason: reason ?? null },
+        }),
+      ),
+    onSuccess: saved,
+  });
+}
+
+export function useDeletePurchaseOrder(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (version: number) =>
+      call(
+        api.DELETE('/api/v1/procurement/purchase-orders/{order_id}', {
+          params: { path: { order_id: id }, header: ifMatch(version) },
+        }),
+      ),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: queryKeys.purchaseOrders.detail(id, false) });
+      void queryClient.invalidateQueries({ queryKey: [...queryKeys.purchaseOrders.all, 'list'] });
+    },
+  });
+}

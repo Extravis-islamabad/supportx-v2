@@ -4,7 +4,7 @@ GET /api/v1/portal/summary   your open requests by status, approvals waiting, op
 """
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,16 +15,27 @@ from app.core.config import get_settings
 from app.core.database import TenantSession
 from app.modules import organization
 from app.modules.audit import AuditNote, audited
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, user_contacts
+from app.modules.work_items.api.approval_routes import MyApprovalsOut, pending_out
+from app.modules.work_items.api.people import people_out
+from app.modules.work_items.api.subject_approval_routes import (
+    MySubjectApprovalsOut,
+    subjects_out,
+)
 from app.modules.work_items.domain.portal import PortalStatus
 from app.modules.work_items.infra.models import WorkItemPortalSettings
 from app.modules.work_items.service import portal_home as service
 from app.modules.work_items.service import portal_settings
+from app.modules.work_items.service.approvals import PendingApproval
+from app.modules.work_items.service.portal_inbox import portal_inbox
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 
 SearchSource = Literal["items", "articles", "announcements", "requests"]
+# The "My requests" tabs with a home tile, in the tiles' order (G1).
+TabType = Literal["incident", "service_request"]
+TAB_TYPES: tuple[TabType, ...] = get_args(TabType)
 
 router = APIRouter(
     prefix="/portal", tags=["portal"], dependencies=[Depends(rate_limit("work_items"))]
@@ -39,14 +50,72 @@ class PortalStatusCount(BaseModel):
     count: int
 
 
+class PortalTypeCount(BaseModel):
+    """How many open records of one type, in one status, its "My requests" tab lists."""
+
+    type: TabType
+    status: PortalStatus
+    count: int
+
+
 class PortalSummaryOut(BaseModel):
-    """The home page's counts (only your own records)."""
+    """The home page's counts: your own records; open_by_type as the tabs list them."""
 
     open_by_status: list[PortalStatusCount] = Field(
         description="Your open incidents and service requests by the status you are told."
     )
     approvals: int = Field(description="Approvals waiting for your decision.")
+    approvals_capped: bool = Field(
+        default=False,
+        description='True when `approvals` is a lower bound (show it as "200+").',
+    )
     tasks: int = Field(description="Tasks you own that are not done.")
+    open_by_type: list[PortalTypeCount] = Field(
+        description='Per "My requests" tab (incident, service_request): its open records by '
+        "status, counted as that tab lists them (your own and any wider reach you hold).",
+    )
+    may_approve: bool = Field(
+        description="You approve: something waits for you, you may decide approvals, or you "
+        "could be asked (a catalogue item, workflow or stage names you, your group or your role "
+        "as a manager). The portal shows Approvals for it; never which rule matched."
+    )
+    decided_recently: int = Field(description="Approvals you decided in the last 30 days.")
+
+
+class PortalInboxOut(BaseModel):
+    """Everything waiting for your decision: ONE list (Haider 12-16).
+
+    `count` is the same number the summary's `approvals` gives, from the same service call.
+    """
+
+    service_requests: MyApprovalsOut
+    changes: MyApprovalsOut
+    subjects: MySubjectApprovalsOut = Field(
+        description="Approvals of other records (ADR-060: purchase orders, later disposals)."
+    )
+    count: int
+    capped: bool = Field(description='True when `count` is a lower bound (show "200+").')
+
+
+async def _work_items_out(session: TenantSession, found: list[PendingApproval]) -> MyApprovalsOut:
+    names = {p for f in found for p in (f.record.requester_id, f.record.on_behalf_of_id) if p}
+    return MyApprovalsOut(
+        items=await pending_out(session, found, decided=False),
+        people=people_out(await user_contacts(session, sorted(str(n) for n in names))),
+    )
+
+
+@router.get("/approvals", summary="Everything waiting for your decision")
+async def portal_approvals(session: TenantSession, subject: SignedIn) -> PortalInboxOut:
+    """The portal inbox: service requests, changes and other records, oldest first each."""
+    found = await portal_inbox(session, subject)
+    return PortalInboxOut(
+        service_requests=await _work_items_out(session, found.service_requests),
+        changes=await _work_items_out(session, found.changes),
+        subjects=await subjects_out(session, found.subjects),
+        count=found.count,
+        capped=found.capped,
+    )
 
 
 @router.get("/summary", summary="Your requests, approvals and tasks at a glance")
@@ -60,7 +129,16 @@ async def portal_summary(session: TenantSession, subject: SignedIn) -> PortalSum
             if (n := found.open_by_status.get(s, 0))
         ],
         approvals=found.approvals,
+        approvals_capped=found.approvals_capped,
         tasks=found.tasks,
+        may_approve=found.may_approve,
+        decided_recently=found.decided_recently,
+        open_by_type=[
+            PortalTypeCount(type=kind, status=s, count=n)
+            for kind in TAB_TYPES
+            for s in PortalStatus
+            if (n := found.open_by_type.get(kind, {}).get(s, 0))
+        ],
     )
 
 

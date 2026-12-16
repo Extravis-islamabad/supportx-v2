@@ -71,7 +71,9 @@ describe('console shell', () => {
     render(<App />);
     const adminNav = await screen.findByRole('navigation', { name: 'Main navigation' });
     await waitFor(() => {
-      expect(within(adminNav).getAllByLabelText('Not in your plan').length).toBe(5);
+      // Problems, changes, releases, assets, Purchasing (procurement, WP-065 B1), software
+      // (WP-065 L1, the assets feature) and CMDB.
+      expect(within(adminNav).getAllByLabelText('Not in your plan').length).toBe(7);
     });
     fireEvent.click(within(adminNav).getByText('CMDB'));
     expect(

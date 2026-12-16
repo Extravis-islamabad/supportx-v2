@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ar: LabelResource = {
   'access.ask_admin': 'اطلب الصلاحية من المسؤول.',
+  'access.grant_in_roles': 'يُدار الوصول من الإدارة › الأدوار.',
   'access.groups': 'مجموعات الدعم',
   'access.new_groups': 'اسم مجموعة دعم جديدة',
   'access.new_sites': 'اسم موقع جديد',
@@ -908,6 +909,9 @@ export const ar: LabelResource = {
   'permission.contracts.view_costs': 'عرض تكاليف العقود',
   'permission.contracts.view_costs.description':
     'عرض تكلفة العقد وتعيينها. من دونها لا تُعرض التكلفة ولا تُرسل أبدًا.',
+  'permission.cost_centres.manage': 'إدارة مراكز التكلفة',
+  'permission.cost_centres.manage.description':
+    'إضافة مراكز التكلفة وإعادة تسميتها وإيقافها وإزالتها وتحديد مالكيها الماليين.',
   'permission.dashboards.create': 'إنشاء لوحات المعلومات',
   'permission.dashboards.create.description':
     'إنشاء لوحات معلوماتك ونسخ اللوحات الجاهزة أو المشتركة.',
@@ -1111,6 +1115,21 @@ export const ar: LabelResource = {
     'قراءة السبب الجذري للمشكلات، وقد يصف ثغرة أمنية.',
   'permission.profile.edit': 'تعديل الملف الشخصي',
   'permission.profile.edit.description': 'تغيير توقيع الردود والمنطقة الزمنية الخاصة بك.',
+  'permission.purchase_orders.cancel': 'إلغاء أوامر الشراء',
+  'permission.purchase_orders.cancel.description': 'إلغاء أمر شراء قبل وصول أي شيء، مع ذكر السبب.',
+  'permission.purchase_orders.create': 'إنشاء أوامر الشراء',
+  'permission.purchase_orders.create.description': 'إنشاء أمر شراء كمسودة.',
+  'permission.purchase_orders.delete': 'حذف أوامر الشراء',
+  'permission.purchase_orders.delete.description':
+    'نقل أوامر الشراء المسودة أو الملغاة إلى سلة المهملات واستعادتها.',
+  'permission.purchase_orders.edit': 'تعديل أوامر الشراء',
+  'permission.purchase_orders.edit.description':
+    'تغيير المسودة وبنودها وإرسالها وتعليمها كمطلوبة وإغلاقها.',
+  'permission.purchase_orders.view': 'عرض أوامر الشراء',
+  'permission.purchase_orders.view.description': 'عرض أوامر الشراء وبنودها وسجلها.',
+  'permission.purchase_orders.view_costs': 'عرض أسعار أوامر الشراء',
+  'permission.purchase_orders.view_costs.description':
+    'عرض وتحديد أسعار الوحدات ومجاميع البنود والضريبة والإجمالي. بدونها لا تُعرض ولا تُرسل أبدًا.',
   'permission.releases.add_note': 'إضافة ملاحظات خاصة على الإصدارات',
   'permission.releases.add_note.description': 'كتابة ملاحظات للموظفين فقط على الإصدارات.',
   'permission.releases.approve': 'الموافقة على الإصدارات',
@@ -1249,6 +1268,14 @@ export const ar: LabelResource = {
   'permission.sla.manage.description': 'إنشاء وتغيير تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
   'permission.sla.view': 'عرض إعداد اتفاقيات مستوى الخدمة',
   'permission.sla.view.description': 'رؤية تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
+  'permission.software.configure': 'إعداد كتالوج البرمجيات',
+  'permission.software.configure.description':
+    'إدارة جهات تصنيع البرمجيات (ودمجها) وفئاتها وأنواعها.',
+  'permission.software.manage': 'إدارة عناوين البرمجيات',
+  'permission.software.manage.description':
+    'إضافة عناوين البرمجيات وتغييرها وإزالتها، وتغيير نوعها وإنشاء الحزم.',
+  'permission.software.view': 'عرض كتالوج البرمجيات',
+  'permission.software.view.description': 'عرض عناوين البرمجيات وجهات تصنيعها وفئاتها وأنواعها.',
   'permission.surveys.manage': 'تصميم الاستبيانات',
   'permission.surveys.manage.description':
     'إنشاء استبيانات العملاء وتعديلها ونشرها وتفعيلها وإيقافها نهائيًا.',
@@ -1299,6 +1326,7 @@ export const ar: LabelResource = {
   'permission_module.cmdb': 'قاعدة بيانات التهيئة',
   'permission_module.config': 'الإعداد',
   'permission_module.contracts': 'العقود',
+  'permission_module.cost_centres': 'مراكز التكلفة',
   'permission_module.dashboards': 'لوحات المعلومات',
   'permission_module.departments': 'الأقسام',
   'permission_module.files': 'الملفات',
@@ -1314,6 +1342,7 @@ export const ar: LabelResource = {
   'permission_module.people': 'البيانات الشخصية',
   'permission_module.problems': 'المشكلات',
   'permission_module.profile': 'الملف الشخصي',
+  'permission_module.purchase_orders': 'أوامر الشراء',
   'permission_module.releases': 'الإصدارات',
   'permission_module.reports': 'التقارير',
   'permission_module.requests': 'طلبات الخدمة',
@@ -1321,6 +1350,7 @@ export const ar: LabelResource = {
   'permission_module.settings': 'الإعدادات',
   'permission_module.sites': 'المواقع',
   'permission_module.sla': 'اتفاقيات مستوى الخدمة',
+  'permission_module.software': 'البرمجيات',
   'permission_module.surveys': 'الاستبيانات',
   'permission_module.users': 'المستخدمون',
   'permission_module.vendors': 'الموردون',

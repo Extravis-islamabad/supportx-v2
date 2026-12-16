@@ -222,6 +222,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
     "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
     "ImpactRecordOut.type": "work_item_type",  # REQ-PRB-007 AC2
+    "PortalTypeCount.type": "work_item_type",  # portal pass G1: the home tile per tab
+    "PortalWaitingOut.kind": "portal_waiting",  # portal pass fix 4: a card's "waiting on"
     "SlaPolicyTestCheckedOut.outcome": "sla_test_outcome",  # REQ-SLA-032
     "NotifySet": "notify_set",  # REQ-NTF-025
     "CandidateOut.outcome": "assignment_candidate",  # REQ-ASG-015
@@ -344,6 +346,11 @@ ENUM_PREFIXES: dict[str, str] = {
     "ContractAction": "contract_action",
     "ContractView": "contract_view",
     "ContractTypeIn.colour": "contract_type_colour",  # REQ-CON-002
+    # Purchase orders (WP-065 B1).
+    "PoStatus": "purchase_order_status",
+    "PoLineKind": "purchase_order_line_kind",
+    "PoAction": "purchase_order_action",
+    "PoView": "purchase_order_view",
     "AnnouncementVisibility": "announcement_visibility",
     "HistoryEntryOut.actor_type": "actor_type",
     "KbHistoryEntryOut.actor_type": "actor_type",

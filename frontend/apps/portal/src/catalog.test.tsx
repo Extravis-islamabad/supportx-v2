@@ -377,6 +377,21 @@ describe('portal catalog', () => {
     expect(await screen.findByTestId(`portal-cat-item-${ITEM}`)).toBeDefined();
   });
 
+  it('a search that finds nothing says so and offers to report an issue', async () => {
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items/search': { body: [] } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('portal-cat-search'), {
+      target: { value: 'zz-nothing' },
+    });
+    const empty = await screen.findByTestId('portal-cat-no-match');
+    expect(empty.textContent).toContain('Try other words');
+    fireEvent.click(within(empty).getByTestId('portal-cat-report'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/requests/new');
+    });
+  });
+
   it('an item shows its description before the form and sends only the requester’s answers', async () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     const fake = api({
@@ -484,14 +499,16 @@ describe('portal catalog', () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     api({ [`GET /api/v1/catalog/items/${ITEM}`]: { body: reset } });
     render(<App />);
-    fireEvent.click(await screen.findByTestId('portal-cat-cancel'));
+    // The lazy item route and the item's read can pass the default 1 s on a busy runner (#985's
+    // ready run): the first render gets 5 s.
+    fireEvent.click(await screen.findByTestId('portal-cat-cancel', {}, { timeout: 5000 }));
     await waitFor(() => {
       expect(window.location.pathname).toBe('/catalog');
     });
 
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    const subject = await screen.findByTestId('portal-cat-subject');
+    const subject = await screen.findByTestId('portal-cat-subject', {}, { timeout: 5000 });
     fireEvent.change(subject, { target: { value: 'Locked out again' } });
     fireEvent.click(screen.getByTestId('portal-cat-cancel'));
     const dialog = await screen.findByRole('dialog');
@@ -537,6 +554,23 @@ describe('portal catalog', () => {
     expect(screen.getByTestId('portal-cat-why').textContent).toBe(
       'Answer the questions marked as required.',
     );
+  });
+
+  it('G7: an item card shows its summary on up to two lines, the whole text kept for readers', async () => {
+    const long = {
+      ...reset,
+      summaries: {
+        en: 'Work from outside the office over a secure connection, with the same apps and files as at your desk.',
+      },
+    };
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items': { body: [long, printer] } });
+    render(<App />);
+    // A first render: 5 s under a loaded run (as P-09).
+    const summary = await screen.findByTestId(`portal-cat-summary-${ITEM}`, {}, { timeout: 5000 });
+    expect(summary.textContent).toBe(long.summaries.en); // all of it, never cut in the page
+    expect(summary.className).toContain('ant-typography-ellipsis-multiple-line'); // a 2-line clamp
+    expect(summary.style.webkitLineClamp).toBe('2');
   });
 
   it('QA6-PRT-01: category tiles show their icon and item count; items show their icon', async () => {

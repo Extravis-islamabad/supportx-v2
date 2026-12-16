@@ -27,6 +27,14 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/SectionPage')).SectionPage }),
       })),
       {
+        // WP-065 L1: the software catalogue.
+        path: 'software',
+        handle: { section: 'software' },
+        lazy: async () => ({
+          Component: (await import('./pages/software/SoftwarePage')).SoftwarePage,
+        }),
+      },
+      {
         // WP-053 S1: the CMDB home, a new CI and one CI.
         path: 'cmdb',
         handle: { section: 'cmdb' },
@@ -59,6 +67,32 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        // WP-065 B1: purchase orders.
+        path: 'purchasing',
+        handle: { section: 'purchasing' },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PurchaseOrdersPage')).PurchaseOrdersPage,
+            }),
+          },
+          {
+            path: 'orders/new',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))
+                .NewPurchaseOrderPage,
+            }),
+          },
+          {
+            path: 'orders/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PurchaseOrderPage')).PurchaseOrderPage,
+            }),
+          },
+        ],
+      },
+      {
         // WP-049a s2: the asset list, vendors and one asset.
         path: 'assets',
         handle: { section: 'assets' },
@@ -73,6 +107,39 @@ export const routes: RouteObject[] = [
             path: 'vendors',
             lazy: async () => ({
               Component: (await import('./pages/assets/VendorsPage')).VendorsPage,
+            }),
+          },
+          {
+            // WP-054 S1 (REQ-CON-001..005, 012): contracts, a new one, and one contract.
+            path: 'contracts',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractsPage')).ContractsPage,
+            }),
+          },
+          {
+            // REQ-CON-002: the contract types, with their colours (contracts.configure).
+            path: 'contracts/types',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractTypesPage')).ContractTypesPage,
+            }),
+          },
+          {
+            path: 'contracts/new',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/NewContractPage')).NewContractPage,
+            }),
+          },
+          {
+            path: 'contracts/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractPage')).ContractPage,
+            }),
+          },
+          {
+            // REQ-PUR-001 AC1 (WP-054 S1): a vendor's own page, its contracts and assets.
+            path: 'vendors/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/VendorPage')).VendorPage,
             }),
           },
           {

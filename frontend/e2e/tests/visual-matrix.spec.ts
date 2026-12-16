@@ -162,6 +162,12 @@ interface Screen {
 const STATE_TIMEOUT = 10_000;
 // Every action and navigation of a shot, so nothing waits forever.
 const SHOT_TIMEOUT = 30_000;
+// One shot, end to end (the page, its state, the checks and axe), may take this long. Past it the
+// shot is recorded `timed_out` and the run goes on with a fresh page (the nightly ran its one test
+// silently into the step's 75-minute limit from 2026-11-21, so a stuck screen hid every other).
+const SHOT_DEADLINE = 60_000;
+// The index is written every this many shots too, so a run cut off still keeps what it shot.
+const INDEX_EVERY = 25;
 
 const click = (testId: string) => async (page: Page) => {
   await page.getByTestId(testId).first().click({ timeout: STATE_TIMEOUT });
@@ -1376,6 +1382,8 @@ interface Shot {
   /** Each serious violation's first node (selector and markup, cut): enough to find it. */
   axe_nodes?: string[];
   error?: string;
+  /** The shot passed SHOT_DEADLINE: its page was replaced and the run went on. */
+  timed_out?: boolean;
 }
 
 /** Cheap visual checks, in the page: findings only, never failures. */
@@ -2416,6 +2424,21 @@ async function shoot(main: Page, shot: Shot, screen: Screen): Promise<void> {
   }
 }
 
+/** `work`, or `'timed out'` once `ms` pass (the work itself is not cancelled: its page is replaced). */
+async function within(work: Promise<void>, ms: number): Promise<'done' | 'timed out'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'timed out'>((resolve) => {
+    timer = setTimeout(() => {
+      resolve('timed out');
+    }, ms);
+  });
+  try {
+    return await Promise.race([work.then(() => 'done' as const), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 test.skip(!RUN, 'the visual matrix runs in its own workflow (VISUAL_MATRIX=1)');
 
 // The second person's context (S3a's unread row), closed once the shard is done (lane C).
@@ -2423,6 +2446,30 @@ test.afterAll(async () => {
   await replier?.context().close();
   replier = undefined;
 });
+
+/** This shard's index; `done` false while it runs (written every INDEX_EVERY shots, then at the end). */
+function writeIndex(shots: readonly Shot[], skipped: readonly string[], done: boolean): void {
+  writeFileSync(
+    `${OUT}/index-${String(SHARD)}.json`,
+    JSON.stringify(
+      {
+        shard: `${String(SHARD)}/${String(SHARDS)}`,
+        done,
+        shots,
+        skipped: [...new Set(skipped)],
+        summary: {
+          shots: shots.length,
+          errors: shots.filter((s) => s.error).length,
+          timed_out: shots.filter((s) => s.timed_out).map((s) => s.file),
+          with_warnings: shots.filter((s) => s.warnings.length > 0).length,
+          with_axe: shots.filter((s) => s.axe.length > 0).length,
+        },
+      },
+      null,
+      2,
+    ),
+  );
+}
 
 test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser }) => {
   test.setTimeout(3 * 60 * 60_000);
@@ -2438,7 +2485,7 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
     const context = await browser.newContext({
       baseURL: app === 'portal' ? PORTAL_URL : test.info().project.use.baseURL,
     });
-    const page = await context.newPage();
+    let page = await context.newPage();
     page.setDefaultTimeout(SHOT_TIMEOUT);
     if (app === 'console') {
       expect(SHOWCASE_PASSWORD, 'SUPPORTX_SHOWCASE_PASSWORD').not.toBe('');
@@ -2490,8 +2537,31 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
                   warnings: [],
                   axe: [],
                 };
-                await shoot(page, shot, screen);
+                // Named before it starts (lane C): a hang still says which shot it was.
+                console.log(`visual-matrix: shooting ${shot.file}`);
+                const started = Date.now();
+                // shoot() fills a draft; it reaches `shot` only if it finished in time. An
+                // abandoned shoot() can't be cancelled and fails later on its closed page, so it
+                // must never write into a shot already recorded (lane C's #995 review).
+                const draft: Shot = { ...shot, warnings: [], axe: [] };
+                const outcome = await within(shoot(page, draft, screen), SHOT_DEADLINE);
+                if (outcome === 'done') Object.assign(shot, draft);
+                if (outcome === 'timed out') {
+                  shot.timed_out = true;
+                  shot.error = `timed out after ${String(SHOT_DEADLINE / 1000)} s`;
+                  console.log(`visual-matrix: TIMED OUT ${shot.file}`);
+                  // The stuck page is dropped; the context keeps the sign-in and preferences.
+                  await page.close().catch(() => undefined);
+                  page = await context.newPage();
+                  page.setDefaultTimeout(SHOT_TIMEOUT);
+                  await page.setViewportSize({ width, height: 900 });
+                } else {
+                  console.log(
+                    `visual-matrix: ${shot.error ? 'error' : 'ok'} ${shot.file} in ${String(Math.round((Date.now() - started) / 1000))} s`,
+                  );
+                }
                 shots.push(shot);
+                if (shots.length % INDEX_EVERY === 0) writeIndex(shots, skipped, false);
               }
             }
           }
@@ -2507,22 +2577,5 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
       await context.close();
     }
   }
-  writeFileSync(
-    `${OUT}/index-${String(SHARD)}.json`,
-    JSON.stringify(
-      {
-        shard: `${String(SHARD)}/${String(SHARDS)}`,
-        shots,
-        skipped: [...new Set(skipped)],
-        summary: {
-          shots: shots.length,
-          errors: shots.filter((s) => s.error).length,
-          with_warnings: shots.filter((s) => s.warnings.length > 0).length,
-          with_axe: shots.filter((s) => s.axe.length > 0).length,
-        },
-      },
-      null,
-      2,
-    ),
-  );
+  writeIndex(shots, skipped, true);
 });

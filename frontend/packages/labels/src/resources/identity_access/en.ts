@@ -1,6 +1,7 @@
 // identity_access labels (see ../README.md). English is the reference.
 export const en = {
   'access.ask_admin': 'Ask your administrator for access.',
+  'access.grant_in_roles': 'Access is managed in Admin › Roles.',
   'access.groups': 'Support groups',
   'access.new_groups': 'New support group name',
   'access.new_sites': 'New site name',
@@ -909,6 +910,9 @@ export const en = {
   'permission.contracts.view_costs': 'See contract costs',
   'permission.contracts.view_costs.description':
     "See and set a contract's cost. Without it the cost is never shown or sent.",
+  'permission.cost_centres.manage': 'Manage cost centres',
+  'permission.cost_centres.manage.description':
+    'Add, rename, retire and remove cost centres and set their financial owners.',
   'permission.dashboards.create': 'Create dashboards',
   'permission.dashboards.create.description':
     'Make your own dashboards and copy ready-made or shared ones.',
@@ -1124,6 +1128,23 @@ export const en = {
     'Read the root cause of problems, which may describe a security weakness.',
   'permission.profile.edit': 'Edit own profile',
   'permission.profile.edit.description': 'Change your own reply signature and time zone.',
+  'permission.purchase_orders.cancel': 'Cancel purchase orders',
+  'permission.purchase_orders.cancel.description':
+    'Cancel a purchase order before anything arrives, with a reason.',
+  'permission.purchase_orders.create': 'Raise purchase orders',
+  'permission.purchase_orders.create.description': 'Raise a purchase order as a draft.',
+  'permission.purchase_orders.delete': 'Delete purchase orders',
+  'permission.purchase_orders.delete.description':
+    'Move draft or cancelled purchase orders to the trash and restore them.',
+  'permission.purchase_orders.edit': 'Edit purchase orders',
+  'permission.purchase_orders.edit.description':
+    'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.view': 'See purchase orders',
+  'permission.purchase_orders.view.description':
+    'See purchase orders, their lines and their history.',
+  'permission.purchase_orders.view_costs': 'See purchase order prices',
+  'permission.purchase_orders.view_costs.description':
+    'See and set unit prices, line totals, tax and totals. Without it they are never shown or sent.',
   'permission.releases.add_note': 'Add private notes on releases',
   'permission.releases.add_note.description': 'Write staff-only notes on releases.',
   'permission.releases.approve': 'Approve releases',
@@ -1266,6 +1287,15 @@ export const en = {
     'Create and change working calendars, holidays and SLA policies.',
   'permission.sla.view': 'View SLA set-up',
   'permission.sla.view.description': 'See working calendars, holidays and SLA policies.',
+  'permission.software.configure': 'Configure the software catalogue',
+  'permission.software.configure.description':
+    'Keep software manufacturers (and merge them), categories and types.',
+  'permission.software.manage': 'Manage software titles',
+  'permission.software.manage.description':
+    'Add, change and remove software titles, change their type and make suites.',
+  'permission.software.view': 'View the software catalogue',
+  'permission.software.view.description':
+    'See software titles, their manufacturers, categories and types.',
   'permission.surveys.manage': 'Design surveys',
   'permission.surveys.manage.description':
     'Create, edit, publish, enable and retire customer surveys.',
@@ -1317,6 +1347,7 @@ export const en = {
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'Configuration',
   'permission_module.contracts': 'Contracts',
+  'permission_module.cost_centres': 'Cost centres',
   'permission_module.dashboards': 'Dashboards',
   'permission_module.departments': 'Departments',
   'permission_module.files': 'Files',
@@ -1332,6 +1363,7 @@ export const en = {
   'permission_module.people': 'Personal data',
   'permission_module.problems': 'Problems',
   'permission_module.profile': 'Profile',
+  'permission_module.purchase_orders': 'Purchase orders',
   'permission_module.releases': 'Releases',
   'permission_module.reports': 'Reports',
   'permission_module.requests': 'Service requests',
@@ -1339,6 +1371,7 @@ export const en = {
   'permission_module.settings': 'Settings',
   'permission_module.sites': 'Sites',
   'permission_module.sla': 'SLA',
+  'permission_module.software': 'Software',
   'permission_module.surveys': 'Surveys',
   'permission_module.users': 'Users',
   'permission_module.vendors': 'Vendors',

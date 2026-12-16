@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ur: LabelResource = {
   'access.ask_admin': 'رسائی کے لیے اپنے منتظم سے کہیں۔',
+  'access.grant_in_roles': 'رسائی کا انتظام ایڈمن › کردار میں ہوتا ہے۔',
   'access.groups': 'سپورٹ گروپس',
   'access.new_groups': 'نئے سپورٹ گروپ کا نام',
   'access.new_sites': 'نئی سائٹ کا نام',
@@ -911,6 +912,9 @@ export const ur: LabelResource = {
   'permission.contracts.view_costs': 'معاہدوں کی لاگت دیکھیں',
   'permission.contracts.view_costs.description':
     'معاہدے کی لاگت دیکھیں اور مقرر کریں۔ اس کے بغیر لاگت کبھی دکھائی یا بھیجی نہیں جاتی۔',
+  'permission.cost_centres.manage': 'لاگت مراکز کا انتظام',
+  'permission.cost_centres.manage.description':
+    'لاگت مراکز شامل کریں، نام بدلیں، بند کریں، ہٹائیں اور ان کے مالیاتی مالک مقرر کریں۔',
   'permission.dashboards.create': 'ڈیش بورڈ بنانا',
   'permission.dashboards.create.description':
     'اپنے ڈیش بورڈ بنانا اور تیار شدہ یا شیئر شدہ ڈیش بورڈ کاپی کرنا۔',
@@ -1120,6 +1124,22 @@ export const ur: LabelResource = {
     'مسائل کی بنیادی وجہ پڑھیں، جو کسی حفاظتی کمزوری کو بیان کر سکتی ہے۔',
   'permission.profile.edit': 'اپنی پروفائل میں ترمیم کریں',
   'permission.profile.edit.description': 'اپنا جوابی دستخط اور ٹائم زون تبدیل کریں۔',
+  'permission.purchase_orders.cancel': 'خریداری آرڈرز منسوخ کریں',
+  'permission.purchase_orders.cancel.description':
+    'کچھ پہنچنے سے پہلے خریداری آرڈر وجہ کے ساتھ منسوخ کریں۔',
+  'permission.purchase_orders.create': 'خریداری آرڈرز درج کریں',
+  'permission.purchase_orders.create.description': 'خریداری آرڈر بطور مسودہ درج کریں۔',
+  'permission.purchase_orders.delete': 'خریداری آرڈرز حذف کریں',
+  'permission.purchase_orders.delete.description':
+    'مسودہ یا منسوخ خریداری آرڈرز ردی کی ٹوکری میں ڈالیں اور بحال کریں۔',
+  'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
+  'permission.purchase_orders.edit.description':
+    'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.view': 'خریداری آرڈرز دیکھیں',
+  'permission.purchase_orders.view.description': 'خریداری آرڈرز، ان کی سطریں اور تاریخ دیکھیں۔',
+  'permission.purchase_orders.view_costs': 'خریداری آرڈر کی قیمتیں دیکھیں',
+  'permission.purchase_orders.view_costs.description':
+    'فی اکائی قیمتیں، سطر کے مجموعے، ٹیکس اور کل دیکھیں اور درج کریں۔ اس کے بغیر یہ کبھی دکھائی یا بھیجی نہیں جاتیں۔',
   'permission.releases.add_note': 'ریلیزز پر نجی نوٹس شامل کریں',
   'permission.releases.add_note.description': 'ریلیزز پر صرف عملے کے لیے نوٹس لکھیں۔',
   'permission.releases.approve': 'ریلیزز کی منظوری دیں',
@@ -1262,6 +1282,15 @@ export const ur: LabelResource = {
     'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں بنائیں اور بدلیں۔',
   'permission.sla.view': 'ایس ایل اے سیٹ اپ دیکھیں',
   'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں دیکھیں۔',
+  'permission.software.configure': 'سافٹ ویئر کیٹلاگ ترتیب دیں',
+  'permission.software.configure.description':
+    'سافٹ ویئر مینوفیکچررز (اور انہیں ضم کرنا)، زمرے اور اقسام رکھیں۔',
+  'permission.software.manage': 'سافٹ ویئر ٹائٹلز کا انتظام کریں',
+  'permission.software.manage.description':
+    'سافٹ ویئر ٹائٹلز شامل کریں، بدلیں اور ہٹائیں، ان کی قسم بدلیں اور سوئٹس بنائیں۔',
+  'permission.software.view': 'سافٹ ویئر کیٹلاگ دیکھیں',
+  'permission.software.view.description':
+    'سافٹ ویئر ٹائٹلز، ان کے مینوفیکچررز، زمرے اور اقسام دیکھیں۔',
   'permission.surveys.manage': 'سروے ڈیزائن کریں',
   'permission.surveys.manage.description':
     'صارف سروے بنائیں، ترمیم کریں، شائع کریں، فعال کریں اور ریٹائر کریں۔',
@@ -1314,6 +1343,7 @@ export const ur: LabelResource = {
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'ترتیب',
   'permission_module.contracts': 'معاہدے',
+  'permission_module.cost_centres': 'لاگت مراکز',
   'permission_module.dashboards': 'ڈیش بورڈ',
   'permission_module.departments': 'شعبے',
   'permission_module.files': 'فائلیں',
@@ -1329,6 +1359,7 @@ export const ur: LabelResource = {
   'permission_module.people': 'ذاتی ڈیٹا',
   'permission_module.problems': 'مسائل',
   'permission_module.profile': 'پروفائل',
+  'permission_module.purchase_orders': 'خریداری آرڈرز',
   'permission_module.releases': 'ریلیزز',
   'permission_module.reports': 'رپورٹس',
   'permission_module.requests': 'سروس درخواستیں',
@@ -1336,6 +1367,7 @@ export const ur: LabelResource = {
   'permission_module.settings': 'ترتیبات',
   'permission_module.sites': 'سائٹس',
   'permission_module.sla': 'ایس ایل اے',
+  'permission_module.software': 'سافٹ ویئر',
   'permission_module.surveys': 'سروے',
   'permission_module.users': 'صارفین',
   'permission_module.vendors': 'وینڈرز',

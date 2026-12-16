@@ -909,6 +909,29 @@
         "type": "object"
       }
     },
+    "announcements.announcement.window_ended": {
+      "1": {
+        "description": "A published announcement's window ran out (WP-062b): raised once per window by the sweep.\n\n`publish_until` names the window, so a later edit of it is a new window that ends again.",
+        "properties": {
+          "announcement_id": {
+            "format": "uuid",
+            "title": "Announcement Id",
+            "type": "string"
+          },
+          "publish_until": {
+            "format": "date-time",
+            "title": "Publish Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "announcement_id",
+          "publish_until"
+        ],
+        "title": "AnnouncementWindowEnded",
+        "type": "object"
+      }
+    },
     "announcements.personal.changed": {
       "1": {
         "description": "A person dismissed a banner, or started or stopped following (WP-032 D7).\n\nPublished on that person's own channel only, so their other devices follow (IDs only).",
@@ -1917,6 +1940,68 @@
           "result"
         ],
         "title": "ScanRecorded",
+        "type": "object"
+      }
+    },
+    "assets.software_catalogue.changed": {
+      "1": {
+        "description": "A software manufacturer, category or type was added, changed, merged or removed.",
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "manufacturer",
+              "category",
+              "type"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "item_id"
+        ],
+        "title": "SoftwareCatalogueChanged",
+        "type": "object"
+      }
+    },
+    "assets.software_title.changed": {
+      "1": {
+        "description": "A software title was added, changed or removed (WP-065 L1; REQ-SAM-001).\n\nIDs and changed field names only (rule 5c): the cost never travels in an event.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "title_id": {
+            "format": "uuid",
+            "title": "Title Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title_id",
+          "change",
+          "changed_fields"
+        ],
+        "title": "SoftwareTitleChanged",
         "type": "object"
       }
     },
@@ -6108,6 +6193,41 @@
         "type": "object"
       }
     },
+    "organization.cost_centre.changed": {
+      "1": {
+        "description": "A cost centre was added, changed (code, names, owner, retired) or removed (D-231).\n\nIDs and changed field names only: pickers and lists showing cost centres refetch them.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "cost_centre_id": {
+            "format": "uuid",
+            "title": "Cost Centre Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cost_centre_id",
+          "action",
+          "changed_fields"
+        ],
+        "title": "CostCentreChanged",
+        "type": "object"
+      }
+    },
     "organization.department.changed": {
       "1": {
         "description": "A department was created, changed, made inactive or removed (WP-021).",
@@ -6362,6 +6482,28 @@
         "type": "object"
       }
     },
+    "procurement.contract.renewal_due": {
+      "1": {
+        "description": "A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).\n\nThe owner and the people it names are told, through the notification engine. `days`: the\nlead time reached (90, 60, 30, 7 by default). IDs and numbers only.",
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contract_id",
+          "days"
+        ],
+        "title": "ContractRenewalDue",
+        "type": "object"
+      }
+    },
     "procurement.contract_type.changed": {
       "1": {
         "description": "A contract type was added, changed (names, colour, order, retired) or removed (REQ-CON-002).\n\nIDs and changed field names only: pickers and lists showing the types follow live.",
@@ -6394,6 +6536,49 @@
           "changed_fields"
         ],
         "title": "ContractTypeChanged",
+        "type": "object"
+      }
+    },
+    "procurement.purchase_order.changed": {
+      "1": {
+        "description": "A purchase order was added, changed, moved status, trashed or restored, or its lines changed.\n\nWP-065 B1: IDs, the status code and changed field names only (never an amount: money is\nfor readers holding purchase_orders.view_costs, D-164).",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "status_changed",
+              "deleted",
+              "restored",
+              "lines_changed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchase_order_id",
+          "action",
+          "status",
+          "changed_fields"
+        ],
+        "title": "PurchaseOrderChanged",
         "type": "object"
       }
     },
@@ -7564,6 +7749,43 @@
         "type": "object"
       }
     },
+    "work_items.approval.decided": {
+      "1": {
+        "description": "Another record's approval completed (ADR-060 §3): its module moves the record.\n\nWritten in the deciding transaction; consumers are idempotent (the event ID, and the round:\na newer round's outcome wins).",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "approved",
+              "rejected",
+              "canceled"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "outcome",
+          "round"
+        ],
+        "title": "ApprovalDecided",
+        "type": "object"
+      }
+    },
     "work_items.approval.restarted": {
       "1": {
         "description": "A request's approval started again after a relevant change (WP-047a S3b; REQ-SR-041).\n\nThe approvers of the round that ended are told (the coordinator's condition 3). `keys` are\nthe changed answer keys (codes), never the answers themselves.",
@@ -7605,6 +7827,62 @@
           "keys"
         ],
         "title": "WorkItemApprovalRestarted",
+        "type": "object"
+      }
+    },
+    "work_items.approval.subject_changed": {
+      "1": {
+        "description": "Another record's approval (ADR-060) was opened, decided or closed: the inboxes follow.\n\n`approver_id` None: the approval administrators hold it. IDs and codes only, never the\ncomment or the subject's title (rule c).",
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "change": {
+            "enum": [
+              "opened",
+              "decided",
+              "closed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "approval_id",
+          "approver_id",
+          "state",
+          "change"
+        ],
+        "title": "SubjectApprovalChanged",
         "type": "object"
       }
     },

@@ -135,3 +135,77 @@ def activate_problems(period: Period, *, vendor_active: bool) -> list[str]:
     if not vendor_active:
         problems.append("vendor_inactive")
     return problems
+
+
+# --- renewal reminders and renewals (WP-065 B4; REQ-CON-006..008, D-230) ------------------------
+
+DEFAULT_REMINDER_DAYS = (90, 60, 30, 7)  # D-230: the default, editable per contract
+REMINDERS_MAX = 10
+REMINDER_DAYS_MAX = 3650
+NOTIFY_MAX = 10
+RENEW_MONTHS_MAX = 120
+
+
+def reminder_problems(days: list[int]) -> list[str]:
+    """Why a contract's lead times are refused (whole days, positive, no repeats, a maximum)."""
+    if not 1 <= len(days) <= REMINDERS_MAX:
+        return ["contract_reminders_count"]
+    if any(not 0 < d <= REMINDER_DAYS_MAX for d in days):
+        return ["contract_reminder_days_range"]
+    if len(set(days)) != len(days):
+        return ["contract_reminder_days_repeat"]
+    return []
+
+
+def lead_times(days: list[int] | None) -> tuple[int, ...]:
+    """A contract's lead times, longest first (the default when it set none)."""
+    return tuple(sorted(days or DEFAULT_REMINDER_DAYS, reverse=True))
+
+
+@dataclass(frozen=True)
+class DueReminders:
+    """The lead times reached by today.
+
+    `send`: the one to send now; `passed`: the longer ones reached in the same step, recorded as
+    passed over so nobody gets a flood.
+    """
+
+    send: int | None
+    passed: tuple[int, ...]
+
+
+def due_reminders(
+    days: list[int] | None, ends_on: date, today: date, already: frozenset[int]
+) -> DueReminders:
+    """Which reminders to record now for a period ending `ends_on` (REQ-CON-006 AC1).
+
+    A lead time `d` is reached once `ends_on - today <= d`. Of those reached and not yet
+    recorded, the shortest is sent and the longer ones are passed over: a contract made 20
+    days before its end gets its 30-day reminder, not 90, 60 and 30 at once.
+    """
+    left = (ends_on - today).days
+    if left < 0:
+        return DueReminders(None, ())
+    reached = [d for d in lead_times(days) if left <= d and d not in already]
+    if not reached:
+        return DueReminders(None, ())
+    shortest = min(reached)
+    return DueReminders(shortest, tuple(d for d in reached if d != shortest))
+
+
+def renewal_period(ends_on: date, months: int) -> tuple[date, date]:
+    """The next period after `ends_on`: from the next day, `months` long (REQ-CON-008 AC1)."""
+    starts = ends_on + timedelta(days=1)
+    month = starts.month - 1 + months
+    year = starts.year + month // 12
+    month = month % 12 + 1
+    day = min(starts.day, _days_in(year, month))
+    return starts, date(year, month, day) - timedelta(days=1)
+
+
+def _days_in(year: int, month: int) -> int:
+    following = date(year + month // 12, month % 12 + 1, 1)
+    return (following - timedelta(days=1)).day
+
+
+RENEWABLE = frozenset({ContractStatus.ACTIVE, ContractStatus.EXPIRED})

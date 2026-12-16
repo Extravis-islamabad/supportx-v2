@@ -76,6 +76,8 @@ async function openList() {
 
 describe('BUG-01: every view count follows the changes that move it', () => {
   // The person's own channel: follows, replies by others, a new direct report, a group joined.
+  // REQ-ADM-031 AC3, the console half: "access.changed" (a group joined) recounts the queue views;
+  // the server half is test_access_api.py::test_req_adm_031_ac3_….
   for (const type of [
     'work_items.lists_changed',
     'users.reports_changed',

@@ -18,7 +18,8 @@ export function ItemCard({ item }: { item: CatalogItem }) {
   const t = useLabel();
   const { locale, direction, intlLocale } = useAppearance();
   const price = priceText(t, item, intlLocale); // D-184: only when the tenant shows prices
-  const delivery = deliveryText(t, item.expected_delivery); // null: no SLA, nothing said
+  const delivery = deliveryText(t, item.expected_delivery, { short: true }); // null: no SLA
+  const fullDelivery = deliveryText(t, item.expected_delivery);
   return (
     <Link
       to={entryPath(item)}
@@ -30,14 +31,27 @@ export function ItemCard({ item }: { item: CatalogItem }) {
           <CatalogIcon code={item.icon} />
           <Flex vertical gap={2} style={{ minWidth: 0, flex: 1 }}>
             <Typography.Text strong>{textIn(item.names, locale)}</Typography.Text>
-            <Typography.Text type="secondary" ellipsis>
+            {/* G7 (the coordinator's portal review): two lines, not one. A CSS clamp keeps the
+                whole text in the page (screen readers read it all) and needs no hover tooltip,
+                which touch screens never show. */}
+            <Typography.Paragraph
+              type="secondary"
+              ellipsis={{ rows: 2 }}
+              style={{ marginBottom: 0 }}
+              data-testid={`portal-cat-summary-${item.id}`}
+            >
               {textIn(item.summaries, locale)}
-            </Typography.Text>
+            </Typography.Paragraph>
             {price !== null && (
               <Typography.Text data-testid={`portal-cat-price-${item.id}`}>{price}</Typography.Text>
             )}
             {delivery !== null && (
-              <Typography.Text type="secondary" data-testid={`portal-cat-delivery-${item.id}`}>
+              <Typography.Text
+                type="secondary"
+                ellipsis={{ tooltip: fullDelivery }}
+                aria-label={fullDelivery ?? undefined}
+                data-testid={`portal-cat-delivery-${item.id}`}
+              >
                 {delivery}
               </Typography.Text>
             )}
@@ -102,9 +116,13 @@ export function CategoryTile({
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
           <Typography.Text strong>{textIn(category.names, locale)}</Typography.Text>
           {description !== '' && (
-            <Typography.Text type="secondary" ellipsis>
+            <Typography.Paragraph
+              type="secondary"
+              ellipsis={{ rows: 2 }}
+              style={{ marginBottom: 0 }}
+            >
               {description}
-            </Typography.Text>
+            </Typography.Paragraph>
           )}
           <Typography.Text type="secondary" data-testid={`portal-cat-count-${category.id}`}>
             {t('portal.catalog.items', { count })}

@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeIncident, fakeIncidentCatalogue, fakePermissions } from '@supportx/api-client/testing';
+import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession, problem, listCalls } from '../../test/api';
@@ -605,6 +607,44 @@ describe('Reports', () => {
       expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
     });
 
+    it('REQ-ADM-075 AC1: a new survey answer refreshes the open results report live', async () => {
+      // The results list is the survey report (lane A, 2026-12-16): the server publishes each
+      // answer on the tenant's survey results channel; the open report runs again, no reload.
+      const channel = 't:demo:queue:survey_results';
+      const realtime = scriptedRealtime();
+      setDefaultClientFactory(realtime.factory);
+      try {
+        const survey = {
+          ...RESULT,
+          entity: 'survey_response',
+          list_path: 'survey_results',
+          rows: [{ keys: ['p1'], values: [8], drill: { field: 'survey', op: 'eq', value: 's1' } }],
+          totals: [8],
+        };
+        const fake = api({
+          me: fakeSession(),
+          routes: routes({
+            'POST /api/v1/reports/run': { body: survey },
+            'GET /api/v1/realtime/lists/survey_results': { body: { channels: [channel] } },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-table');
+        await waitFor(() => {
+          expect(realtime.channels()).toContain(channel);
+        });
+        const before = fake.find('POST', '/api/v1/reports/run').length;
+        act(() => {
+          realtime.publish(channel, { type: 'work_items.survey_answered', ids: [] });
+        });
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run').length).toBeGreaterThan(before);
+        });
+      } finally {
+        setDefaultClientFactory(inertClientFactory);
+      }
+    });
+
     it('an asset money bucket says it cannot list yet, never a failed request', async () => {
       const money = {
         ...RESULT,
@@ -1176,6 +1216,22 @@ describe('Reports', () => {
       expect(chart?.getAttribute('dir')).toBe('rtl');
     });
 
+    it('R5-UX-3: the numbers as a table open from a button that names the table, kept in the page', async () => {
+      api({ me: fakeSession(), routes: { ...withFilter(OPEN, 'bar') } });
+      render(<App />);
+      const toggle = await screen.findByTestId('report-data-table-toggle');
+      expect(toggle.tagName).toBe('BUTTON'); // a real control, not a bare <summary> triangle
+      expect(document.querySelector('details')).toBeNull();
+      const table = screen.getByTestId('report-data-table');
+      expect(toggle.getAttribute('aria-controls')).toBe(table.id);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(table.hidden).toBe(true);
+      expect(table.querySelector('table')).not.toBeNull(); // in the page, right after the chart
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(table.hidden).toBe(false);
+    });
+
     it('QA 12-14 R4-20: a chart with no value at all says so, never a made-up axis', async () => {
       api({
         me: fakeSession(),
@@ -1275,8 +1331,11 @@ describe('Reports', () => {
       const away = document.querySelector<HTMLAnchorElement>('a[href="/reports"]');
       expect(away).not.toBeNull();
       fireEvent.click(away ?? document.body);
-      expect(await screen.findAllByText('Leave without saving?')).not.toHaveLength(0);
-      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      // Wait for the confirm dialog itself, not for text with the default 1 s: on a loaded CI
+      // runner the modal can mount later (#964's queue run, 2026-12-15).
+      const ask = await screen.findByRole('dialog', {}, { timeout: 10_000 });
+      expect(within(ask).getAllByText('Leave without saving?')).not.toHaveLength(0);
+      fireEvent.click(within(ask).getByRole('button', { name: 'Stay' }));
       // Stayed: the report and its changes are still on screen.
       expect(window.location.pathname).toBe('/reports/builtin/incidents_open_by_priority');
       expect(screen.getByTestId('report-modified')).toBeDefined();

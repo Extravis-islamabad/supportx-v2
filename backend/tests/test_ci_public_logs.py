@@ -153,3 +153,38 @@ def test_each_job_with_run_passwords_masks_them_first() -> None:
             first = scripts[0]
             assert first.get("name") == "Mask this run's throwaway passwords", f"{path.name}:{name}"
             assert "::add-mask::" in first["run"]
+
+
+def test_a_traceback_names_its_type_and_frame_never_its_text(tmp_path: Path) -> None:
+    """PLAT-flake-1: a worker_failed's first line said nothing; each exception in a traceback now
+    adds its type and the frame it was raised in, without its message or its source line."""
+    log = tmp_path / "relay.log"
+    relay = "/home/runner/work/x/backend/workers/outbox_relay/relay.py"
+    SHUTDOWN = "asyncpg.exceptions.AdminShutdownError"  # noqa: N806 - a constant of this test
+    pool = "/x/.venv/lib/python3.12/site-packages/asyncpg/pool.py"
+    lines = [
+        "2026 [error    ] worker_failed  [workers.runtime]",
+        "Traceback (most recent call last):",
+        f'  File "{relay}", line 204, in _loop',
+        "    raise ConnectionResetError  # LISTEN connection lost",
+        "ConnectionResetError",
+        "",
+        "During handling of the above exception, another exception occurred:",
+        "",
+        "Traceback (most recent call last):",
+        f'  File "{pool}", line 99, in close',
+        "    note = 'tenant 42 said a-private-thing'",
+        f"{SHUTDOWN}: terminating a-private-thing",
+    ]
+    log.write_text("\n".join(lines) + "\n")
+    shown = subprocess.run(  # noqa: S603 - the repo's own script, fixed arguments
+        ["/bin/bash", str(ROOT / FILTER), str(log)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    assert [line for line in shown if line.startswith("traceback:")] == [
+        "traceback: ConnectionResetError at workers/outbox_relay/relay.py:204 in _loop",
+        f"traceback: {SHUTDOWN} at site-packages/asyncpg/pool.py:99 in close",
+    ]
+    assert "a-private-thing" not in "\n".join(shown)

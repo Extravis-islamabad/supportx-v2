@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeApi,
+  fakeEntitlements,
+  fakePortalInbox,
+  fakeSession,
+} from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 import { scriptedRealtime } from '@supportx/realtime/testing';
 
@@ -149,6 +154,9 @@ describe('portal approvals: changes (REQ-CHG-109 AC3)', () => {
       'GET /api/v1/service-requests/my-approvals': { body: { items: [], people: {} } },
       'GET /api/v1/service-requests/my-approvals/decided': { body: { items: [], people: {} } },
       'GET /api/v1/changes/my-approvals': { body: { items: [approval], people: {} } },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ changes: { items: [approval], people: {} } }),
+      },
       [decision]: { body: { ...approval, state: 'approved' } },
     });
     render(<App />);

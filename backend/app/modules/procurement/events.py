@@ -1,4 +1,6 @@
-"""Event contracts published by the procurement module (WP-049a s2: vendors; WP-054: contracts).
+"""Event contracts published by the procurement module.
+
+WP-049a s2: vendors; WP-054: contracts; WP-065 B1: purchase orders.
 
 Payloads carry IDs and changed field *names* only, never a vendor's name or contact details
 (architecture.md §8.2). Consumers that need more read it through the module's service.
@@ -42,6 +44,8 @@ class ContractTypeChanged(DomainEvent):
     changed_fields: list[str]
 
 
+# A renewal is `status_changed` with status `renewed` (WP-065 B4): v1's actions stay as
+# published (docs/architecture/events.md, "Versioning": a new value would be breaking).
 ContractChange = Literal[
     "created", "updated", "status_changed", "deleted", "restored", "items_changed"
 ]
@@ -63,4 +67,47 @@ class ContractChanged(DomainEvent):
     changed_fields: list[str]
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (VendorChanged, ContractChanged, ContractTypeChanged)
+class ContractRenewalDue(DomainEvent):
+    """A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).
+
+    The owner and the people it names are told, through the notification engine. `days`: the
+    lead time reached (90, 60, 30, 7 by default). IDs and numbers only.
+    """
+
+    event_type: ClassVar[str] = "procurement.contract.renewal_due"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "contract"
+
+    contract_id: uuid.UUID
+    days: int
+
+
+PurchaseOrderChange = Literal[
+    "created", "updated", "status_changed", "deleted", "restored", "lines_changed"
+]
+
+
+class PurchaseOrderChanged(DomainEvent):
+    """A purchase order was added, changed, moved status, trashed or restored, or its lines changed.
+
+    WP-065 B1: IDs, the status code and changed field names only (never an amount: money is
+    for readers holding purchase_orders.view_costs, D-164).
+    """
+
+    event_type: ClassVar[str] = "procurement.purchase_order.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "purchase_order"
+
+    purchase_order_id: uuid.UUID
+    action: PurchaseOrderChange
+    status: str
+    changed_fields: list[str]
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (
+    VendorChanged,
+    ContractChanged,
+    ContractTypeChanged,
+    ContractRenewalDue,
+    PurchaseOrderChanged,
+)

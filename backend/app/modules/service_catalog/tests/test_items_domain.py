@@ -51,6 +51,14 @@ def test_questions_have_unique_keys_and_choices_have_options() -> None:
     ]
 
 
+def test_a_required_file_question_is_refused_until_requesters_can_send_files() -> None:
+    """Coordinator 2026-12-16: no upload on the request form yet, so required would block it."""
+    optional = Question("photo", {"en": "Photo"}, QuestionKind.ATTACHMENT)
+    assert question_problems([optional]) == []
+    required = Question("photo", {"en": "Photo"}, QuestionKind.ATTACHMENT, required=True)
+    assert question_problems([required]) == [("questions.0.required", "not_available_yet")]
+
+
 def test_answers_follow_the_questions() -> None:
     questions = [
         Question("model", EN, QuestionKind.CHOICE, required=True, options=("air", "pro")),

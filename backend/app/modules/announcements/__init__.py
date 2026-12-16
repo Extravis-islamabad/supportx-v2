@@ -15,7 +15,7 @@ from app.core.authorization import ALL_SCOPES, PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.announcements.api.routes import router
 from app.modules.announcements.events import EVENTS
-from app.modules.announcements.service import notifications
+from app.modules.announcements.service import expiry, notifications
 from app.modules.announcements.service.announcements import MANAGE, PUBLISH, VIEW
 from app.modules.announcements.service.for_records import (
     Announced,
@@ -24,6 +24,7 @@ from app.modules.announcements.service.for_records import (
 )
 from app.modules.announcements.service.for_records import states as announcement_states
 from app.modules.announcements.service.realtime import CHANNELS, ROUTES
+from app.shared.schedules import ScheduleSpec
 
 FEATURE = "incident"
 
@@ -57,6 +58,15 @@ module = ModuleSpec(
     permissions=PERMISSIONS,
     channels=CHANNELS,
     realtime=ROUTES,
+    # WP-062b: a window that runs out tells the followers (once per window, via the outbox).
+    schedules=[
+        ScheduleSpec(
+            expiry.PURPOSE,
+            expiry.EVERY_SECONDS,
+            expiry.ended_schedule,
+            when_read_only=expiry.WHEN_READ_ONLY,
+        )
+    ],
 )
 
 __all__ = [

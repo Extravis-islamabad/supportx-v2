@@ -1,0 +1,618 @@
+"""Approvals for other records (ADR-060): the port other modules call, and its narrow path.
+
+The engine's rows (`work_item_approvals`) carry a subject. A work item's rows go every way they
+went before; another kind's (a purchase order, an asset disposal) are opened and progressed
+here, and decided through the ONE `decide_row`, which loads the row first (lane A's review).
+Not offered for other kinds (§4): workflows, change boards, re-approval on edit, approver
+changes mid-stage, and `request_stages`, which never sees these rows.
+
+- `register_subject_kind(kind, policy, summaries)`: once per kind, at import, by its module.
+- `request(session, by, subject, stages)`: opens stage 1 (later stages wait in `subject_plan`)
+  and returns the round. A money kind's own side never holds a row, even as a group's member;
+  a stage left with nobody goes to the administrators (never approved automatically).
+- `cancel(session, by, subject)`: the subject was withdrawn or deleted.
+- `state_of(session, subjects)`: pending, approved, rejected or canceled, per subject.
+
+When a subject's approval completes, `work_items.approval.decided` (kind, ID, outcome, round)
+goes to the outbox in the deciding transaction; the owning module consumes it idempotently.
+"""
+
+import uuid
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from typing import Any
+
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import SESSION_TENANT_KEY
+from app.core.errors import NotFound, PermissionDenied
+from app.modules.identity_access import Subject
+from app.modules.work_items.domain import approval_subjects as domain
+from app.modules.work_items.domain import approvals as rules
+from app.modules.work_items.domain.approval_subjects import (
+    ApprovalSubject,
+    StageSpec,
+    SubjectPolicy,
+)
+from app.modules.work_items.events import ApprovalDecided, SubjectApprovalChanged
+from app.modules.work_items.infra.models import WorkItemApproval
+from app.modules.work_items.service import delegations
+from app.modules.work_items.service.access import APPROVE_ANY
+from app.shared import action_links
+from app.shared.events import record_event
+from app.shared.ids import new_id
+
+
+class SubjectOutcome(StrEnum):
+    """Where a subject's approval stands (`state_of`, and the decided event's outcome)."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    CANCELED = "canceled"
+
+
+@dataclass(frozen=True, slots=True)
+class SummaryLine:
+    """One type-specific fact: a label key and its params, never text (rule d).
+
+    The inbox renders it in the reader's language (a PO: "Vendor: {{vendor}}").
+    """
+
+    key: str
+    params: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalSummary:
+    """A subject as the approvals inbox shows it (ADR-060 §6), from its module's port.
+
+    `title` is the record's own text (what a person typed), never a code. `icon`: an icon code
+    the inbox maps. `console_link` / `portal_link`: the subject's page in each app, None where
+    it has none (the portal then shows the summary in place). `amount`: a decimal string, only
+    for the row's approver, pending or decided by them (D-184, D-189), and the kind's cost right
+    (D-164), and always with
+    its `currency`. `lines`: at most two.
+    """
+
+    title: str
+    icon: str
+    console_link: str | None = None
+    portal_link: str | None = None
+    amount: str | None = None
+    currency: str | None = None
+    lines: tuple[SummaryLine, ...] = ()
+
+    def __post_init__(self) -> None:
+        """An amount never travels without its currency (lane C, R5-UX-42)."""
+        if self.amount is not None and not self.currency:
+            msg = "an approval summary's amount needs its currency"
+            raise ValueError(msg)
+
+
+Summaries = Callable[
+    [AsyncSession, Subject, Sequence[uuid.UUID]], Awaitable[Mapping[uuid.UUID, ApprovalSummary]]
+]
+
+
+@dataclass(frozen=True)
+class _Kind:
+    policy: SubjectPolicy
+    summaries: Summaries | None = None
+
+
+_KINDS: dict[str, _Kind] = {}
+
+
+def register_subject_kind(
+    kind: str, policy: SubjectPolicy, summaries: Summaries | None = None
+) -> None:
+    """Once per kind, at import, by the module that owns its records."""
+    if kind == domain.WORK_ITEM:
+        msg = "work_item is the engine's own kind"
+        raise ValueError(msg)
+    _KINDS[kind] = _Kind(policy, summaries)
+
+
+def unregister_subject_kind(kind: str) -> None:
+    """Tests only."""
+    _KINDS.pop(kind, None)
+
+
+def policy_of(kind: str) -> SubjectPolicy:
+    """The kind's policy; an unregistered kind is a programming error."""
+    found = _KINDS.get(kind)
+    if found is None:
+        msg = f"approval subject kind {kind!r} is not registered"
+        raise ValueError(msg)
+    return found.policy
+
+
+def summaries_of(kind: str) -> Summaries | None:
+    """The kind's summary port, when its module registered one."""
+    found = _KINDS.get(kind)
+    return None if found is None else found.summaries
+
+
+def _set(value: uuid.UUID | None) -> uuid.UUID:
+    assert value is not None  # noqa: S101 - every subject row carries its requester
+    return value
+
+
+def _tenant(session: AsyncSession) -> uuid.UUID:
+    tenant: uuid.UUID = session.info[SESSION_TENANT_KEY].tenant_id
+    return tenant
+
+
+# --- events -------------------------------------------------------------------------------------
+
+
+async def subject_event(session: AsyncSession, row: WorkItemApproval, change: str) -> None:
+    """The row's change for the inboxes (rule c): IDs and codes only, never the comment."""
+    assert row.subject_id is not None  # noqa: S101 - set on every subject row (a check)
+    await record_event(
+        session,
+        SubjectApprovalChanged(
+            subject_kind=row.subject_kind,
+            subject_id=row.subject_id,
+            approval_id=row.id,
+            approver_id=row.approver_id,
+            state=row.state,
+            change=change,  # type: ignore[arg-type]  # one of ApprovalChange, by the callers
+        ),
+        aggregate_id=row.id,
+        aggregate_version=row.version,
+    )
+
+
+async def _decided(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID, outcome: SubjectOutcome, round_: int
+) -> None:
+    await record_event(
+        session,
+        ApprovalDecided(
+            subject_kind=kind,
+            subject_id=subject_id,
+            outcome=outcome.value,  # type: ignore[arg-type]  # never PENDING: callers complete it
+            round=round_,
+        ),
+        aggregate_id=subject_id,
+        aggregate_version=round_,
+    )
+
+
+# --- opening ------------------------------------------------------------------------------------
+
+
+async def _rows(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID, *, lock: bool = False
+) -> list[WorkItemApproval]:
+    statement = (
+        select(WorkItemApproval)
+        .where(
+            WorkItemApproval.subject_kind == kind,
+            WorkItemApproval.subject_id == subject_id,
+            WorkItemApproval.deleted_at.is_(None),
+        )
+        .order_by(WorkItemApproval.round, WorkItemApproval.stage, WorkItemApproval.created_at)
+    )
+    if lock:
+        statement = statement.with_for_update()
+    return list(await session.scalars(statement))
+
+
+async def _open_stage(  # noqa: PLR0913 - the subject, its stage and the plan after it
+    session: AsyncSession,
+    subject: ApprovalSubject,
+    policy: SubjectPolicy,
+    stage: StageSpec,
+    *,
+    number: int,
+    round_: int,
+    rest: list[StageSpec],
+    by: uuid.UUID | None,
+) -> list[WorkItemApproval]:
+    people, to_administrators = domain.stage_approvers(stage, subject, policy)
+    common: dict[str, Any] = {
+        "tenant_id": _tenant(session),
+        "work_item_id": None,
+        "subject_kind": subject.kind,
+        "subject_id": subject.id,
+        "requester_id": subject.requester_id,
+        "for_id": subject.for_id,
+        "subject_title": subject.title,
+        "subject_display_id": subject.display_id,
+        "subject_plan": [s.as_json() for s in rest],
+        "stage": number,
+        "round": round_,
+        "rule": stage.rule.value,
+        "purpose": rules.ApprovalPurpose.RECORD.value,
+        "state": rules.ApprovalState.PENDING.value,
+        # §5: a money kind's row never allows its own side, whatever the caller wanted.
+        "self_approval": not policy.money,
+        "created_by": by,
+    }
+    if to_administrators:
+        rows = [
+            WorkItemApproval(
+                id=new_id(),
+                approver_id=None,
+                origin=rules.ApproverOrigin.ADMINISTRATORS.value,
+                route_reason=(
+                    rules.RouteReason.SELF_APPROVAL_BLOCKED.value
+                    if stage.approvers
+                    else rules.RouteReason.NO_APPROVER.value
+                ),
+                source_kind=rules.ApprovalSource.FALLBACK.value,
+                **common,
+            )
+        ]
+    else:
+        rows = [
+            WorkItemApproval(
+                id=new_id(),
+                approver_id=person,
+                origin=rules.ApproverOrigin.NAMED.value,
+                source_kind=rules.ApprovalSource.NAMED.value,
+                **common,
+            )
+            for person in people
+        ]
+        await _route_delegates(session, subject, rows)
+    session.add_all(rows)
+    await session.flush()
+    for row in rows:
+        await subject_event(session, row, "opened")
+    return rows
+
+
+async def _route_delegates(
+    session: AsyncSession, subject: ApprovalSubject, rows: Sequence[WorkItemApproval]
+) -> None:
+    """An approver's active delegate takes the row, as for a request (REQ-SR-035).
+
+    Never the subject's own side, nobody already on the stage, and no chains.
+    """
+    on_stage = {r.approver_id for r in rows if r.approver_id is not None}
+    for row in rows:
+        if row.approver_id is None:
+            continue
+        delegate = await delegations.delegate_for(
+            session, row.approver_id, exclude=subject.own_side() | on_stage
+        )
+        if delegate is not None:
+            row.on_behalf_of_id, row.approver_id = row.approver_id, delegate
+            on_stage.add(delegate)
+
+
+async def request(
+    session: AsyncSession,
+    by: uuid.UUID | None,
+    subject: ApprovalSubject,
+    stages: Sequence[StageSpec],
+) -> int:
+    """Open a subject's approval (ADR-060 §1): stage 1 now, the rest as each one completes.
+
+    A new round when it has been asked before (a re-submitted PO). Returns the round.
+    """
+    if problems := domain.subject_problems(subject, stages):
+        msg = f"approval request refused: {problems}"
+        raise ValueError(msg)
+    policy = policy_of(subject.kind)
+    last = await session.scalar(
+        select(func.max(WorkItemApproval.round)).where(
+            WorkItemApproval.subject_kind == subject.kind,
+            WorkItemApproval.subject_id == subject.id,
+        )
+    )
+    round_ = (last or 0) + 1
+    await _close(session, subject.kind, subject.id, rules.ApprovalState.WITHDRAWN)
+    await _open_stage(
+        session,
+        subject,
+        policy,
+        stages[0],
+        number=1,
+        round_=round_,
+        rest=list(stages[1:]),
+        by=by,
+    )
+    return round_
+
+
+async def _close(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID, state: rules.ApprovalState
+) -> list[WorkItemApproval]:
+    """Close every pending row of a subject; their events sent, their links revoked."""
+    pending = [
+        r
+        for r in await _rows(session, kind, subject_id, lock=True)
+        if r.state == rules.ApprovalState.PENDING
+    ]
+    if not pending:
+        return []
+    await session.execute(
+        update(WorkItemApproval)
+        .where(WorkItemApproval.id.in_([r.id for r in pending]))
+        .values(state=state.value, version=WorkItemApproval.version + 1)
+        .execution_options(synchronize_session="fetch")
+    )
+    for row in pending:
+        await subject_event(session, row, "closed")
+        await action_links.revoke_for(session, LINK_OBJECT, row.id)
+    return pending
+
+
+async def cancel(session: AsyncSession, by: uuid.UUID | None, subject: ApprovalSubject) -> bool:
+    """The subject was withdrawn or deleted: its pending approval ends, canceled (§1).
+
+    Whether there was one; the decided event says so, so the inboxes and the module follow.
+    """
+    del by
+    closed = await _close(session, subject.kind, subject.id, rules.ApprovalState.WITHDRAWN)
+    if closed:
+        await _decided(session, subject.kind, subject.id, SubjectOutcome.CANCELED, closed[0].round)
+    return bool(closed)
+
+
+def _outcome_of(rows: Sequence[WorkItemApproval]) -> SubjectOutcome:
+    """A round's outcome from its rows: pending while any row is; else the last stage's."""
+    if not rows:
+        return SubjectOutcome.PENDING
+    latest = max(r.round for r in rows)
+    current = [r for r in rows if r.round == latest]
+    states = {rules.ApprovalState(r.state) for r in current}
+    if rules.ApprovalState.PENDING in states:
+        return SubjectOutcome.PENDING
+    if states <= {rules.ApprovalState.WITHDRAWN}:
+        return SubjectOutcome.CANCELED
+    if rules.ApprovalState.REJECTED in states:
+        return SubjectOutcome.REJECTED
+    return SubjectOutcome.APPROVED
+
+
+async def state_of(
+    session: AsyncSession, kind: str, subject_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, SubjectOutcome | None]:
+    """{subject: where its latest round stands}, None for one never asked (§1)."""
+    wanted = list(dict.fromkeys(subject_ids))
+    found: dict[uuid.UUID, list[WorkItemApproval]] = {i: [] for i in wanted}
+    for start in range(0, len(wanted), 1_000):
+        for row in await session.scalars(
+            select(WorkItemApproval).where(
+                WorkItemApproval.subject_kind == kind,
+                WorkItemApproval.subject_id.in_(wanted[start : start + 1_000]),
+                WorkItemApproval.deleted_at.is_(None),
+            )
+        ):
+            assert row.subject_id is not None  # noqa: S101 - filtered by it
+            found[row.subject_id].append(row)
+    return {i: _outcome_of(rows) if rows else None for i, rows in found.items()}
+
+
+# --- deciding (through the one decide_row) ------------------------------------------------------
+
+
+def may_decide(subject: Subject, row: WorkItemApproval) -> bool:
+    """Whether the subject may decide this row: being named on it is enough.
+
+    The approver a delegation moved it from may too; an administrators' row needs
+    `work_items.approve_any`. No type permission: the subject's module checks who may read the
+    record, and deciding needs only being the approver (§8).
+    """
+    if row.state != rules.ApprovalState.PENDING:
+        return False
+    if row.approver_id is None:
+        return subject.active and subject.holds(APPROVE_ANY)
+    named = subject.user_id in {row.approver_id, row.on_behalf_of_id}
+    return named and subject.active
+
+
+def own_side_refused(subject: Subject, row: WorkItemApproval) -> bool:
+    """Whether the kind's policy refuses this decider (§5), read before any self-approval setting.
+
+    A money kind's own side never decides it, nor anyone deciding for them (the actual decider,
+    a delegate included).
+    """
+    if row.self_approval and not policy_of(row.subject_kind).money:
+        return False
+    own = {p for p in (row.requester_id, row.for_id) if p is not None}
+    acting_for = row.on_behalf_of_id if subject.user_id == row.approver_id else None
+    return domain.own_side_decides(subject.user_id, acting_for, own)
+
+
+@dataclass
+class Vote:
+    """What deciding one subject row did, for the caller's answer."""
+
+    row: WorkItemApproval
+    completed: SubjectOutcome | None = None
+    opened: list[WorkItemApproval] = field(default_factory=list)
+
+
+def check_decider(subject: Subject, row: WorkItemApproval) -> None:
+    """403s in the engine's order: not an approver, then the kind's policy (§5)."""
+    if not may_decide(subject, row):
+        raise PermissionDenied(code="not_an_approver")
+    if own_side_refused(subject, row):
+        raise PermissionDenied(code="approval_own_side", params={"kind": row.subject_kind})
+
+
+async def after_vote(session: AsyncSession, row: WorkItemApproval) -> Vote:
+    """One vote on a subject row: its stage's rule, then the next stage or the end.
+
+    The tie chair (D-146) is not offered to other kinds yet: a majority split rejects, as
+    without a chair (the work-item default).
+    """
+    assert row.subject_id is not None  # noqa: S101 - a subject row
+    rows = [
+        r for r in await _rows(session, row.subject_kind, row.subject_id) if r.round == row.round
+    ]
+    stage = [r for r in rows if r.stage == row.stage]
+    outcome = rules.level_outcome(
+        rules.LevelRule(row.rule or rules.LevelRule.ANY),
+        [rules.ApprovalState(r.state) for r in stage],
+    )
+    vote = Vote(row)
+    if outcome is rules.LevelOutcome.PENDING:
+        return vote
+    others = [r for r in stage if r.state == rules.ApprovalState.PENDING]
+    if others:
+        await session.execute(
+            update(WorkItemApproval)
+            .where(WorkItemApproval.id.in_([r.id for r in others]))
+            .values(
+                state=rules.ApprovalState.NOT_NEEDED.value, version=WorkItemApproval.version + 1
+            )
+            .execution_options(synchronize_session="fetch")
+        )
+        for other in others:
+            await subject_event(session, other, "closed")
+            await action_links.revoke_for(session, LINK_OBJECT, other.id)
+    plan = [StageSpec.of_json(s) for s in (row.subject_plan or [])]
+    if outcome is rules.LevelOutcome.APPROVED and plan:
+        subject = ApprovalSubject(
+            kind=row.subject_kind,
+            id=row.subject_id,
+            title=row.subject_title or "",
+            display_id=row.subject_display_id or "",
+            requester_id=_set(row.requester_id),
+            for_id=row.for_id,
+        )
+        vote.opened = await _open_stage(
+            session,
+            subject,
+            policy_of(row.subject_kind),
+            plan[0],
+            number=row.stage + 1,
+            round_=row.round,
+            rest=plan[1:],
+            by=None,
+        )
+        return vote
+    vote.completed = (
+        SubjectOutcome.APPROVED
+        if outcome is rules.LevelOutcome.APPROVED
+        else SubjectOutcome.REJECTED
+    )
+    await _decided(session, row.subject_kind, row.subject_id, vote.completed, row.round)
+    return vote
+
+
+@dataclass(frozen=True)
+class PendingSubject:
+    """One of another kind's approvals waiting for the viewer, with its module's summary."""
+
+    row: WorkItemApproval
+    summary: ApprovalSummary | None
+
+
+MINE_LIMIT = 200  # rows `mine` reads; its filters run after (a separate PR moves them to SQL)
+
+
+async def mine(
+    session: AsyncSession, subject: Subject, *, capped: list[bool] | None = None
+) -> list[PendingSubject]:
+    """Other kinds' approvals the viewer may decide now, oldest first (ADR-060 §4, §6).
+
+    `capped`, when given, gets whether the read hit MINE_LIMIT BEFORE filtering (lane B, 12-16:
+    140 shown can still mean more than 200 wait).
+    INTERIM: remove `capped` (and MINE_LIMIT) with the SQL-total PR.
+
+    Never one the kind's policy refuses them (their own PO), as the work-item inbox never offers
+    a request's own requester its approval. Each kind's summary port names its rows; without
+    one, the title and display ID stored at request time stand (§6).
+    """
+    holders = [
+        WorkItemApproval.approver_id == subject.user_id,
+        WorkItemApproval.on_behalf_of_id == subject.user_id,
+    ]
+    if subject.holds(APPROVE_ANY):
+        holders.append(WorkItemApproval.approver_id.is_(None))
+    rows = list(
+        await session.scalars(
+            select(WorkItemApproval)
+            .where(
+                or_(*holders),
+                WorkItemApproval.subject_kind != domain.WORK_ITEM,
+                WorkItemApproval.state == rules.ApprovalState.PENDING.value,
+                WorkItemApproval.deleted_at.is_(None),
+            )
+            .order_by(WorkItemApproval.created_at, WorkItemApproval.id)
+            .limit(MINE_LIMIT)
+        )
+    )
+    if capped is not None:
+        capped.append(len(rows) >= MINE_LIMIT)
+    shown = [
+        r
+        for r in rows
+        if r.subject_kind in _KINDS and may_decide(subject, r) and not own_side_refused(subject, r)
+    ]
+    return await _with_summaries(session, subject, shown)
+
+
+DECIDED_DAYS = 30  # as the work-item inbox's "decided lately" (WP-032 D6)
+
+
+async def decided_by_me(session: AsyncSession, subject: Subject) -> list[PendingSubject]:
+    """Other kinds' approvals the viewer decided in the last 30 days, newest first."""
+    since = datetime.now(UTC) - timedelta(days=DECIDED_DAYS)
+    rows = list(
+        await session.scalars(
+            select(WorkItemApproval)
+            .where(
+                WorkItemApproval.decided_by == subject.user_id,
+                WorkItemApproval.decided_at >= since,
+                WorkItemApproval.subject_kind != domain.WORK_ITEM,
+                WorkItemApproval.deleted_at.is_(None),
+            )
+            .order_by(WorkItemApproval.decided_at.desc(), WorkItemApproval.id)
+            .limit(200)
+        )
+    )
+    return await _with_summaries(session, subject, [r for r in rows if r.subject_kind in _KINDS])
+
+
+async def _with_summaries(
+    session: AsyncSession, subject: Subject, rows: list[WorkItemApproval]
+) -> list[PendingSubject]:
+    summaries: dict[tuple[str, uuid.UUID], ApprovalSummary] = {}
+    for kind in {r.subject_kind for r in rows}:
+        port = summaries_of(kind)
+        if port is None:
+            continue
+        ids = [r.subject_id for r in rows if r.subject_kind == kind and r.subject_id]
+        for subject_id, summary in (await port(session, subject, ids)).items():
+            summaries[(kind, subject_id)] = summary
+    return [PendingSubject(r, summaries.get((r.subject_kind, _set(r.subject_id)))) for r in rows]
+
+
+async def row_of(session: AsyncSession, approval_id: uuid.UUID) -> WorkItemApproval:
+    """One approval row of any kind, locked (404 when it is not there)."""
+    row = await session.scalar(
+        select(WorkItemApproval)
+        .where(WorkItemApproval.id == approval_id, WorkItemApproval.deleted_at.is_(None))
+        .with_for_update()
+    )
+    if row is None:
+        raise NotFound(code="approval_not_found")
+    return row
+
+
+LINK_OBJECT = "work_item_approval"  # the same links table object as a work item's (approvals.py)
+
+__all__ = [
+    "ApprovalSubject",
+    "ApprovalSummary",
+    "StageSpec",
+    "SubjectOutcome",
+    "SubjectPolicy",
+    "cancel",
+    "register_subject_kind",
+    "request",
+    "state_of",
+]

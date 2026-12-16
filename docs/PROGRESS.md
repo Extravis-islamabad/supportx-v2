@@ -848,21 +848,78 @@ Lane B, demo slice first:
 - [ ] B1 Purchase orders, core (REQ-PUR-005..007; migration 0258): POs and lines with a kind
   (asset, consumable, software, service), statuses, `purchase_orders.view_costs` (D-164),
   screens, and the port lane A builds licences against (`purchase_order_lines`,
-  `contract_refs`).
+  `contract_refs`). Built 2026-12-15 (PR in review): `purchase_orders` + `purchase_order_lines`,
+  PO-n numbers, sales tax per order (rate %, totals kept on the row), the rights view, create,
+  edit, cancel, delete and view_costs (no built-in role; support Never), the Purchasing screens
+  (list with views, the record as mock 09: items with "x of y" received, Order and Totals,
+  line editing on a draft; money hidden without view_costs), the Playwright journey. Submit
+  approves at once until B2 brings stages (recorded as a system step). Left for later slices:
+  the approval card and approve/reject (B2), receiving (B3), the PO PDF, a catalogue product
+  picker on lines (the API takes `product_id`), and a year in the number (mock "PO-2026-0142"
+  vs PO-n; kept PO-n like every other record unless Haider asks).
 - [ ] B2 PO approvals with limits (REQ-PUR-008) on ADR-060, approvals for other records (0259);
   if the port isn't on main by ~30 Dec, one stage first.
+  - [ ] ADR-060 PR 1 (0259; lane B, 2026-12-15): the port (request, cancel, state_of), the one
+    decide (`decide_row`) with the money policy complete (own side dropped at open and refused
+    at decide, the actual decider and delegates included; a step of only the own side goes to
+    the administrators, recorded `self_approval_blocked`; nothing approved automatically),
+    the inbox (pending and decided), links, delegation, reroute, bulk skipping other kinds.
+    Groups are expanded to people at request time, so someone joining a group later never gets
+    a row (D-223's "joined while waiting" can't arise for these rows).
+  - [ ] ADR-060 PR 2 (no migration; before 8 Jan; the coordinator's OK 2026-12-15): for other
+    kinds, the approval mail and mail replies, reminders and expiry, the tie chair, and D-223's
+    team-lead fallback in place of the administrators once #964 is on main. Until then a
+    waiting approval is bounded by the inbox and its counts, the record's page, the
+    requester's withdraw and leavers' rows going to the administrators.
 - [ ] B3 Receiving (REQ-PUR-010, REQ-PUR-021; 0260): into assets, consumables and lane A's
   licences in one transaction; the receiving API and the phone-friendly page.
-- [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261).
+- [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261). Built 2026-12-15 (PR
+  in review):
+  - the contract screens from WP-054 S1b: list, record, form, types, a vendor's page, and covered and covering items on asset and CI pages;
+  - the form sends a cost only with contracts.view_costs;
+  - reminders at 90/60/30/7 by default, editable per contract (D-230), to the owner and up to 10 named people who can read contracts, through the notification engine; each lead time is sent once per period, and longer ones reached in the same step are passed over (no flood); a renewed contract gets no more;
+  - Renew (a new period linked to the old, covered items kept, a renewals tab);
+  - auto-renewal at the end for a set number of months, recorded as automatic; switched off, the contract expires;
+  - mock 11's "Renews in N days" tag and the reminder chips (✓ sent).
+  Still to build in V1, built and QA-passed by 30 Jan 2027 (the coordinator, 12-15: not in the
+  8 Jan demo slice, never "later"):
+  - [ ] the renewal request from a template at its lead time (REQ-CON-006 AC2; a work-items port);
+  - [ ] telling free e-mail addresses besides people (REQ-CON-006).
+  Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
 - [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
 - [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
+  Built 2026-12-15 (PR in review):
+  - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
+  - assets and charged requests name one by ID beside the kept code (dual write); the asset form picks one; imports, bulk edits and older clients name it by code or name, and an unknown one is refused;
+  - a request's charge resolves its answer to a cost centre once, at charge time;
+  - 0264 folds existing texts (trimmed, case aside) into cost centres per tenant, idempotently; a text too long for a code is left unmapped with a NOTICE; the downgrade is guarded (refuses once admins entered any);
+  - reports group assets by cost centre and by financial owner (money withheld without view_financials).
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the purchase order's cost centre to an ID (after #968 merges);
+  - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
 - [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
 - [ ] B9 Disposal approval (REQ-AST-064; 0266).
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
 (D-233).
+- [ ] L1 Software catalogue (REQ-SAM-001..003; migration 0253): titles (name, version,
+  manufacturer, category, type with fixed meanings, suite), manufacturers with merge, categories,
+  built-in and own types, the views (all, suites, unidentified, prohibited), live; the
+  `software_title_refs` port for lane B's PO lines. Built 2026-12-16 (draft PR); the suite
+  members screen is not in this slice.
+- [ ] L2 Licence types and records (REQ-SAM-009..011; 0254): PO and contract links through lane
+  B's port, keys sealed, masked, revealed with a right and audited.
+- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3): `assets.receive_licences` inside lane B's
+  receiving; the PO, contract and vendor pages show their licences.
+- [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
+- [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
+- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
+- [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
+- [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
+- [ ] I3 Generic REST pull through `app/shared/egress`.
+- [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),

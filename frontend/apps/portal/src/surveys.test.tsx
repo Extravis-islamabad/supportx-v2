@@ -77,6 +77,8 @@ function portal(routes: Record<string, unknown>) {
 }
 
 describe('portal: your surveys', () => {
+  // REQ-ADM-070 AC1 ("what went wrong?" only after a poor rating) and AC2's browser half (the
+  // send button stays disabled until the required rating is chosen).
   it('a new survey shows live; the follow-up shows only when its condition holds', async () => {
     const realtime = scriptedRealtime();
     setDefaultClientFactory(realtime.factory);
@@ -184,6 +186,7 @@ describe('portal: a survey from its mail link', () => {
 });
 
 describe('portal: a survey link in Arabic', () => {
+  // REQ-ADM-071 AC1: an Arabic requester gets the survey in Arabic, right to left.
   it('reads right to left, asks for the Arabic survey and labels its button in Arabic', async () => {
     window.localStorage.setItem('supportx.locale', 'ar');
     window.history.pushState({}, '', '/survey?t=acme&level=good#tok-ar');

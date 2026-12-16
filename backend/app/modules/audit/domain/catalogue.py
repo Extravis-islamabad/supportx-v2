@@ -259,6 +259,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("group.changed", AuditCategory.ORGANISATION, "organization"),
     ("group.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.created", AuditCategory.ORGANISATION, "organization"),
+    # WP-065 B7 (D-231): cost centres and their financial owners.
+    ("cost_centre.created", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.updated", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.changed", AuditCategory.ORGANISATION, "organization"),
     ("department.deleted", AuditCategory.ORGANISATION, "organization"),
     ("desk.created", AuditCategory.CONFIGURATION, "organization"),
@@ -485,6 +489,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("incident.cancellation_to_managers", AuditCategory.RECORDS, "work_items"),
     # WP-047a S2a: a request stage named its own requester, who was left out (condition 2).
     ("service_request.approver_was_requester", AuditCategory.RECORDS, "work_items"),
+    ("service_request.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("service_request.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     # WP-047a S4 (REQ-SR-038): an approval decided, or not applied, by an e-mail reply.
     ("service_request.approval_mail_decided", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_mail_ignored", AuditCategory.RECORDS, "work_items"),
@@ -498,6 +504,8 @@ ACTIONS: dict[str, Action] = _actions(
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
+    # ADR-060: any approval decided by its ID (another record's, or a work item's).
+    ("approval.decided", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),
@@ -521,6 +529,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("incident.converted", AuditCategory.RECORDS, "work_items"),  # WP-046b S2, both IDs
     ("service_request.converted", AuditCategory.RECORDS, "work_items"),
     ("problem.approval_decided", AuditCategory.RECORDS, "work_items"),
+    ("problem.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     ("problem.investigator_removed", AuditCategory.RECORDS, "work_items"),
     # WP-044c D16 (REQ-PRB-068): repeat incident rules and what was done with their sets.
     ("problem.repeat_rule_created", AuditCategory.CONFIGURATION, "work_items"),
@@ -561,6 +570,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("release.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("change.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
     ("release.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
+    ("change.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("change.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
+    ("release.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("release.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     ("change.sent_back_for_approval", AuditCategory.RECORDS, "work_items"),  # WP-045b S4
     ("work_item.notified", AuditCategory.RECORDS, "work_items"),  # REQ-NTF-025, counts only
     ("change.actual_time_corrected", AuditCategory.RECORDS, "work_items"),  # REQ-CHG-016 AC2
@@ -720,10 +733,27 @@ ACTIONS: dict[str, Action] = _actions(
     ("contract.items_changed", AuditCategory.RECORDS, "procurement"),
     ("contract.deleted", AuditCategory.RECORDS, "procurement"),
     ("contract.restored", AuditCategory.RECORDS, "procurement"),
+    ("contract.renewed", AuditCategory.RECORDS, "procurement"),  # WP-065 B4
     ("contract_type.created", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # WP-065 B1: purchase orders.
+    ("purchase_order.created", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.updated", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.status_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L1, the software catalogue (REQ-SAM-001..004).
+    ("software.title_saved", AuditCategory.RECORDS, "assets"),
+    ("software.title_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.manufacturer_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.manufacturers_merged", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_deleted", AuditCategory.CONFIGURATION, "assets"),

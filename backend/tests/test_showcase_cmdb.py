@@ -14,7 +14,15 @@ SITES = {cmdb.HQ: str(uuid.uuid4()), cmdb.DUBAI: str(uuid.uuid4())}
 GROUPS = {name: str(uuid.uuid4()) for name in (cmdb.NET, cmdb.APPS, cmdb.DESK)}
 BUILT_IN = ("business_service", "application", "database", "hardware", "server", "workstation",
             "network_device", "printer")  # fmt: skip
-CODES = ("depends_on", "runs_on", "connected_to", "part_of", "virtualised_by", "backed_up_by")
+CODES = (
+    "depends_on",
+    "runs_on",
+    "connected_to",
+    "network_link",
+    "part_of",
+    "virtualised_by",
+    "backed_up_by",
+)
 
 
 def _key(*parts: str) -> str:

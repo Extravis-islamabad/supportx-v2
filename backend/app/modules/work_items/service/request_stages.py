@@ -44,6 +44,8 @@ from app.shared.conditions import matches
 from app.shared.history import Change, record_changes
 
 REQUESTER_LEFT_OUT = "service_request.approver_was_requester"
+# D-223: the requester or requested-for person reached a step only through their own group.
+OWN_GROUP_REFUSED = "service_request.approver_refused_own_group"
 # WP-047a S2b (REQ-SR-033): a stage approved with nobody asked, audited with why.
 APPROVED_AUTOMATICALLY = "service_request.approved_automatically"
 AUTOMATIC_FIELD = "approval_automatic"  # its history line on the record
@@ -267,7 +269,8 @@ async def _candidates(  # noqa: C901, PLR0912 - one branch per approver kind, fl
             if lead is not None:
                 found.append(Candidate(lead, named))
         elif kind == "group" and approver.group_id is not None:
-            found += [Candidate(u, named) for u in await _group_members(session, approver.group_id)]
+            members = await _group_members(session, approver.group_id)
+            found += [Candidate(u, named, approver.group_id) for u in members]
         elif kind == "person_answer" and approver.question_key:
             answer = (record.answers or {}).get(approver.question_key)
             with contextlib.suppress(ValueError):  # unanswered or not a person: nobody here
@@ -289,7 +292,7 @@ async def _candidates(  # noqa: C901, PLR0912 - one branch per approver kind, fl
             )
             found += [Candidate(u, named) for u in people]
             for group in groups:
-                found += [Candidate(u, named) for u in await _group_members(session, group)]
+                found += [Candidate(u, named, group) for u in await _group_members(session, group)]
             for ci_id, owner in ci_owners.items():
                 if owner.user_id is not None:
                     owners_found.setdefault(owner.user_id, ci_id)
@@ -316,7 +319,9 @@ async def _open_one(
         "stage": number,
         "rule": stage.rule,
         "branch": stage.parallel_group,
-        "self_approval": False,  # condition 2: never the requester, whatever the item says
+        # Condition 2 (never the requester) unless the item allows self-approval: the D-223
+        # answer (Haider, 2026-12-15), so the decision-time check follows the item's flag.
+        "self_approval": stage.self_approval,
         "comments_required": stage.comments_required,
     }
     matched = (
@@ -361,16 +366,43 @@ async def _open_one(
         return [row]
     else:
         owned: dict[uuid.UUID, uuid.UUID] = {}
-        candidates = await _candidates(session, record, stage, owned)
-        people = {c.user_id for c in candidates}
+        own_side = {record.requester_id, requested_for(record)}
+        found = await _candidates(session, record, stage, owned)
+        # D-223: never through one's own group, unless the item allows self-approval (the
+        # answer, Haider 2026-12-15: the flag wins, directly or through one's group).
+        candidates, refused, empty = (
+            (found, [], [])
+            if stage.self_approval
+            else progression.own_group_refusals(found, own_side)
+        )
+        leads = {g: (await organization.unit_heads(session, g, None))[0] for g in empty}
+        people = {c.user_id for c in candidates} | {lead for lead in leads.values() if lead}
         if stage.backup_id is not None:
             people.add(stage.backup_id)
+        eligible = await _eligible(session, people)
         assignments, left_out = progression.assign(
             candidates,
-            await _eligible(session, people),
+            eligible,
             requester=record.requester_id,
             backup_id=stage.backup_id,
+            self_approval=stage.self_approval,
         )
+        # D-223: a group left with only the record's own side asks its lead, else the fallback.
+        assignments = progression.escalate_own_group(assignments, empty, leads, eligible, own_side)
+        for refusal in refused:
+            await record_audit(
+                session,
+                action_code=OWN_GROUP_REFUSED,
+                facts=AUDIT_WORKER,
+                object_type="service_request",
+                object_id=str(record.id),
+                details={
+                    "display_id": record.display_id,
+                    "stage": number,
+                    "person_id": str(refusal.user_id),
+                    "group_id": str(refusal.group_id),
+                },
+            )
         if left_out:
             await record_audit(
                 session,
