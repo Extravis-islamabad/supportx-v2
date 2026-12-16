@@ -116,5 +116,7 @@ async def test_req_adm_039_ac3_a_department_is_never_its_own_ancestor(world: Wor
         headers={"If-Match": f'"{top["version"]}"'},
     )
     assert itself.status_code == 422, itself.text
+    mine = [(e["field"], e["code"]) for e in itself.json()["errors"]]
+    assert ("body.parent_id", "parent_loop") in mine, mine
     unchanged = await world.call("GET", "/organization/departments", org)
     assert next(d for d in unchanged.json() if d["id"] == top["id"])["parent_id"] is None
