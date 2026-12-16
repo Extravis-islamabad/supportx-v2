@@ -24,7 +24,8 @@ from app.shared.history import Change, Source, record_changes, stale_version
 MANAGE = ("config.service_desk", "settings.manage")
 RECORD_TYPE = "work_item_portal_settings"
 SWITCHES = ["profile_editing", "requester_reminders"]
-EDITABLE = ["search_sources", *SWITCHES]
+PEOPLE_SCOPES = ("site", "department", "everyone")  # D-237 point 8; "site" by default
+EDITABLE = ["search_sources", *SWITCHES, "people_search_scope"]
 
 
 async def read(session: AsyncSession) -> WorkItemPortalSettings:
@@ -37,6 +38,7 @@ async def read(session: AsyncSession) -> WorkItemPortalSettings:
         search_sources=list(PORTAL_SEARCH_SOURCES),
         profile_editing=True,
         requester_reminders=True,
+        people_search_scope="site",
         version=1,
     )
 
@@ -52,6 +54,26 @@ def _sources(value: object) -> tuple[list[str] | None, list[tuple[str, str]]]:
     return list(value), []
 
 
+def _clean(values: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str, str]]]:
+    """What was sent, checked: the clean values and any field problems."""
+    clean: dict[str, Any] = {}
+    problems: list[tuple[str, str]] = []
+    if "search_sources" in values:
+        sources, codes = _sources(values["search_sources"])
+        problems += codes
+        if sources is not None:
+            clean["search_sources"] = sources
+    for name in SWITCHES:
+        if name in values:
+            clean[name] = bool(values[name])
+    if "people_search_scope" in values:
+        if values["people_search_scope"] in PEOPLE_SCOPES:
+            clean["people_search_scope"] = values["people_search_scope"]
+        else:
+            problems.append(("people_search_scope", "invalid_choice"))
+    return clean, problems
+
+
 async def update(
     session: AsyncSession,
     subject: Subject,
@@ -63,16 +85,7 @@ async def update(
     """Change what is sent (If-Match); unchanged input keeps the version."""
     if not any(subject.holds(p) for p in MANAGE):
         raise PermissionDenied(params={"permission": MANAGE[0], "reason": "no_permission"})
-    clean: dict[str, Any] = {}
-    problems: list[tuple[str, str]] = []
-    if "search_sources" in values:
-        sources, codes = _sources(values["search_sources"])
-        problems += codes
-        if sources is not None:
-            clean["search_sources"] = sources
-    for name in SWITCHES:
-        if name in values:
-            clean[name] = bool(values[name])
+    clean, problems = _clean(values)
     if problems:
         raise items.field_errors(problems)
     await session.execute(

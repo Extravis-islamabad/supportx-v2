@@ -256,6 +256,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "WorklogType": "worklog_type",
     "LinkKind": "link_kind",
     "PortalSettingsOut.search_sources[]": "portal.search.group",
+    "PortalSettingsOut.people_search_scope": "portal_settings.people_scope",
     "WorkItemTypeCode": "work_item_type",
     "WorkItemLinkOut.relation": "link_relation",
     "WorkItemTaskMoveIn.direction": "task_move_direction",

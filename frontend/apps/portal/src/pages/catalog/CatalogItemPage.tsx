@@ -43,6 +43,7 @@ import {
 import { AttachFiles } from '../requests/attachFiles';
 import { useFilesToAttach } from '../requests/useFilesToAttach';
 import { ForWhom } from '../requests/ForWhom';
+import { PersonAnswer } from './PersonAnswer';
 import { FormCard } from '../FormCard';
 import { deliveryText } from './delivery';
 import { estimateOf, moneyText, periodText, priceText } from './price';
@@ -356,6 +357,7 @@ export function CatalogItemPage() {
                 problems={problems}
                 locale={locale}
                 forUser={onBehalf}
+                renderPerson={(props) => <PersonAnswer {...props} />}
                 testId="portal-cat-questions"
               />
             </ConfigProvider>

@@ -169,6 +169,22 @@ export function usePortalOnBehalfPeople(search: string) {
   });
 }
 
+export type PortalName = components['schemas']['PortalNameOut'];
+
+/**
+ * People the signed-in requester may name on a request form (the D-237 person picker): names
+ * only, at most 20, within the tenant's scope, which the server decides (never sent from here).
+ */
+export function usePortalPeople(search: string) {
+  const text = search.trim();
+  return useQuery({
+    queryKey: ['portal', 'people', text] as const,
+    queryFn: () => call(api.GET('/api/v1/portal/people', { params: { query: { search: text } } })),
+    enabled: text.length >= 2,
+    staleTime: 30_000,
+  });
+}
+
 export type PortalRequest = components['schemas']['PortalRequestOut'];
 export type PortalSteps = components['schemas']['PortalStepsOut'];
 

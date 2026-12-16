@@ -60,6 +60,7 @@ from app.modules.work_items.api.notify_links import public_router as notify_link
 from app.modules.work_items.api.parts_routes import my_tasks_router, my_timers_router
 from app.modules.work_items.api.portal_change_routes import router as portal_change_router
 from app.modules.work_items.api.portal_home_routes import router as portal_home_router
+from app.modules.work_items.api.portal_people_routes import router as portal_people_router
 from app.modules.work_items.api.portal_request_routes import router as portal_request_router
 from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
@@ -323,6 +324,7 @@ module = ModuleSpec(
         survey_link_router,  # SV2: the one-click mail link (D-191), no sign-in
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
+        portal_people_router,  # D-237 person picker
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
         subject_approval_router,  # ADR-060: approvals of other records, and any approval by ID
         survey_router,  # the survey engine SV1: definitions for lane C's designer
@@ -351,6 +353,7 @@ module = ModuleSpec(
         None,  # the survey link (SV2): no session, the token is the credential
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
+        SERVICE_REQUEST.feature,  # the portal person picker (D-237): person questions are items
         None,  # approval settings: the engine is core, every type with approvals uses them
         None,  # ADR-060: other records' approvals; each kind's module is licensed on its own
         None,  # surveys: incidents and requests are both Essentials; rights decide

@@ -39,7 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules import assets, cmdb, licensing, metadata, service_catalog, sla
+from app.modules import assets, cmdb, identity_access, licensing, metadata, service_catalog, sla
 from app.modules.audit import WORKER as AUDIT_WORKER
 from app.modules.audit import AuditActorType, RequestFacts
 from app.modules.audit import record as record_audit
@@ -180,6 +180,7 @@ from app.modules.work_items.infra.models import (
     WorkItemDowntime,
     WorkItemFollower,
     WorkItemPlanSection,
+    WorkItemPortalSettings,
     WorkItemReleaseDetails,
     WorkItemRoleDef,
     WorkItemRoleHolder,
@@ -2916,13 +2917,23 @@ async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, expl
 
 
 async def _person_answer_problems(
-    session: AsyncSession, item: service_catalog.RequestItem | None, values: Mapping[str, Any]
+    session: AsyncSession,
+    item: service_catalog.RequestItem | None,
+    values: Mapping[str, Any],
+    *,
+    requester: Subject | None = None,
+    sent: Collection[str] | None = None,
 ) -> list[tuple[str, str]]:
     """A "person" answer names a live, active person of this tenant (the coordinator's #582 rule).
 
     The form only checks the shape of an ID; an ID nobody holds here (a random one, or another
     tenant's user, which RLS hides) is the answer's field problem `user_not_found`, never a
     server error, and the error never repeats the ID.
+
+    `requester` (the portal side, D-237): each answer sent now (`sent`; all when None) must also
+    be someone that requester may name under the tenant's portal scope, the same rule as the
+    picker (identity_access.may_name). Out of scope is the same `user_not_found` as a miss, so a
+    requester can't learn who exists beyond their scope (lane B).
     """
     if item is None or not item.person_questions:
         return []
@@ -2936,9 +2947,34 @@ async def _person_answer_problems(
     if not named:
         return []
     known = await active_user_ids(session, sorted(set(named.values()), key=str))
-    return [
-        (f"answers.{key}", "user_not_found") for key, person in named.items() if person not in known
-    ]
+    refused = {key for key, person in named.items() if person not in known}
+    if requester is not None:
+        scope = await portal_people_scope(session)
+        for key, person in named.items():
+            if key in refused or (sent is not None and key not in sent):
+                continue
+            if not await identity_access.may_name(session, requester, person, scope):
+                refused.add(key)
+    return [(f"answers.{key}", "user_not_found") for key in named if key in refused]
+
+
+# Staff find people through the directory (users.view, GET /users) and name anyone live there.
+DIRECTORY = "users.view"
+
+
+def _scoped(subject: Subject) -> Subject | None:
+    """Whom the portal scope binds when naming people (D-237): anyone without the directory.
+
+    Decided by who the person is, never by how they came in (the client header is theirs to
+    set), so a requester can't widen their scope by calling the API another way.
+    """
+    return None if subject.holds(DIRECTORY) else subject
+
+
+async def portal_people_scope(session: AsyncSession) -> identity_access.NameScope:
+    """The tenant's portal scope for naming people (D-237; "site" until an admin changes it)."""
+    scope = await session.scalar(select(WorkItemPortalSettings.people_search_scope))
+    return cast("identity_access.NameScope", scope or "site")
 
 
 async def _check_request_details(
@@ -3181,7 +3217,7 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     started = _started(item, cat)
     item_problems, missing = _answers_waiting(item, answers_later=answers_later)
     problems += item_problems
-    problems += await _person_answer_problems(session, item, values)
+    problems += await _person_answer_problems(session, item, values, requester=_scoped(subject))
     problems += await lookup_answer_problems(session, subject, item, values)
     problems += [
         p
@@ -7481,7 +7517,9 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
     }
     item = await _request_item(session, subject, SERVICE_REQUEST, values)
     problems = [] if item is None else list(item.answer_problems)
-    problems += await _person_answer_problems(session, item, values)
+    problems += await _person_answer_problems(
+        session, item, values, requester=_scoped(subject), sent=set(answers)
+    )
     problems += await lookup_answer_problems(session, subject, item, values)
     if problems:
         raise await _value_errors(session, SERVICE_REQUEST, problems)

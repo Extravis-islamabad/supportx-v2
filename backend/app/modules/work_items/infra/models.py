@@ -2390,6 +2390,10 @@ class WorkItemPortalSettings(Timestamps, Actors, Versioned, Base):
             "search_sources <@ ARRAY['items', 'articles', 'announcements', 'requests']::varchar[]",
             name="search_sources_known",
         ),
+        CheckConstraint(
+            "people_search_scope IN ('site', 'department', 'everyone')",
+            name="people_search_scope_code",
+        ),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -2404,6 +2408,9 @@ class WorkItemPortalSettings(Timestamps, Actors, Versioned, Base):
     profile_editing: Mapped[bool] = mapped_column(Boolean, server_default="true")
     # Requesters get reminders about what waits for them (REQ-PRT-031 "requester reminders").
     requester_reminders: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # Whom a requester may find and name on a request form (D-237 point 8; migration 0273): their
+    # own site (the default), their department, or everyone. Decided on the server, never sent.
+    people_search_scope: Mapped[str] = mapped_column(String(12), server_default="site")
 
 
 # --- stages (WP-058a, ADR-041) ------------------------------------------------------------------

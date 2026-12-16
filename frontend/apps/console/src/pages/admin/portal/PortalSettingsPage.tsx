@@ -30,6 +30,7 @@ import {
   useServiceRequestSettingsChange,
   type OnBehalfScope,
   type PortalSearchSource,
+  type PortalSettings,
 } from '@supportx/api-client';
 import { useTenantChannel } from '@supportx/realtime';
 import {
@@ -46,6 +47,9 @@ import {
 
 const SOURCES: PortalSearchSource[] = ['items', 'articles', 'announcements', 'requests'];
 const SCOPES: OnBehalfScope[] = ['same_department', 'same_site', 'all_requesters', 'all_users'];
+// Whom requesters can find when a request form asks for a person (D-237; "site" by default).
+type PeopleScope = PortalSettings['people_search_scope'];
+const PEOPLE_SCOPES: PeopleScope[] = ['site', 'department', 'everyone'];
 // Settings that come with their own work packages: shown, explained, not yet switchable.
 // REQ-PRT-031: cost to requesters is now a real setting (the catalog's); the rest stay later.
 const LATER = ['own_assets', 'public_pages', 'guest_requests', 'self_registration'];
@@ -137,6 +141,7 @@ export function PortalSettingsPage() {
       sources: portal.data?.search_sources ?? [],
       profileEditing: portal.data?.profile_editing ?? false,
       reminders: portal.data?.requester_reminders ?? false,
+      peopleScope: portal.data?.people_search_scope ?? 'site',
       cancelMode: incidents.data?.requester_cancel ?? 'off',
       editFields: [...(incidents.data?.requester_edit_fields ?? [])],
       seePrices: catalog.data?.requesters_see_prices ?? false,
@@ -214,6 +219,7 @@ export function PortalSettingsPage() {
           ? {}
           : { profile_editing: changed.profileEditing }),
         ...(changed.reminders === undefined ? {} : { requester_reminders: changed.reminders }),
+        ...(changed.peopleScope === undefined ? {} : { people_search_scope: changed.peopleScope }),
       };
       if (Object.keys(forPortal).length > 0) {
         await portalChange.mutateAsync({ body: forPortal, version: p.version });
@@ -345,6 +351,25 @@ export function PortalSettingsPage() {
               set({ onBehalf: scope });
             }}
             options={SCOPES.map((s) => ({ value: s, label: t(`work_item_on_behalf_scope.${s}`) }))}
+          />
+        </Setting>
+        <Setting
+          name={t('portal_settings.people_scope')}
+          hint={t('portal_settings.people_scope_hint')}
+          testId="ps-people-scope"
+        >
+          <Select
+            disabled={!writable}
+            aria-label={t('portal_settings.people_scope')}
+            style={{ minWidth: 240 }}
+            value={draft.peopleScope}
+            onChange={(scope: PeopleScope) => {
+              set({ peopleScope: scope });
+            }}
+            options={PEOPLE_SCOPES.map((s) => ({
+              value: s,
+              label: t(`portal_settings.people_scope.${s}`),
+            }))}
           />
         </Setting>
       </SettingsCard>
