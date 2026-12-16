@@ -1,8 +1,9 @@
+import { FolderOpenOutlined } from '@ant-design/icons';
 import { Breadcrumb, Flex, Skeleton, Typography } from 'antd';
 import { Link, useParams } from 'react-router';
 
 import { usePortalKbTopicArticles, usePortalKbTopics } from '@supportx/api-client';
-import { useAppearance, useLabel } from '@supportx/ui';
+import { EmptyState, useAppearance, useLabel } from '@supportx/ui';
 
 import { NotFoundPage } from '../NotFoundPage';
 import { readingLanguage, topicName, useKnowledgeLists } from './model';
@@ -46,7 +47,13 @@ export function KnowledgeTopicPage() {
       <ArticleList
         rows={articles.data}
         loading={articles.isLoading}
-        empty={t('knowledge.portal.topic_empty')}
+        empty={
+          <EmptyState
+            icon={<FolderOpenOutlined />}
+            title={t('knowledge.portal.topic_empty')}
+            testId="portal-kb-topic-empty"
+          />
+        }
         testId="portal-kb-topic-articles"
       />
     </Flex>

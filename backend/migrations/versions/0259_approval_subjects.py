@@ -21,7 +21,7 @@ while any tenant has a row of another kind (rule 5h), then drops the additions; 
 is NOT NULL again.
 
 Revision ID: 0259
-Revises: 0246 (main's head today; re-pointed at its queue turn)
+Revises: 0258 (main's head at its queue turn)
 Created: 2026-12-15
 """
 
@@ -32,7 +32,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0259"
-down_revision: str | None = "0246"  # re-pointed to main's head at its queue turn
+down_revision: str | None = "0258"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -60,6 +60,7 @@ export const en = {
   'announcements.more': 'Show more',
   'announcements.new': 'New announcement',
   'announcements.none_live': 'There are no announcements right now.',
+  'announcements.none_live_hint': 'When the service desk posts news or an outage, it shows here.',
   'announcements.none_yet': 'No announcements yet.',
   'announcements.one': 'Announcement',
   'announcements.published_on': 'Published {{time}}',

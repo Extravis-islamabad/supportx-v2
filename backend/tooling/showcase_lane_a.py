@@ -491,12 +491,18 @@ async def ensure_featured(api: Api) -> int:
     for item in items:
         if (item.get("names") or {}).get("en") not in FEATURED:
             continue
-        await api.call(
+        saved = await api.call(
             "PATCH",
             f"/api/v1/catalog/items/{item['id']}",
             json={"featured": True},
             version=item["version"],
         )
+        # A published item's edits wait in its draft (WP-047b S4a, REQ-CAT-025 AC3): publish it,
+        # so the portal shows it featured and a re-run finds it so (nothing twice).
+        if saved.get("unpublished"):
+            await api.call(
+                "POST", f"/api/v1/catalog/items/{item['id']}/publish", version=saved["version"]
+            )
         done += 1
     return done
 

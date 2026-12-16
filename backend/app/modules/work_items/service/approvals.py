@@ -26,6 +26,8 @@ from app.core.errors import Conflict, NotFound, PermissionDenied
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules import service_catalog
+from app.modules.audit import WORKER
+from app.modules.audit import record as record_audit
 from app.modules.identity_access import Subject, person_placement
 from app.modules.work_items.domain import approval_reminders as rules_reminders
 from app.modules.work_items.domain import approvals as rules
@@ -329,6 +331,11 @@ async def decide(  # noqa: PLR0913 - the decision and its context, explicit
     row = _still_open(row)
     if not _may_decide(subject, wtype, row):
         raise PermissionDenied(code="not_an_approver")
+    # D-223: never one's own record through one's own group, also for a row that predates it or
+    # someone who joined the group while the level waited. The refusal rolls this transaction
+    # back; the decision route's error observer audits the attempt in its own (log_refusal).
+    if await stage_approvals.own_group_decider(session, wtype, record, row) is not None:
+        raise PermissionDenied(code="approval_own_request")
     if rules.blocked_for_self(
         subject.user_id,
         requested_by=record.requester_id,
@@ -367,6 +374,20 @@ async def decide(  # noqa: PLR0913 - the decision and its context, explicit
     row.version += 1
     await session.flush()
     await approval_event(session, record, row, "decided")
+    if approved and subject.user_id in {record.requester_id, requested_for(record)}:
+        # D-223 answer (Haider, 2026-12-15): one's own request is approved only where the
+        # catalogue item allows self-approval, directly or through one's own group, and every
+        # such approval is audited as self-approved (an own-side rejection is not one; lane B's
+        # #964 note). Here, so the record page, the inbox, bulk
+        # approval, the mail and the link all tag it the same way.
+        await record_audit(
+            session,
+            action_code=f"{record.type}.approval_self_approved",
+            facts=session.info.get(stage_approvals.REQUEST_FACTS, WORKER),
+            object_type=record.type,
+            object_id=str(record.id),
+            details={"display_id": record.display_id, "approval_id": str(row.id)},
+        )
     await action_links.revoke_for(session, LINK_OBJECT, row.id)  # decided another way
     await clarification_rows.end_open(session, record, [row.id], ClarificationEnd.DECIDED)
     await close_family(session, record, row)  # REQ-SR-036 AC2: the first of them settles it
@@ -615,7 +636,9 @@ async def _finish(
     technician = record.technician_id
     item = None
     if status is ApprovalStatus.APPROVED and record.catalog_item_id is not None:
-        item = await service_catalog.item_decides(session, record.catalog_item_id)
+        item = await service_catalog.item_decides(
+            session, record.catalog_item_id, record.catalog_item_version
+        )
         if item is not None:
             technician = sr_rules.after_approval(
                 sr_rules.ItemDecides(

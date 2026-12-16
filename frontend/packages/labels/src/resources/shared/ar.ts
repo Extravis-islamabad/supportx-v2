@@ -389,6 +389,7 @@ export const ar: LabelResource = {
   'nav.open_menu': 'افتح القائمة',
   'nav.problems': 'المشكلات',
   'nav.profile': 'ملفي الشخصي',
+  'nav.purchasing': 'المشتريات',
   'nav.releases': 'الإصدارات',
   'nav.reports': 'التقارير',
   'nav.requester_portal': 'بوابة مقدمي الطلبات',

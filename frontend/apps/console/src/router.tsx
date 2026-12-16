@@ -59,6 +59,32 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        // WP-065 B1: purchase orders.
+        path: 'purchasing',
+        handle: { section: 'purchasing' },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PurchaseOrdersPage')).PurchaseOrdersPage,
+            }),
+          },
+          {
+            path: 'orders/new',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))
+                .NewPurchaseOrderPage,
+            }),
+          },
+          {
+            path: 'orders/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PurchaseOrderPage')).PurchaseOrderPage,
+            }),
+          },
+        ],
+      },
+      {
         // WP-049a s2: the asset list, vendors and one asset.
         path: 'assets',
         handle: { section: 'assets' },
@@ -264,6 +290,14 @@ export const routes: RouteObject[] = [
             path: 'new',
             lazy: async () => ({
               Component: (await import('./pages/requests/NewRequestPage')).NewRequestPage,
+            }),
+          },
+          {
+            // WP-047b S3 (REQ-CAT-029): the technical catalogue view, for staff.
+            path: 'catalog',
+            lazy: async () => ({
+              Component: (await import('./pages/requests/TechnicalCatalogPage'))
+                .TechnicalCatalogPage,
             }),
           },
           {
