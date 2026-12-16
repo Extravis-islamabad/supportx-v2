@@ -998,6 +998,10 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/organization/branding/check` | `branding.manage` | branding.manage: all | - |
 | GET | `/api/v1/organization/branding/settings` | `branding.manage` | branding.manage: all | - |
 | PUT | `/api/v1/organization/branding/settings` | `branding.manage` | branding.manage: all | - |
+| GET | `/api/v1/organization/cost-centres` | signed_in | - | - |
+| POST | `/api/v1/organization/cost-centres` | `cost_centres.manage` | cost_centres.manage: all | - |
+| DELETE | `/api/v1/organization/cost-centres/{cost_centre_id}` | `cost_centres.manage` | cost_centres.manage: all | - |
+| PATCH | `/api/v1/organization/cost-centres/{cost_centre_id}` | `cost_centres.manage` | cost_centres.manage: all | - |
 | GET | `/api/v1/organization/departments` | `departments.view` | departments.view: all | - |
 | POST | `/api/v1/organization/departments` | `departments.manage` | departments.manage: all | - |
 | DELETE | `/api/v1/organization/departments/{department_id}` | `departments.manage` | departments.manage: all | - |
@@ -2322,6 +2326,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `contracts.edit` | all | all |
 | tenant_admin | `contracts.view` | all | all |
 | tenant_admin | `contracts.view_costs` | all | all |
+| tenant_admin | `cost_centres.manage` | all | all |
 | tenant_admin | `dashboards.create` | own | own |
 | tenant_admin | `dashboards.manage_defaults` | all | all |
 | tenant_admin | `dashboards.share` | all | all |

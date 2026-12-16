@@ -78,6 +78,7 @@ class AssetBulkChanges(BaseModel):
     location: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=10_000)
     cost_centre: str | None = Field(default=None, max_length=60)
+    cost_centre_id: uuid.UUID | None = None  # WP-065 B7 (D-231): the picker
     gl_code: str | None = Field(default=None, max_length=40)
     acquired_on: date | None = None
     warranty_expires_on: date | None = None

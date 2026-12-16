@@ -118,7 +118,26 @@ class TenantSettingsChanged(DomainEvent):
     changed_fields: list[str]
 
 
+CostCentreChange = Literal["created", "updated", "deleted"]
+
+
+class CostCentreChanged(DomainEvent):
+    """A cost centre was added, changed (code, names, owner, retired) or removed (D-231).
+
+    IDs and changed field names only: pickers and lists showing cost centres refetch them.
+    """
+
+    event_type: ClassVar[str] = "organization.cost_centre.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "cost_centre"
+
+    cost_centre_id: uuid.UUID
+    action: CostCentreChange
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    CostCentreChanged,
     TenantProvisioned,
     SiteChanged,
     SupportGroupChanged,

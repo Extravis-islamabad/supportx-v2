@@ -2094,6 +2094,15 @@ export {
   type ConfigVersionDetail,
 } from './configHistory';
 export {
+  useCostCentres,
+  useCreateCostCentre,
+  useDeleteCostCentre,
+  useUpdateCostCentre,
+  type CostCentre,
+  type CostCentreInput,
+  type CostCentrePatch,
+} from './costCentres';
+export {
   softwareKeys,
   useSoftwareCategories,
   useSoftwareChange,

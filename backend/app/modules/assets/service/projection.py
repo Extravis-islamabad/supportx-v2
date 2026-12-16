@@ -116,6 +116,10 @@ FIELDS: Mapping[str, ProjectionField] = {
         "cost_centre", _F.STRING, "report_field.cost_centre", internal=True
     ),
     "gl_code": ProjectionField("gl_code", _F.STRING, "report_field.gl_code", internal=True),
+    # WP-065 B7 (0264): the organization's cost centre by ID.
+    "cost_centre_id": ProjectionField(
+        "cost_centre_id", _F.UUID, "report_field.cost_centre_id", internal=True
+    ),
 }
 MONEY = frozenset({"purchase_price", "purchase_total", "book_value"})
 

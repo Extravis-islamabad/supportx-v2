@@ -259,6 +259,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("group.changed", AuditCategory.ORGANISATION, "organization"),
     ("group.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.created", AuditCategory.ORGANISATION, "organization"),
+    # WP-065 B7 (D-231): cost centres and their financial owners.
+    ("cost_centre.created", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.updated", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.changed", AuditCategory.ORGANISATION, "organization"),
     ("department.deleted", AuditCategory.ORGANISATION, "organization"),
     ("desk.created", AuditCategory.CONFIGURATION, "organization"),

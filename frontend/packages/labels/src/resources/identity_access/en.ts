@@ -910,6 +910,9 @@ export const en = {
   'permission.contracts.view_costs': 'See contract costs',
   'permission.contracts.view_costs.description':
     "See and set a contract's cost. Without it the cost is never shown or sent.",
+  'permission.cost_centres.manage': 'Manage cost centres',
+  'permission.cost_centres.manage.description':
+    'Add, rename, retire and remove cost centres and set their financial owners.',
   'permission.dashboards.create': 'Create dashboards',
   'permission.dashboards.create.description':
     'Make your own dashboards and copy ready-made or shared ones.',
@@ -1347,6 +1350,7 @@ export const en = {
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'Configuration',
   'permission_module.contracts': 'Contracts',
+  'permission_module.cost_centres': 'Cost centres',
   'permission_module.dashboards': 'Dashboards',
   'permission_module.departments': 'Departments',
   'permission_module.files': 'Files',

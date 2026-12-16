@@ -38,6 +38,7 @@ const asset: AssetRecord = {
   expires_on: null,
   description: null,
   cost_centre: 'CC-10',
+  cost_centre_id: null,
   gl_code: 'GL-6100',
   custom: {},
   created_at: '2025-11-01T00:00:00Z',
@@ -57,6 +58,7 @@ const money: AssetFinancials = {
   total_cost: '1400.00',
   book_value: '800.00',
   cost_centre: 'CC-10',
+  cost_centre_id: null,
   gl_code: 'GL-6100',
   depreciation: {
     method: 'straight_line',
