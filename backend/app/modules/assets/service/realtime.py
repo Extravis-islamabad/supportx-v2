@@ -130,6 +130,28 @@ async def _catalogue_changed(envelope: EventEnvelope, session: AsyncSession) -> 
     )
 
 
+# WP-065 L1: the software catalogue (titles, manufacturers, categories, types) is tenant
+# reference data every software screen reads. A change goes to the tenant channel with the
+# title's ID and changed field names (never its cost); open screens refetch through the API.
+SOFTWARE_CHANGED = "assets.software_changed"
+
+
+async def _software_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    title = envelope.payload.get("title_id")
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                SOFTWARE_CHANGED,
+                ids=() if title is None else (str(title),),
+                fields=tuple(envelope.payload.get("changed_fields", ())),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
 def _actor(envelope: EventEnvelope) -> str | None:
     return envelope.actor.id if envelope.actor.type == "user" else None
 
@@ -455,6 +477,9 @@ ROUTES = [
     RealtimeRoute(("assets.group.changed",), _group_changed),
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
     RealtimeRoute(("assets.asset.changed",), _asset_changed),
+    RealtimeRoute(
+        ("assets.software_title.changed", "assets.software_catalogue.changed"), _software_changed
+    ),
     RealtimeRoute(("assets.holder.changed",), _holder_changed),
     RealtimeRoute(("assets.acknowledgement.changed",), _acknowledgement_changed),
 ]

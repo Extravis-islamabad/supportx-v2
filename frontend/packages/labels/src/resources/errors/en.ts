@@ -981,6 +981,7 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
   'errors.field.sso_certificate_missing': 'The metadata has no signing certificate.',
@@ -1072,6 +1073,7 @@ export const en = {
   'errors.field.timezone_required': 'Include a time zone.',
   'errors.field.title_required': 'Enter a title.',
   'errors.field.too_deep': 'Categories have at most three levels.',
+  'errors.field.too_long': 'This is too long.',
   'errors.field.too_many': 'Too many recipients.',
   'errors.field.too_many_actions': 'A rule can have at most {{max}} actions.',
   'errors.field.too_many_addresses': 'Keep at most 20 addresses informed.',
@@ -1616,6 +1618,26 @@ export const en = {
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
   'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
+  'errors.software_category_exists': 'Another category already has this name.',
+  'errors.software_category_in_use_one': '1 software title uses this category. Move it first.',
+  'errors.software_category_in_use_other':
+    '{{count}} software titles use this category. Move them first.',
+  'errors.software_category_not_found': 'This category was not found.',
+  'errors.software_manufacturer_exists': 'Another manufacturer already has this name.',
+  'errors.software_manufacturer_not_found': 'This manufacturer was not found.',
+  'errors.software_merge_same': 'A manufacturer cannot be merged into itself.',
+  'errors.software_merge_title_clash':
+    'Both manufacturers have a title with the same name and version. Rename one first.',
+  'errors.software_title_exists':
+    'A software title with this name and version already exists for this manufacturer.',
+  'errors.software_title_not_a_suite': 'This title is not a suite.',
+  'errors.software_title_not_found': 'This software title was not found.',
+  'errors.software_type_built_in': 'A built-in type cannot be removed.',
+  'errors.software_type_exists': 'Another type already has this name.',
+  'errors.software_type_in_use_one': '1 software title has this type. Change it first.',
+  'errors.software_type_in_use_other':
+    '{{count}} software titles have this type. Change them first.',
+  'errors.software_type_not_found': 'This software type was not found.',
   'errors.special_hours_not_found': 'These special hours do not exist or were removed.',
   'errors.sso_not_tested': 'Test the set-up with a sign-in before switching it on.',
   'errors.sso_provider_limit': 'You can have at most {{max}} single sign-on set-ups.',

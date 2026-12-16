@@ -270,6 +270,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "purchase_orders.cancel",
             "purchase_orders.delete",
         ),
+        # WP-065 L1 (the software catalogue): licences and their costs are commercial, outside
+        # the desk; support neither reads nor changes the catalogue.
+        **_never("not_desk", "software.view", "software.manage", "software.configure"),
     }
 )
 

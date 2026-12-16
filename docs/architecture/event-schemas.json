@@ -1943,6 +1943,68 @@
         "type": "object"
       }
     },
+    "assets.software_catalogue.changed": {
+      "1": {
+        "description": "A software manufacturer, category or type was added, changed, merged or removed.",
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "manufacturer",
+              "category",
+              "type"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "item_id"
+        ],
+        "title": "SoftwareCatalogueChanged",
+        "type": "object"
+      }
+    },
+    "assets.software_title.changed": {
+      "1": {
+        "description": "A software title was added, changed or removed (WP-065 L1; REQ-SAM-001).\n\nIDs and changed field names only (rule 5c): the cost never travels in an event.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "title_id": {
+            "format": "uuid",
+            "title": "Title Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title_id",
+          "change",
+          "changed_fields"
+        ],
+        "title": "SoftwareTitleChanged",
+        "type": "object"
+      }
+    },
     "assets.stock.low": {
       "1": {
         "description": "Stock fell to or below its minimum (REQ-AST-035 AC1): once, until it rises above again.",
