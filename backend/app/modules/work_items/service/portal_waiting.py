@@ -119,7 +119,9 @@ async def _stage_counts(
     """Each request's number of approval stages.
 
     Its snapshot's count (WP-047a S2a), else the highest stage it has rows for (a request from
-    before snapshots).
+    before snapshots). A stage whose condition may skip it still counts, so when a later stage
+    is skipped the total reads one more than the request runs (lane A, #996: a known limit;
+    counting only the stages it will run needs the conditions evaluated here).
     """
     if not record_ids:
         return {}
@@ -127,7 +129,7 @@ async def _stage_counts(
         select(WorkItem.id, WorkItem.approval_stages).where(WorkItem.id.in_(record_ids))
     )
     counts: dict[uuid.UUID, int] = {}
-    for record_id, raw in rows.tuples():
+    for record_id, raw in rows:
         with contextlib.suppress(stage_snapshot.SnapshotShapeError):
             if raw is not None:
                 counts[record_id] = len(stage_snapshot.from_json(raw))
@@ -141,7 +143,7 @@ async def _stage_counts(
             )
             .group_by(WorkItemApproval.work_item_id)
         )
-        for record_id, top in highest.tuples():
+        for record_id, top in highest:
             if record_id is not None and top is not None:
                 counts[record_id] = int(top)
     return counts
@@ -158,7 +160,7 @@ async def _group_names(
             WorkItem.id.in_(record_ids), WorkItem.group_id.is_not(None)
         )
     )
-    of = {r: g for r, g in rows.tuples() if g is not None}
+    of = {r: g for r, g in rows if g is not None}
     names = await support_group_names(session, sorted(set(of.values())))
     return {r: names[g] for r, g in of.items() if g in names}
 
