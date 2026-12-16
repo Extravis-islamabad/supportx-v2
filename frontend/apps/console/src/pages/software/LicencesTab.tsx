@@ -21,6 +21,7 @@ import {
   useSoftwareLicences,
   useSoftwareLicenceTypes,
   useSoftwareTitles,
+  useTenantSettings,
   useVendors,
   type SoftwareLicenceRow,
   type SoftwareLicenceType,
@@ -112,6 +113,7 @@ export function LicencesTab() {
   const t = useLabel();
   const access = useAccess();
   const { formatDay } = useDateTime();
+  const { intlLocale } = useAppearance();
   const typeName = useLicenceTypeName();
   const licences = useSoftwareLicences({});
   const renewals = useSoftwareLicences({ expiringWithin: RENEWAL_DAYS });
@@ -216,7 +218,7 @@ export function LicencesTab() {
               ) : row.quantity === null ? (
                 t('software.licences.unlimited')
               ) : (
-                <bdi>{row.quantity.toLocaleString()}</bdi>
+                <bdi>{row.quantity.toLocaleString(intlLocale)}</bdi>
               ),
           },
           {
@@ -309,8 +311,9 @@ export function LicencesTab() {
         <Typography.Paragraph type="secondary">
           {t('software.licences.revealed_help')}
         </Typography.Paragraph>
-        {revealed?.keys.map((key) => (
-          <Typography.Paragraph key={key} copyable code>
+        {revealed?.keys.map((key, index) => (
+          // The position, never the secret itself, as React's key (the coordinator's #993 nit).
+          <Typography.Paragraph key={`revealed-${String(index)}`} copyable code>
             <bdi dir="ltr">{key}</bdi>
           </Typography.Paragraph>
         ))}
@@ -350,6 +353,10 @@ function LicenceDialog({
   const change = useSoftwareLicenceChange();
   const { problems, show } = useAssetSaveProblems();
   const seesCost = access.can('assets.view_financials');
+  // The cost is in the licence's currency, or the tenant's for a new one (as contracts and PO
+  // prices are; the coordinator's #993 review).
+  const base = useTenantSettings(seesCost && row === null).data?.base_currency;
+  const currency = row?.currency ?? base ?? null;
   const set = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
   };
@@ -378,7 +385,10 @@ function LicenceDialog({
       cost_centre_id: draft.cost_centre_id,
       description: blank(draft.description),
       ...(seesCost
-        ? { purchase_cost: draft.purchase_cost === null ? null : draft.purchase_cost.toFixed(2) }
+        ? {
+            purchase_cost: draft.purchase_cost === null ? null : draft.purchase_cost.toFixed(2),
+            currency: draft.purchase_cost === null ? (row?.currency ?? null) : currency,
+          }
         : {}),
       // Write-only: sent only when typed (an edit with nothing typed keeps the stored keys).
       ...(keys.length > 0 ? { keys } : {}),
@@ -651,7 +661,14 @@ function LicenceDialog({
           )}
         </Flex>
         {seesCost && (
-          <Form.Item label={t('software.licences.field.purchase_cost')} htmlFor="licence-cost">
+          <Form.Item
+            label={
+              currency === null
+                ? t('software.licences.field.purchase_cost')
+                : t('software.licences.field.purchase_cost_in', { currency })
+            }
+            htmlFor="licence-cost"
+          >
             <InputNumber
               id="licence-cost"
               min={0}

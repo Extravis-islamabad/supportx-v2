@@ -1180,6 +1180,7 @@ export const ar: LabelResource = {
   'software.licences.field.kind': 'النوع',
   'software.licences.field.line': 'بند الأمر',
   'software.licences.field.purchase_cost': 'تكلفة الشراء',
+  'software.licences.field.purchase_cost_in': 'تكلفة الشراء ({{currency}})',
   'software.licences.field.renewal': 'التجديد',
   'software.licences.field.renewal_months': 'كل (أشهر)',
   'software.licences.field.upgrades': 'يرقّي الترخيص',

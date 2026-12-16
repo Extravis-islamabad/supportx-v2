@@ -1113,6 +1113,7 @@ export const en = {
   'software.licences.field.kind': 'Kind',
   'software.licences.field.line': 'Order line',
   'software.licences.field.purchase_cost': 'Purchase cost',
+  'software.licences.field.purchase_cost_in': 'Purchase cost ({{currency}})',
   'software.licences.field.renewal': 'Renewal',
   'software.licences.field.renewal_months': 'Every (months)',
   'software.licences.field.upgrades': 'Upgrades licence',

@@ -1116,6 +1116,7 @@ export const ur: LabelResource = {
   'software.licences.field.kind': 'نوعیت',
   'software.licences.field.line': 'آرڈر لائن',
   'software.licences.field.purchase_cost': 'خریداری لاگت',
+  'software.licences.field.purchase_cost_in': 'خریداری لاگت ({{currency}})',
   'software.licences.field.renewal': 'تجدید',
   'software.licences.field.renewal_months': 'ہر (مہینے)',
   'software.licences.field.upgrades': 'اپ گریڈ کردہ لائسنس',
