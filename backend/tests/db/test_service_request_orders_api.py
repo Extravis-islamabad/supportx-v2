@@ -10,8 +10,10 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+import asyncpg
 import pytest
 from sqlalchemy import select, update
+from sqlalchemy.exc import DBAPIError
 
 from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
@@ -74,6 +76,11 @@ async def test_ac1_one_request_per_line_in_one_order(world: World) -> None:
     kids = await children(world, body["id"])
     assert len(kids) == 2
     assert [r["id"] for r in body["requests"]] == [str(k["id"]) for k in kids]
+    assert {r["part"] for r in body["requests"]} == {"in_progress"}
+    # The portal's request page finds its order from the request (the "Part of" strip).
+    shown = await world.call("GET", f"/portal/service-requests/{kids[0]['id']}", a, a.requester)
+    assert shown.status_code == 200, shown.text
+    assert shown.json()["order_id"] == body["id"]
     events = await world.sql(
         "SELECT event_type FROM outbox_events WHERE aggregate_id = $1", body["id"]
     )
@@ -84,6 +91,7 @@ async def test_ac1_a_bad_line_leaves_nothing_and_says_which(world: World) -> Non
     a = world.a
     good = await an_item(world, a)
     before = await world.sql("SELECT count(*) AS n FROM service_request_orders")
+    raised = await world.sql("SELECT count(*) AS n FROM work_items WHERE tenant_id = $1", a.tenant)
     bad = line(good, "not-a-choice")
     made = await submit(world, a, a.requester, [line(good), bad])
     assert made.status_code == 422, made.text
@@ -91,7 +99,9 @@ async def test_ac1_a_bad_line_leaves_nothing_and_says_which(world: World) -> Non
     assert fields, made.text
     assert all(f.startswith("body.lines.1.") for f in fields), fields
     after = await world.sql("SELECT count(*) AS n FROM service_request_orders")
-    assert after[0]["n"] == before[0]["n"]  # all or none: no order, no first request
+    assert after[0]["n"] == before[0]["n"]  # all or none: no order ...
+    now = await world.sql("SELECT count(*) AS n FROM work_items WHERE tenant_id = $1", a.tenant)
+    assert now[0]["n"] == raised[0]["n"]  # ... and no first request
 
 
 async def test_ac1_a_retried_key_returns_the_first_order(world: World) -> None:
@@ -144,6 +154,7 @@ async def test_more_than_twenty_lines_is_refused(world: World) -> None:
     item = await an_item(world, a)
     made = await submit(world, a, a.requester, [line(item)] * 21)
     assert made.status_code == 422, made.text
+    assert [e["field"] for e in made.json()["errors"]] == ["body.lines"], made.text
 
 
 async def test_reading_shows_only_what_the_reader_sees(world: World) -> None:
@@ -286,3 +297,44 @@ async def test_rls_another_tenant_never_reads_or_writes_orders(world: World) -> 
             assert updated.rowcount == 0  # type: ignore[attr-defined]  # CursorResult at runtime
     finally:
         await database.dispose()
+
+
+async def test_rls_another_tenant_never_inserts_an_order_for_a(world: World) -> None:
+    a, b = world.a, world.b
+    database = Database(
+        create_engine(world.db.app_url, application_name="tests", use_null_pool=True)
+    )
+    try:
+        async with database.tenant_session(TenantContext(b.tenant)) as session:
+            session.add(
+                ServiceRequestOrder(
+                    id=uuid.uuid4(),
+                    tenant_id=a.tenant,
+                    display_id="ORD-999999",
+                    requester_id=a.requester,
+                    submitted_by=a.requester,
+                    channel="api",
+                    source="cart",
+                    status="open",
+                )
+            )
+            with pytest.raises(DBAPIError):  # WITH CHECK: a row for tenant A from B's session
+                await session.flush()
+    finally:
+        await database.dispose()
+
+
+async def test_a_request_never_joins_another_tenants_order(world: World) -> None:
+    """The same-tenant key (fk_work_items_order on tenant_id, order_id): even a statement that
+    skips RLS can't put B's request into A's order."""
+    a, b = world.a, world.b
+    theirs = await submit(world, a, a.requester, [line(await an_item(world, a))])
+    ours = await submit(world, b, b.requester, [line(await an_item(world, b))])
+    assert (theirs.status_code, ours.status_code) == (201, 201), ours.text
+    (child,) = await children(world, ours.json()["id"])
+    with pytest.raises(asyncpg.ForeignKeyViolationError):
+        await world.sql(
+            "UPDATE work_items SET order_id = $1 WHERE id = $2",
+            uuid.UUID(theirs.json()["id"]),
+            child["id"],
+        )
