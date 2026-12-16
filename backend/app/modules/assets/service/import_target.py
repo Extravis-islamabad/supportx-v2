@@ -97,15 +97,18 @@ class AssetsTarget:
         words: dict[str, set[str]] = {}
         for heading, key in COLUMNS[self.kind].items():
             words.setdefault(key, set()).add(heading)
-        matches = {m.value for m in MATCHES[self.kind]}
+        matches = [m.value for m in MATCHES[self.kind]]
+        # The match fields first, in MATCHES' order: a run with no key asked for takes the
+        # first (domain.default_match_key), the same one `_match` falls back to.
+        order = [*[k for k in matches if k in words], *[k for k in words if k not in matches]]
         return [
             FieldSpec(
                 key,
                 f"asset_import_column.{key}",
                 match_key=key in matches,
-                words=frozenset(found),
+                words=frozenset(words[key]),
             )
-            for key, found in words.items()
+            for key in order
         ]
 
     def _match(self, context: RunContext) -> ImportMatch:
@@ -192,7 +195,11 @@ class AssetsTarget:
         decision: ImportDecision,
         merge_into: uuid.UUID | None,
     ) -> RowResult:
-        """The asset import holds no row for review (its rows match by key or fail)."""
+        """Unreachable: no assets row is ever held for review.
+
+        Each row matches by key or fails, so the core's decide() never gets here; a call is
+        refused all the same.
+        """
         del session, actor, context, decision, merge_into
         return RowResult(
             row.number, ImportOutcome.FAILED, problems=(Problem("row", "invalid_value"),)

@@ -194,7 +194,10 @@ async def _batches(job: _Job, rows: AsyncIterator[SourceRow], after: int) -> boo
     pending: list[SourceRow] = []
     async for row in rows:
         if row.number <= after:
-            continue  # committed before a restart (a replayable reader)
+            # Committed before a restart (a replayable reader): not applied again, but its key
+            # is remembered, so a later copy is still refused (lane A's #988 review, point 2).
+            job.keys.first_row(_key(job, domain.mapped(row.cells, job.mapping)), row.number)
+            continue
         pending.append(row)
         if len(pending) >= domain.BATCH:
             left = await _one_batch(job, pending)
@@ -209,6 +212,12 @@ async def _batches(job: _Job, rows: AsyncIterator[SourceRow], after: int) -> boo
     return True
 
 
+def _key(job: _Job, values: dict[str, str]) -> str:
+    """A row's match key value ("" when the run has none)."""
+    key_field = job.context.match_key
+    return values.get(key_field, "") if key_field else ""
+
+
 def _split(job: _Job, batch: Sequence[SourceRow]) -> tuple[list[RowInput], list[RowResult]]:
     """The batch's rows for the target, and the ones the core refuses itself.
 
@@ -219,7 +228,7 @@ def _split(job: _Job, batch: Sequence[SourceRow]) -> tuple[list[RowInput], list[
     key_field = job.context.match_key
     for row in batch:
         values = domain.mapped(row.cells, job.mapping)
-        first = job.keys.first_row(values.get(key_field, "") if key_field else "", row.number)
+        first = job.keys.first_row(_key(job, values), row.number)
         if first is None:
             inputs.append(RowInput(row.number, values))
             continue
@@ -261,18 +270,29 @@ async def _one_batch(job: _Job, batch: list[SourceRow]) -> list[SourceRow] | Non
             return None
         inputs, early = _split(job, batch)
         results = await _through_target(session, job, inputs)
-        done = {r.number for r in results} | {r.number for r in early}
+        # Only the batch's unbroken run of finished rows counts now (lane A's #988 review,
+        # point 1): a duplicate refused early but AFTER a row the target left for later waits
+        # its turn, so `resume_after` never passes a row that was not applied.
+        finished = {r.number: r for r in [*early, *results]}
+        taken: list[RowResult] = []
+        for row in batch:
+            result = finished.get(row.number)
+            if result is None:
+                break
+            taken.append(result)
+        if not taken:
+            msg = f"import target {job.target.code!r} applied no row of a batch"
+            raise RuntimeError(msg)  # a target must take at least one row (the port's contract)
         counts = counts_of(run)
-        for result in sorted([*early, *results], key=lambda r: r.number):
+        for result in taken:
             counts.add(result.outcome)
             if result.outcome in domain.KEPT:
                 session.add(_kept(run, result))
         _store_counts(run, counts)
-        if done:
-            run.resume_after = max(done)  # in this batch's own transaction (§4)
+        run.resume_after = taken[-1].number  # in this batch's own transaction (§4)
         run.version += 1
         await changed(session, run)
-        return [row for row in batch if row.number not in done]
+        return list(batch[len(taken) :])
 
 
 def _kept(run: ImportRun, result: RowResult) -> ImportRow:

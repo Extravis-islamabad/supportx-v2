@@ -176,6 +176,7 @@ async def start(  # noqa: PLR0913 - the upload's facts, explicit
     except sheets.SheetRefused as refused:
         raise _refused(refused) from None
     fields = {spec.key: spec for spec in found.fields()}
+    match_key = domain.default_match_key(list(fields.values()), match_key)
     problems = domain.mapping_problems(mapping, fields, match_key)
     if problems:
         raise ValidationFailed(

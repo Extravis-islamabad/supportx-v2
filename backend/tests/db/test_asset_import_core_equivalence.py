@@ -230,3 +230,21 @@ async def test_the_asset_limit_stops_both_at_the_same_row(world: World) -> None:
         free=2,
     )
     assert done[0] == (2, 0, 2)
+
+
+async def test_the_dry_run_limit_holds_across_batches_the_same(world: World) -> None:
+    """Lane A's #988 review: free=2 over a file longer than one batch. The dry run's slots live
+    for the job (the target's Prepared holds its Lookups), so the second batch still knows."""
+    from app.shared.imports.domain import BATCH  # noqa: PLC0415 - this test only
+
+    rows = BATCH + 3
+    done = await _same(
+        world,
+        [
+            "Name,Product,Serial number",
+            *[f"B{n},EQ laptop {{P}},EQ-{{P}}-B{n}" for n in range(rows)],
+        ],
+        mode="add",
+        free=2,
+    )
+    assert done[0] == (2, 0, rows - 2)

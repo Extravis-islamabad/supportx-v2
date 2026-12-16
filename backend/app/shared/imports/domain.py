@@ -285,13 +285,26 @@ class DuplicateKeys:
     seen: dict[str, int] = field(default_factory=dict)
 
     def first_row(self, key: str, row: int) -> int | None:
-        """The row that already had `key`, or None (and `row` is remembered for it)."""
+        """The row that already had `key`, or None (and `row` is remembered for it).
+
+        Asking again for the row that first had the key answers None: a row the target left
+        for the next batch is split again, and must not be refused as a copy of itself.
+        """
         if not key:
             return None
-        earlier = self.seen.get(key)
-        if earlier is None:
-            self.seen[key] = row
-        return earlier
+        earlier = self.seen.setdefault(key, row)
+        return None if earlier == row else earlier
+
+
+def default_match_key(fields: Sequence["FieldSpec"], match_key: str | None) -> str | None:
+    """The run's match key: the one asked for, else the target's first possible one.
+
+    The core refuses a key twice in one file (§4) by the run's match key, so a run of a target
+    that matches records must have one (lane A's #988 review, point 3).
+    """
+    if match_key is not None:
+        return match_key
+    return next((spec.key for spec in fields if spec.match_key), None)
 
 
 def next_status(

@@ -61,6 +61,7 @@ class WidgetTarget:
     permission = "incidents.view"
     limits = Limits(max_columns=5)
     crash_after: int | None = None  # raise once this many rows were applied (a dying worker)
+    per_call: int | None = None  # take at most this many rows a call (its time was up)
     applied = 0
 
     def fields(self) -> Sequence[FieldSpec]:
@@ -85,6 +86,8 @@ class WidgetTarget:
     ) -> Sequence[RowResult]:
         found: list[RowResult] = []
         for row in rows:
+            if self.per_call is not None and len(found) >= self.per_call:
+                break  # the rest go to the core's next batch
             name = row.values.get("name", "")
             if name == "bad":
                 found.append(
@@ -491,3 +494,33 @@ async def test_erasure_reaches_imports_as_actor_and_as_subject(world: World, wid
         await database.dispose()
     run = await _run(world, a, theirs)
     assert (run["failed_count"], run["needs_review_count"]) == (1, 1)  # counts stay
+
+
+async def test_a_resume_never_skips_a_row_or_forgets_a_key(world: World, widget: Any) -> None:  # noqa: ANN401
+    """Lane A's #988 review, points 1 and 2.
+
+    The target stops after two rows while a duplicate further on was already refused: the
+    resume mark stays at the last applied row (not the duplicate's), and after a crash the
+    restarted run still refuses that duplicate of a row committed before the restart.
+    """
+    a = world.a
+    before = await _counter(world, a)
+    widget.per_call, widget.crash_after = 2, 3
+    run_id = await _new_run(world, a, dry_run=False)
+    data = [[f"K{i}", f"n{i}"] for i in range(6)] + [["K1", "again"]]  # rows 2-7, then row 8
+    reader = ListReader(["Key", "Name"], data)
+    with pytest.raises(RuntimeError, match="worker died"):
+        await _process(world, a, run_id, reader)
+    mid = await _run(world, a, run_id)
+    assert mid["resume_after"] == 3  # rows 2 and 3, never the refused row 8
+    assert await _counter(world, a) == before + 2
+    widget.per_call = None
+    await _process(world, a, run_id, reader)  # the worker again, with no keys in memory
+    run = await _run(world, a, run_id)
+    assert (run["status"], run["created_count"], run["failed_count"]) == ("done", 6, 1)
+    assert await _counter(world, a) == before + 6
+    kept = await _kept(world, run_id)
+    assert [(k["row_number"], k["problems"][0]["code"]) for k in kept] == [
+        (8, domain.DUPLICATE_IN_FILE)
+    ]
+    assert kept[0]["problems"][0]["params"] == {"row": 3}

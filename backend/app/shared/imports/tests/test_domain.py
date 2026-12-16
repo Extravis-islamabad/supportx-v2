@@ -114,3 +114,21 @@ def test_next_status(
         domain.ImportRunStatus.RUNNING, dry_run=dry, failed=failed, cancelled=cancelled
     )
     assert got is expected
+
+
+def test_a_row_left_for_later_is_not_a_copy_of_itself() -> None:
+    keys = domain.DuplicateKeys()
+    assert keys.first_row("K1", 3) is None
+    assert keys.first_row("K1", 3) is None  # split again after the target left it
+    assert keys.first_row("K1", 9) == 3
+
+
+def test_a_run_with_no_key_takes_the_targets_first_match_key() -> None:
+    fields = [
+        domain.FieldSpec("name", "f.name"),
+        domain.FieldSpec("tag", "f.tag", match_key=True),
+        domain.FieldSpec("serial", "f.serial", match_key=True),
+    ]
+    assert domain.default_match_key(fields, None) == "tag"
+    assert domain.default_match_key(fields, "serial") == "serial"
+    assert domain.default_match_key(fields[:1], None) is None
