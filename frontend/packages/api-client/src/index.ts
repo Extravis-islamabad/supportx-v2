@@ -822,6 +822,21 @@ export {
 } from './checklists';
 export { queryKeys } from './keys';
 export {
+  cartKeys,
+  cartQuery,
+  readCart,
+  isCartChanged,
+  useCart,
+  useCartCount,
+  useCartOffered,
+  useCheckCartLine,
+  useEmptyCart,
+  useSaveCart,
+  useSubmitCart,
+  type Cart,
+  type CartLine,
+} from './cart';
+export {
   orderKeys,
   useServiceRequestOrder,
   type ServiceRequestOrder,

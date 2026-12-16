@@ -469,7 +469,8 @@ describe('portal catalog', () => {
     const buttons = [...footer.querySelectorAll('button')].map((b) =>
       b.getAttribute('data-testid'),
     );
-    expect(buttons).toEqual(['portal-cat-cancel', 'portal-cat-send']);
+    // WP-047b S4b-2: Add to cart sits before Send (the primary stays last).
+    expect(buttons).toEqual(['portal-cat-cancel', 'portal-cat-add-to-cart', 'portal-cat-send']);
     expect(screen.getByTestId('portal-cat-why').textContent).toBe(
       'Answer the questions marked as required.',
     );

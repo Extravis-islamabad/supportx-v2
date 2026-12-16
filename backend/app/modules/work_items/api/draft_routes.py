@@ -61,6 +61,9 @@ class KeptDraftOut(BaseModel):
     form_key: str
     version: int
     updated_at: datetime
+    expires_at: datetime = Field(
+        description="Removed then if left untouched (kept for a while after its last save)."
+    )
     unreadable: bool = Field(description="True: the draft could not be read; discard it.")
     values: dict[str, Any] | None
 
@@ -135,6 +138,7 @@ async def get_draft(
         form_key=form_key,
         version=kept.version,
         updated_at=kept.updated_at,
+        expires_at=kept.updated_at + rules.KEPT_FOR,
         unreadable=kept.values is None,
         values=kept.values,
     )
@@ -172,6 +176,7 @@ async def put_draft(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         form_key=form_key,
         version=found.version,
         updated_at=found.updated_at,
+        expires_at=found.updated_at + rules.KEPT_FOR,
         unreadable=found.values is None,
         values=None,  # the caller has them: never sent back on a save
     )

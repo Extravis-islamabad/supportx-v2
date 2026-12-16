@@ -1,6 +1,7 @@
 import {
   ConfigProvider,
   App as AntApp,
+  Tooltip,
   Alert,
   Button,
   Flex,
@@ -15,6 +16,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
   ApiError,
+  useCart,
+  useCartCount,
   useCatalogItem,
   usePortalRequestAgain,
   useRaiseServiceRequest,
@@ -49,6 +52,7 @@ import { estimateOf, moneyText, periodText, priceText } from './price';
 import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from '../requests/AssetsField';
 import { PreviewLocked } from '../../preview/PreviewLocked';
+import { CART_MAX, cartBlock, useAddToCart } from '../cart/cartLine';
 
 const SUBJECT_MAX = 250;
 
@@ -111,6 +115,11 @@ export function CatalogItemPage() {
   // "Request again" (WP-047a S1; REQ-SR-016): ?again=<request id> fills the form from it.
   const [search] = useSearchParams();
   const again = usePortalRequestAgain(search.get('again'));
+  // WP-047b S4b-2: ?cart=<i> edits line i of the person's cart (Save to cart replaces it).
+  const cartAt = search.get('cart');
+  const cart = useCart();
+  const cartCount = useCartCount(licence.has('service_request')).data ?? 0;
+  const toCart = useAddToCart();
   const [quantity, setQuantity] = useState<number | null>(null);
   const [neededBy, setNeededBy] = useState<string | null>(null);
   const [key] = useState(() => crypto.randomUUID());
@@ -144,7 +153,15 @@ export function CatalogItemPage() {
       </Flex>
     );
   }
-  const earlier = again.data?.available === true ? again.data.answers : {};
+  const editLine = cartAt === null ? undefined : cart.data?.lines[Number(cartAt)];
+  const editing =
+    editLine?.catalog_item_id === item.id ? { index: Number(cartAt), line: editLine } : undefined;
+  const earlier =
+    editing !== undefined
+      ? (editing.line.answers ?? {})
+      : again.data?.available === true
+        ? again.data.answers
+        : {};
   // The earlier answers are the requester's own, fitted by the server to the form as it is now.
   const shown = answers ?? {
     ...startingAnswers(questions),
@@ -153,9 +170,10 @@ export function CatalogItemPage() {
   const name = textIn(item.names, locale);
   // An item with a subject template fills the subject from the answers when none is typed.
   const templated = item.subject_template != null && item.subject_template !== '';
-  const typed = subject ?? (templated ? '' : name);
+  const typed = subject ?? editing?.line.subject ?? (templated ? '' : name);
   // REQ-SR-014 (Professional): the server refuses it without the catalogue feature too.
   const asksQuantity = item.max_quantity != null && licence.has('catalog');
+  const amount = quantity ?? editing?.line.quantity ?? 1;
   const expectedAt = item.expected_delivery?.at ?? null;
   const neededEarlier = neededBy !== null && expectedAt !== null && neededBy < expectedAt;
   const description = textIn(item.descriptions, locale);
@@ -166,7 +184,7 @@ export function CatalogItemPage() {
     (item.form_sections ?? []).map((s) => s.key),
     asFormRules(item.form_rules ?? []),
     shown,
-    asksQuantity ? (quantity ?? 1) : null,
+    asksQuantity ? amount : null,
   );
   const missing = questions.filter((q) => {
     const value = withRuleValues(ruled, shown)[q.key];
@@ -183,6 +201,56 @@ export function CatalogItemPage() {
       : missing.length > 0
         ? t('requests.why.answers')
         : null;
+  // WP-047b S4b-2: what this form would add to the cart, and why it can't when it can't (a cart
+  // keeps no files, and for-whom, assets and needed-by belong to one request, not an order).
+  const asksForFiles = questions.some(
+    (q) => q.kind === 'attachment' || (q.columns ?? []).some((c) => c.kind === 'attachment'),
+  );
+  const blockKey = cartBlock({
+    asksForFiles,
+    forSomeoneElse: onBehalf !== null,
+    assets: assetIds.length > 0,
+    neededBy: neededBy !== null,
+    files: files.files.length > 0,
+  });
+  const full = editing === undefined && cartCount >= CART_MAX;
+  const cartWhy = blockKey !== null ? t(blockKey) : full ? t('portal.cart.full') : null;
+  const cartLine = {
+    catalog_item_id: item.id,
+    answers: answersToSend(ruled, sentAnswers(shown)),
+    ...(asksQuantity ? { quantity: amount } : {}),
+    ...(typed.trim() !== '' ? { subject: typed.trim() } : {}),
+  };
+  const putInCart = () => {
+    setProblems({});
+    toCart.add(cartLine, editing?.index).then(
+      () => {
+        if (editing !== undefined) {
+          void navigate('/cart');
+          return;
+        }
+        // Plain text: a toast is drawn outside the router, so no link in it (the header's cart
+        // button is the way there).
+        void message.success(t('portal.cart.added'));
+        void navigate('/catalog');
+      },
+      (error: unknown) => {
+        if (error instanceof ApiError && error.status === 422) {
+          markHandled(error);
+          setProblems(
+            Object.fromEntries(
+              error.fieldErrors.map((f) => [
+                f.field.replace(/^body\.answers\./, ''),
+                t(f.message_key, f.params ?? {}),
+              ]),
+            ),
+          );
+          return;
+        }
+        reportError(error);
+      },
+    );
+  };
   // What is included: the steps a requester may see; and who approves it first.
   const included = item.plan
     .filter((step) => !step.internal)
@@ -191,7 +259,7 @@ export function CatalogItemPage() {
   const delivery = deliveryText(t, item.expected_delivery);
   // WP-047b S1 (REQ-CAT-020, D-184): shown only when the tenant shows prices (the server says).
   const price = priceText(t, item, intlLocale);
-  const estimate = estimateOf(item, shown, asksQuantity ? (quantity ?? 1) : null);
+  const estimate = estimateOf(item, shown, asksQuantity ? amount : null);
   const approval =
     item.approval === null || item.approval.approvers.length === 0
       ? null
@@ -287,7 +355,7 @@ export function CatalogItemPage() {
                   key,
                   body: {
                     ...(typed.trim() !== '' ? { subject: typed.trim() } : {}),
-                    ...(asksQuantity ? { quantity: quantity ?? 1 } : {}),
+                    ...(asksQuantity ? { quantity: amount } : {}),
                     ...(item.asks_needed_by && neededBy !== null ? { needed_by: neededBy } : {}),
                     requester_id: session.user.id,
                     catalog_item_id: item.id,
@@ -372,7 +440,7 @@ export function CatalogItemPage() {
                   min={1}
                   max={item.max_quantity ?? 1}
                   precision={0}
-                  value={quantity ?? 1}
+                  value={amount}
                   onChange={(value) => {
                     setQuantity(value);
                   }}
@@ -441,23 +509,58 @@ export function CatalogItemPage() {
                 )
               }
               cancel={
-                <Button size="large" onClick={cancel} data-testid="portal-cat-cancel">
+                <Button
+                  size="large"
+                  onClick={editing === undefined ? cancel : () => void navigate('/cart')}
+                  data-testid="portal-cat-cancel"
+                >
                   {t('actions.cancel')}
                 </Button>
               }
               primary={
                 <PreviewLocked>
-                  <Button
-                    type="primary"
-                    size="large"
-                    htmlType="submit"
-                    disabled={!ready}
-                    loading={raise.isPending || files.sending}
-                    aria-describedby={why === null ? undefined : 'portal-cat-why'}
-                    data-testid="portal-cat-send"
-                  >
-                    {t('portal.catalog.send')}
-                  </Button>
+                  {editing !== undefined ? (
+                    <Button
+                      type="primary"
+                      size="large"
+                      disabled={!ready || cartWhy !== null}
+                      loading={toCart.pending}
+                      onClick={putInCart}
+                      data-testid="portal-cat-save-line"
+                    >
+                      {t('portal.cart.save_line')}
+                    </Button>
+                  ) : (
+                    <Flex gap={8} wrap>
+                      {licence.has('service_request') && (
+                        <Tooltip title={ready ? cartWhy : null}>
+                          {/* A disabled button gets no hover: the span carries the reason. */}
+                          <span tabIndex={ready && cartWhy !== null ? 0 : undefined}>
+                            <Button
+                              size="large"
+                              disabled={!ready || cartWhy !== null}
+                              loading={toCart.pending}
+                              onClick={putInCart}
+                              data-testid="portal-cat-add-to-cart"
+                            >
+                              {t('portal.cart.add')}
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      )}
+                      <Button
+                        type="primary"
+                        size="large"
+                        htmlType="submit"
+                        disabled={!ready}
+                        loading={raise.isPending || files.sending}
+                        aria-describedby={why === null ? undefined : 'portal-cat-why'}
+                        data-testid="portal-cat-send"
+                      >
+                        {t('portal.catalog.send')}
+                      </Button>
+                    </Flex>
+                  )}
                 </PreviewLocked>
               }
             />

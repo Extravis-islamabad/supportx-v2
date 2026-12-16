@@ -106,6 +106,14 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        // WP-047b S4b-2 (REQ-SR-013 AC4): the person's cart of catalogue items, sent as one order.
+        path: 'cart',
+        handle: { titleKey: 'portal.cart.title' },
+        lazy: async () => ({
+          Component: (await import('./pages/cart/CartPage')).CartPage,
+        }),
+      },
+      {
         // WP-047b S4b (REQ-SR-013): an order of several items, the requests in it you may see.
         path: 'service-requests/orders/:id',
         handle: { titleKey: 'portal.order.title' },

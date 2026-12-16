@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router
 
 import { clearAllKeptDrafts } from '@supportx/forms';
 import {
+  cartKeys,
   catalogKeys,
   portalSettingsKey,
   useLogout,
@@ -28,6 +29,8 @@ import {
   useLabel,
   useLicence,
 } from '@supportx/ui';
+
+import { CartButton } from './pages/cart/CartButton';
 
 const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
   { path: '/', labelKey: 'nav.home' },
@@ -104,8 +107,13 @@ export function PortalLayout() {
       if (event.type === 'access.changed') {
         refreshQueries(queryClient, catalogKeys.all); // with the first-subscribe catch-up (lane C)
       }
+      // WP-047b S4b-2: the cart changed (another tab, or the order that emptied it): its count
+      // and lines refresh. The message names the form only, never what the cart holds.
+      if (event.type === 'work_items.draft_changed' && event.ids.includes('cart')) {
+        refreshQueries(queryClient, cartKeys.all);
+      }
     },
-    { covers: [catalogKeys.all] },
+    { covers: [catalogKeys.all, cartKeys.all] },
   );
   if (session === undefined || session === null) return null;
   return (
@@ -121,6 +129,7 @@ export function PortalLayout() {
             </Typography.Text>
           </Flex>
         }
+        extra={<CartButton enabled={licence.has('service_request')} />}
         onProfile={() => void navigate('/account')}
         onLogout={() => {
           clearAllKeptDrafts(); // an explicit sign-out: the next person at this computer starts clean
