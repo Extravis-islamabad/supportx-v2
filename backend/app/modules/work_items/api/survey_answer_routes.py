@@ -155,9 +155,13 @@ async def answer_survey(
 ) -> None:
     """Once; another person's survey reads as not found. A closed one says so in its own words."""
     await service.answer(
-        session, invite_id, body.answers, channel="portal", requester_id=subject.user_id,
+        session,
+        invite_id,
+        body.answers,
+        channel="portal",
+        requester_id=subject.user_id,
         language=_language(language),
-    )  # fmt: skip
+    )
 
 
 def _language(code: str) -> str:
@@ -205,9 +209,13 @@ async def answer_by_link(
             reason = state.reason.value if state.reason is not None else "no_entitlement"
             raise ReadOnlyMode(params={"reason": reason})
         await service.answer(
-            session, invite.id, payload.answers, channel="mail", requester_id=None,
+            session,
+            invite.id,
+            payload.answers,
+            channel="mail",
+            requester_id=None,
             language=_language(payload.language),
-        )  # fmt: skip
+        )
 
 
 __all__ = ["portal_router", "public_router"]

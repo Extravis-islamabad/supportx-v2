@@ -145,6 +145,51 @@ describe('portal: your surveys', () => {
   });
 });
 
+describe('portal: your surveys in their own words (ADM-072)', () => {
+  // Lane C's #1001 review: the signed-in page too, not only the link page.
+  it('thanks in the survey own words and sends the reader language', async () => {
+    window.history.pushState({}, '', '/surveys');
+    const fake = portal({
+      // A signed-in reader's language is their profile's (Arabic here).
+      'GET /api/v1/auth/me': { body: { ...ME, user: { ...ME.user, locale: 'ar' } } },
+      'GET /api/v1/portal/surveys': {
+        body: [{ ...INVITE, survey: { ...SURVEY, thanks: 'شكرًا لك!' } }],
+      },
+      [`POST /api/v1/portal/surveys/${INVITE.invite_id}/answer`]: { status: 204 },
+    });
+    render(<App />);
+    const form = `portal-survey-form-${INVITE.invite_id}`;
+    fireEvent.click(await screen.findByText('Good'));
+    fireEvent.click(screen.getByTestId(`${form}-send`));
+    const thanks = await screen.findByTestId('portal-survey-thanks');
+    expect(thanks.textContent).toContain('شكرًا لك!');
+    const [call] = fake.find('POST', `/api/v1/portal/surveys/${INVITE.invite_id}/answer`);
+    expect(call?.url.searchParams.get('language')).toBe('ar');
+  });
+
+  it('an expired survey refuses in its own words, shown as plain text in the form', async () => {
+    window.history.pushState({}, '', '/surveys');
+    portal({
+      'GET /api/v1/portal/surveys': { body: [INVITE] },
+      [`POST /api/v1/portal/surveys/${INVITE.invite_id}/answer`]: {
+        status: 409,
+        body: {
+          ...ANSWERED.body,
+          code: 'survey_expired',
+          message_key: 'errors.survey_expired',
+          params: { message: 'This survey closed on Friday.' },
+        },
+      },
+    });
+    render(<App />);
+    const form = `portal-survey-form-${INVITE.invite_id}`;
+    fireEvent.click(await screen.findByText('Good'));
+    fireEvent.click(screen.getByTestId(`${form}-send`));
+    const words = await screen.findByTestId(`${form}-own-words`);
+    expect(words.textContent).toBe('This survey closed on Friday.');
+  });
+});
+
 describe('portal: a survey from its mail link', () => {
   const TOKEN = 'tok-abc_123';
 
