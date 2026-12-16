@@ -229,6 +229,12 @@ from app.modules.identity_access.service.people_import import (
     WHEN_READ_ONLY as PEOPLE_IMPORTS_WHEN_READ_ONLY,
 )
 from app.modules.identity_access.service.people_import import run_people_imports
+from app.modules.identity_access.service.people_names import (
+    NameScope,
+    PersonName,
+    may_name,
+    search_people_names,
+)
 from app.modules.identity_access.service.person_data import (
     ERASE_BATCH,
     MENTION_BATCH,
@@ -828,11 +834,13 @@ __all__ = [
     "MentionBatch",
     "MentionMatchKind",
     "MentionTerms",
+    "NameScope",
     "NotifiablePerson",
     "OpenDuty",
     "Origin",
     "PersonData",
     "PersonMentions",
+    "PersonName",
     "Placement",
     "PolicyService",
     "RecordFacts",
@@ -885,6 +893,7 @@ __all__ = [
     "list_group_mappings",
     "mail_recipients",
     "mapped_external_groups",
+    "may_name",
     "may_preview",
     "module",
     "names_masked",
@@ -921,6 +930,7 @@ __all__ = [
     "run_sign_in_address_job",
     "scope_filter",
     "scope_filter_on",
+    "search_people_names",
     "service_account_ids",
     "service_identity",
     "service_roles_out",

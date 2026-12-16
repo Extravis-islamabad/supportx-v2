@@ -2056,6 +2056,9 @@ export const en = {
   'portal.next.view': 'View your request',
   'portal.next.waiting_for': 'It is waiting for approval from {{names}}.',
   'portal.next.your_manager': 'your manager, {{name}}',
+  'portal.person.chosen': 'Chosen person',
+  'portal.person.nobody': 'Nobody by that name you can choose. Try another spelling.',
+  'portal.person.search': 'Search by name',
   'portal.preview.banner':
     'Previewing the portal as {{name}}. Read-only, and it does not update live.',
   'portal.preview.end': 'End preview',
@@ -2197,6 +2200,12 @@ export const en = {
   'portal_settings.on_behalf': 'Requesting for others',
   'portal_settings.on_behalf_hint':
     'Whom a requester may raise a request for. Their own direct reports always.',
+  'portal_settings.people_scope': 'Whom requesters can find when naming someone',
+  'portal_settings.people_scope.department': 'People in their department',
+  'portal_settings.people_scope.everyone': 'Everyone in the organisation',
+  'portal_settings.people_scope.site': 'People at their site',
+  'portal_settings.people_scope_hint':
+    'Applies to the person questions on request forms. Requesters see names only, never contact details.',
   'portal_settings.preview.catalog': 'Catalogue',
   'portal_settings.preview.home': 'Home',
   'portal_settings.preview.knowledge': 'Knowledge',

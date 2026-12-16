@@ -26,6 +26,7 @@ async def test_defaults_then_an_audited_change_that_stays_in_its_tenant(world: W
         "search_sources": ["items", "articles", "announcements", "requests"],
         "profile_editing": True,
         "requester_reminders": True,
+        "people_search_scope": "site",  # D-237: my site by default
         "portal_url": first.json()["portal_url"],
         "version": 1,
     }

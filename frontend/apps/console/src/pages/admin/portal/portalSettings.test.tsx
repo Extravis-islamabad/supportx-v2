@@ -12,6 +12,7 @@ const SETTINGS = {
   search_sources: ['items', 'articles', 'announcements', 'requests'],
   profile_editing: true,
   requester_reminders: true,
+  people_search_scope: 'site',
   portal_url: 'https://acme.example.com/portal/',
   version: 4,
 };
@@ -98,6 +99,31 @@ describe('console: portal settings', () => {
     const [sent] = fake.find('PATCH', '/api/v1/portal/settings');
     expect(sent?.body).toEqual({ profile_editing: false });
     expect(sent?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('sets whom requesters can find when naming someone, my site by default (D-237)', async () => {
+    window.history.pushState({}, '', '/admin/portal');
+    const fake = api();
+    render(<App />);
+    const setting = await screen.findByTestId('ps-people-scope');
+    expect(within(setting).getByText('People at their site')).toBeDefined();
+    fireEvent.mouseDown(within(setting).getByRole('combobox'));
+    // The open list's option (the on-behalf setting shows the same words as its value).
+    const option = await waitFor(() => {
+      const found = document.querySelector(
+        '.ant-select-dropdown:not(.ant-select-dropdown-hidden) [title="People in their department"]',
+      );
+      if (found === null) throw new Error('the list is not open yet');
+      return found;
+    });
+    fireEvent.click(option);
+    fireEvent.click(screen.getByTestId('settings-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', '/api/v1/portal/settings')).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', '/api/v1/portal/settings')[0]?.body).toEqual({
+      people_search_scope: 'department',
+    });
   });
 
   it('a save refused after another owner took its part says so above the bar', async () => {

@@ -488,6 +488,79 @@ async def test_a_requester_reports_for_a_colleague_within_the_scope(world: World
     assert short.status_code == 422
 
 
+async def test_a_requesters_on_behalf_search_never_matches_an_address(world: World) -> None:
+    """D-237 (lane B): a requester's picker searches names, never contact data, so it can't
+    answer "does x@corp exist?"; staff with the directory (users.view) keep e-mail search."""
+    from app.modules.identity_access import people_matching  # noqa: PLC0415 - this test only
+
+    a = world.a
+    finance = uuid.uuid4()
+    await world.sql(
+        "INSERT INTO departments (id, tenant_id, name) VALUES ($1, $2, 'Finance')",
+        finance,
+        a.tenant,
+    )
+    await world.sql(
+        "UPDATE users SET department_id = $1 WHERE id = ANY($2::uuid[])",
+        finance,
+        [a.requester, a.requester2],
+    )
+    await world.sql(
+        "UPDATE users SET email = 'qamar.zaman@finance-corp.test' WHERE id = $1", a.requester2
+    )
+    [row] = await world.sql("SELECT display_name FROM users WHERE id = $1", a.requester2)
+    name = str(row["display_name"])
+
+    async def people(text: str) -> list[str]:
+        found = await world.call(
+            "GET", f"{PORTAL}/on-behalf-people", a, a.requester, params={"search": text}
+        )
+        assert found.status_code == 200, found.text
+        return [p["id"] for p in found.json()]
+
+    for typed in ("qamar.zaman@finance-corp.test", "qamar.zaman", "finance-corp", "corp.test"):
+        assert await people(typed) == [], typed
+    assert await people(name) == [str(a.requester2)]  # the same person, by name
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant, user_id=a.admin)) as s:
+        staff = await subject_for(s, a.tenant, a.admin)
+        assert staff.holds("users.view")
+        assert a.requester2 in await people_matching(s, "qamar.zaman", viewer=staff)
+
+
+async def test_record_search_without_the_directory_never_matches_an_address(
+    world: World,
+) -> None:
+    """Lane B's #1002 review: people_matching's viewer is required, so record search matches
+    people by name only for anyone without the directory (users.view): someone who may see the
+    records but not the people can't confirm an address. Staff keep e-mail search."""
+    from tests.db.test_users_api import seed_users  # noqa: PLC0415 - this test only
+
+    a = world.a
+    (viewer,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    sees = await role(world, a, "Sees incidents, not people", [("incidents.view", "all")])
+    given = await world.call("PUT", f"/users/{viewer}/roles/{sees}", a, a.admin)
+    assert given.status_code == 204, given.text
+    await world.sql(
+        "UPDATE users SET email = 'hidden.colleague@finance-corp.test' WHERE id = $1",
+        a.requester2,
+    )
+    [row] = await world.sql("SELECT display_name FROM users WHERE id = $1", a.requester2)
+    name = str(row["display_name"])
+    record = await world.create(
+        a, a.admin, requester_id=str(a.requester), on_behalf_of_id=str(a.requester2)
+    )
+
+    async def found(user: uuid.UUID, text: str) -> bool:
+        got = await world.call("GET", "/incidents/search", a, user, params={"q": text})
+        assert got.status_code == 200, got.text
+        return record["id"] in got.text
+
+    for typed in ("hidden.colleague@finance-corp.test", "hidden.colleague", "finance-corp"):
+        assert not await found(viewer, typed), typed
+    assert await found(viewer, name)  # the same person, by name
+    assert await found(a.admin, "hidden.colleague")  # staff keep e-mail search
+
+
 async def test_audit_19_a_retried_portal_reply_with_its_key_posts_once(world: World) -> None:
     """A phone that never got the answer retries with the same Idempotency-Key: one reply, and
     the retry gets the first answer back (engineering-practices audit #19)."""

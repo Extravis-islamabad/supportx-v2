@@ -2066,6 +2066,10 @@ export const ur: LabelResource = {
   'portal.next.view': 'اپنی درخواست دیکھیں',
   'portal.next.waiting_for': 'یہ {{names}} کی منظوری کی منتظر ہے۔',
   'portal.next.your_manager': 'آپ کے مینیجر، {{name}}',
+  'portal.person.chosen': 'منتخب شخص',
+  'portal.person.nobody':
+    'اس نام کا کوئی ایسا شخص نہیں جسے آپ منتخب کر سکیں۔ کوئی اور ہجے آزمائیں۔',
+  'portal.person.search': 'نام سے تلاش کریں',
   'portal.preview.banner':
     '{{name}} کے طور پر پورٹل کا پیش منظر۔ صرف پڑھنے کے لیے، اور یہ خود بخود تازہ نہیں ہوتا۔',
   'portal.preview.end': 'پیش منظر ختم کریں',
@@ -2206,6 +2210,12 @@ export const ur: LabelResource = {
   'portal_settings.on_behalf': 'دوسروں کی طرف سے درخواست',
   'portal_settings.on_behalf_hint':
     'درخواست گزار کس کی طرف سے درخواست کر سکتا ہے۔ اپنے براہ راست ماتحت ہمیشہ۔',
+  'portal_settings.people_scope': 'کسی کا نام دیتے وقت درخواست گزار کسے تلاش کر سکتے ہیں',
+  'portal_settings.people_scope.department': 'ان کے شعبے کے لوگ',
+  'portal_settings.people_scope.everyone': 'ادارے میں سب',
+  'portal_settings.people_scope.site': 'ان کی سائٹ کے لوگ',
+  'portal_settings.people_scope_hint':
+    'یہ درخواست فارموں پر افراد والے سوالات پر لاگو ہوتا ہے۔ درخواست گزار صرف نام دیکھتے ہیں، رابطے کی تفصیلات کبھی نہیں۔',
   'portal_settings.preview.catalog': 'کیٹلاگ',
   'portal_settings.preview.home': 'ہوم',
   'portal_settings.preview.knowledge': 'معلومات',

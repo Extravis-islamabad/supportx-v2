@@ -297,6 +297,33 @@ async def test_a_grant_that_masks_names_shows_no_name_and_finds_nobody_by_one(
     assert name in staff.text
 
 
+async def test_a_support_session_finds_a_person_by_first_name_only(
+    bff: Bff,  # noqa: F811 - the reused fixture
+) -> None:
+    """D-237 (lane B's split, 12-17): the names-only match now covers first and last name too,
+    as names are shown to support by default (D-180/181); never an address in either."""
+    asker, _name, _address = await _support_session(bff)
+    await _sql(
+        bff.db,
+        "UPDATE users SET first_name = 'Zulfiqar', last_name = 'Abbasi' WHERE id = $1",
+        asker,
+    )
+    console = {"X-SupportX-Client": "console"}
+    made = await bff.client.post(
+        "/api/v1/incidents",
+        json={"subject": "Printer jam", "requester_id": str(asker)},
+        headers={"X-CSRF-Token": await _csrf(bff), **console},
+    )
+    assert made.status_code == 201, made.text
+    item = made.json()["id"]
+    for typed in ("Zulfiqar", "abbasi"):
+        found = await bff.client.get(
+            "/api/v1/incidents/search", params={"q": typed}, headers=console
+        )
+        assert found.status_code == 200, found.text
+        assert item in found.text, typed
+
+
 async def test_a_name_that_is_an_address_is_withheld_from_support(
     bff: Bff,  # noqa: F811 - the reused fixture
 ) -> None:

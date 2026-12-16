@@ -98,7 +98,7 @@ async def search(  # noqa: PLR0913 - the query and its narrowing options, explic
         )
     # A support request matches people by name only (people_matching); with names masked, never
     # by a person at all (D-173, D-180).
-    people = [] if names_masked(session) else await people_matching(session, text)
+    people = [] if names_masked(session) else await people_matching(session, text, viewer=subject)
     by_person = (
         or_(WorkItem.requester_id.in_(people), WorkItem.on_behalf_of_id.in_(people))
         if people

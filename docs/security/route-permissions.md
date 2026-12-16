@@ -1058,6 +1058,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/portal/incidents/{record_id}/replies` | signed_in | - | `incident` (module) |
 | POST | `/api/v1/portal/incidents/{record_id}/resolution/confirm` | signed_in | - | `incident` (module) |
 | POST | `/api/v1/portal/incidents/{record_id}/resolution/reject` | signed_in | - | `incident` (module) |
+| GET | `/api/v1/portal/people` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}/answer-names` | signed_in | - | `service_request` (module) |

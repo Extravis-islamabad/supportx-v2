@@ -2280,6 +2280,9 @@ export const ar: LabelResource = {
   'portal.next.view': 'عرض طلبك',
   'portal.next.waiting_for': 'ينتظر موافقة {{names}}.',
   'portal.next.your_manager': 'مديرك، {{name}}',
+  'portal.person.chosen': 'الشخص المختار',
+  'portal.person.nobody': 'لا يوجد أحد بهذا الاسم يمكنك اختياره. جرّب تهجئة أخرى.',
+  'portal.person.search': 'ابحث بالاسم',
   'portal.preview.banner': 'معاينة البوابة بصفة {{name}}. للقراءة فقط، ولا تتحدث تلقائيًا.',
   'portal.preview.end': 'إنهاء المعاينة',
   'portal.preview.ended': 'انتهت المعاينة',
@@ -2423,6 +2426,12 @@ export const ar: LabelResource = {
   'portal_settings.on_behalf': 'الطلب نيابة عن الآخرين',
   'portal_settings.on_behalf_hint':
     'من يمكن لمقدم الطلب أن يطلب نيابة عنه. مرؤوسوه المباشرون دائمًا.',
+  'portal_settings.people_scope': 'من يمكن لمقدمي الطلبات العثور عليه عند تسمية شخص',
+  'portal_settings.people_scope.department': 'الأشخاص في قسمهم',
+  'portal_settings.people_scope.everyone': 'الجميع في المؤسسة',
+  'portal_settings.people_scope.site': 'الأشخاص في موقعهم',
+  'portal_settings.people_scope_hint':
+    'ينطبق على أسئلة الأشخاص في نماذج الطلبات. يرى مقدمو الطلبات الأسماء فقط، ولا يرون بيانات الاتصال أبدًا.',
   'portal_settings.preview.catalog': 'الكتالوج',
   'portal_settings.preview.home': 'الرئيسية',
   'portal_settings.preview.knowledge': 'المعرفة',

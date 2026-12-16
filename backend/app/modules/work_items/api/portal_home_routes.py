@@ -33,6 +33,7 @@ from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 
 SearchSource = Literal["items", "articles", "announcements", "requests"]
+PeopleScope = Literal["site", "department", "everyone"]
 # The "My requests" tabs with a home tile, in the tiles' order (G1).
 TabType = Literal["incident", "service_request"]
 TAB_TYPES: tuple[TabType, ...] = get_args(TabType)
@@ -150,6 +151,10 @@ class PortalSettingsOut(BaseModel):
     )
     profile_editing: bool = Field(description="Requesters may edit their own profile.")
     requester_reminders: bool = Field(description="Requesters get reminders of what waits.")
+    people_search_scope: PeopleScope = Field(
+        description="Whom a requester may find and name on a request form: their own site, "
+        "their department, or everyone (D-237; decided on the server)."
+    )
     portal_url: str = Field(
         description="The tenant's portal address, for the settings page's preview links "
         "(REQ-PRT-031); ends with a slash."
@@ -165,6 +170,7 @@ class PortalSettingsPatch(BaseModel):
     search_sources: list[SearchSource] | None = Field(default=None, min_length=1, max_length=4)
     profile_editing: bool | None = None
     requester_reminders: bool | None = None
+    people_search_scope: PeopleScope | None = None
 
 
 async def _settings_out(
@@ -177,6 +183,7 @@ async def _settings_out(
         search_sources=list(row.search_sources),  # type: ignore[arg-type]  # checked codes
         profile_editing=row.profile_editing,
         requester_reminders=row.requester_reminders,
+        people_search_scope=row.people_search_scope,  # type: ignore[arg-type]  # checked codes
         version=row.version,
     )
 
