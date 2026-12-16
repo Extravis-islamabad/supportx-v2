@@ -2172,3 +2172,9 @@ export {
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
 } from './purchaseOrders';
+export {
+  useProcurementSettings,
+  useUpdateProcurementSettings,
+  type ProcurementSettings,
+  type ProcurementSettingsPatch,
+} from './procurementSettings';

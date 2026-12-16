@@ -22,10 +22,11 @@ from app.core.modules import ModuleSpec
 from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.routes import router
+from app.modules.procurement.api.settings_routes import router as settings_router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import notifications as contract_notifications
-from app.modules.procurement.service import person_data
+from app.modules.procurement.service import person_data, po_settings
 from app.modules.procurement.service import purchase_orders as po_service
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
@@ -86,6 +87,8 @@ PERMISSIONS = (
     PermissionSpec(po_service.CANCEL, FEATURE),
     PermissionSpec(po_service.DELETE, FEATURE),
     PermissionSpec(po_service.VIEW_COSTS, FEATURE),
+    # D-234: the purchase order number format (admins, and any role they give it to).
+    PermissionSpec(po_settings.CONFIGURE, FEATURE),
 )
 
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
@@ -101,7 +104,7 @@ contract_notifications.register()
 
 module = ModuleSpec(
     name="procurement",
-    routers=[router, contract_router, po_router],
+    routers=[router, contract_router, po_router, settings_router],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,

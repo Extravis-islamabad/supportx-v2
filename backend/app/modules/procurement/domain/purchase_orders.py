@@ -28,7 +28,7 @@ LINES_MAX = 200  # one order's lines; a bigger purchase is split
 QUANTITY_MAX = 1_000_000
 COST_MAX = Decimal(10) ** 12  # a sanity ceiling on numeric(14, 2)
 TAX_RATE_MAX = Decimal(100)
-DISPLAY_PREFIX = "PO"
+DISPLAY_PREFIX = "PO"  # the default; the tenant sets its own format (D-234, po_numbers.py)
 CENT = Decimal("0.01")
 
 
