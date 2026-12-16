@@ -630,7 +630,7 @@ async def software_title_refs(
             )
             .where(SoftwareTitle.id.in_(batch), SoftwareTitle.deleted_at.is_(None))
         )
-        for row, maker in found.tuples():
+        for row, maker in found:
             out[row.id] = SoftwareTitleRef(
                 id=row.id,
                 name=row.name,

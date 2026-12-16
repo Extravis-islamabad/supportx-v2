@@ -1659,6 +1659,21 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/sla/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PUT | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/software/categories` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/categories` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/categories/{category_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/manufacturers` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| POST | `/api/v1/software/manufacturers/{manufacturer_id}/merge` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/titles` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/titles` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/titles/{title_id}` | `software.view` | software.view: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| PUT | `/api/v1/software/titles/{title_id}/members` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/types` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/types` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | GET | `/api/v1/surveys/definitions` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/validate` | signed_in | - | - |
@@ -1719,6 +1734,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | asset_manager | `groups.view` | all | all |
 | asset_manager | `profile.edit` | own | own |
 | asset_manager | `sites.view` | all | all |
+| asset_manager | `software.manage` | all | all |
+| asset_manager | `software.view` | all | all |
 | asset_manager | `users.view` | all | all |
 | auditor | `audit.export` | all | all |
 | auditor | `audit.verify` | all | all |
@@ -2121,6 +2138,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | team_lead | `requests.view` | group | group |
 | team_lead | `sites.view` | all | all |
 | team_lead | `sla.view` | all | all |
+| team_lead | `software.view` | all | all |
 | team_lead | `users.view` | all | all |
 | team_lead | `vendors.view` | all | all |
 | team_lead | `workflows.run` | all | all |
@@ -2208,6 +2226,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `requests.view` | all | all |
 | technician | `sites.view` | all | all |
 | technician | `sla.view` | all | all |
+| technician | `software.view` | all | all |
 | technician | `users.view` | all | all |
 | technician | `vendors.view` | all | all |
 | technician | `workflows.run` | all | all |
@@ -2412,6 +2431,9 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sites.view` | all | all |
 | tenant_admin | `sla.manage` | all | all |
 | tenant_admin | `sla.view` | all | all |
+| tenant_admin | `software.configure` | all | all |
+| tenant_admin | `software.manage` | all | all |
+| tenant_admin | `software.view` | all | all |
 | tenant_admin | `surveys.manage` | all | all |
 | tenant_admin | `surveys.view_results` | all | all |
 | tenant_admin | `users.manage` | all | all |

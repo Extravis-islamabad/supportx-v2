@@ -44,6 +44,7 @@ const TECHNICIAN: Grant[] = [
   ['assets.view', 'all'],
   ['assets.manage', 'group'],
   ['vendors.view', 'all'], // WP-049a s2: the technician default
+  ['software.view', 'all'], // WP-065 L1: the technician default
   ['cmdb.view', 'all'],
   ['knowledge.view', 'group'],
   ['knowledge.create', 'group'],
@@ -80,6 +81,8 @@ const ADMIN_EXTRA: Grant[] = [
   ['assets.view_financials', 'all'], // WP-049b s2: costs, depreciation, book value
   ['vendors.create', 'all'],
   ['vendors.manage', 'all'],
+  ['software.manage', 'all'],
+  ['software.configure', 'all'],
   ['catalog_items.manage', 'all'], // WP-031: the catalog's administration
   ['knowledge.view', 'all'],
   ['knowledge.edit_any', 'all'],

@@ -381,6 +381,7 @@ export const en = {
   'nav.reports': 'Reports',
   'nav.requester_portal': 'Requester portal',
   'nav.requests': 'Service requests',
+  'nav.software': 'Software',
   'notification_templates.cancel': 'Cancel',
   'notification_templates.changed': 'Changed {{when}}',
   'notification_templates.changed_elsewhere':

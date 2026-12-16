@@ -3,6 +3,7 @@ import {
   AppstoreOutlined,
   BarChartOutlined,
   DashboardOutlined,
+  DesktopOutlined,
   BookOutlined,
   BugOutlined,
   ClusterOutlined,
@@ -74,6 +75,15 @@ export const NAV: readonly NavItem[] = [
     icon: <AppstoreOutlined />,
     feature: 'assets',
     permissions: ['assets.view'],
+  },
+  {
+    // WP-065 L1: the software catalogue (titles, manufacturers, categories, types).
+    key: 'software',
+    path: '/software',
+    labelKey: 'nav.software',
+    icon: <DesktopOutlined />,
+    feature: 'assets',
+    permissions: ['software.view'],
   },
   {
     key: 'cmdb',

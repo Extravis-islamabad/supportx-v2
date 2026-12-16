@@ -388,6 +388,7 @@ export const ar: LabelResource = {
   'nav.reports': 'التقارير',
   'nav.requester_portal': 'بوابة مقدمي الطلبات',
   'nav.requests': 'طلبات الخدمة',
+  'nav.software': 'البرامج',
   'notification_templates.cancel': 'إلغاء',
   'notification_templates.changed': 'عُدّل {{when}}',
   'notification_templates.changed_elsewhere':
