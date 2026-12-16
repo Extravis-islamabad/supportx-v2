@@ -1933,6 +1933,7 @@ export const ur: LabelResource = {
   'portal.approvals.kpi_decided_today': 'آج فیصلہ ہوا',
   'portal.approvals.kpi_old': '2 دن سے زیادہ سے منتظر',
   'portal.approvals.kpi_waiting': 'آپ کی منتظر',
+  'portal.approvals.load_more': 'مزید دکھائیں',
   'portal.approvals.needs_comment': 'تبصرہ ضروری ہے',
   'portal.approvals.no_estimate': 'کوئی تخمینہ نہیں',
   'portal.approvals.no_match': 'کوئی منظوری ان فلٹرز سے میل نہیں کھاتی۔',
@@ -1944,6 +1945,7 @@ export const ur: LabelResource = {
   'portal.approvals.pick_all': '{{max}} تک منتخب کریں',
   'portal.approvals.search': 'آئی ڈی یا موضوع سے تلاش کریں',
   'portal.approvals.selected': 'منتخب: {{count}}',
+  'portal.approvals.showing': '{{total}} میں سے {{shown}} دکھائے جا رہے ہیں',
   'portal.approvals.skipped':
     'منظور نہیں ہوئیں کیونکہ اس دوران بدل گئیں: {{ids}}۔ وجہ دیکھنے کے لیے ہر ایک کھولیں۔',
   'portal.approvals.title': 'منظوریاں',

@@ -17,7 +17,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    false,
+    func,
+    not_,
+    or_,
+    select,
+    true,
+    tuple_,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -229,7 +240,63 @@ async def modify_refused(
     return None if running else "approval_not_running"
 
 
-MINE_LIMIT = 200  # rows `mine` reads; its filters run after (a separate PR moves them to SQL)
+MINE_LIMIT = 200  # the most `mine` lists; `count_mine` counts them all
+
+
+def _mine_where(subject: Subject, wtype: WorkItemType) -> list[ColumnElement[bool]]:
+    """What `mine` lists, as SQL: the same rules `_may_decide` and `blocked_for_self` apply.
+
+    Filtered in the query so a page and its count(*) agree past any limit (the coordinator's
+    total-count rule). Only LISTING and COUNTING use this; deciding keeps its own checks in
+    Python (`_may_decide`, and the engine's at decision time), never this list. The subject's
+    facts (active, approve_any, the type's approve permission) are evaluated here, so only the
+    branches that can hold are built (lane A's review). A parity test holds the two to the same
+    answer over every branch (tests/db/test_approval_list_parity.py).
+    """
+    me = subject.user_id
+    any_ = subject.holds(APPROVE_ANY)
+    typed = subject.holds(wtype.permission(APPROVE))
+    named = or_(WorkItemApproval.approver_id == me, WorkItemApproval.on_behalf_of_id == me)
+    # Who it is shown to at all (unchanged): named, delegated from, or unnamed for approve_any.
+    holders = [named] + ([WorkItemApproval.approver_id.is_(None)] if any_ else [])
+    staged = or_(
+        WorkItemApproval.record_stage.is_not(None),
+        WorkItemApproval.purpose == rules.ApprovalPurpose.WORKFLOW.value,
+    )
+    # A staged or workflow row: named and active, or approve_any, or the type's permission.
+    staged_ok: list[ColumnElement[bool]] = []
+    if subject.active:
+        staged_ok.append(WorkItemApproval.approver_id == me)
+    if any_ or typed:
+        staged_ok.append(true())
+    # Otherwise: unnamed needs approve_any; named (or delegated from) needs the type's permission.
+    plain_ok: list[ColumnElement[bool]] = []
+    if any_:
+        plain_ok.append(WorkItemApproval.approver_id.is_(None))
+    if typed:
+        plain_ok.append(and_(WorkItemApproval.approver_id.is_not(None), named))
+    decides = or_(
+        and_(staged, or_(*staged_ok)) if staged_ok else false(),
+        and_(not_(staged), or_(*plain_ok)) if plain_ok else false(),
+    )
+    # Not your own request (QA6-SR-03, REQ-SR-027 AC2) unless the row allows self-approval:
+    # NULL-safe, as requested_for is on_behalf_of_id or else requester_id (lane A's trap 1).
+    not_own = or_(
+        WorkItemApproval.self_approval.is_(True),
+        and_(
+            WorkItem.requester_id.is_distinct_from(me),
+            func.coalesce(WorkItem.on_behalf_of_id, WorkItem.requester_id).is_distinct_from(me),
+        ),
+    )
+    return [
+        or_(*holders),
+        WorkItemApproval.state == rules.ApprovalState.PENDING.value,
+        WorkItemApproval.deleted_at.is_(None),
+        WorkItem.type == wtype.code,
+        WorkItem.deleted_at.is_(None),
+        decides,
+        not_own,
+    ]
 
 
 async def mine(
@@ -237,49 +304,36 @@ async def mine(
     subject: Subject,
     wtype: WorkItemType,
     *,
-    capped: list[bool] | None = None,
+    after: tuple[datetime, uuid.UUID] | None = None,
+    limit: int = MINE_LIMIT,
 ) -> list[PendingApproval]:
     """The approvals waiting for the subject, oldest first (the console drawer, REQ-SR-025).
 
-    `capped`, when given, gets whether the read hit MINE_LIMIT BEFORE filtering: then more may
-    wait than are returned, even when fewer than MINE_LIMIT are (lane B, 12-16).
-    INTERIM: remove `capped` (and MINE_LIMIT) with the SQL-total PR.
+    At most `limit`, filtered in SQL, so they are exactly the oldest ones the subject may decide;
+    `after` (created_at, id) continues past a page (the portal inbox pages through all of them);
+    `count_mine` gives the total.
     """
-    holders = [
-        WorkItemApproval.approver_id == subject.user_id,
-        # WP-047a S3b (REQ-SR-035): what a delegation routed to someone else stays in yours.
-        WorkItemApproval.on_behalf_of_id == subject.user_id,
-    ]
-    if subject.holds(APPROVE_ANY):
-        holders.append(WorkItemApproval.approver_id.is_(None))
-    rows = await session.execute(
-        select(WorkItemApproval, WorkItem)
-        .join(WorkItem, WorkItem.id == WorkItemApproval.work_item_id)
-        .where(
-            or_(*holders),
-            WorkItemApproval.state == rules.ApprovalState.PENDING.value,
-            WorkItemApproval.deleted_at.is_(None),
-            WorkItem.type == wtype.code,
-            WorkItem.deleted_at.is_(None),
-        )
-        .order_by(WorkItemApproval.created_at, WorkItemApproval.id)
-        .limit(MINE_LIMIT)
+    query = select(WorkItemApproval, WorkItem).join(
+        WorkItem, WorkItem.id == WorkItemApproval.work_item_id
     )
-    found = [PendingApproval(a, r) for a, r in rows.all()]
-    if capped is not None:
-        capped.append(len(found) >= MINE_LIMIT)
-    # QA6-SR-03: never offer your own request (segregation of duties would refuse it on click).
-    return [
-        p
-        for p in found
-        if _may_decide(subject, wtype, p.approval)
-        and not rules.blocked_for_self(
-            subject.user_id,
-            requested_by=p.record.requester_id,
-            requested_for=requested_for(p.record),
-            self_approval=p.approval.self_approval,
-        )
-    ]
+    query = query.where(*_mine_where(subject, wtype))
+    if after is not None:
+        query = query.where(tuple_(WorkItemApproval.created_at, WorkItemApproval.id) > after)
+    rows = await session.execute(
+        query.order_by(WorkItemApproval.created_at, WorkItemApproval.id).limit(limit)
+    )
+    return [PendingApproval(a, r) for a, r in rows.all()]
+
+
+async def count_mine(session: AsyncSession, subject: Subject, wtype: WorkItemType) -> int:
+    """How many approvals wait for the subject: the same filter as `mine`, with no limit."""
+    found = await session.scalar(
+        select(func.count())
+        .select_from(WorkItemApproval)
+        .join(WorkItem, WorkItem.id == WorkItemApproval.work_item_id)
+        .where(*_mine_where(subject, wtype))
+    )
+    return int(found or 0)
 
 
 DECIDED_DAYS = 30  # the portal inbox lists what you decided this long ago (WP-032 D6)
@@ -809,6 +863,7 @@ __all__ = [
     "ApprovalView",
     "PendingApproval",
     "SubjectDecision",
+    "count_mine",
     "decide",
     "decide_row",
     "decided_by_me",
