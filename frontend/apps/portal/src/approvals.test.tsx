@@ -54,6 +54,7 @@ describe('portal: approvals', () => {
     render(<App />);
     const row = await screen.findByTestId('portal-approval-SR-7');
     expect(within(row).getByText('For Sara Requester', { exact: false })).toBeDefined();
+    expect(within(row).getByText('No estimate')).toBeDefined(); // no price: said, not left out
     fireEvent.click(within(row).getByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
@@ -63,6 +64,42 @@ describe('portal: approvals', () => {
     const [sent] = fake.find('POST', decision);
     expect(sent?.body).toEqual({ decision: 'approve', comment: null, private: false });
     expect(sent?.headers.get('If-Match')).toBe('"1"');
+  });
+
+  it('Reject stays active: with no reason it asks for one in the box (Haider, 12-15)', async () => {
+    window.history.pushState({}, '', '/approvals');
+    const decision = `/api/v1/service-requests/${RECORD}/approvals/${APPROVAL}/decision`;
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      [`POST ${decision}`]: { body: {} },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('portal-approval-reject-SR-7'));
+    const dialog = await screen.findByRole('dialog');
+    const reject = within(dialog).getByRole('button', { name: 'Reject' });
+    expect((reject as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reject);
+    expect(await within(dialog).findByText('Add a comment to reject')).toBeDefined();
+    expect(document.activeElement).toBe(within(dialog).getByTestId('portal-approval-comment'));
+    expect(fake.find('POST', decision)).toHaveLength(0);
+    fireEvent.change(within(dialog).getByTestId('portal-approval-comment'), {
+      target: { value: 'Not this quarter' },
+    });
+    await waitFor(() => {
+      // antd lets the help text fade out
+      expect(within(dialog).queryByText('Add a comment to reject')).toBeNull();
+    });
+    fireEvent.click(reject);
+    await waitFor(() => {
+      expect(fake.find('POST', decision)).toHaveLength(1);
+    });
+    expect(fake.find('POST', decision)[0]?.body).toEqual({
+      decision: 'reject',
+      comment: 'Not this quarter',
+      private: false,
+    });
   });
 
   it('decides from an e-mail link: the token from the fragment, never in a URL', async () => {
@@ -85,7 +122,12 @@ describe('portal: approvals', () => {
     expect((await screen.findByTestId('approval-link-summary')).textContent).toContain('SR-7');
     expect(window.location.hash).toBe('');
     const reject = screen.getByTestId('approval-link-reject');
-    expect((reject as HTMLButtonElement).disabled).toBe(true); // a rejection needs a reason
+    // Haider, 12-15: Reject stays active; with no reason it asks for one where it is typed.
+    expect((reject as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reject);
+    expect(await screen.findByText('Add a comment to reject')).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByTestId('approval-link-comment'));
+    expect(fake.find('POST', '/api/v1/action-links/use')).toHaveLength(0);
     fireEvent.change(screen.getByTestId('approval-link-comment'), {
       target: { value: 'Not this quarter' },
     });

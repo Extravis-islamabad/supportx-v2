@@ -42,6 +42,7 @@ from app.modules.service_catalog.service.catalog import (
     rules_of,
     templated_subject,
 )
+from app.modules.service_catalog.service.item_faces import ItemFace, item_faces
 from app.modules.service_catalog.service.ports import (
     register_item_usage,
     register_request_counts,
@@ -96,6 +97,7 @@ __all__ = [
     "AgainForm",
     "ApproverSpec",
     "ChargeTo",
+    "ItemFace",
     "PlanStep",
     "PricePeriod",
     "RequestItem",
@@ -106,6 +108,7 @@ __all__ = [
     "estimate_cost",
     "item_decides",
     "item_decides_with",
+    "item_faces",
     "item_requestable",
     "module",
     "register_item_usage",
