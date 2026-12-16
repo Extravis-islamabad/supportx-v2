@@ -27,7 +27,6 @@ depends_on: str | Sequence[str] | None = None
 
 TABLE = "work_item_portal_settings"
 COLUMN = "people_search_scope"
-SCOPES = ("site", "department", "everyone")
 
 
 def upgrade() -> None:
@@ -38,24 +37,25 @@ def upgrade() -> None:
     op.create_check_constraint(
         op.f(f"ck_{TABLE}_people_search_scope_code"),
         TABLE,
-        f"{COLUMN} IN ({', '.join(repr(s) for s in SCOPES)})",
+        "people_search_scope IN ('site', 'department', 'everyone')",
     )
 
 
-# Per tenant: the table forces RLS, so a plain count would see no rows (as 0261 does).
-_REFUSE_IF_CHOSEN = f"""
+# Per tenant: the table forces RLS, so a plain count would see no rows (as 0261 does). Written
+# out in full, never formatted (Semgrep sx.sql-format, lane A's #949 note).
+_REFUSE_IF_CHOSEN = """
 DO $$
 DECLARE t uuid;
 BEGIN
     FOR t IN SELECT id FROM tenants LOOP
         PERFORM set_config('app.tenant_id', t::text, true);
-        IF EXISTS (SELECT 1 FROM {TABLE} WHERE {COLUMN} <> 'site') THEN
+        IF EXISTS (SELECT 1 FROM work_item_portal_settings WHERE people_search_scope <> 'site') THEN
             RAISE EXCEPTION 'downgrade refused: tenant % chose a people search scope (rule 5h)', t;
         END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', '', true);
 END $$;
-"""  # noqa: S608 - fixed table and column names, no input
+"""
 
 
 def downgrade() -> None:
