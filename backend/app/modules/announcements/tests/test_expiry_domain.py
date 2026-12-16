@@ -42,3 +42,16 @@ def test_a_window_that_ran_out_tells_the_followers_it_ended() -> None:
     )
     assert AnnouncementWindowEnded.event_type in SOURCE.event_types
     assert SOURCE.events_for(envelope) == (ENDED,)
+
+
+def test_later_runs_look_back_only_from_the_tenants_last_run() -> None:
+    """Lane B's #986 note: fewer re-tries (each one a duplicate-key log line), none missed."""
+    settings = Settings.model_construct(outbox_retention_hours=72)
+    tenant, skipped = uuid.uuid4(), uuid.uuid4()
+    now = datetime(2026, 12, 16, 10, 0, tzinfo=UTC)
+    expiry._done.pop(tenant, None)  # noqa: SLF001 - the per-process record under test
+    assert expiry.back_for(tenant, now, settings) == timedelta(hours=24)  # first run here
+    expiry._done[tenant] = now - timedelta(minutes=5)  # noqa: SLF001
+    assert expiry.back_for(tenant, now, settings) == timedelta(minutes=10)  # gap + one interval
+    expiry._done[skipped] = now - timedelta(hours=3)  # noqa: SLF001 - read-only for 3 hours
+    assert expiry.back_for(skipped, now, settings) == timedelta(hours=3, minutes=5)  # covered

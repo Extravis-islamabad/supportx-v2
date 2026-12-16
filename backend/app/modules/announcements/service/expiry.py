@@ -11,6 +11,7 @@ The dedup horizon (lane B's condition 3): the outbox only remembers rows it stil
 is shorter. A window missed for longer than that (the worker down) is not announced late.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
@@ -70,21 +71,38 @@ async def ended_windows(session: AsyncSession, now: datetime, back: timedelta) -
     return recorded
 
 
+# Per tenant, the end of its last completed run in this process (lane B's #986 note): later runs
+# look back only from there, so a window is re-tried once or twice, not for 24 hours (each re-try
+# is one duplicate-key line in the database log). A tenant skipped while read-only, or a process
+# just started, has no entry and gets the full look-back.
+_done: dict[uuid.UUID, datetime] = {}
+
+
+def back_for(tenant: uuid.UUID, now: datetime, settings: Settings) -> timedelta:
+    """How far this tenant's run looks back: since its last run here, else the full look-back."""
+    full = look_back(settings)
+    last = _done.get(tenant)
+    if last is None:
+        return full
+    return min(full, now - last + timedelta(seconds=EVERY_SECONDS))
+
+
 async def ended_schedule(database: Database, settings: Settings) -> None:
     """Every few minutes, every tenant: windows that ran out since the last runs."""
     now = datetime.now(UTC)
-    back = look_back(settings)
     async for tenant in each_tenant(
         database, purpose="announcements__window_ended", when_read_only=WHEN_READ_ONLY
     ):
         async with database.tenant_session(TenantContext(tenant)) as session:
-            await ended_windows(session, now, back)
+            await ended_windows(session, now, back_for(tenant, now, settings))
+        _done[tenant] = now
 
 
 __all__ = [
     "EVERY_SECONDS",
     "PURPOSE",
     "WHEN_READ_ONLY",
+    "back_for",
     "ended_schedule",
     "ended_windows",
     "look_back",

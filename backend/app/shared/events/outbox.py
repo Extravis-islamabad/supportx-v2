@@ -192,6 +192,8 @@ async def record_event(  # noqa: PLR0913 - keyword-only envelope fields, most op
 
     `event_id` is for idempotent sweeps only (a `stable_event_id`): written once, None when it was
     already there. A request path keeps new_id() and its Idempotency-Key.
+    Such a write never goes through an import batch's buffer (app/shared/db/deferred.py): it is
+    inserted at once, in its own savepoint, so its "already there" answer is known now.
     """
     active_registry().require(event)
     context = session.info.get(SESSION_TENANT_KEY)
