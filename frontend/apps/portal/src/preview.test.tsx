@@ -35,7 +35,7 @@ function api(routes: Record<string, unknown> = {}) {
     'GET /api/v1/entitlements': { body: fakeEntitlements() },
     'GET /api/v1/announcements/feed': { body: { items: [], next_change_in_seconds: null } },
     'GET /api/v1/portal/summary': {
-      body: { open_by_status: [], approvals: 0, tasks: 0 },
+      body: { open_by_status: [], approvals: 0, tasks: 0, open_by_type: [] },
     },
     'GET /api/v1/catalog/items': { body: [] },
     'GET /api/v1/catalog/items/popular': { body: [] },

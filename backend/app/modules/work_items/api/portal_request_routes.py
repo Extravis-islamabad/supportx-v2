@@ -17,7 +17,7 @@ routes, which apply the requester's rules (`/service-requests/{id}/approvals`, `
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +40,7 @@ from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.service import answer_names, form_links, parts
 from app.modules.work_items.service import portal as service
 from app.modules.work_items.service.named_approvers import is_named_approver
+from app.modules.work_items.service.portal_waiting import Waiting, waiting_on
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, list_query
@@ -53,8 +54,35 @@ router = APIRouter(
 )
 SignedIn = Annotated[Subject, Depends(require_signed_in())]
 Query_ = Annotated[
-    ListQuery, Depends(list_query(service.FIELDS, extra_parameters=frozenset({"state"})))
+    ListQuery, Depends(list_query(service.FIELDS, extra_parameters=frozenset({"state", "q"})))
 ]
+
+
+class PortalWaitingOut(BaseModel):
+    """What the request waits on now (Haider's portal pass, fix 4): an approval or a step."""
+
+    kind: Literal["approval", "step"]
+    names: list[str] = Field(
+        default_factory=list, description="The pending approvers' names (names only, D-180)."
+    )
+    administrators: bool = Field(
+        default=False, description="The approval administrators hold it (no names given)."
+    )
+    step: str | None = Field(default=None, description="The step's name; None when internal.")
+    position: int | None = None
+    total: int | None = None
+
+    @classmethod
+    def of(cls, w: Waiting) -> "PortalWaitingOut":
+        kind: Literal["approval", "step"] = "approval" if w.kind == "approval" else "step"
+        return cls(
+            kind=kind,
+            names=list(w.names),
+            administrators=w.administrators,
+            step=w.step,
+            position=w.position,
+            total=w.total,
+        )
 
 
 class PortalRequestOut(BaseModel):
@@ -94,6 +122,8 @@ class PortalRequestOut(BaseModel):
         description="Expected delivery, when the tenant shows it to requesters (WP-028 D5).",
     )
     version: int
+    # Haider's portal pass, fix 4: on the list's cards, what it waits on now (None: nothing).
+    waiting_on: PortalWaitingOut | None = None
 
 
 class PortalRequestPage(BaseModel):
@@ -166,15 +196,30 @@ async def list_portal_requests(
     query: Query_,
     subject: SignedIn,
     state: Annotated[service.PortalState | None, Query(description="Open or closed.")] = None,
+    q: Annotated[
+        str | None,
+        Query(max_length=service.SEARCH_MAX, description="Words of the subject, or the ID."),
+    ] = None,
 ) -> PortalRequestPage:
     """Own requests, plus those of a wider reach the person holds (REQ-SR-062)."""
+    # Searched as the Issues tab is (Haider's portal pass, 12-15): the same words-or-ID rule.
     rows, page = await service.list_records(
-        session, subject, query, wtype=SERVICE_REQUEST, state=state
+        session, subject, query, wtype=SERVICE_REQUEST, state=state, search=q
     )
     shown = await _prices_shown(session)
     currency = await base_currency(session)
+    waits = await waiting_on(session, [r.record.id for r in rows])
     return PortalRequestPage(
-        items=[_out(r, prices_shown=shown, currency=currency) for r in rows],
+        items=[
+            _out(r, prices_shown=shown, currency=currency).model_copy(
+                update={
+                    "waiting_on": PortalWaitingOut.of(w)
+                    if (w := waits.get(r.record.id)) is not None
+                    else None
+                }
+            )
+            for r in rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
     )

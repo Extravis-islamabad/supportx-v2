@@ -45,6 +45,10 @@ from app.modules.automation.service import (
     workflow_scheduler,
 )
 from app.modules.automation.service.access import area_right, may_manage
+from app.modules.automation.service.approver_reach import (
+    WorkflowApproverReach,
+    workflow_approver_reach,
+)
 from app.modules.automation.service.assignment import (
     AssignmentPreview,
     AssignmentResult,
@@ -252,6 +256,7 @@ __all__ = [
     "TraceLine",
     "TransitionAudience",
     "TriggerEvent",
+    "WorkflowApproverReach",
     "area_right",
     "auto_assign",
     "away_user_ids",
@@ -278,5 +283,6 @@ __all__ = [
     "transition_refusal",
     "transition_settings",
     "wait_kind",
+    "workflow_approver_reach",
     "workflow_problem",
 ]
