@@ -868,6 +868,7 @@ export const ur: LabelResource = {
   'errors.field.one_target_required': 'ایک کردار یا ایک سپورٹ گروپ منتخب کریں۔',
   'errors.field.operator_not_allowed': 'یہ موازنہ اس فیلڈ کے ساتھ استعمال نہیں ہو سکتا۔',
   'errors.field.order_incomplete': 'ترتیب بدلتے وقت فہرست بدل گئی۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
+  'errors.field.order_lines_count': 'ایک آرڈر میں 1 سے {{max}} تک اشیاء ہوتی ہیں۔',
   'errors.field.order_must_list_every_value':
     'اس دوران فہرست بدل گئی۔ ری لوڈ کر کے دوبارہ کوشش کریں۔',
   'errors.field.out_of_range': 'یہ عدد اجازت یافتہ حد سے باہر ہے۔',
@@ -1453,6 +1454,7 @@ export const ur: LabelResource = {
   'errors.open_work_blocked': 'یہ کام کھلا ہونے تک یہ نہیں ہو سکتا: {{items}}۔',
   'errors.open_work_unconfirmed':
     'کام ابھی کھلا ہے: {{items}}۔ پھر بھی آگے بڑھنے کے لیے تصدیق کریں۔',
+  'errors.order_not_found': 'یہ آرڈر موجود نہیں، یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.order_out_of_date': 'اس دوران فہرست بدل گئی۔ دوبارہ لوڈ کر کے ترتیب دیں۔',
   'errors.out_of_range': 'یہ قدر اجازت شدہ حد سے باہر ہے۔',
   'errors.own_profile_only': 'آپ صرف اپنی ترجیحات تبدیل کر سکتے ہیں۔',

@@ -636,6 +636,20 @@ class WorkItem(TenantEntity):
         UniqueConstraint("tenant_id", "id", name="uq_work_items_tenant_id_id"),
         UniqueConstraint("tenant_id", "display_id", name="uq_work_items_tenant_id_display_id"),
         CheckConstraint("cardinality(notify_emails) <= 20", name="notify_emails_max"),
+        # WP-047b S4b (0251): the order a service request belongs to, same tenant (a foreign key
+        # ignores RLS; lane B, as 0250).
+        ForeignKeyConstraint(
+            ["tenant_id", "order_id"],
+            ["service_request_orders.tenant_id", "service_request_orders.id"],
+            name="fk_work_items_order",
+            ondelete="RESTRICT",
+        ),
+        Index(
+            "ix_work_items_tenant_order",
+            "tenant_id",
+            "order_id",
+            postgresql_where=text("order_id IS NOT NULL"),
+        ),
         # The "about to breach" and "breached" views (migration 0054).
         Index(
             "ix_work_items_tenant_first_response_sla_state",
@@ -944,6 +958,8 @@ class WorkItem(TenantEntity):
     # WP-047b S4a (0250; REQ-CAT-025): the item's version it was raised on (its form, approval and
     # plan); NULL on incidents and on requests from before 0250 (they read the live item).
     catalog_item_version: Mapped[int | None] = mapped_column(Integer)
+    # WP-047b S4b (0251, REQ-SR-013): the order this request was raised in, if any.
+    order_id: Mapped[uuid.UUID | None]
     answers: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     approval_status: Mapped[str | None] = mapped_column(String(20))
     # WP-047a S3b (0197; REQ-SR-041): the approval round its rows count in; a restart opens the
@@ -3117,6 +3133,62 @@ class ProblemRepeatHitIncident(TenantKeyed, Base):
     hit_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     work_item_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     added_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ServiceRequestOrder(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Versioned, Base):
+    """One submission of several catalogue items (WP-047b S4b, 0251; REQ-SR-013, REQ-CAT-023).
+
+    A cart or a bundle's chosen items: one service request per item, each with its own form,
+    approvals, SLA and fulfilment (`work_items.order_id`). The order only groups them; its status
+    follows them (closed when the last ends, open again when one reopens), set by the order-close
+    consumer, never by a client. Never deleted.
+    """
+
+    __tablename__ = "service_request_orders"
+    __table_args__ = (
+        # Same tenant as the people and the bundle (a foreign key ignores RLS; lane B, as 0250).
+        ForeignKeyConstraint(
+            ["tenant_id", "requester_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_service_request_orders_requester",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "submitted_by"],
+            ["users.tenant_id", "users.id"],
+            name="fk_service_request_orders_submitted_by",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "bundle_item_id"],
+            ["catalog_items.tenant_id", "catalog_items.id"],
+            name="fk_service_request_orders_bundle_item",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("source IN ('cart', 'bundle')", name="source_code"),
+        CheckConstraint("(source = 'bundle') = (bundle_item_id IS NOT NULL)", name="bundle_named"),
+        CheckConstraint("status IN ('open', 'closed')", name="status_code"),
+        CheckConstraint("(status = 'closed') = (closed_at IS NOT NULL)", name="closed_at_set"),
+        CheckConstraint("channel IN ('portal', 'console', 'api')", name="channel_code"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        # The target of work_items' same-tenant foreign key, and the ORD-n lookup.
+        Index("ix_service_request_orders_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "ix_service_request_orders_tenant_display_id", "tenant_id", "display_id", unique=True
+        ),
+        Index(
+            "ix_service_request_orders_tenant_requester", "tenant_id", "requester_id", "created_at"
+        ),
+    )
+
+    display_id: Mapped[str] = mapped_column(String(20))
+    requester_id: Mapped[uuid.UUID]
+    submitted_by: Mapped[uuid.UUID]
+    channel: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(10))
+    bundle_item_id: Mapped[uuid.UUID | None]
+    status: Mapped[str] = mapped_column(String(10), server_default="open")
+    closed_at: Mapped[datetime | None]
 
 
 class WorkItemDraft(UuidPrimaryKey, TenantKeyed, Base):

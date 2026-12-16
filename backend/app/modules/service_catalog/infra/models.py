@@ -145,7 +145,13 @@ class CatalogItem(TenantEntity):
         Index("ix_catalog_items_tenant_updated", "tenant_id", "updated_at", "id"),
         # WP-031 (migration 0073).
         CheckConstraint("status IN ('draft', 'published', 'retired')", name="status_code"),
-        CheckConstraint("kind IN ('service', 'incident_template')", name="kind_code"),
+        # WP-047b S4b (0251): a bundle (REQ-CAT-023) is an item made of other items.
+        CheckConstraint("kind IN ('service', 'incident_template', 'bundle')", name="kind_code"),
+        CheckConstraint(
+            "(kind = 'bundle') = (components IS NOT NULL)"
+            " AND (components IS NULL OR jsonb_typeof(components) = 'array')",
+            name="components_bundle_only",
+        ),
         CheckConstraint(
             "jsonb_typeof(summaries) = 'object' AND jsonb_typeof(keywords) = 'object'",
             name="texts_object",
@@ -251,6 +257,9 @@ class CatalogItem(TenantEntity):
     # version's number (`catalog_item_versions`).
     draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     published_version: Mapped[int | None] = mapped_column(Integer)
+    # WP-047b S4b (0251, REQ-CAT-023): a bundle's items, [{item_id, optional, position}];
+    # NULL on every other kind. The rules are the service's, checked on save.
+    components: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     # Columns of the table, not of the mapped object: never loaded or written by the ORM.
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(SEARCH_VECTOR, persisted=True)

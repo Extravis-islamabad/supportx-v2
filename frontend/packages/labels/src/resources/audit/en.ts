@@ -1426,6 +1426,8 @@ export const en = {
   'event_type.work_items.list_settings.changed': 'List settings changed',
   'event_type.work_items.major.changed': 'Major incident status changed',
   'event_type.work_items.manual.notice': 'A notification sent by hand',
+  'event_type.work_items.order.changed': 'Order changed',
+  'event_type.work_items.order.submitted': 'Order submitted',
   'event_type.work_items.part.changed': 'Task, worklog or link changed',
   'event_type.work_items.portal_settings.changed': 'Portal settings changed',
   'event_type.work_items.problem_repeat.changed': 'Repeat incident rule or set changed',

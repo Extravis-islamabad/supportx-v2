@@ -895,7 +895,39 @@ class WorkItemSourceRecovered(DomainEvent):
     why: Literal["touched", "not_asked", "closure_rules"]
 
 
+class OrderSubmitted(DomainEvent):
+    """An order of several catalogue items was submitted (WP-047b S4b; REQ-SR-013 AC1).
+
+    One per order, in the same transaction as its requests (each has its own created event).
+    IDs only: who and what stay on the records, read through the API.
+    """
+
+    event_type: ClassVar[str] = "work_items.order.submitted"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "service_request_order"
+
+    order_id: uuid.UUID
+    requester_id: uuid.UUID
+    request_ids: list[uuid.UUID]
+    version: int
+
+
+class OrderChanged(DomainEvent):
+    """An order closed or opened again as its requests ended or reopened (REQ-SR-013 AC2/AC3)."""
+
+    event_type: ClassVar[str] = "work_items.order.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "service_request_order"
+
+    order_id: uuid.UUID
+    requester_id: uuid.UUID
+    status: str
+    version: int
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    OrderSubmitted,
+    OrderChanged,
     WorkItemDraftChanged,
     ServiceRequestReadyToFulfil,
     ServiceRequestWorkflowWaiting,

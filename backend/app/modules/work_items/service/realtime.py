@@ -70,6 +70,9 @@ from app.shared.realtime.lists import ScopedSubject
 
 RECORD_KIND = "wi"
 PORTAL_KIND = "portal_wi"
+# WP-047b S4b (REQ-SR-013): one order's page; IDs, counts' cue and the version only.
+ORDER_KIND = "order"
+ORDER_CHANGED = "work_items.order_changed"
 PORTAL_CHANGED = "work_items.portal_changed"
 PORTAL_CONVERSATION = "work_items.portal_conversation_changed"
 _DEFAULT_CATEGORY = {s.code: s.category for s in DEFAULT_STATUSES}
@@ -321,9 +324,24 @@ async def _work_item_changed(envelope: EventEnvelope, session: AsyncSession) -> 
         if parent is not None
         else []
     )
+    # WP-047b S4b (REQ-SR-013 AC2): a request of an order changed, so the order's page counts again.
+    in_order = (
+        [
+            Publication(
+                record(tenant, ORDER_KIND, row.order_id),
+                ORDER_CHANGED,
+                ids=(str(row.order_id),),
+                fields=("requests",),
+                actor_id=_actor(envelope),
+            )
+        ]
+        if row.order_id is not None
+        else []
+    )
     publications = [
         own,
         *upward,
+        *in_order,
         *portal,
         *live.publications(
             tenant,
@@ -863,7 +881,44 @@ async def _task_reassigned(envelope: EventEnvelope, session: AsyncSession) -> Re
     )
 
 
+async def _order_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """An order was submitted, closed or opened again: its page and its requester's lists refetch.
+
+    IDs and the version only (§8.1), on the order's own channel and the requester's.
+    """
+    del session
+    payload = envelope.payload
+    order_id = str(payload["order_id"])
+    requester = _uuid(payload.get("requester_id"))
+    version = int(payload["version"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, ORDER_KIND, uuid.UUID(order_id)),
+                ORDER_CHANGED,
+                ids=(order_id,),
+                fields=("status",),
+                version=version,
+                actor_id=_actor(envelope),
+            ),
+            *(
+                [
+                    Publication(
+                        personal(envelope.tenant_id, requester),
+                        ORDER_CHANGED,
+                        ids=(order_id,),
+                        version=version,
+                    )
+                ]
+                if requester is not None
+                else []
+            ),
+        ]
+    )
+
+
 ROUTES = [
+    RealtimeRoute(("work_items.order.submitted", "work_items.order.changed"), _order_changed),
     RealtimeRoute(("work_items.draft.changed",), _draft_changed),
     RealtimeRoute(
         (

@@ -8495,6 +8495,76 @@
         "type": "object"
       }
     },
+    "work_items.order.changed": {
+      "1": {
+        "description": "An order closed or opened again as its requests ended or reopened (REQ-SR-013 AC2/AC3).",
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "requester_id": {
+            "format": "uuid",
+            "title": "Requester Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "requester_id",
+          "status",
+          "version"
+        ],
+        "title": "OrderChanged",
+        "type": "object"
+      }
+    },
+    "work_items.order.submitted": {
+      "1": {
+        "description": "An order of several catalogue items was submitted (WP-047b S4b; REQ-SR-013 AC1).\n\nOne per order, in the same transaction as its requests (each has its own created event).\nIDs only: who and what stay on the records, read through the API.",
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "request_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Request Ids",
+            "type": "array"
+          },
+          "requester_id": {
+            "format": "uuid",
+            "title": "Requester Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "requester_id",
+          "request_ids",
+          "version"
+        ],
+        "title": "OrderSubmitted",
+        "type": "object"
+      }
+    },
     "work_items.part.changed": {
       "1": {
         "description": "A task, worklog or link of a record was added, changed or removed (WP-020e).\n\nThe record's screens refresh that part; IDs only, never the part's content.",

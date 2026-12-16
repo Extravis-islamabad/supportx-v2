@@ -796,6 +796,7 @@ export const ar: LabelResource = {
   'errors.field.one_target_required': 'اختر دورًا أو مجموعة دعم.',
   'errors.field.operator_not_allowed': 'لا يمكن استخدام هذه المقارنة مع هذا الحقل.',
   'errors.field.order_incomplete': 'تغيّرت القائمة أثناء إعادة الترتيب. أعد التحميل وحاول مرة أخرى.',
+  'errors.field.order_lines_count': 'يضم الطلب المجمّع من 1 إلى {{max}} عناصر.',
   'errors.field.order_must_list_every_value':
     'تغيّرت القائمة في الأثناء. أعد التحميل وحاول مرة أخرى.',
   'errors.field.out_of_range': 'هذا الرقم خارج النطاق المسموح به.',
@@ -1329,6 +1330,7 @@ export const ar: LabelResource = {
   'errors.one_target_required': 'اختر دورًا أو مجموعة دعم.',
   'errors.open_work_blocked': 'لا يمكن تنفيذ هذا ما دام هذا العمل مفتوحًا: {{items}}.',
   'errors.open_work_unconfirmed': 'لا يزال هناك عمل مفتوح: {{items}}. أكّد للمتابعة على أي حال.',
+  'errors.order_not_found': 'هذا الطلب المجمّع غير موجود أو لا يمكنك رؤيته.',
   'errors.order_out_of_date': 'تغيّرت القائمة في الأثناء. أعد تحميلها ورتّبها مجددًا.',
   'errors.out_of_range': 'هذه القيمة خارج النطاق المسموح.',
   'errors.own_profile_only': 'يمكنك تغيير تفضيلاتك أنت فقط.',
