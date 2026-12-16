@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { MenuOutlined } from '@ant-design/icons';
-import { Badge, Button, Flex, Grid, Layout, Menu, Tooltip, Typography, type MenuProps } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Flex, Grid, Layout, Menu, Tooltip, Typography, theme, type MenuProps } from 'antd';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { clearAllKeptDrafts } from '@supportx/forms';
@@ -25,7 +25,6 @@ import {
   BrandLogo,
   brandText,
   ConnectivityBanner,
-  Drawer,
   headerRole,
   LicenceBanners,
   LocaleNotice,
@@ -74,6 +73,9 @@ const NAV: NavEntry[] = [
   { path: '/announcements', labelKey: 'announcements.title' },
   { path: '/my-assets', labelKey: 'my_assets.title', feature: 'assets' },
 ];
+
+// Phones only, and not in the first load (REQ-PRT-023).
+const PhoneNav = lazy(() => import('./PhoneNav'));
 
 /** The phone drawer's first group: where a requester or approver mostly goes (G2). */
 const PHONE_FIRST = ['/', '/catalog', '/requests', '/approvals'];
@@ -149,6 +151,7 @@ export function PortalLayout() {
     { covers: [SUMMARY, surveyKeys.all] },
   );
   const screens = Grid.useBreakpoint();
+  const { token } = theme.useToken();
   // Phones as the console's shell decides them (AppShell): measured below `md`.
   const phone = screens.md === false && (screens.xs === true || screens.sm === true);
   const [drawer, setDrawer] = useState(false);
@@ -195,12 +198,24 @@ export function PortalLayout() {
       <Link to={item.path} tabIndex={-1}>
         {t(item.labelKey)}
         {item.path === '/approvals' && approvals > 0 && (
-          <Badge
-            count={approvals}
-            size="small"
-            style={{ marginInlineStart: 6 }}
+          // A plain count, not antd's Badge: its scroll animation put the portal's first load
+          // over the budget (REQ-PRT-023; the queue run of #973). The count is static text.
+          <span
+            style={{
+              marginInlineStart: 6,
+              padding: '0 6px',
+              borderRadius: 10,
+              fontSize: 12,
+              lineHeight: '18px',
+              display: 'inline-block',
+              background: token.colorError,
+              color: token.colorTextLightSolid,
+            }}
             data-testid="portal-nav-approvals-count"
-          />
+            aria-label={t('portal.nav.approvals_waiting', { count: String(approvals) })}
+          >
+            {approvals}
+          </span>
         )}
       </Link>
     ),
@@ -261,33 +276,23 @@ export function PortalLayout() {
         }}
       />
       {phone ? (
-        <Drawer
-          open={drawer}
-          onClose={() => {
-            setDrawer(false);
-          }}
-          // The start side: left, or right when the page reads right to left.
-          placement={direction === 'rtl' ? 'right' : 'left'}
-          width={280}
-          title={<BrandLogo height={28} />}
-          closable
-          forceRender // the navigation is in the page even while closed (tests, screen readers)
-          styles={{ body: { padding: 0 } }}
-          id="portal-nav-drawer"
-        >
-          <nav aria-label={t('nav.main')} data-testid="portal-nav-drawer">
-            <Menu
-              mode="inline"
-              selectedKeys={[area]}
-              onClick={onMenuClick}
-              items={[
-                ...first.map(entry),
-                ...(rest.length > 0 ? [{ type: 'divider' as const }] : []),
-                ...rest.map(entry),
-              ]}
-            />
-          </nav>
-        </Drawer>
+        <Suspense fallback={null}>
+          <PhoneNav
+            open={drawer}
+            onClose={() => {
+              setDrawer(false);
+            }}
+            direction={direction}
+            label={t('nav.main')}
+            selected={area}
+            onClick={onMenuClick}
+            items={[
+              ...first.map(entry),
+              ...(rest.length > 0 ? [{ type: 'divider' as const }] : []),
+              ...rest.map(entry),
+            ]}
+          />
+        </Suspense>
       ) : (
         <nav aria-label={t('nav.main')}>
           <Menu

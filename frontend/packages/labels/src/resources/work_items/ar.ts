@@ -2263,6 +2263,7 @@ export const ar: LabelResource = {
   'portal.my_requests.issues': 'المشكلات',
   'portal.my_requests.service_requests': 'طلبات الخدمة',
   'portal.my_requests.tabs': 'أنواع الطلبات',
+  'portal.nav.approvals_waiting': '{{count}} بانتظار القرار',
   'portal.next.another': 'قدّم طلبًا آخر',
   'portal.next.approval_admins': 'فريق الموافقات',
   'portal.next.expected': 'متوقع بحلول {{date}}.',

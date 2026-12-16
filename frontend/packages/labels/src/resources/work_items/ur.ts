@@ -2053,6 +2053,7 @@ export const ur: LabelResource = {
   'portal.my_requests.issues': 'مسائل',
   'portal.my_requests.service_requests': 'سروس درخواستیں',
   'portal.my_requests.tabs': 'درخواستوں کی اقسام',
+  'portal.nav.approvals_waiting': '{{count}} منتظر',
   'portal.next.another': 'ایک اور درخواست کریں',
   'portal.next.approval_admins': 'منظوری کی ٹیم',
   'portal.next.expected': '{{date}} تک متوقع۔',

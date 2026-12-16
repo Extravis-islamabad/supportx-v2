@@ -2043,6 +2043,7 @@ export const en = {
   'portal.my_requests.issues': 'Issues',
   'portal.my_requests.service_requests': 'Service requests',
   'portal.my_requests.tabs': 'Kinds of request',
+  'portal.nav.approvals_waiting': '{{count}} waiting',
   'portal.next.another': 'Make another request',
   'portal.next.approval_admins': 'the approvals team',
   'portal.next.expected': 'Expected by {{date}}.',
