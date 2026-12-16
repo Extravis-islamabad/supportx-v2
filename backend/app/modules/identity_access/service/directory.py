@@ -187,7 +187,7 @@ async def list_users(
 
 
 async def people_matching(
-    session: AsyncSession, text: str, *, limit: int = 200, viewer: Subject | None = None
+    session: AsyncSession, text: str, *, viewer: Subject, limit: int = 200
 ) -> list[uuid.UUID]:
     """IDs of the tenant's people whose name or email matches `text`, best first.
 
@@ -196,10 +196,11 @@ async def people_matching(
     session matches names only, and is refused (403 person_search_masked) when names are masked
     (D-180, person_search).
 
-    `viewer` without the directory (users.view, a requester): names only, never an address, so
-    a picker can't answer "does x@corp exist?" (lane B, D-237). Staff keep e-mail search.
+    `viewer` (required, so no caller can forget it; lane B's #1002 review): without the
+    directory (users.view, a requester) names only, never an address, so a picker or a search
+    can't answer "does x@corp exist?" (D-237). Staff keep e-mail search.
     """
-    names_only = viewer is not None and not viewer.holds("users.view")
+    names_only = not viewer.holds("users.view")
     found = await person_match(session, text, names_only=names_only)
     if found is None:
         return []

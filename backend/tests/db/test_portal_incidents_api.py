@@ -527,6 +527,40 @@ async def test_a_requesters_on_behalf_search_never_matches_an_address(world: Wor
         assert a.requester2 in await people_matching(s, "qamar.zaman", viewer=staff)
 
 
+async def test_record_search_without_the_directory_never_matches_an_address(
+    world: World,
+) -> None:
+    """Lane B's #1002 review: people_matching's viewer is required, so record search matches
+    people by name only for anyone without the directory (users.view): someone who may see the
+    records but not the people can't confirm an address. Staff keep e-mail search."""
+    from tests.db.test_users_api import seed_users  # noqa: PLC0415 - this test only
+
+    a = world.a
+    (viewer,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    sees = await role(world, a, "Sees incidents, not people", [("incidents.view", "all")])
+    given = await world.call("PUT", f"/users/{viewer}/roles/{sees}", a, a.admin)
+    assert given.status_code == 204, given.text
+    await world.sql(
+        "UPDATE users SET email = 'hidden.colleague@finance-corp.test' WHERE id = $1",
+        a.requester2,
+    )
+    [row] = await world.sql("SELECT display_name FROM users WHERE id = $1", a.requester2)
+    name = str(row["display_name"])
+    record = await world.create(
+        a, a.admin, requester_id=str(a.requester), on_behalf_of_id=str(a.requester2)
+    )
+
+    async def found(user: uuid.UUID, text: str) -> bool:
+        got = await world.call("GET", "/incidents/search", a, user, params={"q": text})
+        assert got.status_code == 200, got.text
+        return record["id"] in got.text
+
+    for typed in ("hidden.colleague@finance-corp.test", "hidden.colleague", "finance-corp"):
+        assert not await found(viewer, typed), typed
+    assert await found(viewer, name)  # the same person, by name
+    assert await found(a.admin, "hidden.colleague")  # staff keep e-mail search
+
+
 async def test_audit_19_a_retried_portal_reply_with_its_key_posts_once(world: World) -> None:
     """A phone that never got the answer retries with the same Idempotency-Key: one reply, and
     the retry gets the first answer back (engineering-practices audit #19)."""

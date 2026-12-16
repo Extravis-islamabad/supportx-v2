@@ -5269,7 +5269,7 @@ async def role_candidates(  # noqa: PLR0913 - the role and the search, explicit
     others = named + (list(await session.scalars(users_in_groups(groups))) if groups else [])
     if others:
         if search:
-            matching = set(await people_matching(session, search))
+            matching = set(await people_matching(session, search, viewer=subject))
             others = [u for u in others if u in matching]
         active = await active_user_ids(session, others)
         names = await user_names(session, [str(u) for u in active])
