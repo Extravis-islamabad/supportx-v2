@@ -116,8 +116,16 @@ async def system_type(session: AsyncSession, meaning: rules.SoftwareMeaning) -> 
 # --- references ------------------------------------------------------------------------------
 
 
-async def _live(session: AsyncSession, model: type[Any], row_id: uuid.UUID) -> Any:  # noqa: ANN401 - a catalogue row
-    row = await session.get(model, row_id)
+async def _live(
+    session: AsyncSession, model: type[Any], row_id: uuid.UUID, *, lock: bool = False
+) -> Any:  # noqa: ANN401 - a catalogue row of any of the four kinds
+    """The live row, or None.
+
+    `lock`: read afresh under FOR UPDATE, for a write that checks the version it was sent
+    (lane B's #985 review): two writes at the same If-Match then queue on the row, and the
+    second sees the first's version and gets its 409.
+    """
+    row = await session.get(model, row_id, with_for_update=lock, populate_existing=lock)
     if row is None or row.deleted_at is not None:
         return None
     if isinstance(row, SoftwareManufacturer) and row.merged_into_id is not None:
@@ -235,10 +243,12 @@ async def _flush_unique(session: AsyncSession, code: str) -> None:
         raise
 
 
-async def title(session: AsyncSession, subject: Subject, title_id: uuid.UUID) -> SoftwareTitle:
-    """A live title the reader may see (`software.view`)."""
+async def title(
+    session: AsyncSession, subject: Subject, title_id: uuid.UUID, *, lock: bool = False
+) -> SoftwareTitle:
+    """A live title the reader may see (`software.view`); `lock` for a write (see `_live`)."""
     _require(subject, VIEW)
-    row = await _live(session, SoftwareTitle, title_id)
+    row = await _live(session, SoftwareTitle, title_id, lock=lock)
     if row is None:
         raise NotFound(code="software_title_not_found")
     found: SoftwareTitle = row
@@ -258,7 +268,7 @@ async def update_title(  # noqa: PLR0913 - the change and its context, explicit
     _require(subject, MANAGE)
     if MONEY_FIELDS & set(values):
         _require(subject, VIEW_FINANCIALS)
-    row = await title(session, subject, title_id)
+    row = await title(session, subject, title_id, lock=True)
     if _stale(row, expected_version):
         raise await stale_version(
             session, row, expected_version=expected_version, record_type=RECORD_TYPE,
@@ -309,7 +319,7 @@ async def delete_title(
 ) -> None:
     """Moved out of sight (soft delete). Its history and the records that name it stay."""
     _require(subject, MANAGE)
-    row = await title(session, subject, title_id)
+    row = await title(session, subject, title_id, lock=True)
     if _stale(row, expected_version):
         raise await stale_version(
             session, row, expected_version=expected_version, record_type=RECORD_TYPE,
@@ -342,7 +352,7 @@ async def set_suite_members(  # noqa: PLR0913 - the change and its context, expl
 ) -> SoftwareTitle:
     """A suite's member titles, replaced as a whole (REQ-SAM-004); never a suite in a suite."""
     _require(subject, MANAGE)
-    row = await title(session, subject, suite_id)
+    row = await title(session, subject, suite_id, lock=True)
     if _stale(row, expected_version):
         raise await stale_version(
             session, row, expected_version=expected_version, record_type=RECORD_TYPE,
@@ -442,8 +452,12 @@ async def merge_manufacturers(  # noqa: PLR0913 - the change and its context, ex
     _require(subject, CONFIGURE)
     if survivor_id == merged_id:
         raise Conflict(code="software_merge_same")
-    survivor = await _live(session, SoftwareManufacturer, survivor_id)
-    merged = await _live(session, SoftwareManufacturer, merged_id)
+    # Both locked, in ID order so two merges of the same pair can't deadlock (lane B's review).
+    locked = {
+        row_id: await _live(session, SoftwareManufacturer, row_id, lock=True)
+        for row_id in sorted((survivor_id, merged_id))
+    }
+    survivor, merged = locked[survivor_id], locked[merged_id]
     if survivor is None or merged is None:
         raise NotFound(code="software_manufacturer_not_found")
     if _stale(merged, expected_version):
@@ -453,9 +467,11 @@ async def merge_manufacturers(  # noqa: PLR0913 - the change and its context, ex
         )  # fmt: skip
     moved = list(
         await session.scalars(
-            select(SoftwareTitle).where(
-                SoftwareTitle.manufacturer_id == merged.id, SoftwareTitle.deleted_at.is_(None)
-            )
+            select(SoftwareTitle)
+            .where(SoftwareTitle.manufacturer_id == merged.id, SoftwareTitle.deleted_at.is_(None))
+            .order_by(SoftwareTitle.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
     )
     for row in moved:
@@ -513,7 +529,7 @@ async def delete_category(
 ) -> None:
     """Refused while titles use it (REQ-SAM-003 AC2), with how many."""
     _require(subject, CONFIGURE)
-    row = await _live(session, SoftwareCategory, category_id)
+    row = await _live(session, SoftwareCategory, category_id, lock=True)
     if row is None:
         raise NotFound(code="software_category_not_found")
     if _stale(row, expected_version):
@@ -561,7 +577,7 @@ async def delete_type(
 ) -> None:
     """An admin's own type, while no title uses it; a built-in type is never removed."""
     _require(subject, CONFIGURE)
-    row = await _live(session, SoftwareType, type_id)
+    row = await _live(session, SoftwareType, type_id, lock=True)
     if row is None:
         raise NotFound(code="software_type_not_found")
     if row.system:

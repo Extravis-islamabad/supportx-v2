@@ -8,9 +8,11 @@ manufacturers moves their titles with history (SAM-003 AC1); a category in use i
 and the port lane B's purchase order lines use answers every ID asked.
 """
 
+import asyncio
 import uuid
 from typing import Any
 
+import asyncpg
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -167,6 +169,65 @@ async def test_merging_manufacturers_moves_their_titles_with_history(world: Worl
             headers=CONSOLE,
         )
     ) == (409, "software_merge_same")
+
+
+async def _patched_together(
+    world: World, org: Org, row: dict[str, Any], bodies: list[dict[str, Any]]
+) -> list[int]:
+    """Two PATCHes sent with the same If-Match while another connection holds the row's lock.
+
+    Both requests reach the row before it is free, so without a lock on the write's read both
+    would see the same version and both would win. Released, they run one after the other.
+    """
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        tx = conn.transaction()
+        await tx.start()
+        await conn.execute(
+            "SELECT 1 FROM software_titles WHERE id = $1 FOR UPDATE", uuid.UUID(row["id"])
+        )
+        sent = [
+            asyncio.create_task(
+                world.call(
+                    "PATCH",
+                    f"{BASE}/titles/{row['id']}",
+                    org,
+                    org.admin,
+                    json=body,
+                    headers=_match(row["version"]),
+                )
+            )
+            for body in bodies
+        ]
+        await asyncio.sleep(1.0)  # both requests are now waiting on the row
+        await tx.rollback()
+        answers = await asyncio.gather(*sent)
+    finally:
+        await conn.close()
+    return sorted(a.status_code for a in answers)
+
+
+async def test_two_writes_at_the_same_version_give_one_success_and_one_conflict(
+    world: World,
+) -> None:
+    """Lane B's #985 review: If-Match holds under concurrency (rule 5g), not only in sequence."""
+    a = world.a
+    made = await _title(world, a, a.admin)
+    assert made.status_code == 201, made.text
+    row = made.json()
+    statuses = await _patched_together(
+        world, a, row, [{"name": "First wins"}, {"name": "Second loses"}]
+    )
+    assert statuses == [200, 409]
+    history = await world.sql(
+        "SELECT record_version FROM field_changes WHERE tenant_id = $1 AND record_id = $2"
+        " AND field = 'name' AND record_version > $3",
+        a.tenant,
+        uuid.UUID(row["id"]),
+        row["version"],
+    )
+    # One change from the version both were sent with, never a second "from" the same one.
+    assert [h["record_version"] for h in history] == [row["version"] + 1]
 
 
 async def test_a_category_in_use_and_a_built_in_type_are_never_removed(world: World) -> None:
