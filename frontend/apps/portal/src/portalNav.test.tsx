@@ -196,9 +196,8 @@ describe('portal: top navigation', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
     const drawer = await screen.findByTestId('portal-nav-drawer');
-    const names = within(drawer)
-      .getAllByRole('menuitem')
-      .map((item) => item.textContent);
+    // The drawer is its own lazy chunk (the first-load budget): wait for it to open.
+    const names = (await within(drawer).findAllByRole('menuitem')).map((item) => item.textContent);
     expect(names.slice(0, 4)).toEqual(['Home', 'Service catalogue', 'My requests', 'Approvals']);
     expect(names).toContain('Announcements');
     fireEvent.click(within(drawer).getByRole('link', { name: 'Home' }));
