@@ -1,8 +1,8 @@
 """Procurement module (architecture.md §2.11, §6.1; parity 07 §29-32): vendors and contracts.
 
 WP-049a session 2 brought vendors as first-class records (REQ-PUR-001). WP-054 S1 adds contracts
-(REQ-CON-001..005, 011, 012, 015), with no ADR (the approved WP-049 and WP-054 plans). Licensed
-with the `procurement` feature.
+(REQ-CON-001..005, 011, 012, 015), with no ADR (the approved WP-049 and WP-054 plans). WP-065 B1
+adds purchase orders (PUR-005..008). Licensed with the `procurement` feature.
 
 Public interface for other modules:
 - vendors: `vendor_problem` (may a record name this vendor), `vendor_names` (display),
@@ -10,16 +10,22 @@ Public interface for other modules:
   use cannot be deleted); the import calls `create_vendor`, `update_vendor`, `find_vendor`,
   `find_vendor_id`, `find_vendors`, and the permissions `VENDORS_CREATE`, `VENDORS_MANAGE`;
 - contracts: `register_item_resolver(kind, resolver)` (assets and cmdb resolve the IDs a
-  contract covers, rule e) and `CoveredItem`, the shape a resolver returns.
+  contract covers, rule e) and `CoveredItem`, the shape a resolver returns;
+- purchase orders: `purchase_order_lines(session, subject, ids)` → {id: PoLineRef} (a line's
+  order, item, quantities, unit cost for view_costs holders only, status, vendor; restricted or
+  gone) and `contract_refs(session, subject, ids)` → {id: ContractRef} (display ID, name,
+  vendor, dates, status; never the cost), for assets' licences and receiving (lane A).
 """
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.procurement.api.contract_routes import router as contract_router
+from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import person_data
+from app.modules.procurement.service import purchase_orders as po_service
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -27,6 +33,13 @@ from app.modules.procurement.service.contracts import (
     expiry_sweep,
     register_item_resolver,
     unregister_item_resolver,
+)
+from app.modules.procurement.service.purchase_orders import (
+    ContractRef,
+    PoLineRef,
+    contract_refs,
+    order_count_of,
+    purchase_order_lines,
 )
 from app.modules.procurement.service.realtime import CHANNELS, ROUTES
 from app.modules.procurement.service.vendors import (
@@ -64,18 +77,27 @@ PERMISSIONS = (
     PermissionSpec(contract_service.CONFIGURE, FEATURE),
     # D-164: a contract's cost (admins and the roles they make; no built-in role holds it).
     PermissionSpec(contract_service.VIEW_COSTS, FEATURE),
+    # WP-065 B1: purchasing, apart from contracts and (B3) receiving. Admins and the roles they
+    # make, until the product owner says otherwise; the money right (D-164) on no built-in role.
+    PermissionSpec(po_service.VIEW, FEATURE),
+    PermissionSpec(po_service.CREATE, FEATURE),
+    PermissionSpec(po_service.EDIT, FEATURE),
+    PermissionSpec(po_service.CANCEL, FEATURE),
+    PermissionSpec(po_service.DELETE, FEATURE),
+    PermissionSpec(po_service.VIEW_COSTS, FEATURE),
 )
 
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
 register_names("vendor", vendor_report_names)
 # A vendor named on a live contract cannot be deleted (vendors.delete counts every module's).
 register_vendor_usage(contract_count_of)
+register_vendor_usage(order_count_of)
 # ADR-052 §4: an erased person's contracts pass to their successor.
 person_data.register()
 
 module = ModuleSpec(
     name="procurement",
-    routers=[router, contract_router],
+    routers=[router, contract_router, po_router],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
@@ -95,12 +117,16 @@ VENDORS_MANAGE = MANAGE
 __all__ = [
     "VENDORS_CREATE",
     "VENDORS_MANAGE",
+    "ContractRef",
     "CoveredItem",
+    "PoLineRef",
+    "contract_refs",
     "create_vendor",
     "find_vendor",
     "find_vendor_id",
     "find_vendors",
     "module",
+    "purchase_order_lines",
     "register_item_resolver",
     "register_vendor_usage",
     "unregister_item_resolver",

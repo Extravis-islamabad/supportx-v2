@@ -26,6 +26,7 @@ from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
 from app.modules import service_catalog
 from app.modules.identity_access import PolicyService, Subject, get_policy
+from app.modules.organization import base_currency
 from app.modules.work_items.api.portal_routes import (
     PortalConversationOut,
     PortalEntryOut,
@@ -38,6 +39,7 @@ from app.modules.work_items.domain.portal import PortalReach, PortalStatus
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.service import answer_names, form_links, parts
 from app.modules.work_items.service import portal as service
+from app.modules.work_items.service.named_approvers import is_named_approver
 from app.modules.work_items.service.portal_waiting import Waiting, waiting_on
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -107,6 +109,11 @@ class PortalRequestOut(BaseModel):
     # side only when the tenant shows prices (off by default). Never the charge or actual cost.
     estimated_cost: Decimal | None = None
     estimate_period: str | None = None
+    currency: str | None = Field(
+        default=None,
+        description="The estimate's currency (the tenant's base), set whenever the estimate is"
+        " (R5-UX-42: an approver sees it even when the tenant hides item prices).",
+    )
     created_at: datetime
     updated_at: datetime
     resolution: str | None = None
@@ -148,9 +155,15 @@ async def _prices_shown(session: TenantSession) -> bool:
     return (await service_catalog.catalog_settings(session)).requesters_see_prices
 
 
-def _out(found: service.PortalRecord, *, prices_shown: bool = False) -> PortalRequestOut:
+def _out(
+    found: service.PortalRecord,
+    *,
+    prices_shown: bool = False,
+    currency: str | None = None,
+    approver: bool = False,
+) -> PortalRequestOut:
     r = found.record
-    money = prices_shown or found.reach is PortalReach.APPROVER
+    money = prices_shown or approver or found.reach is PortalReach.APPROVER
     return PortalRequestOut(
         id=r.id,
         display_id=r.display_id,
@@ -168,6 +181,7 @@ def _out(found: service.PortalRecord, *, prices_shown: bool = False) -> PortalRe
         needed_earlier=sr_rules.needed_earlier(r.needed_by, r.expected_delivery_at),
         estimated_cost=r.estimated_cost if money else None,
         estimate_period=r.estimate_period if money and r.estimated_cost is not None else None,
+        currency=currency if money and r.estimated_cost is not None else None,
         created_at=r.created_at,
         updated_at=r.updated_at,
         resolution=r.resolution,
@@ -193,10 +207,11 @@ async def list_portal_requests(
         session, subject, query, wtype=SERVICE_REQUEST, state=state, search=q
     )
     shown = await _prices_shown(session)
+    currency = await base_currency(session)
     waits = await waiting_on(session, [r.record.id for r in rows])
     return PortalRequestPage(
         items=[
-            _out(r, prices_shown=shown).model_copy(
+            _out(r, prices_shown=shown, currency=currency).model_copy(
                 update={
                     "waiting_on": PortalWaitingOut.of(w)
                     if (w := waits.get(r.record.id)) is not None
@@ -216,7 +231,15 @@ async def get_portal_request(
 ) -> PortalRequestOut:
     """Out of reach reads as not found (404), never forbidden."""
     found = await service.get_record(session, subject, record_id, SERVICE_REQUEST)
-    return _out(found, prices_shown=await _prices_shown(session))
+    return _out(
+        found,
+        prices_shown=await _prices_shown(session),
+        currency=await base_currency(session),
+        # An approver who also reaches it another way (the requester's manager) still sees
+        # the estimate they approve (D-184; lane C's #972 review).
+        # The portal's one rule for "approver" (named on an approval, open or decided: D-189).
+        approver=await is_named_approver(session, subject.user_id, record_id),
+    )
 
 
 class PortalAnswerNamesOut(BaseModel):

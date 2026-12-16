@@ -1145,6 +1145,7 @@ export const ar: LabelResource = {
   'my_assets.no_bookings': 'ليست لديك حجوزات قادمة.',
   'my_assets.none': 'لا تحمل أي أصول.',
   'my_assets.none_bookable': 'لا شيء للحجز.',
+  'my_assets.none_hint': 'تظهر هنا الأجهزة والتراخيص المُسلَّمة إليك.',
   'my_assets.report_issue': 'الإبلاغ عن مشكلة',
   'my_assets.title': 'أصولي',
   'report_field.parent_asset_id': 'الأصل الأب',

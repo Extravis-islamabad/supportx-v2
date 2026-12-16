@@ -58,6 +58,9 @@ function connection(over: Partial<MonitoringConnection> = {}): MonitoringConnect
     last_error_code: null,
     last_run_at: null,
     site_map: {},
+    device_kinds: {},
+    link_kinds: {},
+    built_in_device_kinds: { router: 'network_device', server: 'server' },
     problem_url_template: null,
     device_url_template: null,
     version: 4,
@@ -95,6 +98,24 @@ function routes(extra: Record<string, FakeRoute> = {}): Record<string, FakeRoute
     'GET /api/v1/service-accounts': { body: [] },
     'GET /api/v1/organization/sites': { body: SITES },
     [`GET ${UNMAPPED}`]: { body: [] },
+    'GET /api/v1/cmdb/ci-types': {
+      body: {
+        items: [
+          { id: 't1', api_name: 'server', built_in: true, names: {} },
+          { id: 't2', api_name: 'network_device', built_in: true, names: {} },
+          { id: 't3', api_name: 'hardware', built_in: true, names: {} },
+        ],
+      },
+    },
+    'GET /api/v1/cmdb/relationship-types': {
+      body: {
+        items: [
+          { id: 'r1', code: 'connected_to', names_forward: {}, names_inverse: {} },
+          { id: 'r3', code: 'network_link', names_forward: {}, names_inverse: {} },
+          { id: 'r2', code: 'depends_on', names_forward: {}, names_inverse: {} },
+        ],
+      },
+    },
     ...extra,
   };
 }
@@ -567,6 +588,42 @@ describe('Admin › Integrations › Monitoring', () => {
         site_map: { 'dc-a': 'site-b', lab: SITE_A }, // the existing mapping kept
       });
       expect(sent?.body).not.toHaveProperty('token');
+    });
+
+    it('shows the effective kind maps and saves an override with If-Match (0252)', async () => {
+      window.history.pushState({}, '', PAGE);
+      const fake = api({
+        me: MANAGER,
+        routes: routes({
+          [`GET ${CONNECTIONS}`]: { body: [connection({ link_kinds: { uplink: 'depends_on' } })] },
+          [`PUT ${ONE}`]: { body: connection({ version: 5 }) },
+        }),
+      });
+      render(<App />);
+      const devices = await screen.findByTestId('monitoring-device-kinds');
+      // The built-in map shows, not a blank form.
+      expect(devices.textContent).toContain('router');
+      expect(devices.textContent).toContain('Built in');
+      expect(screen.getByTestId('monitoring-link-kinds').textContent).toContain('uplink');
+      const save = screen.getByTestId('monitoring-kind-maps-save');
+      expect(save.hasAttribute('disabled')).toBe(true); // nothing changed yet
+      fireEvent.change(screen.getByTestId('monitoring-device-kinds-new'), {
+        target: { value: 'Printer' },
+      });
+      fireEvent.click(screen.getByTestId('monitoring-device-kinds-add'));
+      expect((await screen.findByTestId('monitoring-device-kinds')).textContent).toContain(
+        'printer',
+      );
+      fireEvent.click(screen.getByTestId('monitoring-kind-maps-save'));
+      await waitFor(() => {
+        expect(fake.find('PUT', ONE)).toHaveLength(1);
+      });
+      const sent = fake.find('PUT', ONE)[0];
+      expect(sent?.headers.get('if-match')).toBe('"4"');
+      expect(sent?.body).toMatchObject({
+        device_kinds: { printer: 'hardware' }, // lowercased, the default type
+        link_kinds: { uplink: 'depends_on' }, // kept
+      });
     });
 
     it('says when every group has a site', async () => {

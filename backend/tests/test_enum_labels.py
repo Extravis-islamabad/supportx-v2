@@ -36,6 +36,8 @@ ENUM_PREFIXES: dict[str, str] = {
     # REQ-CAT-022: what happens to a request over its item's limit.
     "CatalogItemIn.over_limit": "catalog_over_limit",
     "CatalogItemOut.over_limit": "catalog_over_limit",
+    # WP-047b S4a (REQ-CAT-025 AC2): how a question, stage or task differs between versions.
+    "CatalogPartDiffOut.kind": "catalog_version_diff",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
     "KbImportStatus": "kb_import_status",
@@ -344,6 +346,11 @@ ENUM_PREFIXES: dict[str, str] = {
     "ContractAction": "contract_action",
     "ContractView": "contract_view",
     "ContractTypeIn.colour": "contract_type_colour",  # REQ-CON-002
+    # Purchase orders (WP-065 B1).
+    "PoStatus": "purchase_order_status",
+    "PoLineKind": "purchase_order_line_kind",
+    "PoAction": "purchase_order_action",
+    "PoView": "purchase_order_view",
     "AnnouncementVisibility": "announcement_visibility",
     "HistoryEntryOut.actor_type": "actor_type",
     "KbHistoryEntryOut.actor_type": "actor_type",

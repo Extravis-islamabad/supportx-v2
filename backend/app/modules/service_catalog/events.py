@@ -49,17 +49,35 @@ class StarterCatalogSeeded(DomainEvent):
     items: int
 
 
-EVENTS: list[type[DomainEvent]] = [
-    CatalogItemChanged,
-    ServiceCategoryChanged,
-    CatalogSettingsChanged,
-    StarterCatalogSeeded,
-]
-
 __all__ = [
     "EVENTS",
     "CatalogItemChanged",
     "CatalogSettingsChanged",
     "ServiceCategoryChanged",
     "StarterCatalogSeeded",
+]
+
+
+class CatalogItemVersionChanged(DomainEvent):
+    """An item's versions moved (WP-047b S4a): published, a draft discarded, or one restored.
+
+    `action` is `published`, `discarded` or `restored`; `number` is the live version after a
+    publish, or the restored one. IDs and numbers only.
+    """
+
+    event_type: ClassVar[str] = "service_catalog.item.version_changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "catalog_item"
+
+    item_id: uuid.UUID
+    action: str
+    number: int | None
+
+
+EVENTS: list[type[DomainEvent]] = [
+    CatalogItemChanged,
+    ServiceCategoryChanged,
+    CatalogSettingsChanged,
+    StarterCatalogSeeded,
+    CatalogItemVersionChanged,
 ]

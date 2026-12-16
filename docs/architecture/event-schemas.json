@@ -909,6 +909,29 @@
         "type": "object"
       }
     },
+    "announcements.announcement.window_ended": {
+      "1": {
+        "description": "A published announcement's window ran out (WP-062b): raised once per window by the sweep.\n\n`publish_until` names the window, so a later edit of it is a new window that ends again.",
+        "properties": {
+          "announcement_id": {
+            "format": "uuid",
+            "title": "Announcement Id",
+            "type": "string"
+          },
+          "publish_until": {
+            "format": "date-time",
+            "title": "Publish Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "announcement_id",
+          "publish_until"
+        ],
+        "title": "AnnouncementWindowEnded",
+        "type": "object"
+      }
+    },
     "announcements.personal.changed": {
       "1": {
         "description": "A person dismissed a banner, or started or stopped following (WP-032 D7).\n\nPublished on that person's own channel only, so their other devices follow (IDs only).",
@@ -6397,6 +6420,49 @@
         "type": "object"
       }
     },
+    "procurement.purchase_order.changed": {
+      "1": {
+        "description": "A purchase order was added, changed, moved status, trashed or restored, or its lines changed.\n\nWP-065 B1: IDs, the status code and changed field names only (never an amount: money is\nfor readers holding purchase_orders.view_costs, D-164).",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "status_changed",
+              "deleted",
+              "restored",
+              "lines_changed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchase_order_id",
+          "action",
+          "status",
+          "changed_fields"
+        ],
+        "title": "PurchaseOrderChanged",
+        "type": "object"
+      }
+    },
     "procurement.vendor.changed": {
       "1": {
         "description": "A vendor was added, changed or moved to the trash (REQ-PUR-001).",
@@ -6479,6 +6545,40 @@
           "changed_fields"
         ],
         "title": "CatalogItemChanged",
+        "type": "object"
+      }
+    },
+    "service_catalog.item.version_changed": {
+      "1": {
+        "description": "An item's versions moved (WP-047b S4a): published, a draft discarded, or one restored.\n\n`action` is `published`, `discarded` or `restored`; `number` is the live version after a\npublish, or the restored one. IDs and numbers only.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "required": [
+          "item_id",
+          "action",
+          "number"
+        ],
+        "title": "CatalogItemVersionChanged",
         "type": "object"
       }
     },
@@ -7530,6 +7630,43 @@
         "type": "object"
       }
     },
+    "work_items.approval.decided": {
+      "1": {
+        "description": "Another record's approval completed (ADR-060 §3): its module moves the record.\n\nWritten in the deciding transaction; consumers are idempotent (the event ID, and the round:\na newer round's outcome wins).",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "approved",
+              "rejected",
+              "canceled"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "outcome",
+          "round"
+        ],
+        "title": "ApprovalDecided",
+        "type": "object"
+      }
+    },
     "work_items.approval.restarted": {
       "1": {
         "description": "A request's approval started again after a relevant change (WP-047a S3b; REQ-SR-041).\n\nThe approvers of the round that ended are told (the coordinator's condition 3). `keys` are\nthe changed answer keys (codes), never the answers themselves.",
@@ -7571,6 +7708,62 @@
           "keys"
         ],
         "title": "WorkItemApprovalRestarted",
+        "type": "object"
+      }
+    },
+    "work_items.approval.subject_changed": {
+      "1": {
+        "description": "Another record's approval (ADR-060) was opened, decided or closed: the inboxes follow.\n\n`approver_id` None: the approval administrators hold it. IDs and codes only, never the\ncomment or the subject's title (rule c).",
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "change": {
+            "enum": [
+              "opened",
+              "decided",
+              "closed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "approval_id",
+          "approver_id",
+          "state",
+          "change"
+        ],
+        "title": "SubjectApprovalChanged",
         "type": "object"
       }
     },

@@ -1,7 +1,7 @@
-import { FolderOutlined } from '@ant-design/icons';
-import { Card, Flex, Input, Skeleton, Typography } from 'antd';
+import { BookOutlined, FolderOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Card, Flex, Input, Skeleton, Typography } from 'antd';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import {
   usePortalArticleSearch,
@@ -9,7 +9,7 @@ import {
   usePortalKbTopics,
   type KbPortalArticleRow,
 } from '@supportx/api-client';
-import { useAppearance, useLabel } from '@supportx/ui';
+import { EmptyState, useAppearance, useLabel } from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
 import { isKnowledgeOff, readingLanguage, topicName, useKnowledgeLists } from './model';
@@ -50,6 +50,7 @@ function Section({
  */
 export function KnowledgeHomePage() {
   const t = useLabel();
+  const navigate = useNavigate();
   const { locale } = useAppearance();
   const language = readingLanguage(locale);
   const [params, setParams] = useSearchParams();
@@ -102,16 +103,34 @@ export function KnowledgeHomePage() {
           <ArticleList
             rows={found.data}
             loading={found.isLoading}
-            empty={t('knowledge.portal.no_results')}
+            empty={
+              <EmptyState
+                icon={<SearchOutlined />}
+                title={t('knowledge.portal.no_results')}
+                hint={t('knowledge.portal.no_results_hint')}
+                action={
+                  <Button
+                    onClick={() => void navigate('/requests/new')}
+                    data-testid="portal-kb-ask"
+                  >
+                    {t('portal.report.open')}
+                  </Button>
+                }
+                testId="portal-kb-no-results"
+              />
+            }
             testId="portal-kb-results"
           />
         </section>
       ) : topics.isLoading || home.isLoading ? (
         <Skeleton active />
       ) : nothing ? (
-        <Typography.Text type="secondary" data-testid="portal-kb-empty">
-          {t('knowledge.portal.empty')}
-        </Typography.Text>
+        <EmptyState
+          icon={<BookOutlined />}
+          title={t('knowledge.portal.empty')}
+          hint={t('knowledge.portal.empty_hint')}
+          testId="portal-kb-empty"
+        />
       ) : (
         <>
           <Section id="featured" title={t('knowledge.portal.featured')} rows={lists?.featured} />

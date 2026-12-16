@@ -55,6 +55,7 @@ import {
 } from '@supportx/ui';
 
 import { templateLabel } from '../../incidents/labels';
+import { KindMaps } from './KindMaps';
 import { GroupPicker, SitePicker, UserPicker } from '../../incidents/pickers';
 
 // WP-053 S7a, D-194: MonetX problems into incidents, Release 1's basic scope. Per connection:
@@ -889,7 +890,17 @@ function ConnectionSection({ connection }: { connection: MonitoringConnection })
 
 const RUN_TONES: Record<string, Tone> = { running: 'info', done: 'success', failed: 'error' };
 // What an import counted, in the order people read it; an unknown key is never shown raw.
-const RUN_COUNTS = ['created', 'updated', 'linked', 'unlinked', 'stale', 'ended'] as const;
+const RUN_COUNTS = [
+  'created',
+  'updated',
+  'linked',
+  'relinked',
+  'restored',
+  'links_stale',
+  'unlinked',
+  'stale',
+  'ended',
+] as const;
 
 /**
  * REQ-CMDB-013: the connection's topology imports, newest first, and "Import now" (it starts within
@@ -1071,6 +1082,7 @@ function ConnectionCard({ connection }: { connection: MonitoringConnection }) {
       <Flex vertical gap={24}>
         <ConnectionSection connection={connection} />
         <UnmappedGroups connection={connection} />
+        <KindMaps key={connection.version} connection={connection} />
         <WebhookSection connection={connection} />
         <PolicyForm connection={connection} />
       </Flex>

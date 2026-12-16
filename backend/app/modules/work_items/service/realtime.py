@@ -826,6 +826,29 @@ async def _approval_changed(envelope: EventEnvelope, session: AsyncSession) -> R
     return RealtimeEffects(publications=publications)
 
 
+async def _subject_approval_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Another record's approval (ADR-060 §9): the approver's inbox, live as a work item's.
+
+    The subject's own page follows its module's event (rule c), never this one.
+    """
+    del session
+    payload = envelope.payload
+    tenant = envelope.tenant_id
+    approval = str(payload["approval_id"])
+    approver = _uuid(payload.get("approver_id"))
+    return RealtimeEffects(
+        publications=[
+            Publication(personal(tenant, approver), MY_APPROVALS_CHANGED, ids=(approval,))
+            if approver is not None
+            else Publication(
+                broadcast(tenant), MY_APPROVALS_CHANGED, ids=(approval,), coalesce=True
+            )
+        ]
+    )
+
+
 DRAFT_CHANGED = "work_items.draft_changed"
 
 
@@ -911,6 +934,7 @@ ROUTES = [
     RealtimeRoute(
         ("work_items.approval.changed", "work_items.approval.clarification"), _approval_changed
     ),
+    RealtimeRoute(("work_items.approval.subject_changed",), _subject_approval_changed),
     RealtimeRoute(
         ("work_items.problem_repeat.detected", "work_items.problem_repeat.changed"),
         _repeats_changed,

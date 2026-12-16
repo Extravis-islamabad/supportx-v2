@@ -41,17 +41,27 @@ export function CiHealthChip(props: CiHealthChipProps) {
   const t = useLabel();
   const dates = useDateTime();
   const unseen = props.health?.not_seen_since;
+  const again = props.health?.seen_again_since;
   const tag = <HealthTag {...props} />;
+  if (unseen == null && again == null) return tag;
+  const id = props.testId ?? 'ci-health';
+  if (again != null) {
+    // MonetX reports it again but its CI stays ended: a person decides (the coordinator's E).
+    return (
+      <>
+        {tag}
+        <ToneTag tone="info" testId={`${id}-seen-again`}>
+          {t('cmdb.health.seen_again_since', { at: dates.format(again) })}
+        </ToneTag>
+      </>
+    );
+  }
   if (unseen == null) return tag;
   // Missed by MonetX's last import: said before the CI retires (lane C's MonetX QA, 12-15).
   return (
     <>
       {tag}
-      <ToneTag
-        tone="warning"
-        icon={<DisconnectOutlined />}
-        testId={`${props.testId ?? 'ci-health'}-not-seen`}
-      >
+      <ToneTag tone="warning" icon={<DisconnectOutlined />} testId={`${id}-not-seen`}>
         {t('cmdb.health.not_seen_since', { at: dates.format(unseen) })}
       </ToneTag>
     </>

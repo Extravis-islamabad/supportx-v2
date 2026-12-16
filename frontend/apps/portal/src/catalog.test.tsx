@@ -26,6 +26,8 @@ const base: Omit<CatalogItem, 'id' | 'names' | 'kind'> = {
   template_id: null,
   audience: 'everyone',
   status: 'published',
+  unpublished: false,
+  published_version: null,
   enabled: true,
   publish_at: null,
   retire_at: null,
@@ -369,6 +371,21 @@ describe('portal catalog', () => {
       expect(fake.find('GET', '/api/v1/catalog/items/search').length).toBeGreaterThan(0);
     });
     expect(await screen.findByTestId(`portal-cat-item-${ITEM}`)).toBeDefined();
+  });
+
+  it('a search that finds nothing says so and offers to report an issue', async () => {
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items/search': { body: [] } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('portal-cat-search'), {
+      target: { value: 'zz-nothing' },
+    });
+    const empty = await screen.findByTestId('portal-cat-no-match');
+    expect(empty.textContent).toContain('Try other words');
+    fireEvent.click(within(empty).getByTestId('portal-cat-report'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/requests/new');
+    });
   });
 
   it('an item shows its description before the form and sends only the requester’s answers', async () => {

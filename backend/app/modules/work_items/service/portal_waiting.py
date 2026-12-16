@@ -53,7 +53,8 @@ async def waiting_on(
     )
     approvers: dict[uuid.UUID, list[uuid.UUID | None]] = defaultdict(list)
     for record_id, approver_id in pending.all():
-        approvers[record_id].append(approver_id)
+        if record_id is not None:  # an approval of another subject (ADR-060) has no work item
+            approvers[record_id].append(approver_id)
     names = await user_names(
         session, sorted({str(p) for ps in approvers.values() for p in ps if p is not None})
     )

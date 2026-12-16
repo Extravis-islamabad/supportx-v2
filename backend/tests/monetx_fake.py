@@ -34,9 +34,10 @@ class FakeMonetX:
                 "/api/v1/links": self.links,
                 "/api/v1/problems": self.problems,
             }[path]
-            if path == "/api/v1/problems" and query.get("device_id"):
+            if path == "/api/v1/problems" and query.get("device_ids"):
                 # ASSUMED (D-172): one device's problems (REQ-CMDB-012's titles).
-                rows = [p for p in rows if query["device_id"] in (p.get("device_ids") or [])]
+                wanted = set(query["device_ids"].split(","))
+                rows = [p for p in rows if wanted & set(p.get("device_ids") or [])]
             start = int(query.get("cursor") or 0)
             limit = min(int(query.get("limit") or self.page_size), self.page_size)
             end = start + limit

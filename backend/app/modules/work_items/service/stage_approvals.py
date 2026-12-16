@@ -19,12 +19,13 @@ and refuses a person's move to a completing status while that stage still needs 
 """
 
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules import organization
 from app.modules.audit import WORKER
 from app.modules.audit import record as record_audit
 from app.modules.identity_access import active_user_ids
@@ -43,7 +44,7 @@ from app.modules.work_items.infra.models import (
 )
 from app.modules.work_items.service import catalogue, change_boards, closing, record_roles
 from app.modules.work_items.service import stages as stage_service
-from app.modules.work_items.service.approval_stage import approval_event
+from app.modules.work_items.service.approval_stage import approval_event, requested_for
 from app.shared.history import Source
 
 APPROVALS_PENDING = "approvals_pending"  # a guard refusal code (labels: action_reason.*)
@@ -145,6 +146,50 @@ async def level_people(
     return await _candidates(session, record, level)
 
 
+async def own_group_only(
+    session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
+) -> dict[uuid.UUID, uuid.UUID]:
+    """The record's own side reached only through a group they belong to: person -> group.
+
+    The requester or the person it is for, a member of one of the level's groups (named, or a
+    role's holder group), and not named in person or holding one of its roles in person.
+    """
+    own_side = {record.requester_id, requested_for(record)}
+    groups = set(level.group_ids)
+    in_person: set[uuid.UUID] = set(level.user_ids)
+    if level.roles:
+        held = await record_roles.role_holders(session, record, level.roles)
+        in_person |= {u for users, _ in held.values() for u in users}
+        groups |= {g for _, grps in held.values() for g in grps}
+    found: dict[uuid.UUID, uuid.UUID] = {}
+    for group in sorted(groups, key=str):
+        members = set(await session.scalars(users_in_groups(frozenset({group}))))
+        for person in (members & own_side) - in_person:
+            found.setdefault(person, group)
+    return found
+
+
+async def own_group_decider(
+    session: AsyncSession, wtype: WorkItemType, record: WorkItem, row: WorkItemApproval
+) -> uuid.UUID | None:
+    """D-223 at decision time: the group through which the record's own side holds this row.
+
+    A stage row decided by the requester or requested-for person who reached it only through a
+    group they belong to (a row from before D-223, or someone who joined the group while the
+    level waited): the group, else None. A stage's self-approval setting never opens the group path:
+    Haider (2026-12-15) keeps D-223's "the flag wins" to catalogue items only.
+    """
+    if row.record_stage is None or row.approver_id is None:
+        return None
+    if row.approver_id not in {record.requester_id, requested_for(record)}:
+        return None
+    settings = await settings_of(session, wtype, record, row.record_stage)
+    if settings is None or not 1 <= row.stage <= len(settings.levels):
+        return None
+    found = await own_group_only(session, record, settings.levels[row.stage - 1])
+    return found.get(row.approver_id)
+
+
 async def self_named(
     session: AsyncSession, record: WorkItem, roles: Sequence[str]
 ) -> set[uuid.UUID]:
@@ -237,6 +282,7 @@ async def plan_level(
     barred = await segregated(session, record)
     # Item 87 (a): their own naming is not a way to approve; shown as segregation of duties.
     barred |= await self_named(session, record, level.roles)
+    own_group = await own_group_only(session, record, level)
     named: list[uuid.UUID] = []
     left_out: list[tuple[uuid.UUID, rules.RouteReason]] = []
     reason: rules.RouteReason | None = rules.RouteReason.NO_HOLDER if unheld else None
@@ -244,13 +290,9 @@ async def plan_level(
     if empty is not None:  # REQ-CHG-040: a board with no members yet
         reason = rules.RouteReason.BOARD_HAS_NO_MEMBERS
     for person in people:
-        why: rules.RouteReason | None = None
-        if person not in active:
-            why = rules.RouteReason.APPROVER_INACTIVE
-        elif not settings.self_approval and person == record.requester_id:
-            why = rules.RouteReason.SELF_APPROVAL_BLOCKED
-        elif person in barred:
-            why = rules.RouteReason.SEGREGATION_OF_DUTIES
+        why = _left_out_why(
+            person, record, settings, active=active, own_group=own_group, barred=barred
+        )
         if why is None:
             named.append(person)  # named: decides by being named, no extra permission needed
             continue
@@ -258,6 +300,11 @@ async def plan_level(
         reason = reason or why
     if not people and reason is None:
         reason = rules.RouteReason.NO_HOLDER
+    # D-223: a group whose only members were the record's own side asks its lead, never
+    # approves automatically; with no lead to ask, the administrators' fallback.
+    if own_group and not named:
+        named += await _own_group_leads(session, record, own_group, barred)
+        reason = rules.RouteReason.OWN_REQUEST_VIA_GROUP
     active |= await active_user_ids(session, [p for b in boards for p in b.advisory])
     advisory = [
         p
@@ -280,6 +327,48 @@ async def plan_level(
     )
 
 
+def _left_out_why(  # noqa: PLR0913 - the person and what decides, explicit
+    person: uuid.UUID,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    *,
+    active: Collection[uuid.UUID],
+    own_group: Mapping[uuid.UUID, uuid.UUID],
+    barred: Collection[uuid.UUID],
+) -> rules.RouteReason | None:
+    """Why a level's candidate is left out, or None when they approve."""
+    if person not in active:
+        return rules.RouteReason.APPROVER_INACTIVE
+    if person in own_group:  # D-223: their own record, through their group
+        return rules.RouteReason.OWN_REQUEST_VIA_GROUP
+    if not settings.self_approval and person == record.requester_id:
+        return rules.RouteReason.SELF_APPROVAL_BLOCKED
+    if person in barred:
+        return rules.RouteReason.SEGREGATION_OF_DUTIES
+    return None
+
+
+async def _own_group_leads(
+    session: AsyncSession,
+    record: WorkItem,
+    own_group: Mapping[uuid.UUID, uuid.UUID],
+    barred: Collection[uuid.UUID],
+) -> list[uuid.UUID]:
+    """The leads who decide instead for the groups refused under D-223, once each.
+
+    A lead is asked when active, not barred and not the record's own side.
+    """
+    own_side = {record.requester_id, requested_for(record), *own_group}
+    leads: list[uuid.UUID] = []
+    for group in dict.fromkeys(own_group.values()):
+        lead, _ = await organization.unit_heads(session, group, None)
+        if lead is None or lead in own_side or lead in barred or lead in leads:
+            continue
+        if lead in await active_user_ids(session, [lead]):
+            leads.append(lead)
+    return leads
+
+
 async def open_level(
     session: AsyncSession,
     record: WorkItem,
@@ -293,6 +382,7 @@ async def open_level(
     await _refuse_self_named(  # D-216: each self-named holder refused, audited as it opens
         session, record, settings, index=index, people=None, source="level_opened"
     )
+    await _refuse_own_group(session, record, settings, index=index, source="level_opened")
     rows = [
         _row(
             record,
@@ -907,6 +997,33 @@ async def _refuse_self_named(  # noqa: PLR0913 - the refusal and its context, ex
             details={
                 "approver_id": str(person),
                 "roles": sorted(level.roles),
+                "stage": str(record.stage),
+                "level": index + 1,
+                "source": source,
+            },
+        )
+
+
+async def _refuse_own_group(
+    session: AsyncSession,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    *,
+    index: int,
+    source: str,
+) -> None:
+    """Audit each own-side person refused through their group as the level opens (D-223)."""
+    level = settings.levels[index]
+    for person, group in sorted((await own_group_only(session, record, level)).items(), key=str):
+        await record_audit(
+            session,
+            action_code=f"{record.type}.approver_refused_own_group",
+            facts=session.info.get(REQUEST_FACTS, WORKER),
+            object_type=record.type,
+            object_id=record.id,
+            details={
+                "approver_id": str(person),
+                "group_id": str(group),
                 "stage": str(record.stage),
                 "level": index + 1,
                 "source": source,
