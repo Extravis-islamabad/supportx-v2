@@ -1677,6 +1677,16 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/software/categories` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/categories` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | DELETE | `/api/v1/software/categories/{category_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licence-types` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licence-types` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}` | `software.view` | software.view: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
 | GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/manufacturers` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | POST | `/api/v1/software/manufacturers/{manufacturer_id}/merge` | `software.configure` | software.configure: all | `assets` (module, permission) |
@@ -1750,6 +1760,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | asset_manager | `profile.edit` | own | own |
 | asset_manager | `sites.view` | all | all |
 | asset_manager | `software.manage` | all | all |
+| asset_manager | `software.reveal_keys` | all | all |
 | asset_manager | `software.view` | all | all |
 | asset_manager | `users.view` | all | all |
 | auditor | `audit.export` | all | all |
@@ -2454,6 +2465,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sla.view` | all | all |
 | tenant_admin | `software.configure` | all | all |
 | tenant_admin | `software.manage` | all | all |
+| tenant_admin | `software.reveal_keys` | all | all |
 | tenant_admin | `software.view` | all | all |
 | tenant_admin | `surveys.manage` | all | all |
 | tenant_admin | `surveys.view_results` | all | all |
