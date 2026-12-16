@@ -57,7 +57,11 @@ export const ur: LabelResource = {
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
+  'errors.approval_one_by_one':
+    'اس کا فیصلہ الگ سے، اس کی رقم دیکھ کر ہوتا ہے: منظور کرنے کے لیے اسے کھولیں۔',
   'errors.approval_own_request': 'آپ اپنی درخواست اپنے گروپ کے ذریعے منظور نہیں کر سکتے۔',
+  'errors.approval_own_side':
+    'یہ آپ نے درج کیا ہے یا آپ درج کرنے والے کی جانب سے فیصلہ کر رہے ہیں، اس لیے آپ اسے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',

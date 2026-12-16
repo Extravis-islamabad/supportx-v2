@@ -7630,6 +7630,43 @@
         "type": "object"
       }
     },
+    "work_items.approval.decided": {
+      "1": {
+        "description": "Another record's approval completed (ADR-060 §3): its module moves the record.\n\nWritten in the deciding transaction; consumers are idempotent (the event ID, and the round:\na newer round's outcome wins).",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "approved",
+              "rejected",
+              "canceled"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "outcome",
+          "round"
+        ],
+        "title": "ApprovalDecided",
+        "type": "object"
+      }
+    },
     "work_items.approval.restarted": {
       "1": {
         "description": "A request's approval started again after a relevant change (WP-047a S3b; REQ-SR-041).\n\nThe approvers of the round that ended are told (the coordinator's condition 3). `keys` are\nthe changed answer keys (codes), never the answers themselves.",
@@ -7671,6 +7708,62 @@
           "keys"
         ],
         "title": "WorkItemApprovalRestarted",
+        "type": "object"
+      }
+    },
+    "work_items.approval.subject_changed": {
+      "1": {
+        "description": "Another record's approval (ADR-060) was opened, decided or closed: the inboxes follow.\n\n`approver_id` None: the approval administrators hold it. IDs and codes only, never the\ncomment or the subject's title (rule c).",
+        "properties": {
+          "approval_id": {
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "change": {
+            "enum": [
+              "opened",
+              "decided",
+              "closed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "approval_id",
+          "approver_id",
+          "state",
+          "change"
+        ],
+        "title": "SubjectApprovalChanged",
         "type": "object"
       }
     },
