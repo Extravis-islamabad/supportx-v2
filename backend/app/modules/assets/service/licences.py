@@ -23,6 +23,7 @@ it in the same instant.
 import json
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
@@ -58,7 +59,10 @@ from app.shared.history import Change, Source, record_changes
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
 
-REVEAL = "software.reveal_keys"  # see the keys in clear (audited); never the support role
+REVEAL = "software.reveal_keys"
+# Procurement's right to see vendors (a permission key, not an import of its internals; rule 5e):
+# a list row names a licence's vendor only to a reader who may see vendors.
+VENDORS_VIEW = "vendors.view"  # see the keys in clear (audited); never the support role
 RECORD_TYPE = "software_licence"
 PREFIX = "LIC"
 KEYS = purpose(module="assets", what="licence_keys")
@@ -789,6 +793,75 @@ async def reveal_keys(
     return [str(k) for k in found] if isinstance(found, list) else None
 
 
+@dataclass(frozen=True, slots=True)
+class LicenceNames:
+    """What a licence list row shows by name (WP-065 L2's table, the design target).
+
+    The purchase order's number comes through lane B's port: `po_restricted` when the reader may
+    not see orders, so the screen says so rather than showing an order it can't open.
+    """
+
+    title: str | None = None
+    version_label: str | None = None
+    manufacturer: str | None = None
+    vendor: str | None = None
+    vendor_restricted: bool = False
+    purchase_order_display_id: str | None = None
+    po_restricted: bool = False
+
+
+async def licence_names(
+    session: AsyncSession, subject: Subject, rows: Sequence[SoftwareLicence]
+) -> dict[uuid.UUID, LicenceNames]:
+    """The names a page of licences shows: one read per kind, never one per row."""
+    if not rows:
+        return {}
+    named = await session.execute(
+        select(
+            SoftwareTitle.id,
+            SoftwareTitle.name,
+            SoftwareTitle.version_label,
+            SoftwareManufacturer.display_name,
+            SoftwareManufacturer.name,
+        )
+        .outerjoin(SoftwareManufacturer, SoftwareManufacturer.id == SoftwareTitle.manufacturer_id)
+        .where(SoftwareTitle.id.in_({r.title_id for r in rows}))
+    )
+    titles = {
+        title_id: (name, version, maker_display or maker_name)
+        for title_id, name, version, maker_display, maker_name in named
+    }
+    sees_vendors = subject.holds(VENDORS_VIEW)
+    vendors = (
+        await procurement.vendor_names(
+            session, [r.vendor_id for r in rows if r.vendor_id is not None]
+        )
+        if sees_vendors
+        else {}
+    )
+    lines = await procurement.purchase_order_lines(
+        session,
+        subject,
+        [r.purchase_order_line_id for r in rows if r.purchase_order_line_id is not None],
+    )
+    found: dict[uuid.UUID, LicenceNames] = {}
+    for row in rows:
+        title = titles.get(row.title_id)
+        line = None if row.purchase_order_line_id is None else lines.get(row.purchase_order_line_id)
+        found[row.id] = LicenceNames(
+            title=None if title is None else title[0],
+            version_label=None if title is None else title[1],
+            manufacturer=None if title is None else title[2],
+            vendor=None if row.vendor_id is None else vendors.get(str(row.vendor_id)),
+            vendor_restricted=row.vendor_id is not None and not sees_vendors,
+            purchase_order_display_id=(
+                None if line is None or line.restricted else line.purchase_order_display_id
+            ),
+            po_restricted=line is not None and line.restricted,
+        )
+    return found
+
+
 async def _licence_changed(
     session: AsyncSession, row: SoftwareLicence, change: LicenceChange, fields: Sequence[str]
 ) -> None:
@@ -809,12 +882,14 @@ __all__ = [
     "MONEY_FIELDS",
     "RECORD_TYPE",
     "REVEAL",
+    "LicenceNames",
     "create_licence",
     "create_licence_type",
     "delete_licence",
     "delete_licence_type",
     "ensure_licence_types",
     "licence",
+    "licence_names",
     "licence_rows",
     "licence_types",
     "reveal_keys",

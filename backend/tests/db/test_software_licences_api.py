@@ -28,6 +28,7 @@ from tests.db.test_contracts_api import _grant, _vendor
 from tests.db.test_contracts_api import _type as _contract_type
 from tests.db.test_drafts_api import with_key_ring
 from tests.db.test_incidents_api import CONSOLE, Org, World, problem
+from tests.db.test_users_api import seed_users
 
 pytestmark = MODULE_LOOP
 
@@ -239,7 +240,30 @@ async def test_a_purchase_order_line_links_its_order_if_it_is_this_titles_softwa
     by_order = await world.call(
         "GET", f"{BASE}/licences?purchase_order_id={order.json()['id']}", a, a.admin
     )
-    assert [i["id"] for i in by_order.json()["items"]] == [linked.json()["id"]]
+    [row] = by_order.json()["items"]
+    assert row["id"] == linked.json()["id"]
+    # The list names what it links (one read per kind): the title, the vendor and the order.
+    assert (row["title_name"], row["purchase_order_display_id"]) == (
+        title["name"],
+        order.json()["display_id"],
+    )
+    assert row["vendor_name"] is not None
+    assert (row["vendor_restricted"], row["purchase_order_restricted"]) == (False, False)
+    # The coordinator's ask: a reader of licences who may see neither vendors nor orders gets
+    # "restricted" for both, never the name or the number.
+    (reader,) = await seed_users(
+        world.db, a.tenant, [{"user_type": "technician", "display_name": "Licence reader",
+                              "email": f"licence.reader.{uuid.uuid4().hex[:8]}@example.test"}],
+    )  # fmt: skip
+    await _grant(world, reader, ["software.view"])
+    narrow = await world.call(
+        "GET", f"{BASE}/licences?purchase_order_id={order.json()['id']}", a, reader
+    )
+    assert narrow.status_code == 200, narrow.text
+    [seen] = narrow.json()["items"]
+    assert (seen["vendor_name"], seen["vendor_restricted"]) == (None, True)
+    assert (seen["purchase_order_display_id"], seen["purchase_order_restricted"]) == (None, True)
+    assert seen["title_name"] == title["name"]  # the title is the reader's own to see
     not_software = await _licence(
         world, a, title_id=title["id"], licence_type_id=volume["id"], quantity=1,
         purchase_order_line_id=asset_line,

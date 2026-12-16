@@ -20,6 +20,7 @@ from tests.test_error_labels import label_keys
 ENUM_PREFIXES: dict[str, str] = {
     # WP-065 L2: software licences and their types.
     "SoftwareLicenceOut.kind": "software_licence_kind",
+    "SoftwareLicenceListItem.kind": "software_licence_kind",
     "SoftwareLicenceTypeIn.allowance": "software_licence_allowance",
     "SoftwareLicenceTypeIn.tracked_by": "software_licence_tracked_by",
     "SoftwareLicenceTypeOut.allowance": "software_licence_allowance",

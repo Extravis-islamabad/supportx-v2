@@ -319,6 +319,43 @@ class SoftwareLicenceOut(BaseModel):
         return out
 
 
+class SoftwareLicenceListItem(SoftwareLicenceOut):
+    """A licence as the list shows it, with its title's, vendor's and order's names.
+
+    The design target's table. `vendor_restricted` / `purchase_order_restricted`: the reader may
+    not see vendors / orders, so the name or number is left out (never shown, only "restricted").
+    """
+
+    title_name: str | None
+    title_version: str | None
+    manufacturer_name: str | None
+    vendor_name: str | None
+    vendor_restricted: bool
+    purchase_order_display_id: str | None
+    purchase_order_restricted: bool
+
+    @classmethod
+    def named(
+        cls, row: SoftwareLicence, names: service.LicenceNames | None, *, cost: bool
+    ) -> "SoftwareLicenceListItem":
+        """The licence with its names (`names` None when the page had none for it)."""
+        found = names or service.LicenceNames()
+        base = SoftwareLicenceOut.of(row, cost=cost)
+        out = cls(
+            **base.model_dump(exclude={"purchase_cost"}),
+            purchase_cost=base.purchase_cost,
+            title_name=found.title,
+            title_version=found.version_label,
+            manufacturer_name=found.manufacturer,
+            vendor_name=found.vendor,
+            vendor_restricted=found.vendor_restricted,
+            purchase_order_display_id=found.purchase_order_display_id,
+            purchase_order_restricted=found.po_restricted,
+        )
+        out._cost_withheld = not cost
+        return out
+
+
 class _LicenceFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -378,8 +415,8 @@ async def list_licences(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and fi
     expiring_within: Annotated[
         int | None, Query(ge=0, le=service.EXPIRING_MAX_DAYS, description="Ending within n days.")
     ] = None,
-) -> Page[SoftwareLicenceOut]:
-    """The live licences: of one title, from one purchase order, or ending soon."""
+) -> Page[SoftwareLicenceListItem]:
+    """The live licences, named for the list: of one title, from one order, or ending soon."""
     rows = service.licence_rows(
         subject,
         title_id=title_id,
@@ -388,8 +425,11 @@ async def list_licences(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and fi
     )
     page = await paginate(session, rows, query)
     cost = service.sees_money(subject)
-    return Page[SoftwareLicenceOut](
-        items=[SoftwareLicenceOut.of(row, cost=cost) for row in page.rows],
+    names = await service.licence_names(session, subject, page.rows)
+    return Page[SoftwareLicenceListItem](
+        items=[
+            SoftwareLicenceListItem.named(row, names.get(row.id), cost=cost) for row in page.rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
