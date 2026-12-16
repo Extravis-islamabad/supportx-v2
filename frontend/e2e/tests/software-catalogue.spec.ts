@@ -41,8 +41,8 @@ test('software catalogue: add a manufacturer and a title, make it prohibited, al
     await editor.page.getByRole('tab', { name: 'Titles' }).click();
     await editor.page.getByTestId('software-title-add').click();
     await editor.page.getByTestId('software-title-name').fill(name);
-    await editor.page.getByRole('combobox', { name: 'Manufacturer' }).click();
-    await editor.page.locator('.ant-select-dropdown').getByTitle(maker).click();
+    await editor.page.getByTestId('software-title-manufacturer').click();
+    await editor.page.locator('.ant-select-dropdown:visible').getByTitle(maker).click();
     await editor.page
       .getByTestId('software-title-dialog')
       .getByRole('button', { name: 'Save' })
@@ -61,8 +61,9 @@ test('software catalogue: add a manufacturer and a title, make it prohibited, al
 
     // Classified as prohibited: into the Prohibited view, live there too.
     await row.getByRole('button', { name }).click();
-    await editor.page.getByRole('combobox', { name: 'Type' }).click();
-    await editor.page.locator('.ant-select-dropdown').getByTitle('Prohibited').click();
+    // The select's wrapper, not its input: a chosen value ("Unidentified") covers the input.
+    await editor.page.getByTestId('software-title-type').click();
+    await editor.page.locator('.ant-select-dropdown:visible').getByTitle('Prohibited').click();
     await editor.page
       .getByTestId('software-title-dialog')
       .getByRole('button', { name: 'Save' })
