@@ -790,6 +790,8 @@ export const ar: LabelResource = {
   'errors.field.not_a_technician': 'لا يحقق في مشكلة إلا فني يعمل على المشكلات.',
   'errors.field.not_allowed': 'هذا غير مسموح مع القيم الأخرى.',
   'errors.field.not_allowed_for_notes': 'الملاحظات ليس لها مستلمون.',
+  'errors.field.not_available_yet':
+    'لا يمكن لمقدمي الطلبات إرفاق ملفات بالطلب بعد. اجعل هذا السؤال اختياريًا.',
   'errors.field.not_eligible': 'لا يمكن لهذا الشخص أو هذه المجموعة شغل هذا الدور.',
   'errors.field.not_for_personal': 'القالب الشخصي لك وحدك، فلا مجموعات له.',
   'errors.field.not_for_replies': 'قوالب الحل وحدها لها فئات.',
