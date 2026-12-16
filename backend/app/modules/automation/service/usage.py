@@ -95,7 +95,9 @@ async def _group_routing(
         BusinessRule.state == enabled,
         or_(in_conditions, in_actions),
     )
-    names = sorted({*await session.scalars(routing), *await session.scalars(business)})
+    # Rows, not a set (lane A, #1000): two enabled rules with one name are two that route, and
+    # the warning's count must say so; each keeps its line in the list.
+    names = sorted([*await session.scalars(routing), *await session.scalars(business)])
     fallback = bool(
         await session.scalar(
             select(func.count())

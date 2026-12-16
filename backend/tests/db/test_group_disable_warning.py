@@ -113,6 +113,21 @@ async def test_used_by_names_enabled_rules_for_automation_viewers_and_counts_for
         await _fallback(world, a, None)
 
 
+async def test_two_rules_with_one_name_count_as_two(world: World) -> None:
+    """Lane A (#1000): the count is rules, not distinct names; both lines are listed."""
+    a = world.a
+    group = await _group(world, a, "Twice")
+    await add_routing(world, a, name="Same name", group_id=group["id"])
+    await add_routing(world, a, name="Same name", group_id=group["id"])
+    seen = await _used_by(world, a, a.admin, group["id"])
+    assert seen.status_code == 200, seen.text
+    assert seen.json()["automation_rules"] == {
+        "count": 2,
+        "names": ["Same name", "Same name"],
+        "fallback": False,
+    }
+
+
 async def test_a_group_nothing_routes_to_lists_nothing(world: World) -> None:
     a = world.a
     group = await _group(world, a, "Unused")

@@ -85,6 +85,10 @@ async def used_by(
         if entry.names is None:
             continue
         named = await entry.names(session, viewer, unit_id, NAMES_LIMIT)
+        if named.names is not None and len(named.names) > NAMES_LIMIT:
+            # The contract is organization's (lane B, #1000): never more than NAMES_LIMIT names,
+            # whatever a lister returns; the count keeps the whole number.
+            named = NamedUse(named.count, named.names[:NAMES_LIMIT], named.fallback)
         if named.count or named.fallback:
             found[entry.what] = named
     return found
