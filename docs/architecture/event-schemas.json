@@ -6353,8 +6353,7 @@
               "status_changed",
               "deleted",
               "restored",
-              "items_changed",
-              "renewed"
+              "items_changed"
             ],
             "title": "Action",
             "type": "string"

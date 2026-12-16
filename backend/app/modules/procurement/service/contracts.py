@@ -668,7 +668,6 @@ _KIND: dict[str, ChangeKind] = {
     "deleted": "deleted",
     "restored": "restored",
     "items_changed": "child_changed",
-    "renewed": "status",
 }
 
 
@@ -1206,7 +1205,7 @@ async def renew(  # noqa: PLR0913 - the new period, its cost, the If-Match and t
             Change("status", before, ContractStatus.RENEWED.value),
             Change("renewed_to", None, str(new.id)),
         ],
-        action="renewed",
+        action="status_changed",  # status `renewed`: v1's actions stay as published
         source=source,
     )
     return new

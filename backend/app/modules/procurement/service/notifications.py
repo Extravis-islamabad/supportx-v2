@@ -76,7 +76,9 @@ class ContractNotifications:
         """A reminder reached, or a renewal."""
         if envelope.event_type == ContractRenewalDue.event_type:
             return (RENEWAL_DUE,)
-        return (RENEWED,) if envelope.payload.get("action") == "renewed" else ()
+        payload = envelope.payload  # a renewal: the old period's move to `renewed`
+        renewed = payload.get("action") == "status_changed" and payload.get("status") == "renewed"
+        return (RENEWED,) if renewed else ()
 
     async def context(
         self, session: AsyncSession, event_code: str, envelope: EventEnvelope

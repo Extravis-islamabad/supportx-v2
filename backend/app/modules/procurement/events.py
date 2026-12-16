@@ -44,8 +44,10 @@ class ContractTypeChanged(DomainEvent):
     changed_fields: list[str]
 
 
+# A renewal is `status_changed` with status `renewed` (WP-065 B4): v1's actions stay as
+# published (docs/architecture/events.md, "Versioning": a new value would be breaking).
 ContractChange = Literal[
-    "created", "updated", "status_changed", "deleted", "restored", "items_changed", "renewed"
+    "created", "updated", "status_changed", "deleted", "restored", "items_changed"
 ]
 
 
