@@ -477,6 +477,22 @@ describe('portal catalog', () => {
     );
   });
 
+  it('G7: an item card shows its summary on up to two lines, the whole text kept for readers', async () => {
+    const long = {
+      ...reset,
+      summaries: {
+        en: 'Work from outside the office over a secure connection, with the same apps and files as at your desk.',
+      },
+    };
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items': { body: [long, printer] } });
+    render(<App />);
+    const summary = await screen.findByTestId(`portal-cat-summary-${ITEM}`);
+    expect(summary.textContent).toBe(long.summaries.en); // all of it, never cut in the page
+    expect(summary.className).toContain('ant-typography-ellipsis-multiple-line'); // a 2-line clamp
+    expect(summary.style.webkitLineClamp).toBe('2');
+  });
+
   it('QA6-PRT-01: category tiles show their icon and item count; items show their icon', async () => {
     window.history.pushState({}, '', '/catalog');
     api();

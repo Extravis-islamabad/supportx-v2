@@ -185,12 +185,19 @@ describe('a widget as chart and table (DSH-015)', () => {
     const live = screen.getByTestId('widget-live');
     // Before: the table is folded away under the chart.
     await waitFor(() => {
-      expect(within(live).getByTestId('report-table').closest('details')).not.toBeNull();
+      // R5-UX-3: folded away behind its button (no longer a <details>), still in the page.
+      const folded = within(live)
+        .getByTestId('report-table')
+        .closest('[data-testid="report-data-table"]');
+      expect(folded).not.toBeNull();
+      expect((folded as HTMLElement).hidden).toBe(true);
     });
     fireEvent.mouseDown(within(type).getByRole('combobox'));
     fireEvent.click(await screen.findByTitle('Chart and table'));
     await waitFor(() => {
-      expect(within(live).getByTestId('report-table').closest('details')).toBeNull();
+      expect(
+        within(live).getByTestId('report-table').closest('[data-testid="report-data-table"]'),
+      ).toBeNull();
     });
     expect(within(type).getByRole('img', { name: 'Chart and table' })).toBeDefined();
     expect(fake.find('PATCH', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
