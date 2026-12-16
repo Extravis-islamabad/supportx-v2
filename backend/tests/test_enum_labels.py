@@ -18,6 +18,12 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # WP-065 L2: software licences and their types.
+    "SoftwareLicenceOut.kind": "software_licence_kind",
+    "SoftwareLicenceTypeIn.allowance": "software_licence_allowance",
+    "SoftwareLicenceTypeIn.tracked_by": "software_licence_tracked_by",
+    "SoftwareLicenceTypeOut.allowance": "software_licence_allowance",
+    "SoftwareLicenceTypeOut.tracked_by": "software_licence_tracked_by",
     # REQ-DSH-027: who a dashboard is shared with, and with which right.
     "DashboardShareIn.kind": "dashboard_share_kind",
     "DashboardShareOut.kind": "dashboard_share_kind",

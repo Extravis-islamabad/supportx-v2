@@ -1466,6 +1466,174 @@ class SoftwareTitle(TenantEntity):
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
 
 
+class SoftwareLicenceType(TenantEntity):
+    """A licence type (REQ-SAM-009): what it tracks, how many uses it allows (migration 0254).
+
+    A built-in one (`system`) has a `code` (Appendix A) and no name; an admin's own has a name
+    and may be tied to one manufacturer.
+    """
+
+    __tablename__ = "software_licence_types"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "manufacturer_id"],
+            ["software_manufacturers.tenant_id", "software_manufacturers.id"],
+            name="fk_software_licence_types_manufacturer",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("tracked_by IN ('computer', 'user', 'user_or_device')", name="tracked_by"),
+        CheckConstraint(
+            "allowance IN ('single', 'volume', 'unlimited', 'oem', 'per_user', 'concurrent')",
+            name="allowance",
+        ),
+        CheckConstraint(
+            "(system AND code IS NOT NULL AND name IS NULL)"
+            " OR (NOT system AND code IS NULL AND char_length(btrim(name)) > 0)",
+            name="code_or_name",
+        ),
+        CheckConstraint("jsonb_typeof(options) = 'array'", name="options"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_licence_types_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_licence_types_tenant_system_code",
+            "tenant_id",
+            "code",
+            unique=True,
+            postgresql_where=text("system"),
+        ),
+        Index(
+            "uq_software_licence_types_tenant_name",
+            "tenant_id",
+            text("coalesce(manufacturer_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL AND name IS NOT NULL"),
+        ),
+    )
+
+    code: Mapped[str | None] = mapped_column(String(40))
+    name: Mapped[str | None] = mapped_column(String(200))
+    manufacturer_id: Mapped[uuid.UUID | None]
+    tracked_by: Mapped[str] = mapped_column(String(20))
+    allowance: Mapped[str] = mapped_column(String(20))
+    perpetual: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    free: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    options: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    system: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class SoftwareLicence(TenantEntity):
+    """A licence (REQ-SAM-010): LIC-n, standard or upgrade, its keys sealed (REQ-SAM-011).
+
+    Vendor, site, department, owner, cost centre, purchase order (line) and contract belong to
+    other modules: no foreign key, checked through their ports on save (rule 5e).
+    """
+
+    __tablename__ = "software_licences"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "title_id"],
+            ["software_titles.tenant_id", "software_titles.id"],
+            name="fk_software_licences_title",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "licence_type_id"],
+            ["software_licence_types.tenant_id", "software_licence_types.id"],
+            name="fk_software_licences_licence_type",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "upgrades_id"],
+            ["software_licences.tenant_id", "software_licences.id"],
+            name="fk_software_licences_upgrades",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("kind IN ('standard', 'upgrade')", name="kind"),
+        CheckConstraint("(kind = 'upgrade') = (upgrades_id IS NOT NULL)", name="upgrade_target"),
+        CheckConstraint("upgrades_id IS DISTINCT FROM id", name="not_self"),
+        CheckConstraint("quantity IS NULL OR quantity BETWEEN 1 AND 10000000", name="quantity"),
+        CheckConstraint("key_count BETWEEN 0 AND 20", name="key_count"),
+        CheckConstraint("keys_sealed IS NULL OR keys_sealed LIKE 'sx2:%'", name="keys_sealed"),
+        CheckConstraint(
+            "renewal IS NULL OR renewal IN"
+            " ('monthly', 'quarterly', 'half_yearly', 'annual', 'custom')",
+            name="renewal",
+        ),
+        CheckConstraint(
+            "(renewal = 'custom') = (renewal_months IS NOT NULL)"
+            " AND (renewal_months IS NULL OR renewal_months BETWEEN 1 AND 120)",
+            name="renewal_months",
+        ),
+        CheckConstraint(
+            "expires_on IS NULL OR acquired_on IS NULL OR expires_on >= acquired_on",
+            name="dates",
+        ),
+        CheckConstraint("purchase_cost IS NULL OR purchase_cost >= 0", name="cost"),
+        CheckConstraint(
+            "purchase_order_line_id IS NULL OR purchase_order_id IS NOT NULL",
+            name="po_line_has_po",
+        ),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_licences_tenant_id_id", "tenant_id", "id", unique=True),
+        Index("uq_software_licences_tenant_display_id", "tenant_id", "display_id", unique=True),
+        Index(
+            "ix_software_licences_title",
+            "tenant_id",
+            "title_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_software_licences_type", "tenant_id", "licence_type_id"),
+        Index(
+            "ix_software_licences_expires",
+            "tenant_id",
+            "expires_on",
+            postgresql_where=text("deleted_at IS NULL AND expires_on IS NOT NULL"),
+        ),
+        Index(
+            "ix_software_licences_purchase_order",
+            "tenant_id",
+            "purchase_order_id",
+            postgresql_where=text("deleted_at IS NULL AND purchase_order_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_software_licences_cost_centre",
+            "tenant_id",
+            "cost_centre_id",
+            postgresql_where=text("deleted_at IS NULL AND cost_centre_id IS NOT NULL"),
+        ),
+    )
+
+    display_id: Mapped[str] = mapped_column(String(20))
+    title_id: Mapped[uuid.UUID]
+    licence_type_id: Mapped[uuid.UUID]
+    kind: Mapped[str] = mapped_column(String(10), server_default="standard")
+    upgrades_id: Mapped[uuid.UUID | None]
+    name: Mapped[str | None] = mapped_column(String(200))
+    option: Mapped[str | None] = mapped_column(String(100))
+    quantity: Mapped[int | None] = mapped_column(Integer)
+    # REQ-SAM-011: the keys, sealed (the shared field cipher); never read outside the reveal.
+    keys_sealed: Mapped[str | None] = mapped_column(Text)
+    key_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    org_wide: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    site_id: Mapped[uuid.UUID | None]
+    renewal: Mapped[str | None] = mapped_column(String(20))
+    renewal_months: Mapped[int | None] = mapped_column(Integer)
+    acquired_on: Mapped[date | None] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    # Money (D-164): shown and set only with assets.view_financials.
+    purchase_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    vendor_id: Mapped[uuid.UUID | None]
+    department_id: Mapped[uuid.UUID | None]
+    owner_id: Mapped[uuid.UUID | None]
+    cost_centre_id: Mapped[uuid.UUID | None]
+    purchase_order_line_id: Mapped[uuid.UUID | None]
+    purchase_order_id: Mapped[uuid.UUID | None]
+    contract_id: Mapped[uuid.UUID | None]
+    description: Mapped[str | None] = mapped_column(Text)
+
+
 class SoftwareSuiteMember(TenantKeyed, Base):
     """A suite's member title (REQ-SAM-004): a link, added and removed."""
 

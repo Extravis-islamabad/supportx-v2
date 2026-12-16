@@ -508,6 +508,7 @@ export const ur: LabelResource = {
     'یہ مرحلہ صرف وہ شامل کر سکتا ہے جو ساری آٹومیشن کا انتظام کرتا ہو، کیونکہ یہ اس قسم کے ریکارڈ سے باہر جا سکتا ہے۔',
   'errors.field.automation_field_sealed':
     'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
+  'errors.field.before_acquired': 'میعاد ختم ہونے کی تاریخ حصول کی تاریخ سے پہلے ہے۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
   'errors.field.before_start': 'اختتام آغاز سے پہلے نہیں ہو سکتا۔',
   'errors.field.below_minimum': 'کم از کم {{min}} ہے۔',
@@ -988,6 +989,10 @@ export const ur: LabelResource = {
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
   'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
   'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
+  'errors.field.software_licence_line_not_software':
+    'یہ خریداری آرڈر لائن سافٹ ویئر کے لیے نہیں ہے۔',
+  'errors.field.software_licence_line_other_title':
+    'یہ خریداری آرڈر لائن کسی دوسرے سافٹ ویئر کے لیے ہے۔',
   'errors.field.software_suite_in_suite': 'سوئٹ میں دوسرا سوئٹ نہیں ہو سکتا۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
@@ -1095,6 +1100,7 @@ export const ur: LabelResource = {
   'errors.field.too_many_copies': 'ایک وقت میں 1 سے {{max}} نقول بنائیں۔',
   'errors.field.too_many_decimals': 'زیادہ سے زیادہ {{max}} اعشاری مقامات استعمال کریں۔',
   'errors.field.too_many_items': 'اندراجات بہت زیادہ ہیں۔',
+  'errors.field.too_many_keys': 'ایک لائسنس میں زیادہ سے زیادہ 20 کیز ہو سکتی ہیں۔',
   'errors.field.too_many_keywords': 'ہر زبان میں زیادہ سے زیادہ 20 کلیدی الفاظ استعمال کریں۔',
   'errors.field.too_many_levels': 'ہر ہدف کے لیے زیادہ سے زیادہ {{max}} ایسکلیشن درجے۔',
   'errors.field.too_many_options': 'ایک سوال میں زیادہ سے زیادہ 50 انتخاب ہو سکتے ہیں۔',
@@ -1634,6 +1640,20 @@ export const ur: LabelResource = {
   'errors.software_category_in_use_other':
     '{{count}} سافٹ ویئر ٹائٹلز یہ زمرہ استعمال کرتے ہیں۔ پہلے انہیں منتقل کریں۔',
   'errors.software_category_not_found': 'یہ زمرہ نہیں ملا۔',
+  'errors.software_licence_keys_unreadable':
+    'یہ لائسنس کیز ابھی پڑھی نہیں جا سکتیں۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
+  'errors.software_licence_not_found': 'یہ لائسنس نہیں ملا۔',
+  'errors.software_licence_type_built_in':
+    'پہلے سے موجود لائسنس قسم میں صرف اختیارات بدلے جا سکتے ہیں، اور اسے ہٹایا نہیں جا سکتا۔',
+  'errors.software_licence_type_exists': 'اس نام کی ایک اور لائسنس قسم پہلے سے موجود ہے۔',
+  'errors.software_licence_type_in_use_one': '1 لائسنس یہ قسم استعمال کرتا ہے۔ پہلے اسے بدلیں۔',
+  'errors.software_licence_type_in_use_other':
+    '{{count}} لائسنس یہ قسم استعمال کرتے ہیں۔ پہلے انہیں بدلیں۔',
+  'errors.software_licence_type_not_found': 'یہ لائسنس قسم نہیں ملی۔',
+  'errors.software_licence_upgraded_one':
+    '1 اپ گریڈ لائسنس اس لائسنس کا حوالہ دیتا ہے۔ پہلے اسے ہٹائیں۔',
+  'errors.software_licence_upgraded_other':
+    '{{count}} اپ گریڈ لائسنس اس لائسنس کا حوالہ دیتے ہیں۔ پہلے انہیں ہٹائیں۔',
   'errors.software_manufacturer_exists': 'کسی اور مینوفیکچرر کا یہی نام ہے۔',
   'errors.software_manufacturer_not_found': 'یہ مینوفیکچرر نہیں ملا۔',
   'errors.software_merge_same': 'مینوفیکچرر کو اسی میں ضم نہیں کیا جا سکتا۔',

@@ -272,7 +272,13 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         ),
         # WP-065 L1 (the software catalogue): licences and their costs are commercial, outside
         # the desk; support neither reads nor changes the catalogue.
-        **_never("not_desk", "software.view", "software.manage", "software.configure"),
+        **_never(
+            "not_desk",
+            "software.view",
+            "software.manage",
+            "software.configure",
+            "software.reveal_keys",
+        ),
     }
 )
 

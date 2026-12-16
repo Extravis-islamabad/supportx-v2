@@ -455,17 +455,34 @@ class SoftwareTitleChanged(DomainEvent):
 
 
 class SoftwareCatalogueChanged(DomainEvent):
-    """A software manufacturer, category or type was added, changed, merged or removed."""
+    """A software manufacturer, category, type or licence type was added, changed or removed."""
 
     event_type: ClassVar[str] = "assets.software_catalogue.changed"
     schema_version: ClassVar[int] = 1
     aggregate_type: ClassVar[str] = "software_catalogue"
 
-    kind: Literal["manufacturer", "category", "type"]
+    kind: Literal["manufacturer", "category", "type", "licence_type"]
     item_id: uuid.UUID
 
 
+class SoftwareLicenceChanged(DomainEvent):
+    """A software licence was added, changed or removed (WP-065 L2; REQ-SAM-010).
+
+    IDs and changed field names only (rule 5c): never a key, never the cost.
+    """
+
+    event_type: ClassVar[str] = "assets.software_licence.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_licence"
+
+    licence_id: uuid.UUID
+    title_id: uuid.UUID
+    change: Literal["created", "updated", "deleted"]
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    SoftwareLicenceChanged,
     SoftwareTitleChanged,
     SoftwareCatalogueChanged,
     CatalogueChanged,

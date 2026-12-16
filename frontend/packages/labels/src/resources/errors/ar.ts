@@ -472,6 +472,7 @@ export const ar: LabelResource = {
     'لا يضيف هذه الخطوة إلا من يدير الأتمتة كلها، لأنها قد تتجاوز هذا النوع من السجلات.',
   'errors.field.automation_field_sealed':
     'لا يمكن للأتمتة استخدام هذا الحقل: قيمه مختومة، والقاعدة ستحفظها بلا تشفير.',
+  'errors.field.before_acquired': 'تاريخ الانتهاء قبل تاريخ الاقتناء.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
   'errors.field.before_start': 'لا يمكن أن تسبق النهاية البداية.',
   'errors.field.below_minimum': 'الحد الأدنى هو {{min}}.',
@@ -905,6 +906,8 @@ export const ar: LabelResource = {
   'errors.field.site_not_found': 'هذا الموقع غير موجود.',
   'errors.field.sla_test_field_unknown': 'هذا ليس حقلاً يمكن لشروط اتفاقية الخدمة استخدامه.',
   'errors.field.sla_test_value_invalid': 'هذه القيمة غير صالحة لهذا الحقل.',
+  'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
+  'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
   'errors.field.software_suite_in_suite': 'لا يمكن أن تحتوي الحزمة على حزمة أخرى.',
   'errors.field.sso_certificate_expired': 'انتهت صلاحية الشهادة. اطلب شهادة سارية من مزوّد الهوية.',
   'errors.field.sso_certificate_missing': 'لا تحتوي البيانات الوصفية على شهادة توقيع.',
@@ -1001,6 +1004,7 @@ export const ar: LabelResource = {
   'errors.field.too_many_copies': 'أنشئ من نسخة واحدة إلى {{max}} نسخة في كل مرة.',
   'errors.field.too_many_decimals': 'استخدم {{max}} منازل عشرية كحد أقصى.',
   'errors.field.too_many_items': 'عدد الإدخالات كبير جدًا.',
+  'errors.field.too_many_keys': 'يحمل الترخيص 20 مفتاحًا على الأكثر.',
   'errors.field.too_many_keywords': 'استخدم 20 كلمة مفتاحية كحد أقصى لكل لغة.',
   'errors.field.too_many_levels': 'يُسمح بـ {{max}} مستويات تصعيد على الأكثر لكل هدف.',
   'errors.field.too_many_options': 'يمكن أن يحتوي السؤال على 50 خيارًا على الأكثر.',
@@ -1498,6 +1502,28 @@ export const ar: LabelResource = {
   'errors.software_category_in_use_two': 'يستخدم عنوانا برنامج هذه الفئة. انقلهما أولًا.',
   'errors.software_category_in_use_zero': 'لا تستخدم أي عناوين برمجيات هذه الفئة.',
   'errors.software_category_not_found': 'لم يُعثر على هذه الفئة.',
+  'errors.software_licence_keys_unreadable':
+    'لا يمكن قراءة مفاتيح الترخيص هذه الآن. حاول لاحقًا أو تواصل مع المسؤول.',
+  'errors.software_licence_not_found': 'لم يُعثر على هذا الترخيص.',
+  'errors.software_licence_type_built_in':
+    'لا يمكن تغيير نوع الترخيص المضمّن إلا في خياراته، ولا يمكن إزالته.',
+  'errors.software_licence_type_exists': 'يوجد نوع ترخيص آخر بهذا الاسم.',
+  'errors.software_licence_type_in_use_few': '{{count}} تراخيص تستخدم هذا النوع. غيّرها أولًا.',
+  'errors.software_licence_type_in_use_many': '{{count}} ترخيصًا يستخدم هذا النوع. غيّرها أولًا.',
+  'errors.software_licence_type_in_use_one': 'ترخيص واحد يستخدم هذا النوع. غيّره أولًا.',
+  'errors.software_licence_type_in_use_other': '{{count}} ترخيص يستخدم هذا النوع. غيّرها أولًا.',
+  'errors.software_licence_type_in_use_two': 'ترخيصان يستخدمان هذا النوع. غيّرهما أولًا.',
+  'errors.software_licence_type_in_use_zero': 'لا توجد تراخيص تستخدم هذا النوع.',
+  'errors.software_licence_type_not_found': 'لم يُعثر على نوع الترخيص هذا.',
+  'errors.software_licence_upgraded_few':
+    '{{count}} تراخيص ترقية تشير إلى هذا الترخيص. أزلها أولًا.',
+  'errors.software_licence_upgraded_many':
+    '{{count}} ترخيص ترقية يشير إلى هذا الترخيص. أزلها أولًا.',
+  'errors.software_licence_upgraded_one': 'ترخيص ترقية واحد يشير إلى هذا الترخيص. أزله أولًا.',
+  'errors.software_licence_upgraded_other':
+    '{{count}} ترخيص ترقية يشير إلى هذا الترخيص. أزلها أولًا.',
+  'errors.software_licence_upgraded_two': 'ترخيصا ترقية يشيران إلى هذا الترخيص. أزلهما أولًا.',
+  'errors.software_licence_upgraded_zero': 'لا توجد تراخيص ترقية تشير إلى هذا الترخيص.',
   'errors.software_manufacturer_exists': 'هناك جهة تصنيع أخرى بهذا الاسم.',
   'errors.software_manufacturer_not_found': 'لم يُعثر على جهة التصنيع هذه.',
   'errors.software_merge_same': 'لا يمكن دمج جهة التصنيع في نفسها.',

@@ -63,3 +63,24 @@ def test_a_manufacturer_category_or_type_change_refreshes_the_same_screens() -> 
     effects = _run("assets.software_catalogue.changed", {"kind": "manufacturer"})
     [one] = effects.publications
     assert (one.channel, one.type, one.ids) == (broadcast(TENANT), realtime.SOFTWARE_CHANGED, ())
+
+
+def test_a_licence_change_names_the_licence_and_never_a_key_or_its_cost() -> None:
+    """WP-065 L2: licences follow the same software channel (rule 5c)."""
+    licence, title = uuid.uuid4(), uuid.uuid4()
+    effects = _run(
+        "assets.software_licence.changed",
+        {
+            "licence_id": str(licence),
+            "title_id": str(title),
+            "change": "updated",
+            "changed_fields": ["key_count", "purchase_cost"],
+        },
+    )
+    [one] = effects.publications
+    assert (one.channel, one.type, one.ids) == (
+        broadcast(TENANT),
+        realtime.SOFTWARE_CHANGED,
+        (str(licence),),
+    )
+    assert one.fields == ("key_count", "purchase_cost")  # names only, never values
