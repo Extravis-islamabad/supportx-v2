@@ -35,6 +35,7 @@ from app.modules.ai import (
 from app.modules.assets import register_linked_records, register_ticket_requesters
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
+from app.modules.organization import register_cost_centre_usage
 from app.modules.work_items.api.access_routes import build_access_router
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
@@ -92,6 +93,7 @@ from app.modules.work_items.service import (
     bulk,
     change_notifications,
     change_reminders,
+    charge_back,
     checklists,
     ci_linked_port,
     ci_links,
@@ -304,6 +306,8 @@ person_mentions.register()
 
 # PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
 tenant_defaults.register("work_items", _seed_defaults)
+# WP-065 B7 (D-231): a cost centre a request was charged to can't be removed.
+register_cost_centre_usage(charge_back.cost_centre_count_of)
 
 module = ModuleSpec(
     name="work_items",

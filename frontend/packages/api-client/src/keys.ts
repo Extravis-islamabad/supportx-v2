@@ -152,6 +152,10 @@ export const queryKeys = {
     overdueRuns: ['assets', 'overdue-runs'] as const,
     overdueStates: (typeIds: string[]) => ['assets', 'overdue-states', typeIds] as const,
   },
+  costCentres: {
+    all: ['cost-centres'] as const, // organization.cost_centre.changed refetches everything here
+    list: (retired: boolean) => ['cost-centres', 'list', retired] as const,
+  },
   contracts: {
     all: ['contracts'] as const,
     list: (query: object) => ['contracts', 'list', query] as const,

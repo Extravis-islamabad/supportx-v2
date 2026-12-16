@@ -60,12 +60,13 @@ makes the realm ready for that, on fresh and upgraded installations alike:
   custom bound flow is skipped and logged) the WebAuthn second step is turned from Keycloak's
   DISABLED to ALTERNATIVE beside the code generator (a REQUIRED one an operator chose is kept:
   stronger, never weakened), and each step reports its `amr` value (password `pwd`, code `otp`,
-  security key `hwk`), put back if changed; the passwordless policy wants a discoverable credential
-  (resident key), user verification and no attestation, set again on every run as a security
-  baseline; its RP ID is set only when the realm has none (empty: the realm's own host) and is never
-  changed after, since a passkey is bound to it (one that differs is logged and kept); and the
-  console and portal clients put the sign-in's authentication methods in the ID token as `amr`
-  (never the access token or userinfo), set back when changed (S6a point 1);
+  security key `hwk`) for the session's life (`maxAge`), put back if changed; the passwordless
+  policy wants a discoverable credential (resident key), user verification and no attestation, set
+  again on every run as a security baseline; its RP ID is set only when the realm has none (empty:
+  the realm's own host) and is never changed after, since a passkey is bound to it (one that differs
+  is logged and kept); and the console and portal clients put the sign-in's authentication
+  methods in the ID token as `amr` (never the access token or userinfo), set back when changed
+  (S6a point 1);
 - undeclared attributes are kept for admins only (`unmanagedAttributePolicy` ADMIN_EDIT, D-187):
   an identity provider's groups arrive in per-alias attributes whose names can't be declared
   ahead. Set again on every run: ENABLED would let a person write their own groups;
@@ -201,6 +202,14 @@ AMR_REFERENCES = {
 }
 DEFAULT_DIRECT_GRANT_FLOW = "direct grant"
 AMR_REFERENCE_KEY = "default.reference.value"
+# How long a completed step counts in `amr`, in seconds. Keycloak keeps a step only while
+# `step time + maxAge >= now` (AmrUtils.isAmrValid) and the default is 0: the token had to be
+# issued in the same second the step finished. Every sign-in whose code exchange crossed a second
+# boundary carried `amr: []` and was refused as no second factor (the recovery-code flake on
+# #798, #872, #888 and #936, captured 2026-12-15 as `acr=1 amr=[]`). `amr` says how the session
+# signed in, so it counts for the session's whole life (`amr_window`). Recency is never read
+# from `amr`: step-up uses `auth_time` (confirm.py, app/core/recent_auth.py).
+AMR_MAX_AGE_KEY = "default.reference.maxAge"
 log = logging.getLogger(__name__)
 
 
@@ -1314,10 +1323,39 @@ async def _enable_webauthn_step(
     return ["security keys offered as a second step"]
 
 
+def amr_max_age(config: dict[str, Any]) -> int:
+    """A step config's maxAge as Keycloak reads it (missing or unreadable: 0)."""
+    try:
+        return int(config.get(AMR_MAX_AGE_KEY) or 0)
+    except ValueError:
+        return 0
+
+
+def amr_window(realm: dict[str, Any]) -> int:
+    """How long a step counts in `amr`: the longest a session of this realm may live.
+
+    SupportX's own maximum, or the realm's when an operator set it longer, and remember-me's
+    when remember-me is on (lane A's #967 review): a later token of a long session keeps it.
+    """
+    lifespans = [SSO_MAX_SECONDS, int(realm.get("ssoSessionMaxLifespan") or 0)]
+    if realm.get("rememberMe"):
+        lifespans.append(int(realm.get("ssoSessionMaxLifespanRememberMe") or 0))
+    return max(lifespans)
+
+
+def amr_counts(step_time: int, now: int, max_age: int) -> bool:
+    """Keycloak 26's rule for a completed step in `amr` (AmrUtils.isAmrValid), in seconds."""
+    return step_time + max_age >= now
+
+
 async def _ensure_amr_references(
     client: httpx.AsyncClient, headers: dict[str, str], realm: str
 ) -> list[str]:
-    """Each sign-in step's `amr` value (pwd, otp, hwk), added or put back (S6a).
+    """Each sign-in step's `amr` value (pwd, otp, hwk), added or put back (S6a), with a maxAge.
+
+    The maxAge is raised to the longest a session may live (`amr_window`) when missing or
+    shorter (a shorter one drops the step from `amr` while the session lives); a longer one is
+    kept.
 
     The bound browser flow's steps, and the direct-grant flow's (dev quick sign-in): a token
     from either says truthfully which factors were checked.
@@ -1325,6 +1363,9 @@ async def _ensure_amr_references(
     A step Keycloak won't configure (it may report `configurable: false`) is logged and left;
     the deploy goes on. A custom bound flow is skipped.
     """
+    found_realm = await client.get(f"/admin/realms/{realm}", headers=headers)
+    found_realm.raise_for_status()
+    window = amr_window(found_realm.json())
     steps: list[dict[str, Any]] = []
     for flow in (
         await _bound_browser_flow(client, headers, realm),
@@ -1344,7 +1385,10 @@ async def _ensure_amr_references(
             made = await client.post(
                 f"{auth}/executions/{step['id']}/config",
                 headers=headers,
-                json={"alias": f"sx-amr-{provider}", "config": {AMR_REFERENCE_KEY: wanted}},
+                json={
+                    "alias": f"sx-amr-{provider}",
+                    "config": {AMR_REFERENCE_KEY: wanted, AMR_MAX_AGE_KEY: str(window)},
+                },
             )
             if made.is_client_error:
                 log.warning(
@@ -1357,14 +1401,22 @@ async def _ensure_amr_references(
         found = await client.get(f"{auth}/config/{config_id}", headers=headers)
         found.raise_for_status()
         current = found.json()
-        if (current.get("config") or {}).get(AMR_REFERENCE_KEY) == wanted:
+        config = dict(current.get("config") or {})
+        fixes: list[str] = []
+        if config.get(AMR_REFERENCE_KEY) != wanted:
+            config[AMR_REFERENCE_KEY] = wanted
+            fixes.append(f"{provider}: amr {wanted} set back")
+        if amr_max_age(config) < window:
+            config[AMR_MAX_AGE_KEY] = str(window)
+            fixes.append(f"{provider}: amr kept for the session")
+        if not fixes:
             continue
-        # Put back only the reference; any other setting on the step's config is kept.
-        update = {**current, "config": {**(current.get("config") or {}), AMR_REFERENCE_KEY: wanted}}
+        # Put back only these two; any other setting on the step's config is kept.
+        update = {**current, "config": config}
         (
             await client.put(f"{auth}/config/{config_id}", headers=headers, json=update)
         ).raise_for_status()
-        changes.append(f"{provider}: amr {wanted} set back")
+        changes += fixes
     return changes
 
 

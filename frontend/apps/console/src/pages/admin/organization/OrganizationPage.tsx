@@ -50,6 +50,7 @@ import {
 import { refreshList, useListChannel } from '@supportx/realtime';
 
 import { useEsm } from '../../../useEsm';
+import { CostCentresTab } from '../../costCentres/CostCentresTab';
 import { GroupMembersAvailability } from '../../../GroupMembersAvailability';
 import { GroupNotificationsSection } from '../notifications/GroupNotificationsSection';
 import { useDiscardGuard } from '../../../discardGuard';
@@ -134,24 +135,38 @@ export function OrganizationPage() {
   const { section } = useParams();
   // Desks need the ESM licence and the `esm` release flag (D-226: hidden for the POC).
   const tabs = KINDS.filter((k) => can(k.view) && (k.feature === undefined || esm));
-  const first = tabs[0];
+  // WP-065 B7 (D-231): cost centres and their financial owners, for those who keep them.
+  const costCentres = can('cost_centres.manage');
+  const keys = [...tabs.map((k) => k.kind as string), ...(costCentres ? ['cost_centres'] : [])];
+  const first = keys[0];
   if (first === undefined) return <NoAccess titleKey="nav.admin_organization" />;
-  const active = tabs.find((k) => k.kind === section);
-  if (active === undefined) return <Navigate to={`/admin/organization/${first.kind}`} replace />;
+  if (section === undefined || !keys.includes(section))
+    return <Navigate to={`/admin/organization/${first}`} replace />;
   return (
     <Tabs
-      activeKey={active.kind}
+      activeKey={section}
       onChange={(key) => void navigate(`/admin/organization/${key}`)}
-      items={tabs.map((k) => ({
-        key: k.kind,
-        label: t(`organization.${k.kind}`),
-        children: (
-          <UnitsTab
-            kind={k.kind}
-            editable={can(k.manage) || (k.kind === 'desks' && can('settings.manage'))}
-          />
-        ),
-      }))}
+      items={[
+        ...tabs.map((k) => ({
+          key: k.kind,
+          label: t(`organization.${k.kind}`),
+          children: (
+            <UnitsTab
+              kind={k.kind}
+              editable={can(k.manage) || (k.kind === 'desks' && can('settings.manage'))}
+            />
+          ),
+        })),
+        ...(costCentres
+          ? [
+              {
+                key: 'cost_centres',
+                label: t('organization.cost_centres'),
+                children: <CostCentresTab />,
+              },
+            ]
+          : []),
+      ]}
     />
   );
 }

@@ -259,6 +259,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("group.changed", AuditCategory.ORGANISATION, "organization"),
     ("group.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.created", AuditCategory.ORGANISATION, "organization"),
+    # WP-065 B7 (D-231): cost centres and their financial owners.
+    ("cost_centre.created", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.updated", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.changed", AuditCategory.ORGANISATION, "organization"),
     ("department.deleted", AuditCategory.ORGANISATION, "organization"),
     ("desk.created", AuditCategory.CONFIGURATION, "organization"),
@@ -742,6 +746,15 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L1, the software catalogue (REQ-SAM-001..004).
+    ("software.title_saved", AuditCategory.RECORDS, "assets"),
+    ("software.title_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.manufacturer_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.manufacturers_merged", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_deleted", AuditCategory.CONFIGURATION, "assets"),

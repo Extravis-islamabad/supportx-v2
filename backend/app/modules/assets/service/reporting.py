@@ -18,7 +18,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import FromClause, Table, select
+from sqlalchemy import FromClause, Table, column, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import metadata
@@ -60,6 +60,21 @@ DIMENSIONS: Mapping[str, Dimension] = {
     # WP-049b s2 (REQ-AST-038 AC2): free text as typed, each value named as itself.
     "cost_centre": Dimension(_D.ADMIN_CODE),
     "gl_code": Dimension(_D.ADMIN_CODE),
+    # WP-065 B7 (D-231): the organization's cost centre, and through it the financial owner.
+    "cost_centre_id": Dimension(_D.REFERENCE, reference="cost_centre"),
+    "financial_owner_id": Dimension(_D.REFERENCE, reference="user"),
+}
+# The financial owner is the cost centre's (organization's): reports read it through its
+# report view (ADR-056; the reporting role's grant), never the table. Reports only: the list,
+# running as the app, has no reason to read the view.
+_COST_CENTRE_VIEW = table("rpt_organization_cost_centre", column("id"), column("owner_id"))
+REPORT_ONLY_FIELDS = {
+    "financial_owner_id": FilterField(
+        select(_COST_CENTRE_VIEW.c.owner_id)
+        .where(_COST_CENTRE_VIEW.c.id == Asset.cost_centre_id)
+        .scalar_subquery(),
+        FieldType.UUID,
+    ),
 }
 # Money (REQ-AST-036, 037), for those who may see it (`assets.view_financials`) only: each
 # asset's book value today and its total cost of ownership, from its valuation (refreshed on
@@ -95,10 +110,16 @@ REPORT_TABLES: Mapping[Table, FromClause] = {
 def fields_for(subject: Subject) -> tuple[ResourceFields, Mapping[str, Dimension]]:
     """The list's fields and dimensions, with the money ones for those who may see money."""
     if not subject.holds(VIEW_FINANCIALS):
-        return ASSET_FIELDS, DIMENSIONS
+        plain = ResourceFields(
+            name=ASSET_FIELDS.name,
+            fields={**ASSET_FIELDS.fields, **REPORT_ONLY_FIELDS},
+            id_column=ASSET_FIELDS.id_column,
+            default_sort=ASSET_FIELDS.default_sort,
+        )
+        return plain, DIMENSIONS
     fields = ResourceFields(
         name=ASSET_FIELDS.name,
-        fields={**ASSET_FIELDS.fields, **MONEY_FIELDS},
+        fields={**ASSET_FIELDS.fields, **REPORT_ONLY_FIELDS, **MONEY_FIELDS},
         id_column=ASSET_FIELDS.id_column,
         default_sort=ASSET_FIELDS.default_sort,
     )

@@ -301,6 +301,11 @@ export const ur: LabelResource = {
   'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
+  'errors.cost_centre_in_use_one':
+    'ایک ریکارڈ یہ لاگت مرکز استعمال کرتا ہے، اس لیے اسے ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے بند کریں۔',
+  'errors.cost_centre_in_use_other':
+    '{{count}} ریکارڈ یہ لاگت مرکز استعمال کرتے ہیں، اس لیے اسے ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے بند کریں۔',
+  'errors.cost_centre_not_found': 'یہ لاگت مرکز موجود نہیں یا ہٹا دیا گیا۔',
   'errors.cost_rate_date_taken': 'اس فرد کی اسی وقت سے ایک لاگت پہلے سے ہے۔ اسی کو بدلیں۔',
   'errors.cost_rate_not_found': 'لاگت نہیں ملی۔',
   'errors.cost_rate_superseded':
@@ -592,6 +597,9 @@ export const ur: LabelResource = {
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
   'errors.field.contract_type_name_too_long':
     'قسم کا نام زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
+  'errors.field.cost_centre_code_taken': 'کسی اور لاگت مرکز کا یہی کوڈ ہے۔',
+  'errors.field.cost_centre_inactive': 'یہ لاگت مرکز بند ہے اور منتخب نہیں ہو سکتا۔',
+  'errors.field.cost_centre_unknown': 'اس کوڈ یا نام کا کوئی لاگت مرکز نہیں۔ فہرست سے منتخب کریں۔',
   'errors.field.country_invalid': 'فہرست میں سے ملک چنیں۔',
   'errors.field.criteria_required': 'کم از کم ایک چیز بتائیں جسے اصول گزرنے دے۔',
   'errors.field.criteria_too_large': 'یہ اصول بہت کچھ بتاتا ہے۔ اسے چھوٹے اصولوں میں بانٹیں۔',
@@ -860,6 +868,8 @@ export const ur: LabelResource = {
     'صرف وہی ٹیکنیشن جو مسائل پر کام کرتا ہے کسی مسئلے کی تفتیش کر سکتا ہے۔',
   'errors.field.not_allowed': 'یہ دوسری اقدار کے ساتھ اجازت شدہ نہیں۔',
   'errors.field.not_allowed_for_notes': 'نوٹس کے وصول کنندگان نہیں ہوتے۔',
+  'errors.field.not_available_yet':
+    'درخواست گزار ابھی درخواست کے ساتھ فائلیں نہیں بھیج سکتے۔ اس سوال کو اختیاری بنائیں۔',
   'errors.field.not_eligible': 'یہ شخص یا گروپ یہ کردار نہیں رکھ سکتا۔',
   'errors.field.not_for_personal': 'ذاتی سانچہ صرف آپ کا ہے، اس لیے اس کے گروپ نہیں ہوتے۔',
   'errors.field.not_for_replies': 'صرف حل کے سانچوں کی زمرہ جات ہوتی ہیں۔',
@@ -990,6 +1000,7 @@ export const ur: LabelResource = {
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
   'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
   'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
+  'errors.field.software_suite_in_suite': 'سوئٹ میں دوسرا سوئٹ نہیں ہو سکتا۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
   'errors.field.sso_certificate_missing': 'میٹا ڈیٹا میں دستخطی سرٹیفکیٹ نہیں ہے۔',
@@ -1083,6 +1094,7 @@ export const ur: LabelResource = {
   'errors.field.timezone_required': 'ٹائم زون شامل کریں۔',
   'errors.field.title_required': 'عنوان درج کریں۔',
   'errors.field.too_deep': 'زمروں کی زیادہ سے زیادہ تین سطحیں ہیں۔',
+  'errors.field.too_long': 'یہ بہت لمبا ہے۔',
   'errors.field.too_many': 'وصول کنندگان بہت زیادہ ہیں۔',
   'errors.field.too_many_actions': 'ایک قاعدے میں زیادہ سے زیادہ {{max}} عمل ہو سکتے ہیں۔',
   'errors.field.too_many_addresses': 'زیادہ سے زیادہ 20 پتوں کو باخبر رکھیں۔',
@@ -1628,6 +1640,26 @@ export const ur: LabelResource = {
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',
   'errors.sla_target_not_found': 'اس واقعے کا ایسا کوئی SLA ہدف نہیں ہے۔',
   'errors.sla_test_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.software_category_exists': 'کسی اور زمرے کا یہی نام ہے۔',
+  'errors.software_category_in_use_one':
+    '1 سافٹ ویئر ٹائٹل یہ زمرہ استعمال کرتا ہے۔ پہلے اسے منتقل کریں۔',
+  'errors.software_category_in_use_other':
+    '{{count}} سافٹ ویئر ٹائٹلز یہ زمرہ استعمال کرتے ہیں۔ پہلے انہیں منتقل کریں۔',
+  'errors.software_category_not_found': 'یہ زمرہ نہیں ملا۔',
+  'errors.software_manufacturer_exists': 'کسی اور مینوفیکچرر کا یہی نام ہے۔',
+  'errors.software_manufacturer_not_found': 'یہ مینوفیکچرر نہیں ملا۔',
+  'errors.software_merge_same': 'مینوفیکچرر کو اسی میں ضم نہیں کیا جا سکتا۔',
+  'errors.software_merge_title_clash':
+    'دونوں مینوفیکچررز کے پاس ایک ہی نام اور ورژن کا ٹائٹل ہے۔ پہلے ایک کا نام بدلیں۔',
+  'errors.software_title_exists':
+    'اس مینوفیکچرر کے لیے اس نام اور ورژن کا سافٹ ویئر ٹائٹل پہلے سے موجود ہے۔',
+  'errors.software_title_not_a_suite': 'یہ ٹائٹل سوئٹ نہیں ہے۔',
+  'errors.software_title_not_found': 'یہ سافٹ ویئر ٹائٹل نہیں ملا۔',
+  'errors.software_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی۔',
+  'errors.software_type_exists': 'کسی اور قسم کا یہی نام ہے۔',
+  'errors.software_type_in_use_one': '1 سافٹ ویئر ٹائٹل کی یہ قسم ہے۔ پہلے اسے بدلیں۔',
+  'errors.software_type_in_use_other': '{{count}} سافٹ ویئر ٹائٹلز کی یہ قسم ہے۔ پہلے انہیں بدلیں۔',
+  'errors.software_type_not_found': 'یہ سافٹ ویئر قسم نہیں ملی۔',
   'errors.special_hours_not_found': 'یہ مخصوص اوقات موجود نہیں یا ہٹا دیے گئے ہیں۔',
   'errors.sso_not_tested': 'چالو کرنے سے پہلے سیٹ اپ کو ایک سائن اِن سے آزمائیں۔',
   'errors.sso_provider_limit': 'آپ زیادہ سے زیادہ {{max}} سنگل سائن آن سیٹ اپ رکھ سکتے ہیں۔',

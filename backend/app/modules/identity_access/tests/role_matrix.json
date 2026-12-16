@@ -39,6 +39,12 @@
   "sites.view": [
    "all"
   ],
+  "software.manage": [
+   "all"
+  ],
+  "software.view": [
+   "all"
+  ],
   "users.view": [
    "all"
   ]
@@ -81,6 +87,12 @@
    "own"
   ],
   "sites.view": [
+   "all"
+  ],
+  "software.manage": [
+   "all"
+  ],
+  "software.view": [
    "all"
   ],
   "users.view": [
@@ -2293,6 +2305,9 @@
   "sla.view": [
    "all"
   ],
+  "software.view": [
+   "all"
+  ],
   "users.view": [
    "all"
   ],
@@ -2589,6 +2604,9 @@
   "sla.view": [
    "all"
   ],
+  "software.view": [
+   "all"
+  ],
   "users.view": [
    "all"
   ],
@@ -2870,6 +2888,9 @@
   "sla.view": [
    "all"
   ],
+  "software.view": [
+   "all"
+  ],
   "users.view": [
    "all"
   ],
@@ -3149,6 +3170,9 @@
    "all"
   ],
   "sla.view": [
+   "all"
+  ],
+  "software.view": [
    "all"
   ],
   "users.view": [

@@ -27,6 +27,7 @@ export const en = {
   'contract.field.auto_renew': 'Renew automatically',
   'contract.field.comments': 'Comments',
   'contract.field.cost': 'Cost',
+  'contract.field.cost_in': 'Cost ({{currency}})',
   'contract.field.covered_assets': 'Covered assets',
   'contract.field.covered_cis': 'Covered configuration items',
   'contract.field.deleted': 'In the trash',

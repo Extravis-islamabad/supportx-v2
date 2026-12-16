@@ -27,6 +27,14 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/SectionPage')).SectionPage }),
       })),
       {
+        // WP-065 L1: the software catalogue.
+        path: 'software',
+        handle: { section: 'software' },
+        lazy: async () => ({
+          Component: (await import('./pages/software/SoftwarePage')).SoftwarePage,
+        }),
+      },
+      {
         // WP-053 S1: the CMDB home, a new CI and one CI.
         path: 'cmdb',
         handle: { section: 'cmdb' },
