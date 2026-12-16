@@ -43,6 +43,7 @@ class OwnerType(StrEnum):
     ASSET_DISPOSAL = "asset_disposal"  # a disposal certificate (WP-049a s3, REQ-AST-017; 0108)
     ASSET = "asset"  # an asset's attachments: invoices, photos (WP-049b s2, REQ-AST-050; 0131)
     KB_IMPORT = "kb_import"  # a knowledge import's uploaded file, kept for its history (0220)
+    IMPORT_RUN = "import_run"  # a shared import's uploaded file (ADR-061; 0269), private (B2)
 
 
 class Action(StrEnum):
