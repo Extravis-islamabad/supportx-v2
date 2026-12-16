@@ -439,7 +439,35 @@ class AssetImportProgressed(DomainEvent):
     total: int
 
 
+class SoftwareTitleChanged(DomainEvent):
+    """A software title was added, changed or removed (WP-065 L1; REQ-SAM-001).
+
+    IDs and changed field names only (rule 5c): the cost never travels in an event.
+    """
+
+    event_type: ClassVar[str] = "assets.software_title.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_title"
+
+    title_id: uuid.UUID
+    change: Literal["created", "updated", "deleted"]
+    changed_fields: list[str]
+
+
+class SoftwareCatalogueChanged(DomainEvent):
+    """A software manufacturer, category or type was added, changed, merged or removed."""
+
+    event_type: ClassVar[str] = "assets.software_catalogue.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_catalogue"
+
+    kind: Literal["manufacturer", "category", "type"]
+    item_id: uuid.UUID
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    SoftwareTitleChanged,
+    SoftwareCatalogueChanged,
     CatalogueChanged,
     ProductChanged,
     AssetChanged,

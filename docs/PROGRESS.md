@@ -895,6 +895,22 @@ Lane B, demo slice first:
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
 (D-233).
+- [ ] L1 Software catalogue (REQ-SAM-001..003; migration 0253): titles (name, version,
+  manufacturer, category, type with fixed meanings, suite), manufacturers with merge, categories,
+  built-in and own types, the views (all, suites, unidentified, prohibited), live; the
+  `software_title_refs` port for lane B's PO lines. Built 2026-12-16 (draft PR); the suite
+  members screen is not in this slice.
+- [ ] L2 Licence types and records (REQ-SAM-009..011; 0254): PO and contract links through lane
+  B's port, keys sealed, masked, revealed with a right and audited.
+- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3): `assets.receive_licences` inside lane B's
+  receiving; the PO, contract and vendor pages show their licences.
+- [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
+- [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
+- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
+- [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
+- [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
+- [ ] I3 Generic REST pull through `app/shared/egress`.
+- [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),
