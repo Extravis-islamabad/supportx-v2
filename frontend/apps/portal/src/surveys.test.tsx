@@ -21,6 +21,7 @@ const SURVEY = {
   language: 'en',
   name: 'After closure',
   intro: '',
+  thanks: '',
   scale: [
     { code: 'poor', label: 'Poor' },
     { code: 'good', label: 'Good' },
@@ -182,6 +183,58 @@ describe('portal: a survey from its mail link', () => {
       await screen.findByText('This survey has already been answered. Thank you.'),
     ).toBeTruthy();
     expect(screen.queryByTestId('public-survey-form')).toBeNull();
+  });
+});
+
+describe('portal: a survey in its own words (ADM-072)', () => {
+  const TOKEN = 'tok-own_words';
+
+  it('a closed link shows the survey own message, as plain text', async () => {
+    window.history.pushState({}, '', `/survey?t=acme#${TOKEN}`);
+    portal({
+      'POST /api/v1/public/survey-links/peek': {
+        ...ANSWERED,
+        body: { ...ANSWERED.body, params: { message: '<b>Already</b> answered, thank you!' } },
+      },
+    });
+    render(<App />);
+    const words = await screen.findByTestId('public-survey-own-words');
+    // Plain text: the admin's markup is shown as typed, never turned into HTML.
+    expect(words.textContent).toBe('<b>Already</b> answered, thank you!');
+    expect(words.querySelector('b')).toBeNull();
+    expect(screen.queryByText('This survey has already been answered. Thank you.')).toBeNull();
+  });
+
+  it('with no message of its own, the generic words stay', async () => {
+    window.history.pushState({}, '', `/survey?t=acme#${TOKEN}`);
+    portal({
+      'POST /api/v1/public/survey-links/peek': {
+        ...ANSWERED,
+        body: { ...ANSWERED.body, params: { message: '   ' } },
+      },
+    });
+    render(<App />);
+    expect(
+      await screen.findByText('This survey has already been answered. Thank you.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('public-survey-own-words')).toBeNull();
+  });
+
+  it('after answering, the survey own thanks shows instead of the generic one', async () => {
+    window.history.pushState({}, '', `/survey?t=acme&level=good#${TOKEN}`);
+    portal({
+      'POST /api/v1/public/survey-links/peek': {
+        body: {
+          survey: { ...SURVEY, thanks: 'Shukriya! We read every answer.' },
+          expires_at: INVITE.expires_at,
+        },
+      },
+      'POST /api/v1/public/survey-links/answer': { status: 204 },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('public-survey-form-send'));
+    const done = await screen.findByTestId('public-survey-done');
+    expect(done.textContent).toContain('Shukriya! We read every answer.');
   });
 });
 

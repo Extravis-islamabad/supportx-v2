@@ -24,7 +24,8 @@ export function SurveysPage() {
   const queryClient = useQueryClient();
   const found = usePendingSurveys(locale);
   const answer = useAnswerSurvey();
-  const [thanked, setThanked] = useState<string>();
+  // The answered survey's own thanks (ADM-072), kept here: its card leaves the list once answered.
+  const [thanked, setThanked] = useState<{ id: string; text: string }>();
   usePersonalChannel(
     (event) => {
       if (event.type === MY_SURVEYS_CHANGED) refreshQueries(queryClient, surveyKeys.all);
@@ -43,7 +44,12 @@ export function SurveysPage() {
       </Typography.Paragraph>
       {thanked !== undefined && (
         <div data-testid="portal-survey-thanks">
-          <Result status="success" title={t('portal.surveys.thanks')} />
+          <Result
+            status="success"
+            title={
+              thanked.text.trim() !== '' ? <bdi>{thanked.text}</bdi> : t('portal.surveys.thanks')
+            }
+          />
         </div>
       )}
       {found.isLoading ? (
@@ -71,10 +77,10 @@ export function SurveysPage() {
               error={answer.variables?.inviteId === row.invite_id ? answer.error : null}
               onSend={(answers) => {
                 answer.mutate(
-                  { inviteId: row.invite_id, answers },
+                  { inviteId: row.invite_id, answers, language: locale },
                   {
                     onSuccess: () => {
-                      setThanked(row.invite_id);
+                      setThanked({ id: row.invite_id, text: row.survey.thanks });
                     },
                   },
                 );
