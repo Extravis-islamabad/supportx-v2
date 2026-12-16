@@ -1123,6 +1123,7 @@ export const ar: LabelResource = {
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
   'errors.import_run_not_checked': 'افحص هذا الملف أولًا.',
   'errors.import_run_not_found': 'عملية الاستيراد هذه غير موجودة أو لا يحق لك رؤيتها.',
+  'errors.import_run_not_yours': 'لا يمكن تشغيل هذا الاستيراد فعليًا إلا لمن بدأه.',
   'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
   'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
   'errors.import_too_many_rows': 'يحتوي الملف على صفوف كثيرة جدًا.',

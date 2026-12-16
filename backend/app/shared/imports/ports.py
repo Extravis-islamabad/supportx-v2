@@ -157,6 +157,19 @@ class Target(Protocol):
         """For a reader below scope `all` (B3): which rows' records they may see."""
         ...
 
+    async def review_for(
+        self,
+        session: AsyncSession,
+        actor: ImportActor,
+        reviews: Sequence[Mapping[str, Any] | None],
+    ) -> Sequence[Mapping[str, Any] | None]:
+        """Each review payload as this reader may see it (ADR-047 field access).
+
+        A field hidden from the reader is dropped and a masked one masked, as the target's own
+        record API would show it; called on every read of a run's rows (lane A's #988 review).
+        """
+        ...
+
     async def concerns(self, session: AsyncSession, person_id: uuid.UUID) -> Sequence[uuid.UUID]:
         """Runs whose rows created or updated a record about this person.
 

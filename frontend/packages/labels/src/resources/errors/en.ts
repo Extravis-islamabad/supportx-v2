@@ -1212,6 +1212,7 @@ export const en = {
   'errors.import_run_finished': 'This import has already finished.',
   'errors.import_run_not_checked': 'Run a check of this file first.',
   'errors.import_run_not_found': 'This import does not exist or is not yours to see.',
+  'errors.import_run_not_yours': 'Only the person who started this import can run it for real.',
   'errors.import_target_not_found': "You can't import into this here.",
   'errors.import_too_many_columns': 'The file has too many columns.',
   'errors.import_too_many_rows': 'The file has too many rows.',

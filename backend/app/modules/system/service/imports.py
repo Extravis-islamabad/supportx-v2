@@ -18,7 +18,7 @@ from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -49,7 +49,7 @@ from app.shared.imports.domain import (
 )
 from app.shared.imports.events import ImportRowDecided, ImportRunChanged
 from app.shared.imports.models import ImportRow, ImportRun
-from app.shared.imports.ports import ImportActor, RowInput, Target, target
+from app.shared.imports.ports import ImportActor, RowInput, Target, target, targets
 from app.shared.realtime import (
     ChannelAccess,
     ChannelRequest,
@@ -68,6 +68,7 @@ FILE_SOURCE = "import"
 RUN_NOT_FOUND = "import_run_not_found"
 TARGET_NOT_FOUND = "import_target_not_found"
 NOT_CHECKED = "import_run_not_checked"
+NOT_YOURS = "import_run_not_yours"
 FILE_GONE = "import_file_gone"
 FILE_NOT_READY = "import_file_not_ready"
 OWNER_NOT_FOUND = "file_owner_not_found"
@@ -251,36 +252,85 @@ async def get(session: AsyncSession, subject: Subject, run_id: uuid.UUID) -> Imp
     return run
 
 
-async def recent(session: AsyncSession, subject: Subject, limit: int = 50) -> list[ImportRun]:
-    """The person's own runs, and those of targets they read at scope `all`, newest first."""
-    found = await session.scalars(
-        select(ImportRun)
-        .where(ImportRun.deleted_at.is_(None))
-        .order_by(ImportRun.created_at.desc(), ImportRun.id.desc())
-        .limit(500)
+PAGE = 50
+MAX_PAGE = 200
+
+
+async def recent(
+    session: AsyncSession, subject: Subject, *, before: uuid.UUID | None = None, limit: int = PAGE
+) -> tuple[list[ImportRun], uuid.UUID | None]:
+    """The person's own runs and those of targets they read at scope `all`, newest first.
+
+    Filtered in SQL (lane A's #988 review, point 3: never the newest N filtered in Python, which
+    lost a person's older runs), a page at a time by ID (UUIDv7: newest first). Returns the page
+    and the ID to go on before (None: the last page).
+    """
+    overseen = [t.code for t in targets() if subject.broadest_scope(t.permission) == "all"]
+    mine = (ImportRun.actor_type == ImportActorType.USER.value) & (
+        ImportRun.actor_id == subject.user_id
     )
-    return [run for run in found if may_read(subject, run)][:limit]
+    readable = or_(mine, ImportRun.target.in_(overseen)) if overseen else mine
+    query = select(ImportRun).where(ImportRun.deleted_at.is_(None), readable)
+    if before is not None:
+        query = query.where(ImportRun.id < before)
+    size = max(1, min(limit, MAX_PAGE))
+    found = list(await session.scalars(query.order_by(ImportRun.id.desc()).limit(size + 1)))
+    page = found[:size]
+    return page, (page[-1].id if len(found) > size else None)
 
 
-async def rows_of(
-    session: AsyncSession, subject: Subject, run_id: uuid.UUID, *, outcome: str | None = None
-) -> list[ImportRow]:
-    """The kept rows of a run this person may read (B3).
+async def rows_of(  # noqa: PLR0913 - the run, its filter and its page, explicit
+    session: AsyncSession,
+    subject: Subject,
+    run_id: uuid.UUID,
+    *,
+    outcome: str | None = None,
+    after: int | None = None,
+    limit: int = PAGE,
+) -> tuple[list[ImportRow], int | None]:
+    """The kept rows of a run this person may read (B3), a page at a time by row number.
 
-    Review payloads below scope `all` are the target's to filter (its `visible`).
+    Lane A's #988 review, point 1: below scope `all`, a row whose record the reader may not see
+    (the target's `visible`) shows neither its record nor its review payload; and every reader
+    gets the payloads as the target's field access allows them (its `review_for`, ADR-047).
+    The rows are detached copies: nothing read here is ever written back.
     """
     run = await get(session, subject, run_id)
-    query = select(ImportRow).where(ImportRow.run_id == run.id).order_by(ImportRow.row_number)
+    query = select(ImportRow).where(ImportRow.run_id == run.id)
     if outcome is not None:
         query = query.where(ImportRow.outcome == outcome)
-    return list(await session.scalars(query))
+    if after is not None:
+        query = query.where(ImportRow.row_number > after)
+    size = max(1, min(limit, MAX_PAGE))
+    found = list(await session.scalars(query.order_by(ImportRow.row_number).limit(size + 1)))
+    page, more = found[:size], len(found) > size
+    for row in page:
+        session.expunge(row)  # shown, never saved: the filtering below must not reach the table
+    found_target = target(run.target)
+    if found_target is not None and page:
+        reader = ImportActor(subject.tenant_id, ImportActorType.USER, subject.user_id)
+        if not sees_all(subject, run):
+            seen = await found_target.visible(session, reader, [r.record_id for r in page])
+            for row, ok in zip(page, seen, strict=True):
+                if not ok:
+                    row.record_id, row.review = None, None
+        shown = await found_target.review_for(session, reader, [r.review for r in page])
+        for row, review in zip(page, shown, strict=True):
+            row.review = dict(review) if review is not None else None
+    return page, (page[-1].row_number if more else None)
 
 
 async def start_for_real(
     session: AsyncSession, subject: Subject, run_id: uuid.UUID, *, expected_version: int
 ) -> ImportRun:
-    """Run a checked dry run for real: the same file, mode, match key and mapping (If-Match)."""
+    """Run a checked dry run for real: the same file, mode, match key and mapping (If-Match).
+
+    Only the run's own actor (lane A's #988 review, point 2): a real run acts as its actor, so
+    an overseer who may read it must not set it going as someone else.
+    """
     run = await get(session, subject, run_id)
+    if not (run.actor_type == ImportActorType.USER and run.actor_id == subject.user_id):
+        raise PermissionDenied(code=NOT_YOURS)
     await importable(subject, run.target)
     if run.version != expected_version:
         raise await stale_version(

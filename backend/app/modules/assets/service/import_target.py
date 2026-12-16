@@ -20,8 +20,9 @@ Not yet (each named in ADR-061's slices):
 
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -211,6 +212,16 @@ class AssetsTarget:
         """Kept rows hold no record (failed rows only): nothing more to hide."""
         del session, actor
         return [True for _ in record_ids]
+
+    async def review_for(
+        self,
+        session: AsyncSession,
+        actor: ImportActor,
+        reviews: Sequence[Mapping[str, Any] | None],
+    ) -> Sequence[Mapping[str, Any] | None]:
+        """No assets row is held for review, so there is no payload to narrow."""
+        del session, actor
+        return list(reviews)
 
     async def concerns(self, session: AsyncSession, person_id: uuid.UUID) -> Sequence[uuid.UUID]:
         """No run is about a person: the asset import names none.

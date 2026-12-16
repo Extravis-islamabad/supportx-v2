@@ -62,6 +62,7 @@ class WidgetTarget:
     limits = Limits(max_columns=5)
     crash_after: int | None = None  # raise once this many rows were applied (a dying worker)
     per_call: int | None = None  # take at most this many rows a call (its time was up)
+    review_record: uuid.UUID | None = None  # the record a row in review is about
     applied = 0
 
     def fields(self) -> Sequence[FieldSpec]:
@@ -100,7 +101,12 @@ class WidgetTarget:
                 continue
             if name == "review":
                 found.append(
-                    RowResult(row.number, ImportOutcome.NEEDS_REVIEW, review={"candidates": 2})
+                    RowResult(
+                        row.number,
+                        ImportOutcome.NEEDS_REVIEW,
+                        record_id=self.review_record,
+                        review={"candidates": 2, "secret": "hidden"},
+                    )
                 )
                 continue
             if self.crash_after is not None and self.applied >= self.crash_after:
@@ -124,8 +130,26 @@ class WidgetTarget:
         await next_display_id(session, "TST")  # accepted: made like any row
         return RowResult(row.number, ImportOutcome.CREATED, record_id=uuid.uuid4())
 
-    async def visible(self, *_: Any) -> Sequence[bool]:  # noqa: ANN401
-        return []
+    hidden: frozenset[uuid.UUID] = frozenset()  # records the reader may not see
+
+    async def visible(
+        self,
+        session: Any,  # noqa: ANN401 - AsyncSession
+        actor: ImportActor,
+        record_ids: Sequence[uuid.UUID | None],
+    ) -> Sequence[bool]:
+        return [record_id not in self.hidden for record_id in record_ids]
+
+    async def review_for(
+        self,
+        session: Any,  # noqa: ANN401 - AsyncSession
+        actor: ImportActor,
+        reviews: Sequence[Any],
+    ) -> Sequence[Any]:
+        # ADR-047 stand-in: "secret" is a field hidden from every reader.
+        return [
+            None if r is None else {k: v for k, v in r.items() if k != "secret"} for r in reviews
+        ]
 
     async def concerns(self, *_: Any) -> Sequence[uuid.UUID]:  # noqa: ANN401
         return []
@@ -524,3 +548,98 @@ async def test_a_resume_never_skips_a_row_or_forgets_a_key(world: World, widget:
         (8, domain.DUPLICATE_IN_FILE)
     ]
     assert kept[0]["problems"][0]["params"] == {"row": 3}
+
+
+async def test_rows_follow_the_targets_visibility_and_field_access(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """Lane A's #988 review, point 1: below scope `all` a row whose record the reader can't see
+    shows no record and no payload; every reader gets payloads narrowed by `review_for`."""
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+
+    a = world.a
+    about = uuid.uuid4()
+    widget.review_record = about
+    # The requester's own run: they read it as its actor, below scope `all`.
+    run_id = await _new_run(world, a, dry_run=True, actor_id=a.requester)
+    await _process(world, a, run_id, _file("review"))
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.requester)) as session:
+            mine = await subject_for(session, a.tenant, a.requester)
+            rows, _ = await service.rows_of(session, mine, run_id)
+            assert [(r.record_id, r.review) for r in rows] == [(about, {"candidates": 2})]
+            widget.hidden = frozenset({about})
+            rows, _ = await service.rows_of(session, mine, run_id)
+            assert [(r.record_id, r.review) for r in rows] == [(None, None)]
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            admin = await subject_for(session, a.tenant, a.admin)  # scope `all`: sees the record
+            rows, _ = await service.rows_of(session, admin, run_id)
+            assert [(r.record_id, r.review) for r in rows] == [(about, {"candidates": 2})]
+    finally:
+        await database.dispose()
+    stored = await _kept(world, run_id)  # what was shown was never written back
+    assert len(stored) == 1
+
+
+async def test_only_the_runs_actor_may_start_it_for_real(world: World, widget: Any) -> None:  # noqa: ANN401
+    """Lane A's #988 review, point 2: an overseer reads a checked run but can't set it going
+    as its actor."""
+    from app.core.errors import PermissionDenied  # noqa: PLC0415 - this test only
+    from app.modules.identity_access import subject_for  # noqa: PLC0415
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+
+    a = world.a
+    run_id = await _new_run(world, a, dry_run=True, actor_id=a.tech_a)
+    await _process(world, a, run_id, _file("one"))
+    run = await _run(world, a, run_id)
+    assert run["status"] == "checked"
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            admin = await subject_for(session, a.tenant, a.admin)
+            assert (await service.get(session, admin, run_id)).id == run_id  # reads it
+            with pytest.raises(PermissionDenied) as refused:
+                await service.start_for_real(
+                    session, admin, run_id, expected_version=run["version"]
+                )
+            assert refused.value.instance_code == service.NOT_YOURS
+    finally:
+        await database.dispose()
+    assert (await _run(world, a, run_id))["status"] == "checked"
+
+
+async def test_recent_filters_in_sql_and_pages_by_cursor(world: World, widget: Any) -> None:  # noqa: ANN401
+    """Lane A's #988 review, point 3: a person's older own runs aren't lost behind newer runs
+    of others, and the list pages without gaps or repeats."""
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+
+    a = world.a
+    theirs = [await _new_run(world, a, dry_run=True, actor_id=a.requester) for _ in range(3)]
+    others = [await _new_run(world, a, dry_run=True) for _ in range(5)]  # the admin's, newer
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.requester)) as session:
+            person = await subject_for(session, a.tenant, a.requester)
+            seen: list[uuid.UUID] = []
+            cursor: uuid.UUID | None = None
+            pages = 0
+            while True:
+                page, cursor = await service.recent(session, person, before=cursor, limit=2)
+                seen += [r.id for r in page]
+                pages += 1
+                if cursor is None:
+                    break
+            assert pages >= 2  # it paged
+            assert set(theirs) <= set(seen)  # every one of their own, the older ones too
+            assert not set(others) & set(seen)  # not theirs, and they don't oversee the target
+            assert len(seen) == len(set(seen))  # no repeats across pages
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            admin = await subject_for(session, a.tenant, a.admin)
+            page, _ = await service.recent(session, admin, limit=200)
+            assert set(theirs) | set(others) <= {r.id for r in page}  # scope `all`: everyone's
+    finally:
+        await database.dispose()

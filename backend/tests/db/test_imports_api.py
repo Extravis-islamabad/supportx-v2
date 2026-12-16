@@ -67,7 +67,7 @@ async def test_b5_a_body_past_the_cap_is_refused_and_nothing_is_kept(
     refused = await _upload(world, a.admin, big)
     assert refused.status_code in {413, 422}, refused.text
     after = await world.call("GET", RUNS, a, a.admin)
-    assert len(after.json()) == len(before.json())  # no run, no file
+    assert len(after.json()["items"]) == len(before.json()["items"])  # no run, no file
 
 
 async def test_b2_b3_the_run_and_its_file_open_for_its_readers_only(

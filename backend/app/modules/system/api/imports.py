@@ -22,13 +22,15 @@ from pydantic import BaseModel
 from app.core.authorization import require_signed_in
 from app.core.body_limit import body_limit
 from app.core.database import TenantSession
-from app.core.errors import ProblemDetail, ValidationFailed
+from app.core.errors import BadRequest, ProblemDetail, ValidationFailed
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.modules.system.service import imports
 from app.modules.system.service.files import api_services
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
+from app.shared.api.listing import Page
+from app.shared.db.repository import decode_cursor, encode_cursor
 from app.shared.files.service.core import FileServices
 from app.shared.imports.domain import ImportDecision, ImportOutcome, ImportRunMode, ImportRunStatus
 from app.shared.imports.models import ImportRow, ImportRun
@@ -256,10 +258,38 @@ async def start_run(  # noqa: PLR0913 - the upload's facts, explicit
     )
 
 
+class ImportRunPage(Page[ImportRunOut]):
+    """One page of runs, newest first (the shared list envelope)."""
+
+
+class ImportRowPage(Page[ImportRowOut]):
+    """One page of a run's kept rows by row number (the shared list envelope)."""
+
+
+Cursor = Annotated[str | None, Query(max_length=40)]
+Limit = Annotated[int, Query(ge=1, le=imports.MAX_PAGE)]
+
+
+def _row_cursor(cursor: str | None) -> int | None:
+    if cursor is None:
+        return None
+    if not cursor.isdigit():
+        raise BadRequest(code="invalid_cursor")
+    return int(cursor)
+
+
 @router.get("/runs", summary="Your imports, and those you oversee")
-async def list_runs(session: TenantSession, subject: SignedIn) -> list[ImportRunOut]:
+async def list_runs(
+    session: TenantSession, subject: SignedIn, cursor: Cursor = None, limit: Limit = imports.PAGE
+) -> ImportRunPage:
     """Newest first: your own runs, and every run of a target you hold at scope `all`."""
-    return [ImportRunOut.of(r) for r in await imports.recent(session, subject)]
+    before = decode_cursor(cursor) if cursor is not None else None
+    page, last = await imports.recent(session, subject, before=before, limit=limit)
+    return ImportRunPage(
+        items=[ImportRunOut.of(r) for r in page],
+        next_cursor=encode_cursor(last) if last is not None else None,
+        has_more=last is not None,
+    )
 
 
 @router.get("/runs/{run_id}", summary="One import")
@@ -273,17 +303,28 @@ async def get_run(
 
 
 @router.get("/runs/{run_id}/rows", summary="One import's kept rows")
-async def list_rows(
+async def list_rows(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and the page
     run_id: uuid.UUID,
     session: TenantSession,
     subject: SignedIn,
     outcome: Annotated[ImportOutcome | None, Query()] = None,
-) -> list[ImportRowOut]:
+    cursor: Cursor = None,
+    limit: Limit = imports.PAGE,
+) -> ImportRowPage:
     """Failed, skipped and in-review rows, with their problems (codes only)."""
-    rows = await imports.rows_of(
-        session, subject, run_id, outcome=outcome.value if outcome is not None else None
+    rows, last = await imports.rows_of(
+        session,
+        subject,
+        run_id,
+        outcome=outcome.value if outcome is not None else None,
+        after=_row_cursor(cursor),
+        limit=limit,
     )
-    return [ImportRowOut.of(r) for r in rows]
+    return ImportRowPage(
+        items=[ImportRowOut.of(r) for r in rows],
+        next_cursor=str(last) if last is not None else None,
+        has_more=last is not None,
+    )
 
 
 @router.post("/runs/{run_id}/start", summary="Run a checked dry run for real")
