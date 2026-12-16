@@ -57,6 +57,11 @@ export const ur: LabelResource = {
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
+  'errors.approval_one_by_one':
+    'اس کا فیصلہ الگ سے، اس کی رقم دیکھ کر ہوتا ہے: منظور کرنے کے لیے اسے کھولیں۔',
+  'errors.approval_own_request': 'آپ اپنی درخواست اپنے گروپ کے ذریعے منظور نہیں کر سکتے۔',
+  'errors.approval_own_side':
+    'یہ آپ نے درج کیا ہے یا آپ درج کرنے والے کی جانب سے فیصلہ کر رہے ہیں، اس لیے آپ اسے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
@@ -814,6 +819,11 @@ export const ur: LabelResource = {
     'https:// والا پتہ استعمال کریں: API ٹوکن کبھی سادہ http پر نہیں بھیجا جاتا۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_kind_invalid': 'ہر MonetX قسم میں 1 سے 60 حروف ہوں۔',
+  'errors.field.monitoring_kind_map_invalid': 'MonetX اقسام کی فہرست دیں اور ہر ایک کیا بنے گی۔',
+  'errors.field.monitoring_kind_map_too_large': 'زیادہ سے زیادہ 100 اقسام جوڑی جا سکتی ہیں۔',
+  'errors.field.monitoring_kind_not_lowercase': 'ہر MonetX قسم چھوٹے حروف میں لکھیں۔',
+  'errors.field.monitoring_kind_target_unknown': 'موجود قسم منتخب کریں۔',
   'errors.field.monitoring_link_template_invalid':
     'اس کنکشن کے MonetX پر (اسی ہوسٹ اور پورٹ کے ساتھ) ایسا پتہ درج کریں جو https:// یا http:// سے شروع ہو، اس میں صارف نام نہ ہو، اور صرف دکھایا گیا پلیس ہولڈر ہو۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
@@ -904,6 +914,7 @@ export const ur: LabelResource = {
   'errors.field.port_not_allowed': 'میل پورٹ استعمال کریں: 993 (TLS) یا 143۔',
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
+  'errors.field.purchase_order_contract_vendor': 'اس آرڈر کے فروش کنندہ کا معاہدہ منتخب کریں۔',
   'errors.field.quantity_over_max': 'آپ زیادہ سے زیادہ {{max}} مانگ سکتے ہیں۔',
   'errors.field.question_too_long': 'سوال زیادہ سے زیادہ 2,000 حروف کا ہو سکتا ہے۔',
   'errors.field.range_end_before_start': 'اختتام آغاز کے بعد ہونا چاہیے۔',
@@ -1491,6 +1502,13 @@ export const ur: LabelResource = {
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
   'errors.privilege_escalation': 'آپ وہ رسائی نہیں دے سکتے جو خود آپ کے پاس نہیں۔',
   'errors.problem_closed': '{{display_id}} بند ہے، اس لیے ضم نہیں ہو سکتا۔',
+  'errors.purchase_order_action_not_allowed': 'اس حیثیت کے خریداری آرڈر پر یہ نہیں ہو سکتا۔',
+  'errors.purchase_order_action_refused': 'یہ خریداری آرڈر ابھی اس کے لیے تیار نہیں۔',
+  'errors.purchase_order_line_not_found': 'یہ سطر موجود نہیں یا ہٹا دی گئی۔',
+  'errors.purchase_order_not_deletable':
+    'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
+  'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
+  'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
   'errors.quick_sign_in_not_configured':
     'اس اسٹیک پر فوری سائن اِن سیٹ اپ نہیں: make dev-quick-sign-in چلائیں۔',
   'errors.quick_sign_in_refused': 'Keycloak نے یہ فوری سائن اِن مسترد کر دیا۔',

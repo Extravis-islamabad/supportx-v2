@@ -95,6 +95,8 @@ export const en = {
     'Escalated, but no backup, manager or group member could take it',
   'approval_route_reason.no_holder': 'Nobody holds the approving role yet',
   'approval_route_reason.no_manager': 'No manager on record, so it went to the fallback approver.',
+  'approval_route_reason.own_request_via_group':
+    'The requester belongs to the approving group, so its lead or an administrator decides.',
   'approval_route_reason.segregation_of_duties':
     'The approver is also the implementer, who may not approve',
   'approval_route_reason.self_approval_blocked':
@@ -1956,8 +1958,17 @@ export const en = {
     '{{count}} earlier answers no longer apply, so they were left out.',
   'portal.catalog.back': 'Back to the catalogue',
   'portal.catalog.categories': 'Browse',
+  'portal.catalog.delivery_short.hours_one': 'About 1 hour',
+  'portal.catalog.delivery_short.hours_other': 'About {{count}} hours',
+  'portal.catalog.delivery_short.minutes_one': 'About 1 minute',
+  'portal.catalog.delivery_short.minutes_other': 'About {{count}} minutes',
+  'portal.catalog.delivery_short.working_days_one': 'About 1 working day',
+  'portal.catalog.delivery_short.working_days_other': 'About {{count}} working days',
+  'portal.catalog.delivery_short.working_hours_one': 'About 1 working hour',
+  'portal.catalog.delivery_short.working_hours_other': 'About {{count}} working hours',
   'portal.catalog.empty': 'The catalogue is empty for now.',
   'portal.catalog.empty_category': 'Nothing to request here yet.',
+  'portal.catalog.empty_hint': 'Services you can request will show up here.',
   'portal.catalog.estimate': 'Estimated cost: {{amount}}',
   'portal.catalog.expected_on': 'Expected delivery: {{date}}',
   'portal.catalog.featured': 'Popular',

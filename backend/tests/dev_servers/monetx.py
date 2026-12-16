@@ -43,9 +43,10 @@ def answer(world: dict[str, Any], path: str, query: dict[str, str]) -> tuple[int
     """The status and JSON body for one GET, as the OpenAPI fixture describes it."""
     if path in ("/api/v1/devices", "/api/v1/links", "/api/v1/problems"):
         rows = world[path.rsplit("/", 1)[-1]]
-        if path == "/api/v1/problems" and query.get("device_id"):
+        if path == "/api/v1/problems" and query.get("device_ids"):
             # ASSUMED (D-172): one device's problems, as SupportX reads their titles.
-            rows = [p for p in rows if query["device_id"] in (p.get("device_ids") or [])]
+            wanted = set(query["device_ids"].split(","))
+            rows = [p for p in rows if wanted & set(p.get("device_ids") or [])]
         try:
             start = int(query.get("cursor") or 0)
             limit = min(int(query.get("limit") or PAGE_MAX), PAGE_MAX)

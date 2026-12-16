@@ -327,6 +327,20 @@ async def not_seen_since(
     return {ci_id: seen for ci_id, seen in rows if seen is not None}
 
 
+async def seen_again_since(
+    session: AsyncSession, ci_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, datetime]:
+    """Since when MonetX reports a device again whose CI stays ended (a person decides; 0252)."""
+    if not ci_ids:
+        return {}
+    rows = await session.execute(
+        select(MonitoredDevice.ci_id, MonitoredDevice.seen_again_at).where(
+            MonitoredDevice.ci_id.in_(list(ci_ids)), MonitoredDevice.seen_again_at.is_not(None)
+        )
+    )
+    return {ci_id: seen for ci_id, seen in rows if seen is not None}
+
+
 async def refresh_tenant(session: AsyncSession, settings: Settings) -> int:
     """Re-read the watched devices; each change of state emits `HealthChanged`. How many changed."""
     tenant: uuid.UUID = session.info[SESSION_TENANT_KEY].tenant_id

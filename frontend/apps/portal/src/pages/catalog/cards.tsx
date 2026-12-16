@@ -18,7 +18,8 @@ export function ItemCard({ item }: { item: CatalogItem }) {
   const t = useLabel();
   const { locale, direction, intlLocale } = useAppearance();
   const price = priceText(t, item, intlLocale); // D-184: only when the tenant shows prices
-  const delivery = deliveryText(t, item.expected_delivery); // null: no SLA, nothing said
+  const delivery = deliveryText(t, item.expected_delivery, { short: true }); // null: no SLA
+  const fullDelivery = deliveryText(t, item.expected_delivery);
   return (
     <Link
       to={entryPath(item)}
@@ -37,7 +38,12 @@ export function ItemCard({ item }: { item: CatalogItem }) {
               <Typography.Text data-testid={`portal-cat-price-${item.id}`}>{price}</Typography.Text>
             )}
             {delivery !== null && (
-              <Typography.Text type="secondary" data-testid={`portal-cat-delivery-${item.id}`}>
+              <Typography.Text
+                type="secondary"
+                ellipsis={{ tooltip: fullDelivery }}
+                aria-label={fullDelivery ?? undefined}
+                data-testid={`portal-cat-delivery-${item.id}`}
+              >
                 {delivery}
               </Typography.Text>
             )}

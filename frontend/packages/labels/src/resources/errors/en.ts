@@ -55,6 +55,12 @@ export const en = {
   'errors.approval_not_found': 'This approval was not found.',
   'errors.approval_not_running':
     '{{display_id}} has no approval waiting, so its approvers can no longer be changed.',
+  'errors.approval_one_by_one':
+    'This one is decided on its own, with its amount in view: open it to approve.',
+  'errors.approval_own_request':
+    'You cannot approve your own request through a group you belong to.',
+  'errors.approval_own_side':
+    "You raised this, or are deciding for the person who did, so you can't approve it.",
   'errors.approval_pending': '{{display_id}} already waits for an approval.',
   'errors.approval_segregation': 'You cannot approve your own request.',
   'errors.archive_busy': 'You already have two downloads running. Try again in a minute.',
@@ -809,6 +815,11 @@ export const en = {
     'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_kind_invalid': 'Each MonetX kind needs 1 to 60 characters.',
+  'errors.field.monitoring_kind_map_invalid': 'Give a list of MonetX kinds and what each becomes.',
+  'errors.field.monitoring_kind_map_too_large': 'At most 100 kinds can be mapped.',
+  'errors.field.monitoring_kind_not_lowercase': 'Write each MonetX kind in lowercase.',
+  'errors.field.monitoring_kind_target_unknown': 'Choose a type that exists.',
   'errors.field.monitoring_link_template_invalid':
     "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
@@ -893,6 +904,7 @@ export const en = {
   'errors.field.port_not_allowed': 'Use a mail port: 993 (TLS) or 143.',
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
+  'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
   'errors.field.range_end_before_start': 'The end must be after the start.',
@@ -1477,6 +1489,14 @@ export const en = {
     'The private key cannot be read: paste it unencrypted in PEM format.',
   'errors.privilege_escalation': 'You cannot give access you do not have yourself.',
   'errors.problem_closed': '{{display_id}} is closed, so it cannot be merged.',
+  'errors.purchase_order_action_not_allowed':
+    "That can't be done to a purchase order in this status.",
+  'errors.purchase_order_action_refused': "This purchase order isn't ready for that yet.",
+  'errors.purchase_order_line_not_found': "This line doesn't exist or was removed.",
+  'errors.purchase_order_not_deletable':
+    'Only a draft or cancelled purchase order can go to the trash.',
+  'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
+  'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
   'errors.quick_sign_in_not_configured':
     'Quick sign-in isn’t set up on this stack: run make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'Keycloak refused this quick sign-in.',

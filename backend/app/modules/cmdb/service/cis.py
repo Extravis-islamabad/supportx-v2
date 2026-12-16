@@ -1154,15 +1154,18 @@ async def sync_create(
     )
 
 
-async def sync_update(
+async def sync_update(  # noqa: PLR0913 - the record, its changes and how they are said
     session: AsyncSession,
     record: Ci,
     changes: Mapping[str, Any],
     *,
     source: Source,
     stamp_as: AttributeSource = AttributeSource.ASSET_SYNC,
+    extra: Sequence[Change] = (),
 ) -> Ci:
     """Change a CI's attributes by the sync identity (core fields and `custom.<key>` values).
+
+    `extra`: history lines of the caller's own, saying why (the MonetX import's restore, 0252).
 
     The same save as a person's (checks, metadata's custom rules, history, version, event), with
     the changed attributes stamped `asset_sync`. The caller decided what wins (domain/sync.py).
@@ -1190,6 +1193,7 @@ async def sync_update(
         columns=columns,
         source=source,
         stamp_as=stamp_as,
+        extra=extra,
     )
 
 

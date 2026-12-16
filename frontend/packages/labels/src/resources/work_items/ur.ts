@@ -98,6 +98,8 @@ export const ur: LabelResource = {
     'آگے بڑھائی گئی، مگر کوئی متبادل، مینیجر یا گروپ رکن اسے نہ لے سکا',
   'approval_route_reason.no_holder': 'منظوری والا کردار ابھی کسی کے پاس نہیں',
   'approval_route_reason.no_manager': 'کوئی مینیجر درج نہیں، اس لیے یہ متبادل منظوری دہندہ کو گئی۔',
+  'approval_route_reason.own_request_via_group':
+    'درخواست گزار منظوری دینے والے گروپ کا رکن ہے، اس لیے اس کا سربراہ یا کوئی منتظم فیصلہ کرتا ہے۔',
   'approval_route_reason.segregation_of_duties':
     'منظوری دینے والا عمل درآمد کرنے والا بھی ہے، جو منظوری نہیں دے سکتا',
   'approval_route_reason.self_approval_blocked':
@@ -1965,8 +1967,17 @@ export const ur: LabelResource = {
     '{{count}} پچھلے جوابات اب لاگو نہیں ہوتے، اس لیے چھوڑ دیے گئے۔',
   'portal.catalog.back': 'کیٹلاگ پر واپس',
   'portal.catalog.categories': 'تلاش کریں',
+  'portal.catalog.delivery_short.hours_one': 'تقریباً 1 گھنٹہ',
+  'portal.catalog.delivery_short.hours_other': 'تقریباً {{count}} گھنٹے',
+  'portal.catalog.delivery_short.minutes_one': 'تقریباً 1 منٹ',
+  'portal.catalog.delivery_short.minutes_other': 'تقریباً {{count}} منٹ',
+  'portal.catalog.delivery_short.working_days_one': 'تقریباً 1 کاروباری دن',
+  'portal.catalog.delivery_short.working_days_other': 'تقریباً {{count}} کاروباری دن',
+  'portal.catalog.delivery_short.working_hours_one': 'تقریباً 1 کاروباری گھنٹہ',
+  'portal.catalog.delivery_short.working_hours_other': 'تقریباً {{count}} کاروباری گھنٹے',
   'portal.catalog.empty': 'کیٹلاگ فی الحال خالی ہے۔',
   'portal.catalog.empty_category': 'یہاں ابھی مانگنے کو کچھ نہیں۔',
+  'portal.catalog.empty_hint': 'جو خدمات آپ طلب کر سکتے ہیں وہ یہاں نظر آئیں گی۔',
   'portal.catalog.estimate': 'تخمینی لاگت: {{amount}}',
   'portal.catalog.expected_on': 'متوقع ترسیل: {{date}}',
   'portal.catalog.featured': 'مقبول',

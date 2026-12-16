@@ -2030,6 +2030,12 @@ class WorkItemAlias(TenantEntity):
     work_item_id: Mapped[uuid.UUID]
 
 
+def _subject_default(context: Any) -> uuid.UUID | None:  # noqa: ANN401 - SQLAlchemy's context
+    """A new work item's approval is about the work item (ADR-060): its ID, unless given."""
+    found: uuid.UUID | None = context.get_current_parameters().get("work_item_id")
+    return found
+
+
 class WorkItemApproval(TenantEntity):
     """One approver's entry on a record's approval stage (WP-030 s2, REQ-SR-021..028, -063).
 
@@ -2154,9 +2160,40 @@ class WorkItemApproval(TenantEntity):
             name="source_ref_kind",
         ),
         Index("ix_wia_tenant_approver_state", "tenant_id", "approver_id", "state"),
+        # ADR-060 (0259): approvals for other records. A work item's row points at it; another
+        # kind's (a purchase order, an asset disposal) by subject ID only (rule e).
+        CheckConstraint(
+            "(subject_kind = 'work_item') = (work_item_id IS NOT NULL)", name="subject_work_item"
+        ),
+        CheckConstraint("subject_kind ~ '^[a-z][a-z_]{1,39}$'", name="subject_kind_format"),
+        CheckConstraint(
+            "subject_kind = 'work_item' OR subject_id IS NOT NULL", name="subject_id_set"
+        ),
+        CheckConstraint(
+            "subject_title IS NULL OR char_length(subject_title) <= 300",
+            name="subject_title_length",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "requester_id"], ["users.tenant_id", "users.id"], name="fk_wia_requester"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "for_id"], ["users.tenant_id", "users.id"], name="fk_wia_for"
+        ),
+        Index("ix_wia_tenant_subject", "tenant_id", "subject_kind", "subject_id"),
     )
 
-    work_item_id: Mapped[uuid.UUID]
+    # NULL only on another kind's row (ADR-060): every work-item path filters by it.
+    work_item_id: Mapped[uuid.UUID | None]
+    # ADR-060 (0259): what the approval is about. A work item's subject is the work item itself
+    # (its ID, set from work_item_id when not given); another kind's carries its own side and
+    # what the inbox shows, as at request time, and the stages still to open.
+    subject_kind: Mapped[str] = mapped_column(String(40), server_default="work_item")
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(default=_subject_default)
+    requester_id: Mapped[uuid.UUID | None]
+    for_id: Mapped[uuid.UUID | None]
+    subject_title: Mapped[str | None] = mapped_column(String(300))
+    subject_display_id: Mapped[str | None] = mapped_column(String(40))
+    subject_plan: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     # A staged record's approvals (0098): the record stage they belong to, and how the level
     # (`stage`) is decided. NULL for service requests: today's behaviour.
     record_stage: Mapped[str | None] = mapped_column(String(40))
