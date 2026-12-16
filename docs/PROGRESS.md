@@ -873,7 +873,19 @@ Lane B, demo slice first:
     requester's withdraw and leavers' rows going to the administrators.
 - [ ] B3 Receiving (REQ-PUR-010, REQ-PUR-021; 0260): into assets, consumables and lane A's
   licences in one transaction; the receiving API and the phone-friendly page.
-- [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261).
+- [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261). Built 2026-12-15 (PR
+  in review):
+  - the contract screens from WP-054 S1b: list, record, form, types, a vendor's page, and covered and covering items on asset and CI pages;
+  - the form sends a cost only with contracts.view_costs;
+  - reminders at 90/60/30/7 by default, editable per contract (D-230), to the owner and up to 10 named people who can read contracts, through the notification engine; each lead time is sent once per period, and longer ones reached in the same step are passed over (no flood); a renewed contract gets no more;
+  - Renew (a new period linked to the old, covered items kept, a renewals tab);
+  - auto-renewal at the end for a set number of months, recorded as automatic; switched off, the contract expires;
+  - mock 11's "Renews in N days" tag and the reminder chips (✓ sent).
+  Still to build in V1, built and QA-passed by 30 Jan 2027 (the coordinator, 12-15: not in the
+  8 Jan demo slice, never "later"):
+  - [ ] the renewal request from a template at its lead time (REQ-CON-006 AC2; a work-items port);
+  - [ ] telling free e-mail addresses besides people (REQ-CON-006).
+  Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
 - [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
 - [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).

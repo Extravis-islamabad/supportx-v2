@@ -66,6 +66,7 @@ import { useCmdbRight } from './rights';
 import { CiFields } from './CiForm';
 import { CiMergeDrawer } from './CiMergeDrawer';
 import { errorFields, patchOf, schema, valuesOf, type Values } from './form';
+import { CoveringContracts } from '../contracts/CoveringContracts';
 import { AssociationsTab } from './AssociationsTab';
 import { DowntimesTab } from './DowntimesTab';
 import { ImpactTab } from './map/ImpactTab';
@@ -90,6 +91,7 @@ const TABS = [
   'downtimes',
   'associations',
   'history',
+  'contracts',
   'versions',
 ] as const;
 type TabKey = (typeof TABS)[number];
@@ -260,7 +262,10 @@ function CiRecord({ ci }: { ci: Ci }) {
     setParams(rest, { replace: true });
   }, [params, setParams]);
   const asked = params.get('tab');
-  const tab: TabKey = TABS.find((key) => key === asked) ?? 'details';
+  // The contracts tab without contracts.view falls back to the details, never an empty tab.
+  const tab: TabKey =
+    TABS.find((key) => key === asked && (key !== 'contracts' || can('contracts.view'))) ??
+    'details';
 
   const headerChips = [
     stateOf === undefined ? null : (
@@ -628,6 +633,16 @@ function CiRecord({ ci }: { ci: Ci }) {
                 : t('cmdb.tab.history'),
             children: tab === 'history' ? <CiHistory id={ci.id} /> : null,
           },
+          // WP-054 S1: the contracts covering it, from procurement (REQ-CON-004).
+          ...(can('contracts.view')
+            ? [
+                {
+                  key: 'contracts',
+                  label: t('nav.contracts'),
+                  children: tab === 'contracts' ? <CoveringContracts kind="ci" id={ci.id} /> : null,
+                },
+              ]
+            : []),
           {
             key: 'versions',
             label: t('cmdb.tab.versions'),

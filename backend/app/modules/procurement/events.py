@@ -44,6 +44,8 @@ class ContractTypeChanged(DomainEvent):
     changed_fields: list[str]
 
 
+# A renewal is `status_changed` with status `renewed` (WP-065 B4): v1's actions stay as
+# published (docs/architecture/events.md, "Versioning": a new value would be breaking).
 ContractChange = Literal[
     "created", "updated", "status_changed", "deleted", "restored", "items_changed"
 ]
@@ -63,6 +65,21 @@ class ContractChanged(DomainEvent):
     action: ContractChange
     status: str
     changed_fields: list[str]
+
+
+class ContractRenewalDue(DomainEvent):
+    """A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).
+
+    The owner and the people it names are told, through the notification engine. `days`: the
+    lead time reached (90, 60, 30, 7 by default). IDs and numbers only.
+    """
+
+    event_type: ClassVar[str] = "procurement.contract.renewal_due"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "contract"
+
+    contract_id: uuid.UUID
+    days: int
 
 
 PurchaseOrderChange = Literal[
@@ -91,5 +108,6 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
     ContractChanged,
     ContractTypeChanged,
+    ContractRenewalDue,
     PurchaseOrderChanged,
 )

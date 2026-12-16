@@ -376,6 +376,7 @@ export const ar: LabelResource = {
   'nav.changes': 'التغييرات',
   'nav.cmdb': 'قاعدة بيانات التهيئة',
   'nav.collapse': 'طيّ القائمة',
+  'nav.contracts': 'العقود',
   'nav.dashboards': 'لوحات المعلومات',
   'nav.dev_components': 'المكونات (للتطوير)',
   'nav.expand': 'توسيع القائمة',
