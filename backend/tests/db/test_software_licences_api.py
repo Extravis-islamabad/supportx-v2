@@ -15,10 +15,12 @@ from typing import Any
 
 import asyncpg
 import pytest
+from fastapi import Request
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError
 
-from app.core.tenancy import TenantContext
+from app.core.recent_auth import SignInFreshness, record_freshness
+from app.core.tenancy import SESSION_RESOLVER_STATE, TenantContext
 from app.modules.assets.infra.models import SoftwareLicence
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_contracts_api import _add as _add_contract
@@ -159,14 +161,30 @@ async def test_revealing_keys_needs_the_right_and_is_audited(world: World) -> No
     assert shown.headers["cache-control"] == "no-store"
     refused = await world.call("POST", f"{BASE}/licences/{made['id']}/keys/reveal", a, a.tech_a)
     assert refused.status_code == 403, refused.text
+    # REQ-SEC-027 (lane B's #993 review): a sign-in not confirmed lately is asked to confirm.
+    fresh = getattr(world.app.state, SESSION_RESOLVER_STATE)
+
+    async def stale(request: Request) -> TenantContext | None:
+        context: TenantContext | None = await fresh(request)
+        record_freshness(request, SignInFreshness(interactive=True, recent=False))
+        return context
+
+    setattr(world.app.state, SESSION_RESOLVER_STATE, stale)
+    try:
+        asked = await world.call("POST", f"{BASE}/licences/{made['id']}/keys/reveal", a, a.admin)
+    finally:
+        setattr(world.app.state, SESSION_RESOLVER_STATE, fresh)
+    assert problem(asked) == (403, "reauth_required")
+    assert "keys" not in asked.json()
     audited = await world.sql(
         "SELECT outcome FROM audit_entries WHERE tenant_id = $1"
         " AND action = 'software.licence_keys_revealed' AND object_id = $2",
         a.tenant,
         made["id"],
     )
-    # The reveal and the refused attempt are both recorded.
-    assert sorted(r["outcome"] for r in audited) == ["done", "refused"]
+    # Each one recorded: the reveal (done), the technician without the right (refused) and the
+    # stale session (failed: the audit layer's outcome for a confirmation not given).
+    assert sorted(r["outcome"] for r in audited) == ["done", "failed", "refused"]
 
 
 async def test_an_upgrade_names_its_licence_and_keeps_it(world: World) -> None:
@@ -236,6 +254,29 @@ async def test_a_purchase_order_line_links_its_order_if_it_is_this_titles_softwa
     assert [(e["field"], e["code"]) for e in other_title.json()["errors"]] == [
         ("body.purchase_order_line_id", "software_licence_line_other_title")
     ], other_title.text
+    # Lane B's #993 review: changing the title re-checks the line it keeps.
+    drift = await world.call(
+        "PATCH", f"{BASE}/licences/{linked.json()['id']}", a, a.admin,
+        json={"title_id": other["id"]}, headers=_match(linked.json()["version"]),
+    )  # fmt: skip
+    assert [(e["field"], e["code"]) for e in drift.json()["errors"]] == [
+        ("body.purchase_order_line_id", "software_licence_line_other_title")
+    ], drift.text
+    untitled_order = await world.call(
+        "POST", ORDERS, a, a.admin,
+        json={"title": "Untitled software", "vendor_id": vendor, "lines": [
+            {"kind": "software", "item_text": "Some software", "quantity": 1},
+        ]},
+        headers=_new(),
+    )  # fmt: skip
+    assert untitled_order.status_code == 201, untitled_order.text
+    untitled = await _licence(
+        world, a, title_id=title["id"], licence_type_id=volume["id"], quantity=1,
+        purchase_order_line_id=untitled_order.json()["lines"][0]["id"],
+    )  # fmt: skip
+    assert [(e["field"], e["code"]) for e in untitled.json()["errors"]] == [
+        ("body.purchase_order_line_id", "software_licence_line_no_title")
+    ], untitled.text
     contract = (
         await _add_contract(world, a, vendor=vendor, type_id=await _contract_type(world, a))
     ).json()

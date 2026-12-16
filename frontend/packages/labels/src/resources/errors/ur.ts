@@ -989,6 +989,8 @@ export const ur: LabelResource = {
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
   'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
   'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
+  'errors.field.software_licence_line_no_title':
+    'یہ خریداری آرڈر لائن کسی سافٹ ویئر کا نام نہیں بتاتی۔',
   'errors.field.software_licence_line_not_software':
     'یہ خریداری آرڈر لائن سافٹ ویئر کے لیے نہیں ہے۔',
   'errors.field.software_licence_line_other_title':

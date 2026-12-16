@@ -540,23 +540,29 @@ async def _link_problems(  # noqa: C901, PLR0912 - one owner's check per referen
     if owner is not None and owner not in await active_user_ids(session, [owner]):
         problems.append(Problem("owner_id", "user_not_found"))
     order: uuid.UUID | None = None if current is None else current.purchase_order_id
+    # The line to check: a new one, or the one kept when the title changes (lane B's #993 review:
+    # a licence never drifts onto another title's line).
     if "purchase_order_line_id" in given:
+        line_id: uuid.UUID | None = given["purchase_order_line_id"]
         order = None
-        line_id = given["purchase_order_line_id"]
-        if line_id is not None:
-            line = (await procurement.purchase_order_lines(session, subject, [line_id]))[line_id]
-            if line.gone or line.restricted:
-                problems.append(Problem("purchase_order_line_id", "not_found"))
-            elif line.kind != SOFTWARE_LINE:
-                problems.append(
-                    Problem("purchase_order_line_id", "software_licence_line_not_software")
-                )
-            elif line.product_id is not None and line.product_id != title:
-                problems.append(
-                    Problem("purchase_order_line_id", "software_licence_line_other_title")
-                )
-            else:
-                order = line.purchase_order_id
+    elif "title_id" in given and current is not None:
+        line_id = current.purchase_order_line_id
+    else:
+        line_id = None
+    if line_id is not None:
+        line = (await procurement.purchase_order_lines(session, subject, [line_id]))[line_id]
+        if line.gone or line.restricted:
+            problems.append(Problem("purchase_order_line_id", "not_found"))
+        elif line.kind != SOFTWARE_LINE:
+            problems.append(Problem("purchase_order_line_id", "software_licence_line_not_software"))
+        elif line.product_id is None:
+            # A software line that names no title can't say what it licensed (lane B's B3 refuses
+            # to receive one too), so it is never linked.
+            problems.append(Problem("purchase_order_line_id", "software_licence_line_no_title"))
+        elif line.product_id != title:
+            problems.append(Problem("purchase_order_line_id", "software_licence_line_other_title"))
+        else:
+            order = line.purchase_order_id
     contract = given.get("contract_id")
     if contract is not None:
         found = (await procurement.contract_refs(session, subject, [contract]))[contract]

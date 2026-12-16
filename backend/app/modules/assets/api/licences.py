@@ -26,6 +26,7 @@ from app.core.authorization import require_permission
 from app.core.config import Settings
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail, ServiceUnavailable
+from app.core.recent_auth import RecentAuth
 from app.modules.assets.domain.licences import KEY_MAX, MAX_KEYS, MAX_OPTIONS, OPTION_MAX
 from app.modules.assets.infra.models import SoftwareLicence, SoftwareLicenceType
 from app.modules.assets.service import licences as service
@@ -495,11 +496,13 @@ async def delete_licence(
     summary="Reveal a software licence's keys",
     responses={404: WRITE[404], 503: {"model": ProblemDetail, "description": "Keys unreadable."}},
     dependencies=[
+        # REQ-SEC-027 (lane B's #993 review): a secret, so a recent confirmation, as API keys.
+        RecentAuth,
         audited(
             "software.licence_keys_revealed",
             object_type="software_licence",
             object_param="licence_id",
-        )
+        ),
     ],
 )
 async def reveal_licence_keys(

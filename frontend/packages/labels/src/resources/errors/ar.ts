@@ -906,6 +906,7 @@ export const ar: LabelResource = {
   'errors.field.site_not_found': 'هذا الموقع غير موجود.',
   'errors.field.sla_test_field_unknown': 'هذا ليس حقلاً يمكن لشروط اتفاقية الخدمة استخدامه.',
   'errors.field.sla_test_value_invalid': 'هذه القيمة غير صالحة لهذا الحقل.',
+  'errors.field.software_licence_line_no_title': 'بند أمر الشراء هذا لا يحدد برنامجًا.',
   'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
   'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
   'errors.field.software_suite_in_suite': 'لا يمكن أن تحتوي الحزمة على حزمة أخرى.',

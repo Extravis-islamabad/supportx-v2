@@ -982,6 +982,8 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_licence_line_no_title':
+    "This purchase order line doesn't name a software title.",
   'errors.field.software_licence_line_not_software':
     'This purchase order line is not for software.',
   'errors.field.software_licence_line_other_title':
