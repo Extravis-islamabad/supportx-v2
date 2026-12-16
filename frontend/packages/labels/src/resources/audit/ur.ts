@@ -159,7 +159,10 @@ export const ur: LabelResource = {
   'audit.action.catalog.category_deleted': 'کیٹلاگ کیٹیگری حذف کی',
   'audit.action.catalog.item_changed': 'کیٹلاگ آئٹم تبدیل کیا',
   'audit.action.catalog.item_deleted': 'کیٹلاگ آئٹم حذف کیا',
+  'audit.action.catalog.item_draft_discarded': 'کیٹلاگ آئٹم کی غیر شائع شدہ تبدیلیاں رد کیں',
+  'audit.action.catalog.item_published': 'کیٹلاگ آئٹم کی تبدیلیاں شائع کیں',
   'audit.action.catalog.item_scheduled': 'کیٹلاگ کی طے شدہ تبدیلی نافذ کی',
+  'audit.action.catalog.item_version_restored': 'کیٹلاگ آئٹم کا پچھلا ورژن بحال کیا',
   'audit.action.catalog.settings_changed': 'کیٹلاگ کی ترتیبات تبدیل کیں',
   'audit.action.catalog.starter_published': 'ابتدائی کیٹلاگ شائع کیا',
   'audit.action.catalog.starter_seeded': 'ابتدائی کیٹلاگ شامل کیا',
@@ -169,7 +172,11 @@ export const ur: LabelResource = {
   'audit.action.change.approval_fallback_not_needed':
     'منظوری کے منتظمین کی ضرورت نہیں رہی: اب یہ کردار کسی کے پاس ہے',
   'audit.action.change.approval_rerouted': 'منظوری، منظوری کے منتظمین کو بھیجی گئی',
+  'audit.action.change.approval_self_approved':
+    'خود منظوری: اپنی تبدیلی، جہاں خود منظوری کی اجازت ہے',
   'audit.action.change.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
+  'audit.action.change.approver_refused_own_group':
+    'منظور کنندہ کے طور پر مسترد: اپنی ہی تبدیلی، اپنے گروپ کے ذریعے',
   'audit.action.change.approver_refused_self_named':
     'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
   'audit.action.change.approver_removed_from_role':
@@ -432,6 +439,8 @@ export const ur: LabelResource = {
   'audit.action.problem.access_changed': 'مسئلے تک رسائی رکھنے والے بدلے',
   'audit.action.problem.approval_decided': 'مسئلہ منظور یا مسترد کیا',
   'audit.action.problem.approval_requested': 'مسئلے پر منظوری مانگی',
+  'audit.action.problem.approval_self_approved':
+    'خود منظوری: اپنا مسئلہ، جہاں خود منظوری کی اجازت ہے',
   'audit.action.problem.assigned': 'مسئلے کی تفویض بدلی',
   'audit.action.problem.bulk_started': 'مسائل کی اجتماعی تبدیلی شروع کی',
   'audit.action.problem.canceled': 'مسئلے کو منسوخ کیا',
@@ -491,7 +500,11 @@ export const ur: LabelResource = {
   'audit.action.release.approval_decided': 'ریلیز منظور یا مسترد کی',
   'audit.action.release.approval_fallback_not_needed':
     'منظوری کے منتظمین کی ضرورت نہیں رہی: اب یہ کردار کسی کے پاس ہے',
+  'audit.action.release.approval_self_approved':
+    'خود منظوری: اپنی ریلیز، جہاں خود منظوری کی اجازت ہے',
   'audit.action.release.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
+  'audit.action.release.approver_refused_own_group':
+    'منظور کنندہ کے طور پر مسترد: اپنی ہی ریلیز، اپنے گروپ کے ذریعے',
   'audit.action.release.approver_refused_self_named':
     'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
   'audit.action.release.approver_removed_from_role':
@@ -563,8 +576,12 @@ export const ur: LabelResource = {
     'سروس درخواست کی منظوری کے لیے مخصوص لوگوں سے کہا',
   'audit.action.service_request.approval_restarted':
     'تبدیلی کے بعد سروس درخواست کی منظوری دوبارہ شروع ہوئی',
+  'audit.action.service_request.approval_self_approved':
+    'خود منظوری: اپنی درخواست، جہاں خود منظوری کی اجازت ہے',
   'audit.action.service_request.approved_automatically':
     'سروس درخواست کا ایک مرحلہ خودکار طور پر منظور ہوا',
+  'audit.action.service_request.approver_refused_own_group':
+    'منظور کنندہ کے طور پر مسترد: اپنی ہی درخواست، اپنے گروپ کے ذریعے',
   'audit.action.service_request.approver_was_requester':
     'درخواست دہندہ کو ان کی اپنی درخواست کے منظوری دہندگان سے نکال دیا',
   'audit.action.service_request.approvers_modified': 'سروس درخواست کے منظور کنندگان بدلے',
@@ -1356,6 +1373,7 @@ export const ur: LabelResource = {
   'event_type.procurement.vendor.changed': 'وینڈر تبدیل ہوا',
   'event_type.service_catalog.category.changed': 'کیٹلاگ کیٹیگری تبدیل ہوئی',
   'event_type.service_catalog.item.changed': 'کیٹلاگ آئٹم تبدیل ہوا',
+  'event_type.service_catalog.item.version_changed': 'کیٹلاگ آئٹم کا ورژن تبدیل ہوا',
   'event_type.service_catalog.settings.changed': 'کیٹلاگ کی ترتیبات تبدیل ہوئیں',
   'event_type.service_catalog.starter.seeded': 'ابتدائی کیٹلاگ شامل کیا گیا',
   'event_type.sla.breach_reason.given': 'خلاف ورزی کی وجہ دی گئی',

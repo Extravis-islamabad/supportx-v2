@@ -23,6 +23,7 @@ from app.modules.cmdb.infra.models import Ci, CiState, CiType
 from app.modules.cmdb.service import aliases
 from app.modules.cmdb.service.catalogue import get_settings
 from app.modules.cmdb.service.cis import visible_rows
+from app.modules.cmdb.service.impact import service_type_ids
 from app.modules.identity_access import Subject
 from app.modules.procurement import CoveredItem
 
@@ -67,6 +68,29 @@ async def visible_ci_ids(
         return frozenset()
     found = await session.scalars(
         visible_rows(subject).with_only_columns(Ci.id).where(Ci.id.in_(unique))
+    )
+    return frozenset(found.all())
+
+
+async def business_service_ids(
+    session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """The subset of `ids` the person may see whose type is the business service or below it.
+
+    For another module that links its records to a business service (the catalogue's items,
+    REQ-CAT-029), so it needs neither the type tree nor the visibility rules itself. Role scope,
+    ADR-053 narrowing and removed CIs are visible_rows' (lane B's #S3 review).
+    """
+    unique = list(dict.fromkeys(ids))
+    if not unique:
+        return frozenset()
+    types = await service_type_ids(session)
+    if not types:
+        return frozenset()
+    found = await session.scalars(
+        visible_rows(subject)
+        .with_only_columns(Ci.id)
+        .where(Ci.id.in_(unique), Ci.type_id.in_(types))
     )
     return frozenset(found.all())
 

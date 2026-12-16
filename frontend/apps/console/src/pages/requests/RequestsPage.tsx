@@ -7,7 +7,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Empty, Input, Select, Skeleton, Table, theme } from 'antd';
+import { Button, Empty, Input, Select, Skeleton, Space, Table, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -277,16 +277,25 @@ export function RequestsPage() {
         <PageHeader
           title={t('nav.requests')}
           extra={
-            create && (
+            <Space wrap>
+              {/* WP-047b S3 (REQ-CAT-029): the technical catalogue view. */}
               <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => void navigate('/requests/new')}
-                data-testid="sr-new"
+                onClick={() => void navigate('/requests/catalog')}
+                data-testid="sr-technical-catalog"
               >
-                {t('requests.new')}
+                {t('catalog_tech.open')}
               </Button>
-            )
+              {create && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => void navigate('/requests/new')}
+                  data-testid="sr-new"
+                >
+                  {t('requests.new')}
+                </Button>
+              )}
+            </Space>
           }
         />
       }

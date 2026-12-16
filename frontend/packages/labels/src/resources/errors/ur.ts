@@ -57,6 +57,7 @@ export const ur: LabelResource = {
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
+  'errors.approval_own_request': 'آپ اپنی درخواست اپنے گروپ کے ذریعے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
@@ -242,9 +243,13 @@ export const ur: LabelResource = {
     'اس آئٹم کی درخواستیں موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔ اس کے بجائے اسے ختم کریں۔',
   'errors.catalog_item_incomplete': 'طے شدہ وقت پر آئٹم مکمل نہیں تھا، اس لیے یہ مسودہ ہی رہا۔',
   'errors.catalog_item_not_found': 'یہ کیٹلاگ آئٹم موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_not_published': 'یہ آئٹم ابھی شائع نہیں ہوا۔ پہلے اسے شائع کریں۔',
+  'errors.catalog_item_nothing_to_discard': 'رد کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
+  'errors.catalog_item_nothing_to_publish': 'شائع کرنے کے لیے کوئی غیر شائع شدہ تبدیلی نہیں۔',
   'errors.catalog_item_retired':
     'یہ آئٹم اب پیش نہیں کیا جاتا، اس لیے اسے دوبارہ درخواست نہیں کیا جا سکتا۔',
   'errors.catalog_item_unavailable': 'یہ آئٹم اس وقت آپ کے لیے دستیاب نہیں۔',
+  'errors.catalog_item_version_not_found': 'آئٹم کا یہ ورژن نہیں ملا۔',
   'errors.category_not_found': 'یہ زمرہ موجود نہیں۔',
   'errors.certificate_invalid':
     'سرٹیفکیٹ پڑھا نہیں جا سکا۔ PEM کو اس کی پرائیویٹ کی کے ساتھ پیسٹ کریں۔',
@@ -810,6 +815,11 @@ export const ur: LabelResource = {
     'https:// والا پتہ استعمال کریں: API ٹوکن کبھی سادہ http پر نہیں بھیجا جاتا۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_kind_invalid': 'ہر MonetX قسم میں 1 سے 60 حروف ہوں۔',
+  'errors.field.monitoring_kind_map_invalid': 'MonetX اقسام کی فہرست دیں اور ہر ایک کیا بنے گی۔',
+  'errors.field.monitoring_kind_map_too_large': 'زیادہ سے زیادہ 100 اقسام جوڑی جا سکتی ہیں۔',
+  'errors.field.monitoring_kind_not_lowercase': 'ہر MonetX قسم چھوٹے حروف میں لکھیں۔',
+  'errors.field.monitoring_kind_target_unknown': 'موجود قسم منتخب کریں۔',
   'errors.field.monitoring_link_template_invalid':
     'اس کنکشن کے MonetX پر (اسی ہوسٹ اور پورٹ کے ساتھ) ایسا پتہ درج کریں جو https:// یا http:// سے شروع ہو، اس میں صارف نام نہ ہو، اور صرف دکھایا گیا پلیس ہولڈر ہو۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
@@ -831,6 +841,7 @@ export const ur: LabelResource = {
     'پہلے خلاف ورزی کی ایک وجہ شامل کریں: انتخاب کے لیے کوئی وجہ نہ ہو تو خلاف ورزی والے ریکارڈ حل نہیں ہو سکیں گے۔',
   'errors.field.no_default_allowed': 'اس فیلڈ کی ابتدائی قدر نہیں ہو سکتی۔',
   'errors.field.no_technician': 'اس درخواست پر ابھی کسی کو مقرر نہیں کیا گیا۔',
+  'errors.field.not_a_business_service': 'ایسی کاروباری سروس منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.not_a_field': 'اس قسم کے لیے یہ فیلڈ موجود نہیں۔',
   'errors.field.not_a_form_field': 'یہ فیلڈ فارم میں نہیں ہے۔',
   'errors.field.not_a_person_question':

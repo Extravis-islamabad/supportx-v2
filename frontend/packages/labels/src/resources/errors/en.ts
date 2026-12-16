@@ -55,6 +55,8 @@ export const en = {
   'errors.approval_not_found': 'This approval was not found.',
   'errors.approval_not_running':
     '{{display_id}} has no approval waiting, so its approvers can no longer be changed.',
+  'errors.approval_own_request':
+    'You cannot approve your own request through a group you belong to.',
   'errors.approval_pending': '{{display_id}} already waits for an approval.',
   'errors.approval_segregation': 'You cannot approve your own request.',
   'errors.archive_busy': 'You already have two downloads running. Try again in a minute.',
@@ -244,8 +246,12 @@ export const en = {
   'errors.catalog_item_incomplete':
     'The item was not complete at its planned publish time, so it stayed a draft.',
   'errors.catalog_item_not_found': 'This catalogue item does not exist or is not open to you.',
+  'errors.catalog_item_not_published': 'This item is not published yet. Publish it first.',
+  'errors.catalog_item_nothing_to_discard': 'There are no unpublished changes to discard.',
+  'errors.catalog_item_nothing_to_publish': 'There are no unpublished changes to publish.',
   'errors.catalog_item_retired': 'This item is no longer offered, so it cannot be requested again.',
   'errors.catalog_item_unavailable': 'This item is not available to you now.',
+  'errors.catalog_item_version_not_found': 'That version of the item could not be found.',
   'errors.category_not_found': 'This category does not exist.',
   'errors.certificate_invalid':
     'The certificate could not be read. Paste the PEM with its private key.',
@@ -805,6 +811,11 @@ export const en = {
     'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_kind_invalid': 'Each MonetX kind needs 1 to 60 characters.',
+  'errors.field.monitoring_kind_map_invalid': 'Give a list of MonetX kinds and what each becomes.',
+  'errors.field.monitoring_kind_map_too_large': 'At most 100 kinds can be mapped.',
+  'errors.field.monitoring_kind_not_lowercase': 'Write each MonetX kind in lowercase.',
+  'errors.field.monitoring_kind_target_unknown': 'Choose a type that exists.',
   'errors.field.monitoring_link_template_invalid':
     "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
@@ -826,6 +837,7 @@ export const en = {
     'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
+  'errors.field.not_a_business_service': 'Choose a business service you can see.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
   'errors.field.not_a_form_field': 'This field is not on the form.',
   'errors.field.not_a_person_question': 'Choose a question of this form that asks for a person.',

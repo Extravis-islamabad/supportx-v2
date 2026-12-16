@@ -279,6 +279,10 @@ ACTIONS: dict[str, Action] = _actions(
     # catalog administration (WP-031)
     ("catalog.item_deleted", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.item_scheduled", AuditCategory.CONFIGURATION, "service_catalog"),
+    # catalogue item versions (WP-047b S4a, REQ-CAT-025)
+    ("catalog.item_published", AuditCategory.CONFIGURATION, "service_catalog"),
+    ("catalog.item_draft_discarded", AuditCategory.CONFIGURATION, "service_catalog"),
+    ("catalog.item_version_restored", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.category_deleted", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.settings_changed", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.starter_seeded", AuditCategory.CONFIGURATION, "service_catalog"),
@@ -481,6 +485,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("incident.cancellation_to_managers", AuditCategory.RECORDS, "work_items"),
     # WP-047a S2a: a request stage named its own requester, who was left out (condition 2).
     ("service_request.approver_was_requester", AuditCategory.RECORDS, "work_items"),
+    ("service_request.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("service_request.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     # WP-047a S4 (REQ-SR-038): an approval decided, or not applied, by an e-mail reply.
     ("service_request.approval_mail_decided", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_mail_ignored", AuditCategory.RECORDS, "work_items"),
@@ -517,6 +523,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("incident.converted", AuditCategory.RECORDS, "work_items"),  # WP-046b S2, both IDs
     ("service_request.converted", AuditCategory.RECORDS, "work_items"),
     ("problem.approval_decided", AuditCategory.RECORDS, "work_items"),
+    ("problem.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     ("problem.investigator_removed", AuditCategory.RECORDS, "work_items"),
     # WP-044c D16 (REQ-PRB-068): repeat incident rules and what was done with their sets.
     ("problem.repeat_rule_created", AuditCategory.CONFIGURATION, "work_items"),
@@ -557,6 +564,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("release.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("change.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
     ("release.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
+    ("change.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("change.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
+    ("release.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("release.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     ("change.sent_back_for_approval", AuditCategory.RECORDS, "work_items"),  # WP-045b S4
     ("work_item.notified", AuditCategory.RECORDS, "work_items"),  # REQ-NTF-025, counts only
     ("change.actual_time_corrected", AuditCategory.RECORDS, "work_items"),  # REQ-CHG-016 AC2

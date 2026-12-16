@@ -49,6 +49,7 @@ import {
 
 import { refreshList, useListChannel } from '@supportx/realtime';
 
+import { useEsm } from '../../../useEsm';
 import { GroupMembersAvailability } from '../../../GroupMembersAvailability';
 import { GroupNotificationsSection } from '../notifications/GroupNotificationsSection';
 import { useDiscardGuard } from '../../../discardGuard';
@@ -128,12 +129,11 @@ const KINDS: { kind: StructureKind; view: string; manage: string; feature?: 'esm
 export function OrganizationPage() {
   const t = useLabel();
   const { can } = useAccess();
-  const licence = useLicence();
+  const esm = useEsm();
   const navigate = useNavigate();
   const { section } = useParams();
-  const tabs = KINDS.filter(
-    (k) => can(k.view) && (k.feature === undefined || licence.has(k.feature)),
-  );
+  // Desks need the ESM licence and the `esm` release flag (D-226: hidden for the POC).
+  const tabs = KINDS.filter((k) => can(k.view) && (k.feature === undefined || esm));
   const first = tabs[0];
   if (first === undefined) return <NoAccess titleKey="nav.admin_organization" />;
   const active = tabs.find((k) => k.kind === section);
@@ -430,10 +430,14 @@ function UnitEditor({
   const t = useLabel();
   const { can } = useAccess();
   const licence = useLicence();
+  const esm = useEsm();
   // The working calendar (WP-025) only for people who may see SLA set-up; never sent otherwise,
-  // so saving a site cannot clear a calendar someone else chose.
+  // so saving a site cannot clear a calendar someone else chose. A group's desk only while desks
+  // are shown (D-226); hidden, it is never sent, so the group keeps the desk it has.
   const fields = FIELDS[kind].filter(
-    (field) => field.kind !== 'calendar' || (licence.has('sla') && can('sla.view')),
+    (field) =>
+      (field.kind !== 'calendar' || (licence.has('sla') && can('sla.view'))) &&
+      (field.kind !== 'desk' || esm),
   );
   const me = useSession().data?.user.id;
   const { message } = App.useApp();

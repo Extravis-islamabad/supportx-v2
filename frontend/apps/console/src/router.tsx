@@ -293,6 +293,14 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-047b S3 (REQ-CAT-029): the technical catalogue view, for staff.
+            path: 'catalog',
+            lazy: async () => ({
+              Component: (await import('./pages/requests/TechnicalCatalogPage'))
+                .TechnicalCatalogPage,
+            }),
+          },
+          {
             path: ':id',
             lazy: async () => ({
               Component: (await import('./pages/requests/RequestPage')).RequestPage,

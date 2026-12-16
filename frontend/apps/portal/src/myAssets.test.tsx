@@ -139,6 +139,9 @@ describe('portal: my assets', () => {
     portal({ 'GET /api/v1/assets/mine': () => ({ body: rows }) });
     render(<App />);
     expect(await screen.findByText('You hold no assets.')).toBeTruthy();
+    // Haider's polish: the empty page says what would be here and offers the catalogue.
+    expect(screen.getByText('Equipment and licences given to you show up here.')).toBeTruthy();
+    expect(screen.getByTestId('my-assets-request').textContent).toBe('Request something');
     rows = [LAPTOP];
     act(() => {
       realtime.publish(`:user:${ME.user.id}`, { type: 'assets.mine_changed', ids: [LAPTOP.id] });

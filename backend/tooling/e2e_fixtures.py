@@ -153,6 +153,18 @@ SUITE_RECORDS = (
         SUITE_PREFIX,
     ),
     (
+        # Their published versions (WP-047b S4a, 0250): the same items, first (a version names
+        # its item; the app may never delete one, the migrator tidies the suite's).
+        "catalog_item_versions",
+        (
+            "DELETE FROM catalog_item_versions WHERE item_id IN"
+            " (SELECT id FROM catalog_items WHERE names->>'en' LIKE $1"
+            " AND id NOT IN (SELECT catalog_item_id FROM work_items"
+            " WHERE catalog_item_id IS NOT NULL))"
+        ),
+        SUITE_PREFIX,
+    ),
+    (
         "catalog_items",
         (
             "DELETE FROM catalog_items WHERE names->>'en' LIKE $1 AND id NOT IN"
