@@ -4,6 +4,7 @@ import {
   Alert,
   App,
   Button,
+  Modal,
   Flex,
   Form,
   Input,
@@ -28,6 +29,8 @@ import {
   useUsers,
   type StructureKind,
   useSession,
+  groupUsedBy,
+  type GroupUsedBy,
 } from '@supportx/api-client';
 import {
   ConflictDialog,
@@ -462,6 +465,13 @@ function UnitEditor({
   // A refusal with no field to point at (a rule, a limit) is shown above Save (QA WP-029 BUG-02).
   const problem = useFormProblem();
   const [conflict, setConflict] = useState<unknown>();
+  // REQ-ADM-032 (D-236): disabling a group first shows what would still route to it. A warning,
+  // never a refusal: the save waits for the person's yes.
+  const [routing, setRouting] = useState<{
+    found: Record<string, GroupUsedBy>;
+    values: Record<string, unknown>;
+    at: number | undefined;
+  }>();
   const [version, setVersion] = useState<number | undefined>(row?.version);
   const [opened, setOpened] = useState<string | undefined>(row?.id);
   // The unit as this form is based on it: the conflict dialog compares it with the live one
@@ -525,9 +535,17 @@ function UnitEditor({
     problem.show(error);
   };
 
-  const save = (values: Record<string, unknown>, at = version) => {
+  const save = (values: Record<string, unknown>, at = version, confirmed = false) => {
     setProblems({});
     problem.clear();
+    const disabling = kind === 'groups' && row !== undefined && !row.disabled;
+    if (disabling && values.disabled === true && !confirmed) {
+      groupUsedBy(row.id).then((found) => {
+        if (Object.keys(found).length === 0) save(values, at, true);
+        else setRouting({ found, values, at });
+      }, failed);
+      return;
+    }
     const done = () => {
       void message.success(t('common.saved'));
       closed();
@@ -554,6 +572,61 @@ function UnitEditor({
       title={row === undefined ? t(`organization.${kind}.add`) : t(`organization.${kind}.edit`)}
       data-testid={`${kind}-editor`}
     >
+      <Modal
+        open={routing !== undefined}
+        destroyOnHidden
+        title={t('organization.group.disable.title')}
+        okText={t('organization.group.disable.confirm')}
+        okButtonProps={{ danger: true }}
+        onOk={() => {
+          if (routing !== undefined) save(routing.values, routing.at, true);
+          setRouting(undefined);
+        }}
+        onCancel={() => {
+          setRouting(undefined);
+        }}
+        data-testid="group-disable-warning"
+      >
+        <Flex vertical gap={8}>
+          {Object.entries(routing?.found ?? {}).map(([what, use]) => (
+            <Flex vertical gap={4} key={what}>
+              {use.fallback && (
+                <Typography.Text strong data-testid="group-disable-fallback">
+                  {t('organization.group.disable.fallback')}
+                </Typography.Text>
+              )}
+              {use.count > 0 && (
+                <>
+                  <Typography.Text>{t('organization.group.disable.intro')}</Typography.Text>
+                  {use.names === null ? (
+                    <Typography.Text type="secondary" data-testid="group-disable-hidden">
+                      {t('organization.group.disable.hidden', { count: use.count })}
+                    </Typography.Text>
+                  ) : (
+                    <ul
+                      style={{ margin: 0, paddingInlineStart: 20 }}
+                      data-testid={`group-disable-${what}`}
+                    >
+                      {use.names.map((name) => (
+                        <li key={name}>
+                          <bdi>{name}</bdi>
+                        </li>
+                      ))}
+                      {use.count > use.names.length && (
+                        <li>
+                          {t('organization.group.disable.more', {
+                            count: use.count - use.names.length,
+                          })}
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </>
+              )}
+            </Flex>
+          ))}
+        </Flex>
+      </Modal>
       {stale && (
         <Alert
           type="warning"

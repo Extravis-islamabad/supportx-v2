@@ -139,7 +139,7 @@ from app.modules.organization.service.units import (
     users_in_groups,
     users_in_sites,
 )
-from app.modules.organization.service.usage import register_usage
+from app.modules.organization.service.usage import NamedUse, register_usage, used_by
 from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.reporting import register_names
@@ -223,6 +223,7 @@ __all__ = [
     "GroupActor",
     "HostTenant",
     "Memberships",
+    "NamedUse",
     "RegionalDefaults",
     "SiteDefaults",
     "TenantAddresses",
@@ -290,6 +291,7 @@ __all__ = [
     "unregister_group_disable_guard",
     "unregister_member_guard",
     "unregister_site_people_counter",
+    "used_by",
     "users_in_groups",
     "users_in_sites",
 ]
