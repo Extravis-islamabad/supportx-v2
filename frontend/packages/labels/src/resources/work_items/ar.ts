@@ -2241,6 +2241,7 @@ export const ar: LabelResource = {
   'portal.edit.open': 'تعديل',
   'portal.edit.save': 'حفظ التغييرات',
   'portal.edit.subject': 'الموضوع',
+  'portal.files.full': 'الحد الأقصى {{max}} ملفات لهذا السؤال.',
   'portal.fix.confirm': 'نعم، حُلّت',
   'portal.fix.reject': 'لا، لم تُحل',
   'portal.fix.reject_send': 'إرسال وإعادة الفتح',

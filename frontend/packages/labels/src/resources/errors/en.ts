@@ -865,8 +865,6 @@ export const en = {
   'errors.field.not_a_technician': 'Only a technician who works on problems can investigate one.',
   'errors.field.not_allowed': 'This is not allowed together with the other values.',
   'errors.field.not_allowed_for_notes': 'Notes have no recipients.',
-  'errors.field.not_available_yet':
-    "Requesters can't send files with a request yet. Make this question optional.",
   'errors.field.not_eligible': 'This person or group may not hold this role.',
   'errors.field.not_for_personal': 'A personal template is yours only, so it has no groups.',
   'errors.field.not_for_replies': 'Only resolution templates have categories.',

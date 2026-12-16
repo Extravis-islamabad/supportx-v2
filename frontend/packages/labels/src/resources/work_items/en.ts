@@ -2020,6 +2020,7 @@ export const en = {
   'portal.edit.open': 'Edit',
   'portal.edit.save': 'Save changes',
   'portal.edit.subject': 'Subject',
+  'portal.files.full': 'At most {{max}} files for this question.',
   'portal.fix.confirm': 'Yes, it is fixed',
   'portal.fix.reject': 'No, it is not fixed',
   'portal.fix.reject_send': 'Send and reopen',
