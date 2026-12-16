@@ -1277,6 +1277,7 @@ export const en = {
   'event_type.assets.scan.recorded': 'Asset scan recorded',
   'event_type.assets.software_catalogue.changed': 'Software catalogue changed',
   'event_type.assets.software_licence.changed': 'Software licence changed',
+  'event_type.assets.software_licence_type.changed': 'Software licence type changed',
   'event_type.assets.software_title.changed': 'Software title changed',
   'event_type.assets.stock.low': 'Stock at its minimum',
   'event_type.assets.stock.moved': 'Stock moved',

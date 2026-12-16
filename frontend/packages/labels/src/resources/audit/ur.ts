@@ -1271,6 +1271,7 @@ export const ur: LabelResource = {
   'event_type.assets.scan.recorded': 'اثاثے کا اسکین درج ہوا',
   'event_type.assets.software_catalogue.changed': 'سافٹ ویئر کیٹلاگ بدلا',
   'event_type.assets.software_licence.changed': 'سافٹ ویئر لائسنس بدل گیا',
+  'event_type.assets.software_licence_type.changed': 'سافٹ ویئر لائسنس قسم بدل گئی',
   'event_type.assets.software_title.changed': 'سافٹ ویئر ٹائٹل بدلا',
   'event_type.assets.stock.low': 'اسٹاک کم از کم پر',
   'event_type.assets.stock.moved': 'اسٹاک منتقل ہوا',

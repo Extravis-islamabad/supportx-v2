@@ -1945,7 +1945,7 @@
     },
     "assets.software_catalogue.changed": {
       "1": {
-        "description": "A software manufacturer, category, type or licence type was added, changed or removed.",
+        "description": "A software manufacturer, category or type was added, changed, merged or removed.",
         "properties": {
           "item_id": {
             "format": "uuid",
@@ -1956,8 +1956,7 @@
             "enum": [
               "manufacturer",
               "category",
-              "type",
-              "licence_type"
+              "type"
             ],
             "title": "Kind",
             "type": "string"
@@ -2009,6 +2008,23 @@
           "changed_fields"
         ],
         "title": "SoftwareLicenceChanged",
+        "type": "object"
+      }
+    },
+    "assets.software_licence_type.changed": {
+      "1": {
+        "description": "A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).\n\nIts own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum\nwould break its consumers (the event-schema check, #993).",
+        "properties": {
+          "licence_type_id": {
+            "format": "uuid",
+            "title": "Licence Type Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_type_id"
+        ],
+        "title": "SoftwareLicenceTypeChanged",
         "type": "object"
       }
     },

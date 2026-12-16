@@ -42,6 +42,9 @@
   "software.manage": [
    "all"
   ],
+  "software.reveal_keys": [
+   "all"
+  ],
   "software.view": [
    "all"
   ],
@@ -90,6 +93,9 @@
    "all"
   ],
   "software.manage": [
+   "all"
+  ],
+  "software.reveal_keys": [
    "all"
   ],
   "software.view": [

@@ -39,7 +39,7 @@ from app.core.errors import Conflict, NotFound
 from app.modules import procurement
 from app.modules.assets.domain import licences as rules
 from app.modules.assets.domain.catalogue import Problem
-from app.modules.assets.events import SoftwareCatalogueChanged, SoftwareLicenceChanged
+from app.modules.assets.events import SoftwareLicenceChanged, SoftwareLicenceTypeChanged
 from app.modules.assets.infra.models import (
     SoftwareLicence,
     SoftwareLicenceType,
@@ -399,7 +399,7 @@ async def delete_licence_type(
 
 async def _catalogue_changed(session: AsyncSession, row_id: uuid.UUID) -> None:
     await record_event(
-        session, SoftwareCatalogueChanged(kind="licence_type", item_id=row_id), aggregate_id=row_id
+        session, SoftwareLicenceTypeChanged(licence_type_id=row_id), aggregate_id=row_id
     )
 
 

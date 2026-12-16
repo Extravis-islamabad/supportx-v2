@@ -1254,6 +1254,7 @@ export const ar: LabelResource = {
   'event_type.assets.scan.recorded': 'سُجّل مسح أصل',
   'event_type.assets.software_catalogue.changed': 'تغيّر كتالوج البرمجيات',
   'event_type.assets.software_licence.changed': 'تغيّر ترخيص برنامج',
+  'event_type.assets.software_licence_type.changed': 'تغيّر نوع ترخيص برنامج',
   'event_type.assets.software_title.changed': 'تغيّر عنوان برنامج',
   'event_type.assets.stock.low': 'المخزون عند حده الأدنى',
   'event_type.assets.stock.moved': 'تحرّك المخزون',

@@ -483,6 +483,7 @@ ROUTES = [
             "assets.software_title.changed",
             "assets.software_catalogue.changed",
             "assets.software_licence.changed",
+            "assets.software_licence_type.changed",
         ),
         _software_changed,
     ),

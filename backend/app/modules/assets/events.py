@@ -455,14 +455,28 @@ class SoftwareTitleChanged(DomainEvent):
 
 
 class SoftwareCatalogueChanged(DomainEvent):
-    """A software manufacturer, category, type or licence type was added, changed or removed."""
+    """A software manufacturer, category or type was added, changed, merged or removed."""
 
     event_type: ClassVar[str] = "assets.software_catalogue.changed"
     schema_version: ClassVar[int] = 1
     aggregate_type: ClassVar[str] = "software_catalogue"
 
-    kind: Literal["manufacturer", "category", "type", "licence_type"]
+    kind: Literal["manufacturer", "category", "type"]
     item_id: uuid.UUID
+
+
+class SoftwareLicenceTypeChanged(DomainEvent):
+    """A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).
+
+    Its own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum
+    would break its consumers (the event-schema check, #993).
+    """
+
+    event_type: ClassVar[str] = "assets.software_licence_type.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_licence_type"
+
+    licence_type_id: uuid.UUID
 
 
 class SoftwareLicenceChanged(DomainEvent):
@@ -483,6 +497,7 @@ class SoftwareLicenceChanged(DomainEvent):
 
 EVENTS: tuple[type[DomainEvent], ...] = (
     SoftwareLicenceChanged,
+    SoftwareLicenceTypeChanged,
     SoftwareTitleChanged,
     SoftwareCatalogueChanged,
     CatalogueChanged,
