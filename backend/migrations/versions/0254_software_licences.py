@@ -18,7 +18,7 @@ Same-tenant foreign keys for the links inside assets (a foreign key ignores RLS;
 0250). RLS forced, actor audit, and no DELETE grant (soft delete).
 
 Revision ID: 0254
-Revises: 0264 (main's head; re-pointed to main's head at its queue turn)
+Revises: 0270 (main's head; re-pointed to main's head at its queue turn)
 Created: 2026-12-16
 """
 
@@ -31,7 +31,7 @@ from alembic import op
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0254"
-down_revision: str | None = "0264"  # main's head; re-pointed at its queue turn
+down_revision: str | None = "0270"  # main's head; re-pointed at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
