@@ -549,7 +549,9 @@ def _mine_where(subject: Subject) -> list[ColumnElement[bool]]:
         WorkItemApproval.requester_id.is_not_distinct_from(me),
         is_for_me,
         and_(
-            WorkItemApproval.approver_id == me,
+            # NULL-safe: an unnamed row may carry on_behalf_of_id (lane B, #998); `= me` would
+            # be NULL there and, under the NOT below, drop a row the Python rule lists.
+            WorkItemApproval.approver_id.is_not_distinct_from(me),
             WorkItemApproval.on_behalf_of_id.is_not(None),
             or_(
                 WorkItemApproval.on_behalf_of_id.is_not_distinct_from(

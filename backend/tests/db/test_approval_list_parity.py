@@ -5,7 +5,7 @@ guard 2, lanes A and B's designs on #996). Real PostgreSQL.
 past any limit). Deciding still runs the Python rules, so the two must say the same thing for
 every row. Each grid row is a real approval whose columns are then set to one case:
 
-- work items (lane A): branch (staged, unnamed, named, delegated-from) x self-approval
+- work items (lane A): branch (staged, workflow, unnamed, named, delegated-from) x self-approval
   allowed or not x who the viewer is on the record (the requester, the person it is for, or a
   third party) x on behalf of someone or not;
 - other records (lane B): unnamed, named, delegated-from x self-approval x a money kind or not x
@@ -123,10 +123,9 @@ async def _sql_work_items(world: World, org: Org, subject: Subject) -> set[uuid.
 async def test_work_item_list_sql_equals_the_python_rules_over_every_branch(world: World) -> None:
     a = world.a
     viewer, third = await _fresh(world, a, "Parity Viewer"), await _fresh(world, a, "Parity Third")
-    # A workflow approval needs a real workflow instance (CHECK workflow_instance); both the SQL
-    # and `_may_decide` treat purpose 'workflow' as the same OR with record_stage, so "staged"
-    # covers its branch.
-    branches = ("staged", "unnamed", "named", "delegated")
+    # A workflow row: purpose 'workflow' with an instance and a command (CHECKs workflow_instance
+    # and workflow_pair), as test_inactive_approver makes one; no foreign key to an instance.
+    branches = ("staged", "workflow", "unnamed", "named", "delegated")
     grid = list(
         itertools.product(branches, (True, False), ("requester", "for", "third"), (False, True))
     )
@@ -138,14 +137,17 @@ async def test_work_item_list_sql_equals_the_python_rules_over_every_branch(worl
         await world.sql(
             # origin follows the approver (CHECK administrators_no_person).
             "UPDATE work_item_approvals SET approver_id = $2, on_behalf_of_id = $3,"
-            " self_approval = $4, record_stage = $5, purpose = $6, origin = CASE WHEN $2::uuid"
-            " IS NULL THEN 'administrators' ELSE 'named' END WHERE work_item_id = $1",
+            " self_approval = $4, record_stage = $5, purpose = $6::text,"
+            " origin = CASE WHEN $2::uuid IS NULL THEN 'administrators' ELSE 'named' END,"
+            " workflow_instance_id = CASE WHEN $6::text = 'workflow' THEN gen_random_uuid() END,"
+            " workflow_command = CASE WHEN $6::text = 'workflow' THEN 'ask' END"
+            " WHERE work_item_id = $1",
             record_id,
             approver,
             on_behalf_of,
             self_ok,
             "s1" if branch == "staged" else None,
-            "record",
+            "workflow" if branch == "workflow" else "record",
         )
         requester = viewer if actor == "requester" else third
         for_whom = viewer if actor == "for" else (third if behalf else None)
@@ -205,7 +207,13 @@ async def test_other_record_list_sql_equals_the_python_rules_over_every_branch(
     )
     grid = list(
         itertools.product(
-            ("unnamed", "named", "delegated_for_requester", "delegated_other"),
+            (
+                "unnamed",
+                "unnamed_with_behalf",  # lane B's edge: no approver, on_behalf_of_id set
+                "named",
+                "delegated_for_requester",
+                "delegated_other",
+            ),
             (True, False),
             (MONEY, PLAIN),
             ("requester", "for", "third", "for_null"),
@@ -226,8 +234,12 @@ async def test_other_record_list_sql_equals_the_python_rules_over_every_branch(
         async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
             await request_approval(session, a.admin, made, [StageSpec((third,))])
         # The case: who it is named to, whom a delegate decides for, and self-approval.
-        approver = {"unnamed": None, "named": viewer}.get(branch, viewer)
-        behalf = {"delegated_for_requester": requester, "delegated_other": a.lead}.get(branch)
+        approver = {"unnamed": None, "unnamed_with_behalf": None}.get(branch, viewer)
+        behalf = {
+            "delegated_for_requester": requester,
+            "delegated_other": a.lead,
+            "unnamed_with_behalf": requester,
+        }.get(branch)
         await world.sql(
             "UPDATE work_item_approvals SET approver_id = $2, on_behalf_of_id = $3,"
             " self_approval = $4, origin = CASE WHEN $2::uuid IS NULL THEN 'administrators'"
