@@ -480,3 +480,49 @@ async def test_concurrent_patches_with_the_same_version_let_exactly_one_win(
 async def test_no_session_means_401(directory: Directory) -> None:
     response = await directory.client.get("/api/v1/users")
     assert response.status_code == 401
+
+
+async def test_req_adm_001_ac1_the_technicians_view_counts_what_its_pages_hold(
+    directory: Directory,
+) -> None:
+    """REQ-ADM-001 AC1 (lane C's cite pass; lane B's pointers): the technicians view (the
+    console's filter: technician AND active) lists only people with technician access, and the
+    count above it (`include_total`) equals the rows across every page, each once."""
+    await seed_users(
+        directory.db,
+        directory.tenant,
+        [
+            *({"display_name": f"Tech {i}", "user_type": "technician"} for i in range(5)),
+            {"display_name": "Off Tech", "user_type": "technician", "status": "disabled"},
+            {"display_name": "Rana Requester"},
+        ],
+    )
+    view = json.dumps(
+        {
+            "and": [
+                {"field": "user_type", "op": "eq", "value": "technician"},
+                {"field": "status", "op": "eq", "value": "active"},
+            ]
+        }
+    )
+    seen: list[str] = []
+    totals: set[int] = set()
+    cursor: str | None = None
+    for _ in range(10):
+        params: dict[str, Any] = {"filter": view, "limit": 2, "include_total": "true"}
+        if cursor is not None:
+            params["cursor"] = cursor
+        response = await directory.list(**params)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["estimated_total"] is not None  # an exact count, never a null to compare
+        totals.add(body["estimated_total"])
+        assert all(u["user_type"] == "technician" for u in body["items"])
+        assert all(u["status"] == "active" for u in body["items"])
+        seen += [u["id"] for u in body["items"]]
+        cursor = body["next_cursor"]
+        if not body["has_more"]:
+            break
+    assert len(seen) == len(set(seen))  # each once
+    assert len(seen) > 2  # it really paged (limit 2)
+    assert totals == {len(seen)}  # the count on every page equals the rows across all pages
