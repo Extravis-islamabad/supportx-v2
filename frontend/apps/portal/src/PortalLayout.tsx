@@ -212,7 +212,7 @@ export function PortalLayout() {
               color: token.colorTextLightSolid,
             }}
             data-testid="portal-nav-approvals-count"
-            aria-label={t('portal.nav.approvals_waiting', { count: String(approvals) })}
+            aria-label={t('portal.nav.approvals_waiting', { count: approvals })}
           >
             {approvals}
           </span>
