@@ -909,6 +909,29 @@
         "type": "object"
       }
     },
+    "announcements.announcement.window_ended": {
+      "1": {
+        "description": "A published announcement's window ran out (WP-062b): raised once per window by the sweep.\n\n`publish_until` names the window, so a later edit of it is a new window that ends again.",
+        "properties": {
+          "announcement_id": {
+            "format": "uuid",
+            "title": "Announcement Id",
+            "type": "string"
+          },
+          "publish_until": {
+            "format": "date-time",
+            "title": "Publish Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "announcement_id",
+          "publish_until"
+        ],
+        "title": "AnnouncementWindowEnded",
+        "type": "object"
+      }
+    },
     "announcements.personal.changed": {
       "1": {
         "description": "A person dismissed a banner, or started or stopped following (WP-032 D7).\n\nPublished on that person's own channel only, so their other devices follow (IDs only).",

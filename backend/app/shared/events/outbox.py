@@ -18,15 +18,17 @@ The application role may only INSERT here, and only rows of its own tenant (RLS)
 change or delete any outbox row, its own tenant's included.
 """
 
+import hashlib
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, overload
 
 from opentelemetry import propagate
 from sqlalchemy import CheckConstraint, Index, Integer, PrimaryKeyConstraint, String, insert, text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -121,6 +123,55 @@ def caused_by(session: AsyncSession, cause_id: uuid.UUID) -> Iterator[None]:
             session.info[CAUSE_KEY] = previous
 
 
+_UNIQUE_VIOLATION = "23505"
+
+
+def stable_event_id(tenant_id: uuid.UUID, key: str, at: datetime) -> uuid.UUID:
+    """A deterministic event ID for an idempotent sweep (lane B's conditions on WP-062b).
+
+    UUIDv7-shaped like every other event (CLAUDE.md §6; the relay drains in ID order): its
+    timestamp bits are `at` (the business moment, e.g. a window's end), the rest a hash of the
+    tenant and `key`, so the same fact in the same tenant always gets the same ID and two
+    tenants never collide.
+    """
+    millis = int(at.timestamp() * 1000) & ((1 << 48) - 1)
+    digest = int.from_bytes(hashlib.sha256(f"{tenant_id}:{key}".encode()).digest()[:10], "big")
+    rand_a = digest >> 68  # 12 bits
+    rand_b = digest & ((1 << 62) - 1)  # 62 bits
+    value = (millis << 80) | (0x7 << 76) | (rand_a << 64) | (0b10 << 62) | rand_b
+    return uuid.UUID(int=value)
+
+
+@overload
+async def record_event(
+    session: AsyncSession,
+    event: DomainEvent,
+    *,
+    aggregate_id: uuid.UUID | str,
+    aggregate_version: int | None = ...,
+    actor: Actor | None = ...,
+    causation_id: uuid.UUID | None = ...,
+    correlation_id: str | None = ...,
+    occurred_at: datetime | None = ...,
+    event_id: None = ...,
+) -> EventEnvelope: ...
+
+
+@overload
+async def record_event(
+    session: AsyncSession,
+    event: DomainEvent,
+    *,
+    aggregate_id: uuid.UUID | str,
+    aggregate_version: int | None = ...,
+    actor: Actor | None = ...,
+    causation_id: uuid.UUID | None = ...,
+    correlation_id: str | None = ...,
+    occurred_at: datetime | None = ...,
+    event_id: uuid.UUID,
+) -> EventEnvelope | None: ...
+
+
 async def record_event(  # noqa: PLR0913 - keyword-only envelope fields, most optional
     session: AsyncSession,
     event: DomainEvent,
@@ -131,12 +182,16 @@ async def record_event(  # noqa: PLR0913 - keyword-only envelope fields, most op
     causation_id: uuid.UUID | None = None,
     correlation_id: str | None = None,
     occurred_at: datetime | None = None,
-) -> EventEnvelope:
+    event_id: uuid.UUID | None = None,
+) -> EventEnvelope | None:
     """Add `event` to the outbox inside the session's current transaction.
 
     The tenant is the session's tenant (RLS rejects any other). The actor defaults to the
     session's user, or the emitting module as a system actor. Raises UnregisteredEventError for an
     event class no module registered, and TenantContextMissingError outside a tenant session.
+
+    `event_id` is for idempotent sweeps only (a `stable_event_id`): written once, None when it was
+    already there. A request path keeps new_id() and its Idempotency-Key.
     """
     active_registry().require(event)
     context = session.info.get(SESSION_TENANT_KEY)
@@ -153,7 +208,7 @@ async def record_event(  # noqa: PLR0913 - keyword-only envelope fields, most op
             else Actor.system(event_class.event_type.split(".", 1)[0])
         )
     envelope = EventEnvelope(
-        event_id=new_id(),
+        event_id=event_id or new_id(),
         event_type=event_class.event_type,
         schema_version=event_class.schema_version,
         tenant_id=context.tenant_id,
@@ -176,6 +231,20 @@ async def record_event(  # noqa: PLR0913 - keyword-only envelope fields, most op
         "aggregate_id": envelope.aggregate_id,
         "envelope": envelope.model_dump(mode="json"),
     }
+    if event_id is not None:
+        # An idempotent sweep's event (`stable_event_id`): written once. A row already there (the
+        # sweep ran before) is a no-op and the caller gets None. A plain INSERT in a savepoint,
+        # its duplicate-key error the "already there": ON CONFLICT would need SELECT on the
+        # table, which the app role never has. Only while that row is still in the outbox
+        # (outbox_retention_hours): a sweep's look-back must stay below it.
+        try:
+            async with session.begin_nested():
+                await session.execute(insert(OutboxEvent).values(**values))
+        except IntegrityError as error:
+            if getattr(error.orig, "sqlstate", None) != _UNIQUE_VIOLATION:
+                raise
+            return None
+        return envelope
     if (buffer := deferred(session)) is not None:  # an import batch: one INSERT for all (step B)
         buffer.add_values(OutboxEvent.__table__, values)
         return envelope
