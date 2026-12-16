@@ -29,7 +29,7 @@ from app.modules import licensing
 from app.modules.identity_access import Subject, subject_for
 from app.modules.system.service import files as file_jobs
 from app.shared import sheets
-from app.shared.events import record_event
+from app.shared.events import EventEnvelope, record_event
 from app.shared.files.ports import Action, Actor, Owner, OwnerType
 from app.shared.files.service.access import read_file
 from app.shared.files.service.cleanup import purge_record
@@ -47,9 +47,19 @@ from app.shared.imports.domain import (
     ImportTrigger,
     SourceRow,
 )
-from app.shared.imports.events import ImportRowDecided
+from app.shared.imports.events import ImportRowDecided, ImportRunChanged
 from app.shared.imports.models import ImportRow, ImportRun
 from app.shared.imports.ports import ImportActor, RowInput, Target, target
+from app.shared.realtime import (
+    ChannelAccess,
+    ChannelRequest,
+    ChannelSpec,
+    Publication,
+    RealtimeEffects,
+    RealtimeRoute,
+    personal,
+)
+from app.shared.realtime import record as record_channel
 from app.shared.tenants import Keep, PausedCategory, Refuse, each_tenant
 
 RECORD_TYPE = "import_run"
@@ -516,6 +526,49 @@ async def _purge_tenant(
             await session.execute(delete(ImportRun).where(ImportRun.id.in_(old)))
 
 
+# --- realtime (§8) ----------------------------------------------------------------------------
+
+RUN_KIND = "import_run"
+IMPORT_CHANGED = "system.import_changed"
+
+
+async def _run_channel(request: ChannelRequest) -> ChannelAccess | None:
+    """A run's channel: whoever may read the run (B3), the API's own rule."""
+    try:
+        await get(request.session, request.subject, uuid.UUID(request.channel.key or ""))
+    except (ValueError, NotFound):
+        return None
+    return ChannelAccess(presence=False)
+
+
+async def _import_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """A run moved, or one of its rows was decided: its screens refresh (IDs only)."""
+    del session
+    payload = envelope.payload
+    run_id = uuid.UUID(str(payload["run_id"]))
+    channels = [record_channel(envelope.tenant_id, RUN_KIND, run_id)]
+    if payload.get("actor_id"):  # the actor's own screens (their import list)
+        channels.append(personal(envelope.tenant_id, uuid.UUID(str(payload["actor_id"]))))
+    version = payload.get("version")
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                channel,
+                IMPORT_CHANGED,
+                ids=(str(run_id),),
+                version=int(version) if version is not None else None,
+            )
+            for channel in channels
+        ]
+    )
+
+
+CHANNELS = [ChannelSpec(kind=RUN_KIND, authorize=_run_channel)]
+REALTIME = [
+    RealtimeRoute((ImportRunChanged.event_type, ImportRowDecided.event_type), _import_changed)
+]
+
+
 # --- the file's owner check (B2) -------------------------------------------------------------
 
 
@@ -559,7 +612,9 @@ class ImportRunFileAccess:
 IMPORT_RUN_FILE_ACCESS = ImportRunFileAccess()
 
 __all__ = [
+    "CHANNELS",
     "IMPORT_RUN_FILE_ACCESS",
+    "REALTIME",
     "Preview",
     "UploadReader",
     "cancel",

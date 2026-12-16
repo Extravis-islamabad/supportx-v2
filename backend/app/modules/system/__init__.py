@@ -263,7 +263,8 @@ module = ModuleSpec(
     consumers=[DEV_EVENT_LOGGER, FILE_SCAN, MAIL_SEND],
     events=(*FILE_EVENTS, *MAIL_EVENTS, *LIST_SETTINGS_EVENTS, *IMPORT_EVENTS),
     permissions=[PermissionSpec(FILES_MANAGE)],
-    realtime=[*files.REALTIME, *list_settings.REALTIME],
+    realtime=[*files.REALTIME, *list_settings.REALTIME, *imports.REALTIME],
+    channels=imports.CHANNELS,  # ADR-061: an import run's page
     schedules=[
         ScheduleSpec(
             "system__files_scan_sweep", 300, files.scan_sweep, when_read_only=_KEEP_SECURITY
