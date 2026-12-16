@@ -1131,6 +1131,9 @@ export const en = {
   'permission.purchase_orders.cancel': 'Cancel purchase orders',
   'permission.purchase_orders.cancel.description':
     'Cancel a purchase order before anything arrives, with a reason.',
+  'permission.purchase_orders.configure': 'Set purchase order numbering',
+  'permission.purchase_orders.configure.description':
+    'Choose how new purchase orders are numbered: prefix, year and digits, and whether numbering restarts each year. Existing numbers never change.',
   'permission.purchase_orders.create': 'Raise purchase orders',
   'permission.purchase_orders.create.description': 'Raise a purchase order as a draft.',
   'permission.purchase_orders.delete': 'Delete purchase orders',

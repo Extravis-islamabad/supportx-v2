@@ -510,8 +510,17 @@ class PendingSubject:
     summary: ApprovalSummary | None
 
 
-async def mine(session: AsyncSession, subject: Subject) -> list[PendingSubject]:
+MINE_LIMIT = 200  # rows `mine` reads; its filters run after (a separate PR moves them to SQL)
+
+
+async def mine(
+    session: AsyncSession, subject: Subject, *, capped: list[bool] | None = None
+) -> list[PendingSubject]:
     """Other kinds' approvals the viewer may decide now, oldest first (ADR-060 §4, §6).
+
+    `capped`, when given, gets whether the read hit MINE_LIMIT BEFORE filtering (lane B, 12-16:
+    140 shown can still mean more than 200 wait).
+    INTERIM: remove `capped` (and MINE_LIMIT) with the SQL-total PR.
 
     Never one the kind's policy refuses them (their own PO), as the work-item inbox never offers
     a request's own requester its approval. Each kind's summary port names its rows; without
@@ -533,9 +542,11 @@ async def mine(session: AsyncSession, subject: Subject) -> list[PendingSubject]:
                 WorkItemApproval.deleted_at.is_(None),
             )
             .order_by(WorkItemApproval.created_at, WorkItemApproval.id)
-            .limit(200)
+            .limit(MINE_LIMIT)
         )
     )
+    if capped is not None:
+        capped.append(len(rows) >= MINE_LIMIT)
     shown = [
         r
         for r in rows

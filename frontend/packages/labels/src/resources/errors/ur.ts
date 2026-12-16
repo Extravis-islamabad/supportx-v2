@@ -928,6 +928,10 @@ export const ur: LabelResource = {
     'بغیر انکرپشن کنکشن رد کیا جاتا ہے جب تک آپ اجازت نہ دیں۔',
   'errors.field.plan_waits_in_a_loop':
     'یہ مراحل ایک دوسرے کے منتظر ہیں، اس لیے کوئی شروع نہیں ہو سکتا۔',
+  'errors.field.po_padding_range': '0 سے 8 ہندسوں کے درمیان منتخب کریں۔',
+  'errors.field.po_prefix_invalid': '2 سے 6 بڑے انگریزی حروف استعمال کریں، جیسے PO۔',
+  'errors.field.po_restart_needs_year':
+    "پہلے 'ہر سال نئے سرے سے' بند کریں۔ سال کے بغیر نمبر دہرائے جائیں گے۔",
   'errors.field.port_not_allowed': 'میل پورٹ استعمال کریں: 993 (TLS) یا 143۔',
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',

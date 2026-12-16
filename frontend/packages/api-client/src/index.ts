@@ -1479,6 +1479,8 @@ export {
   usePortalWithdrawCancel,
   usePortalEdit,
   usePortalIncidents,
+  approvalsCountText,
+  usePortalInbox,
   usePortalSummary,
   usePortalSettings,
   usePortalSettingsChange,
@@ -2186,3 +2188,9 @@ export {
   type SoftwareLicenceType,
   type SoftwareLicenceTypeInput,
 } from './licences';
+export {
+  useProcurementSettings,
+  useUpdateProcurementSettings,
+  type ProcurementSettings,
+  type ProcurementSettingsPatch,
+} from './procurementSettings';

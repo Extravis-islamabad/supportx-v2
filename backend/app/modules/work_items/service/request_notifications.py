@@ -318,8 +318,10 @@ class ServiceRequestNotifications:
             record_id=record.id,
             display_id=record.display_id,
             link=f"/requests/{record.id}",
-            # An approver without console access opens it in the portal, read-only (QA10-P2-06).
-            public_link=f"/service-requests/{record.id}",
+            # An approver without console access opens it in the portal (QA10-P2-06), as an
+            # approval: the page's decision panel, and the menu's Approvals entry for the session
+            # even before any rule shows it (Haider's portal pass G2, path 4).
+            public_link=f"/service-requests/{record.id}?from=approvals",
             variables=variables,
             public_variables=variables,
             relatives=relatives,

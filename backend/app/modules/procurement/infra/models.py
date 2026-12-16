@@ -384,3 +384,26 @@ class PurchaseOrderLine(TenantKeyed, Base):
     received_quantity: Mapped[int] = mapped_column(Integer, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+
+
+class ProcurementSettings(TenantKeyed, Base):
+    """The tenant's procurement settings, created on first use (D-234: purchase order numbers).
+
+    The defaults keep `PO-142`. `po_restart_yearly` needs `po_with_year` (the check below and
+    domain/po_numbers.py), so a number never repeats.
+    """
+
+    __tablename__ = "procurement_settings"
+    __table_args__ = (
+        CheckConstraint("po_prefix ~ '^[A-Z]{2,6}$'", name="po_prefix_format"),
+        CheckConstraint("po_padding BETWEEN 0 AND 8", name="po_padding_range"),
+        CheckConstraint("po_with_year OR NOT po_restart_yearly", name="po_restart_needs_year"),
+    )
+
+    po_prefix: Mapped[str] = mapped_column(String(6), server_default="PO")
+    po_with_year: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    po_padding: Mapped[int] = mapped_column(Integer, server_default="0")
+    po_restart_yearly: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)

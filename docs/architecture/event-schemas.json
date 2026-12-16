@@ -6624,6 +6624,25 @@
         "type": "object"
       }
     },
+    "procurement.settings.changed": {
+      "1": {
+        "description": "The tenant's procurement settings changed (D-234: purchase order numbers).\n\nChanged field names only; the settings screens read the values through the API.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "ProcurementSettingsChanged",
+        "type": "object"
+      }
+    },
     "procurement.vendor.changed": {
       "1": {
         "description": "A vendor was added, changed or moved to the trash (REQ-PUR-001).",

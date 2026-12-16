@@ -51,6 +51,11 @@ export interface AppHeaderProps {
   /** Phones: the button that opens the navigation drawer, first in the row. */
   menu?: ReactNode;
   /**
+   * What the header says the person is, in place of their most senior role: the portal names an
+   * approver ("Requester · Approver") while approvals wait for them, as no role says so.
+   */
+  roleText?: string;
+  /**
    * Where the user is, in place of the app's name (the console's breadcrumbs); `narrow` is the
    * phone-width header. Omitted: the app's name (the portal).
    */
@@ -121,6 +126,7 @@ export function AppHeader({
   menuItems,
   start,
   menu,
+  roleText,
   context,
   onNavLayoutChange,
   onLocaleChange,
@@ -162,7 +168,7 @@ export function AppHeader({
             <Flex vertical style={{ lineHeight: 1.3 }} data-testid="user-menu-who">
               <Typography.Text strong>{session.user.display_name}</Typography.Text>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {headerRole(t, session.user)}
+                {roleText ?? headerRole(t, session.user)}
               </Typography.Text>
             </Flex>
           ),
@@ -363,7 +369,7 @@ export function AppHeader({
                     style={{ fontSize: 12 }}
                     data-testid="user-role"
                   >
-                    {headerRole(t, session.user)}
+                    {roleText ?? headerRole(t, session.user)}
                   </Typography.Text>
                 </Flex>
               )}

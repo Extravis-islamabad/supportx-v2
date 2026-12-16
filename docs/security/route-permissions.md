@@ -1039,6 +1039,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/people/{user_id}/legal-hold/lift` | `audit.manage_holds` | audit.manage_holds: all | - |
 | GET | `/api/v1/people/{user_id}/uploads` | `people.erase` | people.erase: all | - |
 | GET | `/api/v1/permissions` | `roles.view` | roles.view: all | - |
+| GET | `/api/v1/portal/approvals` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/changes` | signed_in | - | `change` (module) |
 | POST | `/api/v1/portal/changes` | signed_in | - | `change` (module) |
 | GET | `/api/v1/portal/changes/templates` | signed_in | - | `change` (module) |
@@ -1265,6 +1266,8 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/restore` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
@@ -2408,6 +2411,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `problems.view_root_cause` | all | all |
 | tenant_admin | `profile.edit` | own | own |
 | tenant_admin | `purchase_orders.cancel` | all | all |
+| tenant_admin | `purchase_orders.configure` | all | all |
 | tenant_admin | `purchase_orders.create` | all | all |
 | tenant_admin | `purchase_orders.delete` | all | all |
 | tenant_admin | `purchase_orders.edit` | all | all |
