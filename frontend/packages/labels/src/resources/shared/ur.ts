@@ -375,6 +375,7 @@ export const ur: LabelResource = {
   'nav.open_menu': 'مینو کھولیں',
   'nav.problems': 'مسائل',
   'nav.profile': 'میری پروفائل',
+  'nav.purchasing': 'خریداری',
   'nav.releases': 'ریلیزز',
   'nav.reports': 'رپورٹس',
   'nav.requester_portal': 'درخواست گزار پورٹل',

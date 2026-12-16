@@ -377,6 +377,7 @@ export const en = {
   'nav.open_menu': 'Open the menu',
   'nav.problems': 'Problems',
   'nav.profile': 'My profile',
+  'nav.purchasing': 'Purchasing',
   'nav.releases': 'Releases',
   'nav.reports': 'Reports',
   'nav.requester_portal': 'Requester portal',

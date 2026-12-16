@@ -6,6 +6,8 @@ Channels this module decides about:
     t:{tenant}:queue:contracts…  the contract list (LiveList; contracts are tenant-wide in V1, so
                                  one audience: everyone holding contracts.view)
     t:{tenant}:contract:{id}     one contract, for whoever may read contracts (with presence)
+    t:{tenant}:queue:purchase_orders…  the order list (tenant-wide in V1: purchase_orders.view)
+    t:{tenant}:purchase_order:{id}     one order, for whoever may read orders (with presence)
 
 Payloads carry IDs, the status code, changed field names and the version only (rule c); open
 screens refetch through the API, which checks permissions.
@@ -16,9 +18,11 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.procurement.infra.models import Contract
+from app.modules.procurement.infra.models import Contract, PurchaseOrder
 from app.modules.procurement.service.contracts import DELETE as CONTRACTS_DELETE
 from app.modules.procurement.service.contracts import VIEW as CONTRACTS_VIEW
+from app.modules.procurement.service.purchase_orders import DELETE as ORDERS_DELETE
+from app.modules.procurement.service.purchase_orders import VIEW as ORDERS_VIEW
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
     ChannelAccess,
@@ -37,6 +41,9 @@ CONTRACT_TYPES_CHANGED = "procurement.contract_types_changed"
 CONTRACT_KIND = "contract"
 CONTRACT_CHANGED = "procurement.contract.changed"
 CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
+ORDER_KIND = "purchase_order"
+ORDER_CHANGED = "procurement.purchase_order.changed"
+ORDERS = LiveList("purchase_orders", ORDERS_VIEW)
 
 
 async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
@@ -110,10 +117,52 @@ async def _contract_changed(envelope: EventEnvelope, session: AsyncSession) -> R
     )
 
 
-CHANNELS = [CONTRACTS.spec(), ChannelSpec(kind=CONTRACT_KIND, authorize=_contract_channel)]
+async def _order_channel(request: ChannelRequest) -> ChannelAccess | None:
+    try:
+        order_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    # Tenant-wide in V1, as contracts; an order in the trash only for those who see the trash.
+    if not request.subject.holds(ORDERS_VIEW):
+        return None
+    deleted_at = await request.session.scalar(
+        select(PurchaseOrder.deleted_at).where(PurchaseOrder.id == order_id)
+    )
+    if deleted_at is not None and not request.subject.holds(ORDERS_DELETE):
+        return None
+    return ChannelAccess(presence=True)
+
+
+async def _order_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    order = uuid.UUID(str(envelope.payload["purchase_order_id"]))
+    fields = tuple(envelope.payload.get("changed_fields", ()))
+    actor = envelope.actor.id if envelope.actor.type == "user" else None
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, ORDER_KIND, order),
+                ORDER_CHANGED,
+                ids=(str(order),),
+                fields=fields,
+                version=envelope.aggregate_version,
+                actor_id=actor,
+            ),
+            *ORDERS.publications(envelope.tenant_id, ORDER_CHANGED, order, actor_id=actor),
+        ]
+    )
+
+
+CHANNELS = [
+    CONTRACTS.spec(),
+    ChannelSpec(kind=CONTRACT_KIND, authorize=_contract_channel),
+    ORDERS.spec(),
+    ChannelSpec(kind=ORDER_KIND, authorize=_order_channel),
+]
 
 ROUTES = [
     RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
     RealtimeRoute(("procurement.contract.changed",), _contract_changed),
     RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
+    RealtimeRoute(("procurement.purchase_order.changed",), _order_changed),
 ]

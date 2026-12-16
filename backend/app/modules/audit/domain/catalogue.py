@@ -730,6 +730,13 @@ ACTIONS: dict[str, Action] = _actions(
     ("contract_type.created", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # WP-065 B1: purchase orders.
+    ("purchase_order.created", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.updated", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.status_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),

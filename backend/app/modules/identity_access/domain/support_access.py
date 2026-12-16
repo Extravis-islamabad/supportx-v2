@@ -260,6 +260,16 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "contracts.delete",
             "contracts.configure",
         ),
+        # WP-065 B1: a purchase order is commercial too; its prices are money (D-164).
+        **_never("costs", "purchase_orders.view_costs"),
+        **_never(
+            "not_desk",
+            "purchase_orders.view",
+            "purchase_orders.create",
+            "purchase_orders.edit",
+            "purchase_orders.cancel",
+            "purchase_orders.delete",
+        ),
     }
 )
 

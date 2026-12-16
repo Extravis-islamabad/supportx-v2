@@ -1,0 +1,220 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { fakePermissions, fakeSession } from '@supportx/api-client/testing';
+import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+
+import { App } from '../../App';
+import { consoleApi } from '../../test/api';
+import { formatMoney, statusTone } from './look';
+
+// WP-065 B1 (PUR-005..008): the purchase order list, one order on the record pattern (the bid's
+// mock 09: items with "x of y" received, the order and its totals), its actions as the server
+// allows them, and money only for readers holding purchase_orders.view_costs (D-164).
+
+let restore: () => void = () => undefined;
+afterEach(() => {
+  restore();
+  setDefaultClientFactory(inertClientFactory);
+});
+
+const ORDER = 'a0000000-0000-7000-8000-0000000000d1';
+const VENDOR = 'a0000000-0000-7000-8000-0000000000d2';
+const REQUESTER = 'a0000000-0000-7000-8000-0000000000d3';
+const LINE = 'a0000000-0000-7000-8000-0000000000d4';
+const now = new Date().toISOString();
+
+const line = {
+  id: LINE,
+  position: 0,
+  kind: 'asset',
+  item_text: 'Dell Latitude 5450 laptop',
+  product_id: null,
+  quantity: 20,
+  received_quantity: 0,
+  unit_cost: '350000.00',
+  line_total: '7000000.00',
+};
+
+const order = {
+  id: ORDER,
+  display_id: 'PO-142',
+  title: 'Laptops for the Lahore branch refresh',
+  status: 'draft',
+  vendor_id: VENDOR,
+  contract_id: null,
+  requester_id: REQUESTER,
+  cost_centre: 'CC-4100 Branch Operations',
+  deliver_site_id: null,
+  deliver_note: 'IT store room',
+  needed_by: '2027-01-06',
+  currency: 'PKR',
+  tax_rate: '18.00',
+  subtotal: '7000000.00',
+  tax_amount: '1260000.00',
+  total: '8260000.00',
+  notes: null,
+  status_changed_at: null,
+  created_at: now,
+  created_by: REQUESTER,
+  updated_at: now,
+  deleted_at: null,
+  version: 4,
+  lines: [line],
+  line_count: 1,
+  actions: [
+    { action: 'submit', allowed: true, reason: null },
+    { action: 'withdraw', allowed: false, reason: 'not_from_status' },
+    { action: 'mark_ordered', allowed: false, reason: 'not_from_status' },
+    { action: 'close', allowed: false, reason: 'not_from_status' },
+    { action: 'cancel', allowed: true, reason: null },
+  ],
+  names: {
+    [VENDOR]: { label: 'Dell Technologies', restricted: false, gone: false },
+    [REQUESTER]: { label: 'Ayesha Siddiqui', restricted: false, gone: false },
+  },
+};
+
+// The server's answer to a reader without the money right: the amounts are absent (D-164).
+const MONEY = new Set(['subtotal', 'tax_amount', 'total', 'unit_cost', 'line_total']);
+const withoutMoney = (value: object) =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => !MONEY.has(key)));
+const orderWithoutMoney = { ...withoutMoney(order), lines: [withoutMoney(line)] };
+
+// Intl puts a no-break space between the currency code and the amount.
+const plain = (text: string | null | undefined) => (text ?? '').replace(/\u00a0/g, ' ');
+
+function grants(rights: string[]) {
+  return rights.map((right) => ({
+    key: `purchase_orders.${right}`,
+    scope: 'all' as const,
+    scopes: ['all' as const],
+    conditional: false,
+  }));
+}
+
+const BUYER = fakeSession(
+  { roles: ['tenant_admin'] },
+  {
+    permissions: [
+      ...fakePermissions('tenant_admin'),
+      ...grants(['view', 'create', 'edit', 'cancel', 'delete', 'view_costs']),
+    ],
+  },
+);
+
+const NO_PRICES = fakeSession(
+  { roles: ['technician'] },
+  { permissions: [...fakePermissions('technician'), ...grants(['view', 'edit'])] },
+);
+
+function api(me = BUYER, shown: object = order) {
+  const fake = consoleApi({
+    me,
+    routes: {
+      'GET /api/v1/procurement/purchase-orders': {
+        body: { items: [shown], next_cursor: null, has_more: false, estimated_total: 1 },
+      },
+      [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+        body: shown,
+        headers: { ETag: '"4"' },
+      },
+      [`POST /api/v1/procurement/purchase-orders/${ORDER}/submit`]: {
+        body: { ...shown, status: 'approved', version: 6 },
+      },
+      [`POST /api/v1/procurement/purchase-orders/${ORDER}/lines`]: {
+        body: { ...shown, version: 5 },
+      },
+    },
+  });
+  restore = fake.restore;
+  return fake;
+}
+
+function Shown() {
+  return (
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <App />
+    </ConfigProvider>
+  );
+}
+
+describe('Purchase orders (WP-065 B1)', () => {
+  it('tones and money: waiting amber, received green; amounts in the order currency', () => {
+    expect(statusTone('pending_approval')).toBe('warning');
+    expect(statusTone('received')).toBe('success');
+    expect(statusTone('draft')).toBe('default');
+    expect(plain(formatMoney('en', 'PKR', '350000.00'))).toBe('PKR 350,000');
+    expect(plain(formatMoney('en', 'PKR', '0.5'))).toBe('PKR 0.50');
+    expect(formatMoney('en', 'PKR', undefined)).toBeNull();
+  });
+
+  it('the list: bold IDs, the vendor by name, the status as a tag, the total', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api();
+    window.history.pushState({}, '', '/purchasing');
+    render(<Shown />);
+    const table = await screen.findByTestId('purchase-orders-table');
+    expect((await within(table).findByText('PO-142')).tagName).toBe('STRONG');
+    expect(within(table).getByText('Dell Technologies')).toBeDefined();
+    expect(within(table).getByText('Draft')).toBeDefined();
+    expect(plain(table.textContent)).toContain('PKR 8,260,000');
+    expect(table.textContent).not.toContain(VENDOR);
+  });
+
+  it('the record: items with x of y received, the order and its totals, submit with If-Match', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api();
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    expect((await screen.findByTestId('purchase-order-header-status')).textContent).toBe('Draft');
+    const lines = screen.getByTestId('purchase-order-lines');
+    expect(within(lines).getByText('Dell Latitude 5450 laptop')).toBeDefined();
+    expect(within(lines).getByText('Asset')).toBeDefined();
+    expect(within(lines).getByTestId('purchase-order-line-received').textContent).toBe('0 of 20');
+    expect(plain(lines.textContent)).toContain('PKR 350,000');
+    const panel = screen.getByTestId('purchase-order-panel');
+    expect(within(panel).getByTestId('purchase-order-vendor').textContent).toContain(
+      'Dell Technologies',
+    );
+    expect(panel.textContent).toContain('Sales tax (18%)');
+    expect(plain(within(panel).getByTestId('purchase-order-total').textContent)).toBe(
+      'PKR 8,260,000',
+    );
+    expect(panel.textContent).not.toContain(REQUESTER);
+    fireEvent.click(screen.getByTestId('purchase-order-submit'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/submit`)).toHaveLength(
+        1,
+      );
+    });
+    const sent = fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/submit`)[0];
+    expect(sent?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('without the money right: no prices or totals shown, and a new item sends none', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api(NO_PRICES, orderWithoutMoney);
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    const lines = await screen.findByTestId('purchase-order-lines');
+    expect(lines.textContent).not.toContain('PKR');
+    expect(screen.queryByTestId('purchase-order-totals')).toBeNull();
+    fireEvent.click(screen.getByTestId('purchase-order-line-add'));
+    const dialog = await screen.findByTestId('purchase-order-line-dialog');
+    expect(within(dialog).queryByTestId('purchase-order-line-price')).toBeNull();
+    fireEvent.change(within(dialog).getByTestId('purchase-order-line-item'), {
+      target: { value: 'Toner' },
+    });
+    fireEvent.click(screen.getByTestId('purchase-order-line-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)).toHaveLength(
+        1,
+      );
+    });
+    const sent = fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)[0];
+    expect(sent?.body).toEqual({ kind: 'asset', item_text: 'Toner', quantity: 1 });
+    expect(sent?.headers.get('If-Match')).toBe('"4"');
+  });
+});
