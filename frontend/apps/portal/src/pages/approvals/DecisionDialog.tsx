@@ -5,6 +5,7 @@ import { ApiError, useDecideApproval, type PendingApproval } from '@supportx/api
 import { lengthLimit, reportError, useLabel } from '@supportx/ui';
 
 import { usePreviewMode } from '../../preview/previewMode';
+import { useCommentGate } from './useCommentGate';
 
 const COMMENT_MAX = 4000;
 
@@ -34,6 +35,7 @@ export function DecisionDialog({
   const [comment, setComment] = useState('');
   const [isPrivate, setPrivate] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  const { box, check, message, clear } = useCommentGate();
   const needed = decision === 'reject' || item.comments_required;
   const verb = t(decision === 'approve' ? 'requests.approve' : 'requests.reject');
   return (
@@ -42,13 +44,15 @@ export function DecisionDialog({
       title={verb}
       okText={verb}
       okButtonProps={{
-        disabled: (needed && comment.trim() === '') || preview !== null,
+        // Active without a comment too (Haider, 12-15): a click then asks for one, inline.
+        disabled: preview !== null,
         loading: decide.isPending,
         danger: decision === 'reject',
       }}
       cancelText={t('actions.cancel')}
       onCancel={onClose}
       onOk={() => {
+        if (!check(decision, needed, comment)) return;
         decide.mutate(
           {
             recordId: item.record_id,
@@ -82,17 +86,19 @@ export function DecisionDialog({
           label={t(decision === 'reject' ? 'requests.reject_reason' : 'requests.decision_comment')}
           htmlFor="portal-approval-comment"
           required={needed}
-          validateStatus={problems.length > 0 ? 'error' : undefined}
-          help={problems.length > 0 ? problems.join(' ') : undefined}
+          validateStatus={problems.length > 0 || message ? 'error' : undefined}
+          help={problems.length > 0 ? problems.join(' ') : message}
         >
           <Input.TextArea
             id="portal-approval-comment"
             data-testid="portal-approval-comment"
+            ref={box}
             value={comment}
             count={lengthLimit(COMMENT_MAX)}
             autoSize={{ minRows: 3 }}
             onChange={(e) => {
               setComment(e.target.value);
+              clear();
             }}
           />
         </Form.Item>
