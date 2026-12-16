@@ -50,6 +50,7 @@ const laptop: CatalogItem = {
   sort_order: 0,
   subject_template: null,
   requesters_see_approval: true,
+  review_step: true,
   price_period: 'once',
   charge_to: 'requested_for_department',
   starter: true,
@@ -393,6 +394,27 @@ describe('Admin › Service catalog', () => {
     expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)[0]?.body).toEqual({
       max_quantity: 10,
       asks_needed_by: true,
+    });
+  });
+
+  it('D-237: the review step is on by default and can be turned off for a simple item', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const fake = api({
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, review_step: false, version: 4 },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Fulfil/ }));
+    const step = await screen.findByTestId('catalog-review-step');
+    expect(step.getAttribute('aria-checked')).toBe('true'); // an item without it reviews
+    fireEvent.click(step);
+    fireEvent.click(screen.getByTestId('cat-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)[0]?.body).toEqual({
+      review_step: false,
     });
   });
 

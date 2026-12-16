@@ -37,6 +37,7 @@ const base: Omit<CatalogItem, 'id' | 'names' | 'kind'> = {
   sort_order: 0,
   subject_template: null,
   requesters_see_approval: true,
+  review_step: true,
   price_period: 'once',
   charge_to: 'requested_for_department',
   starter: false,
@@ -420,6 +421,27 @@ describe('portal catalog', () => {
       answers: { account: 'sara@demo.test' },
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+
+  it('D-237: an item with the review step off sends at once, without "Check your request"', async () => {
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: { ...reset, review_step: false } },
+      'POST /api/v1/service-requests': {
+        status: 201,
+        body: { id: SR, display_id: 'SR-9', version: 1 },
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('portal-cat-description');
+    fireEvent.change(screen.getByTestId('sr-q-account'), { target: { value: 'sara@demo.test' } });
+    const send = screen.getByTestId('portal-cat-send');
+    expect(send.textContent).toBe('Send the request'); // not "Review your request"
+    fireEvent.click(send);
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    expect(screen.queryByTestId('portal-cat-review')).toBeNull();
   });
 
   it('G6: Send shows "Check your request"; Back keeps the answers; one key for the form', async () => {

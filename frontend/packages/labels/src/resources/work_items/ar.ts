@@ -387,6 +387,7 @@ export const ar: LabelResource = {
     'يرى مقدمو الطلبات أسعار العناصر والتكلفة التقديرية لطلبهم. يرى الموافقون التقدير دائمًا.',
   'catalog_admin.retire': 'إيقاف',
   'catalog_admin.retire_at': 'الإيقاف في',
+  'catalog_admin.review_step': 'عرض «راجع طلبك» قبل الإرسال (أوقفه للعناصر البسيطة جدًا)',
   'catalog_admin.rules.section': 'القسم: {{name}}',
   'catalog_admin.saved': 'تم الحفظ.',
   'catalog_admin.search': 'البحث في الكتالوج',

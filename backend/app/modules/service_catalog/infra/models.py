@@ -233,6 +233,9 @@ class CatalogItem(TenantEntity):
     sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
     subject_template: Mapped[str | None] = mapped_column(String(200))
     requesters_see_approval: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # D-237 (0274): the portal form shows "Check your request" before sending; off for a very
+    # simple item. Presentation only: the server checks a request the same either way.
+    review_step: Mapped[bool] = mapped_column(Boolean, server_default="true")
     starter: Mapped[bool] = mapped_column(Boolean, server_default="false")  # D-138
     extra_category_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid()), server_default="{}")
     # WP-047b S1 (0205; REQ-CAT-020, -021): base currency only (D-164).

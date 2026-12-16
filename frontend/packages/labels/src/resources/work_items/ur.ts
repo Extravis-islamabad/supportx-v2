@@ -374,6 +374,8 @@ export const ur: LabelResource = {
     'درخواست دہندگان آئٹم کی قیمتیں اور اپنی درخواست کی تخمینی لاگت دیکھتے ہیں۔ منظور کنندگان تخمینہ ہمیشہ دیکھتے ہیں۔',
   'catalog_admin.retire': 'ختم کریں',
   'catalog_admin.retire_at': 'ختم کرنے کا وقت',
+  'catalog_admin.review_step':
+    'بھیجنے سے پہلے «اپنی درخواست دیکھ لیں» دکھائیں (بہت سادہ آئٹمز کے لیے بند کریں)',
   'catalog_admin.rules.section': 'حصہ: {{name}}',
   'catalog_admin.saved': 'محفوظ ہو گیا۔',
   'catalog_admin.search': 'کیٹلاگ میں تلاش کریں',

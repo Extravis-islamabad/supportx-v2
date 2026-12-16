@@ -235,6 +235,8 @@ export function CatalogItemPage() {
       : []),
   ];
 
+  // An item without the key (published before 0274) reviews, as before (lane A).
+  const reviews = item.review_step;
   // One idempotency key for the filled form (`key`): back and send again never makes two.
   const send = () => {
     setProblems({});
@@ -395,6 +397,12 @@ export function CatalogItemPage() {
               requiredMark
               onFinish={() => {
                 if (!ready) return;
+                // D-237: a very simple item may skip "Check your request" (its own setting; on
+                // unless the admin turned it off). The server checks the request the same way.
+                if (!reviews) {
+                  send();
+                  return;
+                }
                 setBackAgain(false);
                 setReviewing(true);
               }}
@@ -537,7 +545,7 @@ export function CatalogItemPage() {
                       aria-describedby={why === null ? undefined : 'portal-cat-why'}
                       data-testid="portal-cat-send"
                     >
-                      {t('portal.catalog.review.open')}
+                      {reviews ? t('portal.catalog.review.open') : t('portal.catalog.send')}
                     </Button>
                   </PreviewLocked>
                 }

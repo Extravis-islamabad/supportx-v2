@@ -370,6 +370,8 @@ export const en = {
     "Requesters see item prices and their request's estimated cost. Approvers always see the estimate.",
   'catalog_admin.retire': 'Retire',
   'catalog_admin.retire_at': 'Retire at',
+  'catalog_admin.review_step':
+    'Show “Check your request” before sending (turn off for very simple items)',
   'catalog_admin.rules.section': 'Section: {{name}}',
   'catalog_admin.saved': 'Saved.',
   'catalog_admin.search': 'Search the catalogue',

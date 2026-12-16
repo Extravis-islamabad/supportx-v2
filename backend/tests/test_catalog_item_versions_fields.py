@@ -11,6 +11,10 @@ from pathlib import Path
 from app.modules.service_catalog.service.catalog import ITEM_FIELDS
 
 MIGRATION = Path(__file__).parents[1] / "migrations/versions/0250_catalog_item_versions.py"
+# Fields added to items after 0250, each with its migration: a merged migration is never
+# edited, so 0250's version 1 lacks them and reads them from the live item (lane B's #949 note).
+# One line per new item field, with the migration that added it: that cost is on purpose (lane A).
+AFTER_0250 = {"review_step": "0274"}
 
 
 def test_the_data_steps_fields_are_the_snapshots_fields() -> None:
@@ -19,4 +23,6 @@ def test_the_data_steps_fields_are_the_snapshots_fields() -> None:
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert tuple(module.SNAPSHOT_FIELDS) == (*ITEM_FIELDS, "status")
+    as_of_0250 = tuple(f for f in ITEM_FIELDS if f not in AFTER_0250)
+    assert tuple(module.SNAPSHOT_FIELDS) == (*as_of_0250, "status")
+    assert set(AFTER_0250) <= set(ITEM_FIELDS)  # each later field is a kept field

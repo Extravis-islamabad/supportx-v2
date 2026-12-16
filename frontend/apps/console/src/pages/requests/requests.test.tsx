@@ -43,6 +43,7 @@ const laptop: CatalogItem = {
   sort_order: 0,
   subject_template: null,
   requesters_see_approval: true,
+  review_step: true,
   price_period: 'once',
   charge_to: 'requested_for_department',
   starter: false,

@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import Conflict, NotFound
 from app.modules.identity_access import Subject
 from app.modules.service_catalog.domain.catalog import ItemStatus
-from app.modules.service_catalog.domain.versions import VersionDiff, compare
+from app.modules.service_catalog.domain.versions import VersionDiff, compare, with_later_defaults
 from app.modules.service_catalog.events import CatalogItemVersionChanged
 from app.modules.service_catalog.infra.models import CatalogItem, CatalogItemVersion
 from app.modules.service_catalog.service.catalog import (
@@ -134,6 +134,7 @@ async def discard_draft(
 
 def _as_values(found: dict[str, Any]) -> dict[str, Any]:
     """A version's fields as a save sends them (the draft's shape)."""
+    found = with_later_defaults(found)
     return {k: found[k] for k in ITEM_FIELDS if k in found}
 
 
@@ -212,7 +213,7 @@ async def version_fields(
     """One version's fields, as field history keeps them (for the comparison)."""
     require_manage(subject)
     await _live(session, item_id)
-    return dict((await _version(session, item_id, number)).snapshot)
+    return with_later_defaults((await _version(session, item_id, number)).snapshot)
 
 
 async def get_working(session: AsyncSession, subject: Subject, item_id: uuid.UUID) -> ItemView:

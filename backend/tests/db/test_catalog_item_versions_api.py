@@ -196,3 +196,51 @@ async def test_versions_are_tenant_private(world: World) -> None:
         "SELECT count(*) AS n FROM catalog_item_versions WHERE tenant_id = $1", b.tenant
     )
     assert rows[0]["n"] == 0
+
+
+async def test_d237_the_review_step_reads_on_from_an_old_version_and_waits_for_publish(
+    world: World,
+) -> None:
+    """Lane A's #976 conditions: `review_step` is versioned with the item; a version kept before
+    0274 has no key and reads on (the live column, which defaults to true); turning it off waits
+    in the draft until published; and it is presentation only: a request raises the same way."""
+    a = world.a
+    item = await _item(world, a, "Badge")
+    await world.sql(
+        "UPDATE catalog_item_versions SET snapshot = snapshot - 'review_step'"
+        " WHERE tenant_id = $1 AND item_id = $2",
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+
+    async def seen() -> bool:
+        got = await world.call("GET", f"{ITEMS}/{item['id']}", a, a.requester)
+        assert got.status_code == 200, got.text
+        return bool(got.json()["review_step"])
+
+    assert await seen() is True  # an old version: on
+    off = await _patch(world, a, item["id"], item["version"], review_step=False)
+    assert off.status_code == 200, off.text
+    assert await seen() is True  # still the published value: the change waits in the draft
+    published = await _post(world, a, f"{ITEMS}/{item['id']}/publish", off.json()["version"])
+    assert published.status_code == 200, published.text
+    assert await seen() is False
+    [kept] = await world.sql(
+        "SELECT snapshot->'review_step' AS step FROM catalog_item_versions"
+        " WHERE tenant_id = $1 AND item_id = $2 AND number = 2",
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+    assert kept["step"] == "false"
+    # Lane A: restoring the version kept before 0274 brings back the value it had then (on),
+    # never today's live value (off).
+    restored = await _post(
+        world, a, f"{ITEMS}/{item['id']}/versions/1/restore", published.json()["version"]
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["review_step"] is True
+    assert await seen() is False  # restored as a draft: requesters keep the published value
+    made = await raise_request(
+        world, a, a.requester, catalog_item_id=item["id"], answers={"model": "air"}
+    )
+    assert made.status_code == 201, made.text
