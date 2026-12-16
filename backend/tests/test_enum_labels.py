@@ -40,6 +40,10 @@ ENUM_PREFIXES: dict[str, str] = {
     "CatalogPartDiffOut.kind": "catalog_version_diff",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
+    "ImportRunMode": "import_mode",
+    "ImportDecision": "import_decision",
+    "ImportOutcome": "import_outcome",
+    "ImportRunStatus": "import_status",
     "KbImportStatus": "kb_import_status",
     "KbImportOutcome": "kb_import_outcome",
     "KbImportOut.file_format": "people_import_format",

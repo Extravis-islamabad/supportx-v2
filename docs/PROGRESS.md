@@ -4288,6 +4288,10 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   followers are not told; it needs a timer (Temporal or a sweep) to raise "ended" at
   `publish_until`.
 - **Release import (REQ-REL-010)**, from WP-058a S2.
+- [ ] **ADR-061 S2 (lane C): retire the old asset import run loop.** S1 adds the assets Target
+  on the shared import core (target-first, ADR-061 §9) while `/assets/imports` keeps its own job
+  and screen. S2's Admin › Data import replaces that screen; the old loop then goes, and a later
+  migration contracts `asset_imports`. Two run loops must not outlive S2 (lane A's condition).
 
 ### [~] WP-058b — Releases: changes, calendar, guard, stage work, closure, lists, notices, DevOps (lane C; plan approved 2026-11-11; 7 sessions)
 - [x] Session 1 (2026-11-11): changes in a release and the shared calendar. Migration 0138.

@@ -7415,6 +7415,100 @@
         "type": "object"
       }
     },
+    "system.import_row.decided": {
+      "1": {
+        "description": "A person decided a reviewed row (accept, merge, reject): the review queue moves on.",
+        "properties": {
+          "decided_by": {
+            "format": "uuid",
+            "title": "Decided By",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "row_id": {
+            "format": "uuid",
+            "title": "Row Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "row_id",
+          "decision",
+          "decided_by"
+        ],
+        "title": "ImportRowDecided",
+        "type": "object"
+      }
+    },
+    "system.import_run.changed": {
+      "1": {
+        "description": "A run moved on: queued, a batch done, checked, done, failed or cancelled.\n\nIts actor's own channel and the run's channel hear it (the run screen moves live); the\ncounts are numbers only.",
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "awaiting_review": {
+            "title": "Awaiting Review",
+            "type": "integer"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "target",
+          "actor_id",
+          "status",
+          "processed",
+          "total",
+          "awaiting_review",
+          "version"
+        ],
+        "title": "ImportRunChanged",
+        "type": "object"
+      }
+    },
     "system.list_settings.changed": {
       "1": {
         "description": "A person's settings or saved view of one list changed: their other windows follow.",
