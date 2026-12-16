@@ -170,6 +170,19 @@ class Target(Protocol):
         """
         ...
 
+    def mentions(self, review: Mapping[str, Any], person_id: uuid.UUID) -> bool:
+        """Whether a kept review payload is about this person (B6 erasure as a subject).
+
+        The row-level hook (lane B's #988 review): a row in review may name a person before
+        any record is made, so `record_id` alone can't find it. Pure, no I/O; a target whose
+        payloads never name a person returns False.
+
+        Match on person IDs in the payload only, never on names or e-mail text (lane B): a text
+        match blanks other people who share a name and misses anyone written differently. A
+        target whose payload would hold only text about a person keeps their ID in it for this.
+        """
+        ...
+
     async def concerns(self, session: AsyncSession, person_id: uuid.UUID) -> Sequence[uuid.UUID]:
         """Runs whose rows created or updated a record about this person.
 

@@ -1227,6 +1227,7 @@ export const ur: LabelResource = {
   'errors.import_run_not_checked': 'پہلے اس فائل کی جانچ کریں۔',
   'errors.import_run_not_found': 'یہ درآمد موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.import_run_not_yours': 'اس درآمد کو صرف وہی شخص اصل میں چلا سکتا ہے جس نے اسے شروع کیا۔',
+  'errors.import_run_stalled': 'یہ درآمد آگے نہیں بڑھ رہی تھی اس لیے ختم کر دی گئی۔',
   'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
   'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
   'errors.import_too_many_rows': 'فائل میں بہت زیادہ قطاریں ہیں۔',

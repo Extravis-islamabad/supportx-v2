@@ -23,7 +23,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.database import Database
-from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
+from app.core.errors import (
+    Conflict,
+    EntitlementRequired,
+    FieldError,
+    NotFound,
+    PermissionDenied,
+    ValidationFailed,
+)
 from app.core.tenancy import TenantContext
 from app.modules import licensing
 from app.modules.identity_access import Subject, subject_for
@@ -69,6 +76,7 @@ RUN_NOT_FOUND = "import_run_not_found"
 TARGET_NOT_FOUND = "import_target_not_found"
 NOT_CHECKED = "import_run_not_checked"
 NOT_YOURS = "import_run_not_yours"
+STALLED = "import_run_stalled"
 FILE_GONE = "import_file_gone"
 FILE_NOT_READY = "import_file_not_ready"
 OWNER_NOT_FOUND = "file_owner_not_found"
@@ -485,8 +493,8 @@ async def run_imports(database: Database, settings: Settings) -> None:
         tenant = turn.tenant_id
         async with database.tenant_session(TenantContext(tenant)) as session:
             queued = list(
-                await session.scalars(
-                    select(ImportRun.id)
+                await session.execute(
+                    select(ImportRun.id, ImportRun.target)
                     .where(
                         ImportRun.status.in_([s.value for s in domain.ACTIVE]),
                         ImportRun.source_kind == "upload",
@@ -496,10 +504,16 @@ async def run_imports(database: Database, settings: Settings) -> None:
                 )
             )
         if not turn.writable:  # read-only (D-201): each queued run fails, labelled
-            for run_id in queued:
+            for run_id, _ in queued:
                 await runs.refuse(database, tenant, run_id, turn.refusal().code)
             continue
-        for run_id in queued:
+        for run_id, code in queued:
+            # Lane B's N2: the licence is checked again when the run is picked up, not only
+            # when it was made (a feature turned off meanwhile stops it, labelled).
+            found = target(code)
+            if found is not None and not await licensing.has_feature(tenant, found.feature):
+                await runs.refuse(database, tenant, run_id, EntitlementRequired.code)
+                continue
             await runs.process(database, tenant, run_id, read)
 
 
@@ -565,6 +579,18 @@ async def _purge_tenant(
             if owner is not None:
                 owner.awaiting_review_count = max(0, owner.awaiting_review_count - 1)
                 owner.version += 1
+        # A run still active after the file's retention never ended (its file scan never came
+        # back, say): it fails, so its file goes on the next tick (lane B's #988 review).
+        stuck = list(
+            await session.scalars(
+                select(ImportRun.id)
+                .where(
+                    ImportRun.status.in_([s.value for s in domain.ACTIVE]),
+                    ImportRun.updated_at < file_cutoff,
+                )
+                .limit(PURGE_PER_TICK)
+            )
+        )
         run_cutoff = now - timedelta(days=settings.imports_run_retention_days)
         old = list(
             await session.scalars(
@@ -575,6 +601,8 @@ async def _purge_tenant(
         )
         if old:
             await session.execute(delete(ImportRun).where(ImportRun.id.in_(old)))
+    for run_id in stuck:  # each in its own transaction, as the worker fails a run
+        await runs.refuse(database, tenant, run_id, STALLED)
 
 
 # --- realtime (§8) ----------------------------------------------------------------------------

@@ -144,7 +144,10 @@
       (`POST /imports/runs`) and go through the files module's store path exactly like the
       knowledge import's (quota, ClamAV, encryption, the size cap enforced while the request
       body streams in, never after), stored to owner `import_run`, created in the same
-      transaction as the run. A preview reads the request's own bytes and stores nothing.
+      transaction as the run. A preview reads the request's own bytes and stores nothing. It parses them before any
+      virus scan (the scan runs on stored files only), which D-092's parser limits make
+      acceptable: size, rows, columns and cells capped, values only, no formulas or macros run,
+      a zip-bomb check (lane B's #988 review).
       Upload-then-map in two steps (S2's screen) creates a dry run and reuses it, keeping one
       path; there is no draft-takeover path. Tested: no file parameter exists, an oversized body
       is cut at the cap, the file opens for its actor or scope `all` only, anyone else gets 404.

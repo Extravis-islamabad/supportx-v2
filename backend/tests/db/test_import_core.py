@@ -151,6 +151,9 @@ class WidgetTarget:
             None if r is None else {k: v for k, v in r.items() if k != "secret"} for r in reviews
         ]
 
+    def mentions(self, review: Any, person_id: uuid.UUID) -> bool:  # noqa: ANN401
+        return str(review.get("person")) == str(person_id)
+
     async def concerns(self, *_: Any) -> Sequence[uuid.UUID]:  # noqa: ANN401
         return []
 
@@ -482,42 +485,98 @@ async def test_retention_expires_old_reviews_and_drops_old_runs(world: World, wi
         await conn.close()
 
 
-async def test_erasure_reaches_imports_as_actor_and_as_subject(world: World, widget: Any) -> None:  # noqa: ANN401
-    """ADR-061 §10 B6 (lane B): as the run's actor, their runs' headings and rows are blanked;
-    as a subject, the rows whose record is them are blanked. Counts and outcomes stay."""
-    from app.modules.system.service.import_erasure import PORT  # noqa: PLC0415
+async def _erase(world: World, org: Org, person: uuid.UUID) -> dict[str, int]:
+    """Every phase of the import slice of one person's erasure, to its end; the totals."""
+    from app.modules.system.service.import_erasure import PORT  # noqa: PLC0415 - tests only
 
-    a = world.a
-    theirs = await _new_run(world, a, dry_run=False)
-    await _process(world, a, theirs, _file("bad", "review"))
-    about = uuid.uuid4()
-    await _sql(
-        world,
-        "UPDATE import_rows SET record_id = $1 WHERE run_id = $2 AND outcome = 'needs_review'",
-        about,
-        theirs,
-    )
+    totals = {"import_files_deleted": 0, "import_rows_blanked": 0}
+    cursor: str | None = None
     database = await _db(world)
     try:
-        async with database.tenant_session(TenantContext(a.tenant)) as session:
-            first = await PORT.erase_person(
-                session, a.admin, successor_id=a.admin, keep_files={}, now=datetime.now(UTC),
-                cursor=None,
-            )  # fmt: skip
-            assert first.counts["import_rows_blanked"] == 2
-            assert first.cursor == "subject"
-        assert (await _run(world, a, theirs))["header"] is None
-        async with database.tenant_session(TenantContext(a.tenant)) as session:
-            second = await PORT.erase_person(
-                session, about, successor_id=a.admin, keep_files={}, now=datetime.now(UTC),
-                cursor=None,
-            )  # fmt: skip
-            # Already blank (the actor's pass): idempotent, nothing more to clear.
-            assert second.counts["import_rows_blanked"] == 0
+        for _ in range(50):
+            async with database.tenant_session(TenantContext(org.tenant)) as session:
+                batch = await PORT.erase_person(
+                    session, person, successor_id=org.admin, keep_files={},
+                    now=datetime.now(UTC), cursor=cursor,
+                )  # fmt: skip
+            for kind, count in batch.counts.items():
+                totals[kind] += count
+            cursor = batch.cursor
+            if cursor is None:
+                return totals
     finally:
         await database.dispose()
+    msg = "the erasure never finished"
+    raise AssertionError(msg)
+
+
+async def test_erasure_reaches_imports_as_actor_and_as_subject(world: World, widget: Any) -> None:  # noqa: ANN401
+    """ADR-061 §10 B6 (lane B): as the run's actor, the run's headings and rows are blanked;
+    as a subject, the rows whose record is them, and rows in review naming them. Counts stay."""
+    a = world.a
+    person = uuid.uuid4()  # this test's own actor: the module's other runs aren't counted
+    theirs = await _new_run(world, a, dry_run=False, actor_id=person)
+    await _process(world, a, theirs, _file("bad", "review"))
+    first = await _erase(world, a, person)
+    assert first["import_rows_blanked"] == 2
+    assert (await _run(world, a, theirs))["header"] is None
+    assert [(k["problems"], k["state"]) for k in await _kept(world, theirs)] == [
+        ([], None),
+        ([], "open"),
+    ]
+    again = await _erase(world, a, person)
+    assert again["import_rows_blanked"] == 0  # idempotent
     run = await _run(world, a, theirs)
     assert (run["failed_count"], run["needs_review_count"]) == (1, 1)  # counts stay
+    # As a subject: a row whose record is them, and a row in review naming them.
+    about, named = uuid.uuid4(), uuid.uuid4()
+    other = await _new_run(world, a, dry_run=False)
+    await _process(world, a, other, _file("bad", "review", "review"))
+    kept = await _kept(world, other)
+    await _sql(
+        world,
+        "UPDATE import_rows SET record_id = $1 WHERE run_id = $2 AND row_number = $3",
+        about,
+        other,
+        kept[0]["row_number"],
+    )
+    await _sql(
+        world,
+        "UPDATE import_rows SET review = $1::jsonb WHERE run_id = $2 AND row_number = $3",
+        json.dumps({"person": str(named)}),
+        other,
+        kept[2]["row_number"],
+    )
+    assert (await _erase(world, a, about))["import_rows_blanked"] == 1
+    assert (await _erase(world, a, named))["import_rows_blanked"] == 1
+    assert (await _kept(world, other))[0]["problems"] == []  # the row about their record
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        reviews = await conn.fetch(
+            "SELECT row_number, review IS NULL AS blank FROM import_rows"
+            " WHERE run_id = $1 AND outcome = 'needs_review' ORDER BY row_number",
+            other,
+        )
+    finally:
+        await conn.close()
+    assert [r["blank"] for r in reviews] == [False, True]  # only the row naming them
+
+
+async def test_erasure_blanks_an_actors_rows_after_the_file_is_gone(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """Lane B's #988 blocking point: a run past file retention (no file, no header) still keeps
+    its rows for a year, and erasing its actor blanks them."""
+    a = world.a
+    person = uuid.uuid4()  # this test's own actor: the module's other runs aren't counted
+    old = await _new_run(world, a, dry_run=False, actor_id=person)
+    await _process(world, a, old, _file("bad"))
+    await _sql(world, "UPDATE import_runs SET header = NULL, file_id = NULL WHERE id = $1", old)
+    assert (await _kept(world, old))[0]["problems"] != []
+    totals = await _erase(world, a, person)
+    assert totals["import_rows_blanked"] == 1
+    assert (await _kept(world, old))[0]["problems"] == []
 
 
 async def test_a_resume_never_skips_a_row_or_forgets_a_key(world: World, widget: Any) -> None:  # noqa: ANN401

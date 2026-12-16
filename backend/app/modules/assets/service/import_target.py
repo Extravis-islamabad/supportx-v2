@@ -223,6 +223,11 @@ class AssetsTarget:
         del session, actor
         return list(reviews)
 
+    def mentions(self, review: Mapping[str, Any], person_id: uuid.UUID) -> bool:
+        """No assets row is held for review, so no payload names anyone."""
+        del review, person_id
+        return False
+
     async def concerns(self, session: AsyncSession, person_id: uuid.UUID) -> Sequence[uuid.UUID]:
         """No run is about a person: the asset import names none.
 
