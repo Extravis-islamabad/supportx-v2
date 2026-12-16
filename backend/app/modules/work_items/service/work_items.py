@@ -39,6 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
+from app.core.logging import get_logger
 from app.modules import assets, cmdb, licensing, metadata, service_catalog, sla
 from app.modules.audit import WORKER as AUDIT_WORKER
 from app.modules.audit import AuditActorType, RequestFacts
@@ -272,6 +273,8 @@ ACTION_PERMISSION: Mapping[WorkItemAction, str] = {
 OPERATIONS = ("edit", "assign", "take", "change_priority", "delete")
 # The conversation's actions (WP-020b); allowed on closed records too (a note after closing).
 CONVERSATION_ACTIONS = ("add_note", "reply", "manage_followers")
+
+log = get_logger(__name__)
 
 
 class PermissionHolders(Protocol):
@@ -3000,7 +3003,14 @@ async def _claim_answer_files(
         session, subject, files, uploads.Target(OwnerType.WORK_ITEM, record_id)
     )
     if {link.file_id for link in links} != set(files):
-        # Checked and locked above, so a mismatch is a bug: refuse the whole request.
+        # Checked and locked above, so a mismatch is a bug: refuse the whole request. Counts
+        # only, never the IDs or names (lane B: enough to diagnose a real occurrence).
+        log.error(
+            "answer_files_not_claimed",
+            record_type=RECORD_TYPE,
+            wanted=len(set(files)),
+            moved=len(links),
+        )
         msg = "answer files changed between the check and the claim"
         raise AnswerFilesNotClaimed(msg)
 
