@@ -24,7 +24,18 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    false,
+    func,
+    not_,
+    or_,
+    select,
+    true,
+    tuple_,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
@@ -393,6 +404,44 @@ async def state_of(
     return {i: _outcome_of(rows) if rows else None for i, rows in found.items()}
 
 
+async def approvers_of(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID
+) -> frozenset[uuid.UUID]:
+    """Who approved the subject in its latest round, for separation of duties (B3 receiving).
+
+    Lane B's port, reviewed by lane C (rule 8). Read-only; deciding is untouched. Every stage of
+    the latest round counts (a staged PO's stage-1 and stage-2 approvers both). For each APPROVED
+    vote, both the person who decided (`decided_by`, also the deciding admin of an
+    administrators' row) and, for a delegate's vote, the person it was decided for
+    (`on_behalf_of_id`): a manager who delegated approved through their delegate. Live rows only.
+
+    The latest round's approvers are returned whatever its outcome (pending, rejected): an
+    approver never stops being one half-way through a vote. Empty for a subject never asked
+    (purchase orders until B2 registers their kind).
+    """
+    latest = await session.scalar(
+        select(func.max(WorkItemApproval.round)).where(
+            WorkItemApproval.subject_kind == kind,
+            WorkItemApproval.subject_id == subject_id,
+            WorkItemApproval.deleted_at.is_(None),
+        )
+    )
+    if latest is None:
+        return frozenset()
+    rows = await session.execute(
+        select(WorkItemApproval.decided_by, WorkItemApproval.on_behalf_of_id).where(
+            WorkItemApproval.subject_kind == kind,
+            WorkItemApproval.subject_id == subject_id,
+            WorkItemApproval.round == latest,
+            WorkItemApproval.state == rules.ApprovalState.APPROVED.value,
+            WorkItemApproval.deleted_at.is_(None),
+        )
+    )
+    return frozenset(
+        person for row in rows for person in (row.decided_by, row.on_behalf_of_id) if person
+    )
+
+
 # --- deciding (through the one decide_row) ------------------------------------------------------
 
 
@@ -510,38 +559,99 @@ class PendingSubject:
     summary: ApprovalSummary | None
 
 
-async def mine(session: AsyncSession, subject: Subject) -> list[PendingSubject]:
+def _mine_where(subject: Subject) -> list[ColumnElement[bool]]:
+    """What `mine` lists, as SQL: the rules `may_decide` and `own_side_refused` apply.
+
+    Lane B's design (#996): all SQL, no Python filter left, so a page and its count(*) agree.
+    Only LISTING and COUNTING use it; deciding keeps `check_decider`'s own checks, never this.
+    NULL-safe throughout: a missing for_id is never "me" (explicit IS NOT NULL). A parity test
+    holds this to the Python rules (tests/db/test_approval_list_parity.py).
+    """
+    me = subject.user_id
+    any_ = subject.holds(APPROVE_ANY)
+    kinds = sorted(_KINDS)
+    money = sorted(k for k, v in _KINDS.items() if v.policy.money)
+    named = or_(WorkItemApproval.approver_id == me, WorkItemApproval.on_behalf_of_id == me)
+    # may_decide: only while active; unnamed for approve_any; else named (or delegated from).
+    if not subject.active:
+        decides: ColumnElement[bool] = false()
+    else:
+        decides = or_(
+            and_(WorkItemApproval.approver_id.is_not(None), named),
+            and_(WorkItemApproval.approver_id.is_(None), true() if any_ else false()),
+        )
+    # own_side_refused: unless self-approval is allowed for a non-money kind, never the
+    # requester, the person it is for, or a delegate deciding for either (ADR-060 §5).
+    is_for_me = and_(WorkItemApproval.for_id.is_not(None), WorkItemApproval.for_id == me)
+    own_side = or_(
+        WorkItemApproval.requester_id.is_not_distinct_from(me),
+        is_for_me,
+        and_(
+            # NULL-safe: an unnamed row may carry on_behalf_of_id (lane B, #998); `= me` would
+            # be NULL there and, under the NOT below, drop a row the Python rule lists.
+            WorkItemApproval.approver_id.is_not_distinct_from(me),
+            WorkItemApproval.on_behalf_of_id.is_not(None),
+            or_(
+                WorkItemApproval.on_behalf_of_id.is_not_distinct_from(
+                    WorkItemApproval.requester_id
+                ),
+                and_(
+                    WorkItemApproval.for_id.is_not(None),
+                    WorkItemApproval.on_behalf_of_id == WorkItemApproval.for_id,
+                ),
+            ),
+        ),
+    )
+    self_ok = and_(
+        WorkItemApproval.self_approval.is_(True),
+        WorkItemApproval.subject_kind.not_in(money) if money else true(),
+    )
+    holders = [named] + ([WorkItemApproval.approver_id.is_(None)] if any_ else [])
+    return [
+        or_(*holders),
+        WorkItemApproval.subject_kind != domain.WORK_ITEM,
+        WorkItemApproval.subject_kind.in_(kinds) if kinds else false(),
+        WorkItemApproval.state == rules.ApprovalState.PENDING.value,
+        WorkItemApproval.deleted_at.is_(None),
+        decides,
+        or_(self_ok, not_(own_side)),
+    ]
+
+
+MINE_LIMIT = 200  # the most `mine` lists; `count_mine` counts them all
+
+
+async def mine(
+    session: AsyncSession,
+    subject: Subject,
+    *,
+    after: tuple[datetime, uuid.UUID] | None = None,
+    limit: int = MINE_LIMIT,
+) -> list[PendingSubject]:
     """Other kinds' approvals the viewer may decide now, oldest first (ADR-060 §4, §6).
 
     Never one the kind's policy refuses them (their own PO), as the work-item inbox never offers
     a request's own requester its approval. Each kind's summary port names its rows; without
-    one, the title and display ID stored at request time stand (§6).
+    one, the title and display ID stored at request time stand (§6). At most `limit`, filtered
+    in SQL; `after` (created_at, id) continues past a page; `count_mine` gives the total.
     """
-    holders = [
-        WorkItemApproval.approver_id == subject.user_id,
-        WorkItemApproval.on_behalf_of_id == subject.user_id,
-    ]
-    if subject.holds(APPROVE_ANY):
-        holders.append(WorkItemApproval.approver_id.is_(None))
+    query = select(WorkItemApproval).where(*_mine_where(subject))
+    if after is not None:
+        query = query.where(tuple_(WorkItemApproval.created_at, WorkItemApproval.id) > after)
     rows = list(
         await session.scalars(
-            select(WorkItemApproval)
-            .where(
-                or_(*holders),
-                WorkItemApproval.subject_kind != domain.WORK_ITEM,
-                WorkItemApproval.state == rules.ApprovalState.PENDING.value,
-                WorkItemApproval.deleted_at.is_(None),
-            )
-            .order_by(WorkItemApproval.created_at, WorkItemApproval.id)
-            .limit(200)
+            query.order_by(WorkItemApproval.created_at, WorkItemApproval.id).limit(limit)
         )
     )
-    shown = [
-        r
-        for r in rows
-        if r.subject_kind in _KINDS and may_decide(subject, r) and not own_side_refused(subject, r)
-    ]
-    return await _with_summaries(session, subject, shown)
+    return await _with_summaries(session, subject, rows)
+
+
+async def count_mine(session: AsyncSession, subject: Subject) -> int:
+    """How many other-kind approvals wait for the viewer: `mine`'s filter with no limit."""
+    found = await session.scalar(
+        select(func.count()).select_from(WorkItemApproval).where(*_mine_where(subject))
+    )
+    return int(found or 0)
 
 
 DECIDED_DAYS = 30  # as the work-item inbox's "decided lately" (WP-032 D6)

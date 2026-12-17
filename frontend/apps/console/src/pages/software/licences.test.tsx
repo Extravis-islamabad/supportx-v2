@@ -1,0 +1,163 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { SoftwareLicenceRow, SoftwareLicenceType } from '@supportx/api-client';
+import { fakePermissions } from '@supportx/api-client/testing';
+
+import { App } from '../../App';
+import { consoleApi, fakeSession } from '../../test/api';
+
+// WP-065 L2: the licences tab (REQ-SAM-010, -011).
+
+let restore: () => void = () => undefined;
+afterEach(() => {
+  restore();
+});
+
+const volume: SoftwareLicenceType = {
+  id: '01900000-0000-7000-8000-0000000e0001',
+  code: 'volume',
+  name: null,
+  manufacturer_id: null,
+  tracked_by: 'computer',
+  allowance: 'volume',
+  perpetual: true,
+  free: false,
+  options: [],
+  system: true,
+  version: 1,
+};
+const base = {
+  title_id: '01900000-0000-7000-8000-0000000d0001',
+  licence_type_id: volume.id,
+  kind: 'standard' as const,
+  upgrades_id: null,
+  name: null,
+  option: null,
+  org_wide: true,
+  site_id: null,
+  renewal: null,
+  renewal_months: null,
+  acquired_on: null,
+  currency: null,
+  vendor_id: '01900000-0000-7000-8000-0000000f0001',
+  department_id: null,
+  owner_id: null,
+  cost_centre_id: null,
+  purchase_order_line_id: '01900000-0000-7000-8000-0000000a0009',
+  purchase_order_id: '01900000-0000-7000-8000-0000000b0009',
+  contract_id: null,
+  description: null,
+  version: 1,
+  created_at: '2026-12-16T00:00:00Z',
+  updated_at: '2026-12-16T00:00:00Z',
+  title_version: '2021',
+  manufacturer_name: 'Microsoft',
+};
+const office: SoftwareLicenceRow = {
+  ...base,
+  id: '01900000-0000-7000-8000-0000000c0001',
+  display_id: 'LIC-1',
+  quantity: 450,
+  key_count: 2,
+  expires_on: '2027-06-30',
+  title_name: 'Microsoft 365 E3',
+  vendor_name: 'Microsoft',
+  vendor_restricted: false,
+  purchase_order_display_id: 'PO-2026-0098',
+  purchase_order_restricted: false,
+};
+const hidden: SoftwareLicenceRow = {
+  ...base,
+  id: '01900000-0000-7000-8000-0000000c0002',
+  display_id: 'LIC-2',
+  quantity: null,
+  key_count: 0,
+  expires_on: null,
+  title_name: 'Veeam Backup',
+  vendor_name: null,
+  vendor_restricted: true,
+  purchase_order_display_id: null,
+  purchase_order_restricted: true,
+};
+const page = <T,>(items: T[]) => ({
+  items,
+  next_cursor: null,
+  has_more: false,
+  estimated_total: items.length,
+});
+
+function licencesApi(routes = {}, me = fakeSession({ roles: ['tenant_admin'] })) {
+  return consoleApi({
+    me,
+    routes: {
+      'GET /api/v1/software/licences': { body: page([office, hidden]) },
+      'GET /api/v1/software/licence-types': { body: [volume] },
+      'GET /api/v1/software/titles': { body: page([]) },
+      'GET /api/v1/software/manufacturers': { body: [] },
+      'GET /api/v1/software/categories': { body: [] },
+      'GET /api/v1/software/types': { body: [] },
+      'GET /api/v1/procurement/vendors': { body: page([]) },
+      'GET /api/v1/procurement/purchase-orders': { body: page([]) },
+      ...routes,
+    },
+  });
+}
+
+describe('console: software licences', () => {
+  it('lists licences by software, vendor, owned, order and end, keys only as a count', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi();
+    restore = fake.restore;
+    render(<App />);
+    const row = (await screen.findByTestId(`licence-${office.id}`)).closest('tr');
+    expect(row).not.toBeNull();
+    const cells = within(row as HTMLElement);
+    expect(cells.getByText('Microsoft 365 E3 2021')).toBeTruthy();
+    expect(cells.getByText('450')).toBeTruthy();
+    expect(cells.getByTestId(`licence-po-${office.id}`).textContent).toBe('PO-2026-0098');
+    expect(cells.getByTestId(`licence-keys-${office.id}`).textContent).toBe('2 keys');
+    // A reader who may not see orders sees "Restricted", never an order number.
+    const other = (await screen.findByTestId(`licence-${hidden.id}`)).closest('tr');
+    const cellsOther = within(other as HTMLElement);
+    expect(cellsOther.getAllByText('Restricted')).toHaveLength(2); // vendor and order
+    expect(cellsOther.getByText('Unlimited')).toBeTruthy();
+    expect(cellsOther.getByText('Perpetual')).toBeTruthy();
+    // The renewals card asks the server for what ends within 90 days.
+    await waitFor(() => {
+      expect(
+        fake
+          .find('GET', '/api/v1/software/licences')
+          .some((c) => c.url.searchParams.get('expiring_within') === '90'),
+      ).toBe(true);
+    });
+  });
+
+  it('reveals keys only through the audited call, shown once in a dialog', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`POST /api/v1/software/licences/${office.id}/keys/reveal`]: {
+        body: { keys: ['ABCD-EFGH'] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-reveal-${office.id}`));
+    const shown = await screen.findByTestId('licence-revealed');
+    expect(within(shown).getByText('ABCD-EFGH')).toBeTruthy();
+    expect(fake.find('POST', `/api/v1/software/licences/${office.id}/keys/reveal`)).toHaveLength(1);
+  });
+
+  it('offers no reveal without software.reveal_keys', async () => {
+    window.history.pushState({}, '', '/software');
+    const tech = fakeSession(
+      { roles: ['technician'] },
+      { permissions: fakePermissions('technician') },
+    );
+    const fake = licencesApi({}, tech);
+    restore = fake.restore;
+    render(<App />);
+    expect(await screen.findByTestId(`licence-keys-${office.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+  });
+});

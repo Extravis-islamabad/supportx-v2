@@ -900,6 +900,11 @@ Lane B, demo slice first:
   - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
 - [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
 - [ ] B9 Disposal approval (REQ-AST-064; 0266).
+- [ ] D-234 Purchase order number format as a tenant setting (0270; built 2026-12-16): prefix,
+  the year (raised, in the tenant's time zone), padding, and "restart each year" (only with the
+  year); one continuous counter by default, a counter per year when restarting; switching
+  mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
+  numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
@@ -910,9 +915,17 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   `software_title_refs` port for lane B's PO lines. Built 2026-12-16 (draft PR); the suite
   members screen is not in this slice.
 - [ ] L2 Licence types and records (REQ-SAM-009..011; 0254): PO and contract links through lane
-  B's port, keys sealed, masked, revealed with a right and audited.
-- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3): `assets.receive_licences` inside lane B's
-  receiving; the PO, contract and vendor pages show their licences.
+  B's port, keys sealed, masked, revealed with a right and audited. Built 2026-12-16 (#993,
+  lane B approved the backend): the 11 built-in types, licences with keys sealed (the audited
+  reveal behind `software.reveal_keys` and a recent sign-in), the licences tab with its PO
+  picker, and the cost centre through lane B's organisation port (D-231). Follow-ups: the licence
+  types admin screen (built-in types cover the demo); the cost centre's default from the PO after
+  lane B's 0271.
+- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3; 0275): `assets.receive_licences` inside lane B's
+  receiving; the PO, contract and vendor pages show their licences. The port is built (2026-12-17):
+  one licence per receipt line, idempotent on the receipt, procurement passing every field (rule
+  5e); `assets.licences_for_po` for the order page. The demo journey (PO received → licence) lands
+  with lane B's B3 receiving.
 - [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
 - [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
 - [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).

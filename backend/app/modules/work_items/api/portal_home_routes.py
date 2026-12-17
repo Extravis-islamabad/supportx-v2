@@ -3,23 +3,35 @@
 GET /api/v1/portal/summary   your open requests by status, approvals waiting, open tasks
 """
 
+import base64
+import binascii
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal, get_args
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_signed_in
 from app.core.config import get_settings
 from app.core.database import TenantSession
+from app.core.errors import BadRequest
 from app.modules import organization
 from app.modules.audit import AuditNote, audited
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, user_contacts
+from app.modules.work_items.api.approval_routes import MyApprovalsOut, pending_out
+from app.modules.work_items.api.people import people_out
+from app.modules.work_items.api.subject_approval_routes import (
+    MySubjectApprovalsOut,
+    subjects_out,
+)
 from app.modules.work_items.domain.portal import PortalStatus
 from app.modules.work_items.infra.models import WorkItemPortalSettings
 from app.modules.work_items.service import portal_home as service
 from app.modules.work_items.service import portal_settings
+from app.modules.work_items.service.approvals import PendingApproval
+from app.modules.work_items.service.portal_inbox import Cursor, portal_inbox
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
@@ -56,7 +68,11 @@ class PortalSummaryOut(BaseModel):
     open_by_status: list[PortalStatusCount] = Field(
         description="Your open incidents and service requests by the status you are told."
     )
-    approvals: int = Field(description="Approvals waiting for your decision.")
+    approvals: int = Field(description="Approvals waiting for your decision: all of them.")
+    approvals_capped: bool = Field(
+        default=False,
+        description="True when more wait than the inbox lists (each kind lists its oldest 200).",
+    )
     tasks: int = Field(description="Tasks you own that are not done.")
     open_by_type: list[PortalTypeCount] = Field(
         description='Per "My requests" tab (incident, service_request): its open records by '
@@ -70,6 +86,72 @@ class PortalSummaryOut(BaseModel):
     decided_recently: int = Field(description="Approvals you decided in the last 30 days.")
 
 
+class PortalInboxOut(BaseModel):
+    """Everything waiting for your decision: ONE list (Haider 12-16).
+
+    `count` is the same number the summary's `approvals` gives, from the same service call.
+    """
+
+    service_requests: MyApprovalsOut
+    changes: MyApprovalsOut
+    subjects: MySubjectApprovalsOut = Field(
+        description="Approvals of other records (ADR-060: purchase orders, later disposals)."
+    )
+    count: int = Field(description="Every one waiting, on every page: the exact total.")
+    capped: bool = Field(description="True when more wait than this page shows.")
+    next_cursor: str | None = Field(
+        default=None, description="Pass as `cursor` for the next page (None: the last page)."
+    )
+
+
+async def _work_items_out(session: TenantSession, found: list[PendingApproval]) -> MyApprovalsOut:
+    names = {p for f in found for p in (f.record.requester_id, f.record.on_behalf_of_id) if p}
+    return MyApprovalsOut(
+        items=await pending_out(session, found, decided=False),
+        people=people_out(await user_contacts(session, sorted(str(n) for n in names))),
+    )
+
+
+def _cursor_out(after: Cursor | None) -> str | None:
+    if after is None:
+        return None
+    text = f"{after[0].isoformat()}|{after[1]}"
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
+def _cursor_in(cursor: str | None) -> Cursor | None:
+    if cursor is None:
+        return None
+    try:
+        text = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        when, _, ident = text.partition("|")
+        return datetime.fromisoformat(when), uuid.UUID(ident)
+    except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
+        raise BadRequest(code="invalid_cursor") from exc
+
+
+@router.get("/approvals", summary="Everything waiting for your decision")
+async def portal_approvals(
+    session: TenantSession,
+    subject: SignedIn,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> PortalInboxOut:
+    """The portal inbox, a page at a time, oldest first across every kind.
+
+    Service requests, changes and other records; `next_cursor` reaches every one, and `count`
+    is the total.
+    """
+    found = await portal_inbox(session, subject, after=_cursor_in(cursor))
+    return PortalInboxOut(
+        service_requests=await _work_items_out(session, found.service_requests),
+        changes=await _work_items_out(session, found.changes),
+        subjects=await subjects_out(session, found.subjects),
+        count=found.count,
+        capped=found.capped,
+        next_cursor=_cursor_out(found.next_after),
+    )
+
+
 @router.get("/summary", summary="Your requests, approvals and tasks at a glance")
 async def portal_summary(session: TenantSession, subject: SignedIn) -> PortalSummaryOut:
     """Counts for the portal home; refetch on your channels to keep it live (REQ-PRT-002)."""
@@ -81,6 +163,7 @@ async def portal_summary(session: TenantSession, subject: SignedIn) -> PortalSum
             if (n := found.open_by_status.get(s, 0))
         ],
         approvals=found.approvals,
+        approvals_capped=found.approvals_capped,
         tasks=found.tasks,
         may_approve=found.may_approve,
         decided_recently=found.decided_recently,

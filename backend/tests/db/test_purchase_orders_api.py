@@ -19,6 +19,7 @@ from app.shared.events import EventEnvelope
 from tests.db import test_incidents_api
 from tests.db.test_contracts_api import _add as _add_contract
 from tests.db.test_contracts_api import _grant, _type, _vendor
+from tests.db.test_cost_centres_api import _centre
 from tests.db.test_incidents_api import Org, World, field_codes, problem
 from tests.db.test_knowledge_api import _match, _new
 
@@ -63,6 +64,7 @@ async def test_an_order_with_lines_is_raised_totalled_and_numbered_from_one(worl
         {"kind": "asset", "item_text": "WD19S dock", "quantity": 20, "unit_cost": "52000"},
         {"kind": "service", "item_text": "ProSupport 3y", "quantity": 20, "unit_cost": "27000"},
     ]  # fmt: skip
+    await _centre(world, a, "CC-4100")  # 0271: an order names a real cost centre
     made = await _raise(world, a, vendor=vendor, tax_rate="18", cost_centre="CC-4100", lines=lines)
     assert made.status_code == 201, made.text
     order = made.json()

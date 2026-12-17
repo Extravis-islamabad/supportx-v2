@@ -31,9 +31,27 @@ export function ItemCard({ item }: { item: CatalogItem }) {
           <CatalogIcon code={item.icon} />
           <Flex vertical gap={2} style={{ minWidth: 0, flex: 1 }}>
             <Typography.Text strong>{textIn(item.names, locale)}</Typography.Text>
-            <Typography.Text type="secondary" ellipsis>
+            {/* G7 (the coordinator's portal review): two lines, not one. A CSS clamp keeps the
+                whole text in the page (screen readers read it all) and needs no hover tooltip,
+                which touch screens never show. Our own clamp, not antd's `ellipsis`: antd picks
+                its CSS clamp or a measured fallback (which cuts the text) by timing, so the
+                result flipped under load (#1006's queue run, 12-18). */}
+            <Typography.Paragraph
+              type="secondary"
+              style={{
+                marginBottom: 0,
+                display: '-webkit-box',
+                // -webkit-line-clamp works only with this (legacy) box orient in every engine;
+                // the standard `line-clamp` has not shipped, so the deprecation can't be heeded yet.
+                // eslint-disable-next-line @typescript-eslint/no-deprecated
+                WebkitBoxOrient: 'vertical',
+                WebkitLineClamp: 2,
+                overflow: 'hidden',
+              }}
+              data-testid={`portal-cat-summary-${item.id}`}
+            >
               {textIn(item.summaries, locale)}
-            </Typography.Text>
+            </Typography.Paragraph>
             {price !== null && (
               <Typography.Text data-testid={`portal-cat-price-${item.id}`}>{price}</Typography.Text>
             )}
@@ -108,9 +126,13 @@ export function CategoryTile({
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
           <Typography.Text strong>{textIn(category.names, locale)}</Typography.Text>
           {description !== '' && (
-            <Typography.Text type="secondary" ellipsis>
+            <Typography.Paragraph
+              type="secondary"
+              ellipsis={{ rows: 2 }}
+              style={{ marginBottom: 0 }}
+            >
               {description}
-            </Typography.Text>
+            </Typography.Paragraph>
           )}
           <Typography.Text type="secondary" data-testid={`portal-cat-count-${category.id}`}>
             {t('portal.catalog.items', { count })}

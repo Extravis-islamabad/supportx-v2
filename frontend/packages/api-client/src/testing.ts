@@ -83,6 +83,7 @@ const ADMIN_EXTRA: Grant[] = [
   ['vendors.manage', 'all'],
   ['software.manage', 'all'],
   ['software.configure', 'all'],
+  ['software.reveal_keys', 'all'], // WP-065 L2
   ['catalog_items.manage', 'all'], // WP-031: the catalog's administration
   ['knowledge.view', 'all'],
   ['knowledge.edit_any', 'all'],
@@ -413,6 +414,37 @@ export type FakeRoute = FakeReply | ((call: RecordedCall) => FakeReply | Promise
  * Replace global fetch with a route table: `'GET /api/v1/auth/me': {body: fakeSession()}`.
  * Unknown routes answer 404 problem details. Returns the recorded calls and a restore function.
  */
+interface FakeList {
+  items: unknown[];
+  people: Record<string, unknown>;
+}
+
+/**
+ * The body of GET /portal/approvals (Haider 12-16: one inbox list): service requests, changes
+ * and other records, with the count the summary also gives.
+ */
+export function fakePortalInbox(parts: {
+  service_requests?: FakeList;
+  changes?: FakeList;
+  subjects?: FakeList;
+  count?: number;
+  next_cursor?: string | null;
+}) {
+  const empty: FakeList = { items: [], people: {} };
+  const service_requests = parts.service_requests ?? empty;
+  const changes = parts.changes ?? empty;
+  const subjects = parts.subjects ?? empty;
+  return {
+    service_requests,
+    changes,
+    subjects,
+    count:
+      parts.count ?? service_requests.items.length + changes.items.length + subjects.items.length,
+    capped: (parts.next_cursor ?? null) !== null,
+    next_cursor: parts.next_cursor ?? null,
+  };
+}
+
 export function fakeApi(routes: Record<string, FakeRoute>) {
   const calls: RecordedCall[] = [];
   const original = globalThis.fetch;

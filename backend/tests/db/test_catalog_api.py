@@ -111,18 +111,15 @@ async def test_an_admin_adds_an_item_and_changes_it_with_if_match(world: World) 
     assert audited[0]["n"] == 2  # the create and the change
 
 
-async def test_a_required_file_question_is_refused_on_publish(world: World) -> None:
-    """Coordinator 2026-12-16: requesters can't send files yet, so a required file question would
-    make the item impossible to request; refused with the field named, accepted once optional."""
+async def test_a_required_file_question_is_accepted_on_publish(world: World) -> None:
+    """D-237: requesters send files with a request form now, so a required file question is
+    saved like any other (the interim refusal of 2026-12-16 is lifted). A request raised with
+    a file is in tests/db/test_portal_file_answers.py."""
     a = world.a
     photo = {"key": "photo", "label": {"en": "Photo"}, "kind": "attachment", "required": True}
-    refused = await add(world, a, a.admin, questions=[photo])
-    assert refused.status_code == 422, refused.text
-    assert [(e["field"], e["code"]) for e in refused.json()["errors"]] == [
-        ("body.questions.0.required", "not_available_yet")
-    ], refused.text
-    accepted = await add(world, a, a.admin, questions=[{**photo, "required": False}])
+    accepted = await add(world, a, a.admin, questions=[photo])
     assert accepted.status_code == 201, accepted.text
+    assert accepted.json()["questions"][0]["required"] is True
 
 
 async def test_who_sees_which_items(world: World) -> None:

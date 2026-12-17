@@ -1216,6 +1216,22 @@ describe('Reports', () => {
       expect(chart?.getAttribute('dir')).toBe('rtl');
     });
 
+    it('R5-UX-3: the numbers as a table open from a button that names the table, kept in the page', async () => {
+      api({ me: fakeSession(), routes: { ...withFilter(OPEN, 'bar') } });
+      render(<App />);
+      const toggle = await screen.findByTestId('report-data-table-toggle');
+      expect(toggle.tagName).toBe('BUTTON'); // a real control, not a bare <summary> triangle
+      expect(document.querySelector('details')).toBeNull();
+      const table = screen.getByTestId('report-data-table');
+      expect(toggle.getAttribute('aria-controls')).toBe(table.id);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(table.hidden).toBe(true);
+      expect(table.querySelector('table')).not.toBeNull(); // in the page, right after the chart
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(table.hidden).toBe(false);
+    });
+
     it('QA 12-14 R4-20: a chart with no value at all says so, never a made-up axis', async () => {
       api({
         me: fakeSession(),

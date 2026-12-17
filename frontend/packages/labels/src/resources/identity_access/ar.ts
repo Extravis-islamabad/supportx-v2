@@ -1117,6 +1117,9 @@ export const ar: LabelResource = {
   'permission.profile.edit.description': 'تغيير توقيع الردود والمنطقة الزمنية الخاصة بك.',
   'permission.purchase_orders.cancel': 'إلغاء أوامر الشراء',
   'permission.purchase_orders.cancel.description': 'إلغاء أمر شراء قبل وصول أي شيء، مع ذكر السبب.',
+  'permission.purchase_orders.configure': 'ضبط ترقيم أوامر الشراء',
+  'permission.purchase_orders.configure.description':
+    'اختيار طريقة ترقيم أوامر الشراء الجديدة: البادئة والسنة وعدد الأرقام، وما إذا كان الترقيم يبدأ من جديد كل سنة. الأرقام الحالية لا تتغيّر أبدًا.',
   'permission.purchase_orders.create': 'إنشاء أوامر الشراء',
   'permission.purchase_orders.create.description': 'إنشاء أمر شراء كمسودة.',
   'permission.purchase_orders.delete': 'حذف أوامر الشراء',
@@ -1125,6 +1128,9 @@ export const ar: LabelResource = {
   'permission.purchase_orders.edit': 'تعديل أوامر الشراء',
   'permission.purchase_orders.edit.description':
     'تغيير المسودة وبنودها وإرسالها وتعليمها كمطلوبة وإغلاقها.',
+  'permission.purchase_orders.receive': 'استلام البضائع مقابل أوامر الشراء',
+  'permission.purchase_orders.receive.description':
+    'تسجيل التسليمات مقابل أوامر الشراء المطلوبة: الكميات والأرقام التسلسلية والموقع. تصبح بنود البرمجيات تراخيص.',
   'permission.purchase_orders.view': 'عرض أوامر الشراء',
   'permission.purchase_orders.view.description': 'عرض أوامر الشراء وبنودها وسجلها.',
   'permission.purchase_orders.view_costs': 'عرض أسعار أوامر الشراء',
@@ -1274,6 +1280,9 @@ export const ar: LabelResource = {
   'permission.software.manage': 'إدارة عناوين البرمجيات',
   'permission.software.manage.description':
     'إضافة عناوين البرمجيات وتغييرها وإزالتها، وتغيير نوعها وإنشاء الحزم.',
+  'permission.software.reveal_keys': 'كشف مفاتيح تراخيص البرمجيات',
+  'permission.software.reveal_keys.description':
+    'عرض مفاتيح التراخيص بوضوح. يُسجَّل كل كشف في سجل التدقيق.',
   'permission.software.view': 'عرض كتالوج البرمجيات',
   'permission.software.view.description': 'عرض عناوين البرمجيات وجهات تصنيعها وفئاتها وأنواعها.',
   'permission.surveys.manage': 'تصميم الاستبيانات',

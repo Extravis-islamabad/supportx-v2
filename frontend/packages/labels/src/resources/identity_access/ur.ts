@@ -1127,6 +1127,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.cancel': 'خریداری آرڈرز منسوخ کریں',
   'permission.purchase_orders.cancel.description':
     'کچھ پہنچنے سے پہلے خریداری آرڈر وجہ کے ساتھ منسوخ کریں۔',
+  'permission.purchase_orders.configure': 'خریداری آرڈر کی نمبرنگ طے کریں',
+  'permission.purchase_orders.configure.description':
+    'نئے خریداری آرڈرز کی نمبرنگ کا طریقہ منتخب کریں: سابقہ، سال اور ہندسے، اور کیا نمبرنگ ہر سال نئے سرے سے شروع ہو۔ موجودہ نمبر کبھی نہیں بدلتے۔',
   'permission.purchase_orders.create': 'خریداری آرڈرز درج کریں',
   'permission.purchase_orders.create.description': 'خریداری آرڈر بطور مسودہ درج کریں۔',
   'permission.purchase_orders.delete': 'خریداری آرڈرز حذف کریں',
@@ -1135,6 +1138,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
   'permission.purchase_orders.edit.description':
     'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.receive': 'خریداری آرڈرز کے مقابل سامان وصول کریں',
+  'permission.purchase_orders.receive.description':
+    'آرڈر کیے گئے خریداری آرڈرز کے مقابل ترسیلات درج کریں: مقداریں، سیریل نمبر اور سائٹ۔ سافٹ ویئر کی سطریں لائسنس بن جاتی ہیں۔',
   'permission.purchase_orders.view': 'خریداری آرڈرز دیکھیں',
   'permission.purchase_orders.view.description': 'خریداری آرڈرز، ان کی سطریں اور تاریخ دیکھیں۔',
   'permission.purchase_orders.view_costs': 'خریداری آرڈر کی قیمتیں دیکھیں',
@@ -1288,6 +1294,9 @@ export const ur: LabelResource = {
   'permission.software.manage': 'سافٹ ویئر ٹائٹلز کا انتظام کریں',
   'permission.software.manage.description':
     'سافٹ ویئر ٹائٹلز شامل کریں، بدلیں اور ہٹائیں، ان کی قسم بدلیں اور سوئٹس بنائیں۔',
+  'permission.software.reveal_keys': 'سافٹ ویئر لائسنس کیز ظاہر کریں',
+  'permission.software.reveal_keys.description':
+    'لائسنس کیز صاف دیکھیں۔ ہر بار ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔',
   'permission.software.view': 'سافٹ ویئر کیٹلاگ دیکھیں',
   'permission.software.view.description':
     'سافٹ ویئر ٹائٹلز، ان کے مینوفیکچررز، زمرے اور اقسام دیکھیں۔',

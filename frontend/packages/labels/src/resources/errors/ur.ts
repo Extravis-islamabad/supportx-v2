@@ -513,6 +513,7 @@ export const ur: LabelResource = {
     'یہ مرحلہ صرف وہ شامل کر سکتا ہے جو ساری آٹومیشن کا انتظام کرتا ہو، کیونکہ یہ اس قسم کے ریکارڈ سے باہر جا سکتا ہے۔',
   'errors.field.automation_field_sealed':
     'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
+  'errors.field.before_acquired': 'میعاد ختم ہونے کی تاریخ حصول کی تاریخ سے پہلے ہے۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
   'errors.field.before_start': 'اختتام آغاز سے پہلے نہیں ہو سکتا۔',
   'errors.field.below_minimum': 'کم از کم {{min}} ہے۔',
@@ -868,8 +869,6 @@ export const ur: LabelResource = {
     'صرف وہی ٹیکنیشن جو مسائل پر کام کرتا ہے کسی مسئلے کی تفتیش کر سکتا ہے۔',
   'errors.field.not_allowed': 'یہ دوسری اقدار کے ساتھ اجازت شدہ نہیں۔',
   'errors.field.not_allowed_for_notes': 'نوٹس کے وصول کنندگان نہیں ہوتے۔',
-  'errors.field.not_available_yet':
-    'درخواست گزار ابھی درخواست کے ساتھ فائلیں نہیں بھیج سکتے۔ اس سوال کو اختیاری بنائیں۔',
   'errors.field.not_eligible': 'یہ شخص یا گروپ یہ کردار نہیں رکھ سکتا۔',
   'errors.field.not_for_personal': 'ذاتی سانچہ صرف آپ کا ہے، اس لیے اس کے گروپ نہیں ہوتے۔',
   'errors.field.not_for_replies': 'صرف حل کے سانچوں کی زمرہ جات ہوتی ہیں۔',
@@ -927,6 +926,10 @@ export const ur: LabelResource = {
     'بغیر انکرپشن کنکشن رد کیا جاتا ہے جب تک آپ اجازت نہ دیں۔',
   'errors.field.plan_waits_in_a_loop':
     'یہ مراحل ایک دوسرے کے منتظر ہیں، اس لیے کوئی شروع نہیں ہو سکتا۔',
+  'errors.field.po_padding_range': '0 سے 8 ہندسوں کے درمیان منتخب کریں۔',
+  'errors.field.po_prefix_invalid': '2 سے 6 بڑے انگریزی حروف استعمال کریں، جیسے PO۔',
+  'errors.field.po_restart_needs_year':
+    "پہلے 'ہر سال نئے سرے سے' بند کریں۔ سال کے بغیر نمبر دہرائے جائیں گے۔",
   'errors.field.port_not_allowed': 'میل پورٹ استعمال کریں: 993 (TLS) یا 143۔',
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
@@ -940,6 +943,12 @@ export const ur: LabelResource = {
   'errors.field.reason_required': 'وجہ بتائیں۔',
   'errors.field.reassign_group_required':
     'یہ فرد کئی گروپوں میں ہیں: وہ گروپ چنیں جس میں ریکارڈ جائے گا۔',
+  'errors.field.receipt_no_lines': 'وصول کرنے کے لیے کم از کم ایک سطر شامل کریں۔',
+  'errors.field.receipt_serial_repeated': 'یہ سیریل نمبر اس ترسیل میں پہلے سے موجود ہے۔',
+  'errors.field.receipt_serials_more_than_units': 'سیریل نمبر وصول شدہ اکائیوں سے زیادہ ہیں۔',
+  'errors.field.receipt_site_required':
+    'وہ سائٹ منتخب کریں جہاں سامان وصول ہوا: اسٹاک ہر سائٹ کے لیے الگ رکھا جاتا ہے۔',
+  'errors.field.receive_more_than_open': 'اس سطر پر صرف {{open}} باقی ہیں۔',
   'errors.field.recipient_shape': 'اس وصول کنندہ کے لیے شخص یا گروپ منتخب کریں۔',
   'errors.field.recipients_required': 'کم از کم ایک شخص یا گروپ منتخب کریں۔',
   'errors.field.record_closed': 'بند واقعات کو مرکزی یا ذیلی کے طور پر نہیں جوڑا جا سکتا۔',
@@ -996,6 +1005,14 @@ export const ur: LabelResource = {
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
   'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
   'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
+  'errors.field.software_licence_line_no_title':
+    'یہ خریداری آرڈر لائن کسی سافٹ ویئر کا نام نہیں بتاتی۔',
+  'errors.field.software_licence_line_not_software':
+    'یہ خریداری آرڈر لائن سافٹ ویئر کے لیے نہیں ہے۔',
+  'errors.field.software_licence_line_other_title':
+    'یہ خریداری آرڈر لائن کسی دوسرے سافٹ ویئر کے لیے ہے۔',
+  'errors.field.software_licence_title_gone':
+    'یہ سافٹ ویئر ہٹا دیا گیا ہے، اس لیے اس کا لائسنس وصول نہیں کیا جا سکتا۔',
   'errors.field.software_suite_in_suite': 'سوئٹ میں دوسرا سوئٹ نہیں ہو سکتا۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
@@ -1103,6 +1120,7 @@ export const ur: LabelResource = {
   'errors.field.too_many_copies': 'ایک وقت میں 1 سے {{max}} نقول بنائیں۔',
   'errors.field.too_many_decimals': 'زیادہ سے زیادہ {{max}} اعشاری مقامات استعمال کریں۔',
   'errors.field.too_many_items': 'اندراجات بہت زیادہ ہیں۔',
+  'errors.field.too_many_keys': 'ایک لائسنس میں زیادہ سے زیادہ 20 کیز ہو سکتی ہیں۔',
   'errors.field.too_many_keywords': 'ہر زبان میں زیادہ سے زیادہ 20 کلیدی الفاظ استعمال کریں۔',
   'errors.field.too_many_levels': 'ہر ہدف کے لیے زیادہ سے زیادہ {{max}} ایسکلیشن درجے۔',
   'errors.field.too_many_options': 'ایک سوال میں زیادہ سے زیادہ 50 انتخاب ہو سکتے ہیں۔',
@@ -1527,6 +1545,8 @@ export const ur: LabelResource = {
     'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
   'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
   'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
+  'errors.purchase_order_not_receivable':
+    'سامان صرف آرڈر شدہ خریداری آرڈر کے مقابل وصول کیا جا سکتا ہے۔',
   'errors.quick_sign_in_not_configured':
     'اس اسٹیک پر فوری سائن اِن سیٹ اپ نہیں: make dev-quick-sign-in چلائیں۔',
   'errors.quick_sign_in_refused': 'Keycloak نے یہ فوری سائن اِن مسترد کر دیا۔',
@@ -1545,6 +1565,10 @@ export const ur: LabelResource = {
     'جاری رکھنے کے لیے تصدیق کریں کہ یہ آپ ہیں: دوبارہ سائن اِن کریں، پھر ایک بار پھر کوشش کریں۔',
   'errors.reauth_unavailable':
     'آپ کی تنظیم آپ کو ایسے فراہم کنندہ کے ذریعے سائن اِن کرتی ہے جو درخواست پر دوبارہ تصدیق نہیں کر سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
+  'errors.receive_by_approver':
+    'آپ نے یہ خریداری آرڈر منظور کیا، اس لیے کسی اور کو اسے وصول کرنا ہوگا۔',
+  'errors.receiving_unavailable':
+    'سافٹ ویئر ابھی لائسنس میں وصول نہیں کیا جا سکتا۔ بعد میں کوشش کریں یا منتظم سے پوچھیں۔',
   'errors.recipient_deferred': 'وصول کنندہ کے میل سرور نے بعد میں کوشش کرنے کو کہا۔',
   'errors.recipient_refused': 'میل سرور نے وصول کنندہ رد کر دیا۔',
   'errors.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',
@@ -1642,6 +1666,20 @@ export const ur: LabelResource = {
   'errors.software_category_in_use_other':
     '{{count}} سافٹ ویئر ٹائٹلز یہ زمرہ استعمال کرتے ہیں۔ پہلے انہیں منتقل کریں۔',
   'errors.software_category_not_found': 'یہ زمرہ نہیں ملا۔',
+  'errors.software_licence_keys_unreadable':
+    'یہ لائسنس کیز ابھی پڑھی نہیں جا سکتیں۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
+  'errors.software_licence_not_found': 'یہ لائسنس نہیں ملا۔',
+  'errors.software_licence_type_built_in':
+    'پہلے سے موجود لائسنس قسم میں صرف اختیارات بدلے جا سکتے ہیں، اور اسے ہٹایا نہیں جا سکتا۔',
+  'errors.software_licence_type_exists': 'اس نام کی ایک اور لائسنس قسم پہلے سے موجود ہے۔',
+  'errors.software_licence_type_in_use_one': '1 لائسنس یہ قسم استعمال کرتا ہے۔ پہلے اسے بدلیں۔',
+  'errors.software_licence_type_in_use_other':
+    '{{count}} لائسنس یہ قسم استعمال کرتے ہیں۔ پہلے انہیں بدلیں۔',
+  'errors.software_licence_type_not_found': 'یہ لائسنس قسم نہیں ملی۔',
+  'errors.software_licence_upgraded_one':
+    '1 اپ گریڈ لائسنس اس لائسنس کا حوالہ دیتا ہے۔ پہلے اسے ہٹائیں۔',
+  'errors.software_licence_upgraded_other':
+    '{{count}} اپ گریڈ لائسنس اس لائسنس کا حوالہ دیتے ہیں۔ پہلے انہیں ہٹائیں۔',
   'errors.software_manufacturer_exists': 'کسی اور مینوفیکچرر کا یہی نام ہے۔',
   'errors.software_manufacturer_not_found': 'یہ مینوفیکچرر نہیں ملا۔',
   'errors.software_merge_same': 'مینوفیکچرر کو اسی میں ضم نہیں کیا جا سکتا۔',

@@ -1970,6 +1970,64 @@
         "type": "object"
       }
     },
+    "assets.software_licence.changed": {
+      "1": {
+        "description": "A software licence was added, changed or removed (WP-065 L2; REQ-SAM-010).\n\nIDs and changed field names only (rule 5c): never a key, never the cost.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "licence_id": {
+            "format": "uuid",
+            "title": "Licence Id",
+            "type": "string"
+          },
+          "title_id": {
+            "format": "uuid",
+            "title": "Title Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_id",
+          "title_id",
+          "change",
+          "changed_fields"
+        ],
+        "title": "SoftwareLicenceChanged",
+        "type": "object"
+      }
+    },
+    "assets.software_licence_type.changed": {
+      "1": {
+        "description": "A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).\n\nIts own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum\nwould break its consumers (the event-schema check, #993).",
+        "properties": {
+          "licence_type_id": {
+            "format": "uuid",
+            "title": "Licence Type Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_type_id"
+        ],
+        "title": "SoftwareLicenceTypeChanged",
+        "type": "object"
+      }
+    },
     "assets.software_title.changed": {
       "1": {
         "description": "A software title was added, changed or removed (WP-065 L1; REQ-SAM-001).\n\nIDs and changed field names only (rule 5c): the cost never travels in an event.",
@@ -6579,6 +6637,62 @@
           "changed_fields"
         ],
         "title": "PurchaseOrderChanged",
+        "type": "object"
+      }
+    },
+    "procurement.receipt.recorded": {
+      "1": {
+        "description": "Goods were taken in against a purchase order (WP-065 B3): one receipt, append-only.\n\nIDs and counts only, never an amount (money is for purchase_orders.view_costs, D-164). The\norder itself also emits `purchase_order.changed` (`lines_changed`, and its status when\nreceiving moves it), so lists and the record update live from that event.",
+        "properties": {
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          },
+          "purchase_order_line_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Purchase Order Line Ids",
+            "type": "array"
+          },
+          "receipt_id": {
+            "format": "uuid",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "purchase_order_id",
+          "purchase_order_line_ids",
+          "units"
+        ],
+        "title": "PoReceiptRecorded",
+        "type": "object"
+      }
+    },
+    "procurement.settings.changed": {
+      "1": {
+        "description": "The tenant's procurement settings changed (D-234: purchase order numbers).\n\nChanged field names only; the settings screens read the values through the API.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "ProcurementSettingsChanged",
         "type": "object"
       }
     },

@@ -1131,6 +1131,9 @@ export const en = {
   'permission.purchase_orders.cancel': 'Cancel purchase orders',
   'permission.purchase_orders.cancel.description':
     'Cancel a purchase order before anything arrives, with a reason.',
+  'permission.purchase_orders.configure': 'Set purchase order numbering',
+  'permission.purchase_orders.configure.description':
+    'Choose how new purchase orders are numbered: prefix, year and digits, and whether numbering restarts each year. Existing numbers never change.',
   'permission.purchase_orders.create': 'Raise purchase orders',
   'permission.purchase_orders.create.description': 'Raise a purchase order as a draft.',
   'permission.purchase_orders.delete': 'Delete purchase orders',
@@ -1139,6 +1142,9 @@ export const en = {
   'permission.purchase_orders.edit': 'Edit purchase orders',
   'permission.purchase_orders.edit.description':
     'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.receive': 'Receive goods against purchase orders',
+  'permission.purchase_orders.receive.description':
+    'Record deliveries against ordered purchase orders: quantities, serial numbers and the site. Software lines become licences.',
   'permission.purchase_orders.view': 'See purchase orders',
   'permission.purchase_orders.view.description':
     'See purchase orders, their lines and their history.',
@@ -1293,6 +1299,9 @@ export const en = {
   'permission.software.manage': 'Manage software titles',
   'permission.software.manage.description':
     'Add, change and remove software titles, change their type and make suites.',
+  'permission.software.reveal_keys': 'Reveal software licence keys',
+  'permission.software.reveal_keys.description':
+    'See licence keys in clear. Every reveal is recorded in the audit log.',
   'permission.software.view': 'View the software catalogue',
   'permission.software.view.description':
     'See software titles, their manufacturers, categories and types.',

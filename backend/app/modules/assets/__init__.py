@@ -42,6 +42,7 @@ from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
 from app.modules.assets.api.financials import router as financials_router
 from app.modules.assets.api.labels import router as labels_router
+from app.modules.assets.api.licences import router as licences_router
 from app.modules.assets.api.records import router as records_router
 from app.modules.assets.api.routes import router
 from app.modules.assets.api.software import router as software_router
@@ -51,6 +52,8 @@ from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     erasure_mentions,
+    licence_receiving,
+    licences,
     notifications,
     person_data,
     projection,
@@ -80,6 +83,12 @@ from app.modules.assets.service.handover import HANDED_OVER, AssetHandover, hand
 from app.modules.assets.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.assets.service.imports import run_asset_imports
 from app.modules.assets.service.labels import on_label_requested
+from app.modules.assets.service.licence_receiving import (
+    PoLicences,
+    ReceivedLicence,
+    licences_for_po,
+    receive_licences,
+)
 from app.modules.assets.service.linked import (
     VISIBLE_IDS_MAX,
     LinkedRecord,
@@ -127,7 +136,11 @@ from app.modules.assets.service.valuations import WHEN_READ_ONLY as VALUATIONS_R
 from app.modules.assets.service.valuations import valuation_sweep
 from app.modules.assets.service.views import LIST_SPECS
 from app.modules.organization import register_cost_centre_usage
-from app.modules.procurement import register_item_resolver, register_vendor_usage
+from app.modules.procurement import (
+    register_item_resolver,
+    register_licence_receiver,
+    register_vendor_usage,
+)
 from app.shared.events import ConsumerSpec
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.list_settings import register_list
@@ -165,12 +178,19 @@ PERMISSIONS = (
     ),
     PermissionSpec(software.MANAGE, FEATURE, defaults=(("asset_manager", "all"),)),
     PermissionSpec(software.CONFIGURE, FEATURE),
+    # WP-065 L2 (REQ-SAM-011): seeing licence keys in clear, audited each time. The asset
+    # manager's and the administrators'; never vendor support (support_access.py).
+    PermissionSpec(licences.REVEAL, FEATURE, defaults=(("asset_manager", "all"),)),
 )
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
 register_vendor_usage(assets_naming_vendor)
+# WP-065 L3: procurement's receiving makes licences here (it can't import assets: a cycle).
+register_licence_receiver(licence_receiving.receive_from_po)
 # WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
 register_cost_centre_usage(asset_cost_centre_count)
+# WP-065 L2: a cost centre a software licence names can't be removed either.
+register_cost_centre_usage(licences.cost_centre_count_of)
 # The assets a contract covers, resolved here (WP-054; procurement never reads asset tables).
 register_item_resolver("asset", contract_items)
 # Assets in the reports library, with their states, product types and products named (lane C's
@@ -205,6 +225,7 @@ module = ModuleSpec(
         batch_router,
         records_router,
         software_router,  # /software/... (WP-065 L1): its own prefix
+        licences_router,  # /software/licences, /software/licence-types (WP-065 L2)
     ],
     events=EVENTS,
     feature=FEATURE,
@@ -283,6 +304,9 @@ __all__ = [
     "DraftPurchaseRequests",
     "LinkedRecord",
     "LinkedRecords",
+    # WP-065 L3: procurement's receiving makes licences; its order page lists them.
+    "PoLicences",
+    "ReceivedLicence",
     "ScanFailure",
     "ScanResult",
     "ScanSource",
@@ -297,8 +321,10 @@ __all__ = [
     "check_sync_filter",
     "email_includes_assets",
     "handover_asset",
+    "licences_for_po",
     "module",
     "owners_of",
+    "receive_licences",
     "record_scan",
     "register_disposal_guard",
     "register_draft_purchase_requests",

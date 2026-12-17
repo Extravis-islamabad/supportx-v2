@@ -4,6 +4,7 @@ import { api, call } from './client';
 import { ApiError } from './errors';
 import { useSingleFlight, type ActionRun, type AssignChange } from './incidents';
 import type { components } from './schema';
+import { portalKeys } from './portal';
 import type { FilterExpression } from './users';
 
 // Service requests and the catalog they come from (WP-030). A service request is a work item of
@@ -266,6 +267,8 @@ export function useApproveMany() {
     }) => call(api.POST('/api/v1/service-requests/approvals/decisions', { body })),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
+      // The portal's one inbox list and its count (tile, badge, header) move with it.
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
     },
   });
 }
@@ -308,6 +311,8 @@ export function useDecideApproval() {
       );
     },
     onSettled: (_data, _error, { recordId, type }) => {
+      // The portal's one inbox list and its count (tile, badge, header) move with any decision.
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
       if (type === 'changes') {
         void queryClient.invalidateQueries({ queryKey: typeApprovalsKey('changes') });
         return;

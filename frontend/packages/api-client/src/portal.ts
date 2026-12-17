@@ -403,6 +403,24 @@ export function usePortalSummary(enabled = true) {
   });
 }
 
+/**
+ * Everything waiting for the person's decision: service requests, changes and other records
+ * (ADR-060), from the same service call as the summary's `approvals` (Haider 12-16: one count).
+ * Under `portalKeys.all`, so what refreshes the summary refreshes this too.
+ */
+export function usePortalInbox(enabled = true) {
+  // A page at a time, oldest first across every kind; `fetchNextPage` reaches every approval
+  // (the coordinator, #996 follow-up). Refreshing the key refetches the pages loaded so far.
+  return useInfiniteQuery({
+    queryKey: [...portalKeys.all, 'inbox'],
+    queryFn: ({ pageParam }) =>
+      call(api.GET('/api/v1/portal/approvals', { params: { query: { cursor: pageParam } } })),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled,
+  });
+}
+
 /** The most requested items the person may see, last 90 days (REQ-CAT-027). */
 export function usePopularCatalogItems(enabled = true) {
   return useQuery({

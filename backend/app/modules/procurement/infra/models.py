@@ -28,7 +28,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, Unmapped, mapped_column, unmapped_column
 
-from app.shared.db.models import Base, TenantEntity, TenantKeyed, utc_now
+from app.shared.db.models import (
+    Actors,
+    Base,
+    SoftDeleted,
+    TenantEntity,
+    TenantKeyed,
+    Timestamps,
+    utc_now,
+)
 
 CONTRACT_STATUSES = ("draft", "active", "expired", "renewed", "canceled")
 CONTRACT_TERMS = ("fixed", "open")
@@ -319,6 +327,7 @@ class PurchaseOrder(TenantEntity):
         Index("ix_purchase_orders_tenant_vendor", "tenant_id", "vendor_id", "id"),
         Index("ix_purchase_orders_tenant_contract", "tenant_id", "contract_id"),
         Index("ix_purchase_orders_tenant_requester", "tenant_id", "requester_id"),
+        Index("ix_purchase_orders_cost_centre_id", "tenant_id", "cost_centre_id"),
         Index("ix_purchase_orders_custom", "custom", postgresql_using="gin"),
         Index("ix_purchase_orders_search_vector", "search_vector", postgresql_using="gin"),
     )
@@ -331,6 +340,9 @@ class PurchaseOrder(TenantEntity):
     status: Mapped[str] = mapped_column(String(20), server_default="draft")
     # Free text until cost centres are records (B7, D-231).
     cost_centre: Mapped[str | None] = mapped_column(String(100))
+    # WP-065 B7 (D-231, 0271): organization's cost centre by ID (no foreign key, rule 5e); the
+    # text above stays beside it, written as the centre's code.
+    cost_centre_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     # A site by ID (organization's; rule e: no foreign key) and where in it.
     deliver_site_id: Mapped[uuid.UUID | None]
     deliver_note: Mapped[str | None] = mapped_column(String(300))
@@ -384,3 +396,94 @@ class PurchaseOrderLine(TenantKeyed, Base):
     received_quantity: Mapped[int] = mapped_column(Integer, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+
+
+class PoReceipt(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
+    """Goods taken in against an order (WP-065 B3, 0276). Append-only: never changed or removed.
+
+    A mistake is put right by a later document, never by rewriting this one, so no `version`
+    (rule g covers records people edit); the app role holds SELECT and INSERT only.
+    """
+
+    __tablename__ = "po_receipts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "purchase_order_id"],
+            ["purchase_orders.tenant_id", "purchase_orders.id"],
+            name="fk_po_receipts_order",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "received_by"],
+            ["users.tenant_id", "users.id"],
+            name="fk_po_receipts_received_by",
+        ),
+        CheckConstraint("note IS NULL OR length(note) <= 2000", name="note_length"),
+        UniqueConstraint("tenant_id", "display_id", name="uq_po_receipts_display_id"),
+        Index("ix_po_receipts_order", "tenant_id", "purchase_order_id", "received_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    purchase_order_id: Mapped[uuid.UUID]
+    display_id: Mapped[str] = mapped_column(String(20))
+    received_by: Mapped[uuid.UUID]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    note: Mapped[str | None] = mapped_column(Text)
+    # Where it was taken in (organization's site; no foreign key, rule e).
+    site_id: Mapped[uuid.UUID | None]
+
+
+class PoReceiptLine(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
+    """How many of one order line a receipt took in, with any serial numbers (B3, 0276)."""
+
+    __tablename__ = "po_receipt_lines"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "receipt_id"],
+            ["po_receipts.tenant_id", "po_receipts.id"],
+            name="fk_po_receipt_lines_receipt",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "purchase_order_line_id"],
+            ["purchase_order_lines.tenant_id", "purchase_order_lines.id"],
+            name="fk_po_receipt_lines_order_line",
+        ),
+        CheckConstraint("quantity BETWEEN 1 AND 1000000", name="quantity_range"),
+        CheckConstraint("cardinality(serials) <= quantity", name="serials_count"),
+        UniqueConstraint(
+            "tenant_id", "receipt_id", "purchase_order_line_id", name="uq_po_receipt_lines_line"
+        ),
+        Index("ix_po_receipt_lines_order_line", "tenant_id", "purchase_order_line_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    receipt_id: Mapped[uuid.UUID]
+    purchase_order_line_id: Mapped[uuid.UUID]
+    quantity: Mapped[int] = mapped_column(Integer)
+    serials: Mapped[list[str]] = mapped_column(
+        ARRAY(String(100)), server_default=text("'{}'::varchar[]")
+    )
+
+
+class ProcurementSettings(TenantKeyed, Base):
+    """The tenant's procurement settings, created on first use (D-234: purchase order numbers).
+
+    The defaults keep `PO-142`. `po_restart_yearly` needs `po_with_year` (the check below and
+    domain/po_numbers.py), so a number never repeats.
+    """
+
+    __tablename__ = "procurement_settings"
+    __table_args__ = (
+        CheckConstraint("po_prefix ~ '^[A-Z]{2,6}$'", name="po_prefix_format"),
+        CheckConstraint("po_padding BETWEEN 0 AND 8", name="po_padding_range"),
+        CheckConstraint("po_with_year OR NOT po_restart_yearly", name="po_restart_needs_year"),
+    )
+
+    po_prefix: Mapped[str] = mapped_column(String(6), server_default="PO")
+    po_with_year: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    po_padding: Mapped[int] = mapped_column(Integer, server_default="0")
+    po_restart_yearly: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # B3 (0276; Haider: no self-approval on money): who approved an order may not receive it.
+    receive_separation: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)

@@ -1,6 +1,6 @@
 import { AppstoreOutlined, BulbOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Card, Flex, Input, Skeleton, Statistic, Typography } from 'antd';
+import { Alert, Card, Flex, Grid as AntGrid, Input, Skeleton, Statistic, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -164,6 +164,10 @@ export function HomePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { locale, mode, branding } = useAppearance();
+  const welcome = brandText(branding, 'welcomeText', locale);
+  const screens = AntGrid.useBreakpoint();
+  // A phone, as the layout decides it: the short placeholder fits the narrow box (Haider 12-16).
+  const phone = screens.md === false && (screens.xs === true || screens.sm === true);
   const session = useSession().data;
   const licence = useLicence();
   const catalog = licence.has('service_request');
@@ -209,19 +213,20 @@ export function HomePage() {
         <Typography.Title level={1} style={{ color: 'inherit', marginTop: 0 }}>
           {t('home.title', { name: session?.user.display_name ?? '' })}
         </Typography.Title>
-        {/* The tenant's welcome text, else its portal name, else ours (WP-017, REQ-PRT-016). */}
-        <Typography.Paragraph
-          style={{ color: 'inherit', marginBottom: 0, fontSize: 16, whiteSpace: 'pre-line' }}
-        >
-          {brandText(branding, 'welcomeText', locale) ??
-            brandText(branding, 'portalName', locale) ??
-            t('app.portal.name')}
-        </Typography.Paragraph>
+        {/* The tenant's welcome text only (WP-017, REQ-PRT-016). Haider 12-16: no portal name in
+            the banner; the header already names the portal. */}
+        {welcome !== undefined && (
+          <Typography.Paragraph
+            style={{ color: 'inherit', marginBottom: 0, fontSize: 16, whiteSpace: 'pre-line' }}
+          >
+            {welcome}
+          </Typography.Paragraph>
+        )}
         <Input.Search
           size="large"
           enterButton
           allowClear
-          placeholder={t('portal.search.placeholder')}
+          placeholder={t(phone ? 'portal.search.placeholder_phone' : 'portal.search.placeholder')}
           aria-label={t('portal.search.label')}
           data-testid="portal-home-search"
           style={{ marginTop: 16, maxWidth: 640 }}

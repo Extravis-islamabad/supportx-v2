@@ -170,7 +170,11 @@ class PurchaseOrderOut(_Withholding):
     vendor_id: uuid.UUID
     contract_id: uuid.UUID | None
     requester_id: uuid.UUID
-    cost_centre: str | None
+    cost_centre: str | None = Field(description="The cost centre's code (kept beside its ID).")
+    cost_centre_id: uuid.UUID | None = Field(
+        description="Organization's cost centre (D-231); empty on an older order whose text "
+        "named no centre."
+    )
     deliver_site_id: uuid.UUID | None
     deliver_note: str | None
     needed_by: date | None
@@ -218,6 +222,7 @@ class PurchaseOrderOut(_Withholding):
             contract_id=row.contract_id,
             requester_id=row.requester_id,
             cost_centre=row.cost_centre,
+            cost_centre_id=row.cost_centre_id,
             deliver_site_id=row.deliver_site_id,
             deliver_note=row.deliver_note,
             needed_by=row.needed_by,
@@ -281,7 +286,13 @@ class PurchaseOrderIn(BaseModel):
     vendor_id: uuid.UUID
     contract_id: uuid.UUID | None = None
     requester_id: uuid.UUID | None = None
-    cost_centre: str | None = Field(default=None, max_length=rules.COST_CENTRE_MAX)
+    cost_centre: str | None = Field(
+        default=None,
+        max_length=rules.COST_CENTRE_MAX,
+        description="A cost centre's code or English name (older clients); an unknown one is "
+        "refused. cost_centre_id wins when both are sent.",
+    )
+    cost_centre_id: uuid.UUID | None = None  # WP-065 B7 (D-231): the picker
     deliver_site_id: uuid.UUID | None = None
     deliver_note: str | None = Field(default=None, max_length=rules.DELIVER_NOTE_MAX)
     needed_by: date | None = None
@@ -299,7 +310,13 @@ class PurchaseOrderPatch(BaseModel):
     vendor_id: uuid.UUID | None = None
     contract_id: uuid.UUID | None = None
     requester_id: uuid.UUID | None = None
-    cost_centre: str | None = Field(default=None, max_length=rules.COST_CENTRE_MAX)
+    cost_centre: str | None = Field(
+        default=None,
+        max_length=rules.COST_CENTRE_MAX,
+        description="A cost centre's code or English name (older clients); an unknown one is "
+        "refused. cost_centre_id wins when both are sent.",
+    )
+    cost_centre_id: uuid.UUID | None = None  # WP-065 B7 (D-231): the picker
     deliver_site_id: uuid.UUID | None = None
     deliver_note: str | None = Field(default=None, max_length=rules.DELIVER_NOTE_MAX)
     needed_by: date | None = None

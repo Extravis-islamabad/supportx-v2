@@ -5,6 +5,7 @@ import { ApiError, usePublicAnswerSurvey, usePublicPeekSurvey } from '@supportx/
 import { describeError, useAppearance, useLabel } from '@supportx/ui';
 
 import { linkTenant, useFragmentToken } from '../publicLink';
+import { surveysOwnWords } from './closedWords';
 import { SurveyForm } from './SurveyForm';
 
 function levelInLink(): string | null {
@@ -39,9 +40,14 @@ export function PublicSurveyPage() {
         <Result
           status="info"
           title={
-            peek.error instanceof ApiError
-              ? describeError(peek.error, t).title
-              : t('errors.internal_error')
+            // ADM-072: the survey's own words for a closed link, as plain text, when it has some.
+            surveysOwnWords(peek.error) !== null ? (
+              <bdi data-testid="public-survey-own-words">{surveysOwnWords(peek.error)}</bdi>
+            ) : peek.error instanceof ApiError ? (
+              describeError(peek.error, t).title
+            ) : (
+              t('errors.internal_error')
+            )
           }
         />
       </div>
@@ -49,7 +55,17 @@ export function PublicSurveyPage() {
   } else if (done) {
     content = (
       <div data-testid="public-survey-done">
-        <Result status="success" title={t('portal.surveys.thanks')} />
+        <Result
+          status="success"
+          title={
+            // ADM-072: the survey's own thanks when the admin wrote one, as plain text.
+            peek.data !== undefined && peek.data.survey.thanks.trim() !== '' ? (
+              <bdi>{peek.data.survey.thanks}</bdi>
+            ) : (
+              t('portal.surveys.thanks')
+            )
+          }
+        />
       </div>
     );
   } else if (peek.data !== undefined) {

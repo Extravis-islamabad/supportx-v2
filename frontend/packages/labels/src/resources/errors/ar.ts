@@ -484,6 +484,7 @@ export const ar: LabelResource = {
     'لا يضيف هذه الخطوة إلا من يدير الأتمتة كلها، لأنها قد تتجاوز هذا النوع من السجلات.',
   'errors.field.automation_field_sealed':
     'لا يمكن للأتمتة استخدام هذا الحقل: قيمه مختومة، والقاعدة ستحفظها بلا تشفير.',
+  'errors.field.before_acquired': 'تاريخ الانتهاء قبل تاريخ الاقتناء.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
   'errors.field.before_start': 'لا يمكن أن تسبق النهاية البداية.',
   'errors.field.below_minimum': 'الحد الأدنى هو {{min}}.',
@@ -806,8 +807,6 @@ export const ar: LabelResource = {
   'errors.field.not_a_technician': 'لا يحقق في مشكلة إلا فني يعمل على المشكلات.',
   'errors.field.not_allowed': 'هذا غير مسموح مع القيم الأخرى.',
   'errors.field.not_allowed_for_notes': 'الملاحظات ليس لها مستلمون.',
-  'errors.field.not_available_yet':
-    'لا يمكن لمقدمي الطلبات إرفاق ملفات بالطلب بعد. اجعل هذا السؤال اختياريًا.',
   'errors.field.not_eligible': 'لا يمكن لهذا الشخص أو هذه المجموعة شغل هذا الدور.',
   'errors.field.not_for_personal': 'القالب الشخصي لك وحدك، فلا مجموعات له.',
   'errors.field.not_for_replies': 'قوالب الحل وحدها لها فئات.',
@@ -858,6 +857,10 @@ export const ar: LabelResource = {
   'errors.field.phone_not_valid': 'أدخل رقم هاتف: أرقام ومسافات و+ و- وأقواس.',
   'errors.field.plain_connection_refused': 'يُرفض الاتصال دون تشفير ما لم تسمح به.',
   'errors.field.plan_waits_in_a_loop': 'تنتظر هذه الخطوات بعضها بعضًا، فلا يمكن لأي منها أن تبدأ.',
+  'errors.field.po_padding_range': 'اختر من 0 إلى 8 أرقام.',
+  'errors.field.po_prefix_invalid': 'استخدم من 2 إلى 6 أحرف لاتينية كبيرة، مثل PO.',
+  'errors.field.po_restart_needs_year':
+    'أوقف «البدء من جديد كل سنة» أولًا. من دون السنة ستتكرر الأرقام.',
   'errors.field.port_not_allowed': 'استخدم منفذ بريد: 993 (TLS) أو 143.',
   'errors.field.private_key_unreadable': 'تعذّرت قراءة المفتاح الخاص: الصقه غير مشفر بصيغة PEM.',
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',
@@ -870,6 +873,12 @@ export const ar: LabelResource = {
   'errors.field.reason_required': 'اذكر السبب.',
   'errors.field.reassign_group_required':
     'هذا الشخص في عدة مجموعات: اختر المجموعة التي ينتقل إليها السجل.',
+  'errors.field.receipt_no_lines': 'أضف بندًا واحدًا على الأقل للاستلام.',
+  'errors.field.receipt_serial_repeated': 'هذا الرقم التسلسلي موجود بالفعل في هذا التسليم.',
+  'errors.field.receipt_serials_more_than_units': 'الأرقام التسلسلية أكثر من الوحدات المستلمة.',
+  'errors.field.receipt_site_required':
+    'اختر الموقع الذي استُلمت فيه البضائع: يُحفظ المخزون لكل موقع.',
+  'errors.field.receive_more_than_open': 'لم يتبقَّ على هذا البند سوى {{open}}.',
   'errors.field.recipient_shape': 'اختر الشخص أو المجموعة لهذا المستلم.',
   'errors.field.recipients_required': 'اختر شخصًا أو مجموعة واحدة على الأقل.',
   'errors.field.record_closed': 'لا يمكن ربط الحوادث المغلقة كحادث رئيسي أو فرعي.',
@@ -921,6 +930,10 @@ export const ar: LabelResource = {
   'errors.field.site_not_found': 'هذا الموقع غير موجود.',
   'errors.field.sla_test_field_unknown': 'هذا ليس حقلاً يمكن لشروط اتفاقية الخدمة استخدامه.',
   'errors.field.sla_test_value_invalid': 'هذه القيمة غير صالحة لهذا الحقل.',
+  'errors.field.software_licence_line_no_title': 'بند أمر الشراء هذا لا يحدد برنامجًا.',
+  'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
+  'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
+  'errors.field.software_licence_title_gone': 'أُزيل هذا البرنامج، لذا لا يمكن استلام الترخيص له.',
   'errors.field.software_suite_in_suite': 'لا يمكن أن تحتوي الحزمة على حزمة أخرى.',
   'errors.field.sso_certificate_expired': 'انتهت صلاحية الشهادة. اطلب شهادة سارية من مزوّد الهوية.',
   'errors.field.sso_certificate_missing': 'لا تحتوي البيانات الوصفية على شهادة توقيع.',
@@ -1017,6 +1030,7 @@ export const ar: LabelResource = {
   'errors.field.too_many_copies': 'أنشئ من نسخة واحدة إلى {{max}} نسخة في كل مرة.',
   'errors.field.too_many_decimals': 'استخدم {{max}} منازل عشرية كحد أقصى.',
   'errors.field.too_many_items': 'عدد الإدخالات كبير جدًا.',
+  'errors.field.too_many_keys': 'يحمل الترخيص 20 مفتاحًا على الأكثر.',
   'errors.field.too_many_keywords': 'استخدم 20 كلمة مفتاحية كحد أقصى لكل لغة.',
   'errors.field.too_many_levels': 'يُسمح بـ {{max}} مستويات تصعيد على الأكثر لكل هدف.',
   'errors.field.too_many_options': 'يمكن أن يحتوي السؤال على 50 خيارًا على الأكثر.',
@@ -1404,6 +1418,7 @@ export const ar: LabelResource = {
   'errors.purchase_order_not_deletable': 'لا يُنقل إلى سلة المهملات إلا أمر شراء مسودة أو ملغى.',
   'errors.purchase_order_not_editable': 'لا يمكن تغيير إلا أمر شراء مسودة.',
   'errors.purchase_order_not_found': 'أمر الشراء هذا غير موجود أو حُذف.',
+  'errors.purchase_order_not_receivable': 'لا يمكن استلام البضائع إلا مقابل أمر شراء تم طلبه.',
   'errors.quick_sign_in_not_configured':
     'تسجيل الدخول السريع غير مُعدّ على هذه البيئة: شغّل make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'رفض Keycloak تسجيل الدخول السريع هذا.',
@@ -1422,6 +1437,9 @@ export const ar: LabelResource = {
   'errors.reauth_required': 'أكّد هويتك للمتابعة: سجّل الدخول مجددًا ثم حاول مرة أخرى.',
   'errors.reauth_unavailable':
     'تسجّل مؤسستك دخولك عبر مزوّد لا يمكنه إعادة التأكيد عند الطلب. اطلب ذلك من مسؤول.',
+  'errors.receive_by_approver': 'وافقت على أمر الشراء هذا، لذا يجب أن يستلمه شخص آخر.',
+  'errors.receiving_unavailable':
+    'لا يمكن استلام البرمجيات كتراخيص الآن. حاول لاحقًا أو اسأل المسؤول.',
   'errors.recipient_deferred': 'طلب خادم بريد المستلم المحاولة لاحقًا.',
   'errors.recipient_refused': 'رفض خادم البريد المستلم.',
   'errors.record_closed': 'لا يمكن تغيير السجلات المغلقة أو الملغاة.',
@@ -1514,6 +1532,28 @@ export const ar: LabelResource = {
   'errors.software_category_in_use_two': 'يستخدم عنوانا برنامج هذه الفئة. انقلهما أولًا.',
   'errors.software_category_in_use_zero': 'لا تستخدم أي عناوين برمجيات هذه الفئة.',
   'errors.software_category_not_found': 'لم يُعثر على هذه الفئة.',
+  'errors.software_licence_keys_unreadable':
+    'لا يمكن قراءة مفاتيح الترخيص هذه الآن. حاول لاحقًا أو تواصل مع المسؤول.',
+  'errors.software_licence_not_found': 'لم يُعثر على هذا الترخيص.',
+  'errors.software_licence_type_built_in':
+    'لا يمكن تغيير نوع الترخيص المضمّن إلا في خياراته، ولا يمكن إزالته.',
+  'errors.software_licence_type_exists': 'يوجد نوع ترخيص آخر بهذا الاسم.',
+  'errors.software_licence_type_in_use_few': '{{count}} تراخيص تستخدم هذا النوع. غيّرها أولًا.',
+  'errors.software_licence_type_in_use_many': '{{count}} ترخيصًا يستخدم هذا النوع. غيّرها أولًا.',
+  'errors.software_licence_type_in_use_one': 'ترخيص واحد يستخدم هذا النوع. غيّره أولًا.',
+  'errors.software_licence_type_in_use_other': '{{count}} ترخيص يستخدم هذا النوع. غيّرها أولًا.',
+  'errors.software_licence_type_in_use_two': 'ترخيصان يستخدمان هذا النوع. غيّرهما أولًا.',
+  'errors.software_licence_type_in_use_zero': 'لا توجد تراخيص تستخدم هذا النوع.',
+  'errors.software_licence_type_not_found': 'لم يُعثر على نوع الترخيص هذا.',
+  'errors.software_licence_upgraded_few':
+    '{{count}} تراخيص ترقية تشير إلى هذا الترخيص. أزلها أولًا.',
+  'errors.software_licence_upgraded_many':
+    '{{count}} ترخيص ترقية يشير إلى هذا الترخيص. أزلها أولًا.',
+  'errors.software_licence_upgraded_one': 'ترخيص ترقية واحد يشير إلى هذا الترخيص. أزله أولًا.',
+  'errors.software_licence_upgraded_other':
+    '{{count}} ترخيص ترقية يشير إلى هذا الترخيص. أزلها أولًا.',
+  'errors.software_licence_upgraded_two': 'ترخيصا ترقية يشيران إلى هذا الترخيص. أزلهما أولًا.',
+  'errors.software_licence_upgraded_zero': 'لا توجد تراخيص ترقية تشير إلى هذا الترخيص.',
   'errors.software_manufacturer_exists': 'هناك جهة تصنيع أخرى بهذا الاسم.',
   'errors.software_manufacturer_not_found': 'لم يُعثر على جهة التصنيع هذه.',
   'errors.software_merge_same': 'لا يمكن دمج جهة التصنيع في نفسها.',

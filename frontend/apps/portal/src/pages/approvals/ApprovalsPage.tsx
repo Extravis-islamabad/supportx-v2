@@ -20,12 +20,13 @@ import {
 import { useEffect, useState } from 'react';
 
 import {
+  portalKeys,
   serviceRequestKeys,
   typeApprovalsKey,
   useApproveMany,
-  useMyApprovals,
   useMyDecidedApprovals,
-  useMyTypeApprovals,
+  usePortalInbox,
+  usePortalSummary,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
@@ -46,10 +47,11 @@ import { PreviewLocked } from '../../preview/PreviewLocked';
 import { usePreviewMode } from '../../preview/previewMode';
 import { ApprovalCard } from './ApprovalCard';
 import { DecisionDialog, type Waiting } from './DecisionDialog';
+import { OtherApprovals } from './OtherApprovals';
 import { isOld, waitedMs } from './waiting';
 
-// What waits for me and what I decided (under my approvals), and changes waiting for me (§8.3).
-const COVERS = [serviceRequestKeys.myApprovals, typeApprovalsKey('changes')] as const;
+// The one inbox list and its count (under portalKeys.all), and what I decided (§8.3).
+const COVERS = [portalKeys.all, serviceRequestKeys.myApprovals] as const;
 
 const COMMENT_MAX = 4000;
 const BULK_MAX = 20; // D-143: approve at most this many at once
@@ -72,9 +74,19 @@ export function ApprovalsPage() {
   const { format, isToday } = useDateTime();
   const queryClient = useQueryClient();
   const listFormat = useListFormat();
-  const mine = useMyApprovals();
-  // Optional: without changes on the plan it answers with an error and simply lists none.
-  const changes = useMyTypeApprovals('changes');
+  // Haider 12-16: ONE list (service requests, changes, other records) from the same service
+  // call as the summary's count, which the header, the home tile and the menu badge all show.
+  const inbox = usePortalInbox();
+  const summary = usePortalSummary();
+  // Every page loaded so far, merged (each page is oldest first across all kinds).
+  const pages = inbox.data?.pages ?? [];
+  const merged = <T extends { items: unknown[]; people: object }>(parts: T[]) => ({
+    items: parts.flatMap((part) => part.items) as T['items'],
+    people: Object.assign({}, ...parts.map((part) => part.people)) as T['people'],
+  });
+  const mine = { data: merged(pages.map((p) => p.service_requests)), isLoading: inbox.isLoading };
+  const changes = { data: merged(pages.map((p) => p.changes)) };
+  const others = pages.flatMap((p) => p.subjects.items);
   const decided = useMyDecidedApprovals();
   const approveMany = useApproveMany();
   // Bulk approve (WP-032 D6, REQ-PRT-008 AC1): the ones ticked, confirmed by name, one comment.
@@ -101,6 +113,7 @@ export function ApprovalsPage() {
   const refresh = (type: string) => {
     if (type === MY_APPROVALS_CHANGED) {
       // A request withdrawn meanwhile leaves the inbox live (AC3).
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
       void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
       void queryClient.invalidateQueries({ queryKey: typeApprovalsKey('changes') });
     }
@@ -118,14 +131,14 @@ export function ApprovalsPage() {
     { covers: COVERS },
   );
   const items: Waiting[] = [
-    ...(mine.data?.items ?? []).map((a) => ({ ...a, type: 'service-requests' as const })),
-    ...(changes.data?.items ?? []).map((a) => ({ ...a, type: 'changes' as const })),
+    ...mine.data.items.map((a) => ({ ...a, type: 'service-requests' as const })),
+    ...changes.data.items.map((a) => ({ ...a, type: 'changes' as const })),
     // Oldest waiting first across both kinds (Haider, 12-15): what waited longest is decided first.
   ].sort((x, y) => x.created_at.localeCompare(y.created_at));
   const people = {
     ...(decided.data?.people ?? {}),
-    ...(changes.data?.people ?? {}),
-    ...(mine.data?.people ?? {}),
+    ...changes.data.people,
+    ...mine.data.people,
   };
   const chosen = items.filter((a) => picked.includes(a.approval_id));
   // Bulk approval never asks a comment an item requires of its own: those are decided one by one.
@@ -149,16 +162,20 @@ export function ApprovalsPage() {
     (a) => a.decided_at != null && isToday(a.decided_at),
   ).length;
   const loading = mine.isLoading;
+  // The same number as the tile and the badge: the summary's exact total, from the one list.
+  const waitingCount = summary.data?.approvals ?? items.length + others.length;
+  // More wait than the pages loaded so far: say how many are shown, and load the next page.
+  const shownCount = items.length + others.length;
   return (
     <ListPage
       testId="portal-approvals-page"
-      header={<PageHeader title={t('portal.approvals.title')} count={items.length} />}
+      header={<PageHeader title={t('portal.approvals.title')} count={waitingCount} />}
       kpis={
         <Row gutter={[12, 12]}>
           <Col xs={12} md={8}>
             <KpiTile
               label={t('portal.approvals.kpi_waiting')}
-              value={items.length}
+              value={waitingCount}
               testId="portal-approvals-kpi-waiting"
             />
           </Col>
@@ -186,7 +203,7 @@ export function ApprovalsPage() {
       filters={
         <FilterBar
           view={
-            (changes.data?.items ?? []).length > 0 ? (
+            changes.data.items.length > 0 ? (
               <Segmented<'all' | Waiting['type']>
                 value={kind}
                 onChange={(value) => {
@@ -279,7 +296,7 @@ export function ApprovalsPage() {
             </Col>
           ))}
         </Row>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && others.length === 0 ? (
         <Card data-testid="portal-approvals">
           <Empty
             description={
@@ -292,7 +309,7 @@ export function ApprovalsPage() {
             }
           />
         </Card>
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && items.length > 0 ? (
         <Card data-testid="portal-approvals">
           <Empty description={t('portal.approvals.no_match')} />
         </Card>
@@ -326,6 +343,26 @@ export function ApprovalsPage() {
             </Col>
           ))}
         </Row>
+      )}
+      {others.length > 0 && <OtherApprovals items={others} />}
+      {inbox.hasNextPage && (
+        <Flex align="center" justify="center" gap={12} data-testid="portal-approvals-more">
+          <Typography.Text type="secondary">
+            {t('portal.approvals.showing', {
+              shown: String(shownCount),
+              total: String(waitingCount),
+            })}
+          </Typography.Text>
+          <Button
+            loading={inbox.isFetchingNextPage}
+            onClick={() => {
+              void inbox.fetchNextPage();
+            }}
+            data-testid="portal-approvals-load-more"
+          >
+            {t('portal.approvals.load_more')}
+          </Button>
+        </Flex>
       )}
       {picked.length > 0 && (
         // The selection stays in reach while scrolling, as the console's list selection bar.
