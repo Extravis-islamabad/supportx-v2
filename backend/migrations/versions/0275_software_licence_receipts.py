@@ -8,7 +8,7 @@ of one receipt each make their own. Expand only: nullable, no data
 step (every licence so far was added by hand). The table already forces RLS.
 
 Revision ID: 0275
-Revises: 0254 (main's head now; re-pointed to main's head at its queue turn)
+Revises: 0271 (main's head at its queue turn, after #1004)
 Created: 2026-12-17
 """
 
@@ -18,7 +18,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0275"
-down_revision: str | None = "0254"  # main's head now; re-pointed at its queue turn
+down_revision: str | None = "0271"  # main's head at its queue turn (after #1004)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

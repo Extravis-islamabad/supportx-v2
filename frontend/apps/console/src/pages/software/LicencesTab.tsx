@@ -579,6 +579,7 @@ function LicenceDialog({
           onChange={(cost_centre_id) => {
             set({ cost_centre_id });
           }}
+          id="licence-cost-centre"
           testId="licence-cost-centre"
         />
         {access.can('purchase_orders.view') && (

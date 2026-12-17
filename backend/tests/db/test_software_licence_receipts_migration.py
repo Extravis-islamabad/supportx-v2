@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0254"  # 0275's down revision (re-pointed with it at its queue turn)
+BEFORE = "0271"  # 0275's down revision (re-pointed at its queue turn)
 
 
 async def _has_column(url: str) -> bool:
