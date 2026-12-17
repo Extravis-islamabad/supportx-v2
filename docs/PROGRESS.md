@@ -921,8 +921,11 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   picker, and the cost centre through lane B's organisation port (D-231). Follow-ups: the licence
   types admin screen (built-in types cover the demo); the cost centre's default from the PO after
   lane B's 0271.
-- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3): `assets.receive_licences` inside lane B's
-  receiving; the PO, contract and vendor pages show their licences.
+- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3; 0275): `assets.receive_licences` inside lane B's
+  receiving; the PO, contract and vendor pages show their licences. The port is built (2026-12-17):
+  one licence per receipt line, idempotent on the receipt, procurement passing every field (rule
+  5e); `assets.licences_for_po` for the order page. The demo journey (PO received → licence) lands
+  with lane B's B3 receiving.
 - [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
 - [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
 - [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).

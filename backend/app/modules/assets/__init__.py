@@ -52,6 +52,7 @@ from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     erasure_mentions,
+    licence_receiving,
     licences,
     notifications,
     person_data,
@@ -82,6 +83,12 @@ from app.modules.assets.service.handover import HANDED_OVER, AssetHandover, hand
 from app.modules.assets.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.assets.service.imports import run_asset_imports
 from app.modules.assets.service.labels import on_label_requested
+from app.modules.assets.service.licence_receiving import (
+    PoLicences,
+    ReceivedLicence,
+    licences_for_po,
+    receive_licences,
+)
 from app.modules.assets.service.linked import (
     VISIBLE_IDS_MAX,
     LinkedRecord,
@@ -129,7 +136,11 @@ from app.modules.assets.service.valuations import WHEN_READ_ONLY as VALUATIONS_R
 from app.modules.assets.service.valuations import valuation_sweep
 from app.modules.assets.service.views import LIST_SPECS
 from app.modules.organization import register_cost_centre_usage
-from app.modules.procurement import register_item_resolver, register_vendor_usage
+from app.modules.procurement import (
+    register_item_resolver,
+    register_licence_receiver,
+    register_vendor_usage,
+)
 from app.shared.events import ConsumerSpec
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.list_settings import register_list
@@ -174,6 +185,8 @@ PERMISSIONS = (
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
 register_vendor_usage(assets_naming_vendor)
+# WP-065 L3: procurement's receiving makes licences here (it can't import assets: a cycle).
+register_licence_receiver(licence_receiving.receive_from_po)
 # WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
 register_cost_centre_usage(asset_cost_centre_count)
 # WP-065 L2: a cost centre a software licence names can't be removed either.
@@ -291,6 +304,9 @@ __all__ = [
     "DraftPurchaseRequests",
     "LinkedRecord",
     "LinkedRecords",
+    # WP-065 L3: procurement's receiving makes licences; its order page lists them.
+    "PoLicences",
+    "ReceivedLicence",
     "ScanFailure",
     "ScanResult",
     "ScanSource",
@@ -305,8 +321,10 @@ __all__ = [
     "check_sync_filter",
     "email_includes_assets",
     "handover_asset",
+    "licences_for_po",
     "module",
     "owners_of",
+    "receive_licences",
     "record_scan",
     "register_disposal_guard",
     "register_draft_purchase_requests",

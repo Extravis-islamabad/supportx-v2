@@ -1132,6 +1132,8 @@ export const ur: LabelResource = {
   'software.licences.no_lines': 'اس آرڈر میں اس سافٹ ویئر کے لیے کوئی لائن نہیں۔',
   'software.licences.none': 'ابھی کوئی لائسنس نہیں۔',
   'software.licences.perpetual': 'مستقل',
+  'software.licences.quantity_help':
+    'کتنی تنصیبات یا صارفین خریدے گئے۔ صرف لامحدود لائسنس قسم کے لیے خالی چھوڑیں۔',
   'software.licences.restricted': 'محدود',
   'software.licences.reveal': 'ظاہر کریں',
   'software.licences.revealed_help':

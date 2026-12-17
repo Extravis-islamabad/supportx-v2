@@ -1007,6 +1007,8 @@ export const ur: LabelResource = {
     'یہ خریداری آرڈر لائن سافٹ ویئر کے لیے نہیں ہے۔',
   'errors.field.software_licence_line_other_title':
     'یہ خریداری آرڈر لائن کسی دوسرے سافٹ ویئر کے لیے ہے۔',
+  'errors.field.software_licence_title_gone':
+    'یہ سافٹ ویئر ہٹا دیا گیا ہے، اس لیے اس کا لائسنس وصول نہیں کیا جا سکتا۔',
   'errors.field.software_suite_in_suite': 'سوئٹ میں دوسرا سوئٹ نہیں ہو سکتا۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',

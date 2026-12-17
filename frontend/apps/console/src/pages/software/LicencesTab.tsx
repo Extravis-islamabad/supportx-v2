@@ -500,6 +500,8 @@ function LicenceDialog({
           <Form.Item
             label={t('software.licences.col.owned')}
             htmlFor="licence-quantity"
+            // The coordinator's #993 QA: an empty "Owned" reads "Unlimited" in the list.
+            extra={t('software.licences.quantity_help')}
             style={{ flex: '0 1 160px' }}
           >
             <InputNumber

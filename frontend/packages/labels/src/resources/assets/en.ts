@@ -1129,6 +1129,8 @@ export const en = {
   'software.licences.no_lines': 'This order has no software line for this title.',
   'software.licences.none': 'No licences yet.',
   'software.licences.perpetual': 'Perpetual',
+  'software.licences.quantity_help':
+    'How many installations or users were bought. Leave empty only for an unlimited licence type.',
   'software.licences.restricted': 'Restricted',
   'software.licences.reveal': 'Reveal',
   'software.licences.revealed_help':

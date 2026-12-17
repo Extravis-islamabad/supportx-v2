@@ -44,6 +44,13 @@ from app.modules.procurement.service.purchase_orders import (
     purchase_order_lines,
 )
 from app.modules.procurement.service.realtime import CHANNELS, ROUTES
+from app.modules.procurement.service.receivers import (
+    LicenceReceipt,
+    LicenceReceiver,
+    LicenceRef,
+    licence_receiver,
+    register_licence_receiver,
+)
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -126,15 +133,21 @@ __all__ = [
     "VENDORS_MANAGE",
     "ContractRef",
     "CoveredItem",
+    # WP-065 L3: a received software line becomes licences in assets (registered there).
+    "LicenceReceipt",
+    "LicenceReceiver",
+    "LicenceRef",
     "PoLineRef",
     "contract_refs",
     "create_vendor",
     "find_vendor",
     "find_vendor_id",
     "find_vendors",
+    "licence_receiver",
     "module",
     "purchase_order_lines",
     "register_item_resolver",
+    "register_licence_receiver",
     "register_vendor_usage",
     "unregister_item_resolver",
     "update_vendor",

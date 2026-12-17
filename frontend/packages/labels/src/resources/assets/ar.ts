@@ -1203,6 +1203,8 @@ export const ar: LabelResource = {
   'software.licences.no_lines': 'لا يحتوي هذا الأمر على بند برنامج لهذا البرنامج.',
   'software.licences.none': 'لا توجد تراخيص بعد.',
   'software.licences.perpetual': 'دائم',
+  'software.licences.quantity_help':
+    'عدد التثبيتات أو المستخدمين المشترى. اتركه فارغًا فقط لنوع ترخيص غير محدود.',
   'software.licences.restricted': 'مقيّد',
   'software.licences.reveal': 'كشف',
   'software.licences.revealed_help':
