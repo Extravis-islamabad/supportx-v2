@@ -1001,6 +1001,8 @@ export const en = {
     'This purchase order line is not for software.',
   'errors.field.software_licence_line_other_title':
     'This purchase order line is for a different software title.',
+  'errors.field.software_licence_title_gone':
+    'This software title was removed, so the licence cannot be received against it.',
   'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',

@@ -500,6 +500,8 @@ function LicenceDialog({
           <Form.Item
             label={t('software.licences.col.owned')}
             htmlFor="licence-quantity"
+            // The coordinator's #993 QA: an empty "Owned" reads "Unlimited" in the list.
+            extra={t('software.licences.quantity_help')}
             style={{ flex: '0 1 160px' }}
           >
             <InputNumber
@@ -577,6 +579,7 @@ function LicenceDialog({
           onChange={(cost_centre_id) => {
             set({ cost_centre_id });
           }}
+          id="licence-cost-centre"
           testId="licence-cost-centre"
         />
         {access.can('purchase_orders.view') && (

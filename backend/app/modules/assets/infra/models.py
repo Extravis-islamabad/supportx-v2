@@ -1601,6 +1601,14 @@ class SoftwareLicence(TenantEntity):
             postgresql_where=text("deleted_at IS NULL AND purchase_order_id IS NOT NULL"),
         ),
         Index(
+            "uq_software_licences_tenant_receipt_key",
+            "tenant_id",
+            "receipt_key",
+            "purchase_order_line_id",
+            unique=True,
+            postgresql_where=text("receipt_key IS NOT NULL"),
+        ),
+        Index(
             "ix_software_licences_cost_centre",
             "tenant_id",
             "cost_centre_id",
@@ -1636,6 +1644,8 @@ class SoftwareLicence(TenantEntity):
     purchase_order_id: Mapped[uuid.UUID | None]
     contract_id: Mapped[uuid.UUID | None]
     description: Mapped[str | None] = mapped_column(Text)
+    # WP-065 L3 (0275): the purchase order receipt that made it (procurement's receiving).
+    receipt_key: Mapped[str | None] = mapped_column(String(64))
 
 
 class SoftwareSuiteMember(TenantKeyed, Base):

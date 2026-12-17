@@ -929,6 +929,7 @@ export const ar: LabelResource = {
   'errors.field.software_licence_line_no_title': 'بند أمر الشراء هذا لا يحدد برنامجًا.',
   'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
   'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
+  'errors.field.software_licence_title_gone': 'أُزيل هذا البرنامج، لذا لا يمكن استلام الترخيص له.',
   'errors.field.software_suite_in_suite': 'لا يمكن أن تحتوي الحزمة على حزمة أخرى.',
   'errors.field.sso_certificate_expired': 'انتهت صلاحية الشهادة. اطلب شهادة سارية من مزوّد الهوية.',
   'errors.field.sso_certificate_missing': 'لا تحتوي البيانات الوصفية على شهادة توقيع.',
