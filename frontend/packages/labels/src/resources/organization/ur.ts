@@ -155,6 +155,17 @@ export const ur: LabelResource = {
   'organization.field.site_id': 'سائٹ',
   'organization.field.site_ids': 'زیرِ خدمت سائٹس',
   'organization.field.time_zone': 'ٹائم زون',
+  'organization.group.disable.confirm': 'غیر فعال کریں',
+  'organization.group.disable.fallback':
+    'یہ متبادل گروپ ہے: کسی اصول سے نہ ملنے والے نئے ٹکٹوں کا کوئی گروپ نہیں ہوگا۔',
+  'organization.group.disable.hidden_one': '1 اصول جو آپ نہیں دیکھ سکتے یہ گروپ استعمال کرتا ہے۔',
+  'organization.group.disable.hidden_other':
+    '{{count}} اصول جو آپ نہیں دیکھ سکتے یہ گروپ استعمال کرتے ہیں۔',
+  'organization.group.disable.intro':
+    'یہ فعال اصول ٹکٹ اس گروپ کو بھیجتے ہیں۔ غیر فعال ہونے کے بعد یہ اسے چھوڑ دیتے ہیں، اور اگلا اصول یا متبادل گروپ فیصلہ کرتا ہے۔',
+  'organization.group.disable.more_one': 'اور 1 مزید',
+  'organization.group.disable.more_other': 'اور {{count}} مزید',
+  'organization.group.disable.title': 'یہ گروپ غیر فعال کریں؟',
   'organization.groups': 'سپورٹ گروپ',
   'organization.groups.add': 'گروپ شامل کریں',
   'organization.groups.edit': 'گروپ میں ترمیم',

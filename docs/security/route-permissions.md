@@ -1020,6 +1020,7 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/organization/groups/{unit_id}` | `groups.manage` | groups.manage: all | - |
 | DELETE | `/api/v1/organization/groups/{unit_id}/members/{user_id}` | `groups.manage` | groups.manage: all | - |
 | PUT | `/api/v1/organization/groups/{unit_id}/members/{user_id}` | `groups.manage` | groups.manage: all | - |
+| GET | `/api/v1/organization/groups/{unit_id}/used-by` | `groups.manage` | groups.manage: all | - |
 | GET | `/api/v1/organization/settings` | signed_in | - | - |
 | PATCH | `/api/v1/organization/settings` | signed_in | - | - |
 | GET | `/api/v1/organization/sites` | `sites.view` | sites.view: all | - |

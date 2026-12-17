@@ -997,6 +997,7 @@ export {
 } from './users';
 export { readPending, type PendingPreferences } from './pendingPreferences';
 export {
+  groupUsedBy,
   useStructure,
   useStructureChange,
   type DepartmentIn,
@@ -1008,6 +1009,7 @@ export {
   type GroupIn,
   type GroupOut,
   type GroupPatch,
+  type GroupUsedBy,
   type SiteIn,
   type SiteOut,
   type SitePatch,
