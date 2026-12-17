@@ -445,12 +445,6 @@ def question_problems(questions: Sequence[Question]) -> list[Problem]:
         elif q.required and QuestionAudience.REQUESTER not in q.shown_to:
             # Nobody on the form could answer it.
             found.append((f"{at}.required", "not_allowed"))
-        elif q.required and q.kind is QuestionKind.ATTACHMENT:
-            # INTERIM (coordinator, 2026-12-16): requesters can't send files with a form yet
-            # (the portal and console show a hint instead of an upload), so a required file
-            # question makes the item impossible to request. Lifted when portal uploads land
-            # (D-237, lane C), whose PR removes this branch and NOT_AVAILABLE_YET with a test.
-            found.append((f"{at}.required", NOT_AVAILABLE_YET))
         if q.default is not None and (
             q.kind in {QuestionKind.ATTACHMENT, QuestionKind.PERSON, QuestionKind.TABLE}
             or q.kind in LOOKUP_KINDS
@@ -1062,7 +1056,4 @@ def request_again(questions: Sequence[Question], answers: Mapping[str, Any]) -> 
 
 
 # The field-problem codes this module adds for item forms (tests/test_error_labels.py reads them).
-NOT_AVAILABLE_YET = "not_available_yet"  # errors.field.not_available_yet; INTERIM until D-237
-FIELD_PROBLEMS = frozenset(
-    {"not_shown", "unknown_section", "too_many_rows", "not_visible", "not_available_yet"}
-)
+FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section", "too_many_rows", "not_visible"})
