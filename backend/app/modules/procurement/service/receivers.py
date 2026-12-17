@@ -18,6 +18,7 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity_access import Subject
+from app.shared.history import Source
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +39,9 @@ class LicenceReceipt:
     unit_cost: Decimal | None
     currency: str | None
     cost_centre_id: uuid.UUID | None = None
+    # Where the receiving came from (the console, the API): the licence's history says so
+    # (lane B's #1006 note).
+    source: Source = "api"
 
 
 @dataclass(frozen=True, slots=True)

@@ -12,8 +12,9 @@ assets only refuses a quantity below one.
 
 One licence per receipt line, with the received quantity; a later partial receipt of the same
 line makes a new licence (its own date, cost and key), so each delivery stays traceable. The
-receipt's ID is kept as `receipt_key` (unique per tenant): the same receipt reaching here again
-returns the licence it already made, never a second one.
+receipt's ID is kept as `receipt_key`, unique per tenant with the line: the same receipt line
+reaching here again returns the licence it already made, and two lines of one receipt each make
+their own.
 
 `licences_for_po` gives procurement's order page the licences received against an order.
 """
@@ -127,12 +128,15 @@ async def receive_licences(  # noqa: PLR0913 - the receipt as procurement passes
     as receiving is their job). Idempotent on `receipt_id`.
     """
     tenant = _tenant(session)
+    # Receipt AND line (lane B's #1006 review): one receipt can hold several software lines.
     kept = await session.scalar(
         select(SoftwareLicence).where(
-            SoftwareLicence.tenant_id == tenant, SoftwareLicence.receipt_key == str(receipt_id)
+            SoftwareLicence.tenant_id == tenant,
+            SoftwareLicence.receipt_key == str(receipt_id),
+            SoftwareLicence.purchase_order_line_id == line_id,
         )
     )
-    if kept is not None:  # the same receipt again: what it already made
+    if kept is not None:  # the same receipt line again: what it already made
         return [ReceivedLicence(kept.id, kept.display_id, kept.quantity or 0)]
     if title_id is None:
         _refuse("purchase_order_line_id", NO_TITLE)
@@ -201,6 +205,7 @@ async def receive_from_po(
         unit_cost=receipt.unit_cost,
         currency=receipt.currency,
         cost_centre_id=receipt.cost_centre_id,
+        source=receipt.source,
     )
     return [LicenceRef(m.id, m.display_id, m.quantity) for m in made]
 

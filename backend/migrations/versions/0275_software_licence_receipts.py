@@ -1,8 +1,10 @@
 """WP-065 L3: a licence remembers the purchase order receipt that made it (REQ-SAM-010 AC3).
 
 `software_licences.receipt_key`: the receipt's ID, set only on licences procurement's receiving
-made (lane B's B3, in its own transaction). Unique per tenant among the licences that have one,
-so a receipt reaching assets twice can never make two licences. Expand only: nullable, no data
+made (lane B's B3, in its own transaction). One receipt can hold several software lines, so the
+key is the receipt AND the line (lane B's #1006 review): unique per tenant among the licences
+that have one, so a receipt line reaching assets twice can never make two licences, and two lines
+of one receipt each make their own. Expand only: nullable, no data
 step (every licence so far was added by hand). The table already forces RLS.
 
 Revision ID: 0275
@@ -30,7 +32,7 @@ def upgrade() -> None:
     op.create_index(
         INDEX,
         TABLE,
-        ["tenant_id", "receipt_key"],
+        ["tenant_id", "receipt_key", "purchase_order_line_id"],
         unique=True,
         postgresql_where=sa.text("receipt_key IS NOT NULL"),
     )

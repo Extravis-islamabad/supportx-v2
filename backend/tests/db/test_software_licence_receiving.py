@@ -173,3 +173,22 @@ async def test_procurements_registry_reaches_assets_receiver(world: World) -> No
         )
     assert made.quantity == 3
     assert made.display_id.startswith("LIC-")
+
+
+async def test_two_lines_of_one_receipt_make_two_licences_and_each_repeat_its_own(
+    world: World,
+) -> None:
+    """Lane B's #1006 review: one delivery can hold Microsoft 365 x50 and Acrobat x10; the key
+    is the receipt AND the line, so neither line ever gets the other's licence."""
+    a = world.a
+    office, acrobat = await _title(world, a), await _title(world, a)
+    receipt_id, order = uuid.uuid4(), uuid.uuid4()
+    first_line = _receipt(office, receipt_id=receipt_id, purchase_order_id=order, quantity=50)
+    second_line = _receipt(acrobat, receipt_id=receipt_id, purchase_order_id=order, quantity=10)
+    [m365] = await _receive(world, a, **first_line)
+    [pdf] = await _receive(world, a, **second_line)
+    assert m365.id != pdf.id
+    assert (m365.quantity, pdf.quantity) == (50, 10)
+    [m365_again] = await _receive(world, a, **first_line)
+    [pdf_again] = await _receive(world, a, **second_line)
+    assert (m365_again.id, pdf_again.id) == (m365.id, pdf.id)

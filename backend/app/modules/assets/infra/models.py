@@ -1604,6 +1604,7 @@ class SoftwareLicence(TenantEntity):
             "uq_software_licences_tenant_receipt_key",
             "tenant_id",
             "receipt_key",
+            "purchase_order_line_id",
             unique=True,
             postgresql_where=text("receipt_key IS NOT NULL"),
         ),
