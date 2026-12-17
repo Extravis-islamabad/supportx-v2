@@ -23,6 +23,7 @@ import {
   useLabel,
 } from '@supportx/ui';
 
+import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { UserPicker } from '../incidents/pickers';
 
 interface Draft {
@@ -30,7 +31,7 @@ interface Draft {
   vendor_id?: string;
   contract_id?: string | null;
   requester_id: string | null;
-  cost_centre?: string;
+  cost_centre_id?: string | null;
   deliver_site_id?: string | null;
   deliver_note?: string;
   needed_by?: Dayjs | null;
@@ -47,7 +48,7 @@ function draftOf(order: PurchaseOrder | undefined): Draft {
     vendor_id: order.vendor_id,
     contract_id: order.contract_id,
     requester_id: order.requester_id,
-    cost_centre: order.cost_centre ?? '',
+    cost_centre_id: order.cost_centre_id,
     deliver_site_id: order.deliver_site_id,
     deliver_note: order.deliver_note ?? '',
     needed_by: order.needed_by === null ? null : dayjs(order.needed_by),
@@ -64,7 +65,7 @@ function bodyOf(draft: Draft): PurchaseOrderPatch & { title: string; vendor_id: 
     vendor_id: draft.vendor_id ?? '',
     contract_id: draft.contract_id ?? null,
     requester_id: draft.requester_id ?? undefined,
-    cost_centre: text(draft.cost_centre),
+    cost_centre_id: draft.cost_centre_id ?? null,
     deliver_site_id: draft.deliver_site_id ?? null,
     deliver_note: text(draft.deliver_note),
     needed_by: draft.needed_by?.format(DAY) ?? null,
@@ -234,12 +235,15 @@ export function PurchaseOrderFormDrawer({
           />
         </Form.Item>
         <Flex gap={12} wrap>
-          <Form.Item
-            name="cost_centre"
-            label={t('purchase_order.field.cost_centre')}
-            style={{ flex: '1 1 220px' }}
-          >
-            <Input count={lengthLimit(100)} data-testid="purchase-order-form-cost-centre" />
+          {/* WP-065 B7 (0271): the organization's cost centres; a retired one on the order
+              stays shown by its code. */}
+          <Form.Item name="cost_centre_id" noStyle>
+            <CostCentrePicker
+              id="purchase-order-cost-centre"
+              labelKey="purchase_order.field.cost_centre"
+              currentCode={order?.cost_centre ?? null}
+              testId="purchase-order-form-cost-centre"
+            />
           </Form.Item>
           <Form.Item
             name="needed_by"
