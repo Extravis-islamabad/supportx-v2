@@ -2124,6 +2124,7 @@ export const ar: LabelResource = {
   'portal.approvals.kpi_decided_today': 'تم البت فيها اليوم',
   'portal.approvals.kpi_old': 'تنتظر أكثر من يومين',
   'portal.approvals.kpi_waiting': 'بانتظارك',
+  'portal.approvals.load_more': 'عرض المزيد',
   'portal.approvals.needs_comment': 'تتطلب تعليقًا',
   'portal.approvals.no_estimate': 'لا يوجد تقدير',
   'portal.approvals.no_match': 'لا توجد موافقة تطابق عوامل التصفية هذه.',
@@ -2134,6 +2135,7 @@ export const ar: LabelResource = {
   'portal.approvals.pick_all': 'حدّد حتى {{max}}',
   'portal.approvals.search': 'ابحث بالمعرّف أو الموضوع',
   'portal.approvals.selected': 'المحدد: {{count}}',
+  'portal.approvals.showing': 'عرض {{shown}} من {{total}}',
   'portal.approvals.skipped':
     'لم تتم الموافقة لأنها تغيّرت في الأثناء: {{ids}}. افتح كلًا منها لمعرفة السبب.',
   'portal.approvals.title': 'الموافقات',
