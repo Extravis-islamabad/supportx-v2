@@ -945,6 +945,12 @@ export const ur: LabelResource = {
   'errors.field.reason_required': 'وجہ بتائیں۔',
   'errors.field.reassign_group_required':
     'یہ فرد کئی گروپوں میں ہیں: وہ گروپ چنیں جس میں ریکارڈ جائے گا۔',
+  'errors.field.receipt_no_lines': 'وصول کرنے کے لیے کم از کم ایک سطر شامل کریں۔',
+  'errors.field.receipt_serial_repeated': 'یہ سیریل نمبر اس ترسیل میں پہلے سے موجود ہے۔',
+  'errors.field.receipt_serials_more_than_units': 'سیریل نمبر وصول شدہ اکائیوں سے زیادہ ہیں۔',
+  'errors.field.receipt_site_required':
+    'وہ سائٹ منتخب کریں جہاں سامان وصول ہوا: اسٹاک ہر سائٹ کے لیے الگ رکھا جاتا ہے۔',
+  'errors.field.receive_more_than_open': 'اس سطر پر صرف {{open}} باقی ہیں۔',
   'errors.field.recipient_shape': 'اس وصول کنندہ کے لیے شخص یا گروپ منتخب کریں۔',
   'errors.field.recipients_required': 'کم از کم ایک شخص یا گروپ منتخب کریں۔',
   'errors.field.record_closed': 'بند واقعات کو مرکزی یا ذیلی کے طور پر نہیں جوڑا جا سکتا۔',
@@ -1541,6 +1547,8 @@ export const ur: LabelResource = {
     'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
   'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
   'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
+  'errors.purchase_order_not_receivable':
+    'سامان صرف آرڈر شدہ خریداری آرڈر کے مقابل وصول کیا جا سکتا ہے۔',
   'errors.quick_sign_in_not_configured':
     'اس اسٹیک پر فوری سائن اِن سیٹ اپ نہیں: make dev-quick-sign-in چلائیں۔',
   'errors.quick_sign_in_refused': 'Keycloak نے یہ فوری سائن اِن مسترد کر دیا۔',
@@ -1559,6 +1567,10 @@ export const ur: LabelResource = {
     'جاری رکھنے کے لیے تصدیق کریں کہ یہ آپ ہیں: دوبارہ سائن اِن کریں، پھر ایک بار پھر کوشش کریں۔',
   'errors.reauth_unavailable':
     'آپ کی تنظیم آپ کو ایسے فراہم کنندہ کے ذریعے سائن اِن کرتی ہے جو درخواست پر دوبارہ تصدیق نہیں کر سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
+  'errors.receive_by_approver':
+    'آپ نے یہ خریداری آرڈر منظور کیا، اس لیے کسی اور کو اسے وصول کرنا ہوگا۔',
+  'errors.receiving_unavailable':
+    'سافٹ ویئر ابھی لائسنس میں وصول نہیں کیا جا سکتا۔ بعد میں کوشش کریں یا منتظم سے پوچھیں۔',
   'errors.recipient_deferred': 'وصول کنندہ کے میل سرور نے بعد میں کوشش کرنے کو کہا۔',
   'errors.recipient_refused': 'میل سرور نے وصول کنندہ رد کر دیا۔',
   'errors.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',

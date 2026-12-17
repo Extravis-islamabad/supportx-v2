@@ -6640,6 +6640,43 @@
         "type": "object"
       }
     },
+    "procurement.receipt.recorded": {
+      "1": {
+        "description": "Goods were taken in against a purchase order (WP-065 B3): one receipt, append-only.\n\nIDs and counts only, never an amount (money is for purchase_orders.view_costs, D-164). The\norder itself also emits `purchase_order.changed` (`lines_changed`, and its status when\nreceiving moves it), so lists and the record update live from that event.",
+        "properties": {
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          },
+          "purchase_order_line_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Purchase Order Line Ids",
+            "type": "array"
+          },
+          "receipt_id": {
+            "format": "uuid",
+            "title": "Receipt Id",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "purchase_order_id",
+          "purchase_order_line_ids",
+          "units"
+        ],
+        "title": "PoReceiptRecorded",
+        "type": "object"
+      }
+    },
     "procurement.settings.changed": {
       "1": {
         "description": "The tenant's procurement settings changed (D-234: purchase order numbers).\n\nChanged field names only; the settings screens read the values through the API.",

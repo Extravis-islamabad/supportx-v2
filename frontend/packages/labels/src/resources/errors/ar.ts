@@ -875,6 +875,12 @@ export const ar: LabelResource = {
   'errors.field.reason_required': 'اذكر السبب.',
   'errors.field.reassign_group_required':
     'هذا الشخص في عدة مجموعات: اختر المجموعة التي ينتقل إليها السجل.',
+  'errors.field.receipt_no_lines': 'أضف بندًا واحدًا على الأقل للاستلام.',
+  'errors.field.receipt_serial_repeated': 'هذا الرقم التسلسلي موجود بالفعل في هذا التسليم.',
+  'errors.field.receipt_serials_more_than_units': 'الأرقام التسلسلية أكثر من الوحدات المستلمة.',
+  'errors.field.receipt_site_required':
+    'اختر الموقع الذي استُلمت فيه البضائع: يُحفظ المخزون لكل موقع.',
+  'errors.field.receive_more_than_open': 'لم يتبقَّ على هذا البند سوى {{open}}.',
   'errors.field.recipient_shape': 'اختر الشخص أو المجموعة لهذا المستلم.',
   'errors.field.recipients_required': 'اختر شخصًا أو مجموعة واحدة على الأقل.',
   'errors.field.record_closed': 'لا يمكن ربط الحوادث المغلقة كحادث رئيسي أو فرعي.',
@@ -1414,6 +1420,7 @@ export const ar: LabelResource = {
   'errors.purchase_order_not_deletable': 'لا يُنقل إلى سلة المهملات إلا أمر شراء مسودة أو ملغى.',
   'errors.purchase_order_not_editable': 'لا يمكن تغيير إلا أمر شراء مسودة.',
   'errors.purchase_order_not_found': 'أمر الشراء هذا غير موجود أو حُذف.',
+  'errors.purchase_order_not_receivable': 'لا يمكن استلام البضائع إلا مقابل أمر شراء تم طلبه.',
   'errors.quick_sign_in_not_configured':
     'تسجيل الدخول السريع غير مُعدّ على هذه البيئة: شغّل make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'رفض Keycloak تسجيل الدخول السريع هذا.',
@@ -1432,6 +1439,9 @@ export const ar: LabelResource = {
   'errors.reauth_required': 'أكّد هويتك للمتابعة: سجّل الدخول مجددًا ثم حاول مرة أخرى.',
   'errors.reauth_unavailable':
     'تسجّل مؤسستك دخولك عبر مزوّد لا يمكنه إعادة التأكيد عند الطلب. اطلب ذلك من مسؤول.',
+  'errors.receive_by_approver': 'وافقت على أمر الشراء هذا، لذا يجب أن يستلمه شخص آخر.',
+  'errors.receiving_unavailable':
+    'لا يمكن استلام البرمجيات كتراخيص الآن. حاول لاحقًا أو اسأل المسؤول.',
   'errors.recipient_deferred': 'طلب خادم بريد المستلم المحاولة لاحقًا.',
   'errors.recipient_refused': 'رفض خادم البريد المستلم.',
   'errors.record_closed': 'لا يمكن تغيير السجلات المغلقة أو الملغاة.',

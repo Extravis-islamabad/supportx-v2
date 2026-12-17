@@ -22,6 +22,7 @@ from app.core.modules import ModuleSpec
 from app.modules.organization import register_cost_centre_usage
 from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.po_routes import router as po_router
+from app.modules.procurement.api.receipt_routes import router as receipt_router
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.api.settings_routes import router as settings_router
 from app.modules.procurement.events import EVENTS
@@ -29,6 +30,7 @@ from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import notifications as contract_notifications
 from app.modules.procurement.service import person_data, po_settings
 from app.modules.procurement.service import purchase_orders as po_service
+from app.modules.procurement.service import receiving as receiving_service
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -53,6 +55,7 @@ from app.modules.procurement.service.receivers import (
     licence_receiver,
     register_licence_receiver,
 )
+from app.modules.procurement.service.receiving import ApproversLookup, register_approvers_lookup
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -98,6 +101,9 @@ PERMISSIONS = (
     PermissionSpec(po_service.VIEW_COSTS, FEATURE),
     # D-234: the purchase order number format (admins, and any role they give it to).
     PermissionSpec(po_settings.CONFIGURE, FEATURE),
+    # WP-065 B3: receiving goods, apart from buying (a store-keeper may hold it alone). Admins
+    # and the roles they make; who approved an order may not receive it (receive_separation).
+    PermissionSpec(receiving_service.RECEIVE, FEATURE),
 )
 
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
@@ -115,7 +121,9 @@ contract_notifications.register()
 
 module = ModuleSpec(
     name="procurement",
-    routers=[router, contract_router, po_router, settings_router],
+    # receipt_router before po_router: its fixed path ".../receipts" must win over the
+    # orders' generic POST ".../{action}" (first match wins).
+    routers=[router, contract_router, receipt_router, po_router, settings_router],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
@@ -135,6 +143,7 @@ VENDORS_MANAGE = MANAGE
 __all__ = [
     "VENDORS_CREATE",
     "VENDORS_MANAGE",
+    "ApproversLookup",
     "ContractRef",
     "CoveredItem",
     # WP-065 L3: a received software line becomes licences in assets (registered there).
@@ -150,6 +159,7 @@ __all__ = [
     "licence_receiver",
     "module",
     "purchase_order_lines",
+    "register_approvers_lookup",
     "register_item_resolver",
     "register_licence_receiver",
     "register_vendor_usage",

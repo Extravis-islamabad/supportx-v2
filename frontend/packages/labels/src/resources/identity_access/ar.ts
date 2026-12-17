@@ -1128,6 +1128,9 @@ export const ar: LabelResource = {
   'permission.purchase_orders.edit': 'تعديل أوامر الشراء',
   'permission.purchase_orders.edit.description':
     'تغيير المسودة وبنودها وإرسالها وتعليمها كمطلوبة وإغلاقها.',
+  'permission.purchase_orders.receive': 'استلام البضائع مقابل أوامر الشراء',
+  'permission.purchase_orders.receive.description':
+    'تسجيل التسليمات مقابل أوامر الشراء المطلوبة: الكميات والأرقام التسلسلية والموقع. تصبح بنود البرمجيات تراخيص.',
   'permission.purchase_orders.view': 'عرض أوامر الشراء',
   'permission.purchase_orders.view.description': 'عرض أوامر الشراء وبنودها وسجلها.',
   'permission.purchase_orders.view_costs': 'عرض أسعار أوامر الشراء',
