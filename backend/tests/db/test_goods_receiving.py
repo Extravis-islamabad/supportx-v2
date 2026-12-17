@@ -17,6 +17,7 @@ import pytest
 from app.core.errors import AppError
 from app.core.tenancy import TenantContext
 from app.modules import procurement
+from app.modules.assets.service import goods_receiving
 from app.modules.identity_access import subject_for
 from tests.db import test_incidents_api
 from tests.db.test_asset_stock_api import _consumable, _detail, _stock
@@ -197,3 +198,17 @@ async def test_a_free_text_line_makes_nothing(world: World) -> None:
     a = world.a
     assert await _receive(world, _assets(a, str(uuid.uuid4()), product_id=None)) == []
     assert await _receive(world, _stock_in(a, str(uuid.uuid4()), consumable_id=None)) == []
+
+
+async def test_more_than_the_cap_of_assets_in_one_line_is_refused(world: World) -> None:
+    """Lane B's #1009 review: at most 1,000 assets per receipt line; the rest in another receipt."""
+    a = world.a
+    laptop = await _product(world, a, "laptop", f"Bulk {uuid.uuid4().hex[:6]}")
+    with pytest.raises(AppError) as refused:
+        await _receive(world, _assets(a, laptop, quantity=goods_receiving.ASSET_UNITS_MAX + 1))
+    error = refused.value.errors[0]
+    assert (error.field, error.code, error.params) == (
+        "quantity",
+        "receipt_too_many_assets",
+        {"max": goods_receiving.ASSET_UNITS_MAX},
+    )

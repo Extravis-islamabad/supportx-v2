@@ -883,6 +883,8 @@ export const ar: LabelResource = {
   'errors.field.receipt_serials_more_than_units': 'الأرقام التسلسلية أكثر من الوحدات المستلمة.',
   'errors.field.receipt_site_required':
     'اختر الموقع الذي استُلمت فيه البضائع: يُحفظ المخزون لكل موقع.',
+  'errors.field.receipt_too_many_assets':
+    'استلم {{max}} أصل كحد أقصى في المرة الواحدة، واستلم الباقي في إيصال آخر.',
   'errors.field.receive_more_than_open': 'لم يتبقَّ على هذا البند سوى {{open}}.',
   'errors.field.recipient_shape': 'اختر الشخص أو المجموعة لهذا المستلم.',
   'errors.field.recipients_required': 'اختر شخصًا أو مجموعة واحدة على الأقل.',

@@ -54,6 +54,11 @@ NOT_CONSUMABLE = "receipt_not_consumable"  # the line names no live consumable
 SERIAL_TAKEN = "asset_serial_taken"  # agreed with lane B: field "serials", params {serial}
 BATCH_REQUIRED = "asset_batch_required"  # a lot-tracked consumable needs its lot (consumables')
 OUT_OF_RANGE = "out_of_range"
+TOO_MANY = "receipt_too_many_assets"
+# One full asset per unit, synchronously, under the order's row lock: a 5,000-laptop delivery
+# would time out holding it (lane B's #1009 review). The bulk rule's 1,000 (§10); the rest goes
+# in another receipt.
+ASSET_UNITS_MAX = 1000
 
 T = TypeVar("T")
 
@@ -126,6 +131,8 @@ async def receive_assets(
         return []  # receiving then says "counted" for the line
     if receipt.quantity < 1:
         _refuse("quantity", OUT_OF_RANGE)
+    if receipt.quantity > ASSET_UNITS_MAX:
+        _refuse("quantity", TOO_MANY, max=ASSET_UNITS_MAX)
     product = await _asset_product(session, receipt.product_id)
     await _serials_free(session, receipt.serials)
     today = system_clock.now().date()
@@ -207,4 +214,4 @@ async def receive_stock(
     return [ConsumableRef(consumable.id, movement.id, movement.quantity)]
 
 
-__all__ = ["receive_assets", "receive_stock"]
+__all__ = ["ASSET_UNITS_MAX", "receive_assets", "receive_stock"]

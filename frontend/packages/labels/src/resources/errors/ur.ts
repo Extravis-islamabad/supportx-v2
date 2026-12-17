@@ -953,6 +953,8 @@ export const ur: LabelResource = {
   'errors.field.receipt_serials_more_than_units': 'سیریل نمبر وصول شدہ اکائیوں سے زیادہ ہیں۔',
   'errors.field.receipt_site_required':
     'وہ سائٹ منتخب کریں جہاں سامان وصول ہوا: اسٹاک ہر سائٹ کے لیے الگ رکھا جاتا ہے۔',
+  'errors.field.receipt_too_many_assets':
+    'ایک وقت میں زیادہ سے زیادہ {{max}} اثاثے وصول کریں؛ باقی کسی اور رسید میں لیں۔',
   'errors.field.receive_more_than_open': 'اس سطر پر صرف {{open}} باقی ہیں۔',
   'errors.field.recipient_shape': 'اس وصول کنندہ کے لیے شخص یا گروپ منتخب کریں۔',
   'errors.field.recipients_required': 'کم از کم ایک شخص یا گروپ منتخب کریں۔',

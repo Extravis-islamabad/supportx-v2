@@ -946,6 +946,8 @@ export const en = {
   'errors.field.receipt_serials_more_than_units': 'More serial numbers than units received.',
   'errors.field.receipt_site_required':
     'Choose the site where the goods were taken in: stock is kept per site.',
+  'errors.field.receipt_too_many_assets':
+    'Receive at most {{max}} assets at a time; take the rest in another receipt.',
   'errors.field.receive_more_than_open': 'Only {{open}} still to come on this line.',
   'errors.field.recipient_shape': 'Choose the person or group for this recipient.',
   'errors.field.recipients_required': 'Choose at least one person or group.',
