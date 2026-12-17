@@ -69,6 +69,16 @@ def texts_problems(
     return problems
 
 
+def closed_message(definition: Mapping[str, Any], kind: str, language: str) -> dict[str, str]:
+    """The survey's own words for a closed link (ADM-072 AC1-AC2), as a refusal's params.
+
+    `kind` is "expired" or "answered". In the reader's language, else English; empty when the
+    admin wrote none, so the screen keeps its generic label. Plain text: shown as text, never HTML.
+    """
+    found = text_in((definition.get("messages") or {}).get(kind), language)
+    return {"message": found} if found else {}
+
+
 def text_in(value: Mapping[str, str] | None, language: str) -> str:
     """The text in `language`, else English (lane C's point 4), else empty."""
     if not value:
@@ -229,6 +239,8 @@ def render(definition: Mapping[str, Any], language: str) -> dict[str, Any]:
         "language": language,
         "name": text_in(definition.get("names"), language),
         "intro": text_in((definition.get("messages") or {}).get("intro"), language),
+        # ADM-072: shown once answered; empty when the admin set none (the screen's own words).
+        "thanks": text_in((definition.get("messages") or {}).get("thanks"), language),
         "scale": [option(level) for level in definition.get("scale") or []],
         "questions": [
             {
@@ -259,6 +271,7 @@ __all__ = [
     "SEND_MODES",
     "STATUSES",
     "Problem",
+    "closed_message",
     "dropped_levels",
     "messages_problems",
     "problems",
