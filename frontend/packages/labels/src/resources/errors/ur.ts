@@ -489,6 +489,7 @@ export const ur: LabelResource = {
   'errors.field.asset_quantity_positive': 'صفر سے زیادہ مقدار درج کریں۔',
   'errors.field.asset_salvage_above_cost': 'باقی قدر اثاثے کی لاگت سے زیادہ نہیں ہو سکتی۔',
   'errors.field.asset_serial_number_taken': 'اثاثہ {{asset}} کے پاس پہلے سے یہ سیریل نمبر ہے۔',
+  'errors.field.asset_serial_taken': 'سیریل نمبر {{serial}} پہلے ہی کسی اور اثاثے کا ہے۔',
   'errors.field.asset_state_code_taken': 'کوئی اور حالت یہ کوڈ رکھتی ہے۔',
   'errors.field.asset_state_default_needed':
     'ہر کیٹیگری کو ایک طے شدہ حالت چاہیے۔ اس کے بجائے کسی اور حالت کو طے شدہ بنائیں۔',
@@ -946,6 +947,10 @@ export const ur: LabelResource = {
   'errors.field.reassign_group_required':
     'یہ فرد کئی گروپوں میں ہیں: وہ گروپ چنیں جس میں ریکارڈ جائے گا۔',
   'errors.field.receipt_no_lines': 'وصول کرنے کے لیے کم از کم ایک سطر شامل کریں۔',
+  'errors.field.receipt_not_asset_product':
+    'اس لائن کی پروڈکٹ اب اثاثہ پروڈکٹ نہیں رہی، اس لیے اس سے اثاثہ نہیں بنایا جا سکتا۔',
+  'errors.field.receipt_not_consumable':
+    'اس لائن کا استعمالی سامان اب موجود نہیں، اس لیے اس کا اسٹاک وصول نہیں کیا جا سکتا۔',
   'errors.field.receipt_serial_repeated': 'یہ سیریل نمبر اس ترسیل میں پہلے سے موجود ہے۔',
   'errors.field.receipt_serials_more_than_units': 'سیریل نمبر وصول شدہ اکائیوں سے زیادہ ہیں۔',
   'errors.field.receipt_site_required':
