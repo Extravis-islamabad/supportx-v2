@@ -19,6 +19,7 @@ Public interface for other modules:
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules.organization import register_cost_centre_usage
 from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.routes import router
@@ -40,6 +41,7 @@ from app.modules.procurement.service.purchase_orders import (
     ContractRef,
     PoLineRef,
     contract_refs,
+    cost_centre_order_count,
     order_count_of,
     purchase_order_lines,
 )
@@ -103,6 +105,8 @@ register_names("vendor", vendor_report_names)
 # A vendor named on a live contract cannot be deleted (vendors.delete counts every module's).
 register_vendor_usage(contract_count_of)
 register_vendor_usage(order_count_of)
+# WP-065 B7 (0271): a cost centre a live order names cannot be deleted (only retired).
+register_cost_centre_usage(cost_centre_order_count)
 # ADR-052 §4: an erased person's contracts pass to their successor.
 person_data.register()
 # WP-065 B4: renewal reminders and renewals through the notification engine (at import, for the

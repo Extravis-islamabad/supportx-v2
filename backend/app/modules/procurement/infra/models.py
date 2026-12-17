@@ -319,6 +319,7 @@ class PurchaseOrder(TenantEntity):
         Index("ix_purchase_orders_tenant_vendor", "tenant_id", "vendor_id", "id"),
         Index("ix_purchase_orders_tenant_contract", "tenant_id", "contract_id"),
         Index("ix_purchase_orders_tenant_requester", "tenant_id", "requester_id"),
+        Index("ix_purchase_orders_cost_centre_id", "tenant_id", "cost_centre_id"),
         Index("ix_purchase_orders_custom", "custom", postgresql_using="gin"),
         Index("ix_purchase_orders_search_vector", "search_vector", postgresql_using="gin"),
     )
@@ -331,6 +332,9 @@ class PurchaseOrder(TenantEntity):
     status: Mapped[str] = mapped_column(String(20), server_default="draft")
     # Free text until cost centres are records (B7, D-231).
     cost_centre: Mapped[str | None] = mapped_column(String(100))
+    # WP-065 B7 (D-231, 0271): organization's cost centre by ID (no foreign key, rule 5e); the
+    # text above stays beside it, written as the centre's code.
+    cost_centre_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     # A site by ID (organization's; rule e: no foreign key) and where in it.
     deliver_site_id: Mapped[uuid.UUID | None]
     deliver_note: Mapped[str | None] = mapped_column(String(300))

@@ -8,6 +8,7 @@ chosen architecture's image, and name everything by its original reference.
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -136,3 +137,63 @@ def test_an_image_without_the_architecture_is_named(tmp_path: Path) -> None:
     )
     _, problems = layout_mod.prune(layout, "arm64")
     assert problems == [f"{digest}: no linux/arm64 image"]
+
+
+# --- oras_copy's retry (the coordinator, 12-17) ------------------------------------------------
+
+
+class _Oras:
+    """A fake `oras cp`: fails with each given stderr in turn, then succeeds."""
+
+    def __init__(self, *failures: str) -> None:
+        self.failures = list(failures)
+        self.calls = 0
+
+    def __call__(self, argv: list[str], **_: object) -> "subprocess.CompletedProcess[str]":
+        self.calls += 1
+        if self.failures:
+            raise subprocess.CalledProcessError(1, argv, output="", stderr=self.failures.pop(0))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+
+def test_a_rate_limit_is_tried_again_then_succeeds(tmp_path: Path) -> None:
+    oras = _Oras("toomanyrequests: You have reached your pull rate limit")
+    waits: list[float] = []
+    layout_mod.oras_copy("docker.io/x/y:1", tmp_path, "t", run=oras, sleep=waits.append)
+    assert (oras.calls, waits) == (2, [10])
+
+
+def test_docker_hubs_block_answering_anonymous_pulls_as_a_bad_password_is_tried_again(
+    tmp_path: Path,
+) -> None:
+    """12-17: an anonymous pull has no password; this answer is Docker Hub's IP block."""
+    oras = _Oras("Error: unauthorized: incorrect username or password")
+    layout_mod.oras_copy("docker.io/x/y:1", tmp_path, "t", run=oras, sleep=lambda _: None)
+    assert oras.calls == 2
+
+
+def test_a_missing_manifest_fails_at_once(tmp_path: Path) -> None:
+    oras = _Oras("Error: docker.io/x/y:1: not found: manifest unknown")
+    with pytest.raises(subprocess.CalledProcessError):
+        layout_mod.oras_copy("docker.io/x/y:1", tmp_path, "t", run=oras, sleep=lambda _: None)
+    assert oras.calls == 1
+
+
+def test_three_tries_at_most_then_the_error_stands(tmp_path: Path) -> None:
+    oras = _Oras(*["503 Service Unavailable"] * 3)
+    waits: list[float] = []
+    with pytest.raises(subprocess.CalledProcessError):
+        layout_mod.oras_copy("docker.io/x/y:1", tmp_path, "t", run=oras, sleep=waits.append)
+    assert (oras.calls, waits) == (3, [10, 30])
+
+
+def test_the_failure_is_printed_with_credentials_redacted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    oras = _Oras("Error: 401 Authorization: Bearer abc.def.ghi token=s3cr3t not found")
+    with pytest.raises(subprocess.CalledProcessError):
+        layout_mod.oras_copy("docker.io/x/y:1", tmp_path, "t", run=oras, sleep=lambda _: None)
+    printed = capsys.readouterr().err
+    assert "oras cp docker.io/x/y:1: attempt 1 of 3 failed" in printed
+    assert "abc.def.ghi" not in printed
+    assert "s3cr3t" not in printed
