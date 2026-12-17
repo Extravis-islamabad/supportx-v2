@@ -188,14 +188,26 @@ spec:
           ports:
             - {name: grpc, containerPort: 7233}
             - {name: metrics, containerPort: 9090}
-          readinessProbe:
-            tcpSocket: {port: grpc}
-            initialDelaySeconds: 10
+          # The frontend's own gRPC health (PLAT-flake-2), not a TCP connect: the port is bound
+          # long before the frontend serves, so a server stuck in its start looked ready and
+          # lived on while the namespace Job waited out its deadline (about 1 air-gap install in
+          # 3, 2026-12-15/16). A start that doesn't serve within 5 min is restarted (a healthy one
+          # serves in about 1), well inside the namespace Job's own deadline
+          # (migrate.waitTimeoutSeconds, 15 min); later, a frontend that stops answering is too.
+          startupProbe:
+            grpc: {port: 7233, service: temporal.api.workflowservice.v1.WorkflowService}
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            grpc: {port: 7233, service: temporal.api.workflowservice.v1.WorkflowService}
+            periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
-            tcpSocket: {port: grpc}
-            initialDelaySeconds: 60
+            grpc: {port: 7233, service: temporal.api.workflowservice.v1.WorkflowService}
             periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           {{- include "supportx.containerSecurityContext" . | nindent 10 }}
           resources:
             {{- toYaml $t.resources | nindent 12 }}

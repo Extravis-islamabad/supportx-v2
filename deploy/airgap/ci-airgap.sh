@@ -160,7 +160,67 @@ install_all() {
   # The Temporal server's own state too (#898's run 48785776936: the Job waited its whole
   # deadline and nothing said why the server never answered): its pod's phase, readiness,
   # restarts and last exit, and its warnings and errors only, redacted (public logs).
-  ( while sleep 30; do
+  # A Temporal start its startup probe gave up on (PLAT-flake-2) is restarted: the stuck
+  # container's own log is then kept once, its warnings and errors only, through
+  # ci-log-lines.sh (the coordinator's #997 review), so the start that never served can be
+  # read, not only that it was replaced.
+  # PLAT-flake-2 diagnostics (the coordinator, 2026-12-16): once the namespace Job has waited
+  # 2 min, find WHICH layer cuts it off from a serving Temporal (the gRPC probe proved the
+  # server serves). Once, IPs, names and outcomes only, through ci-log-lines.sh (public logs):
+  #   the frontend Service's endpoints and the temporal pod's IP; from a throwaway pod labelled
+  #   like the Job and from an unlabelled one, the Service name resolved (DNS), a health call by
+  #   name (DNS + Service + policy) and by the pod's IP (policy only); and the NetworkPolicies,
+  #   names, types and pod selectors only, with both pods' component labels.
+  diagnose_temporal_path() {
+    local image pod_ip endpoints
+    image=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal-namespace \
+      -o jsonpath='{.items[0].spec.containers[0].image}' 2>/dev/null || true)
+    pod_ip=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal \
+      -o jsonpath='{.items[0].status.podIP}' 2>/dev/null || true)
+    endpoints=$(kubectl -n "$NS" get endpoints supportx-temporal-frontend \
+      -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null || true)
+    echo "temporal path: pod ip=${pod_ip:-none} service endpoints=${endpoints:-none}"
+    kubectl -n "$NS" get networkpolicy -o jsonpath='{range .items[*]}policy {.metadata.name} types={.spec.policyTypes} selector={.spec.podSelector}{"\n"}{end}' \
+      2>/dev/null || true
+    kubectl -n "$NS" get pods -l 'app.kubernetes.io/component in (temporal,temporal-namespace)' \
+      -o jsonpath='{range .items[*]}pod {.metadata.name} component={.metadata.labels.app\.kubernetes\.io/component}{"\n"}{end}' \
+      2>/dev/null || true
+    [ -n "$image" ] || { echo "temporal path: no namespace Job pod to copy"; return 0; }
+    local probe='t=""; command -v timeout >/dev/null 2>&1 && t="timeout 15"
+      if getent hosts supportx-temporal-frontend >/dev/null 2>&1 || nslookup supportx-temporal-frontend >/dev/null 2>&1; then echo "dns ok"; else echo "dns FAILED"; fi
+      if $t temporal operator cluster health --address supportx-temporal-frontend:7233 >/dev/null 2>&1; then echo "by name ok"; else echo "by name FAILED"; fi
+      if [ -n "$POD_IP" ] && $t temporal operator cluster health --address "$POD_IP:7233" >/dev/null 2>&1; then echo "by pod ip ok"; else echo "by pod ip FAILED"; fi'
+    local which labels
+    for which in job-labelled unlabelled; do
+      labels="app.kubernetes.io/name=temporal-path-check"
+      [ "$which" = job-labelled ] && labels="app.kubernetes.io/instance=supportx,app.kubernetes.io/component=temporal-namespace"
+      echo "temporal path from a $which pod:"
+      # Non-root like the Job's own pod, so a restricted pod-security namespace admits it.
+      local overrides
+      overrides=$(printf '{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"runAsGroup":1000,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"temporal-path-%s","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' "$which")
+      kubectl -n "$NS" run "temporal-path-$which" --rm -i --restart=Never --quiet \
+        --image="$image" --image-pull-policy=IfNotPresent --labels="$labels" \
+        --override-type=strategic --overrides="$overrides" --env="POD_IP=$pod_ip" --command -- sh -c "$probe" 2>&1 |
+        sed "s/^/  $which: /" || true
+    done
+  }
+  ( shown_previous=""; diagnosed=""; waited=0
+    while sleep 30; do
+      waited=$((waited + 30))
+      if [ -z "$diagnosed" ] && [ "$waited" -ge 120 ] && kubectl -n "$NS" get pods \
+        -l app.kubernetes.io/component=temporal-namespace -o jsonpath='{.items[0].status.phase}' \
+        2>/dev/null | grep -q Running; then
+        diagnosed=1
+        diagnose_temporal_path 2>&1 | "$ROOT/deploy/scripts/ci-log-lines.sh" --redact || true
+      fi
+      restarted=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal \
+        -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}' 2>/dev/null || true)
+      if [ -z "$shown_previous" ] && [ "${restarted:-0}" -gt 0 ] 2>/dev/null; then
+        shown_previous=1
+        echo "temporal server restarted ($restarted): the stuck start's warnings and errors"
+        kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal --previous --tail=500 \
+          --prefix 2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" || true
+      fi
       kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal-namespace --tail=2 \
         --prefix 2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" --redact || true
       kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[*]}temporal server {.metadata.name}: {.status.phase} ready={.status.containerStatuses[0].ready} restarts={.status.containerStatuses[0].restartCount} last={.status.containerStatuses[0].lastState.terminated.reason} waiting={.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}' \
