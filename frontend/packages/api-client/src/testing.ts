@@ -83,6 +83,7 @@ const ADMIN_EXTRA: Grant[] = [
   ['vendors.manage', 'all'],
   ['software.manage', 'all'],
   ['software.configure', 'all'],
+  ['software.reveal_keys', 'all'], // WP-065 L2
   ['catalog_items.manage', 'all'], // WP-031: the catalog's administration
   ['knowledge.view', 'all'],
   ['knowledge.edit_any', 'all'],
@@ -426,7 +427,8 @@ export function fakePortalInbox(parts: {
   service_requests?: FakeList;
   changes?: FakeList;
   subjects?: FakeList;
-  capped?: boolean;
+  count?: number;
+  next_cursor?: string | null;
 }) {
   const empty: FakeList = { items: [], people: {} };
   const service_requests = parts.service_requests ?? empty;
@@ -436,8 +438,10 @@ export function fakePortalInbox(parts: {
     service_requests,
     changes,
     subjects,
-    count: service_requests.items.length + changes.items.length + subjects.items.length,
-    capped: parts.capped ?? false,
+    count:
+      parts.count ?? service_requests.items.length + changes.items.length + subjects.items.length,
+    capped: (parts.next_cursor ?? null) !== null,
+    next_cursor: parts.next_cursor ?? null,
   };
 }
 

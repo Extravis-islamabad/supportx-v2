@@ -19,6 +19,7 @@ from app.core.errors import ProblemDetail
 from app.modules.audit import AuditNote, audited
 from app.modules.organization.infra.models import Department, Desk, Site
 from app.modules.organization.service import structure
+from app.modules.organization.service.usage import used_by
 from app.shared import release_flags
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -336,6 +337,46 @@ async def patch_group(
     )
     set_etag(response, detail.group.version)
     return _group_out(detail)
+
+
+class UsedByOut(BaseModel):
+    """What would still act on a unit of this kind (REQ-ADM-032), for the disable warning."""
+
+    count: int = Field(description="How many (enabled ones only, e.g. rules that would route).")
+    names: list[str] | None = Field(
+        description="Their names, at most 20; null when you may not see them (count only)."
+    )
+    fallback: bool = Field(
+        default=False,
+        description="The unit is a default destination (routing's fallback group).",
+    )
+
+
+@groups.get(
+    "/{unit_id}/used-by",
+    summary="What would still route to a support group",
+    dependencies=[GROUPS_MANAGE],
+)
+async def group_used_by(
+    unit_id: uuid.UUID,
+    session: TenantSession,
+    subject: Annotated[Any, Depends(require_signed_in())],  # noqa: ANN401 - identity's Subject
+) -> dict[str, UsedByOut]:
+    """For the warning before disabling it (D-236: warn and list, never block).
+
+    Keyed by what uses it (e.g. `automation_rules`, labelled); each owning module decides what
+    you may see: names, or only a count. 404 for a group that isn't in your organisation.
+    """
+    await structure.group_detail(session, unit_id)  # 404 unless it is this tenant's group
+    found = await used_by(session, subject, "group", unit_id)
+    return {
+        what: UsedByOut(
+            count=named.count,
+            names=list(named.names) if named.names is not None else None,
+            fallback=named.fallback,
+        )
+        for what, named in found.items()
+    }
 
 
 @groups.delete(

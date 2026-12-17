@@ -1020,6 +1020,7 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/organization/groups/{unit_id}` | `groups.manage` | groups.manage: all | - |
 | DELETE | `/api/v1/organization/groups/{unit_id}/members/{user_id}` | `groups.manage` | groups.manage: all | - |
 | PUT | `/api/v1/organization/groups/{unit_id}/members/{user_id}` | `groups.manage` | groups.manage: all | - |
+| GET | `/api/v1/organization/groups/{unit_id}/used-by` | `groups.manage` | groups.manage: all | - |
 | GET | `/api/v1/organization/settings` | signed_in | - | - |
 | PATCH | `/api/v1/organization/settings` | signed_in | - | - |
 | GET | `/api/v1/organization/sites` | `sites.view` | sites.view: all | - |
@@ -1266,6 +1267,8 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/restore` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
@@ -1682,6 +1685,16 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/software/categories` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/categories` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | DELETE | `/api/v1/software/categories/{category_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licence-types` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licence-types` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}` | `software.view` | software.view: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
 | GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/manufacturers` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | POST | `/api/v1/software/manufacturers/{manufacturer_id}/merge` | `software.configure` | software.configure: all | `assets` (module, permission) |
@@ -1755,6 +1768,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | asset_manager | `profile.edit` | own | own |
 | asset_manager | `sites.view` | all | all |
 | asset_manager | `software.manage` | all | all |
+| asset_manager | `software.reveal_keys` | all | all |
 | asset_manager | `software.view` | all | all |
 | asset_manager | `users.view` | all | all |
 | auditor | `audit.export` | all | all |
@@ -2398,6 +2412,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `problems.view_root_cause` | all | all |
 | tenant_admin | `profile.edit` | own | own |
 | tenant_admin | `purchase_orders.cancel` | all | all |
+| tenant_admin | `purchase_orders.configure` | all | all |
 | tenant_admin | `purchase_orders.create` | all | all |
 | tenant_admin | `purchase_orders.delete` | all | all |
 | tenant_admin | `purchase_orders.edit` | all | all |
@@ -2460,6 +2475,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sla.view` | all | all |
 | tenant_admin | `software.configure` | all | all |
 | tenant_admin | `software.manage` | all | all |
+| tenant_admin | `software.reveal_keys` | all | all |
 | tenant_admin | `software.view` | all | all |
 | tenant_admin | `surveys.manage` | all | all |
 | tenant_admin | `surveys.view_results` | all | all |

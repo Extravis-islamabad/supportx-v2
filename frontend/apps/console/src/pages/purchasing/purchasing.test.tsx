@@ -20,6 +20,7 @@ afterEach(() => {
 });
 
 const ORDER = 'a0000000-0000-7000-8000-0000000000d1';
+const CENTRE = '0193b6a0-0000-7000-8000-00000000c100'; // retired: not in the picker's list
 const VENDOR = 'a0000000-0000-7000-8000-0000000000d2';
 const REQUESTER = 'a0000000-0000-7000-8000-0000000000d3';
 const LINE = 'a0000000-0000-7000-8000-0000000000d4';
@@ -45,7 +46,8 @@ const order = {
   vendor_id: VENDOR,
   contract_id: null,
   requester_id: REQUESTER,
-  cost_centre: 'CC-4100 Branch Operations',
+  cost_centre: 'CC-4100',
+  cost_centre_id: CENTRE,
   deliver_site_id: null,
   deliver_note: 'IT store room',
   needed_by: '2027-01-06',
@@ -126,6 +128,10 @@ function api(me = BUYER, shown: object = order) {
       [`POST /api/v1/procurement/purchase-orders/${ORDER}/lines`]: {
         body: { ...shown, version: 5 },
       },
+      [`PATCH /api/v1/procurement/purchase-orders/${ORDER}`]: {
+        body: { ...shown, version: 5 },
+      },
+      'GET /api/v1/organization/cost-centres': { body: [] },
     },
   });
   restore = fake.restore;
@@ -216,5 +222,26 @@ describe('Purchase orders (WP-065 B1)', () => {
     const sent = fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)[0];
     expect(sent?.body).toEqual({ kind: 'asset', item_text: 'Toner', quantity: 1 });
     expect(sent?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('the cost centre (0271): picked by ID; a retired one stays shown by its code and kept', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api();
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-edit'));
+    const form = await screen.findByTestId('purchase-order-form');
+    const picker = within(form).getByTestId('purchase-order-form-cost-centre');
+    await waitFor(() => {
+      expect(picker.textContent).toContain('CC-4100');
+    });
+    expect(picker.textContent).not.toContain(CENTRE); // never the raw ID (rule d)
+    fireEvent.click(screen.getByTestId('purchase-order-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)[0];
+    expect(sent?.body).toMatchObject({ cost_centre_id: CENTRE });
+    expect(sent?.body).not.toHaveProperty('cost_centre');
   });
 });

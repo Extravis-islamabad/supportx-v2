@@ -20,7 +20,6 @@ import {
 import { useEffect, useState } from 'react';
 
 import {
-  approvalsCountText,
   portalKeys,
   serviceRequestKeys,
   typeApprovalsKey,
@@ -79,9 +78,15 @@ export function ApprovalsPage() {
   // call as the summary's count, which the header, the home tile and the menu badge all show.
   const inbox = usePortalInbox();
   const summary = usePortalSummary();
-  const mine = { data: inbox.data?.service_requests, isLoading: inbox.isLoading };
-  const changes = { data: inbox.data?.changes };
-  const others = inbox.data?.subjects.items ?? [];
+  // Every page loaded so far, merged (each page is oldest first across all kinds).
+  const pages = inbox.data?.pages ?? [];
+  const merged = <T extends { items: unknown[]; people: object }>(parts: T[]) => ({
+    items: parts.flatMap((part) => part.items) as T['items'],
+    people: Object.assign({}, ...parts.map((part) => part.people)) as T['people'],
+  });
+  const mine = { data: merged(pages.map((p) => p.service_requests)), isLoading: inbox.isLoading };
+  const changes = { data: merged(pages.map((p) => p.changes)) };
+  const others = pages.flatMap((p) => p.subjects.items);
   const decided = useMyDecidedApprovals();
   const approveMany = useApproveMany();
   // Bulk approve (WP-032 D6, REQ-PRT-008 AC1): the ones ticked, confirmed by name, one comment.
@@ -126,14 +131,14 @@ export function ApprovalsPage() {
     { covers: COVERS },
   );
   const items: Waiting[] = [
-    ...(mine.data?.items ?? []).map((a) => ({ ...a, type: 'service-requests' as const })),
-    ...(changes.data?.items ?? []).map((a) => ({ ...a, type: 'changes' as const })),
+    ...mine.data.items.map((a) => ({ ...a, type: 'service-requests' as const })),
+    ...changes.data.items.map((a) => ({ ...a, type: 'changes' as const })),
     // Oldest waiting first across both kinds (Haider, 12-15): what waited longest is decided first.
   ].sort((x, y) => x.created_at.localeCompare(y.created_at));
   const people = {
     ...(decided.data?.people ?? {}),
-    ...(changes.data?.people ?? {}),
-    ...(mine.data?.people ?? {}),
+    ...changes.data.people,
+    ...mine.data.people,
   };
   const chosen = items.filter((a) => picked.includes(a.approval_id));
   // Bulk approval never asks a comment an item requires of its own: those are decided one by one.
@@ -157,11 +162,10 @@ export function ApprovalsPage() {
     (a) => a.decided_at != null && isToday(a.decided_at),
   ).length;
   const loading = mine.isLoading;
-  // The same number as the tile and the badge: the summary's, from the one list.
-  const waitingCount = approvalsCountText(
-    summary.data?.approvals ?? items.length + others.length,
-    summary.data?.approvals_capped,
-  );
+  // The same number as the tile and the badge: the summary's exact total, from the one list.
+  const waitingCount = summary.data?.approvals ?? items.length + others.length;
+  // More wait than the pages loaded so far: say how many are shown, and load the next page.
+  const shownCount = items.length + others.length;
   return (
     <ListPage
       testId="portal-approvals-page"
@@ -199,7 +203,7 @@ export function ApprovalsPage() {
       filters={
         <FilterBar
           view={
-            (changes.data?.items ?? []).length > 0 ? (
+            changes.data.items.length > 0 ? (
               <Segmented<'all' | Waiting['type']>
                 value={kind}
                 onChange={(value) => {
@@ -341,6 +345,25 @@ export function ApprovalsPage() {
         </Row>
       )}
       {others.length > 0 && <OtherApprovals items={others} />}
+      {inbox.hasNextPage && (
+        <Flex align="center" justify="center" gap={12} data-testid="portal-approvals-more">
+          <Typography.Text type="secondary">
+            {t('portal.approvals.showing', {
+              shown: String(shownCount),
+              total: String(waitingCount),
+            })}
+          </Typography.Text>
+          <Button
+            loading={inbox.isFetchingNextPage}
+            onClick={() => {
+              void inbox.fetchNextPage();
+            }}
+            data-testid="portal-approvals-load-more"
+          >
+            {t('portal.approvals.load_more')}
+          </Button>
+        </Flex>
+      )}
       {picked.length > 0 && (
         // The selection stays in reach while scrolling, as the console's list selection bar.
         <Card

@@ -997,6 +997,7 @@ export {
 } from './users';
 export { readPending, type PendingPreferences } from './pendingPreferences';
 export {
+  groupUsedBy,
   useStructure,
   useStructureChange,
   type DepartmentIn,
@@ -1008,6 +1009,7 @@ export {
   type GroupIn,
   type GroupOut,
   type GroupPatch,
+  type GroupUsedBy,
   type SiteIn,
   type SiteOut,
   type SitePatch,
@@ -1479,7 +1481,6 @@ export {
   usePortalWithdrawCancel,
   usePortalEdit,
   usePortalIncidents,
-  approvalsCountText,
   usePortalInbox,
   usePortalSummary,
   usePortalSettings,
@@ -2172,3 +2173,25 @@ export {
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
 } from './purchaseOrders';
+export {
+  licenceKeys,
+  useRevealLicenceKeys,
+  useSoftwareLicence,
+  useSoftwareLicenceChange,
+  useSoftwareLicences,
+  useSoftwareLicenceTypes,
+  type SoftwareLicence,
+  type SoftwareLicenceChange,
+  type SoftwareLicenceInput,
+  type SoftwareLicencePatch,
+  type SoftwareLicenceRow,
+  type SoftwareLicencesQuery,
+  type SoftwareLicenceType,
+  type SoftwareLicenceTypeInput,
+} from './licences';
+export {
+  useProcurementSettings,
+  useUpdateProcurementSettings,
+  type ProcurementSettings,
+  type ProcurementSettingsPatch,
+} from './procurementSettings';

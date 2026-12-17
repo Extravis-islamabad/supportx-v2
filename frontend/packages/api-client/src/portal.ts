@@ -409,16 +409,16 @@ export function usePortalSummary(enabled = true) {
  * Under `portalKeys.all`, so what refreshes the summary refreshes this too.
  */
 export function usePortalInbox(enabled = true) {
-  return useQuery({
+  // A page at a time, oldest first across every kind; `fetchNextPage` reaches every approval
+  // (the coordinator, #996 follow-up). Refreshing the key refetches the pages loaded so far.
+  return useInfiniteQuery({
     queryKey: [...portalKeys.all, 'inbox'],
-    queryFn: () => call(api.GET('/api/v1/portal/approvals')),
+    queryFn: ({ pageParam }) =>
+      call(api.GET('/api/v1/portal/approvals', { params: { query: { cursor: pageParam } } })),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled,
   });
-}
-
-/** A count that may be a lower bound: "200+" when the server says it was cut (interim). */
-export function approvalsCountText(count: number, capped: boolean | undefined): string {
-  return capped === true ? `${String(count)}+` : String(count);
 }
 
 /** The most requested items the person may see, last 90 days (REQ-CAT-027). */

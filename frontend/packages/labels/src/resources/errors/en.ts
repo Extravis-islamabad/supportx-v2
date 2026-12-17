@@ -521,6 +521,7 @@ export const en = {
     'Only someone who manages all automation can add this step: it can reach beyond this kind of record.',
   'errors.field.automation_field_sealed':
     "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
+  'errors.field.before_acquired': 'The expiry date is before the acquisition date.',
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -918,6 +919,10 @@ export const en = {
   'errors.field.plain_connection_refused':
     'A connection without encryption is refused unless you allow it.',
   'errors.field.plan_waits_in_a_loop': 'These steps wait for each other, so none could start.',
+  'errors.field.po_padding_range': 'Choose between 0 and 8 digits.',
+  'errors.field.po_prefix_invalid': 'Use 2 to 6 capital letters, like PO.',
+  'errors.field.po_restart_needs_year':
+    "Turn off 'Restart each year' first. Without the year, numbers would repeat.",
   'errors.field.port_not_allowed': 'Use a mail port: 993 (TLS) or 143.',
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
@@ -988,6 +993,12 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_licence_line_no_title':
+    "This purchase order line doesn't name a software title.",
+  'errors.field.software_licence_line_not_software':
+    'This purchase order line is not for software.',
+  'errors.field.software_licence_line_other_title':
+    'This purchase order line is for a different software title.',
   'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
@@ -1092,6 +1103,7 @@ export const en = {
   'errors.field.too_many_copies': 'Make 1 to {{max}} copies at a time.',
   'errors.field.too_many_decimals': 'Use at most {{max}} decimal places.',
   'errors.field.too_many_items': 'There are too many entries.',
+  'errors.field.too_many_keys': 'A licence holds at most 20 keys.',
   'errors.field.too_many_keywords': 'Use at most 20 keywords per language.',
   'errors.field.too_many_levels': 'At most {{max}} escalation levels per target.',
   'errors.field.too_many_options': 'A question can have at most 50 choices.',
@@ -1630,6 +1642,19 @@ export const en = {
   'errors.software_category_in_use_other':
     '{{count}} software titles use this category. Move them first.',
   'errors.software_category_not_found': 'This category was not found.',
+  'errors.software_licence_keys_unreadable':
+    'These licence keys cannot be read right now. Try again later or contact your administrator.',
+  'errors.software_licence_not_found': 'This licence was not found.',
+  'errors.software_licence_type_built_in':
+    'A built-in licence type can only change its options, and cannot be removed.',
+  'errors.software_licence_type_exists': 'Another licence type already has this name.',
+  'errors.software_licence_type_in_use_one': '1 licence uses this type. Change it first.',
+  'errors.software_licence_type_in_use_other':
+    '{{count}} licences use this type. Change them first.',
+  'errors.software_licence_type_not_found': 'This licence type was not found.',
+  'errors.software_licence_upgraded_one': '1 upgrade licence names this licence. Remove it first.',
+  'errors.software_licence_upgraded_other':
+    '{{count}} upgrade licences name this licence. Remove them first.',
   'errors.software_manufacturer_exists': 'Another manufacturer already has this name.',
   'errors.software_manufacturer_not_found': 'This manufacturer was not found.',
   'errors.software_merge_same': 'A manufacturer cannot be merged into itself.',

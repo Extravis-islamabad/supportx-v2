@@ -147,22 +147,55 @@ async def test_a_requester_side_approver_sees_the_amount_on_their_own_approval(
     assert item["summary"]["portal_link"] == f"/orders/{item['subject_id']}"
 
 
-async def test_a_cut_list_says_at_least_even_when_filters_leave_fewer(world: World) -> None:
-    """Lane B's case: the read stops at MINE_LIMIT and the filters then drop some (here a kind
-    no longer registered, which `mine` leaves out), so fewer than MINE_LIMIT come back; the count
-    still says it may be more."""
+async def test_the_count_is_exact_past_the_list_limit_and_filtered_rows_never_count(
+    world: World,
+) -> None:
+    """The coordinator's total-count rule (#996, then this PR): the count is every one waiting,
+    past the list's limit, while rows the filters drop (here a kind no longer registered) are
+    neither listed nor counted. The list shows the oldest MINE_LIMIT and says it is capped."""
     a = world.a
     busy = await _fresh(world, a, "Busy Approver")
-    gone, dropped = "test_gone", 60
+    gone, dropped, waiting = "test_gone", 60, MINE_LIMIT + 5
     register_subject_kind(gone, SubjectPolicy(money=False, audit_action="z"))
     try:
-        for n in range(dropped):  # the oldest: read within the limit, then left out
+        for n in range(dropped):  # the oldest: never listed or counted once the kind is gone
             await _ask(world, a, busy, kind=gone, display_id=f"GN-{n}")
     finally:
         unregister_subject_kind(gone)
-    for n in range(MINE_LIMIT + 1 - dropped):
+    for n in range(waiting):
         await _ask(world, a, busy, display_id=f"PO-{n}")
     summary, inbox = await _counts(world, a, busy)
-    assert inbox["count"] == MINE_LIMIT - dropped  # what came back: 140 of 201 waiting
-    assert (summary["approvals_capped"], inbox["capped"]) == (True, True)  # "140+" on screen
-    assert summary["approvals"] == inbox["count"]
+    assert inbox["count"] == summary["approvals"] == waiting  # exact, not the page's length
+    assert len(inbox["subjects"]["items"]) == MINE_LIMIT  # the oldest MINE_LIMIT listed
+    assert {i["display_id"] for i in inbox["subjects"]["items"]} == {
+        f"PO-{n}" for n in range(MINE_LIMIT)
+    }
+    assert (summary["approvals_capped"], inbox["capped"]) == (True, True)
+
+
+async def test_paging_the_inbox_reaches_every_approval_once(world: World) -> None:
+    """The coordinator (#996 follow-up): an approver reaches every item they're asked to decide.
+    205 waiting: the first page has 200 and a cursor, the next the last 5; together all 205,
+    oldest first, none twice; `count` is 205 on both pages."""
+    a = world.a
+    busy = await _fresh(world, a, "Paging Approver")
+    waiting = MINE_LIMIT + 5
+    for n in range(waiting):
+        await _ask(world, a, busy, display_id=f"PG-{n}")
+    seen: list[str] = []
+    cursor: str | None = None
+    pages = 0
+    while True:
+        params = {"cursor": cursor} if cursor else None
+        page = await world.call("GET", "/portal/approvals", a, busy, params=params, headers=PORTAL)
+        assert page.status_code == 200, page.text
+        body = page.json()
+        assert body["count"] == waiting
+        seen += [i["display_id"] for i in body["subjects"]["items"]]
+        pages += 1
+        cursor = body["next_cursor"]
+        assert body["capped"] is (cursor is not None)
+        if cursor is None:
+            break
+    assert pages == 2
+    assert seen == [f"PG-{n}" for n in range(waiting)]  # all of them, oldest first, once each

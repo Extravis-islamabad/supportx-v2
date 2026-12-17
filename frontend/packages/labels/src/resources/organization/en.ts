@@ -156,6 +156,16 @@ export const en = {
   'organization.field.site_id': 'Site',
   'organization.field.site_ids': 'Sites served',
   'organization.field.time_zone': 'Time zone',
+  'organization.group.disable.confirm': 'Disable',
+  'organization.group.disable.fallback':
+    'This is the fallback group: new tickets that match no rule will have no group.',
+  'organization.group.disable.hidden_one': "1 rule you can't see uses this group.",
+  'organization.group.disable.hidden_other': "{{count}} rules you can't see use this group.",
+  'organization.group.disable.intro':
+    'These enabled rules send tickets to this group. Once it is disabled they pass it over, and the next rule or the fallback decides.',
+  'organization.group.disable.more_one': 'and 1 more',
+  'organization.group.disable.more_other': 'and {{count}} more',
+  'organization.group.disable.title': 'Disable this group?',
   'organization.groups': 'Support groups',
   'organization.groups.add': 'Add group',
   'organization.groups.edit': 'Edit group',
