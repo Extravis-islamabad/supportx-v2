@@ -347,7 +347,7 @@ describe('Receiving goods (WP-065 B3-2)', () => {
     expect(sent?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
     const made = within(result).getAllByTestId('purchase-order-receive-made');
     expect(made.map((m) => m.textContent)).toEqual([
-      'Counted as received; no record made yet',
+      'Counted as received; no record made',
       'Licences made',
     ]);
     expect(within(result).getByTestId('purchase-order-receive-licence').textContent).toContain(

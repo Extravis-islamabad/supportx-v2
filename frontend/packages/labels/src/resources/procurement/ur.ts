@@ -262,7 +262,7 @@ export const ur: LabelResource = {
   'purchase_order_view.trash': 'ردی کی ٹوکری',
   'purchase_order_view.waiting_for_approval': 'منظوری کے منتظر',
   'receipt_line_made.assets': 'اثاثے بنائے گئے',
-  'receipt_line_made.counted': 'وصول شدہ شمار کیا گیا؛ ابھی کوئی ریکارڈ نہیں بنا',
+  'receipt_line_made.counted': 'وصول شدہ شمار کیا گیا؛ کوئی ریکارڈ نہیں بنا',
   'receipt_line_made.licences': 'لائسنس بنائے گئے',
   'receipt_line_made.stock': 'اسٹاک میں شامل کیا گیا',
   'vendor.kind': 'وینڈر',

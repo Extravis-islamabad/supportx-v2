@@ -32,7 +32,8 @@ import { lengthLimit, reportError, useLabel } from '@supportx/ui';
  * the dialog, so a double click or a retry never takes the goods in twice.
  *
  * After saving, the dialog says per line what was made: licences (their IDs), assets, stock, or
- * "counted as received; no record made yet" for lines assets doesn't receive yet. It never
+ * "counted as received; no record made" for a line that makes no record (a service, or a
+ * line naming no catalogue product). It never
  * implies a record that wasn't made (the coordinator, 12-17).
  */
 

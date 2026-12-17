@@ -280,7 +280,7 @@ export const ar: LabelResource = {
   'purchase_order_view.trash': 'سلة المهملات',
   'purchase_order_view.waiting_for_approval': 'بانتظار الموافقة',
   'receipt_line_made.assets': 'تم إنشاء الأصول',
-  'receipt_line_made.counted': 'احتُسب كمستلَم؛ لم يُنشأ سجل بعد',
+  'receipt_line_made.counted': 'احتُسب كمستلَم؛ لم يُنشأ سجل',
   'receipt_line_made.licences': 'تم إنشاء التراخيص',
   'receipt_line_made.stock': 'أُضيف إلى المخزون',
   'vendor.kind': 'مورد',

@@ -260,7 +260,7 @@ export const en = {
   'purchase_order_view.trash': 'Trash',
   'purchase_order_view.waiting_for_approval': 'Waiting for approval',
   'receipt_line_made.assets': 'Assets made',
-  'receipt_line_made.counted': 'Counted as received; no record made yet',
+  'receipt_line_made.counted': 'Counted as received; no record made',
   'receipt_line_made.licences': 'Licences made',
   'receipt_line_made.stock': 'Added to stock',
   'vendor.kind': 'Vendor',
