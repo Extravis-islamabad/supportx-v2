@@ -1479,7 +1479,6 @@ export {
   usePortalWithdrawCancel,
   usePortalEdit,
   usePortalIncidents,
-  approvalsCountText,
   usePortalInbox,
   usePortalSummary,
   usePortalSettings,
@@ -2172,6 +2171,22 @@ export {
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
 } from './purchaseOrders';
+export {
+  licenceKeys,
+  useRevealLicenceKeys,
+  useSoftwareLicence,
+  useSoftwareLicenceChange,
+  useSoftwareLicences,
+  useSoftwareLicenceTypes,
+  type SoftwareLicence,
+  type SoftwareLicenceChange,
+  type SoftwareLicenceInput,
+  type SoftwareLicencePatch,
+  type SoftwareLicenceRow,
+  type SoftwareLicencesQuery,
+  type SoftwareLicenceType,
+  type SoftwareLicenceTypeInput,
+} from './licences';
 export {
   useProcurementSettings,
   useUpdateProcurementSettings,
