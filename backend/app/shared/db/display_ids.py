@@ -36,8 +36,9 @@ from app.shared.db.models import Base, utc_now
 
 PREFIX_PATTERN = r"^[A-Z]{2,6}$"
 _PREFIX = re.compile(PREFIX_PATTERN)
-# Counter keys: a display prefix (ANN) or an internal key such as WI_INCIDENT.
-KEY_PATTERN = r"^[A-Z][A-Z_]{1,39}$"
+# Counter keys: a display prefix (ANN), an internal key such as WI_INCIDENT, or a yearly one
+# with its year (PO_2027, D-234; the database check since 0270).
+KEY_PATTERN = r"^[A-Z][A-Z0-9_]{1,39}$"
 _KEY = re.compile(KEY_PATTERN)
 
 

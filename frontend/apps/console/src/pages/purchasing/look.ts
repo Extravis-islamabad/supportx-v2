@@ -54,3 +54,17 @@ export function refName(
   if (ref.gone || ref.label == null) return t('purchase_order.ref_gone');
   return ref.label;
 }
+
+/**
+ * What a number looks like with these settings (D-234), for the settings page's example: the
+ * server's own rule (domain/po_numbers.py), never used to number an order.
+ */
+export function exampleNumber(
+  format: { prefix: string; with_year: boolean; padding: number },
+  year: number,
+  number: number,
+): string {
+  const digits = format.padding > 0 ? String(number).padStart(format.padding, '0') : String(number);
+  const prefix = format.prefix.trim().toUpperCase() || 'PO';
+  return format.with_year ? `${prefix}-${String(year)}-${digits}` : `${prefix}-${digits}`;
+}

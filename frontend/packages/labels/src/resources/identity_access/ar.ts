@@ -1117,6 +1117,9 @@ export const ar: LabelResource = {
   'permission.profile.edit.description': 'تغيير توقيع الردود والمنطقة الزمنية الخاصة بك.',
   'permission.purchase_orders.cancel': 'إلغاء أوامر الشراء',
   'permission.purchase_orders.cancel.description': 'إلغاء أمر شراء قبل وصول أي شيء، مع ذكر السبب.',
+  'permission.purchase_orders.configure': 'ضبط ترقيم أوامر الشراء',
+  'permission.purchase_orders.configure.description':
+    'اختيار طريقة ترقيم أوامر الشراء الجديدة: البادئة والسنة وعدد الأرقام، وما إذا كان الترقيم يبدأ من جديد كل سنة. الأرقام الحالية لا تتغيّر أبدًا.',
   'permission.purchase_orders.create': 'إنشاء أوامر الشراء',
   'permission.purchase_orders.create.description': 'إنشاء أمر شراء كمسودة.',
   'permission.purchase_orders.delete': 'حذف أوامر الشراء',

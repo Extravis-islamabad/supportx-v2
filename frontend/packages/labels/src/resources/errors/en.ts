@@ -920,6 +920,10 @@ export const en = {
   'errors.field.plain_connection_refused':
     'A connection without encryption is refused unless you allow it.',
   'errors.field.plan_waits_in_a_loop': 'These steps wait for each other, so none could start.',
+  'errors.field.po_padding_range': 'Choose between 0 and 8 digits.',
+  'errors.field.po_prefix_invalid': 'Use 2 to 6 capital letters, like PO.',
+  'errors.field.po_restart_needs_year':
+    "Turn off 'Restart each year' first. Without the year, numbers would repeat.",
   'errors.field.port_not_allowed': 'Use a mail port: 993 (TLS) or 143.',
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',

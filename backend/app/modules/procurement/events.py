@@ -26,6 +26,19 @@ class VendorChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class ProcurementSettingsChanged(DomainEvent):
+    """The tenant's procurement settings changed (D-234: purchase order numbers).
+
+    Changed field names only; the settings screens read the values through the API.
+    """
+
+    event_type: ClassVar[str] = "procurement.settings.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "procurement_settings"
+
+    changed_fields: list[str]
+
+
 ContractTypeChange = Literal["created", "updated", "deleted"]
 
 
@@ -110,4 +123,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ContractTypeChanged,
     ContractRenewalDue,
     PurchaseOrderChanged,
+    ProcurementSettingsChanged,
 )

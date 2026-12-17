@@ -167,6 +167,7 @@ export const queryKeys = {
     all: ['vendors'] as const, // procurement.vendors_changed refetches everything here
     list: (activeOnly: boolean) => ['vendors', 'list', activeOnly] as const,
   },
+  procurementSettings: ['procurement', 'settings'] as const, // D-234: PO numbering
   purchaseOrders: {
     all: ['purchase-orders'] as const,
     list: (query: object) => ['purchase-orders', 'list', query] as const,

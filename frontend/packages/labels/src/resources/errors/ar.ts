@@ -858,6 +858,10 @@ export const ar: LabelResource = {
   'errors.field.phone_not_valid': 'أدخل رقم هاتف: أرقام ومسافات و+ و- وأقواس.',
   'errors.field.plain_connection_refused': 'يُرفض الاتصال دون تشفير ما لم تسمح به.',
   'errors.field.plan_waits_in_a_loop': 'تنتظر هذه الخطوات بعضها بعضًا، فلا يمكن لأي منها أن تبدأ.',
+  'errors.field.po_padding_range': 'اختر من 0 إلى 8 أرقام.',
+  'errors.field.po_prefix_invalid': 'استخدم من 2 إلى 6 أحرف لاتينية كبيرة، مثل PO.',
+  'errors.field.po_restart_needs_year':
+    'أوقف «البدء من جديد كل سنة» أولًا. من دون السنة ستتكرر الأرقام.',
   'errors.field.port_not_allowed': 'استخدم منفذ بريد: 993 (TLS) أو 143.',
   'errors.field.private_key_unreadable': 'تعذّرت قراءة المفتاح الخاص: الصقه غير مشفر بصيغة PEM.',
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',

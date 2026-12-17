@@ -8,7 +8,6 @@ import {
   portalKeys,
   useCatalogItemList,
   usePopularCatalogItems,
-  approvalsCountText,
   usePortalSummary,
   useSession,
 } from '@supportx/api-client';
@@ -104,10 +103,7 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
           (data.approvals > 0 || data.may_approve || data.decided_recently > 0) && (
             <Link to="/approvals" data-testid="portal-summary-approvals">
               <Card size="small">
-                <Statistic
-                  title={t('portal.home.approvals')}
-                  value={approvalsCountText(data.approvals, data.approvals_capped)}
-                />
+                <Statistic title={t('portal.home.approvals')} value={data.approvals} />
               </Card>
             </Link>
           )}

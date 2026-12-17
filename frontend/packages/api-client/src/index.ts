@@ -1481,7 +1481,6 @@ export {
   usePortalWithdrawCancel,
   usePortalEdit,
   usePortalIncidents,
-  approvalsCountText,
   usePortalInbox,
   usePortalSummary,
   usePortalSettings,
@@ -2174,3 +2173,9 @@ export {
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
 } from './purchaseOrders';
+export {
+  useProcurementSettings,
+  useUpdateProcurementSettings,
+  type ProcurementSettings,
+  type ProcurementSettingsPatch,
+} from './procurementSettings';

@@ -191,7 +191,7 @@ describe('portal: top navigation', () => {
     expect(screen.getByTestId('user-role').textContent).toBe('Requester · Approver');
   });
 
-  it('Haider 12-16: the badge, the tile and the inbox are one count, live, "N+" when cut', async () => {
+  it('Haider 12-16: the badge, the tile and the inbox are one exact count, live', async () => {
     const realtime = scriptedRealtime();
     setDefaultClientFactory(realtime.factory);
     window.history.pushState({}, '', '/approvals');
@@ -226,10 +226,16 @@ describe('portal: top navigation', () => {
     let inbox = fakePortalInbox({
       subjects: { items: [order('PO-1', '/orders/PO-1'), order('PO-2', null)], people: {} },
     });
+    const secondPage = fakePortalInbox({
+      subjects: { items: [order('PO-201', '/orders/PO-201')], people: {} },
+      count: 250,
+    });
     const fake = fakeApi({
       ...BASE,
       'GET /api/v1/portal/summary': () => ({ body: summary }),
-      'GET /api/v1/portal/approvals': () => ({ body: inbox }),
+      'GET /api/v1/portal/approvals': (call) => ({
+        body: call.url.searchParams.get('cursor') === 'page-2' ? secondPage : inbox,
+      }),
       'GET /api/v1/service-requests/my-approvals/decided': { body: { items: [], people: {} } },
     });
     restore = fake.restore;
@@ -255,15 +261,25 @@ describe('portal: top navigation', () => {
       expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('1');
       expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('1');
     });
-    // A cut list (the read hit its limit before the filters): "140+", never a short "140".
-    summary = { ...summary, approvals: 140, approvals_capped: true };
+    // More wait than the first page: the count stays the exact total, the page says how many
+    // it shows, and "Load more" reaches the rest (every approval is reachable).
+    summary = { ...summary, approvals: 250, approvals_capped: true };
+    inbox = fakePortalInbox({
+      subjects: { items: [order('PO-1', '/orders/PO-1')], people: {} },
+      count: 250,
+      next_cursor: 'page-2',
+    });
     act(() => {
       realtime.publish(`:user:${ME.user.id}`, { type: 'work_items.my_approvals_changed', ids: [] });
     });
     await waitFor(() => {
-      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('140+');
-      expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('140+');
+      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('250');
+      expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('250');
+      expect(screen.getByTestId('portal-approvals-more').textContent).toContain('Showing 1 of 250');
     });
+    fireEvent.click(screen.getByTestId('portal-approvals-load-more'));
+    expect(await screen.findByTestId('portal-approval-other-PO-201')).toBeDefined();
+    expect(screen.getByTestId('portal-approval-other-PO-1')).toBeDefined(); // the first page stays
   });
 
   it('G2: on a phone the menu is a drawer, main destinations first', async () => {
