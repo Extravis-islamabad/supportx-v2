@@ -17,7 +17,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0270"  # 0271's down revision
+BEFORE = "0254"  # 0271's down revision (re-pointed at its queue turn)
 
 
 async def _seed(url: str) -> dict[str, uuid.UUID]:
