@@ -94,9 +94,16 @@ function softwareApi(routes = {}) {
       'GET /api/v1/software/manufacturers': { body: [microsoft, msft] },
       'GET /api/v1/software/categories': { body: [office] },
       'GET /api/v1/software/types': { body: types },
+      'GET /api/v1/software/licences': { body: page([]) },
+      'GET /api/v1/software/licence-types': { body: [] },
       ...routes,
     },
   });
+}
+
+// Licences is the first tab (WP-065 L2): the catalogue's tests open Titles first.
+async function openTitles(): Promise<void> {
+  fireEvent.click(await screen.findByRole('tab', { name: 'Titles' }));
 }
 
 describe('console: software catalogue', () => {
@@ -105,6 +112,7 @@ describe('console: software catalogue', () => {
     const fake = softwareApi();
     restore = fake.restore;
     render(<App />);
+    await openTitles();
     const row = (await screen.findByTestId(`software-title-${title.id}`)).closest('tr');
     expect(row).not.toBeNull();
     const cells = within(row as HTMLElement);
@@ -127,6 +135,7 @@ describe('console: software catalogue', () => {
     const fake = softwareApi({ 'POST /api/v1/software/titles': { status: 201, body: title } });
     restore = fake.restore;
     render(<App />);
+    await openTitles();
     fireEvent.click(await screen.findByTestId('software-title-add'));
     fireEvent.change(await screen.findByTestId('software-title-name'), {
       target: { value: 'Visio' },
@@ -147,6 +156,7 @@ describe('console: software catalogue', () => {
     });
     restore = fake.restore;
     render(<App />);
+    await openTitles();
     fireEvent.click(await screen.findByTestId(`software-title-${title.id}`));
     fireEvent.change(await screen.findByTestId('software-title-name'), {
       target: { value: 'Visio Professional' },

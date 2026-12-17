@@ -465,7 +465,39 @@ class SoftwareCatalogueChanged(DomainEvent):
     item_id: uuid.UUID
 
 
+class SoftwareLicenceTypeChanged(DomainEvent):
+    """A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).
+
+    Its own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum
+    would break its consumers (the event-schema check, #993).
+    """
+
+    event_type: ClassVar[str] = "assets.software_licence_type.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_licence_type"
+
+    licence_type_id: uuid.UUID
+
+
+class SoftwareLicenceChanged(DomainEvent):
+    """A software licence was added, changed or removed (WP-065 L2; REQ-SAM-010).
+
+    IDs and changed field names only (rule 5c): never a key, never the cost.
+    """
+
+    event_type: ClassVar[str] = "assets.software_licence.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_licence"
+
+    licence_id: uuid.UUID
+    title_id: uuid.UUID
+    change: Literal["created", "updated", "deleted"]
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    SoftwareLicenceChanged,
+    SoftwareLicenceTypeChanged,
     SoftwareTitleChanged,
     SoftwareCatalogueChanged,
     CatalogueChanged,

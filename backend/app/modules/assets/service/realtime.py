@@ -138,7 +138,8 @@ SOFTWARE_CHANGED = "assets.software_changed"
 
 async def _software_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
     del session
-    title = envelope.payload.get("title_id")
+    # A licence names itself; a title change names the title; a catalogue change names nothing.
+    title = envelope.payload.get("licence_id") or envelope.payload.get("title_id")
     return RealtimeEffects(
         publications=[
             Publication(
@@ -478,7 +479,13 @@ ROUTES = [
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
     RealtimeRoute(("assets.asset.changed",), _asset_changed),
     RealtimeRoute(
-        ("assets.software_title.changed", "assets.software_catalogue.changed"), _software_changed
+        (
+            "assets.software_title.changed",
+            "assets.software_catalogue.changed",
+            "assets.software_licence.changed",
+            "assets.software_licence_type.changed",
+        ),
+        _software_changed,
     ),
     RealtimeRoute(("assets.holder.changed",), _holder_changed),
     RealtimeRoute(("assets.acknowledgement.changed",), _acknowledgement_changed),

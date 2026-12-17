@@ -43,9 +43,9 @@ from app.modules.procurement.infra.models import (
     Vendor,
 )
 from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service import po_settings
 from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
-from app.shared.db.display_ids import next_display_id
 from app.shared.domain import InvalidTransition
 from app.shared.events import record_event
 from app.shared.history import Change, ChangeKind, Source, record_changes
@@ -573,7 +573,7 @@ async def create_order(
     row = PurchaseOrder(
         id=new_id(),
         tenant_id=_tenant(session),
-        display_id=await next_display_id(session, rules.DISPLAY_PREFIX),
+        display_id=await po_settings.next_po_number(session),  # the tenant's format (D-234)
         status=PoStatus.DRAFT,
         currency=await base_currency(session),
         created_by=subject.user_id,

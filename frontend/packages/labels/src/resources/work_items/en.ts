@@ -1924,6 +1924,7 @@ export const en = {
   'portal.approvals.kpi_decided_today': 'Decided today',
   'portal.approvals.kpi_old': 'Waiting over 2 days',
   'portal.approvals.kpi_waiting': 'Waiting for you',
+  'portal.approvals.load_more': 'Load more',
   'portal.approvals.needs_comment': 'Needs a comment',
   'portal.approvals.no_estimate': 'No estimate',
   'portal.approvals.no_match': 'No approval matches these filters.',
@@ -1935,6 +1936,7 @@ export const en = {
   'portal.approvals.pick_all': 'Select up to {{max}}',
   'portal.approvals.search': 'Search by ID or subject',
   'portal.approvals.selected': 'Selected: {{count}}',
+  'portal.approvals.showing': 'Showing {{shown}} of {{total}}',
   'portal.approvals.skipped':
     'Not approved, because they changed meanwhile: {{ids}}. Open each to see why.',
   'portal.approvals.title': 'Approvals',

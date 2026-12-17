@@ -744,6 +744,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
+    ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     # WP-065 L1, the software catalogue (REQ-SAM-001..004).
     ("software.title_saved", AuditCategory.RECORDS, "assets"),
@@ -754,6 +755,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("software.category_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("software.type_saved", AuditCategory.CONFIGURATION, "assets"),
     ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L2: licences and their types; every reveal of a licence's keys (REQ-SAM-011 AC2).
+    ("software.licence_saved", AuditCategory.RECORDS, "assets"),
+    ("software.licence_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.licence_keys_revealed", AuditCategory.SECURITY, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_deleted", AuditCategory.CONFIGURATION, "assets"),

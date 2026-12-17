@@ -12,7 +12,6 @@ import {
   surveyKeys,
   useLogout,
   usePendingSurveys,
-  approvalsCountText,
   usePortalSummary,
   useSession,
   useSetUiLocale,
@@ -215,8 +214,7 @@ export function PortalLayout() {
             data-testid="portal-nav-approvals-count"
             aria-label={t('portal.nav.approvals_waiting', { count: approvals })}
           >
-            {/* "N+" while a list read was cut (interim, until the SQL-total PR). */}
-            {approvalsCountText(approvals, summary.data?.approvals_capped)}
+            {approvals}
           </span>
         )}
       </Link>
