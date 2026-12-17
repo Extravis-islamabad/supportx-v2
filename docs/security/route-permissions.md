@@ -1265,6 +1265,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/receipts` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/receipts` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/restore` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
@@ -2416,6 +2418,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `purchase_orders.create` | all | all |
 | tenant_admin | `purchase_orders.delete` | all | all |
 | tenant_admin | `purchase_orders.edit` | all | all |
+| tenant_admin | `purchase_orders.receive` | all | all |
 | tenant_admin | `purchase_orders.view` | all | all |
 | tenant_admin | `purchase_orders.view_costs` | all | all |
 | tenant_admin | `releases.add_note` | all | all |

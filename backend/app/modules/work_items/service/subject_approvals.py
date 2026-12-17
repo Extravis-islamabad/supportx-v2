@@ -404,6 +404,44 @@ async def state_of(
     return {i: _outcome_of(rows) if rows else None for i, rows in found.items()}
 
 
+async def approvers_of(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID
+) -> frozenset[uuid.UUID]:
+    """Who approved the subject in its latest round, for separation of duties (B3 receiving).
+
+    Lane B's port, reviewed by lane C (rule 8). Read-only; deciding is untouched. Every stage of
+    the latest round counts (a staged PO's stage-1 and stage-2 approvers both). For each APPROVED
+    vote, both the person who decided (`decided_by`, also the deciding admin of an
+    administrators' row) and, for a delegate's vote, the person it was decided for
+    (`on_behalf_of_id`): a manager who delegated approved through their delegate. Live rows only.
+
+    The latest round's approvers are returned whatever its outcome (pending, rejected): an
+    approver never stops being one half-way through a vote. Empty for a subject never asked
+    (purchase orders until B2 registers their kind).
+    """
+    latest = await session.scalar(
+        select(func.max(WorkItemApproval.round)).where(
+            WorkItemApproval.subject_kind == kind,
+            WorkItemApproval.subject_id == subject_id,
+            WorkItemApproval.deleted_at.is_(None),
+        )
+    )
+    if latest is None:
+        return frozenset()
+    rows = await session.execute(
+        select(WorkItemApproval.decided_by, WorkItemApproval.on_behalf_of_id).where(
+            WorkItemApproval.subject_kind == kind,
+            WorkItemApproval.subject_id == subject_id,
+            WorkItemApproval.round == latest,
+            WorkItemApproval.state == rules.ApprovalState.APPROVED.value,
+            WorkItemApproval.deleted_at.is_(None),
+        )
+    )
+    return frozenset(
+        person for row in rows for person in (row.decided_by, row.on_behalf_of_id) if person
+    )
+
+
 # --- deciding (through the one decide_row) ------------------------------------------------------
 
 

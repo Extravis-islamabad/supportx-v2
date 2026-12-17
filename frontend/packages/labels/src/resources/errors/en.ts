@@ -936,6 +936,12 @@ export const en = {
   'errors.field.reason_required': 'Give a reason.',
   'errors.field.reassign_group_required':
     'This person is in several groups: choose the one the record moves to.',
+  'errors.field.receipt_no_lines': 'Add at least one line to receive.',
+  'errors.field.receipt_serial_repeated': 'This serial number is already in this delivery.',
+  'errors.field.receipt_serials_more_than_units': 'More serial numbers than units received.',
+  'errors.field.receipt_site_required':
+    'Choose the site where the goods were taken in: stock is kept per site.',
+  'errors.field.receive_more_than_open': 'Only {{open}} still to come on this line.',
   'errors.field.recipient_shape': 'Choose the person or group for this recipient.',
   'errors.field.recipients_required': 'Choose at least one person or group.',
   'errors.field.record_closed': 'Closed incidents cannot be linked as parent or child.',
@@ -1530,6 +1536,8 @@ export const en = {
     'Only a draft or cancelled purchase order can go to the trash.',
   'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
   'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
+  'errors.purchase_order_not_receivable':
+    'Goods can be received only against an ordered purchase order.',
   'errors.quick_sign_in_not_configured':
     'Quick sign-in isn’t set up on this stack: run make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'Keycloak refused this quick sign-in.',
@@ -1548,6 +1556,10 @@ export const en = {
   'errors.reauth_required': 'Confirm it is you to continue: sign in again, then try once more.',
   'errors.reauth_unavailable':
     'Your organisation signs you in through a provider that cannot confirm it again on request. Ask an administrator.',
+  'errors.receive_by_approver':
+    'You approved this purchase order, so someone else must receive it.',
+  'errors.receiving_unavailable':
+    "Software can't be received into licences right now. Try again later or ask an administrator.",
   'errors.recipient_deferred': "The recipient's mail server asked to try later.",
   'errors.recipient_refused': 'The mail server refused the recipient.',
   'errors.record_closed': 'Closed and cancelled records cannot be changed.',

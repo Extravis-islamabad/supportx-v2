@@ -1142,6 +1142,9 @@ export const en = {
   'permission.purchase_orders.edit': 'Edit purchase orders',
   'permission.purchase_orders.edit.description':
     'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.receive': 'Receive goods against purchase orders',
+  'permission.purchase_orders.receive.description':
+    'Record deliveries against ordered purchase orders: quantities, serial numbers and the site. Software lines become licences.',
   'permission.purchase_orders.view': 'See purchase orders',
   'permission.purchase_orders.view.description':
     'See purchase orders, their lines and their history.',

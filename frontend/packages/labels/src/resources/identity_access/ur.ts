@@ -1138,6 +1138,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
   'permission.purchase_orders.edit.description':
     'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.receive': 'خریداری آرڈرز کے مقابل سامان وصول کریں',
+  'permission.purchase_orders.receive.description':
+    'آرڈر کیے گئے خریداری آرڈرز کے مقابل ترسیلات درج کریں: مقداریں، سیریل نمبر اور سائٹ۔ سافٹ ویئر کی سطریں لائسنس بن جاتی ہیں۔',
   'permission.purchase_orders.view': 'خریداری آرڈرز دیکھیں',
   'permission.purchase_orders.view.description': 'خریداری آرڈرز، ان کی سطریں اور تاریخ دیکھیں۔',
   'permission.purchase_orders.view_costs': 'خریداری آرڈر کی قیمتیں دیکھیں',

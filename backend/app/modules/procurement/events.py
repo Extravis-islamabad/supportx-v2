@@ -117,6 +117,24 @@ class PurchaseOrderChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class PoReceiptRecorded(DomainEvent):
+    """Goods were taken in against a purchase order (WP-065 B3): one receipt, append-only.
+
+    IDs and counts only, never an amount (money is for purchase_orders.view_costs, D-164). The
+    order itself also emits `purchase_order.changed` (`lines_changed`, and its status when
+    receiving moves it), so lists and the record update live from that event.
+    """
+
+    event_type: ClassVar[str] = "procurement.receipt.recorded"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "po_receipt"
+
+    receipt_id: uuid.UUID
+    purchase_order_id: uuid.UUID
+    purchase_order_line_ids: list[uuid.UUID]
+    units: int
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
     ContractChanged,
@@ -124,4 +142,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ContractRenewalDue,
     PurchaseOrderChanged,
     ProcurementSettingsChanged,
+    PoReceiptRecorded,
 )
