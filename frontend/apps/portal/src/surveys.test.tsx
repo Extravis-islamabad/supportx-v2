@@ -21,6 +21,7 @@ const SURVEY = {
   language: 'en',
   name: 'After closure',
   intro: '',
+  thanks: '',
   scale: [
     { code: 'poor', label: 'Poor' },
     { code: 'good', label: 'Good' },
@@ -144,6 +145,51 @@ describe('portal: your surveys', () => {
   });
 });
 
+describe('portal: your surveys in their own words (ADM-072)', () => {
+  // Lane C's #1001 review: the signed-in page too, not only the link page.
+  it('thanks in the survey own words and sends the reader language', async () => {
+    window.history.pushState({}, '', '/surveys');
+    const fake = portal({
+      // A signed-in reader's language is their profile's (Arabic here).
+      'GET /api/v1/auth/me': { body: { ...ME, user: { ...ME.user, locale: 'ar' } } },
+      'GET /api/v1/portal/surveys': {
+        body: [{ ...INVITE, survey: { ...SURVEY, thanks: 'شكرًا لك!' } }],
+      },
+      [`POST /api/v1/portal/surveys/${INVITE.invite_id}/answer`]: { status: 204 },
+    });
+    render(<App />);
+    const form = `portal-survey-form-${INVITE.invite_id}`;
+    fireEvent.click(await screen.findByText('Good'));
+    fireEvent.click(screen.getByTestId(`${form}-send`));
+    const thanks = await screen.findByTestId('portal-survey-thanks');
+    expect(thanks.textContent).toContain('شكرًا لك!');
+    const [call] = fake.find('POST', `/api/v1/portal/surveys/${INVITE.invite_id}/answer`);
+    expect(call?.url.searchParams.get('language')).toBe('ar');
+  });
+
+  it('an expired survey refuses in its own words, shown as plain text in the form', async () => {
+    window.history.pushState({}, '', '/surveys');
+    portal({
+      'GET /api/v1/portal/surveys': { body: [INVITE] },
+      [`POST /api/v1/portal/surveys/${INVITE.invite_id}/answer`]: {
+        status: 409,
+        body: {
+          ...ANSWERED.body,
+          code: 'survey_expired',
+          message_key: 'errors.survey_expired',
+          params: { message: 'This survey closed on Friday.' },
+        },
+      },
+    });
+    render(<App />);
+    const form = `portal-survey-form-${INVITE.invite_id}`;
+    fireEvent.click(await screen.findByText('Good'));
+    fireEvent.click(screen.getByTestId(`${form}-send`));
+    const words = await screen.findByTestId(`${form}-own-words`);
+    expect(words.textContent).toBe('This survey closed on Friday.');
+  });
+});
+
 describe('portal: a survey from its mail link', () => {
   const TOKEN = 'tok-abc_123';
 
@@ -182,6 +228,58 @@ describe('portal: a survey from its mail link', () => {
       await screen.findByText('This survey has already been answered. Thank you.'),
     ).toBeTruthy();
     expect(screen.queryByTestId('public-survey-form')).toBeNull();
+  });
+});
+
+describe('portal: a survey in its own words (ADM-072)', () => {
+  const TOKEN = 'tok-own_words';
+
+  it('a closed link shows the survey own message, as plain text', async () => {
+    window.history.pushState({}, '', `/survey?t=acme#${TOKEN}`);
+    portal({
+      'POST /api/v1/public/survey-links/peek': {
+        ...ANSWERED,
+        body: { ...ANSWERED.body, params: { message: '<b>Already</b> answered, thank you!' } },
+      },
+    });
+    render(<App />);
+    const words = await screen.findByTestId('public-survey-own-words');
+    // Plain text: the admin's markup is shown as typed, never turned into HTML.
+    expect(words.textContent).toBe('<b>Already</b> answered, thank you!');
+    expect(words.querySelector('b')).toBeNull();
+    expect(screen.queryByText('This survey has already been answered. Thank you.')).toBeNull();
+  });
+
+  it('with no message of its own, the generic words stay', async () => {
+    window.history.pushState({}, '', `/survey?t=acme#${TOKEN}`);
+    portal({
+      'POST /api/v1/public/survey-links/peek': {
+        ...ANSWERED,
+        body: { ...ANSWERED.body, params: { message: '   ' } },
+      },
+    });
+    render(<App />);
+    expect(
+      await screen.findByText('This survey has already been answered. Thank you.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('public-survey-own-words')).toBeNull();
+  });
+
+  it('after answering, the survey own thanks shows instead of the generic one', async () => {
+    window.history.pushState({}, '', `/survey?t=acme&level=good#${TOKEN}`);
+    portal({
+      'POST /api/v1/public/survey-links/peek': {
+        body: {
+          survey: { ...SURVEY, thanks: 'Shukriya! We read every answer.' },
+          expires_at: INVITE.expires_at,
+        },
+      },
+      'POST /api/v1/public/survey-links/answer': { status: 204 },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('public-survey-form-send'));
+    const done = await screen.findByTestId('public-survey-done');
+    expect(done.textContent).toContain('Shukriya! We read every answer.');
   });
 });
 

@@ -490,8 +490,13 @@ describe('portal catalog', () => {
     // A first render: 5 s under a loaded run (as P-09).
     const summary = await screen.findByTestId(`portal-cat-summary-${ITEM}`, {}, { timeout: 5000 });
     expect(summary.textContent).toBe(long.summaries.en); // all of it, never cut in the page
-    expect(summary.className).toContain('ant-typography-ellipsis-multiple-line'); // a 2-line clamp
-    expect(summary.style.webkitLineClamp).toBe('2');
+    // The two-line limit is the card's own CSS clamp, never antd's timing-dependent ellipsis
+    // (which flipped under CI load, #1006). jsdom drops `-webkit-line-clamp` (a property it
+    // does not know), so the box and overflow that the clamp needs are what is checked here.
+    expect(summary.style.display).toBe('-webkit-box');
+    expect(summary.style.getPropertyValue('-webkit-box-orient')).toBe('vertical');
+    expect(summary.style.overflow).toBe('hidden');
+    expect(summary.className).not.toContain('ant-typography-ellipsis');
   });
 
   it('QA6-PRT-01: category tiles show their icon and item count; items show their icon', async () => {

@@ -129,3 +129,24 @@ def test_render_falls_back_to_english_and_shows_only_answer_conditions() -> None
     assert "rules" not in shown
     assert "priority" not in str(shown)
     assert text_in(None, "ar") == ""
+
+
+def test_a_closed_link_uses_the_surveys_own_words_in_the_readers_language() -> None:
+    """ADM-072 AC1-AC2: the reader's language, else English, else nothing (the generic label)."""
+    from app.modules.work_items.domain.surveys import closed_message, render  # noqa: PLC0415
+
+    definition = {
+        "messages": {
+            "expired": {"en": "This survey has closed.", "ar": "انتهى هذا الاستبيان."},
+            "answered": {"en": "Thanks, we already have your answer."},
+            "thanks": {"en": "Thank you!", "ur": "شکریہ!"},
+        }
+    }
+    assert closed_message(definition, "expired", "ar") == {"message": "انتهى هذا الاستبيان."}
+    assert closed_message(definition, "answered", "ar") == {
+        "message": "Thanks, we already have your answer."
+    }  # no Arabic: English
+    assert closed_message({"messages": {}}, "expired", "en") == {}  # none: the generic label
+    assert closed_message({}, "answered", "ur") == {}
+    assert render(definition, "ur")["thanks"] == "شکریہ!"
+    assert render({}, "en")["thanks"] == ""

@@ -2032,6 +2032,7 @@ export const ur: LabelResource = {
   'portal.edit.open': 'ترمیم کریں',
   'portal.edit.save': 'تبدیلیاں محفوظ کریں',
   'portal.edit.subject': 'موضوع',
+  'portal.files.full': 'اس سوال کے لیے زیادہ سے زیادہ {{max}} فائلیں۔',
   'portal.fix.confirm': 'ہاں، ٹھیک ہو گیا',
   'portal.fix.reject': 'نہیں، ٹھیک نہیں ہوا',
   'portal.fix.reject_send': 'بھیجیں اور دوبارہ کھولیں',

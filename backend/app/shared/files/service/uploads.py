@@ -13,7 +13,7 @@ Order matters, so nothing is stored that should have been refused:
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import LimitReached, NotFound, ValidationFailed
 from app.core.logging import get_logger
 from app.shared.events import record_event
-from app.shared.files.domain.states import FileState
+from app.shared.files.domain.states import FINAL, FileState
 from app.shared.files.domain.types import (
     Sniffed,
     blocked_reason,
@@ -288,6 +288,54 @@ async def _forget(services: FileServices, key: str) -> None:
         await services.storage.delete(key)
     except StorageUnavailable:
         log.warning("file_orphan_left", object_key=key)
+
+
+async def own_drafts(
+    session: AsyncSession, actor: Actor, file_ids: Collection[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Which of `file_ids` are the actor's own live drafts, LOCKED until the transaction ends.
+
+    For a record that claims files with its own save (a request form's file answers, D-237;
+    lane B's rules): call it before the record is written, so an ID that is not yours (another
+    person's draft, another tenant's, one already attached, deleted or infected) is a field error
+    first; the lock (FOR UPDATE on the links and files) keeps a second tab or the draft cleanup
+    from taking or removing one before `attach_drafts` moves them in the same transaction. A
+    file still being scanned counts: it is claimed, and stays closed until it is clean.
+    """
+    wanted = set(file_ids)
+    if not wanted:
+        return frozenset()
+    rows = await session.scalars(
+        select(FileLink.file_id)
+        .join(
+            StoredFile,
+            (StoredFile.tenant_id == FileLink.tenant_id) & (StoredFile.id == FileLink.file_id),
+        )
+        .where(
+            FileLink.file_id.in_(wanted),
+            FileLink.owner_type == OwnerType.DRAFT.value,
+            FileLink.owner_id == actor.user_id,
+            StoredFile.state.not_in([state.value for state in FINAL]),
+        )
+        .with_for_update()
+    )
+    return frozenset(rows)
+
+
+async def attached_to(
+    session: AsyncSession, target: Target, file_ids: Collection[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Which of `file_ids` are already attached to `target` itself (a re-sent answer, D-237)."""
+    if not file_ids:
+        return frozenset()
+    rows = await session.scalars(
+        select(FileLink.file_id).where(
+            FileLink.file_id.in_(set(file_ids)),
+            FileLink.owner_type == target.owner_type.value,
+            FileLink.owner_id == target.owner_id,
+        )
+    )
+    return frozenset(rows)
 
 
 async def attach_drafts(
