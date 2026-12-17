@@ -49,10 +49,20 @@ from app.modules.procurement.service.purchase_orders import (
 )
 from app.modules.procurement.service.realtime import CHANNELS, ROUTES
 from app.modules.procurement.service.receivers import (
+    AssetReceipt,
+    AssetReceiver,
+    AssetRef,
+    ConsumableReceipt,
+    ConsumableReceiver,
+    ConsumableRef,
     LicenceReceipt,
     LicenceReceiver,
     LicenceRef,
+    asset_receiver,
+    consumable_receiver,
     licence_receiver,
+    register_asset_receiver,
+    register_consumable_receiver,
     register_licence_receiver,
 )
 from app.modules.procurement.service.receiving import ApproversLookup, register_approvers_lookup
@@ -144,6 +154,12 @@ __all__ = [
     "VENDORS_CREATE",
     "VENDORS_MANAGE",
     "ApproversLookup",
+    "AssetReceipt",
+    "AssetReceiver",
+    "AssetRef",
+    "ConsumableReceipt",
+    "ConsumableReceiver",
+    "ConsumableRef",
     "ContractRef",
     "CoveredItem",
     # WP-065 L3: a received software line becomes licences in assets (registered there).
@@ -151,6 +167,8 @@ __all__ = [
     "LicenceReceiver",
     "LicenceRef",
     "PoLineRef",
+    "asset_receiver",
+    "consumable_receiver",
     "contract_refs",
     "create_vendor",
     "find_vendor",
@@ -160,6 +178,8 @@ __all__ = [
     "module",
     "purchase_order_lines",
     "register_approvers_lookup",
+    "register_asset_receiver",
+    "register_consumable_receiver",
     "register_item_resolver",
     "register_licence_receiver",
     "register_vendor_usage",

@@ -17,6 +17,7 @@ raised, submitted (approved at once: no approval stages until B2) and marked ord
 
 import asyncio
 import uuid
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -25,7 +26,13 @@ from sqlalchemy import text
 from app.core.errors import FieldError, ValidationFailed
 from app.core.tenancy import TenantContext
 from app.modules.procurement.service import receivers
-from app.modules.procurement.service.receivers import AssetRef, register_asset_receiver
+from app.modules.procurement.service.receivers import (
+    AssetRef,
+    ConsumableReceipt,
+    ConsumableRef,
+    register_asset_receiver,
+    register_consumable_receiver,
+)
 from tests.db import test_incidents_api
 from tests.db.test_contracts_api import _grant, _vendor
 from tests.db.test_incidents_api import Org, World, field_codes, problem
@@ -357,9 +364,55 @@ async def test_a_receiver_failing_rolls_back_the_whole_receipt_licences_included
         refused = await _receive(world, a, order, both)
     finally:
         receivers._ASSET_RECEIVER.clear()  # noqa: SLF001 - no asset receiver until lane A's 0277
-    assert refused.status_code == 422, refused.text
+    # The receiver's own field problem points at the line sent (lane A's #1008 review).
+    assert field_codes(refused) == {"lines.1.serials": "value_too_long"}
     assert await _receipt_rows(world, a) == before
     assert await _licences_of(world, a, order) == 0  # the first line's licence rolled back too
     fresh = (await world.call("GET", f"{BASE}/{order['id']}", a, a.admin)).json()
     assert [ln["received_quantity"] for ln in fresh["lines"]] == [0, 0]
     assert fresh["status"] == "ordered"
+
+
+async def test_without_a_licence_receiver_a_software_line_is_refused_and_nothing_written(
+    world: World,
+) -> None:
+    a = world.a
+    order = await _software_order(world, a, await _title(world, a))
+    before = await _receipt_rows(world, a)
+    kept = receivers.licence_receiver()
+    receivers._LICENCE_RECEIVER.clear()  # noqa: SLF001 - as if assets had not registered
+    try:
+        refused = await _receive(world, a, order, [{"line_id": _line(order, 0), "quantity": 1}])
+    finally:
+        assert kept is not None
+        receivers.register_licence_receiver(kept)
+    assert problem(refused) == (409, "receiving_unavailable")
+    assert await _receipt_rows(world, a) == before
+    assert await _licences_of(world, a, order) == 0
+
+
+async def test_a_registered_consumable_receiver_gets_the_site(world: World) -> None:
+    """Lane A's 0277 hook: when registered it runs (made "stock") at the receipt's site."""
+    a = world.a
+    order = await _ordered(world, a, {**TONER, "product_id": str(uuid.uuid4())})
+    seen: list[ConsumableReceipt] = []
+
+    async def stock(_session: Any, _by: Any, receipt: ConsumableReceipt) -> list[ConsumableRef]:  # noqa: ANN401 - the receiver's arguments
+        seen.append(receipt)
+        return [ConsumableRef(uuid.uuid4(), uuid.uuid4(), receipt.quantity)]
+
+    no_site = await _receive(world, a, order, [{"line_id": _line(order), "quantity": 4}])
+    assert field_codes(no_site) == {"lines.0.line_id": "receipt_site_required"}
+    register_consumable_receiver(stock)
+    try:
+        took = await _receive(
+            world, a, order,
+            [{"line_id": _line(order), "quantity": 4}],
+            site_id=str(a.s1),
+        )  # fmt: skip
+    finally:
+        receivers._CONSUMABLE_RECEIVER.clear()  # noqa: SLF001 - no stock receiver until 0277
+    assert took.status_code == 201, took.text
+    assert took.json()["lines"][0]["made"] == "stock"
+    assert (seen[0].site_id, seen[0].quantity) == (a.s1, Decimal(4))
+    assert took.json()["receipt"]["site_id"] == str(a.s1)

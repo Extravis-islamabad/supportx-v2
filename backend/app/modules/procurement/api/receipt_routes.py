@@ -86,7 +86,7 @@ class AssetRefOut(BaseModel):
     """An asset the receipt made: open it by its ID; show its tag."""
 
     id: uuid.UUID
-    tag: str
+    tag: str | None
     serial: str | None
 
 

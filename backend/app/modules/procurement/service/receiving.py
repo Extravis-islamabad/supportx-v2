@@ -251,7 +251,7 @@ async def receive(  # noqa: PLR0913 - the order, the delivery and the context, e
     )
 
     made = _Made(session, subject, order, receipt.id, site, source)
-    done = [await made.line(lines[item.line_id], item) for item in wanted]
+    done = [await made.line(lines[item.line_id], item, i) for i, item in enumerate(wanted)]
     await record_event(
         session,
         PoReceiptRecorded(
@@ -276,7 +276,22 @@ class _Made:
     site_id: uuid.UUID | None
     source: Source
 
-    async def line(self, row: PurchaseOrderLine, item: receiving.Taken) -> ReceivedLine:
+    async def line(self, row: PurchaseOrderLine, item: receiving.Taken, index: int) -> ReceivedLine:
+        """Make the line's records; a receiver's field problems answer `lines.{index}.<field>`."""
+        try:
+            return await self._line(row, item)
+        except ValidationFailed as refused:  # lane A's #1008 review: point at the line sent
+            raise ValidationFailed(
+                errors=[
+                    err.model_copy(
+                        update={"field": f"lines.{index}.{err.field.removeprefix('body.')}"}
+                    )
+                    for err in refused.errors
+                ],
+                params=refused.params,
+            ) from refused
+
+    async def _line(self, row: PurchaseOrderLine, item: receiving.Taken) -> ReceivedLine:
         kind = PoLineKind(row.kind)
         counted = ReceivedLine(row.id, kind, item.quantity, item.serials, "counted")
         if kind is PoLineKind.SOFTWARE:

@@ -97,7 +97,7 @@ class AssetRef:
     """An asset a receipt made, for the receive dialog's links."""
 
     id: uuid.UUID
-    tag: str
+    tag: str | None  # an asset may have no tag (lane A's #1008 review)
     serial: str | None
 
 
