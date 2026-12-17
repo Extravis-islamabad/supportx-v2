@@ -1277,6 +1277,9 @@ export const ar: LabelResource = {
   'permission.software.manage': 'إدارة عناوين البرمجيات',
   'permission.software.manage.description':
     'إضافة عناوين البرمجيات وتغييرها وإزالتها، وتغيير نوعها وإنشاء الحزم.',
+  'permission.software.reveal_keys': 'كشف مفاتيح تراخيص البرمجيات',
+  'permission.software.reveal_keys.description':
+    'عرض مفاتيح التراخيص بوضوح. يُسجَّل كل كشف في سجل التدقيق.',
   'permission.software.view': 'عرض كتالوج البرمجيات',
   'permission.software.view.description': 'عرض عناوين البرمجيات وجهات تصنيعها وفئاتها وأنواعها.',
   'permission.surveys.manage': 'تصميم الاستبيانات',

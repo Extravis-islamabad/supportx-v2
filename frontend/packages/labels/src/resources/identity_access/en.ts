@@ -1296,6 +1296,9 @@ export const en = {
   'permission.software.manage': 'Manage software titles',
   'permission.software.manage.description':
     'Add, change and remove software titles, change their type and make suites.',
+  'permission.software.reveal_keys': 'Reveal software licence keys',
+  'permission.software.reveal_keys.description':
+    'See licence keys in clear. Every reveal is recorded in the audit log.',
   'permission.software.view': 'View the software catalogue',
   'permission.software.view.description':
     'See software titles, their manufacturers, categories and types.',

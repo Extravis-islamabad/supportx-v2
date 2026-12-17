@@ -1291,6 +1291,9 @@ export const ur: LabelResource = {
   'permission.software.manage': 'سافٹ ویئر ٹائٹلز کا انتظام کریں',
   'permission.software.manage.description':
     'سافٹ ویئر ٹائٹلز شامل کریں، بدلیں اور ہٹائیں، ان کی قسم بدلیں اور سوئٹس بنائیں۔',
+  'permission.software.reveal_keys': 'سافٹ ویئر لائسنس کیز ظاہر کریں',
+  'permission.software.reveal_keys.description':
+    'لائسنس کیز صاف دیکھیں۔ ہر بار ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔',
   'permission.software.view': 'سافٹ ویئر کیٹلاگ دیکھیں',
   'permission.software.view.description':
     'سافٹ ویئر ٹائٹلز، ان کے مینوفیکچررز، زمرے اور اقسام دیکھیں۔',

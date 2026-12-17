@@ -83,6 +83,7 @@ const ADMIN_EXTRA: Grant[] = [
   ['vendors.manage', 'all'],
   ['software.manage', 'all'],
   ['software.configure', 'all'],
+  ['software.reveal_keys', 'all'], // WP-065 L2
   ['catalog_items.manage', 'all'], // WP-031: the catalog's administration
   ['knowledge.view', 'all'],
   ['knowledge.edit_any', 'all'],

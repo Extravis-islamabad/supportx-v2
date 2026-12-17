@@ -1970,6 +1970,64 @@
         "type": "object"
       }
     },
+    "assets.software_licence.changed": {
+      "1": {
+        "description": "A software licence was added, changed or removed (WP-065 L2; REQ-SAM-010).\n\nIDs and changed field names only (rule 5c): never a key, never the cost.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "licence_id": {
+            "format": "uuid",
+            "title": "Licence Id",
+            "type": "string"
+          },
+          "title_id": {
+            "format": "uuid",
+            "title": "Title Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_id",
+          "title_id",
+          "change",
+          "changed_fields"
+        ],
+        "title": "SoftwareLicenceChanged",
+        "type": "object"
+      }
+    },
+    "assets.software_licence_type.changed": {
+      "1": {
+        "description": "A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).\n\nIts own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum\nwould break its consumers (the event-schema check, #993).",
+        "properties": {
+          "licence_type_id": {
+            "format": "uuid",
+            "title": "Licence Type Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_type_id"
+        ],
+        "title": "SoftwareLicenceTypeChanged",
+        "type": "object"
+      }
+    },
     "assets.software_title.changed": {
       "1": {
         "description": "A software title was added, changed or removed (WP-065 L1; REQ-SAM-001).\n\nIDs and changed field names only (rule 5c): the cost never travels in an event.",

@@ -42,6 +42,7 @@ from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
 from app.modules.assets.api.financials import router as financials_router
 from app.modules.assets.api.labels import router as labels_router
+from app.modules.assets.api.licences import router as licences_router
 from app.modules.assets.api.records import router as records_router
 from app.modules.assets.api.routes import router
 from app.modules.assets.api.software import router as software_router
@@ -51,6 +52,7 @@ from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     erasure_mentions,
+    licences,
     notifications,
     person_data,
     projection,
@@ -165,12 +167,17 @@ PERMISSIONS = (
     ),
     PermissionSpec(software.MANAGE, FEATURE, defaults=(("asset_manager", "all"),)),
     PermissionSpec(software.CONFIGURE, FEATURE),
+    # WP-065 L2 (REQ-SAM-011): seeing licence keys in clear, audited each time. The asset
+    # manager's and the administrators'; never vendor support (support_access.py).
+    PermissionSpec(licences.REVEAL, FEATURE, defaults=(("asset_manager", "all"),)),
 )
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
 register_vendor_usage(assets_naming_vendor)
 # WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
 register_cost_centre_usage(asset_cost_centre_count)
+# WP-065 L2: a cost centre a software licence names can't be removed either.
+register_cost_centre_usage(licences.cost_centre_count_of)
 # The assets a contract covers, resolved here (WP-054; procurement never reads asset tables).
 register_item_resolver("asset", contract_items)
 # Assets in the reports library, with their states, product types and products named (lane C's
@@ -205,6 +212,7 @@ module = ModuleSpec(
         batch_router,
         records_router,
         software_router,  # /software/... (WP-065 L1): its own prefix
+        licences_router,  # /software/licences, /software/licence-types (WP-065 L2)
     ],
     events=EVENTS,
     feature=FEATURE,

@@ -53,6 +53,8 @@ test('software catalogue: add a manufacturer and a title, make it prohibited, al
     await expectAccessible(editor.page, 'software titles');
 
     // The other screen shows it with no refresh (rule 5c).
+    // Licences is the Software page's first tab since WP-065 L2: the catalogue is on Titles.
+    await watcher.page.getByRole('tab', { name: 'Titles' }).click();
     await watcher.page.getByTestId('software-search').fill(name);
     await watcher.page.getByTestId('software-search').press('Enter');
     await expect(watcher.page.locator('tr').filter({ hasText: name })).toBeVisible(LIVE);
