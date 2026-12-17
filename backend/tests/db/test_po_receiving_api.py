@@ -17,6 +17,7 @@ raised, submitted (approved at once: no approval stages until B2) and marked ord
 
 import asyncio
 import uuid
+from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
 
@@ -42,6 +43,25 @@ from tests.db.test_software_licence_receiving import _title
 
 pytestmark = pytest.mark.db
 world = test_incidents_api.world  # the incident world fixture, reused
+
+
+@pytest.fixture(autouse=True)
+def _registries() -> Iterator[None]:
+    """Each test may register fakes; the real receivers (assets') are put back after it.
+
+    Never `clear()`: once assets registers its receivers at import, clearing would unregister
+    them for every later test in the process (lane A's 0277 run, the coordinator 12-17).
+    """
+    saved = (
+        list(receivers._LICENCE_RECEIVER),  # noqa: SLF001 - the registries under test
+        list(receivers._ASSET_RECEIVER),  # noqa: SLF001
+        list(receivers._CONSUMABLE_RECEIVER),  # noqa: SLF001
+    )
+    yield
+    receivers._LICENCE_RECEIVER[:] = saved[0]  # noqa: SLF001
+    receivers._ASSET_RECEIVER[:] = saved[1]  # noqa: SLF001
+    receivers._CONSUMABLE_RECEIVER[:] = saved[2]  # noqa: SLF001
+
 
 LAPTOPS = {"kind": "asset", "item_text": "Dell Latitude 5450", "quantity": 20, "unit_cost": "1000"}
 TONER = {"kind": "consumable", "item_text": "HP 26A toner", "quantity": 10, "unit_cost": "50"}
@@ -355,15 +375,12 @@ async def test_a_receiver_failing_rolls_back_the_whole_receipt_licences_included
         )
 
     before = await _receipt_rows(world, a)
-    register_asset_receiver(failing)
-    try:
-        both = [
-            {"line_id": _line(order, 0), "quantity": 50},
-            {"line_id": _line(order, 1), "quantity": 1},
-        ]
-        refused = await _receive(world, a, order, both)
-    finally:
-        receivers._ASSET_RECEIVER.clear()  # noqa: SLF001 - no asset receiver until lane A's 0277
+    register_asset_receiver(failing)  # the fixture puts the real one back
+    both = [
+        {"line_id": _line(order, 0), "quantity": 50},
+        {"line_id": _line(order, 1), "quantity": 1},
+    ]
+    refused = await _receive(world, a, order, both)
     # The receiver's own field problem points at the line sent (lane A's #1008 review).
     assert field_codes(refused) == {"lines.1.serials": "value_too_long"}
     assert await _receipt_rows(world, a) == before
@@ -379,13 +396,9 @@ async def test_without_a_licence_receiver_a_software_line_is_refused_and_nothing
     a = world.a
     order = await _software_order(world, a, await _title(world, a))
     before = await _receipt_rows(world, a)
-    kept = receivers.licence_receiver()
-    receivers._LICENCE_RECEIVER.clear()  # noqa: SLF001 - as if assets had not registered
-    try:
-        refused = await _receive(world, a, order, [{"line_id": _line(order, 0), "quantity": 1}])
-    finally:
-        assert kept is not None
-        receivers.register_licence_receiver(kept)
+    # As if assets had not registered (the fixture puts the real receiver back after).
+    receivers._LICENCE_RECEIVER.clear()  # noqa: SLF001 - the registry under test
+    refused = await _receive(world, a, order, [{"line_id": _line(order, 0), "quantity": 1}])
     assert problem(refused) == (409, "receiving_unavailable")
     assert await _receipt_rows(world, a) == before
     assert await _licences_of(world, a, order) == 0
@@ -403,16 +416,25 @@ async def test_a_registered_consumable_receiver_gets_the_site(world: World) -> N
 
     no_site = await _receive(world, a, order, [{"line_id": _line(order), "quantity": 4}])
     assert field_codes(no_site) == {"lines.0.line_id": "receipt_site_required"}
-    register_consumable_receiver(stock)
-    try:
-        took = await _receive(
-            world, a, order,
-            [{"line_id": _line(order), "quantity": 4}],
-            site_id=str(a.s1),
-        )  # fmt: skip
-    finally:
-        receivers._CONSUMABLE_RECEIVER.clear()  # noqa: SLF001 - no stock receiver until 0277
+    register_consumable_receiver(stock)  # the fixture puts the real one back
+    took = await _receive(
+        world, a, order, [{"line_id": _line(order), "quantity": 4}], site_id=str(a.s1)
+    )
     assert took.status_code == 201, took.text
     assert took.json()["lines"][0]["made"] == "stock"
     assert (seen[0].site_id, seen[0].quantity) == (a.s1, Decimal(4))
     assert took.json()["receipt"]["site_id"] == str(a.s1)
+
+
+async def test_a_receiver_making_nothing_reports_the_line_as_counted(world: World) -> None:
+    """A free-text asset line (no catalogue product) makes no asset: counted, never "assets"."""
+    a = world.a
+    order = await _ordered(world, a, LAPTOPS)  # item text only, no product
+
+    async def nothing(*_: Any) -> list[AssetRef]:  # noqa: ANN401 - the receiver's arguments
+        return []
+
+    register_asset_receiver(nothing)  # the fixture puts the real one back
+    took = await _receive(world, a, order, [{"line_id": _line(order), "quantity": 2}])
+    assert took.status_code == 201, took.text
+    assert (took.json()["lines"][0]["made"], took.json()["lines"][0]["assets"]) == ("counted", [])
