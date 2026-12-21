@@ -169,6 +169,13 @@ indexWorker:
 # - else `address`: the frontend (host:port) of a Temporal the installation runs itself.
 # - neither: no Temporal. The SLA safety net fires every warning, breach and escalation up to two
 #   minutes late (D-115 D5), and the workflow sweep wakes due timers within a minute.
+# The cluster's DNS domain. In-cluster addresses are written fully qualified with a trailing dot
+# (<svc>.<ns>.svc.<clusterDomain>.) so a client never walks the pod's search list (ndots:5):
+# the last search entry is the node's own domain, forwarded upstream, and on an air-gapped node
+# every such lookup waits the forward timeout (PLAT-flake-2). CoreDNS forwarding is left alone:
+# sites forward to their own internal DNS.
+clusterDomain: cluster.local
+
 temporal:
   address: ""
   namespace: supportx
