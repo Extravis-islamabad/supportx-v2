@@ -8,7 +8,7 @@ characters, never a key.
 
 `software_allocations`: a licence given to an installation (computer-tracked) or a person
 (user-tracked), exactly one of the two. `released_at` ends it, with the reason. One live
-allocation per licence and installation, and per licence and person. The cap itself
+allocation per installation (whichever licence), and per licence and person. The cap itself
 (REQ-SAM-013 AC2) is the service's, under the licence's row lock.
 
 RLS forced, actor audit, and no DELETE grant (soft delete), as 0254.
@@ -145,7 +145,8 @@ def upgrade() -> None:
     op.create_index(
         f"uq_{ALLOCATIONS}_live_installation",
         ALLOCATIONS,
-        ["tenant_id", "licence_id", "installation_id"],
+        # One seat per installation, from any licence (lane B's #1016 review).
+        ["tenant_id", "installation_id"],
         unique=True,
         postgresql_where=sa.text(
             "installation_id IS NOT NULL AND released_at IS NULL AND deleted_at IS NULL"

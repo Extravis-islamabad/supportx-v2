@@ -166,3 +166,49 @@ async def test_installations_and_allocations_are_isolated_per_tenant(world: Worl
     for table in ("software_installations", "software_allocations"):
         rows = await world.sql(f"SELECT count(*) AS n FROM {table} WHERE tenant_id = $1", b.tenant)  # noqa: S608 - a fixed table name
         assert rows[0]["n"] == 0
+
+
+async def test_an_installation_holds_one_seat_whichever_licence(world: World) -> None:
+    """Lane B's #1016 review: a second licence can't add a seat, nor can a race with auto."""
+    a = world.a
+    title = (await _title(world, a))["id"]
+    first, second = await _seats(world, a, title, 3), await _seats(world, a, title, 3)
+    one = (await _install(world, a, (await _asset(world, a))["id"], title)).json()
+    assert (await _allocate(world, a, first, one["id"])).status_code == 201
+    twice = await _allocate(world, a, second, one["id"])
+    assert problem(twice) == (409, "software_allocation_exists")
+    racing = (await _install(world, a, (await _asset(world, a))["id"], title)).json()
+    both = await asyncio.gather(
+        _allocate(world, a, second, racing["id"]),
+        world.call("POST", f"{BASE}/titles/{title}/auto-allocate", a, a.admin, headers=_key()),
+    )
+    assert both[0].status_code in (201, 409), both[0].text
+    assert both[1].status_code == 200, both[1].text
+    seats = await world.sql(
+        "SELECT count(*) AS n FROM software_allocations"
+        " WHERE tenant_id = $1 AND installation_id = $2 AND released_at IS NULL",
+        a.tenant,
+        uuid.UUID(racing["id"]),
+    )
+    assert seats[0]["n"] == 1
+
+
+async def test_a_person_holds_one_seat_of_a_title_whichever_licence(world: World) -> None:
+    """The coordinator (12-21): per-person seats, one per title, from any of its licences."""
+    a = world.a
+    title = (await _title(world, a))["id"]
+    named = (await _types(world, a))["named_user"]
+    licences = []
+    for _ in range(2):
+        made = await _licence(world, a, title_id=title, licence_type_id=named["id"], quantity=5)
+        assert made.status_code == 201, made.text
+        licences.append(made.json()["id"])
+
+    async def give(licence: str) -> httpx.Response:
+        return await world.call(
+            "POST", f"{BASE}/licences/{licence}/allocations", a, a.admin,
+            json={"user_id": str(a.tech_b)}, headers=_key(),
+        )  # fmt: skip
+
+    both = await asyncio.gather(give(licences[0]), give(licences[1]))
+    assert sorted(r.status_code for r in both) == [201, 409]

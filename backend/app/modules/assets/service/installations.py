@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound
@@ -268,12 +268,28 @@ async def allocate(  # noqa: PLR0913 - the licence and exactly one target
         same_title = True
         if user_id not in await active_user_ids(session, [user_id]):  # type: ignore[list-item]  # user_id is set on this branch
             _refuse([Problem("user_id", "unknown_value")])
+    # One seat per installation, from whichever licence (lane B's #1016 review): the
+    # installation is locked above. One seat per person per title, from whichever of the
+    # title's licences (the coordinator, 12-21): two licences lock only themselves, so the
+    # tenant, person and title take a transaction lock first (the tenant in the key, so tenants
+    # never contend: the coordinator, 12-21).
+    if installation_id is not None:
+        taken = SoftwareAllocation.installation_id == installation_id
+    else:
+        await session.execute(
+            select(
+                func.pg_advisory_xact_lock(
+                    func.hashtextextended(f"sw:{licence.tenant_id}:{user_id}:{licence.title_id}", 0)
+                )
+            )
+        )
+        of_title = select(SoftwareLicence.id).where(SoftwareLicence.title_id == licence.title_id)
+        taken = and_(
+            SoftwareAllocation.user_id == user_id, SoftwareAllocation.licence_id.in_(of_title)
+        )
     held = await session.scalar(
         select(SoftwareAllocation.id).where(
-            SoftwareAllocation.licence_id == licence.id,
-            (SoftwareAllocation.installation_id == installation_id)
-            if installation_id is not None
-            else (SoftwareAllocation.user_id == user_id),
+            taken,
             SoftwareAllocation.released_at.is_(None),
             SoftwareAllocation.deleted_at.is_(None),
         )
@@ -406,6 +422,9 @@ async def auto_allocate(
             )
             .order_by(SoftwareInstallation.created_at, SoftwareInstallation.id)
             .limit(AUTO_MAX)
+            # Locked, so a manual allocate on any licence waits (or this skips one it holds):
+            # never two seats for one installation (lane B's #1016 review).
+            .with_for_update(of=SoftwareInstallation, skip_locked=True)
         )
     ).all()
     plan = rules.plan_auto_allocation(

@@ -1753,9 +1753,8 @@ class SoftwareAllocation(TenantEntity):
         CheckConstraint("version >= 1", name="version_positive"),
         Index("ix_software_allocations_tenant_id_id", "tenant_id", "id", unique=True),
         Index(
-            "uq_software_allocations_live_installation",
+            "uq_software_allocations_live_installation",  # one seat per installation
             "tenant_id",
-            "licence_id",
             "installation_id",
             unique=True,
             postgresql_where=text(
