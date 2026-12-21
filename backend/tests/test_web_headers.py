@@ -127,5 +127,48 @@ def test_the_vendor_support_link_page_is_never_cached_and_sends_no_referer() -> 
     assert headers["cache-control"] == "$supportx_cache"
     # The CSP keeps scripts same-origin, with no inline script and no third party.
     csp = headers["content-security-policy"]
-    assert "script-src 'self';" in csp
+    assert "script-src 'self' 'wasm-unsafe-eval';" in csp
     assert "unsafe-inline" not in csp.split("script-src", 1)[1].split(";", 1)[0]
+
+
+def test_scripts_may_compile_our_wasm_but_never_eval() -> None:
+    """Mobile receiving's scanner (Haider 12-21): script-src is exactly 'self' and
+    'wasm-unsafe-eval' (WebAssembly from our own files), never 'unsafe-eval' anywhere, and
+    connect-src stays same-origin, so nothing (a CDN's WASM included) loads from elsewhere."""
+    server, locations = _blocks(NGINX_CONF.read_text(encoding="utf-8"))
+    policies = [_headers(server)["content-security-policy"]]
+    policies += [p for _, b in locations if (p := _headers(b).get("content-security-policy"))]
+    for csp in policies:
+        directives = {d.split()[0]: d.split()[1:] for d in csp.split(";") if d.strip()}
+        assert directives["script-src"] == ["'self'", "'wasm-unsafe-eval'"], csp
+        assert "'unsafe-eval'" not in csp.split(), csp
+        assert directives["connect-src"] == ["'self'"], csp
+
+
+def test_the_camera_is_the_consoles_only() -> None:
+    """The console's pages may ask for the camera (the scanner), for themselves only (`self`, no
+    frame or other origin); the portal never scans, so it keeps the camera off; the microphone
+    and location stay off everywhere (Haider 12-21, lane B's review)."""
+    text = NGINX_CONF.read_text(encoding="utf-8")
+    assert re.search(r"map \$request_uri \$supportx_permissions \{", text)
+    server, locations = _blocks(text)
+    assert _headers(server)["permissions-policy"] == "$supportx_permissions"
+    for head, body in locations:
+        own = _headers(body)
+        # A location with headers of its own drops the server's (nginx's rule): it must send the
+        # same mapped policy again, or the portal could gain the camera by accident.
+        if own:
+            assert own.get("permissions-policy") == "$supportx_permissions", head
+    entries = _map(text, "supportx_permissions")
+    portal_key = next(k for k in entries if k != "default")
+    pattern = portal_key.removeprefix("~")
+    for portal in ("/portal", "/portal/", "/portal/requests/1", "/portal?x=1"):
+        assert re.match(pattern, portal), portal
+    for console in ("/", "/purchasing/receive", "/portalx", "/assets/portal.js"):
+        assert not re.match(pattern, console), console
+    portal, console = entries[portal_key], entries["default"]
+    assert "camera=()" in portal
+    assert "camera=(self)" in console
+    for value in (portal, console):
+        assert "microphone=()" in value
+        assert "geolocation=()" in value
