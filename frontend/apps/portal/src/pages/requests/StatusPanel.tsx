@@ -40,17 +40,24 @@ export function StatusPanel({ status, panel }: { status: PortalStatus; panel: Po
     ) : (
       format(panel.due_at)
     );
+  // A person's name as the server sent it: "" when the session may not see names (D-180's
+  // masking returns an empty name), which reads as withheld, never as a blank row.
+  const person = (name: string): string => (name === '' ? t('portal.panel.name_withheld') : name);
   const items: PropertyItem[] = [
     row('status', 'portal.panel.status', <PortalStatusTag status={status} />),
     row('priority', 'portal.panel.priority', t(`priority.${panel.priority}` as LabelKey)),
     row('due', 'portal.panel.due', due),
-    row('technician', 'portal.panel.technician', panel.technician ?? t('portal.panel.unassigned')),
+    row(
+      'technician',
+      'portal.panel.technician',
+      panel.technician === null ? t('portal.panel.unassigned') : person(panel.technician),
+    ),
     ...(panel.group === null ? [] : [row('group', 'portal.panel.group', panel.group)]),
     ...(panel.site === null ? [] : [row('site', 'portal.panel.site', panel.site)]),
     row('raised', 'portal.panel.raised', format(panel.raised_at)),
     ...(panel.raised_for === null
       ? []
-      : [row('raised_for', 'portal.panel.raised_for', panel.raised_for)]),
+      : [row('raised_for', 'portal.panel.raised_for', person(panel.raised_for))]),
   ];
   return (
     <Card size="small" title={t('portal.panel.title')} data-testid="portal-status-panel">

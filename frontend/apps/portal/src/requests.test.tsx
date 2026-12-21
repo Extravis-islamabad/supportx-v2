@@ -360,6 +360,17 @@ describe('portal: the expected resolution time', () => {
     expect(within(panel).getByTestId('portal-panel-due').textContent).not.toContain('longer');
   });
 
+  it('a name the session may not see reads "Name withheld", never a blank row (D-180)', async () => {
+    // The server's masking sends "" for a withheld name.
+    const panel = await openWith({ ...PANEL, technician: '', raised_for: '' });
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Name withheld',
+    );
+    expect(within(panel).getByTestId('portal-panel-raised_for').textContent).toContain(
+      'Name withheld',
+    );
+  });
+
   it('D-241: past due it is taking longer than expected, with the original date, never overdue', async () => {
     const panel = await openWith({ ...PANEL, late: true, technician: null });
     const due = within(panel).getByTestId('portal-panel-due').textContent;

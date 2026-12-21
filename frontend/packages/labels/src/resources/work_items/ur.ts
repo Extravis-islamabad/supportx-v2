@@ -2072,6 +2072,7 @@ export const ur: LabelResource = {
   'portal.panel.due': 'متوقع تاریخ',
   'portal.panel.group': 'ٹیم',
   'portal.panel.late': 'توقع سے زیادہ وقت لگ رہا ہے',
+  'portal.panel.name_withheld': 'نام پوشیدہ رکھا گیا ہے',
   'portal.panel.no_due': 'ابھی طے نہیں',
   'portal.panel.priority': 'ترجیح',
   'portal.panel.raised': 'جمع کرانے کی تاریخ',

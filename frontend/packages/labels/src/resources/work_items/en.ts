@@ -2062,6 +2062,7 @@ export const en = {
   'portal.panel.due': 'Expected by',
   'portal.panel.group': 'Team',
   'portal.panel.late': 'Taking longer than expected',
+  'portal.panel.name_withheld': 'Name withheld',
   'portal.panel.no_due': 'Not set yet',
   'portal.panel.priority': 'Priority',
   'portal.panel.raised': 'Raised on',

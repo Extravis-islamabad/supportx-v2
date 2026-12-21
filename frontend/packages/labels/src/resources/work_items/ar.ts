@@ -2286,6 +2286,7 @@ export const ar: LabelResource = {
   'portal.panel.due': 'متوقع بحلول',
   'portal.panel.group': 'الفريق',
   'portal.panel.late': 'يستغرق وقتًا أطول من المتوقع',
+  'portal.panel.name_withheld': 'الاسم محجوب',
   'portal.panel.no_due': 'لم يُحدَّد بعد',
   'portal.panel.priority': 'الأولوية',
   'portal.panel.raised': 'تاريخ التقديم',
