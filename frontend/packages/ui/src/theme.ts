@@ -235,6 +235,9 @@ function modeTheme(
         // Danger buttons show their text in colorError; Ant Design's default red is about 3.3:1
         // on white, this one about 7.6:1 (axe on the incident page, WP-020).
         colorError: '#a8071a',
+        // Warning TEXT (Typography type="warning", Alert): 6.79:1 on white (QA-1221-6). Icons,
+        // tags and borders keep colorWarning: they are not text.
+        colorWarningText: '#874d00',
         lineWidth: 2,
         controlOutlineWidth: 3,
       },
@@ -265,6 +268,10 @@ function modeTheme(
           colorTextPlaceholder: 'rgba(0, 0, 0, 0.58)',
           // Ant Design's #ff4d4f is about 3.3:1 on white as button text; this red is about 5:1.
           colorError: '#cf1322',
+          // Warning TEXT: Ant Design's #faad14 is 1.9:1 on white (QA-1221-6, R-08's late line and
+          // 11 console texts); this amber is 5.47:1 on white, 5.02:1 on the #F4F5F7 page. Icons,
+          // tags and borders keep colorWarning: they are not text.
+          colorWarningText: '#9a5a00',
         };
   // Ant Design lightens a primary button on hover; white text on the lighter shade can drop below
   // 4.5:1. Hover and press darken instead (white on the SupportX hover shade: 7.16:1).
