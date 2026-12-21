@@ -15,7 +15,7 @@ from tooling import db_testing
 pytestmark = pytest.mark.db
 
 REVISION = "0278"
-BEFORE = "0276"  # 0278's down revision now (re-pointed at its queue turn)
+BEFORE = "0277"  # 0278's down revision now (re-pointed at its queue turn)
 
 
 async def _table(url: str) -> int:
