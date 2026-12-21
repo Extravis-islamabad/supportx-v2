@@ -49,6 +49,7 @@ import { formatMoney, refName, statusTone } from './look';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderForm';
 import { PurchaseOrderLines } from './PurchaseOrderLines';
 import { ReceiveGoodsDialog } from './ReceiveGoodsDialog';
+import { ReceivedCard } from './ReceivedCard';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Shown in the menu, in this order; submit is the primary button when allowed.
@@ -396,6 +397,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
         >
           <PurchaseOrderLines order={order} editable={draft && can('purchase_orders.edit')} />
         </Card>
+        <ReceivedCard order={order} />
         {order.notes !== null && order.notes !== '' && (
           <Card title={t('purchase_order.field.notes')}>
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
