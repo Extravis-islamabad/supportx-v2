@@ -30,7 +30,7 @@ from app.core.recent_auth import RecentAuth
 from app.modules.assets.domain.licences import KEY_MAX, MAX_KEYS, MAX_OPTIONS, OPTION_MAX
 from app.modules.assets.infra.models import SoftwareLicence, SoftwareLicenceType
 from app.modules.assets.service import licences as service
-from app.modules.audit import audited
+from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -536,26 +536,32 @@ async def delete_licence(
     "/licences/{licence_id}/keys/reveal",
     summary="Reveal a software licence's keys",
     responses={404: WRITE[404], 503: {"model": ProblemDetail, "description": "Keys unreadable."}},
-    dependencies=[
-        # REQ-SEC-027 (lane B's #993 review): a secret, so a recent confirmation, as API keys.
-        RecentAuth,
+    # REQ-SEC-027 (lane B's #993 review): a secret, so a recent confirmation, as API keys.
+    dependencies=[RecentAuth],
+)
+async def reveal_licence_keys(  # noqa: PLR0913, PLR0917 - the route's dependencies
+    licence_id: uuid.UUID,
+    session: TenantSession,
+    subject: Reveal,
+    response: Response,
+    settings: AppSettings,
+    note: Annotated[
+        AuditNote,
         audited(
             "software.licence_keys_revealed",
             object_type="software_licence",
             object_param="licence_id",
         ),
     ],
-)
-async def reveal_licence_keys(
-    licence_id: uuid.UUID,
-    session: TenantSession,
-    subject: Reveal,
-    response: Response,
-    settings: AppSettings,
 ) -> SoftwareLicenceKeysOut:
-    """The keys in clear, for `software.reveal_keys`; every reveal is audited (REQ-SAM-011)."""
+    """The keys in clear, for `software.reveal_keys`; every reveal is audited (REQ-SAM-011).
+
+    D-239: the entry names who, when, the licence and WHICH keys were shown, by position
+    (1-based, of how many): never a key or anything derived from one.
+    """
     keys = await service.reveal_keys(session, subject, licence_id, settings=settings)
     if keys is None:
         raise ServiceUnavailable(code="software_licence_keys_unreadable")
+    note.details = {"key_positions": list(range(1, len(keys) + 1)), "key_count": len(keys)}
     response.headers["Cache-Control"] = "no-store"  # a secret: never kept by a browser or proxy
     return SoftwareLicenceKeysOut(keys=keys)
