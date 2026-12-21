@@ -1133,6 +1133,7 @@ export const ur: LabelResource = {
   'software.licences.kpi.renewals': '{{days}} دن میں تجدید',
   'software.licences.no_lines': 'اس آرڈر میں اس سافٹ ویئر کے لیے کوئی لائن نہیں۔',
   'software.licences.none': 'ابھی کوئی لائسنس نہیں۔',
+  'software.licences.order_filter': 'خریداری آرڈر {{order}} سے',
   'software.licences.perpetual': 'مستقل',
   'software.licences.quantity_help':
     'کتنی تنصیبات یا صارفین خریدے گئے۔ صرف لامحدود لائسنس قسم کے لیے خالی چھوڑیں۔',
@@ -1141,6 +1142,7 @@ export const ur: LabelResource = {
   'software.licences.revealed_help':
     'یہ ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔ کام ختم ہونے پر یہ کھڑکی بند کریں۔',
   'software.licences.revealed_title': 'لائسنس کیز',
+  'software.licences.show_all': 'تمام لائسنس دکھائیں',
   'software.licences.unlimited': 'لامحدود',
   'software.merge': 'ضم کریں',
   'software.merge_help':
