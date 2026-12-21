@@ -87,12 +87,14 @@ SIGN_IN = re.compile(
 # smoke stays a check that is not required, and the queue rule is unchanged. What decides the
 # bundled code counts too (the coordinator, 12-22): a front end's or package's package.json
 # (`sideEffects`, `exports`, a dependency; #1031's sideEffects change skipped the journeys), and
-# the workspace's package.json, pnpm-workspace.yaml (its overrides) and lockfile. The queue runs
-# no browser journeys (D-225), so without this a changed bundled version got none anywhere.
+# the workspace's package.json, pnpm-workspace.yaml (its overrides) and lockfile, and each front
+# end's or package's build-shaping files (vite.config.*, tsconfig*.json, an app's index.html).
+# The queue runs no browser journeys (D-225), so without this they got none anywhere.
 UI = re.compile(
     r"^frontend/(apps/(console|portal)/src/"
     r"|packages/(ui|api-client|realtime|forms|flow|charts)/src/|e2e/"
-    r"|(apps|packages)/[^/]+/package\.json$"
+    r"|(apps|packages)/[^/]+/(package\.json|vite\.config\.[^/]+|tsconfig[^/]*\.json)$"
+    r"|apps/[^/]+/index\.html$"
     r"|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$)"
 )
 UNIT_TEST = re.compile(r"\.test\.tsx?$")

@@ -698,6 +698,28 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         False,
         _ex("none", "scan", "deployment", "valkey", "ui"),
     ),
+    # Build-shaping files of a front end or package (the coordinator, 12-22).
+    (
+        "pr, a front end's vite config",
+        "pull_request",
+        ["frontend/apps/console/vite.config.ts"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, a package's tsconfig",
+        "pull_request",
+        ["frontend/packages/ui/tsconfig.build.json"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, a front end's index.html",
+        "pull_request",
+        ["frontend/apps/portal/index.html"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
     (
         "pr, the lint config (bundles nothing): no journeys",
         "pull_request",
