@@ -1207,6 +1207,7 @@ export const en = {
   'errors.import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
+  'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
   'errors.import_run_finished': 'This import has already finished.',
@@ -1214,7 +1215,10 @@ export const en = {
   'errors.import_run_not_found': 'This import does not exist or is not yours to see.',
   'errors.import_run_not_yours': 'Only the person who started this import can run it for real.',
   'errors.import_run_stalled': 'This import stopped making progress and was ended.',
+  'errors.import_source_busy':
+    "This source's last import is still running, so this one was skipped.",
   'errors.import_target_not_found': "You can't import into this here.",
+  'errors.import_target_unavailable': 'This kind of import is no longer available.',
   'errors.import_too_many_columns': 'The file has too many columns.',
   'errors.import_too_many_rows': 'The file has too many rows.',
   'errors.incident_has_problem':

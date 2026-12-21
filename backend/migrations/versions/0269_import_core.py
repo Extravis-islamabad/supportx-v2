@@ -59,6 +59,11 @@ OWNER_TYPES_AFTER = (
     "owner_type IN ('work_item', 'conversation_entry', 'draft', 'branding', 'kb_article',"
     " 'asset_disposal', 'asset', 'kb_import', 'import_run')"
 )
+# An import's upload is kept as a file with source `import` (system/service/imports.FILE_SOURCE);
+# 0156's list didn't have it, so every upload broke this check (found 12-21 when B1/B2 first ran
+# against real storage).
+FILE_SOURCES_BEFORE = "source IN ('ui', 'api', 'email', 'portal', 'knowledge', 'copy')"
+FILE_SOURCES_AFTER = "source IN ('ui', 'api', 'email', 'portal', 'knowledge', 'copy', 'import')"
 _JSON = postgresql.JSONB(astext_type=sa.Text())
 
 
@@ -205,6 +210,8 @@ def upgrade() -> None:
     grant_app(ROWS, ("SELECT", "INSERT", "UPDATE", "DELETE"))
     op.drop_constraint(op.f("ck_file_links_owner_type"), "file_links", type_="check")
     op.create_check_constraint(op.f("ck_file_links_owner_type"), "file_links", OWNER_TYPES_AFTER)
+    op.drop_constraint(op.f("ck_files_source"), "files", type_="check")
+    op.create_check_constraint(op.f("ck_files_source"), "files", FILE_SOURCES_AFTER)
 
 
 # Each tenant's rows are visible only with its app.tenant_id set (RLS FORCE).
@@ -215,7 +222,8 @@ BEGIN
     FOR t IN SELECT id FROM tenants LOOP
         PERFORM set_config('app.tenant_id', t::text, true);
         IF EXISTS (SELECT 1 FROM import_runs)
-           OR EXISTS (SELECT 1 FROM file_links WHERE owner_type = 'import_run') THEN
+           OR EXISTS (SELECT 1 FROM file_links WHERE owner_type = 'import_run')
+           OR EXISTS (SELECT 1 FROM files WHERE source = 'import') THEN
             RAISE EXCEPTION 'downgrade refused: tenant % has imports (rule 5h)', t;
         END IF;
     END LOOP;
@@ -227,6 +235,8 @@ END $$;
 def downgrade() -> None:
     """Drops what 0269 added only while no tenant has an import; otherwise refuses."""
     op.execute(_REFUSE_IF_ANY)
+    op.drop_constraint(op.f("ck_files_source"), "files", type_="check")
+    op.create_check_constraint(op.f("ck_files_source"), "files", FILE_SOURCES_BEFORE)
     op.drop_constraint(op.f("ck_file_links_owner_type"), "file_links", type_="check")
     op.create_check_constraint(op.f("ck_file_links_owner_type"), "file_links", OWNER_TYPES_BEFORE)
     op.drop_table(ROWS)

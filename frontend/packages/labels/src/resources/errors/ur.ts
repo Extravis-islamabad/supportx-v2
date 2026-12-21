@@ -1221,6 +1221,8 @@ export const ur: LabelResource = {
   'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_reader_missing':
+    'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
   'errors.import_row_not_found': 'یہ قطار موجود نہیں۔',
   'errors.import_run_finished': 'یہ درآمد پہلے ہی مکمل ہو چکی ہے۔',
@@ -1228,7 +1230,9 @@ export const ur: LabelResource = {
   'errors.import_run_not_found': 'یہ درآمد موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.import_run_not_yours': 'اس درآمد کو صرف وہی شخص اصل میں چلا سکتا ہے جس نے اسے شروع کیا۔',
   'errors.import_run_stalled': 'یہ درآمد آگے نہیں بڑھ رہی تھی اس لیے ختم کر دی گئی۔',
+  'errors.import_source_busy': 'اس ماخذ کی پچھلی درآمد ابھی جاری ہے، اس لیے یہ درآمد چھوڑ دی گئی۔',
   'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
+  'errors.import_target_unavailable': 'اس قسم کی درآمد اب دستیاب نہیں۔',
   'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
   'errors.import_too_many_rows': 'فائل میں بہت زیادہ قطاریں ہیں۔',
   'errors.incident_has_problem':

@@ -105,6 +105,8 @@ NOT_MAPPED = "import_not_mapped"
 DUPLICATE_IN_FILE = "import_duplicate_in_file"
 OUT_OF_SCOPE = "out_of_scope"
 SOURCE_BUSY = "import_source_busy"
+# A run whose source kind has no registered reader fails with this (ADR-061 §6, lane A's I1).
+READER_MISSING = "import_reader_missing"
 UNKNOWN_VALUE = "unknown_value"
 
 
@@ -132,6 +134,18 @@ class LimitExceeded(Exception):
         super().__init__(code)
         self.code = code
         self.row = row
+
+
+class ReaderRefused(Exception):
+    """A reader won't read this run (a scheduled source's identity disabled, say).
+
+    The run fails with the reader's own labelled code, nothing applied (lane A's I1, lane B's
+    condition 1).
+    """
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 class ReaderNotReady(Exception):

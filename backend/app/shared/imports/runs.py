@@ -121,9 +121,9 @@ async def changed(session: AsyncSession, run: ImportRun) -> None:
 
 
 def _session_context(run_tenant: uuid.UUID, actor: ImportActor) -> TenantContext:
-    # A person's run acts as them (history, audit, app.user_id); a system run has no user.
-    user = actor.actor_id if actor.actor_type is ImportActorType.USER else None
-    return TenantContext(run_tenant, user)
+    # A run acts as its actor (history, audit, app.user_id): the person, or a scheduled source's
+    # service identity, itself a user row of type `service` (lane B's run-as rule, lane A's I1).
+    return TenantContext(run_tenant, actor.actor_id)
 
 
 @dataclass(slots=True)
@@ -161,6 +161,9 @@ async def process(
             reader = await reader_for(session, run)
         except domain.ReaderNotReady:
             return  # still queued: the next tick tries again (an upload's scan)
+        except domain.ReaderRefused as refused:
+            await _fail(session, run, refused.code)  # nothing read, nothing applied
+            return
         resuming = run.resume_after is not None and reader.replayable
         if not resuming:  # a fresh run, or a non-replayable one starting its read again
             _store_counts(run, Counts())
@@ -177,11 +180,12 @@ async def process(
         limits = found.limits.within(domain.Limits())
     try:
         finished = await _batches(job, domain.limited(reader.rows(), limits), after)
-    except LimitExceeded as refused:
+    except (LimitExceeded, domain.ReaderRefused) as refused:
+        row = refused.row if isinstance(refused, LimitExceeded) else None
         async with job.session() as session:
             run = await session.get(ImportRun, run_id, with_for_update=True)
             if run is not None:
-                await _fail(session, run, refused.code, refused.row)
+                await _fail(session, run, refused.code, row)
         return
     if finished:
         await _finish(job)

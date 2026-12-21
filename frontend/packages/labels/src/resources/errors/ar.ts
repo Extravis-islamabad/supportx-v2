@@ -1118,6 +1118,7 @@ export const ar: LabelResource = {
   'errors.import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
   'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
@@ -1125,7 +1126,10 @@ export const ar: LabelResource = {
   'errors.import_run_not_found': 'عملية الاستيراد هذه غير موجودة أو لا يحق لك رؤيتها.',
   'errors.import_run_not_yours': 'لا يمكن تشغيل هذا الاستيراد فعليًا إلا لمن بدأه.',
   'errors.import_run_stalled': 'توقف هذا الاستيراد عن التقدم فأُنهي.',
+  'errors.import_source_busy':
+    'لا يزال آخر استيراد من هذا المصدر قيد التشغيل، لذا تم تخطي هذا الاستيراد.',
   'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
+  'errors.import_target_unavailable': 'لم يعد هذا النوع من الاستيراد متاحاً.',
   'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
   'errors.import_too_many_rows': 'يحتوي الملف على صفوف كثيرة جدًا.',
   'errors.incident_has_problem': 'هذه الحادثة مرتبطة بالفعل بـ {{display_id}}. انقلها للتأكيد.',

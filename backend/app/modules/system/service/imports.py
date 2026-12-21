@@ -44,8 +44,9 @@ from app.shared.files.service.core import FileServices
 from app.shared.files.service.uploads import Target as FileTarget
 from app.shared.files.service.uploads import upload
 from app.shared.history.conflicts import stale_version
-from app.shared.imports import domain, runs
+from app.shared.imports import domain, runs, scheduling
 from app.shared.imports.domain import (
+    READER_MISSING,
     ImportActorType,
     ImportDecision,
     ImportRowState,
@@ -484,9 +485,13 @@ def reader_for_uploads(services: FileServices) -> runs.ReaderFor:
 
 
 async def run_imports(database: Database, settings: Settings) -> None:
-    """Schedule: every tenant's queued (or interrupted) upload runs, oldest first."""
+    """Schedule: every tenant's queued (or interrupted) runs, oldest first.
+
+    Each run goes through its source kind's reader: the upload reader for uploads, the
+    registered one otherwise (ADR-061 §6; lane A's I1). A kind with no reader fails, labelled.
+    """
     del settings
-    read = reader_for_uploads(file_jobs.services())
+    read_upload = reader_for_uploads(file_jobs.services())
     async for turn in each_tenant(
         database, purpose="system__imports", when_read_only=WHEN_READ_ONLY
     ):
@@ -494,20 +499,25 @@ async def run_imports(database: Database, settings: Settings) -> None:
         async with database.tenant_session(TenantContext(tenant)) as session:
             queued = list(
                 await session.execute(
-                    select(ImportRun.id, ImportRun.target)
+                    select(ImportRun.id, ImportRun.target, ImportRun.source_kind, ImportRun.trigger)
                     .where(
                         ImportRun.status.in_([s.value for s in domain.ACTIVE]),
-                        ImportRun.source_kind == "upload",
                         ImportRun.deleted_at.is_(None),
                     )
                     .order_by(ImportRun.created_at, ImportRun.id)
                 )
             )
-        if not turn.writable:  # read-only (D-201): each queued run fails, labelled
-            for run_id, _ in queued:
-                await runs.refuse(database, tenant, run_id, turn.refusal().code)
-            continue
-        for run_id, code in queued:
+        for run_id, code, kind, trigger in queued:
+            if not turn.writable:
+                # Read-only (D-201, ADR-061 §7): a person's run fails, labelled; a scheduled run
+                # is skipped, left queued for when the tenant can be written again.
+                if trigger != ImportTrigger.SCHEDULED.value:
+                    await runs.refuse(database, tenant, run_id, turn.refusal().code)
+                continue
+            read = read_upload if kind == scheduling.UPLOAD else scheduling.reader_of(kind)
+            if read is None:
+                await runs.refuse(database, tenant, run_id, READER_MISSING)
+                continue
             # Lane B's N2: the licence is checked again when the run is picked up, not only
             # when it was made (a feature turned off meanwhile stops it, labelled).
             found = target(code)
