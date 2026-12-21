@@ -76,15 +76,15 @@ async def test_blank_is_nothing_a_change_is_cleaned_too_and_too_long_is_refused(
     assert changed.status_code == 200, changed.text
     _clean(changed.json()["clauses"])
     assert "clause" in changed.json()["clauses"]
-    long = await world.call(
+    # Under the request's limit as sent, over it once cleaned ("&" becomes "&amp;"): the server's
+    # own check on the stored HTML refuses it (lane A's #1021 note), not the request's length.
+    grown = await world.call(
         "PATCH", f"{BASE}/{contract['id']}", a, a.admin,
-        json={"terms": "<p>" + "x" * 50_001 + "</p>"},
+        json={"terms": "<p>" + "&" * 20_000 + "</p>"},
         headers=_match(changed.json()["version"]),
     )  # fmt: skip
-    assert long.status_code == 422, long.text
-    assert field_codes(long).get("body.terms") in {"value_too_long", "string_too_long"} or (
-        field_codes(long).get("terms") == "value_too_long"
-    )
+    assert grown.status_code == 422, grown.text
+    assert field_codes(grown) == {"terms": "value_too_long"}
 
 
 async def test_a_renewal_carries_the_terms_and_clauses_forward(world: World) -> None:
