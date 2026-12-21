@@ -1128,6 +1128,7 @@ export const en = {
   'software.licences.kpi.renewals': 'Renewals in {{days}} days',
   'software.licences.no_lines': 'This order has no software line for this title.',
   'software.licences.none': 'No licences yet.',
+  'software.licences.order_filter': 'From purchase order {{order}}',
   'software.licences.perpetual': 'Perpetual',
   'software.licences.quantity_help':
     'How many installations or users were bought. Leave empty only for an unlimited licence type.',
@@ -1136,6 +1137,7 @@ export const en = {
   'software.licences.revealed_help':
     'This reveal is recorded in the audit log. Close this window when you are done.',
   'software.licences.revealed_title': 'Licence keys',
+  'software.licences.show_all': 'Show all licences',
   'software.licences.unlimited': 'Unlimited',
   'software.merge': 'Merge',
   'software.merge_help':

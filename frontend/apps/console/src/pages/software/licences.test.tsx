@@ -160,4 +160,40 @@ describe('console: software licences', () => {
     expect(await screen.findByTestId(`licence-keys-${office.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
   });
+
+  // Lane B's receive dialog links here: /software?tab=licences&order=<PO>&licence=<id>.
+  it("a link lists one order's licences and opens the linked one for a manager", async () => {
+    window.history.pushState(
+      {},
+      '',
+      `/software?tab=licences&order=${base.purchase_order_id}&licence=${office.id}`,
+    );
+    const fake = licencesApi({ 'GET /api/v1/software/licences': { body: page([office]) } });
+    restore = fake.restore;
+    render(<App />);
+    expect((await screen.findByTestId('licences-order-filter')).textContent).toBe(
+      'From purchase order PO-2026-0098',
+    );
+    expect(
+      fake
+        .find('GET', '/api/v1/software/licences')
+        .some((c) => c.url.searchParams.get('purchase_order_id') === base.purchase_order_id),
+    ).toBe(true);
+    expect(await screen.findByRole('dialog', { name: 'Licence LIC-1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('licences-show-all'));
+    await waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get('order')).toBeNull();
+    });
+    expect(screen.queryByTestId('licences-order-filter')).toBeNull();
+  });
+
+  it('a link opens the tab it names', async () => {
+    window.history.pushState({}, '', '/software?tab=titles');
+    const fake = licencesApi();
+    restore = fake.restore;
+    render(<App />);
+    const titles = await screen.findByRole('tab', { name: 'Titles' });
+    expect(titles.getAttribute('aria-selected')).toBe('true');
+  });
 });
