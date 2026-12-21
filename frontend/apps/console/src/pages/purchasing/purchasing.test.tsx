@@ -423,6 +423,75 @@ describe('Receiving goods (WP-065 B3-2)', () => {
     expect(tagged.getAttribute('href')).toMatch(/^\/assets\/[0-9a-f-]{36}$/);
   });
 
+  it('shows what was made as text, not a link, to a receiver who may not open it', async () => {
+    // The demo storekeeper (lane B, 12-21): receives goods, but holds neither assets.view nor
+    // software.view, so a link would only lead to a no-access page.
+    setDefaultClientFactory(inertClientFactory);
+    const STOREKEEPER = fakeSession(
+      { roles: ['technician'] },
+      { permissions: grants(['view', 'receive']) },
+    );
+    const fake = consoleApi({
+      me: STOREKEEPER,
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+        [`POST /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: {
+          status: 201,
+          body: {
+            receipt: {
+              id: 'a0000000-0000-7000-8000-0000000000e3',
+              display_id: 'RCV-9',
+              received_by: REQUESTER,
+              received_at: now,
+              note: null,
+              site_id: null,
+              lines: [],
+            },
+            order: { ...ordered, status: 'received', version: 5 },
+            lines: [
+              {
+                line_id: LINE,
+                kind: 'asset',
+                quantity: 1,
+                made: 'assets',
+                licences: [],
+                assets: [
+                  { id: 'a0000000-0000-7000-8000-0000000000f3', tag: 'AST-0043', serial: null },
+                ],
+                stock: [],
+              },
+              {
+                line_id: SOFTWARE,
+                kind: 'software',
+                quantity: 50,
+                made: 'licences',
+                licences: [{ id: TITLE, display_id: 'LIC-13', quantity: 50 }],
+                assets: [],
+                stock: [],
+              },
+            ],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    await screen.findByTestId('purchase-order-receive-dialog');
+    fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
+    const result = await screen.findByTestId('purchase-order-receive-result');
+    expect(within(result).getByTestId('purchase-order-receive-asset').textContent).toBe('AST-0043');
+    expect(within(result).getByTestId('purchase-order-receive-licence').textContent).toContain(
+      'LIC-13',
+    );
+    expect(within(result).queryAllByRole('link')).toHaveLength(0);
+  });
+
   it('shows no Receive button without the right, or before the order is ordered', async () => {
     setDefaultClientFactory(inertClientFactory);
     api(BUYER, ordered); // the buyer holds view/create/edit… but not receive
