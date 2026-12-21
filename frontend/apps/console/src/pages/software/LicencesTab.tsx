@@ -45,6 +45,8 @@ import { Problems } from '../admin/incidents/shared';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
+import { LicenceDocuments } from './LicenceDocuments';
+
 const RENEWAL_DAYS = 90;
 const RENEWALS = ['monthly', 'quarterly', 'half_yearly', 'annual', 'custom'] as const;
 type Renewal = (typeof RENEWALS)[number];
@@ -697,6 +699,7 @@ function LicenceDialog({
           />
         </Form.Item>
       </Form>
+      {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
   );
 }

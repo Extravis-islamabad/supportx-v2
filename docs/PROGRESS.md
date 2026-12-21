@@ -926,6 +926,11 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   one licence per receipt line, idempotent on the receipt, procurement passing every field (rule
   5e); `assets.licences_for_po` for the order page. The demo journey (PO received → licence) lands
   with lane B's B3 receiving.
+- [ ] Item 24 Licence agreements and terms (DIBPL Annexure B item 24; D-240; 0279), built
+  2026-12-21 (PR in review): a licence holds its agreement and terms and conditions through the
+  shared files service (scanned, previews and short-lived links once clean). `software.view` sees
+  them, `software.manage` adds and removes, and another tenant's licence is out of reach. Live
+  through the licence's own channel.
 - [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
 - [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
 - [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).

@@ -1109,6 +1109,8 @@ export const ur: LabelResource = {
   'software.licences.col.software': 'سافٹ ویئر',
   'software.licences.col.type': 'لائسنس قسم',
   'software.licences.col.vendor': 'وینڈر',
+  'software.licences.documents': 'معاہدہ اور شرائط',
+  'software.licences.documents_help': 'لائسنس کا معاہدہ اور اس کی شرائط و ضوابط',
   'software.licences.edit': 'لائسنس {{id}}',
   'software.licences.field.acquired_on': 'حصول کی تاریخ',
   'software.licences.field.expires_on': 'میعاد ختم ہونے کی تاریخ',

@@ -27,10 +27,11 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.assets.infra.models import Asset, AssetAudit
+from app.modules.assets.infra.models import Asset, AssetAudit, SoftwareLicence
 from app.modules.assets.service.assets import ASSETS, MANAGE, VIEW
 from app.modules.assets.service.audits import is_auditor
 from app.modules.assets.service.linked import assets_of_work_item
+from app.modules.assets.service.software import VIEW as SOFTWARE_VIEW
 from app.modules.identity_access import Subject, authorize_stored
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
@@ -116,10 +117,31 @@ async def _audit_channel(request: ChannelRequest) -> ChannelAccess | None:
     return None
 
 
+# WP-065 item 24: a software licence's own channel, for its files (scan state, live).
+LICENCE_KIND = "software_licence"
+
+
+async def _licence_channel(request: ChannelRequest) -> ChannelAccess | None:
+    """Whoever may read software (software.view) may follow a live licence of their tenant."""
+    try:
+        licence_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    if not request.subject.holds(SOFTWARE_VIEW):
+        return None
+    found = await request.session.scalar(  # RLS: only the subject's tenant's licences
+        select(SoftwareLicence.id).where(
+            SoftwareLicence.id == licence_id, SoftwareLicence.deleted_at.is_(None)
+        )
+    )
+    return None if found is None else ChannelAccess(presence=True)
+
+
 CHANNELS = [
     LIST.spec(),
     ChannelSpec(kind=RECORD_KIND, authorize=_record_channel),
     ChannelSpec(kind=AUDIT_KIND, authorize=_audit_channel),
+    ChannelSpec(kind=LICENCE_KIND, authorize=_licence_channel),
 ]
 
 
