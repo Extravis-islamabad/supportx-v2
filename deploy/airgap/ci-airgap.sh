@@ -180,6 +180,25 @@ install_all() {
     endpoints=$(kubectl -n "$NS" get endpoints supportx-temporal-frontend \
       -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null || true)
     echo "temporal path: pod ip=${pod_ip:-none} service endpoints=${endpoints:-none}"
+    # Round 2 (the first red showed: DNS ok, the pod IP reachable, the Service name not): the
+    # Service's address and ports, and whether kube-proxy programmed its NAT rules on the node.
+    local cluster_ip
+    cluster_ip=$(kubectl -n "$NS" get service supportx-temporal-frontend \
+      -o jsonpath='{.spec.clusterIP}' 2>/dev/null || true)
+    echo "temporal path: service cluster ip=${cluster_ip:-none}" \
+      "port=$(kubectl -n "$NS" get service supportx-temporal-frontend -o jsonpath='{.spec.ports[*].port}/{.spec.ports[*].targetPort}' 2>/dev/null || true)" \
+      "endpoint ports=$(kubectl -n "$NS" get endpoints supportx-temporal-frontend -o jsonpath='{.subsets[*].ports[*].port}' 2>/dev/null || true)" \
+      "endpointslice ready=$(kubectl -n "$NS" get endpointslices -l kubernetes.io/service-name=supportx-temporal-frontend -o jsonpath='{.items[*].endpoints[*].conditions.ready}' 2>/dev/null || true)" \
+      "container ports=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[0].spec.containers[*].ports[*]}{.name}:{.containerPort} {end}' 2>/dev/null || true)"
+    if [ -n "$cluster_ip" ]; then
+      echo "temporal path: iptables nat rules for the cluster ip=$(sudo iptables-save -t nat 2>/dev/null | grep -c -- "$cluster_ip" || true)" \
+        "nft rules=$(sudo nft list ruleset 2>/dev/null | grep -c -- "$cluster_ip" || true)" \
+        "kube-proxy mode=$(sudo grep -ho 'proxy-mode[= ][a-z]*' /etc/rancher/k3s/config.yaml 2>/dev/null || echo default)"
+    fi
+    echo "temporal path: k3s proxy and sync lines (last 25):"
+    sudo journalctl -u k3s --no-pager -o cat 2>/dev/null \
+      | grep -iE 'proxier|iptables-restore|nftables|syncProxyRules|Failed to sync|network policy|netpol' \
+      | tail -25 | cut -c1-240 || true
     kubectl -n "$NS" get networkpolicy -o jsonpath='{range .items[*]}policy {.metadata.name} types={.spec.policyTypes} selector={.spec.podSelector}{"\n"}{end}' \
       2>/dev/null || true
     kubectl -n "$NS" get pods -l 'app.kubernetes.io/component in (temporal,temporal-namespace)' \
@@ -189,7 +208,8 @@ install_all() {
     local probe='t=""; command -v timeout >/dev/null 2>&1 && t="timeout 15"
       if getent hosts supportx-temporal-frontend >/dev/null 2>&1 || nslookup supportx-temporal-frontend >/dev/null 2>&1; then echo "dns ok"; else echo "dns FAILED"; fi
       if $t temporal operator cluster health --address supportx-temporal-frontend:7233 >/dev/null 2>&1; then echo "by name ok"; else echo "by name FAILED"; fi
-      if [ -n "$POD_IP" ] && $t temporal operator cluster health --address "$POD_IP:7233" >/dev/null 2>&1; then echo "by pod ip ok"; else echo "by pod ip FAILED"; fi'
+      if [ -n "$POD_IP" ] && $t temporal operator cluster health --address "$POD_IP:7233" >/dev/null 2>&1; then echo "by pod ip ok"; else echo "by pod ip FAILED"; fi
+      if [ -n "$CLUSTER_IP" ] && $t temporal operator cluster health --address "$CLUSTER_IP:7233" >/dev/null 2>&1; then echo "by cluster ip ok"; else echo "by cluster ip FAILED"; fi'
     local which labels
     for which in job-labelled unlabelled; do
       labels="app.kubernetes.io/name=temporal-path-check"
@@ -200,7 +220,7 @@ install_all() {
       overrides=$(printf '{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"runAsGroup":1000,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"temporal-path-%s","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' "$which")
       kubectl -n "$NS" run "temporal-path-$which" --rm -i --restart=Never --quiet \
         --image="$image" --image-pull-policy=IfNotPresent --labels="$labels" \
-        --override-type=strategic --overrides="$overrides" --env="POD_IP=$pod_ip" --command -- sh -c "$probe" 2>&1 |
+        --override-type=strategic --overrides="$overrides" --env="POD_IP=$pod_ip" --env="CLUSTER_IP=$cluster_ip" --command -- sh -c "$probe" 2>&1 |
         sed "s/^/  $which: /" || true
     done
   }
