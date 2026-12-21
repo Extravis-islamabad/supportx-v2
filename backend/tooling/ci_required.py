@@ -84,13 +84,16 @@ SIGN_IN = re.compile(
 # The console and portal journeys end to end (D-206, Haider 2026-12-04, option C): Stack smoke's
 # core profile and e2e also run on a ready PR that changes the front ends' or their shared
 # packages' sources, or the e2e journeys themselves. Unit tests alone don't need them. Stack
-# smoke stays a check that is not required, and the queue rule is unchanged. A front end's or a
-# package's own package.json counts too (the coordinator, 12-22): `sideEffects`, `exports` or a
-# dependency there changes what is bundled, and #1031's sideEffects change skipped the journeys.
+# smoke stays a check that is not required, and the queue rule is unchanged. What decides the
+# bundled code counts too (the coordinator, 12-22): a front end's or package's package.json
+# (`sideEffects`, `exports`, a dependency; #1031's sideEffects change skipped the journeys), and
+# the workspace's package.json, pnpm-workspace.yaml (its overrides) and lockfile. The queue runs
+# no browser journeys (D-225), so without this a changed bundled version got none anywhere.
 UI = re.compile(
     r"^frontend/(apps/(console|portal)/src/"
     r"|packages/(ui|api-client|realtime|forms|flow|charts)/src/|e2e/"
-    r"|(apps|packages)/[^/]+/package\.json$)"
+    r"|(apps|packages)/[^/]+/package\.json$"
+    r"|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$)"
 )
 UNIT_TEST = re.compile(r"\.test\.tsx?$")
 # The tests that validate committed files under docs/, by the paths each one reads. Docs-only
