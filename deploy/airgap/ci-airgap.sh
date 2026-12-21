@@ -195,6 +195,11 @@ install_all() {
         "nft rules=$(sudo nft list ruleset 2>/dev/null | grep -c -- "$cluster_ip" || true)" \
         "kube-proxy mode=$(sudo grep -ho 'proxy-mode[= ][a-z]*' /etc/rancher/k3s/config.yaml 2>/dev/null || echo default)"
     fi
+    # Round 3: what CoreDNS forwards non-cluster names to, and its errors (no names of people).
+    echo "temporal path: coredns forward=$(kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' 2>/dev/null | grep -oE 'forward [^{]*' | head -1)"
+    echo "temporal path: coredns errors (last 10):"
+    kubectl -n kube-system logs -l k8s-app=kube-dns --tail=200 2>/dev/null \
+      | grep -iE 'error|timeout|i/o|refused' | tail -10 | cut -c1-200 || true
     echo "temporal path: k3s proxy and sync lines (last 25):"
     sudo journalctl -u k3s --no-pager -o cat 2>/dev/null \
       | grep -iE 'proxier|iptables-restore|nftables|syncProxyRules|Failed to sync|network policy|netpol' \
@@ -209,7 +214,12 @@ install_all() {
       if getent hosts supportx-temporal-frontend >/dev/null 2>&1 || nslookup supportx-temporal-frontend >/dev/null 2>&1; then echo "dns ok"; else echo "dns FAILED"; fi
       if $t temporal operator cluster health --address supportx-temporal-frontend:7233 >/dev/null 2>&1; then echo "by name ok"; else echo "by name FAILED"; fi
       if [ -n "$POD_IP" ] && $t temporal operator cluster health --address "$POD_IP:7233" >/dev/null 2>&1; then echo "by pod ip ok"; else echo "by pod ip FAILED"; fi
-      if [ -n "$CLUSTER_IP" ] && $t temporal operator cluster health --address "$CLUSTER_IP:7233" >/dev/null 2>&1; then echo "by cluster ip ok"; else echo "by cluster ip FAILED"; fi'
+      if [ -n "$CLUSTER_IP" ] && $t temporal operator cluster health --address "$CLUSTER_IP:7233" >/dev/null 2>&1; then echo "by cluster ip ok"; else echo "by cluster ip FAILED"; fi
+      fqdn="supportx-temporal-frontend.$NS_NAME.svc.cluster.local."
+      if $t temporal operator cluster health --address "$fqdn:7233" >/dev/null 2>&1; then echo "by fqdn ok"; else echo "by fqdn FAILED"; fi
+      grep -E "^(search|options)" /etc/resolv.conf | sed "s/^/resolv: /"
+      start=$(date +%s); nslookup -type=TXT "_grpc_config.supportx-temporal-frontend" >/dev/null 2>&1; echo "txt lookup took $(( $(date +%s) - start ))s"
+      start=$(date +%s); getent ahosts "supportx-temporal-frontend.invalid-search-probe" >/dev/null 2>&1; echo "unknown name lookup took $(( $(date +%s) - start ))s"'
     local which labels
     for which in job-labelled unlabelled; do
       labels="app.kubernetes.io/name=temporal-path-check"
@@ -220,7 +230,7 @@ install_all() {
       overrides=$(printf '{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"runAsGroup":1000,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"temporal-path-%s","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' "$which")
       kubectl -n "$NS" run "temporal-path-$which" --rm -i --restart=Never --quiet \
         --image="$image" --image-pull-policy=IfNotPresent --labels="$labels" \
-        --override-type=strategic --overrides="$overrides" --env="POD_IP=$pod_ip" --env="CLUSTER_IP=$cluster_ip" --command -- sh -c "$probe" 2>&1 |
+        --override-type=strategic --overrides="$overrides" --env="POD_IP=$pod_ip" --env="CLUSTER_IP=$cluster_ip" --env="NS_NAME=$NS" --command -- sh -c "$probe" 2>&1 |
         sed "s/^/  $which: /" || true
     done
   }
