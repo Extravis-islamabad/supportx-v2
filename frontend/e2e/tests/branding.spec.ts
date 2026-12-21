@@ -57,11 +57,18 @@ async function expectShellLogo(page: Page): Promise<void> {
     ? page.locator('#nav-drawer')
     : layout === 'top'
       ? page.getByTestId('nav-top').locator('..') // the band that holds the logo and the menu
-      : page.locator('aside').first();
-  const logo = place.getByTestId('brand-logo-full');
+      : page.locator('aside.ant-layout-sider').first();
+  // A narrow rail (the compact layout, or the side menu collapsed) has room for the square mark
+  // only; everywhere else the full logo, white-text on the dark navigation.
+  const narrow =
+    !phone &&
+    layout !== 'top' &&
+    (layout === 'side_compact' ||
+      (await place.evaluate((aside) => aside.classList.contains('ant-layout-sider-collapsed'))));
+  const logo = place.getByTestId(narrow ? 'brand-logo-icon' : 'brand-logo-full');
   await expect(logo).toBeVisible();
   await expect(logo).toHaveAttribute('alt', 'SupportX');
-  await expect(logo).toHaveAttribute('src', /logo-white-text/);
+  if (!narrow) await expect(logo).toHaveAttribute('src', /logo-white-text/);
   await expect
     .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
@@ -75,9 +82,15 @@ async function expectShellLogo(page: Page): Promise<void> {
 async function expectShellLogoAtBothWidths(page: Page): Promise<void> {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    // The shell switches layouts on the next render: read it only once it matches the width
+    // (else a phone check reads the desktop frame that is about to go).
+    const phoneFrame = page.locator('[data-layout][data-phone="true"]');
+    if (width === 390) await expect(phoneFrame).toHaveCount(1);
+    else await expect(phoneFrame).toHaveCount(0);
     await expectShellLogo(page);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-layout][data-phone="true"]')).toHaveCount(0);
 }
 
 async function openAbout(page: Page, label: string): Promise<void> {
