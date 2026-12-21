@@ -8,10 +8,12 @@ import {
   Modal,
   Select,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import {
   usePurchaseOrder,
@@ -44,6 +46,8 @@ import {
 import { Problems } from '../admin/incidents/shared';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
+
+import { LicenceDocuments } from './LicenceDocuments';
 
 const RENEWAL_DAYS = 90;
 const RENEWALS = ['monthly', 'quarterly', 'half_yearly', 'annual', 'custom'] as const;
@@ -115,7 +119,12 @@ export function LicencesTab() {
   const { formatDay } = useDateTime();
   const { intlLocale } = useAppearance();
   const typeName = useLicenceTypeName();
-  const licences = useSoftwareLicences({});
+  // A link from a purchase order (lane B's receive dialog): `?order=<id>` lists that order's
+  // licences, and `&licence=<id>` opens one for those who may change it.
+  const [params, setParams] = useSearchParams();
+  const order = params.get('order') ?? undefined;
+  const linked = params.get('licence') ?? undefined;
+  const licences = useSoftwareLicences({ purchaseOrderId: order });
   const renewals = useSoftwareLicences({ expiringWithin: RENEWAL_DAYS });
   const types = useSoftwareLicenceTypes();
   const [editing, setEditing] = useState<{ row: SoftwareLicenceRow | null; key: string }>();
@@ -125,6 +134,24 @@ export function LicencesTab() {
   const canReveal = access.can('software.reveal_keys');
   const byType = new Map((types.data ?? []).map((k) => [k.id, k]));
   const rows = licences.data?.pages.flatMap((p) => p.items) ?? [];
+  const opened = useRef<string>();
+  const target = rows.find((row) => row.id === linked);
+  useEffect(() => {
+    if (!canManage || target === undefined || opened.current === target.id) return;
+    opened.current = target.id; // once per link, so closing the dialog keeps it closed
+    setEditing({ row: target, key: crypto.randomUUID() });
+  }, [canManage, target]);
+  const clearOrder = () => {
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        next.delete('order');
+        next.delete('licence');
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const total = licences.data?.pages[0]?.estimated_total;
   const soon = renewals.data?.pages[0]?.estimated_total;
   return (
@@ -157,6 +184,18 @@ export function LicencesTab() {
           >
             {t('software.licences.add')}
           </WriteButton>
+        </Flex>
+      )}
+      {order !== undefined && (
+        <Flex gap={8} align="center" style={{ marginBottom: 12 }}>
+          <Tag data-testid="licences-order-filter">
+            {t('software.licences.order_filter', {
+              order: rows[0]?.purchase_order_display_id ?? '…',
+            })}
+          </Tag>
+          <Button type="link" size="small" onClick={clearOrder} data-testid="licences-show-all">
+            {t('software.licences.show_all')}
+          </Button>
         </Flex>
       )}
       <Table<SoftwareLicenceRow>
@@ -697,6 +736,7 @@ function LicenceDialog({
           />
         </Form.Item>
       </Form>
+      {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
   );
 }

@@ -1173,6 +1173,8 @@ export const ar: LabelResource = {
   'software.licences.col.software': 'البرنامج',
   'software.licences.col.type': 'نوع الترخيص',
   'software.licences.col.vendor': 'المورّد',
+  'software.licences.documents': 'الاتفاقية والشروط',
+  'software.licences.documents_help': 'اتفاقية الترخيص وشروطها وأحكامها',
   'software.licences.edit': 'الترخيص {{id}}',
   'software.licences.field.acquired_on': 'تاريخ الاقتناء',
   'software.licences.field.expires_on': 'تاريخ الانتهاء',
@@ -1202,6 +1204,7 @@ export const ar: LabelResource = {
   'software.licences.kpi.renewals': 'التجديدات خلال {{days}} يومًا',
   'software.licences.no_lines': 'لا يحتوي هذا الأمر على بند برنامج لهذا البرنامج.',
   'software.licences.none': 'لا توجد تراخيص بعد.',
+  'software.licences.order_filter': 'من أمر الشراء {{order}}',
   'software.licences.perpetual': 'دائم',
   'software.licences.quantity_help':
     'عدد التثبيتات أو المستخدمين المشترى. اتركه فارغًا فقط لنوع ترخيص غير محدود.',
@@ -1210,6 +1213,7 @@ export const ar: LabelResource = {
   'software.licences.revealed_help':
     'يُسجَّل هذا الكشف في سجل التدقيق. أغلق هذه النافذة عند الانتهاء.',
   'software.licences.revealed_title': 'مفاتيح الترخيص',
+  'software.licences.show_all': 'عرض كل التراخيص',
   'software.licences.unlimited': 'غير محدود',
   'software.merge': 'دمج',
   'software.merge_help':

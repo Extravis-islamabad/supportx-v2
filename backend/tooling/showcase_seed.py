@@ -387,7 +387,63 @@ _BACKDATE_TARGETS = (
         "t.target_id IN (SELECT g.id FROM sla_targets g WHERE g.record_id = s.id)",
     ),
     ("field_changes", "t.record_type = 'work_item' AND t.record_id = s.id"),
+    # A-08 (Haider 12-17): every other row of the record whose times are all in its past, so the
+    # record never reads older than what it holds ("Written by AI 2 weeks ago" on an incident
+    # "made today": ai_summaries was not moved). tests/db/test_showcase_backdate_tables.py keeps
+    # this list and _NOT_MOVED covering every per-record table with a time.
+    ("ai_summaries", "t.record_id = s.id"),
+    ("approval_clarifications", "t.work_item_id = s.id"),
+    ("asset_consumable_movements", "t.work_item_id = s.id"),
+    ("change_approval_snapshots", "t.work_item_id = s.id"),
+    ("file_links", "t.record_id = s.id"),
+    ("kb_record_links", "t.record_id = s.id"),
+    ("monitoring_problems", "t.work_item_id = s.id"),
+    ("notifications", "t.record_id = s.id"),
+    ("problem_repeat_hit_incidents", "t.work_item_id = s.id"),
+    ("sla_record_breach_reasons", "t.record_id = s.id"),
+    ("survey_responses", "t.work_item_id = s.id"),
+    ("work_item_aliases", "t.work_item_id = s.id"),
+    ("work_item_announcements", "t.work_item_id = s.id"),
+    ("work_item_assets", "t.work_item_id = s.id"),
+    ("work_item_cancellation_requests", "t.work_item_id = s.id"),
+    ("work_item_checklist_items", "t.work_item_id = s.id"),
+    ("work_item_checklists", "t.work_item_id = s.id"),
+    ("work_item_cis", "t.work_item_id = s.id"),
+    ("work_item_conflict_acks", "t.work_item_id = s.id"),
+    ("work_item_external_keys", "t.work_item_id = s.id"),
+    ("work_item_plan_sections", "t.work_item_id = s.id"),
+    ("work_item_reads", "t.work_item_id = s.id"),
+    ("work_item_role_holders", "t.work_item_id = s.id"),
+    ("work_item_stage_entries", "t.work_item_id = s.id"),
+    ("work_item_task_dependencies", "t.work_item_id = s.id"),
+    ("work_item_timers", "t.work_item_id = s.id"),
+    ("work_item_worklog_costs", "t.work_item_id = s.id"),
 )
+# Per-record tables with a time that are NOT moved, each with why (the test above's other half).
+_NOT_MOVED: dict[str, str] = {
+    # Future-facing: step 7 caps every moved time at now, which would expire or fire them.
+    "survey_invites": "expires_at: capped at now, every invite would expire",
+    "work_item_notify_links": "expires_at: capped at now, every link would expire",
+    "work_item_reminders": "remind_at: capped at now, every reminder would fire",
+    "work_item_downtimes": "planned windows (starts_at, ends_at) belong to the calendar",
+    "work_item_stage_schedules": "planned schedule belongs to the calendar",
+    "work_item_change_details": "review and schedule dates belong to the calendar",
+    "work_item_release_details": "releases keep their dates (never shifted, as above)",
+    "workflow_instances": "wake_at: capped at now, every waiting workflow would wake",
+    "workflow_test_runs": "an admin's test runs, not the record's life",
+    # Logs and append-only records: what happened when, never rewritten.
+    "ai_calls": "the AI usage log (append-only)",
+    "automation_runs": "the automation log (append-only)",
+    "field_change_redactions": "erasure redactions (append-only)",
+    "mail_fetched": "the mailbox fetch log (append-only)",
+    "notification_deliveries": "the delivery log (append-only)",
+    "personal_data_access": "the personal-data access log (append-only)",
+    "person_erasure_mentions": "erasure bookkeeping (append-only)",
+    # Derived: rebuilt from the record, never moved by hand.
+    "rpt_work_items_task": "the reporting copy, rebuilt from the record",
+    "rpt_work_items_worklog": "the reporting copy, rebuilt from the record",
+    "work_item_field_index": "the custom-field index, rebuilt from the record",
+}
 # Each record's fixed target (incidents, requests, problems; never releases): 1 to 30 days and
 # 0 to 8 hours before the tenant was created.
 _BACKDATE_DELTAS = """

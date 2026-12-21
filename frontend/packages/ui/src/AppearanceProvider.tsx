@@ -1,4 +1,4 @@
-import { App as AntApp, ConfigProvider, theme as antdTheme } from 'antd';
+import { App as AntApp, ConfigProvider, Grid, theme as antdTheme } from 'antd';
 import dayjs from 'dayjs';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import 'dayjs/locale/ar';
@@ -259,9 +259,15 @@ export function AppearanceProvider({
     }),
     [mode, direction, locale, brand, setBranding, urduScript, textScale, digits, dates, setDates],
   );
+  // Touch targets stay 40 px+ on phones in every app (R-03, the coordinator 12-21): the dense
+  // console scale is for a mouse; below `md` (as AppShell decides a phone) controls are the
+  // comfortable scale at the large size.
+  const screens = Grid.useBreakpoint();
+  const phone = screens.md === false && (screens.xs === true || screens.sm === true);
+  const shownDensity: Density = phone ? 'comfortable' : density;
   const themeConfig = useMemo(
-    () => buildTheme(mode, brand, locale, density, textScale, urduScript),
-    [mode, brand, locale, density, textScale, urduScript],
+    () => buildTheme(mode, brand, locale, shownDensity, textScale, urduScript),
+    [mode, brand, locale, shownDensity, textScale, urduScript],
   );
   // The page itself takes the theme, not only Ant Design's boxes: the background behind
   // everything (the loading screen, a short page) and the browser's own parts, its scrollbars
@@ -281,7 +287,12 @@ export function AppearanceProvider({
     <AppearanceContext.Provider value={appearance}>
       <style>{fontFaces(urduScript) + PAGE_CSS}</style>
       <LabelsProvider locale={locale}>
-        <ConfigProvider direction={direction} locale={ANT_LOCALES[locale]} theme={themeConfig}>
+        <ConfigProvider
+          direction={direction}
+          locale={ANT_LOCALES[locale]}
+          theme={themeConfig}
+          componentSize={phone ? 'large' : undefined}
+        >
           {/* Messages start below the header, never over its search field (UI pass 2, agreed
               with lane B); the header grows with the text size. Notifications stay top-right. */}
           <AntApp
