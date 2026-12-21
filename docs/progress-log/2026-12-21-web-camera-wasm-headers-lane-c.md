@@ -5,7 +5,8 @@ image's nginx turned the camera off for every page (`Permissions-Policy: camera=
 (`script-src 'self'`) stopped WebAssembly, which the bundled barcode reader needs on phones
 without a built-in one (iPhone). Dev (Vite) sends neither header, so it never showed there.
 
-- **Camera, the console's only.** A `$request_uri` map: the console's pages send
+- **Camera, the console's only.** A `$uri` map (nginx's decoded path, so `/%70ortal/` is the
+  portal too; lane B's review): the console's pages send
   `camera=(self)`, the portal's (`/portal`, `/portal/…`) keep `camera=()`. Microphone and
   location stay off everywhere. `self` allows no frame and no other origin.
 - **WASM, never eval.** `script-src 'self' 'wasm-unsafe-eval'` exactly; never `'unsafe-eval'`

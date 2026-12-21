@@ -150,7 +150,8 @@ def test_the_camera_is_the_consoles_only() -> None:
     frame or other origin); the portal never scans, so it keeps the camera off; the microphone
     and location stay off everywhere (Haider 12-21, lane B's review)."""
     text = NGINX_CONF.read_text(encoding="utf-8")
-    assert re.search(r"map \$request_uri \$supportx_permissions \{", text)
+    # Keyed on $uri, nginx's decoded path: a raw /%70ortal/ is the portal too (lane B, #1020).
+    assert re.search(r"map \$uri \$supportx_permissions \{", text)
     server, locations = _blocks(text)
     assert _headers(server)["permissions-policy"] == "$supportx_permissions"
     for head, body in locations:
