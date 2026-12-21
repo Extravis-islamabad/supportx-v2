@@ -659,6 +659,29 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         False,
         _ex("none", "scan"),
     ),
+    # A front end's or a package's own package.json changes what is bundled (#1031's
+    # sideEffects skipped the journeys): the journeys run, besides the image work it already had.
+    (
+        "pr, a front end's package.json",
+        "pull_request",
+        ["frontend/apps/portal/package.json"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    (
+        "pr, a package's package.json (even labels)",
+        "pull_request",
+        ["frontend/packages/labels/package.json"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    (
+        "pr, the workspace root's package.json (scripts and dev tools; not the journeys)",
+        "pull_request",
+        ["frontend/package.json"],
+        False,
+        _ex("none", "scan", "deployment", "valkey"),
+    ),
     (
         "pr, the mobile app",
         "pull_request",
