@@ -811,6 +811,24 @@ async def create_asset(
     """A new asset of a product, in the default in-stock state, with its tag."""
     _require(subject, MANAGE)
     _require_financials_for(subject, values)
+    return await _create(session, subject, values, source=source, scoped=True)
+
+
+async def _create(  # noqa: PLR0913 - the values, and how the asset came to be
+    session: AsyncSession,
+    subject: Subject,
+    values: Mapping[str, Any],
+    *,
+    source: Source,
+    scoped: bool,
+    receipt: Mapping[str, Any] | None = None,
+) -> Asset:
+    """`create_asset` after its rights checks; also a purchase order receipt's (0277).
+
+    `scoped` False only for receiving (service/goods_receiving.py): receiving is procurement's
+    job, rights-checked there, so the asset is made whatever the receiver's asset rights and
+    scope, as a received licence is. `receipt` holds the 0277 columns (receipt, line, unit).
+    """
     await ensure_defaults(session)
     cleaned, problems = _clean(values)
     problems += _salvage_problems(cleaned, None)
@@ -848,9 +866,13 @@ async def create_asset(
         # No custom values, no search text (S4c: skips reading the definitions for nothing).
         custom_text=await metadata.text_for_search(session, ENTITY, custom) if custom else None,
         **cleaned,
+        **(receipt or {}),
     )
     session.add(row)
-    await _within_scope(session, subject, row)  # flushes
+    if scoped:
+        await _within_scope(session, subject, row)  # flushes
+    else:
+        await session.flush()
     _note_unique(session, row)
     if custom:
         await metadata.mark_used(session, ENTITY, list(custom))

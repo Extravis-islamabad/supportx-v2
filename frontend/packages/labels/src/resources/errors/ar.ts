@@ -473,6 +473,7 @@ export const ar: LabelResource = {
   'errors.field.asset_quantity_positive': 'أدخل كمية أكبر من الصفر.',
   'errors.field.asset_salvage_above_cost': 'لا يمكن أن تزيد قيمة الخردة عن تكلفة الأصل.',
   'errors.field.asset_serial_number_taken': 'الأصل {{asset}} يحمل هذا الرقم التسلسلي بالفعل.',
+  'errors.field.asset_serial_taken': 'الرقم التسلسلي {{serial}} مسجّل لأصل آخر.',
   'errors.field.asset_state_code_taken': 'حالة أخرى تستخدم هذا الرمز.',
   'errors.field.asset_state_default_needed':
     'تحتاج كل فئة إلى حالة افتراضية. اجعل حالة أخرى افتراضية بدلًا من ذلك.',
@@ -886,10 +887,16 @@ export const ar: LabelResource = {
   'errors.field.reassign_group_required':
     'هذا الشخص في عدة مجموعات: اختر المجموعة التي ينتقل إليها السجل.',
   'errors.field.receipt_no_lines': 'أضف بندًا واحدًا على الأقل للاستلام.',
+  'errors.field.receipt_not_asset_product':
+    'لم يعد منتج هذا البند منتج أصول، لذا لا يمكن إنشاء أصل منه.',
+  'errors.field.receipt_not_consumable':
+    'لم تعد المادة الاستهلاكية لهذا البند موجودة، لذا لا يمكن استلام مخزونها.',
   'errors.field.receipt_serial_repeated': 'هذا الرقم التسلسلي موجود بالفعل في هذا التسليم.',
   'errors.field.receipt_serials_more_than_units': 'الأرقام التسلسلية أكثر من الوحدات المستلمة.',
   'errors.field.receipt_site_required':
     'اختر الموقع الذي استُلمت فيه البضائع: يُحفظ المخزون لكل موقع.',
+  'errors.field.receipt_too_many_assets':
+    'استلم {{max}} أصل كحد أقصى في المرة الواحدة، واستلم الباقي في إيصال آخر.',
   'errors.field.receive_more_than_open': 'لم يتبقَّ على هذا البند سوى {{open}}.',
   'errors.field.recipient_shape': 'اختر الشخص أو المجموعة لهذا المستلم.',
   'errors.field.recipients_required': 'اختر شخصًا أو مجموعة واحدة على الأقل.',

@@ -2172,6 +2172,12 @@ export {
   type PurchaseOrderPatch,
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
+  useGoodsReceipts,
+  useReceiveGoods,
+  type GoodsReceipt,
+  type GoodsReceiptInput,
+  type GoodsReceived,
+  type GoodsReceivedLine,
 } from './purchaseOrders';
 export {
   licenceKeys,
