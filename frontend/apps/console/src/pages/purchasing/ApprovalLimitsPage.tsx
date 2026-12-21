@@ -25,6 +25,7 @@ import {
   useUnits,
   type ApprovalLimit,
 } from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
 import { useTenantChannel } from '@supportx/realtime';
 import {
   NoAccess,
@@ -106,6 +107,7 @@ function bodyOf(draft: Draft) {
 
 export function ApprovalLimitsPage() {
   const t = useLabel();
+  const list = useListFormat();
   const { locale } = useAppearance();
   const { can } = useAccess();
   const allowed = can('purchase_orders.configure');
@@ -191,7 +193,7 @@ export function ApprovalLimitsPage() {
                     <Typography.Text key={i}>
                       {t('purchase_order.limits.stage_line', {
                         number: i + 1,
-                        who: stage.approvers.map((a) => nameOf(a.kind, a.id)).join(', '),
+                        who: list(stage.approvers.map((a) => nameOf(a.kind, a.id))),
                         rule: t(`po_approval_rule.${stage.rule}`),
                       })}
                     </Typography.Text>
