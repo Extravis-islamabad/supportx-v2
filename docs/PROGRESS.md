@@ -926,6 +926,12 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   one licence per receipt line, idempotent on the receipt, procurement passing every field (rule
   5e); `assets.licences_for_po` for the order page. The demo journey (PO received → licence) lands
   with lane B's B3 receiving.
+- [ ] L3b Assets and stock received from a PO line (the bid's "receive into assets and
+  consumables"; 0277), built 2026-12-17 (PR in review): assets' receivers for lane B's B3-1. An
+  asset line makes one asset per unit (serials in order, in stock, with the order, cost, cost
+  centre and site); a consumable line raises the stock at the receipt's site. Idempotent per
+  receipt line (and unit), made whatever the receiver's asset rights, nothing for a free-text
+  line. Lot-tracked consumables are refused for now (LATER, the coordinator 12-17).
 - [ ] Item 24 Licence agreements and terms (DIBPL Annexure B item 24; D-240; 0279), built
   2026-12-21 (PR in review): a licence holds its agreement and terms and conditions through the
   shared files service (scanned, previews and short-lived links once clean). `software.view` sees

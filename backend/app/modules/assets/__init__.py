@@ -52,6 +52,7 @@ from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     erasure_mentions,
+    goods_receiving,
     licence_receiving,
     licences,
     notifications,
@@ -138,6 +139,8 @@ from app.modules.assets.service.valuations import valuation_sweep
 from app.modules.assets.service.views import LIST_SPECS
 from app.modules.organization import register_cost_centre_usage
 from app.modules.procurement import (
+    register_asset_receiver,
+    register_consumable_receiver,
     register_item_resolver,
     register_licence_receiver,
     register_vendor_usage,
@@ -188,6 +191,9 @@ PERMISSIONS = (
 register_vendor_usage(assets_naming_vendor)
 # WP-065 L3: procurement's receiving makes licences here (it can't import assets: a cycle).
 register_licence_receiver(licence_receiving.receive_from_po)
+# WP-065 (0277): received asset lines make assets; consumable lines raise the stock.
+register_asset_receiver(goods_receiving.receive_assets)
+register_consumable_receiver(goods_receiving.receive_stock)
 # WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
 register_cost_centre_usage(asset_cost_centre_count)
 # WP-065 L2: a cost centre a software licence names can't be removed either.

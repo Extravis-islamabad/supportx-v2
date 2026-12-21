@@ -496,6 +496,7 @@ export const en = {
   'errors.field.asset_salvage_above_cost':
     "The salvage value can't be more than what the asset cost.",
   'errors.field.asset_serial_number_taken': 'Asset {{asset}} already has this serial number.',
+  'errors.field.asset_serial_taken': 'Serial number {{serial}} already belongs to another asset.',
   'errors.field.asset_state_code_taken': 'Another state has this code.',
   'errors.field.asset_state_default_needed':
     'Each category needs a default state. Make another state the default instead.',
@@ -937,10 +938,16 @@ export const en = {
   'errors.field.reassign_group_required':
     'This person is in several groups: choose the one the record moves to.',
   'errors.field.receipt_no_lines': 'Add at least one line to receive.',
+  'errors.field.receipt_not_asset_product':
+    'This line’s product is no longer an asset product, so no asset can be made from it.',
+  'errors.field.receipt_not_consumable':
+    'This line’s consumable no longer exists, so its stock cannot be received.',
   'errors.field.receipt_serial_repeated': 'This serial number is already in this delivery.',
   'errors.field.receipt_serials_more_than_units': 'More serial numbers than units received.',
   'errors.field.receipt_site_required':
     'Choose the site where the goods were taken in: stock is kept per site.',
+  'errors.field.receipt_too_many_assets':
+    'Receive at most {{max}} assets at a time; take the rest in another receipt.',
   'errors.field.receive_more_than_open': 'Only {{open}} still to come on this line.',
   'errors.field.recipient_shape': 'Choose the person or group for this recipient.',
   'errors.field.recipients_required': 'Choose at least one person or group.',

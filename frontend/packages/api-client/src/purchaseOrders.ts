@@ -204,3 +204,52 @@ export function useDeletePurchaseOrder(id: string) {
     },
   });
 }
+
+// Goods receipts (WP-065 B3): take a delivery in against an ordered order, list what came.
+export type GoodsReceiptInput = components['schemas']['ReceiptIn'];
+export type GoodsReceived = components['schemas']['ReceivedOut'];
+export type GoodsReceipt = components['schemas']['ReceiptOut'];
+export type GoodsReceivedLine = components['schemas']['ReceivedLineOut'];
+
+function receiptsKey(orderId: string) {
+  return [...queryKeys.purchaseOrders.all, 'receipts', orderId] as const;
+}
+
+/** An order's receipts with their lines, oldest first (purchase_orders.view). */
+export function useGoodsReceipts(orderId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: receiptsKey(orderId ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/purchase-orders/{order_id}/receipts', {
+          params: { path: { order_id: orderId ?? '' } },
+        }),
+      ),
+    enabled: enabled && orderId !== undefined,
+    retry: false,
+  });
+}
+
+/**
+ * Receive one delivery (purchase_orders.receive). Send a fresh key per delivery the person
+ * means: a retry with the same key never takes the goods in twice. The order in the answer
+ * replaces the cached one (its counts, status and ETag).
+ */
+export function useReceiveGoods(orderId: string) {
+  const saved = usePurchaseOrderSaved();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ body, key }: { body: GoodsReceiptInput; key: string }) =>
+      call(
+        api.POST('/api/v1/procurement/purchase-orders/{order_id}/receipts', {
+          params: { path: { order_id: orderId }, header: { 'Idempotency-Key': key } },
+          body,
+        }),
+      ),
+    onSuccess: (received: GoodsReceived) => {
+      saved(received.order);
+      void queryClient.invalidateQueries({ queryKey: receiptsKey(orderId) });
+    },
+  });
+}

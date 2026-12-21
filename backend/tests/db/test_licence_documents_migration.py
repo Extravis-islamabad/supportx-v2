@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0276"  # 0279's down revision (re-pointed with it at its queue turn)
+BEFORE = "0277"  # 0279's down revision (re-pointed at its queue turn)
 EARLIER = ("work_item", "conversation_entry", "draft", "branding", "kb_article", "asset_disposal",
            "asset", "kb_import")  # fmt: skip
 
