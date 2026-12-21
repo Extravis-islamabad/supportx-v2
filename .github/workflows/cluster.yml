@@ -143,15 +143,16 @@ jobs:
         # Haider 12-21: an image scan sees neither the npm packages bundled into the console nor
         # the zxing-cpp engine compiled into its WebAssembly, so deploy/sbom/web-bundled.cdx.json
         # names them (kept true by packages/ui/src/mobile/sbom.test.ts). Appended to Trivy's
-        # components (ours first, so ours wins a duplicate purl), then the MERGED file is checked.
+        # components; only a Trivy entry with the same purl as one of ours is dropped (nothing else,
+        # so no bom-ref in .dependencies is left dangling: lane B), then the MERGED file is checked.
         if: ${{ steps.changes.outputs.run == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
           web=sbom/supportx-web.cdx.json
-          jq -s '.[0] as $img | .[1] as $add | $img
-            | .components = (($add.components + ($img.components // []))
-                | unique_by(.purl // (.name + "@" + (.version // ""))))' \
+          jq -s '.[0] as $img | .[1] as $add | ($add.components | map(.purl)) as $ours | $img
+            | .components = ($add.components + (($img.components // [])
+                | map(select((.purl // "") as $p | ($ours | index($p)) == null))))' \
             "$web" deploy/sbom/web-bundled.cdx.json > "$web.merged"
           mv "$web.merged" "$web"
           for name in barcode-detector zxing-wasm zxing-cpp; do
