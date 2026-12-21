@@ -81,8 +81,10 @@ test('demo: received software opens its licence in one click, with the order and
   await expect(page).toHaveURL(/\/software\?tab=licences&order=.+&licence=.+/);
   await expect(page.getByTestId('purchase-order-receive-dialog')).toHaveCount(0);
   await expect(page.getByTestId('licences-order-filter')).toContainText(order.displayId);
-  const dialog = page.getByTestId('licence-dialog');
-  await expect(dialog).toBeVisible();
+  // The dialog by its role: AntD puts a modal's test ID on its root wrapper, which has no box
+  // of its own, so `toBeVisible` on it never passes (rc-dialog's pickAttrs).
+  const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('licence-quantity') });
+  await expect(dialog).toBeVisible(LIVE);
   await expect(dialog.getByTestId('licence-quantity')).toHaveValue('5');
   await expect(dialog.getByTestId('licence-order')).toContainText(order.displayId);
 
