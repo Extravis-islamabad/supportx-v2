@@ -44,7 +44,11 @@ export function StatusPanel({ status, panel }: { status: PortalStatus; panel: Po
   // masking returns an empty name), which reads as withheld, never as a blank row.
   const person = (name: string): string => (name === '' ? t('portal.panel.name_withheld') : name);
   const items: PropertyItem[] = [
-    row('status', 'portal.panel.status', <PortalStatusTag status={status} />),
+    row(
+      'status',
+      'portal.panel.status',
+      <PortalStatusTag status={status} testId="portal-panel-status-tag" />,
+    ),
     row('priority', 'portal.panel.priority', t(`priority.${panel.priority}` as LabelKey)),
     row('due', 'portal.panel.due', due),
     row(
