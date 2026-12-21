@@ -84,7 +84,7 @@ from app.modules.assets.service.handover import HANDED_OVER, AssetHandover, hand
 from app.modules.assets.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.assets.service.imports import run_asset_imports
 from app.modules.assets.service.labels import on_label_requested
-from app.modules.assets.service.licence_files import LICENCE_FILES
+from app.modules.assets.service.licence_files import LICENCE_DOCUMENTS
 from app.modules.assets.service.licence_receiving import (
     PoLicences,
     ReceivedLicence,
@@ -210,13 +210,13 @@ access_criteria.register()  # what fine-grained access rules may narrow assets t
 async def _startup(app: FastAPI) -> None:
     del app
     register_owner_access(FILE_ACCESS)
-    register_owner_access(LICENCE_FILES)
+    register_owner_access(LICENCE_DOCUMENTS)
 
 
 async def _shutdown(app: FastAPI) -> None:
     del app
     unregister_owner_access(FILE_ACCESS.owner_types)
-    unregister_owner_access(LICENCE_FILES.owner_types)
+    unregister_owner_access(LICENCE_DOCUMENTS.owner_types)
 
 
 module = ModuleSpec(
@@ -297,7 +297,7 @@ type_tree.register()  # custom fields scoped to a product type subtree (0175)
 # after a shutdown (tests start and stop the app), as knowledge does.
 register_owner_access(FILE_ACCESS)
 # WP-065 item 24: a software licence's agreement and terms, likewise.
-register_owner_access(LICENCE_FILES)
+register_owner_access(LICENCE_DOCUMENTS)
 # An asset on loan is not disposed of (REQ-AST-017 AC1).
 register_disposal_guard(on_loan_guard)
 # Acknowledgements notify through the engine (REQ-AST-023): at import, for the workers too.

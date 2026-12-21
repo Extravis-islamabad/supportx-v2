@@ -74,6 +74,6 @@ class LicenceFileAccess:
         return {(OwnerType.SOFTWARE_LICENCE, record_id)}
 
 
-LICENCE_FILES = LicenceFileAccess()
+LICENCE_DOCUMENTS = LicenceFileAccess()
 
-__all__ = ["LICENCE_FILES", "LicenceFileAccess"]
+__all__ = ["LICENCE_DOCUMENTS", "LicenceFileAccess"]
