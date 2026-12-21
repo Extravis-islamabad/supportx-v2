@@ -31,3 +31,22 @@ describe('Drawer (coordinator, 2026-11-13)', () => {
     expect(panel('ltr', 'bottom')).toBe('bottom');
   });
 });
+
+describe('Drawer footer (lane B, #970 QA)', () => {
+  function footer(styles?: { footer?: { padding?: string } }) {
+    render(
+      <Drawer open title="Panel" footer={<button type="button">Save</button>} styles={styles}>
+        body
+      </Drawer>,
+    );
+    return document.querySelector<HTMLElement>('.ant-drawer-footer');
+  }
+
+  it('gives every drawer a roomier footer so Save never sits on the edge', () => {
+    expect(footer()?.style.padding).toBe('12px 24px');
+  });
+
+  it("keeps a caller's own footer style", () => {
+    expect(footer({ footer: { padding: '4px' } })?.style.padding).toBe('4px');
+  });
+});
