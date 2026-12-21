@@ -1668,11 +1668,16 @@ export const en = {
   'errors.software_category_not_found': 'This category was not found.',
   'errors.software_installation_exists': 'This software is already installed on this asset.',
   'errors.software_installation_not_found': 'This installation was not found.',
+  'errors.software_licence_allocated_one': '1 seat of this licence is allocated. Release it first.',
+  'errors.software_licence_allocated_other':
+    '{{count}} seats of this licence are allocated. Release them first.',
   'errors.software_licence_full':
     'All {{allowed}} seats of this licence are in use. Release one or buy more.',
   'errors.software_licence_keys_unreadable':
     'These licence keys cannot be read right now. Try again later or contact your administrator.',
   'errors.software_licence_not_found': 'This licence was not found.',
+  'errors.software_licence_right_in_use':
+    'This right is still used by an allocated seat. Release that seat first.',
   'errors.software_licence_type_built_in':
     'A built-in licence type can only change its options, and cannot be removed.',
   'errors.software_licence_type_exists': 'Another licence type already has this name.',

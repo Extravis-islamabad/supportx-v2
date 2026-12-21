@@ -45,6 +45,7 @@ import {
 
 import { Problems } from '../admin/incidents/shared';
 import { useAssetSaveProblems } from '../assets/problems';
+import { ComplianceTab } from './ComplianceTab';
 import { InstallationsTab } from './InstallationsTab';
 import { LicencesTab } from './LicencesTab';
 
@@ -91,6 +92,11 @@ export function SoftwarePage() {
         destroyOnHidden
         items={[
           { key: 'licences', label: t('software.tab.licences'), children: <LicencesTab /> },
+          {
+            key: 'compliance',
+            label: t('software.tab.compliance'),
+            children: <ComplianceTab />,
+          },
           {
             key: 'installations',
             label: t('software.tab.installations'),

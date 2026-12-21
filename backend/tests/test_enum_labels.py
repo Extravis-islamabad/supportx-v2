@@ -21,6 +21,8 @@ ENUM_PREFIXES: dict[str, str] = {
     # WP-065 L2: software licences and their types.
     "SoftwareLicenceOut.kind": "software_licence_kind",
     "SoftwareInstallationOut.source": "software_installation_source",  # WP-065 L4
+    "ComplianceOut.status": "software_compliance",  # WP-065 L5
+    "TitleComplianceOut.status": "software_compliance",
     "ReceivedLineOut.made": "receipt_line_made",  # WP-065 B3
     "SoftwareLicenceListItem.kind": "software_licence_kind",
     "SoftwareLicenceTypeIn.allowance": "software_licence_allowance",
