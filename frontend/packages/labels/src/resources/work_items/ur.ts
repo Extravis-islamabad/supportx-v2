@@ -2194,11 +2194,6 @@ export const ur: LabelResource = {
   'portal_settings.approvals_sign_in_hint': 'ای میلز میں منظوری کے لنک پہلے سائن اِن کا کہتے ہیں۔',
   'portal_settings.cancel_hint':
     'آیا درخواست گزار پورٹل میں اپنے واقعات خود منسوخ کریں، یا ٹیم سے کہیں۔',
-  'portal_settings.due_incidents': 'دکھائیں کہ واقعات کب ٹھیک ہوں گے',
-  'portal_settings.due_incidents_hint': 'درخواست گزار اپنے واقعات کے حل کا متوقع وقت دیکھتے ہیں۔',
-  'portal_settings.due_requests': 'دکھائیں کہ درخواستیں کب ملیں گی',
-  'portal_settings.due_requests_hint':
-    'درخواست گزار ترسیل کی متوقع تاریخ دیکھتے ہیں، بھیجنے کے فوراً بعد بھی۔',
   'portal_settings.group.approvals': 'منظوریاں',
   'portal_settings.group.later': 'بعد میں',
   'portal_settings.group.own_incidents': 'درخواست گزار اور ان کے اپنے واقعات',

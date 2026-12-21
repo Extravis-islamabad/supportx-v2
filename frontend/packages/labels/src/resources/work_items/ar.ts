@@ -2411,11 +2411,6 @@ export const ar: LabelResource = {
     'تطلب روابط الموافقة في الرسائل من الموافق تسجيل الدخول أولًا.',
   'portal_settings.cancel_hint':
     'هل يلغي مقدمو الطلبات حوادثهم في البوابة، أم يطلبون ذلك من الفريق.',
-  'portal_settings.due_incidents': 'إظهار موعد إصلاح الحوادث',
-  'portal_settings.due_incidents_hint': 'يرى مقدمو الطلبات الوقت المتوقع لحل حوادثهم.',
-  'portal_settings.due_requests': 'إظهار موعد تسليم الطلبات',
-  'portal_settings.due_requests_hint':
-    'يرى مقدمو الطلبات تاريخ التسليم المتوقع، حتى بعد الإرسال مباشرة.',
   'portal_settings.group.approvals': 'الموافقات',
   'portal_settings.group.later': 'لاحقًا',
   'portal_settings.group.own_incidents': 'مقدمو الطلبات وحوادثهم',

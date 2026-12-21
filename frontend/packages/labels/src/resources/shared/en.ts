@@ -771,8 +771,6 @@ export const en = {
   'settings.order': 'Order',
   'settings.other_stays': '"Other" always stays: it is the way out when no reason fits.',
   'settings.portal_show_due_time': 'Requesters see the expected resolution time',
-  'settings.portal_show_due_time_help':
-    'The portal shows when an incident should be resolved, from its SLA.',
   'settings.prefix': 'Prefix',
   'settings.prefix_help': '2 to 6 capital letters, for example INC.',
   'settings.previous_status': 'The status before',

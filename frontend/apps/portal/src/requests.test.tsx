@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { PortalIncident } from '@supportx/api-client';
+import type { PortalIncident, PortalPanel } from '@supportx/api-client';
 import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
 
 import { App } from './App';
@@ -323,7 +323,7 @@ describe('portal: files on a request', () => {
 
 describe('portal: the expected resolution time', () => {
   // R-08 (Haider 12-17, D-241): where it stands, beside the request, for the requester.
-  const PANEL = {
+  const PANEL: PortalPanel = {
     priority: 'p2',
     due_at: '2026-11-05T14:00:00Z',
     late: false,
@@ -334,7 +334,7 @@ describe('portal: the expected resolution time', () => {
     raised_for: null,
   };
 
-  async function openWith(panel: typeof PANEL) {
+  async function openWith(panel: PortalPanel) {
     window.history.pushState({}, '', `/requests/${ID}`);
     const fake = fakeApi({
       ...BASE,

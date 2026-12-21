@@ -2184,12 +2184,6 @@ export const en = {
     'Approval links in e-mails ask the approver to sign in first.',
   'portal_settings.cancel_hint':
     'Whether requesters cancel their own incidents in the portal, or ask the team to.',
-  'portal_settings.due_incidents': 'Show when incidents should be fixed',
-  'portal_settings.due_incidents_hint':
-    'Requesters see the expected resolution time of their incidents.',
-  'portal_settings.due_requests': 'Show when requests should be delivered',
-  'portal_settings.due_requests_hint':
-    'Requesters see the expected delivery date, also right after submitting.',
   'portal_settings.group.approvals': 'Approvals',
   'portal_settings.group.later': 'Coming later',
   'portal_settings.group.own_incidents': 'Requesters and their own incidents',

@@ -768,8 +768,6 @@ export const ur: LabelResource = {
   'settings.order': 'ترتیب',
   'settings.other_stays': '"دیگر" ہمیشہ رہتا ہے: جب کوئی وجہ موزوں نہ ہو تو یہی راستہ ہے۔',
   'settings.portal_show_due_time': 'درخواست گزار حل کا متوقع وقت دیکھیں',
-  'settings.portal_show_due_time_help':
-    'پورٹل دکھاتا ہے کہ واقعہ کب تک حل ہونا چاہیے، اس کے SLA کے مطابق۔',
   'settings.prefix': 'سابقہ',
   'settings.prefix_help': '2 سے 6 بڑے لاطینی حروف، مثلاً INC۔',
   'settings.previous_status': 'پچھلی حالت',
