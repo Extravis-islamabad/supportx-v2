@@ -11,7 +11,7 @@
   and decisions people made); else the table, the column and the status go.
 
 Revision ID: 0278
-Revises: 0277 (main's head now; re-pointed at its queue turn)
+Revises: 0279
 Created: 2026-12-21
 """
 
@@ -25,7 +25,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0278"
-down_revision: str | None = "0277"  # main's head now; re-pointed to main's head (0279) at its turn
+down_revision: str | None = "0279"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
