@@ -472,7 +472,8 @@ function RichSection({
   return (
     <Flex vertical gap={4}>
       <Typography.Text strong>{title}</Typography.Text>
-      {html === null || html === '' ? (
+      {/* Older answers (and test fixtures) may lack the field: treat as blank. */}
+      {!html ? (
         <Typography.Text type="secondary">{t('contract.nothing_yet')}</Typography.Text>
       ) : (
         <RichTextView html={html} testId={testId} />

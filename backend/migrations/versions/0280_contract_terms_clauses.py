@@ -9,7 +9,7 @@ bounds each (the cleaned HTML).
 wrote); else the columns go.
 
 Revision ID: 0280
-Revises: 0276 (main's head now; re-pointed to main's head at its queue turn)
+Revises: 0277 (main's head now; re-pointed onto 0278 at its queue turn)
 Created: 2026-12-21
 """
 
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0280"
-down_revision: str | None = "0276"  # main's head now; re-pointed at its queue turn
+down_revision: str | None = "0277"  # main's head now; re-pointed onto 0278 at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
