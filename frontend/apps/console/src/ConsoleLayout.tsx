@@ -210,7 +210,9 @@ export function ConsoleLayout() {
     (group): group is NonNullable<typeof group> => group !== undefined,
   );
   const section = pathname.split('/')[1] ?? '';
-  const activeKey = section === '' ? 'home' : section;
+  // A nav item two levels deep (/purchasing/receive, Annexure B item 22) wins over its section.
+  const nested = NAV.find((item) => item.path === `/${pathname.split('/').slice(1, 3).join('/')}`);
+  const activeKey = nested?.key ?? (section === '' ? 'home' : section);
   // Where the user is (2026-10-28): the page's own crumbs, else its section; the tab says it too.
   const sectionItem = NAV.find((item) => item.key === activeKey);
   const sectionCrumbs = useMemo(

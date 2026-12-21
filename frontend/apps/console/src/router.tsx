@@ -97,6 +97,20 @@ export const routes: RouteObject[] = [
               Component: (await import('./pages/purchasing/PurchaseOrderPage')).PurchaseOrderPage,
             }),
           },
+          {
+            // Annexure B item 22: receive goods on a phone (purchase_orders.receive; the page
+            // checks the licence and the right, as every page here does).
+            path: 'receive',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
+            }),
+          },
+          {
+            path: 'receive/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
+            }),
+          },
         ],
       },
       {
