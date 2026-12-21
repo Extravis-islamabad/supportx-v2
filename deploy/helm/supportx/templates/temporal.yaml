@@ -277,7 +277,10 @@ spec:
                 echo "creating namespace $NS: $(printf '%s' "$out" | tail -n 1)"; sleep 5
               done
           env:
-            - {name: TEMPORAL_ADDRESS, value: {{ printf "%s-temporal-frontend:7233" $rel | quote }}}
+            - {name: TEMPORAL_ADDRESS, value: {{ include "supportx.temporalBundledAddress" . | quote }}}
+            # gRPC-Go also looks up _grpc_config.<name> (TXT); not needed, and on an air-gapped
+            # node a lookup outside the cluster domain waits the forward timeout (PLAT-flake-2).
+            - {name: GRPC_ENABLE_TXT_SERVICE_CONFIG, value: "false"}
             - {name: NS, value: {{ .Values.temporal.namespace | quote }}}
             - {name: DAYS, value: {{ .Values.temporal.retentionDays | quote }}}
           {{- include "supportx.containerSecurityContext" . | nindent 10 }}

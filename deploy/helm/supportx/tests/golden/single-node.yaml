@@ -787,7 +787,7 @@ data:
   # (QA6-AI-01). Never on in a real installation.
   SUPPORTX_AI_FAKE_ECHO: "false"
   # SLA clocks on Temporal (WP-025, ADR-037); unset, the SLA safety net fires everything.
-  SUPPORTX_TEMPORAL_ADDRESS: "supportx-temporal-frontend:7233"
+  SUPPORTX_TEMPORAL_ADDRESS: "supportx-temporal-frontend.supportx.svc.cluster.local.:7233"
   SUPPORTX_TEMPORAL_NAMESPACE: "supportx"
   SUPPORTX_TEMPORAL_TASK_QUEUE: "sla"
   SUPPORTX_TEMPORAL_WORKFLOW_TASK_QUEUE: "workflows"
@@ -2391,7 +2391,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -3065,7 +3065,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -3221,7 +3221,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -3384,7 +3384,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -3535,7 +3535,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -3692,7 +3692,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -3843,7 +3843,7 @@ spec:
         app.kubernetes.io/part-of: supportx
         helm.sh/chart: supportx-0.1.0
       annotations:
-        checksum/env: 2af1b30a596a126c5d94be7fc1216dbcbd2b090d5608c2f3627fba378e4fcd98
+        checksum/env: 653f0964398ec9c4905ad197b8eb1a9ffbfb54d98c6e6713c4650125fdf1d2be
         
         prometheus.io/scrape: "true"
         prometheus.io/port: "9464"
@@ -4800,7 +4800,10 @@ spec:
                 echo "creating namespace $NS: $(printf '%s' "$out" | tail -n 1)"; sleep 5
               done
           env:
-            - {name: TEMPORAL_ADDRESS, value: "supportx-temporal-frontend:7233"}
+            - {name: TEMPORAL_ADDRESS, value: "supportx-temporal-frontend.supportx.svc.cluster.local.:7233"}
+            # gRPC-Go also looks up _grpc_config.<name> (TXT); not needed, and on an air-gapped
+            # node a lookup outside the cluster domain waits the forward timeout (PLAT-flake-2).
+            - {name: GRPC_ENABLE_TXT_SERVICE_CONFIG, value: "false"}
             - {name: NS, value: "supportx"}
             - {name: DAYS, value: "3"}
           securityContext:
