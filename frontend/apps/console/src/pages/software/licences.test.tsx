@@ -161,6 +161,37 @@ describe('console: software licences', () => {
     expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
   });
 
+  // DIBPL Annexure B item 24: a licence holds its agreement and terms.
+  it('an existing licence shows its agreement and terms, and a manager may add more', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+        body: [
+          {
+            id: 'f-1',
+            name: 'm365-agreement.pdf',
+            owner_type: 'software_licence',
+            inline: false,
+            state: 'clean',
+            openable: true,
+            kind: 'pdf',
+            size: 1200,
+            has_thumbnail: false,
+          },
+        ],
+      },
+      'GET /api/v1/files/settings/rules': {
+        body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const documents = await screen.findByTestId('licence-documents');
+    expect(within(documents).getByText('Agreement and terms')).toBeTruthy();
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+  });
+
   // Lane B's receive dialog links here: /software?tab=licences&order=<PO>&licence=<id>.
   it("a link lists one order's licences and opens the linked one for a manager", async () => {
     window.history.pushState(

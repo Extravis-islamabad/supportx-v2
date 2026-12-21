@@ -1173,6 +1173,8 @@ export const ar: LabelResource = {
   'software.licences.col.software': 'البرنامج',
   'software.licences.col.type': 'نوع الترخيص',
   'software.licences.col.vendor': 'المورّد',
+  'software.licences.documents': 'الاتفاقية والشروط',
+  'software.licences.documents_help': 'اتفاقية الترخيص وشروطها وأحكامها',
   'software.licences.edit': 'الترخيص {{id}}',
   'software.licences.field.acquired_on': 'تاريخ الاقتناء',
   'software.licences.field.expires_on': 'تاريخ الانتهاء',

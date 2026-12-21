@@ -1106,6 +1106,8 @@ export const en = {
   'software.licences.col.software': 'Software',
   'software.licences.col.type': 'Licence type',
   'software.licences.col.vendor': 'Vendor',
+  'software.licences.documents': 'Agreement and terms',
+  'software.licences.documents_help': 'The licence agreement and its terms and conditions',
   'software.licences.edit': 'Licence {{id}}',
   'software.licences.field.acquired_on': 'Acquired on',
   'software.licences.field.expires_on': 'Expires on',
