@@ -7,8 +7,10 @@ demo's first order and receipt (PO-2027-0001, RCV-1) left to the demo.
 
 import inspect
 import re
+from datetime import date, timedelta
 from pathlib import Path
 
+from app.modules.procurement.domain import contracts as rules
 from tooling import showcase_bank as bank
 from tooling import showcase_seed as seed
 
@@ -97,6 +99,26 @@ def test_amounts_are_pkr_and_realistic() -> None:
     assert 10_000 <= float(bank.OFFICE.cost) <= 200_000  # one Office seat in PKR
     for contract in bank.CONTRACTS:
         assert 1_000_000 <= float(contract.cost) <= 100_000_000, contract.name
-    dell = next(c for c in bank.CONTRACTS if c.vendor == "Dell Technologies")
-    # Renewing inside the 30-day reminder window on 8 Jan when seeded by 27 Dec (12 days).
-    assert 12 < dell.ends_in_days <= 12 + 30
+
+
+def test_the_dell_reminder_is_sent_once_on_3_jan_and_nothing_else_before_the_demo() -> None:
+    """The coordinator 12-21: the contract manager's ONE notification on 8 Jan is the Dell renewal
+    reminder, seen in the rehearsal (3-5 Jan) and sent before the 6 Jan freeze. The hourly sweep
+    applies `due_reminders`; checked here day by day from the earliest seed day to the demo."""
+    dell_ends = bank.DELL_TERM[1]
+    sent: dict[date, int] = {}
+    already: frozenset[int] = frozenset()
+    day = date(2026, 12, 21)  # the earliest the seed can run on the stack
+    while day <= date(2027, 1, 8):
+        due = rules.due_reminders(list(bank.DELL_REMINDER_DAYS), dell_ends, day, already)
+        if due.send is not None:
+            sent[day] = due.send
+            already |= {due.send, *due.passed}
+        day += timedelta(days=1)
+    assert sent == {date(2027, 1, 3): 30}
+    # The Microsoft agreement (default lead times, renewing ~165 days after a 21-27 Dec seed)
+    # sends nothing before the demo either.
+    microsoft = next(c for c in bank.CONTRACTS if c.vendor == "Microsoft")
+    for seeded in (date(2026, 12, 21), date(2026, 12, 27)):
+        ends = seeded + timedelta(days=microsoft.ends_in_days)
+        assert rules.due_reminders(None, ends, date(2027, 1, 8), frozenset()).send is None

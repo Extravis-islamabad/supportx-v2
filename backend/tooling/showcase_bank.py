@@ -18,6 +18,7 @@ sequences untouched.
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from tooling import showcase_procurement as procurement
@@ -109,17 +110,25 @@ LAPTOP = LaptopProduct(
 )
 OFFICE = SoftwareProduct("Microsoft Office Professional Plus", "2024", "62000.00")
 
-# The demo's contract (step 7): Dell support with renewal reminders, renewing about 40 days
-# after the seed runs, so on the demo day it is inside the 30-day reminder window. Plus a
-# Microsoft agreement, so the contract list isn't a single row.
+# The demo's contract (step 7): Dell support with ONE renewal reminder that the hourly contract
+# sweep (procurement.service.contracts.expiry_sweep) sends on 3 Jan 2027, 30 days before its
+# 2 Feb end: inside the rehearsal (3-5 Jan), before the 6 Jan freeze, and the contract manager's
+# only notification on the day (the coordinator, 12-21). Fixed dates, not days from the run, so
+# the reminder lands on that day whenever the seed runs; one lead time, so the seed day sends
+# none (the default 90/60/30/7 would send one at once). Plus a Microsoft agreement far from
+# renewal, so the list isn't a single row and it sends nothing before the demo.
+DELL_TERM = (date(2026, 2, 3), date(2027, 2, 2))
+DELL_REMINDER_DAYS = (30,)
 CONTRACTS = (
     DemoContract(
         "Dell ProSupport Plus for branch laptops",
         "support",
         "Dell Technologies",
-        325,
-        40,
+        0,
+        0,
         "3850000.00",
+        term=DELL_TERM,
+        reminder_days=DELL_REMINDER_DAYS,
     ),
     DemoContract(
         "Microsoft enterprise agreement",

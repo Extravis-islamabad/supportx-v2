@@ -72,6 +72,10 @@ class DemoContract:
     ends_in_days: int
     cost: str  # in the tenant's currency (PKR on the shared showcase)
     auto_renew_months: int | None = None
+    # D-242: a contract whose reminder must land on a set day (the 8 Jan demo's) names its own
+    # term and lead times instead of days from the run; None keeps the relative ones above.
+    term: tuple[date, date] | None = None
+    reminder_days: tuple[int, ...] | None = None
 
 
 CONTRACTS = (
@@ -159,6 +163,10 @@ async def ensure_contracts(  # noqa: PLR0913 - the tenant's own lists, defaultin
             "ends_on": (today + timedelta(days=spec.ends_in_days)).isoformat(),
             "cost": spec.cost,
         }
+        if spec.term is not None:
+            body |= {"starts_on": spec.term[0].isoformat(), "ends_on": spec.term[1].isoformat()}
+        if spec.reminder_days is not None:
+            body["reminder_days"] = list(spec.reminder_days)
         if spec.auto_renew_months is not None:
             body |= {"auto_renew": True, "renew_months": spec.auto_renew_months}
         contract = await admin.call(
