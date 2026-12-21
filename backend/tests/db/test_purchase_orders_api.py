@@ -90,6 +90,7 @@ async def test_an_order_with_lines_is_raised_totalled_and_numbered_from_one(worl
     assert {s["action"]: s["allowed"] for s in got.json()["actions"]} == {
         "submit": True,
         "withdraw": False,
+        "reopen": False,  # B2: only a rejected order reopens
         "mark_ordered": False,
         "close": False,
         "cancel": True,

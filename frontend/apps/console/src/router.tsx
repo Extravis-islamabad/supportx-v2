@@ -85,6 +85,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-065 B2: purchase order approval limits (purchase_orders.configure).
+            path: 'approval-limits',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ApprovalLimitsPage')).ApprovalLimitsPage,
+            }),
+          },
+          {
             path: 'orders/new',
             lazy: async () => ({
               Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))

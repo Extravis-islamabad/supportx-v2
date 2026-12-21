@@ -269,6 +269,7 @@ class ContractItem(TenantKeyed, Base):
 PO_STATUSES = (
     "draft",
     "pending_approval",
+    "rejected",  # B2 (0278)
     "approved",
     "ordered",
     "partly_received",
@@ -357,6 +358,8 @@ class PurchaseOrder(TenantEntity):
     total: Mapped[Decimal] = mapped_column(Numeric(16, 2), server_default="0")
     notes: Mapped[str | None] = mapped_column(Text)
     status_changed_at: Mapped[datetime | None]
+    # B2 (0278): the round of the latest submit; a decided event for another round is ignored.
+    approval_round: Mapped[int] = mapped_column(Integer, server_default="0")
     custom: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(PO_SEARCH_VECTOR, persisted=True)
@@ -396,6 +399,27 @@ class PurchaseOrderLine(TenantKeyed, Base):
     received_quantity: Mapped[int] = mapped_column(Integer, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+
+
+class PoApprovalLimit(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
+    """An approval band (B2, 0278): a currency's [min, max) of the order total, and its stages."""
+
+    __tablename__ = "po_approval_limits"
+    __table_args__ = (
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency_code"),
+        CheckConstraint("min_total >= 0", name="min_not_negative"),
+        CheckConstraint("max_total IS NULL OR max_total > min_total", name="range"),
+        CheckConstraint("jsonb_typeof(stages) = 'array'", name="stages"),
+        Index("ix_po_approval_limits_order", "tenant_id", "currency", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(3))
+    min_total: Mapped[Decimal] = mapped_column(Numeric(16, 2))
+    max_total: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
+    stages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
 
 class PoReceipt(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):

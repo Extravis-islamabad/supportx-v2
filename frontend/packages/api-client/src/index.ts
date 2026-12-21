@@ -2190,6 +2190,12 @@ export {
   type SoftwareLicenceTypeInput,
 } from './licences';
 export {
+  approvalLimitsKey,
+  useApprovalLimitChange,
+  useApprovalLimits,
+  type ApprovalLimit,
+  type ApprovalLimitInput,
+  type ApprovalLimitPatch,
   useProcurementSettings,
   useUpdateProcurementSettings,
   type ProcurementSettings,

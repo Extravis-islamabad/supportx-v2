@@ -1,0 +1,235 @@
+"""Purchase order approvals with limits (WP-065 B2; ADR-060). Real Postgres.
+
+The incident world: org A's admin holds every right; the lead and technicians approve. The
+coordinator's three money conditions are pinned here:
+1. a band matches only in the order's currency: none in it → refused, never converted;
+2. after submit an order can't change (edit lock); a changed order is resubmitted as a new round;
+3. the band's stages are fixed at submit: changing the limits never re-routes an open round.
+Also: routing by total, a real approver approving (never the requester, ADR-060 §5), rejection
+→ reopen → resubmit, withdraw cancels the approval, the decided event applied once per round.
+"""
+
+import json
+import uuid
+from typing import Any
+
+import pytest
+
+from app.core.tenancy import TenantContext
+from app.modules.procurement.service import po_approvals
+from app.shared.events import EventEnvelope
+from tests.db import test_incidents_api
+from tests.db.test_contracts_api import _vendor
+from tests.db.test_incidents_api import Org, World, field_codes, problem
+from tests.db.test_knowledge_api import _match, _new
+from tests.db.test_purchase_orders_api import BASE, _act, _raise
+
+pytestmark = pytest.mark.db
+world = test_incidents_api.world  # the incident world fixture, reused
+
+LIMITS = "/procurement/approval-limits"
+
+
+def _line(price: str, quantity: int = 1) -> dict[str, Any]:
+    return {"kind": "asset", "item_text": "Latitude", "quantity": quantity, "unit_cost": price}
+
+
+async def _limit(world: World, org: Org, low: str, high: str | None, *approvers: uuid.UUID,
+                 currency: str = "USD") -> dict[str, Any]:  # fmt: skip
+    made = await world.call(
+        "POST", LIMITS, org, org.admin, headers=_new(),
+        json={
+            "currency": currency, "min_total": low, "max_total": high,
+            "stages": [{"approvers": [{"kind": "person", "id": str(a)} for a in approvers]}],
+        },
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    return dict(made.json())
+
+
+async def _order(world: World, org: Org, price: str, **body: Any) -> dict[str, Any]:  # noqa: ANN401 - fields
+    vendor = await _vendor(world, org, f"Vendor {uuid.uuid4().hex[:8]}")
+    made = await _raise(world, org, vendor=vendor, lines=[_line(price)], **body)
+    assert made.status_code == 201, made.text
+    return dict(made.json())
+
+
+async def _rows(world: World, org: Org, order: dict[str, Any]) -> list[Any]:
+    return await world.sql(
+        "SELECT id, approver_id, state, version, round FROM work_item_approvals"
+        " WHERE tenant_id = $1 AND subject_kind = 'purchase_order' AND subject_id = $2"
+        " ORDER BY round, stage, created_at",
+        org.tenant,
+        uuid.UUID(order["id"]),
+    )
+
+
+async def _deliver(world: World, org: Org, order: dict[str, Any]) -> None:
+    """Run procurement's consumer on every decided event for the order (twice: idempotent)."""
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'work_items.approval.decided' ORDER BY created_at",
+        org.tenant,
+    )
+    for raw in rows:
+        envelope = EventEnvelope.model_validate(json.loads(raw["envelope"]))
+        if envelope.payload.get("subject_id") != order["id"]:
+            continue
+        for _ in range(2):
+            async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+                await po_approvals.on_decided(envelope, session)
+
+
+async def _fresh(world: World, org: Org, order: dict[str, Any]) -> dict[str, Any]:
+    got = await world.call("GET", f"{BASE}/{order['id']}", org, org.admin)
+    return dict(got.json())
+
+
+async def _decide(
+    world: World,
+    org: Org,
+    user: uuid.UUID,
+    row: Any,  # noqa: ANN401 - an asyncpg record
+    decision: str,
+    **body: Any,  # noqa: ANN401 - JSON
+) -> Any:  # noqa: ANN401 - httpx response
+    return await world.call(
+        "POST", f"/approvals/{row['id']}/decision", org, user,
+        json={"decision": decision, **body}, headers=_match(row["version"]),
+    )  # fmt: skip
+
+
+async def test_no_limits_approves_at_once_and_a_band_needs_a_real_approver(world: World) -> None:
+    a = world.a
+    # Without limits in A, an order is approved at once (as before B2).
+    first = await _order(world, a, "10")
+    assert (await _act(world, a, first, "submit")).json()["status"] == "approved"
+    # A band from 1,000 USD, approved by the lead. The admin raises 5,000 and submits.
+    await _limit(world, a, "1000", None, a.lead)
+    order = await _order(world, a, "5000")
+    submitted = (await _act(world, a, order, "submit")).json()
+    assert submitted["status"] == "pending_approval"
+    rows = await _rows(world, a, order)
+    assert [(r["approver_id"], r["state"]) for r in rows] == [(a.lead, "pending")]
+    # A small order, below every band: approved at once (the admins' threshold).
+    small = await _order(world, a, "999.99")
+    assert (await _act(world, a, small, "submit")).json()["status"] == "approved"
+    # The lead approves: the engine's event moves the order (once, whatever the replays).
+    assert (await _decide(world, a, a.lead, rows[0], "approve")).status_code == 200
+    await _deliver(world, a, order)
+    assert (await _fresh(world, a, order))["status"] == "approved"
+
+
+async def test_the_requester_never_approves_their_own_order(world: World) -> None:
+    """ADR-060 §5 through the PO path: the admin named as approver of their own order."""
+    a = world.a
+    await _limit(world, a, "100", None, a.admin, a.lead)  # the requester among the approvers
+    order = await _order(world, a, "500")
+    await _act(world, a, order, "submit")
+    rows = {r["approver_id"]: r for r in await _rows(world, a, order)}
+    assert a.admin not in rows  # money kinds: never a row for the own side
+    # Nor can they decide the lead's row for themselves.
+    assert (await _decide(world, a, a.admin, rows[a.lead], "approve")).status_code == 403
+
+
+async def test_another_currency_is_refused_never_converted(world: World) -> None:
+    """Condition 1: limits in USD only; a PKR order fails closed, labelled, unchanged."""
+    a = world.a
+    await _limit(world, a, "0", None, a.lead, currency="USD")
+    order = await _order(world, a, "5000")
+    await world.sql(
+        "UPDATE purchase_orders SET currency = 'PKR' WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(order["id"]),
+    )
+    refused = await _act(world, a, await _fresh(world, a, order), "submit")
+    assert problem(refused) == (409, "approval_limits_no_currency")
+    assert (await _fresh(world, a, order))["status"] == "draft"
+
+
+async def test_an_order_can_not_change_after_submit_only_through_draft(world: World) -> None:
+    """Condition 2: the edit lock on pending and approved orders, every money field."""
+    a = world.a
+    await _limit(world, a, "0", None, a.lead)
+    order = await _order(world, a, "800")
+    pending = (await _act(world, a, order, "submit")).json()
+    for status_ in ("pending_approval", "approved"):
+        if status_ == "approved":
+            await _decide(world, a, a.lead, (await _rows(world, a, order))[0], "approve")
+            await _deliver(world, a, order)
+            pending = await _fresh(world, a, order)
+        assert pending["status"] == status_
+        for body in ({"tax_rate": "50"}, {"vendor_id": str(uuid.uuid4())}, {"title": "x"}):
+            changed = await world.call(
+                "PATCH", f"{BASE}/{order['id']}", a, a.admin, json=body,
+                headers=_match(pending["version"]),
+            )  # fmt: skip
+            assert problem(changed) == (409, "purchase_order_not_editable"), (status_, body)
+        line = pending["lines"][0]["id"]
+        priced = await world.call(
+            "PATCH", f"{BASE}/{order['id']}/lines/{line}", a, a.admin,
+            json={"unit_cost": "1", "quantity": 9}, headers=_match(pending["version"]),
+        )  # fmt: skip
+        assert problem(priced) == (409, "purchase_order_not_editable"), status_
+
+
+async def test_limits_changed_after_submit_never_reroute_an_open_round(world: World) -> None:
+    """Condition 3: the stages were fixed at submit."""
+    a = world.a
+    band = await _limit(world, a, "0", None, a.lead)
+    order = await _order(world, a, "800")
+    await _act(world, a, order, "submit")
+    changed = await world.call(
+        "PATCH", f"{LIMITS}/{band['id']}", a, a.admin,
+        json={"stages": [{"approvers": [{"kind": "person", "id": str(a.tech_a)}]}]},
+        headers=_match(band["version"]),
+    )  # fmt: skip
+    assert changed.status_code == 200, changed.text
+    rows = await _rows(world, a, order)
+    assert [r["approver_id"] for r in rows] == [a.lead]  # unchanged: still the lead
+    assert (await _fresh(world, a, order))["status"] == "pending_approval"
+
+
+async def test_rejected_reopen_resubmit_is_a_new_round_and_withdraw_cancels(world: World) -> None:
+    a = world.a
+    await _limit(world, a, "0", None, a.lead)
+    order = await _order(world, a, "800")
+    await _act(world, a, order, "submit")
+    first = (await _rows(world, a, order))[0]
+    rejected = await _decide(world, a, a.lead, first, "reject", comment="Too expensive")
+    assert rejected.status_code == 200, rejected.text
+    await _deliver(world, a, order)
+    now = await _fresh(world, a, order)
+    assert now["status"] == "rejected"
+    reopened = (await _act(world, a, now, "reopen")).json()
+    assert reopened["status"] == "draft"
+    resubmitted = (await _act(world, a, reopened, "submit")).json()
+    assert resubmitted["status"] == "pending_approval"
+    rounds = {r["round"] for r in await _rows(world, a, order)}
+    assert rounds == {1, 2}
+    # The old round's late decided event changes nothing now (round 2 is open).
+    await _deliver(world, a, order)
+    assert (await _fresh(world, a, order))["status"] == "pending_approval"
+    # Withdrawn: the open approval ends.
+    await _act(world, a, resubmitted, "withdraw")
+    states = [r["state"] for r in await _rows(world, a, order) if r["round"] == 2]
+    assert states == ["withdrawn"]
+
+
+async def test_limits_need_the_configure_right_and_never_overlap(world: World) -> None:
+    a = world.a
+    denied = await world.call("GET", LIMITS, a, a.tech_a)
+    assert denied.status_code == 403
+    await _limit(world, a, "0", "1000", a.lead, currency="EUR")
+    overlap = await world.call(
+        "POST", LIMITS, a, a.admin, headers=_new(),
+        json={"currency": "EUR", "min_total": "500", "max_total": None,
+              "stages": [{"approvers": [{"kind": "person", "id": str(a.lead)}]}]},
+    )  # fmt: skip
+    assert problem(overlap) == (409, "approval_limit_overlap")
+    empty = await world.call(
+        "POST", LIMITS, a, a.admin, headers=_new(),
+        json={"currency": "EUR", "min_total": "1000", "max_total": "1000",
+              "stages": [{"approvers": [{"kind": "person", "id": str(a.lead)}]}]},
+    )  # fmt: skip
+    assert field_codes(empty) == {"max_total": "approval_limit_range"}

@@ -135,6 +135,17 @@ class PoReceiptRecorded(DomainEvent):
     units: int
 
 
+class ApprovalLimitsChanged(DomainEvent):
+    """An approval band was added, changed or removed (WP-065 B2). IDs and field names only."""
+
+    event_type: ClassVar[str] = "procurement.approval_limit.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "po_approval_limit"
+
+    limit_id: uuid.UUID
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
     ContractChanged,
@@ -143,4 +154,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     PurchaseOrderChanged,
     ProcurementSettingsChanged,
     PoReceiptRecorded,
+    ApprovalLimitsChanged,
 )

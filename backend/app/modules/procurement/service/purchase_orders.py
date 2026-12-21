@@ -50,7 +50,7 @@ from app.modules.procurement.infra.models import (
     Vendor,
 )
 from app.modules.procurement.service import contracts as contract_service
-from app.modules.procurement.service import po_settings
+from app.modules.procurement.service import po_approvals, po_settings
 from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.domain import InvalidTransition
@@ -73,6 +73,7 @@ SITES_VIEW = "sites.view"
 ACTION_RIGHT = {
     PoAction.SUBMIT: EDIT,
     PoAction.WITHDRAW: EDIT,
+    PoAction.REOPEN: EDIT,
     PoAction.MARK_ORDERED: EDIT,
     PoAction.CLOSE: EDIT,
     PoAction.CANCEL: CANCEL,
@@ -803,12 +804,6 @@ async def remove_line(  # noqa: PLR0913 - the order, the line, the If-Match and 
     return row
 
 
-async def approval_needed(session: AsyncSession, row: PurchaseOrder) -> bool:
-    """Whether a submitted order waits for approvers. None are set up until B2 (ADR-060)."""
-    del session, row
-    return False
-
-
 async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the source
     session: AsyncSession,
     subject: Subject,
@@ -847,11 +842,24 @@ async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the s
         problems = rules.cancel_problems(row.status, lines)
     if problems:
         raise Conflict(code="purchase_order_action_refused", params={"reason": problems[0]})
+    # B2: route BEFORE moving, so an order the limits can't route is refused unchanged.
+    plan = await po_approvals.plan_for(session, row) if action == PoAction.SUBMIT else None
+    was_pending = row.status == PoStatus.PENDING_APPROVAL
     await _move(session, subject, row, target, source=source, reason=reason)
-    if action == PoAction.SUBMIT and not await approval_needed(session, row):
-        # No approval stages for this order: approved at once, recorded as the system's step.
-        await _move(session, None, row, PoStatus.APPROVED, source="system")
+    if action == PoAction.SUBMIT:
+        if plan is None:
+            # No band for this order: approved at once, recorded as the system's step.
+            await _move(session, None, row, PoStatus.APPROVED, source="system")
+        else:
+            await po_approvals.request(session, subject, row, plan)  # a new round each submit
+    elif was_pending and action in (PoAction.WITHDRAW, PoAction.CANCEL):
+        await po_approvals.cancel(session, subject, row)  # its open approval ends
     return row
+
+
+async def move_by_system(session: AsyncSession, row: PurchaseOrder, target: str) -> None:
+    """The approvers' decision (B2: the engine's event), recorded as the system's step."""
+    await _move(session, None, row, target, source="system")
 
 
 async def _move(  # noqa: PLR0913 - the order, who, where to, how and why
