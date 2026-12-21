@@ -41,22 +41,56 @@ async function expectNavLogo(page: Page): Promise<void> {
     .toBeGreaterThan(0);
 }
 
-/** The visible header logo has loaded (a broken file would have no natural size). */
-async function expectHeaderLogo(page: Page, mode: Mode): Promise<void> {
-  // Where the frame puts it (D-124): the top bar in the top layout, else the head of the wide
-  // sidebar (the side menu is the default layout since migration 0051).
-  // The portal has no layouts (no [data-layout]): getAttribute would wait for it for good.
-  const host = page.locator('[data-layout]').first();
-  const layout = (await host.count()) > 0 ? await host.getAttribute('data-layout') : null;
-  const frame =
-    layout === 'top' || layout === null ? page.getByRole('banner') : page.locator('aside').first();
-  const logo = frame.getByTestId('brand-logo-full');
+/**
+ * The logo where AppShell draws it (D-124), in the console and, since R-01, the portal: the
+ * navigation band below the header in the top layout, the head of the sidebar in the side ones,
+ * and on a phone the head of the navigation drawer (opened to look, then closed). Always on the
+ * dark navigation, so the white-text file in every theme; it has loaded (natural size).
+ */
+async function expectShellLogo(page: Page): Promise<void> {
+  const shell = page.locator('[data-layout]').first();
+  await expect(shell).toBeVisible();
+  const phone = (await shell.getAttribute('data-phone')) === 'true';
+  const layout = await shell.getAttribute('data-layout');
+  if (phone) await page.getByTestId('nav-menu-button').click();
+  const place = phone
+    ? page.locator('#nav-drawer')
+    : layout === 'top'
+      ? page.getByTestId('nav-top').locator('..') // the band that holds the logo and the menu
+      : page.locator('aside.ant-layout-sider').first();
+  // A narrow rail (the compact layout, or the side menu collapsed) has room for the square mark
+  // only; everywhere else the full logo, white-text on the dark navigation.
+  const narrow =
+    !phone &&
+    layout !== 'top' &&
+    (layout === 'side_compact' ||
+      (await place.evaluate((aside) => aside.classList.contains('ant-layout-sider-collapsed'))));
+  const logo = place.getByTestId(narrow ? 'brand-logo-icon' : 'brand-logo-full');
   await expect(logo).toBeVisible();
   await expect(logo).toHaveAttribute('alt', 'SupportX');
-  await expect(logo).toHaveAttribute('src', new RegExp(LOGO_FILE[mode]));
+  if (!narrow) await expect(logo).toHaveAttribute('src', /logo-white-text/);
   await expect
     .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
+  if (phone) {
+    await page.keyboard.press('Escape');
+    await expect(logo).toBeHidden();
+  }
+}
+
+/** The shell's logo at the desktop width and at a phone's (Haider 12-21: 1440 and 390). */
+async function expectShellLogoAtBothWidths(page: Page): Promise<void> {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    // The shell switches layouts on the next render: read it only once it matches the width
+    // (else a phone check reads the desktop frame that is about to go).
+    const phoneFrame = page.locator('[data-layout][data-phone="true"]');
+    if (width === 390) await expect(phoneFrame).toHaveCount(1);
+    else await expect(phoneFrame).toHaveCount(0);
+    await expectShellLogo(page);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-layout][data-phone="true"]')).toHaveCount(0);
 }
 
 async function openAbout(page: Page, label: string): Promise<void> {
@@ -141,10 +175,11 @@ test('portal: logo and welcome band, accessible in every theme, right-to-left in
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     for (const mode of MODES) {
       await applyTheme(page, mode);
-      await expectHeaderLogo(page, mode);
+      await expectShellLogo(page);
       await expect(page.getByTestId('portal-welcome')).toBeVisible();
       await expectAccessible(page, `portal home (${mode}, Arabic)`);
     }
+    await expectShellLogoAtBothWidths(page); // right to left, desktop and phone
     await openAbout(page, 'حول SupportX');
     await expect(page.getByTestId('about-version')).toHaveText(/^الإصدار \S+$/);
     await expectAccessible(page, 'portal about dialog (Arabic)');
@@ -153,4 +188,14 @@ test('portal: logo and welcome band, accessible in every theme, right-to-left in
   } finally {
     await context.close();
   }
+});
+
+test('portal: the logo where the navigation draws it, in English, on a desktop and a phone', async ({
+  page,
+}) => {
+  // Haider 12-21 (R-01): the portal's navigation is the console's frame now; the logo stays
+  // visible there, left to right as well as right to left, at 1440 and 390.
+  await signInAs(page, 'limited', `${PORTAL_URL}/`);
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expectShellLogoAtBothWidths(page);
 });

@@ -12,7 +12,6 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
 
 import {
   queryKeys,
@@ -23,9 +22,21 @@ import {
   type NotificationEntry,
 } from '@supportx/api-client';
 import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
-import { Drawer, reportError, useDateTime, useLabel } from '@supportx/ui';
+import { useLabel } from '../appearance';
+import { useDateTime } from '../dates/format';
+import { Drawer } from '../Drawer';
+import { reportError } from '../errors/reporter';
 
 const LIVE_TOAST = 'notification-live';
+
+export interface NotificationBellProps {
+  /**
+   * Open an entry's record in this app (its router). The server stores the path each person
+   * opens: the console's for staff with full access, the record's portal path for a requester
+   * (notifications engine, REQ-PRT-024), so both apps share one bell (R-02).
+   */
+  onOpen: (link: string) => void;
+}
 
 /**
  * The notification centre (WP-023, REQ-INC-131): a bell with the unread count in the header and
@@ -34,10 +45,9 @@ const LIVE_TOAST = 'notification-live';
  * e-mail (entries still land here). Everything updates live from your personal channel: a new
  * entry raises the badge at once, reading on another device lowers it.
  */
-export function NotificationBell() {
+export function NotificationBell({ onOpen }: NotificationBellProps) {
   const t = useLabel();
   const { message } = AntApp.useApp();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const centre = useNotifications();
@@ -103,7 +113,7 @@ export function NotificationBell() {
   const openEntry = (entry: NotificationEntry) => {
     if (!entry.read) markRead.mutate([entry.id], { onError: reportError });
     setOpen(false);
-    void navigate(entry.link);
+    onOpen(entry.link);
   };
 
   return (

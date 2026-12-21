@@ -6,14 +6,10 @@ import {
   type MeResponse,
   type PersonalPreferenceChange,
 } from '@supportx/api-client';
-import {
-  reportError,
-  storedMode,
-  systemMode,
-  useAppearance,
-  type DateFormat,
-  type ThemeMode,
-} from '@supportx/ui';
+import { useAppearance, type DateFormat } from './appearance';
+import { reportError } from './errors/reporter';
+import type { ThemeMode } from './theme';
+import { storedMode, systemMode } from './themeMode';
 
 const DATE_FORMATS = new Set<string>(['dd/mm/yyyy', 'mm/dd/yyyy', 'yyyy-mm-dd', 'dd.mm.yyyy']);
 
