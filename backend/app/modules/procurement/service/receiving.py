@@ -28,7 +28,7 @@ response and never reaches this function twice.
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -427,6 +427,7 @@ class ReceivableOrder:
     vendor_name: str
     deliver_site_id: uuid.UUID | None
     deliver_site_name: str | None
+    needed_by: date | None
     created_at: datetime
     lines: tuple[ReceivableLine, ...]
 
@@ -479,6 +480,7 @@ async def _receivable_rows(
             vendor_name=vendors.get(str(r.vendor_id), ""),
             deliver_site_id=r.deliver_site_id,
             deliver_site_name=None if r.deliver_site_id is None else sites.get(r.deliver_site_id),
+            needed_by=r.needed_by,
             created_at=r.created_at,
             lines=tuple(by_order[r.id]),
         )

@@ -6,6 +6,7 @@ waiting for goods, open one, and receive it, never seeing money. The exact field
 answer alike (404). Another tenant's orders are out of reach (RLS).
 """
 
+import re
 import uuid
 from typing import Any
 
@@ -23,7 +24,7 @@ world = test_incidents_api.world  # the incident world fixture, reused
 BASE = "/procurement/receivable-orders"
 ORDER_FIELDS = {
     "id", "display_id", "title", "status", "version", "vendor_name", "deliver_site_id",
-    "deliver_site_name", "open_lines", "open_units",
+    "deliver_site_name", "needed_by", "open_lines", "open_units",
 }  # fmt: skip
 LINE_FIELDS = {"id", "kind", "item_text", "quantity", "received_quantity", "open"}
 LAPTOPS = {"kind": "asset", "item_text": "Latitude 5450", "quantity": 20, "unit_cost": "350000"}
@@ -75,6 +76,65 @@ async def test_a_storekeeper_lists_opens_and_receives_without_seeing_money(world
     assert took.status_code == 201, took.text
     after = (await world.call("GET", f"{BASE}/{order['id']}", a, a.tech_c)).json()
     assert (after["status"], after["open_units"]) == ("partly_received", 15)
+
+
+_MONEY_OR_CONTACT = ("cost", "price", "total", "amount", "tax", "currency", "email", "phone",
+                     "fax", "address", "contact", "website", "cost_centre")  # fmt: skip
+# An amount key ends in one of these: unit_cost, line_total, subtotal, tax_amount, total, price.
+_AMOUNT = re.compile(r"(^|_)(cost|price|total|subtotal|amount)$")
+
+
+def _keys(value: Any) -> set[str]:  # noqa: ANN401 - any JSON
+    """Every key anywhere in a JSON document."""
+    if isinstance(value, dict):
+        return set(value) | {k for v in value.values() for k in _keys(v)}
+    if isinstance(value, list):
+        return {k for v in value for k in _keys(v)}
+    return set()
+
+
+async def test_no_receive_only_response_carries_money_or_vendor_contact(world: World) -> None:
+    """The coordinator's check (B3-3): neither a key nor a value. A vendor with every contact
+    field filled and a distinctive price; the list, the order and the receipt the store-keeper
+    gets back hold none of it, at any depth."""
+    a = world.a
+    await _grant(world, a.tech_c, ["purchase_orders.receive"])  # receive only, no view
+    stamp = uuid.uuid4().hex[:6]
+    digits = str(uuid.uuid4().int)[:7]  # a phone number must be digits
+    contact = {
+        "contact_person": f"Pat {stamp}", "address": f"7 Quay {stamp}",
+        "email": f"sales-{stamp}@vendor.example", "phone": f"+92 51 {digits}",
+        "fax": f"+92 51 9{digits}", "website": f"https://{stamp}.vendor.example",
+    }  # fmt: skip
+    made = await world.call(
+        "POST", "/procurement/vendors", a, a.admin,
+        json={"name": f"Vendor {stamp}", "currency": "PKR", **contact}, headers=_new(),
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    line = {**LAPTOPS, "unit_cost": "350017"}  # 20 x 350017 = 7000340
+    raised = await _raise(world, a, vendor=made.json()["id"], title=f"Quay {stamp}", lines=[line])
+    order = (await _act(world, a, raised.json(), "submit")).json()
+    order = (await _act(world, a, order, "mark_ordered")).json()
+    listed = await world.call("GET", BASE, a, a.tech_c, params={"q": stamp})
+    detail = await world.call("GET", f"{BASE}/{order['id']}", a, a.tech_c)
+    took = await world.call(
+        "POST", f"/procurement/purchase-orders/{order['id']}/receipts", a, a.tech_c,
+        json={"lines": [{"line_id": detail.json()["lines"][0]["id"], "quantity": 1}]},
+        headers=_new(),
+    )  # fmt: skip
+    for response in (listed, detail, took):
+        assert response.status_code in (200, 201), response.text
+        # No price, total or vendor contact as a value, at any depth, in any of the three.
+        for secret in ("350017", "7000340", *contact.values()):
+            assert secret not in response.text, secret
+        # No amount key anywhere (the receipt's order withholds them without view_costs, D-164).
+        assert not {k for k in _keys(response.json()) if _AMOUNT.search(k)}
+    # The receive-only reads hold no money-related or contact key at all.
+    for response in (listed, detail):
+        assert not {
+            k for k in _keys(response.json()) if any(word in k for word in _MONEY_OR_CONTACT)
+        }, response.text
+    assert listed.json()["items"][0]["vendor_name"] == f"Vendor {stamp}"  # the name only
 
 
 async def test_without_the_receive_right_and_across_tenants_nothing(world: World) -> None:

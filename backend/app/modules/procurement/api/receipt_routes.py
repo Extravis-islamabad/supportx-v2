@@ -14,7 +14,7 @@ purchase_orders.view_costs (D-164), as every order read does.
 
 import base64
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -282,6 +282,7 @@ class ReceivableOrderOut(BaseModel):
     vendor_name: str
     deliver_site_id: uuid.UUID | None
     deliver_site_name: str | None
+    needed_by: date | None  # when the goods are needed (lane C's phone cards)
     open_lines: int
     open_units: int
 
@@ -309,6 +310,7 @@ def _order_out(order: service.ReceivableOrder) -> dict[str, object]:
         "vendor_name": order.vendor_name,
         "deliver_site_id": order.deliver_site_id,
         "deliver_site_name": order.deliver_site_name,
+        "needed_by": order.needed_by,
         "open_lines": order.open_lines,
         "open_units": order.open_units,
     }
