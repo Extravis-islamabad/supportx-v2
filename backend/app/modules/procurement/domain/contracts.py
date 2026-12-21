@@ -30,6 +30,8 @@ BUILT_IN_COLOURS = {
 }
 TYPE_LANGUAGES = ("en", "ar", "ur")
 TEXT_MAX = 10_000
+# Item 44 (0280): a contract's terms and its clauses, rich text, cleaned HTML at most this long.
+RICH_MAX = 50_000
 REASON_MAX = 500
 SITES_MAX = 50
 COST_MAX = 10**12  # a sanity ceiling on numeric(14, 2)
