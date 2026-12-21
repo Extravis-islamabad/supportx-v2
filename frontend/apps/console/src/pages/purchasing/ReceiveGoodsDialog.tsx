@@ -12,6 +12,7 @@ import {
   Typography,
 } from 'antd';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   ApiError,
@@ -157,9 +158,11 @@ export function ReceiveGoodsDialog({
                     <Flex gap={8} wrap>
                       {line.assets.map((asset) => (
                         <Tag key={asset.id} data-testid="purchase-order-receive-asset">
-                          <bdi>
-                            {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
-                          </bdi>
+                          <Link to={`/assets/${asset.id}`} onClick={onClose}>
+                            <bdi>
+                              {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
+                            </bdi>
+                          </Link>
                         </Tag>
                       ))}
                     </Flex>
@@ -175,8 +178,14 @@ export function ReceiveGoodsDialog({
                     <Flex gap={8} wrap>
                       {line.licences.map((licence) => (
                         <Tag key={licence.id} data-testid="purchase-order-receive-licence">
-                          <bdi>{licence.display_id}</bdi> ·{' '}
-                          {t('purchase_order.receive.seats', { count: licence.quantity })}
+                          {/* Demo step 5: one click to the licence, its order filter and dialog (#1019). */}
+                          <Link
+                            to={`/software?tab=licences&order=${order.id}&licence=${licence.id}`}
+                            onClick={onClose}
+                          >
+                            <bdi>{licence.display_id}</bdi>
+                          </Link>{' '}
+                          · {t('purchase_order.receive.seats', { count: licence.quantity })}
                         </Tag>
                       ))}
                     </Flex>

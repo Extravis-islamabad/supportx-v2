@@ -354,6 +354,12 @@ describe('Receiving goods (WP-065 B3-2)', () => {
       'LIC-12',
     );
     expect(result.textContent).not.toContain(TITLE); // never a raw ID (rule d)
+    // Demo step 5: one click to the licence, its order filter and its dialog (#1019).
+    expect(
+      within(within(result).getByTestId('purchase-order-receive-licence'))
+        .getByRole('link', { name: 'LIC-12' })
+        .getAttribute('href'),
+    ).toBe(`/software?tab=licences&order=${ORDER}&licence=${TITLE}`);
   });
 
   it('names the assets a line made by their tags once assets receives them', async () => {
@@ -413,6 +419,8 @@ describe('Receiving goods (WP-065 B3-2)', () => {
         .getAllByTestId('purchase-order-receive-asset')
         .map((a) => a.textContent),
     ).toEqual(['AST-0042', 'No tag yet']);
+    const tagged = within(result).getByRole('link', { name: 'AST-0042' });
+    expect(tagged.getAttribute('href')).toMatch(/^\/assets\/[0-9a-f-]{36}$/);
   });
 
   it('shows no Receive button without the right, or before the order is ordered', async () => {
