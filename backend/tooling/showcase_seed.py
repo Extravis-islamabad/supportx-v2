@@ -1,8 +1,10 @@
 """`make showcase-seed`: Showcase Company, a tenant for demos (D-124 (5)).
 
 Fills the tenant with the slug `showcase` and nothing else: never `demo` (the e2e suite's tenant)
-or `other`. Any other slug is refused. Idempotent: what exists is left alone, what is missing is
-added, nothing is ever updated or deleted (CLAUDE.md rule 5h).
+or `other`. Any other slug is refused. D-242: the tenant-specific data sits in a `Profile`, so a
+second demo tenant can reuse these steps; `PROFILES` lists the slugs it may fill. Idempotent:
+what exists is left alone, what is missing is added, nothing is ever updated or deleted
+(CLAUDE.md rule 5h).
 
 1. The tenant, its IT desk and an Enterprise plan, as the migrator (like `make db-seed`).
 2. Keycloak: the organization `showcase` and two sign-ins, an admin and a technician, through
@@ -54,6 +56,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from typing import Any
 
 import asyncpg
@@ -82,6 +85,7 @@ from app.modules.service_catalog.service.starter import seed_empty_catalog
 from app.modules.work_items.service.work_items import apply_sla_from_creation
 from app.shared.api.idempotency import REPLAYED_HEADER
 from tooling import showcase_assets as assets
+from tooling import showcase_bank as bank
 from tooling import showcase_cmdb as cmdb
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_procurement as procurement
@@ -279,6 +283,197 @@ SESSION_LIMITS = {
     "portal_absolute_seconds": 7 * 86400,
 }
 
+
+class Step(StrEnum):
+    """A step of `fill` (and the date steps after it) that a profile may run or leave out.
+
+    D-242: a second tenant (the bank) reuses this seed with its own data, and not every showcase
+    step has bank data yet. The tenant, Keycloak, first sign-in, sites, groups, people and
+    placements always run: every other step builds on them. Listed in the order they run; a
+    profile only chooses which run, never their order.
+    """
+
+    CATALOG = "catalog"
+    SLA_POLICIES = "sla_policies"
+    INCIDENTS = "incidents"
+    LANE_A = "lane_a"  # approvers, service requests, problems, rules, featured, board
+    DASHBOARD = "dashboard"
+    KNOWLEDGE = "knowledge"
+    RELEASES = "releases"
+    ASSETS = "assets"
+    STOCK = "stock"
+    AUDIT = "audit"
+    SCANS = "scans"
+    CMDB = "cmdb"
+    PO_NUMBERING = "po_numbering"
+    PURCHASING = "purchasing"
+    # D-242: Northwind's own data (PKR, its roles, cost centres, products, Dell contract).
+    BANK = "bank"
+    BACKDATE = "backdate"  # step 5
+    SLA_FROM_CREATION = "sla_from_creation"  # step 6
+    FRESHEN = "freshen"  # step 7
+
+
+@dataclass(frozen=True)
+class Profile:
+    """Everything tenant-specific about one seeded tenant (D-242).
+
+    The showcase was the only tenant, so these were module constants; D-242 adds a second demo
+    tenant (Northwind Islamic Bank, slug `bank`) filled by the same steps. The module constants
+    above stay as the showcase's data, for the modules and tests that import them.
+    """
+
+    slug: str
+    tenant_id: uuid.UUID
+    name: str
+    domain: str
+    plan: SubscriptionPlan
+    # The Keycloak organization's description, written once when it is made.
+    org_description: str
+    password_env: str
+    totp_key_env: str
+    # Every Idempotency-Key of this tenant is derived from this, so a retried run never makes a
+    # second copy; its own namespace keeps two tenants' keys apart.
+    keys: uuid.UUID
+    sign_ins: tuple[SignIn, ...]
+    admin: SignIn  # acts for the seed through the API; one of sign_ins
+    technician: SignIn  # writes the knowledge articles, fulfils requests; one of sign_ins
+    # The assets steps' holders: a requester with a laptop and a loan, a new starter waiting
+    # for theirs (showcase_assets). One of sign_ins each.
+    requester: SignIn
+    new_starter: SignIn
+    sites: tuple[tuple[str, str], ...]
+    groups: tuple[tuple[str, tuple[str, ...]], ...]
+    people: tuple[Person, ...]
+    sign_in_groups: Mapping[str, tuple[str, ...]]
+    departments: tuple[tuple[str, str, str], ...]
+    sign_in_places: Mapping[str, tuple[str, str, str | None]]
+    group_leads: Mapping[str, str]
+    sign_in_roles: Mapping[str, tuple[str, ...]]
+    session_limits: Mapping[str, int]
+    purchasing_people: Mapping[str, SignIn]
+    steps: frozenset[Step]
+    # Each sign-in's job title, shown on their profile (D-242: the bank's people carry their
+    # role there). The showcase sets none.
+    sign_in_titles: Mapping[str, str] = field(default_factory=dict)
+
+    def key(self, *parts: str) -> str:
+        """A stable Idempotency-Key for one thing this seed makes in this tenant."""
+        return str(uuid.uuid5(self.keys, "/".join(parts)))
+
+
+SHOWCASE = Profile(
+    slug=SLUG,
+    tenant_id=TENANT_ID,
+    name=TENANT_NAME,
+    domain=DOMAIN,
+    plan=PLAN,
+    org_description="Showcase tenant for demos (SupportX showcase seed)",
+    password_env=PASSWORD_ENV,
+    totp_key_env=TOTP_KEY_ENV,
+    keys=KEYS,
+    sign_ins=SIGN_INS,
+    admin=ADMIN,
+    technician=TECHNICIAN,
+    requester=REQUESTER,
+    new_starter=NEW_STARTER,
+    sites=SITES,
+    groups=GROUPS,
+    people=PEOPLE,
+    sign_in_groups=SIGN_IN_GROUPS,
+    departments=DEPARTMENTS,
+    sign_in_places=SIGN_IN_PLACES,
+    group_leads=GROUP_LEADS,
+    sign_in_roles=SIGN_IN_ROLES,
+    session_limits=SESSION_LIMITS,
+    purchasing_people=PURCHASING_PEOPLE,
+    # Every step but the bank's own (D-242): a tenant-specific step is excluded here by name.
+    steps=frozenset(Step) - {Step.BANK},
+)
+# The tenants this seed may fill, by slug; any other slug is refused (D-242).
+
+# D-242: Northwind Islamic Bank, the 8 Jan demo's tenant. Invented people (Haider 12-21: never a
+# real person), each with their job on their profile; console users all (staff screens).
+_B = bank.DOMAIN
+BANK_ADMIN = SignIn(f"admin@{_B}", "Hina", "Rashid", ("tenant_admin", "technician"))
+BANK_BUYER = SignIn(f"buyer@{_B}", "Usman", "Siddiqui", ("technician",))
+BANK_APPROVER = SignIn(f"approver@{_B}", "Mariam", "Javed", ("technician",))
+BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ("technician",))
+BANK_ASSET_MANAGER = SignIn(f"assets@{_B}", "Sadia", "Pervez", ("technician",))
+BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ("technician",))
+BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ("technician",))
+_IT, _PROC, _FIN = "Information technology", "Procurement", "Finance"
+BANK = Profile(
+    slug="bank",
+    tenant_id=uuid.UUID("01900000-0000-7000-8000-0000000ba4c0"),
+    name="Northwind Islamic Bank",
+    domain=bank.DOMAIN,
+    plan=PLAN,
+    org_description="Northwind Islamic Bank: an invented bank for demos (D-242)",
+    password_env="SUPPORTX_BANK_PASSWORD",  # noqa: S106 - the variable's name, not a password
+    totp_key_env="SUPPORTX_BANK_TOTP_KEY",
+    keys=uuid.UUID("ba4c0000-d000-4000-8000-000000000242"),
+    sign_ins=(
+        BANK_ADMIN,
+        BANK_BUYER,
+        BANK_APPROVER,
+        BANK_STOREKEEPER,
+        BANK_ASSET_MANAGER,
+        BANK_CONTRACT_MANAGER,
+        BANK_FINANCE,
+    ),
+    admin=BANK_ADMIN,
+    technician=BANK_ASSET_MANAGER,
+    # The assets steps' holders; the bank doesn't run those steps (its laptops arrive in the
+    # demo, by receiving the order), so these are never used.
+    requester=BANK_BUYER,
+    new_starter=BANK_BUYER,
+    sites=bank.SITES,
+    groups=bank.GROUPS,
+    people=(),
+    sign_in_groups={
+        BANK_ADMIN.email: ("IT service desk",),
+        BANK_ASSET_MANAGER.email: ("IT service desk",),
+    },
+    departments=(
+        (_IT, bank.HEAD_OFFICE, BANK_APPROVER.email),
+        (_PROC, bank.HEAD_OFFICE, BANK_BUYER.email),
+        (_FIN, bank.HEAD_OFFICE, BANK_FINANCE.email),
+    ),
+    sign_in_places={
+        BANK_ADMIN.email: (bank.HEAD_OFFICE, _IT, BANK_APPROVER.email),
+        BANK_APPROVER.email: (bank.HEAD_OFFICE, _IT, None),
+        BANK_ASSET_MANAGER.email: (bank.HEAD_OFFICE, _IT, BANK_APPROVER.email),
+        BANK_STOREKEEPER.email: (bank.STORE, _IT, BANK_ASSET_MANAGER.email),
+        BANK_BUYER.email: (bank.HEAD_OFFICE, _PROC, BANK_FINANCE.email),
+        BANK_CONTRACT_MANAGER.email: (bank.HEAD_OFFICE, _PROC, BANK_FINANCE.email),
+        BANK_FINANCE.email: (bank.HEAD_OFFICE, _FIN, None),
+    },
+    group_leads={},
+    sign_in_roles={},
+    session_limits=SESSION_LIMITS,
+    purchasing_people={
+        procurement.BUYER: BANK_BUYER,
+        procurement.FINANCE: BANK_FINANCE,
+        bank.STOREKEEPER.name: BANK_STOREKEEPER,
+        bank.ASSET_MANAGER.name: BANK_ASSET_MANAGER,
+        bank.CONTRACT_MANAGER.name: BANK_CONTRACT_MANAGER,
+    },
+    # No incidents, knowledge, CMDB or assets yet (the rest of the bank's data comes from 9 Jan,
+    # Haider 12-21); never PURCHASING, which would add the showcase's own contracts.
+    steps=frozenset({Step.PO_NUMBERING, Step.BANK}),
+    sign_in_titles={
+        BANK_ADMIN.email: "IT systems administrator",
+        BANK_BUYER.email: "Procurement officer (buyer)",
+        BANK_APPROVER.email: "Head of IT (approver)",
+        BANK_STOREKEEPER.email: "IT storekeeper",
+        BANK_ASSET_MANAGER.email: "IT asset manager",
+        BANK_CONTRACT_MANAGER.email: "Vendor contract manager",
+        BANK_FINANCE.email: "Finance controller",
+    },
+)
+PROFILES: dict[str, Profile] = {SHOWCASE.slug: SHOWCASE, BANK.slug: BANK}
+
 # (subject, group, urgency, impact). Each is logged twice, for two requesters, so lists look
 # lived-in; four Arabic subjects show right-to-left text in an English list.
 SUBJECTS = (
@@ -355,9 +550,9 @@ REPLIES = (
 RESOLUTION = "<p>Found the cause and fixed it; confirmed working with the requester.</p>"
 
 
-def key(*parts: str) -> str:
-    """A stable Idempotency-Key for one thing this seed makes."""
-    return str(uuid.uuid5(KEYS, "/".join(parts)))
+def key(*parts: str, profile: Profile = SHOWCASE) -> str:
+    """A stable Idempotency-Key for one thing this seed makes (the showcase's by default)."""
+    return profile.key(*parts)
 
 
 class SeedError(RuntimeError):
@@ -459,7 +654,9 @@ SELECT w.id,
 """
 
 
-async def backdate(migrator_url: str, made: Sequence[uuid.UUID]) -> int:
+async def backdate(
+    migrator_url: str, made: Sequence[uuid.UUID], profile: Profile = SHOWCASE
+) -> int:
     """Step 5: spread the records this run made over the past 30 days (module docstring).
 
     `made` is the API helper's list; returns how many records moved (0 on a re-run).
@@ -469,15 +666,19 @@ async def backdate(migrator_url: str, made: Sequence[uuid.UUID]) -> int:
     conn = await asyncpg.connect(migrator_url)
     try:
         async with conn.transaction():
-            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(TENANT_ID))
-            await conn.execute(_BACKDATE_DELTAS, TENANT_ID, BACKDATE_DAYS, list(made))
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            await conn.execute(_BACKDATE_DELTAS, profile.tenant_id, BACKDATE_DAYS, list(made))
             await conn.execute("DELETE FROM showcase_shift WHERE delta = interval '0'")
-            return await _shift(conn)
+            return await _shift(conn, tenant_id=profile.tenant_id)
     finally:
         await conn.close()
 
 
-async def _shift(conn: asyncpg.Connection, cap: datetime | None = None) -> int:
+async def _shift(
+    conn: asyncpg.Connection, cap: datetime | None = None, *, tenant_id: uuid.UUID = TENANT_ID
+) -> int:
     """Move each record in `showcase_shift` by its delta: every timestamp of it and of its rows.
 
     One delta per record keeps the order of its own times; append-only tables (audit, outbox,
@@ -510,38 +711,40 @@ async def _shift(conn: asyncpg.Connection, cap: datetime | None = None) -> int:
         await conn.execute(
             f"UPDATE {table} t SET {shift} FROM showcase_shift s"  # noqa: S608 - names from the fixed list above and the catalogue
             f" WHERE t.tenant_id = $1 AND {link}",
-            *((TENANT_ID, cap) if cap else (TENANT_ID,)),
+            *((tenant_id, cap) if cap else (tenant_id,)),
         )
     return moved
 
 
-async def ensure_tenant(migrator_url: str) -> list[str]:
+async def ensure_tenant(migrator_url: str, profile: Profile = SHOWCASE) -> list[str]:
     """The tenant, its IT desk and its plan, each only if absent. Returns what was made now."""
     made: list[str] = []
     conn = await asyncpg.connect(migrator_url)
     try:
         taken = await conn.fetchval(
-            "SELECT id FROM tenants WHERE slug = $1 AND id <> $2", SLUG, TENANT_ID
+            "SELECT id FROM tenants WHERE slug = $1 AND id <> $2", profile.slug, profile.tenant_id
         )
         if taken is not None:
-            msg = f"the slug {SLUG!r} belongs to another tenant; nothing was changed"
+            msg = f"the slug {profile.slug!r} belongs to another tenant; nothing was changed"
             raise SeedError(msg)
         status = await conn.execute(
             "INSERT INTO tenants (id, name, slug, status) VALUES ($1, $2, $3, 'active')"
             " ON CONFLICT DO NOTHING",
-            TENANT_ID,
-            TENANT_NAME,
-            SLUG,
+            profile.tenant_id,
+            profile.name,
+            profile.slug,
         )
         if status.endswith(" 1"):
             made.append("tenant")
         async with conn.transaction():
-            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(TENANT_ID))
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
             await conn.execute(
                 "INSERT INTO desks (id, tenant_id, code, labels, is_default)"
                 " VALUES (gen_random_uuid(), $1, 'it', '{\"en\": \"IT\"}'::jsonb, true)"
                 " ON CONFLICT DO NOTHING",
-                TENANT_ID,
+                profile.tenant_id,
             )
     finally:
         await conn.close()
@@ -549,11 +752,11 @@ async def ensure_tenant(migrator_url: str) -> list[str]:
         create_engine(migrator_url, application_name="showcase-seed", use_null_pool=True)
     )
     try:
-        async with database.tenant_session(TenantContext(TENANT_ID)) as session:
-            if await apply_subscription(session, PLAN, only_if_absent=True):
+        async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
+            if await apply_subscription(session, profile.plan, only_if_absent=True):
                 made.append("subscription")
         # The starter catalog (D-138), only into an empty catalog; published in step 4.
-        async with database.tenant_session(TenantContext(TENANT_ID)) as session:
+        async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
             if (await seed_empty_catalog(session)).items:
                 made.append("starter_catalog")
     finally:
@@ -597,6 +800,7 @@ async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and t
     org_id: str,
     person: SignIn,
     password: str,
+    profile: Profile = SHOWCASE,
 ) -> tuple[str, list[str]]:
     """One sign-in: the user, its password where none, its roles and membership."""
     made: list[str] = []
@@ -634,7 +838,7 @@ async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and t
             json={"type": "password", "value": password, "temporary": False},
         )
         if reset.status_code == 400:  # noqa: PLR2004 - Keycloak's answer to a weak password
-            msg = f"Keycloak refused {PASSWORD_ENV} for {person.email}: {reset.text[:200]}"
+            msg = f"Keycloak refused {profile.password_env} for {person.email}: {reset.text[:200]}"
             raise SeedError(msg)
         reset.raise_for_status()
         made.append(f"password {person.email}")
@@ -671,8 +875,10 @@ async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and t
     return user_id, made
 
 
-async def ensure_keycloak(client: httpx.AsyncClient, target: KeycloakTarget) -> KeycloakResult:
-    """The organization and both users with their roles and membership, each only if absent."""
+async def ensure_keycloak(
+    client: httpx.AsyncClient, target: KeycloakTarget, profile: Profile = SHOWCASE
+) -> KeycloakResult:
+    """The organization and the sign-ins with their roles and membership, each only if absent."""
     token = await admin_token(client, target.user, target.password)
     if token is None:
         msg = "Keycloak refused the bootstrap admin (SUPPORTX_KEYCLOAK_ADMIN_USER/PASSWORD)"
@@ -684,30 +890,33 @@ async def ensure_keycloak(client: httpx.AsyncClient, target: KeycloakTarget) -> 
     found = await client.get(
         # Keycloak searches organizations by name, not alias: find by name, match the alias.
         f"{realm}/organizations",
-        params={"search": TENANT_NAME, "exact": "true"},
+        params={"search": profile.name, "exact": "true"},
         headers=headers,
     )
     found.raise_for_status()
-    orgs = [o for o in found.json() if o.get("alias") == SLUG]
+    orgs = [o for o in found.json() if o.get("alias") == profile.slug]
     if orgs:
         org_id = str(orgs[0]["id"])
         # Search answers in brief, without attributes: read the organization itself.
         whole = await client.get(f"{realm}/organizations/{org_id}", headers=headers)
         whole.raise_for_status()
-        if whole.json().get("attributes", {}).get("tenant_id") != [str(TENANT_ID)]:
-            msg = f"the Keycloak organization {SLUG!r} points at another tenant; nothing changed"
+        if whole.json().get("attributes", {}).get("tenant_id") != [str(profile.tenant_id)]:
+            msg = (
+                f"the Keycloak organization {profile.slug!r} points at another tenant;"
+                " nothing changed"
+            )
             raise SeedError(msg)
     else:
         response = await client.post(
             f"{realm}/organizations",
             headers=headers,
             json={
-                "name": TENANT_NAME,
-                "alias": SLUG,
+                "name": profile.name,
+                "alias": profile.slug,
                 "enabled": True,
-                "description": "Showcase tenant for demos (SupportX showcase seed)",
-                "attributes": {"tenant_id": [str(TENANT_ID)]},
-                "domains": [{"name": DOMAIN, "verified": False}],
+                "description": profile.org_description,
+                "attributes": {"tenant_id": [str(profile.tenant_id)]},
+                "domains": [{"name": profile.domain, "verified": False}],
             },
         )
         response.raise_for_status()
@@ -717,23 +926,23 @@ async def ensure_keycloak(client: httpx.AsyncClient, target: KeycloakTarget) -> 
     subjects: dict[str, str] = {}
     enrolment: list[str] = []
     pre_enrolled: list[str] = []
-    for person in SIGN_INS:
+    for person in profile.sign_ins:
         user_id, done = await _ensure_user(
-            client, realm, headers, org_id, person, target.sign_in_password
+            client, realm, headers, org_id, person, target.sign_in_password, profile
         )
         made += done
-        persona = quick.persona_by_email(person.email)
+        persona = _persona(person, profile)
         if persona is None:
-            pass  # not a quick sign-in persona: no line
+            pass  # not a quick sign-in persona of this tenant: no line
         elif not persona.enrolled:
             enrolment.append(f"{person.email}: not enrolled (sets it up the normal way)")
         elif not target.totp_key:
-            enrolment.append(f"{person.email}: NOT enrolled, no {TOTP_KEY_ENV}")
-        elif await _ensure_totp(client, realm, headers, user_id, person, target.totp_key):
+            enrolment.append(f"{person.email}: NOT enrolled, no {profile.totp_key_env}")
+        elif await _ensure_totp(client, realm, headers, user_id, person, target.totp_key, profile):
             # Keycloak's partial import replaced the user (same ID) without its password, roles
             # and membership: put them back the same way as above.
             _, done = await _ensure_user(
-                client, realm, headers, org_id, person, target.sign_in_password
+                client, realm, headers, org_id, person, target.sign_in_password, profile
             )
             made += [f"authenticator {person.email}"]
             enrolment.append(
@@ -773,6 +982,16 @@ async def _clear_enrol(
     return " (cleared a pending two-step set-up)"
 
 
+def _persona(person: SignIn, profile: Profile) -> quick.Persona | None:
+    """The sign-in's quick sign-in persona, only if it is this profile's tenant's (D-242).
+
+    Each tenant's personas are enrolled from that tenant's own key (`profile.totp_key_env`), so
+    a persona of another tenant is never enrolled here, whatever key this run has.
+    """
+    who = quick.persona_by_email(person.email)
+    return who if who is not None and who.tenant == profile.slug else None
+
+
 async def _ensure_totp(  # noqa: PLR0913, PLR0917 - the realm call context and the person, explicit
     client: httpx.AsyncClient,
     realm: str,
@@ -780,6 +999,7 @@ async def _ensure_totp(  # noqa: PLR0913, PLR0917 - the realm call context and t
     user_id: str,
     person: SignIn,
     key: str,
+    profile: Profile = SHOWCASE,
 ) -> bool:
     """A dev-only TOTP authenticator for a pre-enrolled persona (D-151); True if made now.
 
@@ -787,7 +1007,7 @@ async def _ensure_totp(  # noqa: PLR0913, PLR0917 - the realm call context and t
     import, OVERWRITE: the same ID) with it. The secret is derived from the dev .env's key and is
     never printed or logged; the credential's label keeps only a fingerprint of the key.
     """
-    who = quick.persona_by_email(person.email)
+    who = _persona(person, profile)
     if who is None or not who.enrolled:
         return False
     value = quick.totp_value(key.encode(), person.email)
@@ -826,7 +1046,10 @@ async def _ensure_totp(  # noqa: PLR0913, PLR0917 - the realm call context and t
 
 
 async def sign_in_once(
-    database: Database, subjects: Mapping[str, str], pre_enrolled: Sequence[str] = ()
+    database: Database,
+    subjects: Mapping[str, str],
+    pre_enrolled: Sequence[str] = (),
+    profile: Profile = SHOWCASE,
 ) -> dict[str, uuid.UUID]:
     """Each sign-in's SupportX person, made or linked as a first login would.
 
@@ -834,7 +1057,7 @@ async def sign_in_once(
     after Keycloak reported their credential, so the schedule never asks them to set it up.
     """
     users: dict[str, uuid.UUID] = {}
-    for person in SIGN_INS:
+    for person in profile.sign_ins:
         identity = Identity(
             subject=subjects[person.email],
             email=person.email,
@@ -845,12 +1068,17 @@ async def sign_in_once(
             keycloak_session_id=None,
         )
         provisioned = await provision_user(
-            database, TENANT_ID, identity, datetime.now(UTC), client="console", reason="login"
+            database,
+            profile.tenant_id,
+            identity,
+            datetime.now(UTC),
+            client="console",
+            reason="login",
         )
         users[person.email] = provisioned.user_id
     enrolled = [users[email] for email in pre_enrolled if email in users]
     if enrolled:
-        async with database.tenant_session(TenantContext(TENANT_ID)) as session:
+        async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
             await session.execute(
                 update(User)
                 .where(User.id.in_(enrolled), User.mfa_enrolled_at.is_(None))
@@ -959,26 +1187,28 @@ class Api:
                 return rows
 
 
-async def ensure_units(api: Api) -> tuple[dict[str, str], dict[str, str]]:
+async def ensure_units(
+    api: Api, profile: Profile = SHOWCASE
+) -> tuple[dict[str, str], dict[str, str]]:
     """Sites and groups by name, made when missing."""
     sites = {s["name"]: s["id"] for s in await api.call("GET", "/api/v1/organization/sites")}
-    for name, zone in SITES:
+    for name, zone in profile.sites:
         if name not in sites:
             made = await api.call(
                 "POST",
                 "/api/v1/organization/sites",
                 json={"name": name, "time_zone": zone},
-                idempotency=key("site", name),
+                idempotency=profile.key("site", name),
             )
             sites[name] = made["id"]
     groups = {g["name"]: g["id"] for g in await api.call("GET", "/api/v1/organization/groups")}
-    for name, at in GROUPS:
+    for name, at in profile.groups:
         if name not in groups:
             made = await api.call(
                 "POST",
                 "/api/v1/organization/groups",
                 json={"name": name, "site_ids": [sites[s] for s in at]},
-                idempotency=key("group", name),
+                idempotency=profile.key("group", name),
             )
             groups[name] = made["id"]
     return sites, groups
@@ -989,10 +1219,11 @@ async def ensure_people(
     sites: Mapping[str, str],
     groups: Mapping[str, str],
     signed_in: Mapping[str, uuid.UUID],
+    profile: Profile = SHOWCASE,
 ) -> dict[str, str]:
     """People by e-mail, made when missing; then group and site memberships."""
     known = {u["email"]: u["id"] for u in await api.all_pages("/api/v1/users") if u.get("email")}
-    for person in PEOPLE:
+    for person in profile.people:
         if person.email not in known:
             made = await api.call(
                 "POST",
@@ -1007,16 +1238,16 @@ async def ensure_people(
                     "locale": person.locale,
                     "can_sign_in": False,
                 },
-                idempotency=key("person", person.email),
+                idempotency=profile.key("person", person.email),
             )
             known[person.email] = made["id"]
-    memberships = [(p.email, g) for p in PEOPLE for g in p.groups]
-    memberships += [(email, g) for email, gs in SIGN_IN_GROUPS.items() for g in gs]
+    memberships = [(p.email, g) for p in profile.people for g in p.groups]
+    memberships += [(email, g) for email, gs in profile.sign_in_groups.items() for g in gs]
     for email, group in memberships:
         user = known.get(email) or str(signed_in[email])
         # PUT is idempotent: an existing membership stays as it is.
         await api.call("PUT", f"/api/v1/organization/groups/{groups[group]}/members/{user}")
-    for email in SIGN_IN_GROUPS:
+    for email in profile.sign_in_groups:
         known.setdefault(email, str(signed_in[email]))
     return known
 
@@ -1026,15 +1257,19 @@ async def _place_people(
     sites: Mapping[str, str],
     departments: Mapping[str, str],
     signed_in: Mapping[str, uuid.UUID],
+    profile: Profile = SHOWCASE,
 ) -> list[str]:
     """Each sign-in's site, department and manager, changed only where they differ."""
     done: list[str] = []
-    for email, (site, department, manager) in SIGN_IN_PLACES.items():
+    for email, (site, department, manager) in profile.sign_in_places.items():
         user = str(signed_in[email])
         person = await api.call("GET", f"/api/v1/users/{user}")
         wanted = {"site_id": sites[site], "department_id": departments[department]}
         if manager is not None:
             wanted["manager_id"] = str(signed_in[manager])
+        title = profile.sign_in_titles.get(email)
+        if title is not None:
+            wanted["job_title"] = title
         changes = {k: v for k, v in wanted.items() if person.get(k) != v}
         if changes:
             await api.call(
@@ -1049,6 +1284,7 @@ async def ensure_placements(
     sites: Mapping[str, str],
     groups: Mapping[str, str],
     signed_in: Mapping[str, uuid.UUID],
+    profile: Profile = SHOWCASE,
 ) -> list[str]:
     """The sign-ins as real people of the organisation (D-151), each only where missing.
 
@@ -1059,19 +1295,19 @@ async def ensure_placements(
     departments = {
         d["name"]: d["id"] for d in await api.call("GET", "/api/v1/organization/departments")
     }
-    for name, site, head in DEPARTMENTS:
+    for name, site, head in profile.departments:
         if name not in departments:
             made = await api.call(
                 "POST",
                 "/api/v1/organization/departments",
                 json={"name": name, "site_id": sites[site], "head_id": str(signed_in[head])},
-                idempotency=key("department", name),
+                idempotency=profile.key("department", name),
             )
             departments[name] = made["id"]
             done.append(f"department {name}")
-    done += await _place_people(api, sites, departments, signed_in)
+    done += await _place_people(api, sites, departments, signed_in, profile)
     for group in await api.call("GET", "/api/v1/organization/groups"):
-        lead = GROUP_LEADS.get(group["name"])
+        lead = profile.group_leads.get(group["name"])
         if lead is not None and group.get("lead_id") != str(signed_in[lead]):
             await api.call(
                 "PATCH",
@@ -1081,13 +1317,16 @@ async def ensure_placements(
             )
             done.append(f"lead {group['name']}")
     roles = {r["key"]: r["id"] for r in await api.call("GET", "/api/v1/roles")}
-    for email, keys in SIGN_IN_ROLES.items():
+    for email, keys in profile.sign_in_roles.items():
         for role in keys:  # PUT is idempotent: a role already held stays
             await api.call("PUT", f"/api/v1/users/{signed_in[email]}/roles/{roles[role]}")
     current = await api.call("GET", "/api/v1/identity/settings")
-    if any(current.get(k) != v for k, v in SESSION_LIMITS.items()):
+    if any(current.get(k) != v for k, v in profile.session_limits.items()):
         await api.call(
-            "PUT", "/api/v1/identity/settings", json=SESSION_LIMITS, version=current["version"]
+            "PUT",
+            "/api/v1/identity/settings",
+            json=dict(profile.session_limits),
+            version=current["version"],
         )
         done.append("session limits")
     return done
@@ -1141,23 +1380,27 @@ async def catalogue(api: Api, base: str = "/api/v1/incidents") -> Catalogue:
     return Catalogue(found["transitions"], found["reasons"], codes)
 
 
-def defined_incidents(people: Mapping[str, str]) -> frozenset[tuple[str, str]]:
+def defined_incidents(
+    people: Mapping[str, str], profile: Profile = SHOWCASE
+) -> frozenset[tuple[str, str]]:
     """The (subject, requester id) of every incident this seed defines (ensure_incidents' key).
 
     The one definition of "the seed's own incidents" (QA 2026-11-09): ensure_incidents makes
     them and any later step that changes old showcase incidents must pick only these (with
     is_seed_incident), never every incident in the tenant.
     """
-    requesters = [people[p.email] for p in PEOPLE if p.user_type == "requester"]
+    requesters = [people[p.email] for p in profile.people if p.user_type == "requester"]
     return frozenset(
         (SUBJECTS[n % len(SUBJECTS)][0], requesters[(n * 7) % len(requesters)])
         for n in range(len(STATES))
     )
 
 
-def is_seed_incident(record: Mapping[str, Any], people: Mapping[str, str]) -> bool:
+def is_seed_incident(
+    record: Mapping[str, Any], people: Mapping[str, str], profile: Profile = SHOWCASE
+) -> bool:
     """Is this incident (an API row) one the seed defines? See defined_incidents."""
-    return (record["subject"], record["requester_id"]) in defined_incidents(people)
+    return (record["subject"], record["requester_id"]) in defined_incidents(people, profile)
 
 
 async def ensure_incidents(  # noqa: C901 - one branch per state, flat
@@ -1165,15 +1408,16 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
     people: Mapping[str, str],
     groups: Mapping[str, str],
     signed_in: Mapping[str, uuid.UUID],
+    profile: Profile = SHOWCASE,
 ) -> int:
     """Sixty incidents, each once (by subject and requester); returns how many were made now."""
     existing = {(i["subject"], i["requester_id"]) for i in await api.all_pages("/api/v1/incidents")}
-    requesters = [people[p.email] for p in PEOPLE if p.user_type == "requester"]
+    requesters = [people[p.email] for p in profile.people if p.user_type == "requester"]
     technicians: dict[str, list[str]] = {name: [] for name in groups}
-    for person in PEOPLE:
+    for person in profile.people:
         for group in person.groups:
             technicians[group].append(people[person.email])
-    for email, gs in SIGN_IN_GROUPS.items():
+    for email, gs in profile.sign_in_groups.items():
         for group in gs:
             technicians[group].append(str(signed_in[email]))
     rules = await catalogue(api)
@@ -1194,7 +1438,7 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
                 "channel": "phone" if n % 3 else "walk_up",
                 "description": f"<p>{subject}.</p>",
             },
-            idempotency=key("incident", str(n)),
+            idempotency=profile.key("incident", str(n)),
         )
         made += 1
         if state == "new":
@@ -1230,7 +1474,7 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
             "POST",
             f"/api/v1/incidents/{record['id']}/conversation",
             json={"kind": "reply", "body": f"<p>{REPLIES[n % len(REPLIES)]}</p>"},
-            idempotency=key("reply", str(n)),
+            idempotency=profile.key("reply", str(n)),
         )
         record = await worker.call("GET", f"/api/v1/incidents/{record['id']}")
         if state == "in_progress":
@@ -1286,7 +1530,7 @@ async def ensure_catalog(api: Api, groups: Mapping[str, str]) -> int:
     return int(done["published"])
 
 
-async def ensure_dashboard(api: Api) -> bool:
+async def ensure_dashboard(api: Api, profile: Profile = SHOWCASE) -> bool:
     """A shared copy of the built-in Service desk dashboard, once."""
     found = await api.call("GET", "/api/v1/dashboards")
     if any(d.get("name") == DASHBOARD for d in found["items"]):
@@ -1300,7 +1544,7 @@ async def ensure_dashboard(api: Api) -> bool:
             "shared": True,
             **({"copied_from": builtin["ref"], "body": builtin["body"]} if builtin else {}),
         },
-        idempotency=key("dashboard", DASHBOARD),
+        idempotency=profile.key("dashboard", DASHBOARD),
     )
     return True
 
@@ -1351,7 +1595,7 @@ KB_ARTICLES: tuple[tuple[str, str, str, bool], ...] = (
 )
 
 
-async def ensure_knowledge(admin: Api, author: Api) -> int:
+async def ensure_knowledge(admin: Api, author: Api, profile: Profile = SHOWCASE) -> int:
     """Topics and articles once: most published, one waiting in review. Returns articles made."""
     topics = {
         t["names"]["en"]: t["id"] for t in await admin.call("GET", "/api/v1/knowledge/topics")
@@ -1362,7 +1606,7 @@ async def ensure_knowledge(admin: Api, author: Api) -> int:
                 "POST",
                 "/api/v1/knowledge/topics",
                 json={"names": dict(names)},
-                idempotency=key("kb-topic", names["en"]),
+                idempotency=profile.key("kb-topic", names["en"]),
             )
             topics[names["en"]] = made["id"]
     have = {a["title"] for a in await admin.call("GET", "/api/v1/knowledge/articles")}
@@ -1379,7 +1623,7 @@ async def ensure_knowledge(admin: Api, author: Api) -> int:
                 "title": title,
                 "body_html": body,
             },
-            idempotency=key("kb-article", title),
+            idempotency=profile.key("kb-article", title),
         )
         url = f"/api/v1/knowledge/articles/{article['id']}"
         found = await author.call("GET", url)
@@ -1405,7 +1649,7 @@ RELEASES: tuple[tuple[str, str | None], ...] = (
 )
 
 
-async def ensure_releases(admin: Api, requester: str) -> int:
+async def ensure_releases(admin: Api, requester: str, profile: Profile = SHOWCASE) -> int:
     """The releases once, the first moved on to planning. Returns releases made."""
     have = {r["subject"] for r in await admin.all_pages("/api/v1/releases")}
     made_now = 0
@@ -1416,7 +1660,7 @@ async def ensure_releases(admin: Api, requester: str) -> int:
             "POST",
             "/api/v1/releases",
             json={"subject": subject, "requester_id": requester},
-            idempotency=key("release", subject),
+            idempotency=profile.key("release", subject),
         )
         made_now += 1
         if move is not None:
@@ -1446,16 +1690,19 @@ async def ensure_po_numbering(admin: Api) -> bool:
     return True
 
 
-async def fill_lane_a(
+async def fill_lane_a(  # noqa: PLR0913 - the step's inputs and the profile (D-242), explicit
     admin: Api,
     people: Mapping[str, str],
     groups: Mapping[str, str],
     signed_in: Mapping[str, uuid.UUID],
     report: "Report",
+    *,
+    profile: Profile = SHOWCASE,
 ) -> None:
     """Approvers, service requests, problems and rules (tooling/showcase_lane_a.py, QA6-DATA-01)."""
-    requesters = [people[p.email] for p in PEOPLE if p.user_type == "requester"]
-    omar, sana = str(signed_in[TECHNICIAN.email]), str(signed_in[ADMIN.email])
+    requesters = [people[p.email] for p in profile.people if p.user_type == "requester"]
+    omar = str(signed_in[profile.technician.email])
+    sana = str(signed_in[profile.admin.email])
     # Everyone's request needing their manager's approval has a manager who can decide it
     # (QA6-SR-01): Omar for the requesters and the admin. Omar's own go to the admin, the
     # approval administrator (a manager cycle is refused).
@@ -1519,14 +1766,14 @@ class Report:
     made: list[uuid.UUID] = field(default_factory=list, repr=False, compare=False)
 
 
-async def _ensure_scans(settings: Settings, admin: Api) -> int:
+async def _ensure_scans(settings: Settings, admin: Api, profile: Profile = SHOWCASE) -> int:
     """Scans have no API (discovery calls the assets port): written in this tenant's session."""
     database = Database.from_settings(settings)
     if database is None:
         return 0
 
     async def record(asset_id: str, days_ago: int, **scan: Any) -> None:  # noqa: ANN401 - scan
-        async with database.tenant_session(TenantContext(TENANT_ID)) as session:
+        async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
             await record_scan(
                 session,
                 asset_id=uuid.UUID(asset_id),
@@ -1546,13 +1793,19 @@ async def _ensure_scans(settings: Settings, admin: Api) -> int:
         await database.dispose()
 
 
-async def fill(
+async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, flat, in run order
     settings: Settings,
     subjects: Mapping[str, str],
     report: Report,
     pre_enrolled: Sequence[str] = (),
+    profile: Profile = SHOWCASE,
 ) -> None:
-    """Steps 3 and 4, inside the running app (sign-in needs its entitlements service)."""
+    """Steps 3 and 4, inside the running app (sign-in needs its entitlements service).
+
+    Sites, groups, people and placements always run; every later step only when the profile
+    lists it (D-242), in this fixed order.
+    """
+    steps = profile.steps
     contexts: dict[uuid.UUID, TenantContext] = {}
     async with console_api(settings, contexts) as client:
         database = Database.from_settings(settings)
@@ -1560,49 +1813,98 @@ async def fill(
             msg = "SUPPORTX_DATABASE_URL is not set"
             raise SeedError(msg)
         try:
-            signed_in = await sign_in_once(database, subjects, pre_enrolled)
+            signed_in = await sign_in_once(database, subjects, pre_enrolled, profile)
         finally:
             await database.dispose()
-        for person in SIGN_INS:
+        for person in profile.sign_ins:
             uid = signed_in[person.email]
-            contexts[uid] = TenantContext(TENANT_ID, uid, roles=frozenset(person.roles))
-        admin = Api(client, signed_in[ADMIN.email], report.made)
-        sites, groups = await ensure_units(admin)
-        report.catalog_published = await ensure_catalog(admin, groups)
-        people = await ensure_people(admin, sites, groups, signed_in)
-        report.placed = await ensure_placements(admin, sites, groups, signed_in)
-        # Before the incidents, which take their SLA when they are created (QA9, Haider).
-        report.sla_policies = await lane_a.ensure_sla_policies(admin, groups)
-        report.incidents = await ensure_incidents(admin, people, groups, signed_in)
-        await fill_lane_a(admin, people, groups, signed_in, report)
-        report.dashboard = await ensure_dashboard(admin)
-        author = admin.as_user(signed_in[TECHNICIAN.email])
-        report.articles = await ensure_knowledge(admin, author)
-        report.releases = await ensure_releases(admin, str(signed_in[ADMIN.email]))
-        report.assets = await assets.ensure_assets(
-            admin, key, sites, signed_in[REQUESTER.email], signed_in[NEW_STARTER.email]
-        )
-        report.stock = await assets.ensure_stock(admin, key, sites, signed_in[REQUESTER.email])
-        # WP-049b s3: a running audit with marks, and scans through the discovery port.
-        report.audit = await assets.ensure_audit(admin, key, sites, signed_in[TECHNICIAN.email])
-        report.scans = await _ensure_scans(settings, admin)
-        # WP-053: CIs and their relationships, so the map and the impact tab show real depth.
-        report.cmdb = await cmdb.ensure_cmdb(admin, key, sites, groups)
-        report.po_numbering = await ensure_po_numbering(admin)
-        # WP-065's purchasing demo: the two roles on their people, vendors and three contracts.
-        holders = {role: signed_in[person.email] for role, person in PURCHASING_PEOPLE.items()}
-        report.purchasing = await procurement.ensure_roles(admin, key, holders)
-        report.purchasing += await procurement.ensure_contracts(
-            admin, key, signed_in[ADMIN.email], datetime.now(UTC).date()
-        )
-        report.admin_id = signed_in[ADMIN.email]
-        # Only the seed's own incidents (lane C's shared definition), never others; step 6 also
-        # checks each was made by the seed's admin.
-        report.without_sla = [
-            uuid.UUID(i["id"])
-            for i in await admin.all_pages("/api/v1/incidents")
-            if i["sla_policy_id"] is None and is_seed_incident(i, people)
-        ]
+            contexts[uid] = TenantContext(profile.tenant_id, uid, roles=frozenset(person.roles))
+        admin = Api(client, signed_in[profile.admin.email], report.made)
+        sites, groups = await ensure_units(admin, profile)
+        if Step.CATALOG in steps:
+            report.catalog_published = await ensure_catalog(admin, groups)
+        people = await ensure_people(admin, sites, groups, signed_in, profile)
+        report.placed = await ensure_placements(admin, sites, groups, signed_in, profile)
+        if Step.SLA_POLICIES in steps:
+            # Before the incidents, which take their SLA when they are created (QA9, Haider).
+            report.sla_policies = await lane_a.ensure_sla_policies(admin, groups)
+        if Step.INCIDENTS in steps:
+            report.incidents = await ensure_incidents(admin, people, groups, signed_in, profile)
+        if Step.LANE_A in steps:
+            await fill_lane_a(admin, people, groups, signed_in, report, profile=profile)
+        if Step.DASHBOARD in steps:
+            report.dashboard = await ensure_dashboard(admin, profile)
+        if Step.KNOWLEDGE in steps:
+            author = admin.as_user(signed_in[profile.technician.email])
+            report.articles = await ensure_knowledge(admin, author, profile)
+        if Step.RELEASES in steps:
+            report.releases = await ensure_releases(
+                admin, str(signed_in[profile.admin.email]), profile
+            )
+        if Step.ASSETS in steps:
+            report.assets = await assets.ensure_assets(
+                admin,
+                profile.key,
+                sites,
+                signed_in[profile.requester.email],
+                signed_in[profile.new_starter.email],
+            )
+        if Step.STOCK in steps:
+            report.stock = await assets.ensure_stock(
+                admin, profile.key, sites, signed_in[profile.requester.email]
+            )
+        if Step.AUDIT in steps:
+            # WP-049b s3: a running audit with marks, and scans through the discovery port.
+            report.audit = await assets.ensure_audit(
+                admin, profile.key, sites, signed_in[profile.technician.email]
+            )
+        if Step.SCANS in steps:
+            report.scans = await _ensure_scans(settings, admin, profile)
+        if Step.CMDB in steps:
+            # WP-053: CIs and their relationships, so the map and the impact tab show real depth.
+            report.cmdb = await cmdb.ensure_cmdb(admin, profile.key, sites, groups)
+        if Step.PO_NUMBERING in steps:
+            report.po_numbering = await ensure_po_numbering(admin)
+        if Step.PURCHASING in steps:
+            # WP-065's purchasing demo: the two roles on their people, vendors and three contracts.
+            holders = {
+                role: signed_in[person.email] for role, person in profile.purchasing_people.items()
+            }
+            report.purchasing = await procurement.ensure_roles(admin, profile.key, holders)
+            report.purchasing += await procurement.ensure_contracts(
+                admin, profile.key, signed_in[profile.admin.email], datetime.now(UTC).date()
+            )
+        if Step.BANK in steps:
+            # D-242: Northwind's purchasing and assets data for the 8 Jan demo (never an order
+            # or a receipt: PO-2027-0001 and RCV-1 are the demo's own).
+            holders = {
+                role: signed_in[person.email] for role, person in profile.purchasing_people.items()
+            }
+            today = datetime.now(UTC).date()
+            if await bank.ensure_settings(admin):
+                report.purchasing.append("settings: PKR, Asia/Karachi")
+            report.purchasing += await bank.ensure_roles(admin, profile.key, holders)
+            report.purchasing += await bank.ensure_cost_centres(
+                admin, profile.key, holders[procurement.FINANCE]
+            )
+            report.purchasing += await bank.ensure_products(admin, profile.key)
+            report.purchasing += await procurement.ensure_contracts(
+                admin,
+                profile.key,
+                holders[bank.CONTRACT_MANAGER.name],
+                today,
+                vendor_names=procurement.VENDORS,
+                contracts=bank.CONTRACTS,
+            )
+        report.admin_id = signed_in[profile.admin.email]
+        if Step.SLA_FROM_CREATION in steps:
+            # Only the seed's own incidents (lane C's shared definition), never others; step 6
+            # also checks each was made by the seed's admin.
+            report.without_sla = [
+                uuid.UUID(i["id"])
+                for i in await admin.all_pages("/api/v1/incidents")
+                if i["sla_policy_id"] is None and is_seed_incident(i, people, profile)
+            ]
 
 
 def password_problem(password: str) -> str | None:
@@ -1620,32 +1922,39 @@ def password_problem(password: str) -> str | None:
 
 
 def refuse(slug: str, settings: Settings) -> str | None:
-    """Why this run must not go ahead, or None."""
-    if slug != SLUG:
-        return f"this seed only fills the tenant {SLUG!r}, never {slug!r}"
+    """Why this run must not go ahead, or None: only a known profile's tenant (D-242)."""
+    if slug not in PROFILES:
+        known = ", ".join(repr(s) for s in PROFILES)
+        tenants = "tenant" if len(PROFILES) == 1 else "tenants"
+        return f"this seed only fills the {tenants} {known}, never {slug!r}"
     if settings.profile == "production":
         return "refusing to run against production"
     return None
 
 
-async def run(settings: Settings, keycloak: KeycloakTarget) -> Report:
-    """All four steps."""
+async def run(settings: Settings, keycloak: KeycloakTarget, profile: Profile = SHOWCASE) -> Report:
+    """All the steps the profile runs (D-242), in their fixed order."""
     report = Report()
     migrator = settings.migration_database_url
     if migrator is None or settings.database_url is None:
         msg = "SUPPORTX_DATABASE_URL and SUPPORTX_MIGRATION_DATABASE_URL must be set"
         raise SeedError(msg)
-    report.tenant = await ensure_tenant(migrator.get_secret_value())
+    report.tenant = await ensure_tenant(migrator.get_secret_value(), profile)
     async with httpx.AsyncClient(base_url=keycloak.base_url, timeout=20) as client:
-        found = await ensure_keycloak(client, keycloak)
+        found = await ensure_keycloak(client, keycloak, profile)
     report.keycloak = found.made
     report.enrolment = found.enrolment
-    await fill(settings, found.subjects, report, found.pre_enrolled)
-    report.backdated = await backdate(migrator.get_secret_value(), report.made)
-    report.sla_from_creation = await sla_from_creation(
-        settings, TENANT_ID, report.admin_id, report.without_sla
-    )
-    report.freshened = await freshen(settings, TENANT_ID, now=datetime.now(UTC))
+    await fill(settings, found.subjects, report, found.pre_enrolled, profile)
+    if Step.BACKDATE in profile.steps:
+        report.backdated = await backdate(migrator.get_secret_value(), report.made, profile)
+    if Step.SLA_FROM_CREATION in profile.steps:
+        report.sla_from_creation = await sla_from_creation(
+            settings, profile.tenant_id, report.admin_id, report.without_sla, profile
+        )
+    if Step.FRESHEN in profile.steps:
+        report.freshened = await freshen(
+            settings, profile.tenant_id, now=datetime.now(UTC), profile=profile
+        )
     return report
 
 
@@ -1660,13 +1969,14 @@ async def sla_from_creation(
     tenant_id: uuid.UUID,
     admin_id: uuid.UUID | None,
     candidates: Sequence[uuid.UUID],
+    profile: Profile = SHOWCASE,
 ) -> int:
     """Step 6: each incident without an SLA gets its SLA from creation; how many changed.
 
     Each in its own transaction with `app.tenant_id` set (RLS applies), with its audit entry.
     """
-    if tenant_id != TENANT_ID:  # the showcase tenant only, whatever a caller passes
-        msg = f"SLAs from creation are only for the showcase tenant, not {tenant_id}"
+    if tenant_id != profile.tenant_id:  # the profile's tenant only, whatever a caller passes
+        msg = f"SLAs from creation are only for the {profile.slug} tenant, not {tenant_id}"
         raise SeedError(msg)
     if admin_id is None or not candidates:
         return 0
@@ -1674,13 +1984,13 @@ async def sla_from_creation(
     if database is None:
         msg = "SUPPORTX_DATABASE_URL is not set"
         raise SeedError(msg)
-    roles = frozenset(ADMIN.roles)
+    roles = frozenset(profile.admin.roles)
     now = datetime.now(UTC)
     changed = 0
     try:
         for record_id in candidates:
             async with database.tenant_session(
-                TenantContext(TENANT_ID, admin_id, roles=roles)
+                TenantContext(profile.tenant_id, admin_id, roles=roles)
             ) as session:
                 if await apply_sla_from_creation(session, record_id, now=now, created_by=admin_id):
                     # What fell due on the way (breaches, warnings) fires now, as the SLA
@@ -1718,7 +2028,9 @@ def freshened_created(display_number: int, status_category: str, now: datetime) 
     return now - timedelta(minutes=30 + (display_number * 47) % 1170)
 
 
-async def _seed_owned(conn: asyncpg.Connection) -> list[asyncpg.Record]:
+async def _seed_owned(
+    conn: asyncpg.Connection, profile: Profile = SHOWCASE
+) -> list[asyncpg.Record]:
     """The seed's own records, untouched by anyone else (lane C's rule for step 7).
 
     Defined by the seed (`is_seed_incident`; lane A's request and problem subjects), made by
@@ -1728,16 +2040,16 @@ async def _seed_owned(conn: asyncpg.Connection) -> list[asyncpg.Record]:
         r["email"]: str(r["id"])
         for r in await conn.fetch(
             "SELECT email, id FROM users WHERE tenant_id = $1 AND email = ANY($2::text[])",
-            TENANT_ID,
-            [p.email for p in PEOPLE],
+            profile.tenant_id,
+            [p.email for p in profile.people],
         )
     }
     sign_ins = [
         r["id"]
         for r in await conn.fetch(
             "SELECT id FROM users WHERE tenant_id = $1 AND email = ANY($2::text[])",
-            TENANT_ID,
-            [s.email for s in SIGN_INS],
+            profile.tenant_id,
+            [s.email for s in profile.sign_ins],
         )
     ]
     requests = {s for s, *_ in (*lane_a.REQUESTS, *lane_a.LOCAL_REQUESTS)} | lane_a.FIRST_SUBJECTS
@@ -1753,7 +2065,7 @@ async def _seed_owned(conn: asyncpg.Connection) -> list[asyncpg.Record]:
         "                      AND f.record_id = w.id AND f.actor_id IS NOT NULL"
         # field_changes.actor_id is text (a person, or a service's id): compared as text.
         "                      AND NOT (f.actor_id = ANY($2::uuid[]::text[])))",
-        TENANT_ID,
+        profile.tenant_id,
         sign_ins,
     )
 
@@ -1761,9 +2073,11 @@ async def _seed_owned(conn: asyncpg.Connection) -> list[asyncpg.Record]:
         if row["type"] == "incident":
             # Lane A's board technicians' incidents (WP-046b S3b) are the seed's own too.
             return row["subject"] in lane_a.BOARD_SUBJECTS or (
-                len(people) == len(PEOPLE)
+                len(people) == len(profile.people)
                 and is_seed_incident(
-                    {"subject": row["subject"], "requester_id": str(row["requester_id"])}, people
+                    {"subject": row["subject"], "requester_id": str(row["requester_id"])},
+                    people,
+                    profile,
                 )
             )
         if row["type"] == "service_request":
@@ -1775,7 +2089,9 @@ async def _seed_owned(conn: asyncpg.Connection) -> list[asyncpg.Record]:
     return [row for row in rows if defined(row)]
 
 
-async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) -> int:
+async def freshen(
+    settings: Settings, tenant_id: uuid.UUID, *, now: datetime, profile: Profile = SHOWCASE
+) -> int:
     """Step 7: the seed's own records move so the demo reads as of today; how many moved.
 
     Each record moves as a whole by one delta (step 5's shift: every timestamp of it and of
@@ -1785,8 +2101,8 @@ async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) ->
     calendars, the state from now, silently) and stamped on the record. The showcase tenant
     only, in its own RLS context; audit, outbox and events are never touched.
     """
-    if tenant_id != TENANT_ID:  # the showcase tenant only, whatever a caller passes
-        msg = f"fresh dates are only for the showcase tenant, not {tenant_id}"
+    if tenant_id != profile.tenant_id:  # the profile's tenant only, whatever a caller passes
+        msg = f"fresh dates are only for the {profile.slug} tenant, not {tenant_id}"
         raise SeedError(msg)
     migrator = settings.migration_database_url
     if migrator is None:
@@ -1798,8 +2114,10 @@ async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) ->
     conn = await asyncpg.connect(migrator.get_secret_value())
     try:
         async with conn.transaction():
-            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(TENANT_ID))
-            for row in await _seed_owned(conn):
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            for row in await _seed_owned(conn, profile):
                 owned.append((row["id"], row["type"]))
                 land = freshened_created(row["display_number"], row["status_category"], now)
                 delta = land - row["created_at"]
@@ -1807,7 +2125,9 @@ async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) ->
                     moves.append((row["id"], row["type"], delta))
         if moves:
             async with conn.transaction():
-                await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(TENANT_ID))
+                await conn.execute(
+                    "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+                )
                 await conn.execute(
                     "CREATE TEMP TABLE showcase_shift (id uuid PRIMARY KEY, delta interval)"
                     " ON COMMIT DROP"
@@ -1816,7 +2136,7 @@ async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) ->
                     "INSERT INTO showcase_shift (id, delta) VALUES ($1, $2)",
                     [(record_id, delta) for record_id, _, delta in moves],
                 )
-                moved = await _shift(conn, cap=now)
+                moved = await _shift(conn, cap=now, tenant_id=profile.tenant_id)
     finally:
         await conn.close()
     database = Database.from_settings(settings)
@@ -1824,7 +2144,7 @@ async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) ->
         msg = "SUPPORTX_DATABASE_URL is not set"
         raise SeedError(msg)
     try:
-        async with database.tenant_session(TenantContext(TENANT_ID)) as session:
+        async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
             # Every seed record, moved now or not (lanes B and C): a rebase that failed after
             # an earlier move is finished by the next run; on clocks already right it changes
             # nothing.
@@ -1849,13 +2169,19 @@ async def freshen(settings: Settings, tenant_id: uuid.UUID, *, now: datetime) ->
                         "frb": stamp.first_response_breached,
                         "rb": stamp.resolution_breached,
                         "now": now,  # stamped again now (QA WP-029 BUG-05: every write)
-                        "t": TENANT_ID,
+                        "t": profile.tenant_id,
                         "id": record_id,
                     },
                 )
     finally:
         await database.dispose()
     return moved
+
+
+def _settings_totp_key(settings: Settings, profile: Profile) -> str | None:
+    """The API's own setting of this profile's TOTP key (D-242: the bank's, or the showcase's)."""
+    key = settings.bank_totp_key if profile.slug == BANK.slug else settings.showcase_totp_key
+    return key.get_secret_value() if key is not None else None
 
 
 def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the tested steps
@@ -1866,11 +2192,12 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
     if why is not None:
         sys.stderr.write(f"showcase seed: {why}\n")
         return 2
+    profile = PROFILES[slug]
     env = os.environ
-    password = env.get(PASSWORD_ENV, "")
+    password = env.get(profile.password_env, "")
     weak = password_problem(password)
     if weak is not None:
-        sys.stderr.write(f"showcase seed: {PASSWORD_ENV} {weak}\n")
+        sys.stderr.write(f"showcase seed: {profile.password_env} {weak}\n")
         return 2
     target = KeycloakTarget(
         env["SUPPORTX_KEYCLOAK_URL"],
@@ -1880,16 +2207,16 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         realm=env.get("SUPPORTX_KEYCLOAK_REALM", "supportx"),
         # The make target passes deploy/compose/.env's key; the API's own setting (backend/.env)
         # is the same key, so either one enrols (they must match, or sign-in codes are refused).
-        totp_key=env.get(TOTP_KEY_ENV)
-        or (settings.showcase_totp_key.get_secret_value() if settings.showcase_totp_key else None),
+        # D-242: always this profile's own key, never another tenant's.
+        totp_key=env.get(profile.totp_key_env) or _settings_totp_key(settings, profile),
     )
     try:
-        report = asyncio.run(run(settings, target))
+        report = asyncio.run(run(settings, target, profile))
     except SeedError as error:
         sys.stderr.write(f"showcase seed: {error}\n")
         return 1
     sys.stdout.write(
-        f"showcase seed: tenant {SLUG} ({TENANT_ID})\n"
+        f"showcase seed: tenant {profile.slug} ({profile.tenant_id})\n"
         f"  made now: {', '.join(report.tenant + report.keycloak) or 'nothing (all present)'}\n"
         f"  incidents made now: {report.incidents}; dashboard made now: {report.dashboard}\n"
         f"  articles made now: {report.articles}; releases made now: {report.releases}\n"
@@ -1903,7 +2230,8 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f" {report.problems}; rules made now: {report.rules}; managers set now:"
         f" {report.managers}; catalog items featured now: {report.featured}\n"
         f"  incidents moved into the past 30 days now: {report.backdated}\n"
-        f"  sign in as {ADMIN.email} or {TECHNICIAN.email} with ${PASSWORD_ENV}\n"
+        f"  sign in as {profile.admin.email} or {profile.technician.email}"
+        f" with ${profile.password_env}\n"
     )
     for line in report.enrolment:
         sys.stdout.write(f"  quick sign-in authenticator: {line}\n")
