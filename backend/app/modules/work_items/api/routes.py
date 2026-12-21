@@ -1595,7 +1595,10 @@ class WorkItemCatalogueOut(BaseModel):
         "the approver's time zone (REQ-SR-034; 600 = 10:00).",
     )
     portal_show_due_time: bool = Field(
-        default=False, description="Requesters see the expected resolution time (REQ-INC-147)."
+        default=False,
+        deprecated=True,
+        description="Deprecated (D-241): requesters always see the expected resolution time. "
+        "Kept as saved; it no longer changes anything.",
     )
     requester_cancel: RequesterCancel = Field(
         default=RequesterCancel.OFF,
@@ -1852,7 +1855,12 @@ class WorkItemSettingsPatch(BaseModel):
     approval_reminder_after_days: int | None = Field(default=None, description="Requests only.")
     approval_reminder_count: int | None = Field(default=None, description="Requests only.")
     approval_reminder_minute: int | None = Field(default=None, description="Requests only.")
-    portal_show_due_time: bool | None = None
+    # D-241: accepted and stored so a saved form never errors, but it changes nothing now.
+    portal_show_due_time: bool | None = Field(
+        default=None,
+        deprecated=True,
+        description="Deprecated (D-241): accepted, no longer changes anything.",
+    )
     requester_cancel: RequesterCancel | None = None
     requester_edit_fields: list[str] | None = Field(default=None, max_length=40)
     first_task_starts_work: bool | None = None
