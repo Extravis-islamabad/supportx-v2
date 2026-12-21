@@ -40,14 +40,14 @@ import {
   useLabel,
   useLicence,
   visibleNav,
+  NotificationBell,
+  usePersonalAppearance,
 } from '@supportx/ui';
 import { useTenantChannel } from '@supportx/realtime';
 
 import { AvailabilitySwitch } from './AvailabilitySwitch';
-import { usePersonalAppearance } from './personalAppearance';
 import { EventDeliveryBanner } from './EventDeliveryBanner';
 import { SupportBanner } from './SupportBanner';
-import { NotificationBell } from './notifications/NotificationBell';
 import { RemindersDrawer } from './pages/incidents/RemindersDrawer';
 import { ApprovalsDrawer } from './pages/requests/ApprovalsDrawer';
 import { NotificationsBanner } from './notifications/NotificationsBanner';
@@ -279,7 +279,7 @@ export function ConsoleLayout() {
               <>
                 {licence.has('service_request') && <ApprovalsDrawer />}
                 {licence.has('incident') && <RemindersDrawer />}
-                <NotificationBell />
+                <NotificationBell onOpen={(link) => void navigate(link)} />
                 {session.user.user_type === 'technician' && licence.has('incident') && (
                   <AvailabilitySwitch userId={session.user.id} />
                 )}
