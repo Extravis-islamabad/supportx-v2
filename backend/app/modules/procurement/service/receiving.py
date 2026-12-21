@@ -315,7 +315,9 @@ class _Made:
                     source=self.source,
                 ),
             )
-            return replace(counted, made="assets", assets=tuple(refs))
+            # A line naming no catalogue product (free text) makes nothing: counted, as before
+            # assets received them (lane A, the coordinator 12-17).
+            return replace(counted, made="assets", assets=tuple(refs)) if refs else counted
         if kind is PoLineKind.CONSUMABLE and (to_stock := consumable_receiver()) is not None:
             assert self.site_id is not None  # noqa: S101 - refused above without a site
             refs_ = await to_stock(
@@ -330,7 +332,7 @@ class _Made:
                     source=self.source,
                 ),
             )
-            return replace(counted, made="stock", stock=tuple(refs_))
+            return replace(counted, made="stock", stock=tuple(refs_)) if refs_ else counted
         return counted  # services, or no receiver yet: received, nothing else made
 
     def _common(self, row: PurchaseOrderLine) -> dict[str, Any]:

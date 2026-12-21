@@ -13,6 +13,7 @@ import {
   Table,
 } from 'antd';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import {
   softwareKeys,
@@ -69,11 +70,18 @@ const manufacturerName = (m: SoftwareManufacturer | undefined) =>
  * type and category; manufacturers (with merge), categories and types. Another person's change
  * arrives live on the tenant channel (`assets.software_changed`, rule 5c).
  */
+const TABS = ['licences', 'titles', 'manufacturers', 'categories', 'types'];
+const LICENCE_PARAMS = ['order', 'licence'];
+
 export function SoftwarePage() {
   const t = useLabel();
   const access = useAccess();
   const queryClient = useQueryClient();
   const allowed = access.can('software.view');
+  // A link may open a tab (`?tab=licences`, e.g. from a purchase order's receipt, lane B's B3-2).
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab');
+  const tab = asked !== null && TABS.includes(asked) ? asked : 'licences';
   useTenantChannel(
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched it
@@ -88,6 +96,22 @@ export function SoftwarePage() {
     <ListPage testId="software-page" header={<PageHeader title={t('nav.software')} />}>
       <Tabs
         destroyOnHidden
+        activeKey={tab}
+        onChange={(key) => {
+          setParams(
+            (now) => {
+              const next = new URLSearchParams(now);
+              next.set('tab', key);
+              // The licences tab's own filters stay with it.
+              if (key !== 'licences')
+                LICENCE_PARAMS.forEach((name) => {
+                  next.delete(name);
+                });
+              return next;
+            },
+            { replace: true },
+          );
+        }}
         items={[
           { key: 'licences', label: t('software.tab.licences'), children: <LicencesTab /> },
           { key: 'titles', label: t('software.tab.titles'), children: <Titles /> },

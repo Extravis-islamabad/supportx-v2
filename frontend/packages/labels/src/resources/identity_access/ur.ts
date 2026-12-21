@@ -230,6 +230,13 @@ export const ur: LabelResource = {
   'availability.set_away_by': '{{name}} نے {{time}} پر غیر حاضر کیا',
   'dev_persona.admin': 'منتظم',
   'dev_persona.approver': 'منظوری دینے والا',
+  'dev_persona.bank_admin': 'حنا راشد — آئی ٹی سسٹمز ایڈمنسٹریٹر',
+  'dev_persona.bank_approver': 'مریم جاوید — سربراہ آئی ٹی (منظوری دینے والی)',
+  'dev_persona.bank_asset_manager': 'سعدیہ پرویز — آئی ٹی اثاثہ جات مینیجر',
+  'dev_persona.bank_buyer': 'عثمان صدیقی — پروکیورمنٹ آفیسر (خریدار)',
+  'dev_persona.bank_contract_manager': 'عدیل خواجہ — وینڈر کنٹریکٹ مینیجر',
+  'dev_persona.bank_finance': 'رخسانہ طاہر — فنانس کنٹرولر',
+  'dev_persona.bank_storekeeper': 'فیصل بٹ — آئی ٹی اسٹور کیپر',
   'dev_persona.lead': 'ٹیم لیڈ',
   'dev_persona.new_starter': 'نیا ملازم',
   'dev_persona.requester': 'درخواست گزار',
@@ -246,6 +253,7 @@ export const ur: LabelResource = {
   'dev_sign_in.reason.keycloak_refused': 'Keycloak نے کسی اور وجہ سے انکار کیا: اس کا لاگ دیکھیں۔',
   'dev_sign_in.reason.mfa_setup_required':
     'اس کردار کو پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہوگا: پہلے سے اندراج کے لیے make showcase-seed چلائیں۔',
+  'dev_sign_in.reason.not_bank': 'یہ کردار Northwind Islamic Bank کا رکن نہیں۔',
   'dev_sign_in.reason.not_showcase': 'یہ کردار Showcase Company کا رکن نہیں۔',
   'dev_sign_in.sets_up_mfa': 'دو مرحلہ سائن اِن سیٹ اپ کرتا ہے',
   'dev_sign_in.setup_link_sent':
@@ -254,7 +262,7 @@ export const ur: LabelResource = {
   'dev_sign_in.unavailable':
     'یہ فوری سائن اِن یہاں دستیاب نہیں۔ یہ صرف مقامی ڈیولپمنٹ اسٹیک پر make dev-quick-sign-in کے ساتھ کام کرتا ہے۔',
   'dev_sign_in.warning':
-    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، Showcase Company کے کسی کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
+    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، کسی ڈیمو ٹیننٹ کے کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
   'domain_check.dns_check_unavailable':
     'اس انسٹالیشن پر کوئی DNS سرور ترتیب نہیں دیا گیا، اس لیے ڈومین کی خودکار جانچ نہیں ہو سکتی۔',
   'domain_check.dns_unreachable':

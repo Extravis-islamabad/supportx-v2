@@ -5,10 +5,13 @@ import { useLabel } from './appearance';
 import { BrandedPage } from './brand';
 
 /**
- * Dev-only quick sign-in (D-151): one button per Showcase Company persona, for browser-driven QA.
+ * Dev-only quick sign-in (D-151): one button per persona of the demo tenant this host belongs to,
+ * for browser-driven QA (Showcase Company on localhost and showcase.localhost, Northwind Islamic
+ * Bank on bank.localhost: D-242). The server picks the tenant from the host and lists only its
+ * personas, so the page needs no tenant logic of its own.
  *
- * The API answers 404 unless the local dev stack switched it on and the page is on localhost, so
- * anywhere else this page only says it isn't available. Its two endpoints are kept out of the
+ * The API answers 404 unless the local dev stack switched it on and the page is on one of those
+ * local hosts, so anywhere else this page only says it isn't available. Its two endpoints are kept out of the
  * OpenAPI document on purpose (they are not part of the product API), so their shapes are
  * declared here rather than generated.
  */

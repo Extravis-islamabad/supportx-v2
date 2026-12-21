@@ -160,4 +160,71 @@ describe('console: software licences', () => {
     expect(await screen.findByTestId(`licence-keys-${office.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
   });
+
+  // DIBPL Annexure B item 24: a licence holds its agreement and terms.
+  it('an existing licence shows its agreement and terms, and a manager may add more', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+        body: [
+          {
+            id: 'f-1',
+            name: 'm365-agreement.pdf',
+            owner_type: 'software_licence',
+            inline: false,
+            state: 'clean',
+            openable: true,
+            kind: 'pdf',
+            size: 1200,
+            has_thumbnail: false,
+          },
+        ],
+      },
+      'GET /api/v1/files/settings/rules': {
+        body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const documents = await screen.findByTestId('licence-documents');
+    expect(within(documents).getByText('Agreement and terms')).toBeTruthy();
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+  });
+
+  // Lane B's receive dialog links here: /software?tab=licences&order=<PO>&licence=<id>.
+  it("a link lists one order's licences and opens the linked one for a manager", async () => {
+    window.history.pushState(
+      {},
+      '',
+      `/software?tab=licences&order=${base.purchase_order_id}&licence=${office.id}`,
+    );
+    const fake = licencesApi({ 'GET /api/v1/software/licences': { body: page([office]) } });
+    restore = fake.restore;
+    render(<App />);
+    expect((await screen.findByTestId('licences-order-filter')).textContent).toBe(
+      'From purchase order PO-2026-0098',
+    );
+    expect(
+      fake
+        .find('GET', '/api/v1/software/licences')
+        .some((c) => c.url.searchParams.get('purchase_order_id') === base.purchase_order_id),
+    ).toBe(true);
+    expect(await screen.findByRole('dialog', { name: 'Licence LIC-1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('licences-show-all'));
+    await waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get('order')).toBeNull();
+    });
+    expect(screen.queryByTestId('licences-order-filter')).toBeNull();
+  });
+
+  it('a link opens the tab it names', async () => {
+    window.history.pushState({}, '', '/software?tab=titles');
+    const fake = licencesApi();
+    restore = fake.restore;
+    render(<App />);
+    const titles = await screen.findByRole('tab', { name: 'Titles' });
+    expect(titles.getAttribute('aria-selected')).toBe('true');
+  });
 });

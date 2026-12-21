@@ -10,11 +10,14 @@ give one 409 (rule 5g). Tenant B never reads or writes tenant A's licences (rule
 """
 
 import asyncio
+import json
+import logging
 import uuid
 from typing import Any
 
 import asyncpg
 import pytest
+import structlog
 from fastapi import Request
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError
@@ -37,6 +40,11 @@ __all__ = ["module_world", "shared_world"]  # the fixtures, re-used
 BASE = "/software"
 ORDERS = "/procurement/purchase-orders"
 KEY = "ABCD-EFGH-IJKL-MNOP"
+
+
+def _parts(secret: str, size: int = 6) -> set[str]:
+    """Every run of `size` characters of a secret: "any part of it" (D-239)."""
+    return {secret[i : i + size] for i in range(len(secret) - size + 1)}
 
 
 def _match(version: int) -> dict[str, str]:
@@ -147,7 +155,9 @@ async def test_a_licence_is_numbered_its_keys_sealed_and_shown_only_as_a_count(
     assert [item["key_count"] for item in listed.json()["items"]] == [2]
 
 
-async def test_revealing_keys_needs_the_right_and_is_audited(world: World) -> None:
+async def test_revealing_keys_needs_the_right_and_is_audited(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
     """REQ-SAM-011 AC2: the reveal right, an audit entry each time, never kept by a cache."""
     with_key_ring(world)  # the installation's field keys (ADR-050), as the drafts tests
     a = world.a
@@ -156,9 +166,14 @@ async def test_revealing_keys_needs_the_right_and_is_audited(world: World) -> No
     made = (
         await _licence(world, a, title_id=title["id"], licence_type_id=single["id"], keys=[KEY])
     ).json()
-    shown = await world.call("POST", f"{BASE}/licences/{made['id']}/keys/reveal", a, a.admin)
+    caplog.set_level(logging.DEBUG)  # every library's records, not only warnings
+    with structlog.testing.capture_logs() as logs:
+        shown = await world.call("POST", f"{BASE}/licences/{made['id']}/keys/reveal", a, a.admin)
     assert shown.status_code == 200, shown.text
     assert shown.json() == {"keys": [KEY]}
+    # D-239 (Haider): neither the key nor any part of it reaches the application's logs.
+    written = repr(logs) + caplog.text
+    assert not [part for part in _parts(KEY) if part in written]
     assert shown.headers["cache-control"] == "no-store"
     refused = await world.call("POST", f"{BASE}/licences/{made['id']}/keys/reveal", a, a.tech_a)
     assert refused.status_code == 403, refused.text
@@ -178,7 +193,7 @@ async def test_revealing_keys_needs_the_right_and_is_audited(world: World) -> No
     assert problem(asked) == (403, "reauth_required")
     assert "keys" not in asked.json()
     audited = await world.sql(
-        "SELECT outcome FROM audit_entries WHERE tenant_id = $1"
+        "SELECT outcome, details::text AS details FROM audit_entries WHERE tenant_id = $1"
         " AND action = 'software.licence_keys_revealed' AND object_id = $2",
         a.tenant,
         made["id"],
@@ -186,6 +201,11 @@ async def test_revealing_keys_needs_the_right_and_is_audited(world: World) -> No
     # Each one recorded: the reveal (done), the technician without the right (refused) and the
     # stale session (failed: the audit layer's outcome for a confirmation not given).
     assert sorted(r["outcome"] for r in audited) == ["done", "failed", "refused"]
+    # D-239: the reveal names WHICH keys were shown, by position of how many; never a key.
+    done = next(r for r in audited if r["outcome"] == "done")
+    details = json.loads(done["details"])
+    assert (details["key_positions"], details["key_count"]) == ([1], 1)
+    assert not [p for r in audited for p in _parts(KEY) if p in r["details"]]
 
 
 async def test_an_upgrade_names_its_licence_and_keeps_it(world: World) -> None:

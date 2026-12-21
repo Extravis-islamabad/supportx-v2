@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
 from app.modules.identity_access import PolicyService, Subject, get_policy
+from app.modules.work_items.api.portal_panel_out import PortalPanelOut, panel_out
 from app.modules.work_items.api.routes import RESOLUTION_MAX, RESPONSES
 from app.modules.work_items.api.settings_routes import FormRuleIO
 from app.modules.work_items.domain.classification import Impact, Urgency
@@ -89,6 +90,8 @@ class PortalIncidentOut(BaseModel):
     cancellation: PortalCancellationOut | None = Field(
         default=None, description="Your waiting ask to cancel, if any."
     )
+    # R-08: the record page's status panel (one record only; never on the list).
+    panel: PortalPanelOut | None = None
     requester_id: uuid.UUID
     on_behalf_of_id: uuid.UUID | None = None
     created_at: datetime
@@ -386,7 +389,10 @@ async def get_portal_incident(
     session: TenantSession, subject: SignedIn, record_id: uuid.UUID
 ) -> PortalIncidentOut:
     """The record as the requester's side sees it; 404 when out of reach."""
-    return await _with_options(session, await service.get_record(session, subject, record_id))
+    found = await service.get_record(session, subject, record_id)
+    out = await _with_options(session, found)
+    out.panel = await panel_out(session, found.record)  # R-08: the record page's side panel
+    return out
 
 
 @router.get("/{record_id}/conversation", summary="The public conversation of your incident")
