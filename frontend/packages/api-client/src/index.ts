@@ -1522,6 +1522,7 @@ export {
   type PortalChangeInput,
   type PortalRequest,
   type PortalSteps,
+  type PortalPanel,
   type PortalPerson,
   useReportIssue,
   type PortalEntry,
