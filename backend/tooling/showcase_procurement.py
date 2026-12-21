@@ -121,13 +121,19 @@ async def ensure_roles(
     return made
 
 
-async def ensure_contracts(
-    admin: _Api, key: Callable[..., str], owner: uuid.UUID, today: date
+async def ensure_contracts(  # noqa: PLR0913 - the tenant's own lists, defaulting to the showcase's
+    admin: _Api,
+    key: Callable[..., str],
+    owner: uuid.UUID,
+    today: date,
+    *,
+    vendor_names: tuple[str, ...] = VENDORS,
+    contracts: tuple[DemoContract, ...] = CONTRACTS,
 ) -> list[str]:
-    """The vendors and the three contracts once (by name)."""
+    """The vendors and the contracts once (by name); the showcase's unless given (D-242)."""
     made: list[str] = []
     vendors = {v["name"]: v["id"] for v in await admin.all_pages("/api/v1/procurement/vendors")}
-    for name in VENDORS:
+    for name in vendor_names:
         if name not in vendors:
             vendor = await admin.call(
                 "POST", "/api/v1/procurement/vendors", json={"name": name},
@@ -140,7 +146,7 @@ async def ensure_contracts(
         for t in await admin.call("GET", "/api/v1/procurement/contract-types")
     }
     have = {c["name"] for c in await admin.all_pages("/api/v1/procurement/contracts")}
-    for spec in CONTRACTS:
+    for spec in contracts:
         if spec.name in have:
             continue
         body: dict[str, Any] = {

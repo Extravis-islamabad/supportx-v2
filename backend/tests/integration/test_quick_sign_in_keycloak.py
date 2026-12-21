@@ -83,7 +83,8 @@ def test_personas_are_pre_enrolled_and_the_password_grant_takes_their_code(
     private_keycloak: PrivateKeycloak,
 ) -> None:
     first = asyncio.run(_ensure(private_keycloak, KEY))
-    enrolled = [p for p in quick.PERSONAS if p.enrolled]
+    # The showcase seed enrols only the showcase's personas (D-242: the bank has its own key).
+    enrolled = [p for p in quick.personas_for(quick.SHOWCASE_SLUG) if p.enrolled]
     assert {f"authenticator {p.email}" for p in enrolled} <= set(first.made)
     assert "authenticator newstarter@showcase.test" not in first.made
     # One line per persona, never the secret.

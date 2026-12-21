@@ -1,0 +1,233 @@
+"""Northwind Islamic Bank: the 8 Jan demo's tenant, its purchasing and assets data (D-242).
+
+An INVENTED bank (Haider 12-21): no real bank's name, logo or colours, invented branches and
+invented staff. Its people carry their job on their profile (buyer, approver, storekeeper...),
+never "Buyer" as a name. The demo script (qa-coordinator/demo-2027-01-08-script.md) needs, at
+least, a purchase order to Dell for laptops and Office licences, its approval, its receipt into
+assets and licence seats, and a Dell support contract with renewal reminders.
+
+Called by showcase_seed.fill for the `bank` profile, as the bank's admin, through the public API
+(P2), idempotent like the rest of the seed: what exists (by name or code) is left alone, what's
+missing is added, nothing is updated or deleted (rule 5h).
+
+Never made here, on purpose: a purchase order or a receipt. The demo's first order must take
+PO-2027-0001 and its first receipt RCV-1 (Haider 12-21), so the seed leaves both numbering
+sequences untouched.
+"""
+
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from tooling import showcase_procurement as procurement
+from tooling.showcase_procurement import DemoContract
+
+DOMAIN = "northwind-bank.test"
+HEAD_OFFICE = "Head office, Karachi"
+STORE = "Central IT store, Karachi"
+SITES = (
+    (HEAD_OFFICE, "Asia/Karachi"),
+    (STORE, "Asia/Karachi"),
+    ("Gulberg branch, Lahore", "Asia/Karachi"),
+    ("Blue Area branch, Islamabad", "Asia/Karachi"),
+)
+GROUPS = (("IT service desk", (HEAD_OFFICE, STORE)),)
+
+
+@dataclass(frozen=True, slots=True)
+class BankRole:
+    """A custom role the demo's people hold (its rights, all scope)."""
+
+    name: str
+    description: str
+    rights: tuple[str, ...]
+
+
+STOREKEEPER = BankRole(
+    "Storekeeper",
+    # Lane B 12-21: view + receive, and in no approval-limit band, so never an approver.
+    "Receives delivered orders into assets and licences; never approves them.",
+    ("purchase_orders.view", "purchase_orders.receive"),
+)
+ASSET_MANAGER = BankRole(
+    "Asset manager",
+    "Looks after the bank's hardware and software licences and the orders behind them.",
+    (
+        "assets.view",
+        "assets.manage",
+        "software.view",
+        "software.manage",
+        "purchase_orders.view",
+        "vendors.view",
+        "contracts.view",
+    ),
+)
+CONTRACT_MANAGER = BankRole(
+    "Contract manager",
+    "Keeps the vendor contracts, their costs and their renewals.",
+    (
+        "contracts.view",
+        "contracts.create",
+        "contracts.edit",
+        "contracts.view_costs",
+        "vendors.view",
+    ),
+)
+BANK_ROLES = (STOREKEEPER, ASSET_MANAGER, CONTRACT_MANAGER)
+
+# (code, English, Arabic, Urdu): where an order's cost is charged (D-231).
+COST_CENTRES = (
+    ("IT-INF", "IT infrastructure", "البنية التحتية لتقنية المعلومات", "آئی ٹی انفراسٹرکچر"),
+    ("RB-BR", "Retail banking branches", "فروع الخدمات المصرفية للأفراد", "ریٹیل بینکنگ برانچیں"),
+    ("OPS-HO", "Head office operations", "عمليات المكتب الرئيسي", "ہیڈ آفس آپریشنز"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LaptopProduct:
+    """An asset product the demo's order buys (a default product type, by api_name)."""
+
+    name: str
+    type_api_name: str
+    manufacturer: str
+    part_number: str
+    price: str  # PKR
+
+
+@dataclass(frozen=True, slots=True)
+class SoftwareProduct:
+    """A software title the demo's order buys licences of."""
+
+    name: str
+    version_label: str
+    cost: str  # PKR, per seat
+
+
+LAPTOP = LaptopProduct(
+    "Dell Latitude 7450 business laptop", "laptop", "Dell", "LAT7450-14", "385000.00"
+)
+OFFICE = SoftwareProduct("Microsoft Office Professional Plus", "2024", "62000.00")
+
+# The demo's contract (step 7): Dell support with renewal reminders, renewing about 40 days
+# after the seed runs, so on the demo day it is inside the 30-day reminder window. Plus a
+# Microsoft agreement, so the contract list isn't a single row.
+CONTRACTS = (
+    DemoContract(
+        "Dell ProSupport Plus for branch laptops",
+        "support",
+        "Dell Technologies",
+        325,
+        40,
+        "3850000.00",
+    ),
+    DemoContract(
+        "Microsoft enterprise agreement",
+        "support",
+        "Microsoft",
+        200,
+        165,
+        "21600000.00",
+        auto_renew_months=12,
+    ),
+)
+
+
+async def ensure_settings(admin: Any) -> bool:  # noqa: ANN401 - the seed's Api helper
+    """PKR and Karachi time, once: a tenant that set its own currency is left as it is."""
+    current = await admin.call("GET", "/api/v1/organization/settings")
+    wanted = {"base_currency": "PKR", "time_zone": "Asia/Karachi", "country": "PK"}
+    changes = {k: v for k, v in wanted.items() if current.get(k) != v}
+    if not changes or current.get("base_currency") not in (None, "USD", "PKR"):
+        return False
+    await admin.call(
+        "PATCH", "/api/v1/organization/settings", json=changes, version=current["version"]
+    )
+    return True
+
+
+async def ensure_roles(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    key: Callable[..., str],
+    holders: Mapping[str, uuid.UUID],
+) -> list[str]:
+    """The buyer's and finance's roles (as the showcase's) and the bank's three, each given."""
+    made = await procurement.ensure_roles(
+        admin, key, {n: holders[n] for n in procurement.ROLES if n in holders}
+    )
+    have = {r["name"]: r for r in await admin.call("GET", "/api/v1/roles")}
+    for role in BANK_ROLES:
+        row = have.get(role.name)
+        if row is None:
+            row = await admin.call(
+                "POST",
+                "/api/v1/roles",
+                json={
+                    "name": role.name,
+                    "description": role.description,
+                    "permissions": [{"permission": p, "scope": "all"} for p in role.rights],
+                },
+                idempotency=key("role", role.name),
+            )
+            made.append(f"role {role.name} {row['id']}")
+        await admin.call("PUT", f"/api/v1/users/{holders[role.name]}/roles/{row['id']}")
+    return made
+
+
+async def ensure_cost_centres(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    key: Callable[..., str],
+    owner: uuid.UUID,
+) -> list[str]:
+    """The three cost centres once (by code), owned by finance."""
+    # A plain list, not paged: a tenant has a handful.
+    have = {c["code"] for c in await admin.call("GET", "/api/v1/organization/cost-centres")}
+    made: list[str] = []
+    for code, en, ar, ur in COST_CENTRES:
+        if code in have:
+            continue
+        row = await admin.call(
+            "POST",
+            "/api/v1/organization/cost-centres",
+            json={"code": code, "names": {"en": en, "ar": ar, "ur": ur}, "owner_id": str(owner)},
+            idempotency=key("cost_centre", code),
+        )
+        made.append(f"cost centre {code} {row['id']}")
+    return made
+
+
+async def ensure_products(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    key: Callable[..., str],
+) -> list[str]:
+    """The laptop (an asset product) and Office (a software title) the demo's order buys."""
+    made: list[str] = []
+    products = {p["name"] for p in await admin.all_pages("/api/v1/assets/products")}
+    if LAPTOP.name not in products:
+        types = {
+            t["api_name"]: t["id"] for t in await admin.call("GET", "/api/v1/assets/product-types")
+        }
+        row = await admin.call(
+            "POST",
+            "/api/v1/assets/products",
+            json={
+                "product_type_id": types[LAPTOP.type_api_name],
+                "name": LAPTOP.name,
+                "manufacturer": LAPTOP.manufacturer,
+                "part_number": LAPTOP.part_number,
+                "price": LAPTOP.price,
+                "currency": "PKR",
+            },
+            idempotency=key("asset", "product", LAPTOP.name),
+        )
+        made.append(f"product {LAPTOP.name} {row['id']}")
+    titles = {t["name"] for t in await admin.all_pages("/api/v1/software/titles")}
+    if OFFICE.name not in titles:
+        row = await admin.call(
+            "POST",
+            "/api/v1/software/titles",
+            json={"name": OFFICE.name, "version_label": OFFICE.version_label, "cost": OFFICE.cost},
+            idempotency=key("software", "title", OFFICE.name),
+        )
+        made.append(f"software title {OFFICE.name} {row['id']}")
+    return made

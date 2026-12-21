@@ -223,6 +223,13 @@ export const en = {
   'availability.set_away_by': 'Set Away by {{name}} at {{time}}',
   'dev_persona.admin': 'Administrator',
   'dev_persona.approver': 'Approver',
+  'dev_persona.bank_admin': 'Hina Rashid — IT systems administrator',
+  'dev_persona.bank_approver': 'Mariam Javed — Head of IT (approver)',
+  'dev_persona.bank_asset_manager': 'Sadia Pervez — IT asset manager',
+  'dev_persona.bank_buyer': 'Usman Siddiqui — Procurement officer (buyer)',
+  'dev_persona.bank_contract_manager': 'Adeel Khawaja — Vendor contract manager',
+  'dev_persona.bank_finance': 'Rukhsana Tahir — Finance controller',
+  'dev_persona.bank_storekeeper': 'Faisal Butt — IT storekeeper',
   'dev_persona.lead': 'Team lead',
   'dev_persona.new_starter': 'New starter',
   'dev_persona.requester': 'Requester',
@@ -239,6 +246,7 @@ export const en = {
   'dev_sign_in.reason.keycloak_refused': 'Keycloak refused for another reason: see its log.',
   'dev_sign_in.reason.mfa_setup_required':
     'This persona must set up two-step sign-in first: run make showcase-seed to pre-enrol it.',
+  'dev_sign_in.reason.not_bank': 'This persona isn’t a member of Northwind Islamic Bank.',
   'dev_sign_in.reason.not_showcase': 'This persona isn’t a member of Showcase Company.',
   'dev_sign_in.sets_up_mfa': 'sets up two-step sign-in',
   'dev_sign_in.setup_link_sent':
@@ -247,7 +255,7 @@ export const en = {
   'dev_sign_in.unavailable':
     'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
   'dev_sign_in.warning':
-    'For the local dev stack only, as a Showcase Company persona. Never on a real installation.',
+    'For the local dev stack only, as a demo tenant’s persona. Never on a real installation.',
   'domain_check.dns_check_unavailable':
     "This installation has no DNS server configured, so the domain can't be checked automatically.",
   'domain_check.dns_unreachable':
