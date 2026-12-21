@@ -48,7 +48,7 @@ from app.modules.procurement.service.approvals_port import (
 )
 from app.modules.procurement.service.vendors import vendor_names
 from app.shared.events import EventEnvelope, record_event
-from app.shared.history import Change, ChangeKind, Source, record_changes
+from app.shared.history import Change, ChangeKind, FieldChange, Source, record_changes
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
 
@@ -94,8 +94,49 @@ async def _people(session: AsyncSession, stage: limits.Stage) -> tuple[uuid.UUID
     return tuple(dict.fromkeys(found))  # each once, in order
 
 
-async def plan_for(session: AsyncSession, row: PurchaseOrder) -> list[ApprovalStagePlan] | None:
-    """The order's stages, people resolved; None: approved at once. Refused when it can't route."""
+# purchase_orders.RECORD_TYPE (that module imports this one).
+ORDER_RECORD = "purchase_order"
+# A save that only moves the status or deletes/restores changes nothing an approver judges.
+_NOT_AN_EDIT = ("status", "deleted")
+
+
+async def _editors(session: AsyncSession, row: PurchaseOrder) -> set[uuid.UUID]:
+    """Everyone who changed the order's content (its lines, prices, tax ...): field history."""
+    actors = await session.scalars(
+        select(FieldChange.actor_id)
+        .where(
+            FieldChange.record_type == ORDER_RECORD,
+            FieldChange.record_id == row.id,
+            FieldChange.actor_type == "user",
+            FieldChange.actor_id.is_not(None),
+            FieldChange.field.not_in(_NOT_AN_EDIT),
+        )
+        .distinct()
+    )
+    return {uuid.UUID(a) for a in actors if a is not None}
+
+
+async def _own_side(
+    session: AsyncSession, row: PurchaseOrder, submitter_id: uuid.UUID
+) -> frozenset[uuid.UUID]:
+    """Who never approves the order (ADR-060 §5).
+
+    Its requester, who raised it, who submits it, and anyone who edited it (the coordinator,
+    #1018: whoever shaped the money doesn't approve it).
+    """
+    named = {p for p in (row.requester_id, row.created_by, submitter_id) if p is not None}
+    return frozenset(named | await _editors(session, row))
+
+
+async def plan_for(
+    session: AsyncSession, row: PurchaseOrder, submitter_id: uuid.UUID
+) -> list[ApprovalStagePlan] | None:
+    """The order's stages, people resolved; None: approved at once. Refused when it can't route.
+
+    The order's own side (requester, raiser, submitter) is left out of every stage, so a stage
+    only they could decide is refused (approval_limits_stage_empty), never approved by them.
+    """
+    own = await _own_side(session, row, submitter_id)
     chosen = limits.route(await _bands(session), row.total, row.currency)
     if isinstance(chosen, limits.NoBand):
         raise Conflict(code=chosen.value, params={"currency": row.currency})
@@ -103,20 +144,24 @@ async def plan_for(session: AsyncSession, row: PurchaseOrder) -> list[ApprovalSt
         return None
     plan: list[ApprovalStagePlan] = []
     for number, stage in enumerate(chosen.stages, start=1):
-        people = await _people(session, stage)
+        people = tuple(p for p in await _people(session, stage) if p not in own)
         if not people:  # never skipped: a stage nobody can decide is refused at submit
             raise Conflict(code="approval_limits_stage_empty", params={"stage": number})
         plan.append(ApprovalStagePlan(approvers=people, rule=stage.rule.value))
     return plan
 
 
-def _subject(row: PurchaseOrder) -> ApprovalRequestSubject:
+def _subject(row: PurchaseOrder, submitter_id: uuid.UUID | None = None) -> ApprovalRequestSubject:
+    # The submitter, when not the requester, is the engine's "for" side too: the engine then
+    # refuses them and anyone deciding for them (a delegate) at decision time (lane A's review).
+    for_id = submitter_id if submitter_id != row.requester_id else None
     return ApprovalRequestSubject(
         kind=KIND,
         id=row.id,
         title=row.title,
         display_id=row.display_id,
         requester_id=row.requester_id,
+        for_id=for_id,
     )
 
 
@@ -125,7 +170,7 @@ async def request(
 ) -> None:
     """Open the approval (the engine; none registered: refused). The order keeps its round."""
     row.approval_round = await approvals_port.engine().request(
-        session, subject.user_id, _subject(row), plan
+        session, subject.user_id, _subject(row, subject.user_id), plan
     )
 
 

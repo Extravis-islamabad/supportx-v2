@@ -843,7 +843,11 @@ async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the s
     if problems:
         raise Conflict(code="purchase_order_action_refused", params={"reason": problems[0]})
     # B2: route BEFORE moving, so an order the limits can't route is refused unchanged.
-    plan = await po_approvals.plan_for(session, row) if action == PoAction.SUBMIT else None
+    plan = (
+        await po_approvals.plan_for(session, row, subject.user_id)
+        if action == PoAction.SUBMIT
+        else None
+    )
     was_pending = row.status == PoStatus.PENDING_APPROVAL
     await _move(session, subject, row, target, source=source, reason=reason)
     if action == PoAction.SUBMIT:

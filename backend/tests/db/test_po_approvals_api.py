@@ -19,7 +19,7 @@ from app.core.tenancy import TenantContext
 from app.modules.procurement.service import po_approvals
 from app.shared.events import EventEnvelope
 from tests.db import test_incidents_api
-from tests.db.test_contracts_api import _vendor
+from tests.db.test_contracts_api import _grant, _vendor
 from tests.db.test_incidents_api import Org, World, field_codes, problem
 from tests.db.test_knowledge_api import _match, _new
 from tests.db.test_purchase_orders_api import BASE, _act, _raise
@@ -130,6 +130,59 @@ async def test_the_requester_never_approves_their_own_order(world: World) -> Non
     assert a.admin not in rows  # money kinds: never a row for the own side
     # Nor can they decide the lead's row for themselves.
     assert (await _decide(world, a, a.admin, rows[a.lead], "approve")).status_code == 403
+
+
+async def test_the_buyer_who_raises_and_submits_for_someone_else_never_approves(
+    world: World,
+) -> None:
+    """Lane A's #1018 review: the own side is the requester, who raised it and who submits it."""
+    a = world.a
+    await _limit(world, a, "100", None, a.admin, a.lead)  # the buyer among the approvers
+    order = await _order(world, a, "500", requester_id=str(a.requester))
+    assert order["requester_id"] == str(a.requester)
+    assert (await _act(world, a, order, "submit")).status_code == 200
+    rows = {r["approver_id"]: r for r in await _rows(world, a, order)}
+    assert a.admin not in rows  # left out at submit
+    held = await world.sql(
+        "SELECT DISTINCT for_id FROM work_item_approvals WHERE tenant_id = $1 AND subject_id = $2",
+        a.tenant,
+        uuid.UUID(order["id"]),
+    )
+    assert [r["for_id"] for r in held] == [a.admin]  # and on the engine's own side
+    assert (await _decide(world, a, a.admin, rows[a.lead], "approve")).status_code == 403
+    assert (await _decide(world, a, a.lead, rows[a.lead], "approve")).status_code == 200
+    await _deliver(world, a, order)
+    assert (await _fresh(world, a, order))["status"] == "approved"
+
+
+async def test_a_stage_only_the_buyer_could_decide_is_refused_at_submit(world: World) -> None:
+    a = world.a
+    await _limit(world, a, "100", None, a.admin, a.requester)  # only the own side
+    order = await _order(world, a, "500", requester_id=str(a.requester))
+    refused = await _act(world, a, order, "submit")
+    assert problem(refused) == (409, "approval_limits_stage_empty")
+    assert (await _fresh(world, a, order))["status"] == "draft"
+
+
+async def test_whoever_edited_the_draft_never_approves_it(world: World) -> None:
+    """The coordinator on #1018: an approver who changed the order's lines is its own side."""
+    a = world.a
+    await _grant(
+        world,
+        a.lead,
+        ["purchase_orders.view", "purchase_orders.edit", "purchase_orders.view_costs"],
+    )
+    await _limit(world, a, "100", None, a.lead, a.tech_a)
+    order = await _order(world, a, "500")
+    line = order["lines"][0]
+    edited = await world.call(
+        "PATCH", f"{BASE}/{order['id']}/lines/{line['id']}", a, a.lead,
+        json={"unit_cost": "450"}, headers=_match(order["version"]),
+    )  # fmt: skip
+    assert edited.status_code == 200, edited.text
+    await _act(world, a, await _fresh(world, a, order), "submit")
+    rows = {r["approver_id"] for r in await _rows(world, a, order)}
+    assert rows == {a.tech_a}  # the lead edited it: left out
 
 
 async def test_another_currency_is_refused_never_converted(world: World) -> None:
