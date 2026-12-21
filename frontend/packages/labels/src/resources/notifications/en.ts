@@ -86,6 +86,7 @@ export const en = {
   'notification_area.service_account': 'Service accounts',
   'notification_area.service_request': 'Service requests',
   'notification_area.sign_in_secret': 'Sign-in certificates and secrets',
+  'notification_area.software_licence': 'Software licences',
   'notification_area.support_grant': 'Vendor support access',
   'notification_area.task': 'Tasks',
   'notification_area.verified_domain': 'Verified domains',
@@ -230,6 +231,7 @@ export const en = {
   'notification_event.service_request.withdrawn': 'Request withdrawn',
   'notification_event.service_request.workflow_waiting': "Request's workflow is waiting",
   'notification_event.sign_in_secret.expiring': 'A sign-in certificate or secret is running out',
+  'notification_event.software_licence.expiry_due': 'A software licence you own expires soon',
   'notification_event.support_grant.ended': 'Vendor support access ended',
   'notification_event.support_grant.extended': 'Vendor support access extended',
   'notification_event.support_grant.first_used': 'A support engineer signed in for the first time',
@@ -282,6 +284,7 @@ export const en = {
   'notification_recipient.holder': 'The person who holds it',
   'notification_recipient.implementer': 'Implementer',
   'notification_recipient.licence_admins': 'People who manage the licence',
+  'notification_recipient.licence_owner': 'Licence owner (else software managers)',
   'notification_recipient.line_manager': 'Line manager',
   'notification_recipient.linked_incident_technicians': 'Technicians of the linked incidents',
   'notification_recipient.loan_creator': 'The person who made the loan',
@@ -1044,6 +1047,12 @@ export const en = {
     '{{ record.title }}: the {{ notice.item }} {{ notice.left }} ({{ notice.expires }})',
   'notification_template.sign_in_secret.expiring.subject':
     'Single sign-on {{ record.title }}: the {{ notice.item }} {{ notice.left }}',
+  'notification_template.software_licence.expiry_due.body':
+    'Hello {{ recipient.name }},\n\nThe software licence {{ record.display_id }} for {{ record.title }} expires on {{ software_licence.expires_on }}, in {{ software_licence.days_left }} days. Renew it or let it lapse.',
+  'notification_template.software_licence.expiry_due.in_app':
+    'Licence expires in {{ software_licence.days_left }} days: {{ record.title }}',
+  'notification_template.software_licence.expiry_due.subject':
+    'Licence expires in {{ software_licence.days_left }} days: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'Hello {{ recipient.name }},\n\nThe Extravis support access of {{ record.title }} has ended and their account is being removed. See what was done during it: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
@@ -1176,6 +1185,8 @@ export const en = {
   'notification_variable.sign_in_secret.provider': 'Single sign-on › Name',
   'notification_variable.site.name': 'Site',
   'notification_variable.sla.target': 'SLA › Target',
+  'notification_variable.software_licence.days_left': 'Licence › Days left',
+  'notification_variable.software_licence.expires_on': 'Licence › Expires',
   'notification_variable.stock.minimum': 'Stock › Minimum',
   'notification_variable.stock.quantity': 'Stock › Quantity',
   'notification_variable.support_grant.engineer': 'Vendor support › Engineer',

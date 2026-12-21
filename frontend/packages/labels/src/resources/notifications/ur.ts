@@ -88,6 +88,7 @@ export const ur: LabelResource = {
   'notification_area.service_account': 'سروس اکاؤنٹس',
   'notification_area.service_request': 'سروس کی درخواستیں',
   'notification_area.sign_in_secret': 'سائن اِن کے سرٹیفکیٹ اور خفیہ کلیدیں',
+  'notification_area.software_licence': 'سافٹ ویئر لائسنس',
   'notification_area.support_grant': 'وینڈر سپورٹ رسائی',
   'notification_area.task': 'کام',
   'notification_area.verified_domain': 'تصدیق شدہ ڈومینز',
@@ -236,6 +237,7 @@ export const ur: LabelResource = {
   'notification_event.service_request.withdrawn': 'درخواست واپس لی گئی',
   'notification_event.service_request.workflow_waiting': 'درخواست کا ورک فلو انتظار میں ہے',
   'notification_event.sign_in_secret.expiring': 'سائن اِن کا سرٹیفکیٹ یا خفیہ کلید ختم ہونے والی ہے',
+  'notification_event.software_licence.expiry_due': 'آپ کا سافٹ ویئر لائسنس جلد ختم ہو رہا ہے',
   'notification_event.support_grant.ended': 'وینڈر سپورٹ رسائی ختم ہوئی',
   'notification_event.support_grant.extended': 'وینڈر سپورٹ رسائی میں توسیع',
   'notification_event.support_grant.first_used': 'سپورٹ انجینئر نے پہلی بار سائن اِن کیا',
@@ -288,6 +290,7 @@ export const ur: LabelResource = {
   'notification_recipient.holder': 'جس کے پاس یہ ہے',
   'notification_recipient.implementer': 'نافذ کنندہ',
   'notification_recipient.licence_admins': 'لائسنس سنبھالنے والے افراد',
+  'notification_recipient.licence_owner': 'لائسنس کا مالک (ورنہ سافٹ ویئر منتظمین)',
   'notification_recipient.line_manager': 'براہِ راست مینیجر',
   'notification_recipient.linked_incident_technicians': 'منسلک واقعات کے تکنیکی ماہرین',
   'notification_recipient.loan_creator': 'جس نے ادھار دیا',
@@ -1049,6 +1052,12 @@ export const ur: LabelResource = {
     '{{ record.title }}: {{ notice.item }} {{ notice.left }} ({{ notice.expires }})',
   'notification_template.sign_in_secret.expiring.subject':
     'سنگل سائن آن {{ record.title }}: {{ notice.item }} {{ notice.left }}',
+  'notification_template.software_licence.expiry_due.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا سافٹ ویئر لائسنس {{ record.display_id }} {{ software_licence.expires_on }} کو، {{ software_licence.days_left }} دن میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
+  'notification_template.software_licence.expiry_due.in_app':
+    'لائسنس {{ software_licence.days_left }} دن میں ختم: {{ record.title }}',
+  'notification_template.software_licence.expiry_due.subject':
+    'لائسنس {{ software_licence.days_left }} دن میں ختم: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'سلام {{ recipient.name }}،\n\n{{ record.title }} کی Extravis سپورٹ رسائی ختم ہو گئی ہے اور ان کا اکاؤنٹ ہٹایا جا رہا ہے۔ دیکھیں اس دوران کیا کیا گیا: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
@@ -1180,6 +1189,8 @@ export const ur: LabelResource = {
   'notification_variable.sign_in_secret.provider': 'سنگل سائن آن › نام',
   'notification_variable.site.name': 'مقام',
   'notification_variable.sla.target': 'ایس ایل اے › ہدف',
+  'notification_variable.software_licence.days_left': 'لائسنس › باقی دن',
+  'notification_variable.software_licence.expires_on': 'لائسنس › اختتام',
   'notification_variable.stock.minimum': 'اسٹاک › کم از کم',
   'notification_variable.stock.quantity': 'اسٹاک › مقدار',
   'notification_variable.support_grant.engineer': 'وینڈر سپورٹ › انجینئر',

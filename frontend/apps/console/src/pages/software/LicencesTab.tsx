@@ -47,8 +47,10 @@ import { Problems } from '../admin/incidents/shared';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
+import { LicenceRenewal } from './LicenceRenewal';
 import { LicenceRights } from './LicenceRights';
 
+const EXPIRING_DAYS = [30, 60, 90];
 const RENEWAL_DAYS = 90;
 const RENEWALS = ['monthly', 'quarterly', 'half_yearly', 'annual', 'custom'] as const;
 type Renewal = (typeof RENEWALS)[number];
@@ -119,7 +121,8 @@ export function LicencesTab() {
   const { formatDay } = useDateTime();
   const { intlLocale } = useAppearance();
   const typeName = useLicenceTypeName();
-  const licences = useSoftwareLicences({});
+  const [expiring, setExpiring] = useState<number>();
+  const licences = useSoftwareLicences({ expiringWithin: expiring });
   const renewals = useSoftwareLicences({ expiringWithin: RENEWAL_DAYS });
   const types = useSoftwareLicenceTypes();
   const [editing, setEditing] = useState<{ row: SoftwareLicenceRow | null; key: string }>();
@@ -165,8 +168,24 @@ export function LicencesTab() {
           />
         </div>
       </Flex>
-      {canManage && (
-        <Flex justify="end" style={{ marginBottom: 12 }}>
+      <Flex justify="space-between" gap={8} wrap style={{ marginBottom: 12 }}>
+        {/* L6 (REQ-SAM-019): the licences ending soon, as the renewals card counts them. */}
+        <Select
+          allowClear
+          value={expiring}
+          onChange={(value: number | undefined) => {
+            setExpiring(value);
+          }}
+          placeholder={t('software.licences.expiring.any')}
+          aria-label={t('software.licences.expiring.label')}
+          style={{ minWidth: 200 }}
+          options={EXPIRING_DAYS.map((days) => ({
+            value: days,
+            label: t('software.licences.expiring.within', { days }),
+          }))}
+          data-testid="licences-expiring"
+        />
+        {canManage && (
           <WriteButton
             type="primary"
             onClick={() => {
@@ -176,8 +195,8 @@ export function LicencesTab() {
           >
             {t('software.licences.add')}
           </WriteButton>
-        </Flex>
-      )}
+        )}
+      </Flex>
       <Table<SoftwareLicenceRow>
         size="small"
         rowKey="id"
@@ -718,6 +737,7 @@ function LicenceDialog({
       </Form>
       {row !== null && <LicenceSeats licenceId={row.id} />}
       {row !== null && <LicenceRights licenceId={row.id} version={row.version} />}
+      {row !== null && <LicenceRenewal row={row} onRenewed={onClose} />}
     </Modal>
   );
 }

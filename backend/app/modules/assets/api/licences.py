@@ -29,6 +29,7 @@ from app.core.errors import ProblemDetail, ServiceUnavailable
 from app.core.recent_auth import RecentAuth
 from app.modules.assets.domain.licences import KEY_MAX, MAX_KEYS, MAX_OPTIONS, OPTION_MAX
 from app.modules.assets.infra.models import SoftwareLicence, SoftwareLicenceType
+from app.modules.assets.service import licence_expiry
 from app.modules.assets.service import licences as service
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
@@ -530,6 +531,71 @@ async def delete_licence(
         session, subject, licence_id, expected_version=version, source=source_of(request)
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class SoftwareLicenceRenewIn(BaseModel):
+    """A renewal (WP-065 L6; REQ-SAM-019 AC2): the new expiry date, or one renewal period on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expires_on: date | None = Field(
+        default=None,
+        description="The new expiry date, later than the current one. Omitted: the current date"
+        " moved on by the licence's renewal period (monthly, quarterly, half-yearly, annual or"
+        " its custom months).",
+    )
+
+
+class SoftwareLicenceReminderOut(BaseModel):
+    """An expiry reminder recorded for the licence's current expiry date."""
+
+    days: int = Field(description="The lead time: 60, 30 or 7 days before expiry.")
+    sent: bool = Field(description="False: passed over (already past when the date was set).")
+
+
+@router.post(
+    "/licences/{licence_id}/renew",
+    summary="Renew a software licence",
+    responses=WRITE,
+    dependencies=[
+        audited(
+            "software.licence_renewed", object_type="software_licence", object_param="licence_id"
+        )
+    ],
+)
+async def renew_licence(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    licence_id: uuid.UUID,
+    body: SoftwareLicenceRenewIn,
+    session: TenantSession,
+    subject: Manage,
+    version: ExpectedVersion,
+    response: Response,
+    request: Request,
+) -> SoftwareLicenceOut:
+    """Move the expiry date on (If-Match); the history keeps the previous one."""
+    row = await licence_expiry.renew(
+        session, subject, licence_id, body.expires_on, expected_version=version,
+        source=source_of(request),
+    )  # fmt: skip
+    set_etag(response, row.version)
+    return SoftwareLicenceOut.of(row, cost=service.sees_money(subject))
+
+
+@router.get(
+    "/licences/{licence_id}/reminders",
+    summary="A software licence's expiry reminders for its current expiry date",
+    responses={404: WRITE[404]},
+)
+async def licence_reminders(
+    licence_id: uuid.UUID, session: TenantSession, subject: View
+) -> list[SoftwareLicenceReminderOut]:
+    """Longest lead time first; empty without an expiry date or before the first is reached."""
+    row = await service.licence(session, subject, licence_id)
+    found = await licence_expiry.reminders_of(session, row)
+    return [
+        SoftwareLicenceReminderOut(days=days, sent=sent)
+        for days, sent in sorted(found.items(), reverse=True)
+    ]
 
 
 @router.post(
