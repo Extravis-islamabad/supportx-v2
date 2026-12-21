@@ -1943,6 +1943,51 @@
         "type": "object"
       }
     },
+    "assets.software_allocation.changed": {
+      "1": {
+        "description": "A licence was allocated, or the allocation released (WP-065 L4; REQ-SAM-013).",
+        "properties": {
+          "allocation_id": {
+            "format": "uuid",
+            "title": "Allocation Id",
+            "type": "string"
+          },
+          "change": {
+            "enum": [
+              "allocated",
+              "released"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "installation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installation Id"
+          },
+          "licence_id": {
+            "format": "uuid",
+            "title": "Licence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allocation_id",
+          "licence_id",
+          "installation_id",
+          "change"
+        ],
+        "title": "SoftwareAllocationChanged",
+        "type": "object"
+      }
+    },
     "assets.software_catalogue.changed": {
       "1": {
         "description": "A software manufacturer, category or type was added, changed, merged or removed.",
@@ -1967,6 +2012,52 @@
           "item_id"
         ],
         "title": "SoftwareCatalogueChanged",
+        "type": "object"
+      }
+    },
+    "assets.software_installation.changed": {
+      "1": {
+        "description": "A title was installed on an asset, or uninstalled (WP-065 L4; REQ-SAM-005).\n\nIDs and changed field names only (rule 5c): never a key or its hint.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "change": {
+            "enum": [
+              "created",
+              "uninstalled"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "installation_id": {
+            "format": "uuid",
+            "title": "Installation Id",
+            "type": "string"
+          },
+          "title_id": {
+            "format": "uuid",
+            "title": "Title Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "installation_id",
+          "asset_id",
+          "title_id",
+          "change",
+          "changed_fields"
+        ],
+        "title": "SoftwareInstallationChanged",
         "type": "object"
       }
     },

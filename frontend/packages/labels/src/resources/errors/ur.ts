@@ -1005,14 +1005,22 @@ export const ur: LabelResource = {
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
   'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
   'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
+  'errors.field.software_allocation_one_target': 'تنصیب یا فرد میں سے ایک منتخب کریں، دونوں نہیں۔',
+  'errors.field.software_installation_uninstalled':
+    'یہ سافٹ ویئر ان انسٹال ہو چکا ہے، اس لیے اس کے لیے لائسنس مختص نہیں ہو سکتا۔',
+  'errors.field.software_licence_expired':
+    'اس لائسنس کی میعاد ختم ہو چکی ہے، اس لیے اسے مختص نہیں کیا جا سکتا۔',
   'errors.field.software_licence_line_no_title':
     'یہ خریداری آرڈر لائن کسی سافٹ ویئر کا نام نہیں بتاتی۔',
   'errors.field.software_licence_line_not_software':
     'یہ خریداری آرڈر لائن سافٹ ویئر کے لیے نہیں ہے۔',
   'errors.field.software_licence_line_other_title':
     'یہ خریداری آرڈر لائن کسی دوسرے سافٹ ویئر کے لیے ہے۔',
+  'errors.field.software_licence_other_title': 'یہ لائسنس کسی اور سافٹ ویئر کے لیے ہے۔',
   'errors.field.software_licence_title_gone':
     'یہ سافٹ ویئر ہٹا دیا گیا ہے، اس لیے اس کا لائسنس وصول نہیں کیا جا سکتا۔',
+  'errors.field.software_licence_wrong_target':
+    'اس لائسنس کی قسم دوسرے طریقے سے گنی جاتی ہے: کمپیوٹر یا افراد۔',
   'errors.field.software_suite_in_suite': 'سوئٹ میں دوسرا سوئٹ نہیں ہو سکتا۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
@@ -1660,12 +1668,18 @@ export const ur: LabelResource = {
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',
   'errors.sla_target_not_found': 'اس واقعے کا ایسا کوئی SLA ہدف نہیں ہے۔',
   'errors.sla_test_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.software_allocation_exists': 'یہ لائسنس یہاں پہلے سے مختص ہے۔',
+  'errors.software_allocation_not_found': 'یہ تخصیص نہیں ملی۔',
   'errors.software_category_exists': 'کسی اور زمرے کا یہی نام ہے۔',
   'errors.software_category_in_use_one':
     '1 سافٹ ویئر ٹائٹل یہ زمرہ استعمال کرتا ہے۔ پہلے اسے منتقل کریں۔',
   'errors.software_category_in_use_other':
     '{{count}} سافٹ ویئر ٹائٹلز یہ زمرہ استعمال کرتے ہیں۔ پہلے انہیں منتقل کریں۔',
   'errors.software_category_not_found': 'یہ زمرہ نہیں ملا۔',
+  'errors.software_installation_exists': 'یہ سافٹ ویئر اس اثاثے پر پہلے سے انسٹال ہے۔',
+  'errors.software_installation_not_found': 'یہ تنصیب نہیں ملی۔',
+  'errors.software_licence_full':
+    'اس لائسنس کی تمام {{allowed}} نشستیں استعمال میں ہیں۔ ایک واپس لیں یا مزید خریدیں۔',
   'errors.software_licence_keys_unreadable':
     'یہ لائسنس کیز ابھی پڑھی نہیں جا سکتیں۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
   'errors.software_licence_not_found': 'یہ لائسنس نہیں ملا۔',

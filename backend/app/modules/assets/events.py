@@ -495,7 +495,39 @@ class SoftwareLicenceChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class SoftwareInstallationChanged(DomainEvent):
+    """A title was installed on an asset, or uninstalled (WP-065 L4; REQ-SAM-005).
+
+    IDs and changed field names only (rule 5c): never a key or its hint.
+    """
+
+    event_type: ClassVar[str] = "assets.software_installation.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_installation"
+
+    installation_id: uuid.UUID
+    asset_id: uuid.UUID
+    title_id: uuid.UUID
+    change: Literal["created", "uninstalled"]
+    changed_fields: list[str]
+
+
+class SoftwareAllocationChanged(DomainEvent):
+    """A licence was allocated, or the allocation released (WP-065 L4; REQ-SAM-013)."""
+
+    event_type: ClassVar[str] = "assets.software_allocation.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_allocation"
+
+    allocation_id: uuid.UUID
+    licence_id: uuid.UUID
+    installation_id: uuid.UUID | None
+    change: Literal["allocated", "released"]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    SoftwareAllocationChanged,
+    SoftwareInstallationChanged,
     SoftwareLicenceChanged,
     SoftwareLicenceTypeChanged,
     SoftwareTitleChanged,

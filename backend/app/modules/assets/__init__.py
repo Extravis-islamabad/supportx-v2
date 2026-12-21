@@ -41,6 +41,7 @@ from app.core.modules import ModuleSpec
 from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
 from app.modules.assets.api.financials import router as financials_router
+from app.modules.assets.api.installations import router as installations_router
 from app.modules.assets.api.labels import router as labels_router
 from app.modules.assets.api.licences import router as licences_router
 from app.modules.assets.api.records import router as records_router
@@ -226,6 +227,7 @@ module = ModuleSpec(
         records_router,
         software_router,  # /software/... (WP-065 L1): its own prefix
         licences_router,  # /software/licences, /software/licence-types (WP-065 L2)
+        installations_router,  # installations and allocations (WP-065 L4)
     ],
     events=EVENTS,
     feature=FEATURE,

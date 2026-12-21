@@ -1673,3 +1673,116 @@ class SoftwareSuiteMember(TenantKeyed, Base):
     member_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     created_by: Mapped[uuid.UUID | None]
+
+
+class SoftwareInstallation(TenantEntity):
+    """A title on an asset (WP-065 L4; REQ-SAM-005): imported or added by hand (`source`).
+
+    Never refused for want of a seat: without a free licence it stays unallocated, and L5 counts
+    it as over-deployed. `licence_key_hint` holds at most the last four characters of a key.
+    `title_version` is the software's version; `version` is the row's edit counter.
+    """
+
+    __tablename__ = "software_installations"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "asset_id"],
+            ["assets.tenant_id", "assets.id"],
+            name="fk_software_installations_asset",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "title_id"],
+            ["software_titles.tenant_id", "software_titles.id"],
+            name="fk_software_installations_title",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("source IN ('manual', 'import')", name="source"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_installations_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_installations_live",
+            "tenant_id",
+            "asset_id",
+            "title_id",
+            text("coalesce(title_version, '')"),
+            unique=True,
+            postgresql_where=text("uninstalled_at IS NULL AND deleted_at IS NULL"),
+        ),
+        Index("ix_software_installations_title", "tenant_id", "title_id"),
+        Index("ix_software_installations_asset", "tenant_id", "asset_id"),
+    )
+
+    asset_id: Mapped[uuid.UUID] = mapped_column()
+    title_id: Mapped[uuid.UUID] = mapped_column()
+    title_version: Mapped[str | None] = mapped_column(String(100))
+    user_id: Mapped[uuid.UUID | None] = mapped_column()
+    source: Mapped[str] = mapped_column(String(10))
+    licence_key_hint: Mapped[str | None] = mapped_column(String(4))
+    installed_on: Mapped[date | None] = mapped_column(Date)
+    uninstalled_at: Mapped[datetime | None] = mapped_column()
+
+
+class SoftwareAllocation(TenantEntity):
+    """A licence given to an installation or a person (WP-065 L4; REQ-SAM-013).
+
+    Exactly one target. `released_at` and its reason end it (an uninstall, by hand, a move). The
+    cap is the service's, under the licence's row lock (AC2).
+    """
+
+    __tablename__ = "software_allocations"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "licence_id"],
+            ["software_licences.tenant_id", "software_licences.id"],
+            name="fk_software_allocations_licence",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "installation_id"],
+            ["software_installations.tenant_id", "software_installations.id"],
+            name="fk_software_allocations_installation",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("(installation_id IS NULL) <> (user_id IS NULL)", name="one_target"),
+        CheckConstraint(
+            "release_reason IS NULL OR release_reason IN ('uninstalled', 'by_hand', 'moved')",
+            name="release_reason",
+        ),
+        CheckConstraint("(released_at IS NULL) = (release_reason IS NULL)", name="released"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_allocations_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_allocations_live_installation",
+            "tenant_id",
+            "licence_id",
+            "installation_id",
+            unique=True,
+            postgresql_where=text(
+                "installation_id IS NOT NULL AND released_at IS NULL AND deleted_at IS NULL"
+            ),
+        ),
+        Index(
+            "uq_software_allocations_live_user",
+            "tenant_id",
+            "licence_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text(
+                "user_id IS NOT NULL AND released_at IS NULL AND deleted_at IS NULL"
+            ),
+        ),
+        Index(
+            "ix_software_allocations_live_licence",
+            "tenant_id",
+            "licence_id",
+            postgresql_where=text("released_at IS NULL AND deleted_at IS NULL"),
+        ),
+        Index("ix_software_allocations_installation", "tenant_id", "installation_id"),
+    )
+
+    licence_id: Mapped[uuid.UUID] = mapped_column()
+    installation_id: Mapped[uuid.UUID | None] = mapped_column()
+    user_id: Mapped[uuid.UUID | None] = mapped_column()
+    released_at: Mapped[datetime | None] = mapped_column()
+    release_reason: Mapped[str | None] = mapped_column(String(20))

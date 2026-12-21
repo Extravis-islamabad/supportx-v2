@@ -484,6 +484,9 @@ ROUTES = [
             "assets.software_catalogue.changed",
             "assets.software_licence.changed",
             "assets.software_licence_type.changed",
+            # WP-065 L4: installations and allocations change the same screens' counts.
+            "assets.software_installation.changed",
+            "assets.software_allocation.changed",
         ),
         _software_changed,
     ),

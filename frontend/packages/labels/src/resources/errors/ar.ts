@@ -930,10 +930,17 @@ export const ar: LabelResource = {
   'errors.field.site_not_found': 'هذا الموقع غير موجود.',
   'errors.field.sla_test_field_unknown': 'هذا ليس حقلاً يمكن لشروط اتفاقية الخدمة استخدامه.',
   'errors.field.sla_test_value_invalid': 'هذه القيمة غير صالحة لهذا الحقل.',
+  'errors.field.software_allocation_one_target': 'اختر تثبيتًا أو شخصًا، وليس كليهما.',
+  'errors.field.software_installation_uninstalled':
+    'أُلغي تثبيت هذا البرنامج، لذا لا يمكن تخصيص ترخيص له.',
+  'errors.field.software_licence_expired': 'انتهت صلاحية هذا الترخيص، لذا لا يمكن تخصيصه.',
   'errors.field.software_licence_line_no_title': 'بند أمر الشراء هذا لا يحدد برنامجًا.',
   'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
   'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
+  'errors.field.software_licence_other_title': 'هذا الترخيص لبرنامج آخر.',
   'errors.field.software_licence_title_gone': 'أُزيل هذا البرنامج، لذا لا يمكن استلام الترخيص له.',
+  'errors.field.software_licence_wrong_target':
+    'يُحتسب نوع هذا الترخيص بالطريقة الأخرى: أجهزة أو أشخاص.',
   'errors.field.software_suite_in_suite': 'لا يمكن أن تحتوي الحزمة على حزمة أخرى.',
   'errors.field.sso_certificate_expired': 'انتهت صلاحية الشهادة. اطلب شهادة سارية من مزوّد الهوية.',
   'errors.field.sso_certificate_missing': 'لا تحتوي البيانات الوصفية على شهادة توقيع.',
@@ -1524,6 +1531,8 @@ export const ar: LabelResource = {
     'تحقق هدف اتفاقية مستوى الخدمة هذا أو توقف، لذا لم يعد بالإمكان تغيير موعد استحقاقه.',
   'errors.sla_target_not_found': 'لا يوجد لهذه الحادثة هدف اتفاقية مستوى خدمة كهذا.',
   'errors.sla_test_record_not_found': 'هذا السجل غير موجود أو غير متاح لك.',
+  'errors.software_allocation_exists': 'هذا الترخيص مخصّص هنا بالفعل.',
+  'errors.software_allocation_not_found': 'لم يُعثر على هذا التخصيص.',
   'errors.software_category_exists': 'هناك فئة أخرى بهذا الاسم.',
   'errors.software_category_in_use_few': 'تستخدم {{count}} عناوين برمجيات هذه الفئة. انقلها أولًا.',
   'errors.software_category_in_use_many': 'يستخدم {{count}} عنوانًا هذه الفئة. انقلها أولًا.',
@@ -1532,6 +1541,10 @@ export const ar: LabelResource = {
   'errors.software_category_in_use_two': 'يستخدم عنوانا برنامج هذه الفئة. انقلهما أولًا.',
   'errors.software_category_in_use_zero': 'لا تستخدم أي عناوين برمجيات هذه الفئة.',
   'errors.software_category_not_found': 'لم يُعثر على هذه الفئة.',
+  'errors.software_installation_exists': 'هذا البرنامج مثبّت بالفعل على هذا الأصل.',
+  'errors.software_installation_not_found': 'لم يُعثر على هذا التثبيت.',
+  'errors.software_licence_full':
+    'جميع مقاعد هذا الترخيص ({{allowed}}) مستخدمة. حرّر مقعدًا أو اشترِ المزيد.',
   'errors.software_licence_keys_unreadable':
     'لا يمكن قراءة مفاتيح الترخيص هذه الآن. حاول لاحقًا أو تواصل مع المسؤول.',
   'errors.software_licence_not_found': 'لم يُعثر على هذا الترخيص.',

@@ -45,6 +45,7 @@ import {
 
 import { Problems } from '../admin/incidents/shared';
 import { useAssetSaveProblems } from '../assets/problems';
+import { InstallationsTab } from './InstallationsTab';
 import { LicencesTab } from './LicencesTab';
 
 const VIEWS: SoftwareTitleView[] = ['all', 'suites', 'unidentified', 'prohibited'];
@@ -90,6 +91,11 @@ export function SoftwarePage() {
         destroyOnHidden
         items={[
           { key: 'licences', label: t('software.tab.licences'), children: <LicencesTab /> },
+          {
+            key: 'installations',
+            label: t('software.tab.installations'),
+            children: <InstallationsTab />,
+          },
           { key: 'titles', label: t('software.tab.titles'), children: <Titles /> },
           {
             key: 'manufacturers',
