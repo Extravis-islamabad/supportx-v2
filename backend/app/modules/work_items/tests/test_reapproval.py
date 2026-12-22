@@ -28,8 +28,10 @@ def moved(minutes: int) -> Snapshot:
 
 # partial REQ-CHG-053: covers criteria 1, 2, 3; missing: AC1 only in the pure domain: no end-to-end
 #   test that moving the window resets the CAB approval, and the CAB notification is never asserted.
-#   (also: test_change_reapproval_api.py::the test named for it; test_change_reapproval_api.py::the
-#   test named for it; approvals.test.tsx::CHG-042: ... (renders change-changes-since))
+#   (also: test_change_reapproval_api.py::
+#   test_ac2_a_raised_risk_sends_the_change_back_for_approval; test_change_reapproval_api.py::
+#   test_ac3_changes_since_approval_field_by_field; approvals.test.tsx:: CHG-042: ... (renders
+#   change-changes-since))
 def test_ac1_a_window_moved_beyond_the_tolerance_restarts() -> None:
     changes = compare(APPROVED, moved(180), DEFAULT_POLICY)
     assert [c.field for c in changes] == ["window_start", "window_end"]

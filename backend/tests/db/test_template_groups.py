@@ -30,8 +30,8 @@ async def listed(world: World, org: Org, user: uuid.UUID) -> set[str]:
 # partial REQ-PRB-021: covers criteria 1, 2; missing: AC1 proven via the template list API and
 #   create refusal; the create form's picker not checked in the UI. AC2 only checked for the admin
 #   (who sees everything), not for a technician outside the group who has problem access. (also:
-#   test_template_groups.py::the test named for it; qa-wp020c.test.tsx::PRB-021, -022 AC2: a
-#   template may be limited to groups, off )
+#   test_template_groups.py:: test_a_template_for_requesters_is_for_everyone; qa-wp020c.test.tsx::
+#   PRB-021, -022 AC2: a template may be limited to groups, off )
 async def test_ac1_only_the_groups_members_are_offered_it(world: World) -> None:
     a = world.a
     made = await limited(world, a, [a.ga])

@@ -37,8 +37,9 @@ def test_the_appendix_a_model_is_valid() -> None:
 )
 # partial REQ-CHG-027: covers criteria 1, 2; missing: AC1 four stages are asserted on the path
 #   model, not in the UI rail; AC2 only that the minor path skips the CAB approval; required fields
-#   of skipped stages not asserted (also: test_changes_api.py::the test named for it;
-#   test_changes_domain.py::the test named for it)
+#   of skipped stages not asserted (also: test_changes_api.py::
+#   test_a_standard_change_is_approved_at_creation_and_says_why; test_changes_domain.py::
+#   test_a_completing_status_moves_on_to_the_next_stage)
 def test_each_type_has_its_path(path: str, stages: tuple[str, ...]) -> None:
     assert CHANGE_MODEL.path(path).stages == stages
 

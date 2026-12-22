@@ -50,10 +50,11 @@ async def hits(world: World, org: Org) -> list[Any]:
 # partial REQ-PRB-068: covers criteria 2; missing: AC2 proven. AC1 (default 5-on-same-CI-in-7-days
 #   rule notifying the CI's support group) untested: only the category+site default is exercised
 #   (and the seeded defaults list shows just that one). AC3 not asserted with AI features explicitly
-#   switched off. (also: test_repeat_rules.py::the test named for it;
-#   test_problem_notifications.py::test_d16_a_new_set_of_repeated_incidents_tells_their_group;
-#   test_repeat_rules.py::the test named for it; repeat-rules.test.tsx::PRB-068: the default rule in
-#   words, and a new one is added)
+#   switched off. (also: test_repeat_rules.py::
+#   test_ac2_a_handled_set_opens_again_only_for_new_incidents; test_problem_notifications.py::
+#   test_d16_a_new_set_of_repeated_incidents_tells_their_group; test_repeat_rules.py::
+#   test_admins_manage_rules_the_default_is_only_switched_off; repeat-rules.test.tsx:: PRB-068: the
+#   default rule in words, and a new one is added)
 async def test_ten_in_one_category_and_site_open_one_hit(world: World) -> None:
     a = world.a
     category = await a_category(world, a)

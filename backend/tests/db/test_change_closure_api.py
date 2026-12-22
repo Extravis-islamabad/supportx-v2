@@ -96,8 +96,8 @@ async def closed_change(world: World, org: Org) -> dict[str, Any]:
 
 # partial REQ-CHG-088: covers criteria 1; missing: AC1 'shows in its count' not asserted. AC2 (task
 #   scheduled outside the change window warns) and AC3 (overdue implementation task marked on the
-#   change and in my tasks) untested. (also: closure.test.tsx::CHG-088: a task shows the stage it is
-#   for)
+#   change and in my tasks) untested. (also: closure.test.tsx:: CHG-088: a task shows the stage it
+#   is for)
 async def test_a_task_belongs_to_the_stage_it_was_made_in(world: World) -> None:
     a = world.a
     item = await to_planning(world, a)
@@ -196,7 +196,7 @@ async def test_closing_waits_for_child_changes_and_never_loops(world: World) -> 
 
 # partial REQ-CHG-096: covers criteria 1; missing: AC1: the refusal is asserted only as reason
 #   'children_open'; the message naming the child is not. AC2 (warning mode: confirm, history lists
-#   the open child) untested. (also: closure.test.tsx::CHG-096: the children say closing waits; one
+#   the open child) untested. (also: closure.test.tsx:: CHG-096: the children say closing waits; one
 #   is added by its)
 async def test_a_closing_move_is_refused_while_a_child_is_open(world: World) -> None:
     a = world.a
@@ -292,7 +292,7 @@ async def test_the_review_is_written_without_asking_for_approval_again(
 #   reminder tests cover only the window reminder (CHG-105), and no test references
 #   review_reminded_at. AC2 is only partly covered: the due_for_review view lists past-due changes
 #   and leaves out future ones, but nothing asserts it updates live. (also:
-#   test_change_closure_api.py::the test named for it)
+#   test_change_closure_api.py:: test_the_change_list_has_its_own_views)
 async def test_the_review_date_is_kept_with_the_change(world: World) -> None:
     a = world.a
     item = await a_change(world, a)
@@ -429,8 +429,8 @@ async def _in_review(world: World, org: Org) -> dict[str, Any]:
 # partial REQ-CHG-101: covers criteria 1, 2; missing: AC1: for the change with an open child the API
 #   test asserts only 'skipped', not its reason code; the reason text is shown only from a mocked
 #   job result in the UI test. AC2 holds for close/cancel; approval state not checked. (also:
-#   changes.test.tsx::CHG-101: picked changes close together; ... skips say why;
-#   test_change_closure_api.py::the test named for it)
+#   changes.test.tsx:: CHG-101: picked changes close together; ... skips say why;
+#   test_change_closure_api.py:: test_bulk_cancel_with_a_reason_and_bulk_delete)
 async def test_bulk_close_closes_what_may_close_and_says_why_the_rest_did_not(
     world: World,
 ) -> None:
@@ -470,14 +470,14 @@ async def _listed(world: World, org: Org, view: str) -> set[str]:
 
 
 # partial REQ-CHG-098: covers parts of criteria only; missing: AC1: the 'pending_approval' view
-#   tested is not per
-#   user ('a pending decision for the user'), and no test shows a change leaving it live after a
-#   decision. AC2: only 5 of the roughly 15 built-in views (awaiting_cab, in_implementation,
-#   emergency, due_for_review, pending_approval) are checked, and not in a fresh tenant. AC3 (the
-#   list address can be bookmarked and reopens the same view) is not tested: the frontend test
-#   checks only the API view parameter, not the URL. (also: test_changes_api.py::the test named for
-#   it; test_changes_api.py::test_the_change_list_s_pending_approval_view_holds_changes_a;
-#   changes.test.tsx::template C: lists changes with path, type, risk, stage, stat)
+#   tested is not per user ('a pending decision for the user'), and no test shows a change leaving
+#   it live after a decision. AC2: only 5 of the roughly 15 built-in views (awaiting_cab,
+#   in_implementation, emergency, due_for_review, pending_approval) are checked, and not in a fresh
+#   tenant. AC3 (the list address can be bookmarked and reopens the same view) is not tested: the
+#   frontend test checks only the API view parameter, not the URL. (also: test_changes_api.py::
+#   test_the_change_list_carries_each_row_s_type_and_risk; test_changes_api.py::
+#   test_the_change_list_s_pending_approval_view_holds_changes_at_a_stage_approval;
+#   changes.test.tsx:: template C: lists changes with path, type, risk, stage, stat)
 async def test_the_change_list_has_its_own_views(world: World) -> None:
     """In implementation now, emergency changes and due for review list exactly theirs; the CAB's
     own view is offered too, and those with no filter equivalent say so for export.
@@ -528,7 +528,8 @@ async def test_the_change_list_has_its_own_views(world: World) -> None:
 
 # partial REQ-CHG-037: covers criteria 1, 2; missing: AC1 take sets the owner (bulk take), but the
 #   list updating live is not asserted; AC2 is shown through a business rule setting the group, not
-#   a group assignment rule (also: test_change_notifications.py::the test named for it)
+#   a group assignment rule (also: test_change_notifications.py::
+#   test_req_chg_107_a_business_rule_on_changes_sets_the_group_and_names_itself)
 async def test_bulk_assign_and_take_follow_the_group_rule(world: World) -> None:
     """Assign sets the group and owner where the owner is in it, and skips the rest with why
     (D-154a); take makes the technician the owner of each change they may take.

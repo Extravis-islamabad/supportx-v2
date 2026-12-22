@@ -265,7 +265,7 @@ async def test_a_level_names_a_board_that_exists(world: World) -> None:
 # partial REQ-CHG-045: covers criteria 1; missing: AC1 the test world has no mail configured, but
 #   'no mail' is not stated explicitly; AC2 single-use and AC3 wrong-reader email links are tested
 #   for service request approvals only (test_public_links_api.py), not changes (also:
-#   test_changes_api.py::test_qa_flow_4_a_normal_change_end_to_end)
+#   test_changes_api.py:: test_qa_flow_4_a_normal_change_end_to_end)
 async def test_an_optional_members_vote_is_advisory_and_never_counts(world: World) -> None:
     """Haider: an optional member may record a reject; the level's outcome ignores it."""
     a = world.a

@@ -46,15 +46,15 @@ async def post(
 # partial REQ-PRB-036: covers criteria 1, 3, 4; missing: AC1, AC3 (live marker on incident in e2e)
 #   and AC4 proven. AC2 (menu has the same number of entries in the same order after marking) is not
 #   asserted: the UI test only finds 'Remove known error' in the menu. (also:
-#   test_known_errors_api.py::test_database_search_retire_on_resolve_and_suggestions;
-#   problems.spec.ts::a known error shows live on its incident and is found in the;
-#   problems.test.tsx::known error: the marker, one action that flips in place, and)
+#   test_known_errors_api.py:: test_database_search_retire_on_resolve_and_suggestions;
+#   problems.spec.ts:: a known error shows live on its incident and is found in the;
+#   problems.test.tsx:: known error: the marker, one action that flips in place, and)
 # partial REQ-PRB-034: covers criteria 3; missing: AC1 (knowledge search from the workaround editor
 #   pre-filled with the problem title) has no test and no knowledge search exists in
 #   ProblemAnalysis.tsx. AC2 (a history entry and notifying followers on a workaround save) is not
 #   asserted. AC3 is proven only on the API side (403 and edit_solution=false); no UI test shows the
-#   solution tab read-only. (also:
-#   test_known_errors_api.py::test_a_role_without_the_rights_cannot_write_the_workaround)
+#   solution tab read-only. (also: test_known_errors_api.py::
+#   test_a_role_without_the_rights_cannot_write_the_workaround)
 async def test_marking_needs_something_written_and_removing_needs_a_reason(world: World) -> None:
     a = world.a
     record = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
@@ -106,11 +106,11 @@ async def test_marking_needs_something_written_and_removing_needs_a_reason(world
 
 # partial REQ-PRB-038: covers criteria 1, 2; missing: AC1 and AC2 proven. AC3 suggestions hidden for
 #   known errors the technician may not see is untested (only cross-tenant search is checked, not
-#   suggestions or same-tenant scope). (also: knownErrorTool.test.tsx::suggests, then links and
+#   suggestions or same-tenant scope). (also: knownErrorTool.test.tsx:: suggests, then links and
 #   inserts the workaround (nothing sen)
 # partial REQ-PRB-037: covers criteria 1, 3; missing: AC2: no test asserts that linked-incident
 #   counts update live. The code comment at KnownErrors.tsx:51 claims it, but no test checks it.
-#   (also: problems.test.tsx::the known error database lists what matches, retired ones ma)
+#   (also: problems.test.tsx:: the known error database lists what matches, retired ones ma)
 # partial REQ-PRB-042: covers criteria 1; missing: AC2 (portal known issue withdrawn live) and AC3
 #   (technician article review flag) not asserted
 async def test_database_search_retire_on_resolve_and_suggestions(world: World) -> None:
@@ -303,7 +303,7 @@ async def test_the_review_is_a_closure_rule_for_p1_and_the_listed_priorities(
 #   are all untested.
 # partial REQ-PRB-049: covers criteria 1; missing: AC1 in-app decision and approval_status asserted,
 #   but the live display of the decision is not; AC2 (approval-pending list filter) and AC3
-#   (two-stage order) not asserted (also: problems.test.tsx::approvals: the named approver approves
+#   (two-stage order) not asserted (also: problems.test.tsx:: approvals: the named approver approves
 #   through the decision )
 async def test_problem_approvals_decide_and_accept_a_known_error_without_a_fix(
     world: World,
@@ -424,8 +424,8 @@ async def test_messages_go_to_sets_and_to_each_linked_incident(world: World) -> 
 
 # partial REQ-PRB-055: covers criteria 1, 2, 4; missing: AC1, AC2, AC4 proven (preview, untick,
 #   resolution copied and resolved, follow_up_of history). AC3 an incident blocked by its closure
-#   rules listed with the reason while the rest move is untested. (also:
-#   followUpLive.test.tsx::QA10-P1-09: the drawer moves on when the channel says the jo)
+#   rules listed with the reason while the rest move is untested. (also: followUpLive.test.tsx::
+#   QA10-P1-09: the drawer moves on when the channel says the jo)
 async def test_follow_up_resolves_the_chosen_linked_incidents(world: World) -> None:
     """partial REQ-PRB-055, D-140 Q1: preview, untick, then each incident resolved by its own
     rules."""

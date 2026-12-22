@@ -35,7 +35,8 @@ def test_req_rel_014_every_status_has_a_stage_and_a_category_and_one_completing_
 # partial REQ-CHG-023: covers criteria 1; missing: Cited test asserts no AC (start stage/counter
 #   only). AC1 only at the pure engine model level (no admin save of a change stage refused). AC2
 #   (status in use cannot be deleted, only disabled) and AC3 (reports group by stage, status, status
-#   category) untested for changes. (also: test_changes_api.py::the test named for it)
+#   category) untested for changes. (also: test_changes_api.py::
+#   test_a_change_starts_in_submission_with_its_own_counter)
 def test_a_model_without_a_completing_status_or_with_unknown_names_is_refused() -> None:
     with pytest.raises(StageModelError) as refused:
         StageModel(

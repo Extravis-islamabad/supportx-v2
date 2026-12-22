@@ -202,9 +202,9 @@ async def test_an_incident_records_the_actual_downtime_it_caused(world: World) -
 
 # partial REQ-CHG-064: covers criteria 1, 2; missing: server side covered (event -> scheduled CI
 #   downtime; clock -> active with outbox event); the CI page updating live without refresh is not
-#   asserted for either criterion (also:
-#   test_cmdb_downtimes.py::test_a_change_downtime_mirrors_once_and_follows_its_edits;
-#   test_cmdb_downtimes.py::test_the_clock_moves_each_downtime_once)
+#   asserted for either criterion (also: test_cmdb_downtimes.py::
+#   test_a_change_downtime_mirrors_once_and_follows_its_edits; test_cmdb_downtimes.py::
+#   test_the_clock_moves_each_downtime_once)
 async def test_a_changes_planned_downtime_and_its_removal_send_the_event(world: World) -> None:
     a = world.a
     change = await a_change(world, a)

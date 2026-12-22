@@ -133,7 +133,7 @@ async def test_lane_b_an_approver_without_changes_view_is_told_with_the_public_s
 # partial REQ-CHG-046: covers criteria 1; missing: AC1 access is 'public' while pending and 'none'
 #   after deciding, and the approver decides from the portal, but the approval view's content is not
 #   asserted; AC2 unresolved conflicts at the top of the approval view not tested (also:
-#   test_portal_changes_api.py::the test named for it)
+#   test_portal_changes_api.py:: test_ac3_a_requester_approver_decides_from_the_portal)
 async def test_lane_b_a_decided_approval_gives_no_public_side_any_more(world: World) -> None:
     from app.modules.work_items.service.change_notifications import SOURCE  # noqa: PLC0415
 
@@ -219,7 +219,7 @@ async def test_lane_b_a_mention_of_someone_who_cannot_see_it_tells_nobody(world:
 
 # partial REQ-CHG-105: covers criteria 1, 2; missing: criterion 1: implementer reminder asserted
 #   (sweep at 30 min before) but the link in the reminder is not asserted, nor the 1-hour default
-#   (also: test_change_notifications.py::the test named for it)
+#   (also: test_change_notifications.py:: test_a_canceled_change_is_never_reminded)
 async def test_each_reminder_is_sent_once_and_a_moved_window_reminds_again(
     world: World,
 ) -> None:
@@ -266,10 +266,9 @@ async def test_a_canceled_change_is_never_reminded(world: World) -> None:
     assert await _sweep(world, a, start - timedelta(minutes=30)) == 0  # AC2
 
 
-# unproven REQ-CHG-103: Tests use named users on a status rule. AC1
-#   (notify the CAB role on awaiting CAB reaches every current CAB member) and AC2 (a role recipient
-#   reaches current holders, not those at rule time) are not asserted. (also:
-#   notifications.test.tsx::CHG-103: a change rule fires on the statuses chosen, saved a)
+# unproven REQ-CHG-103: Tests use named users on a status rule. AC1 (notify the CAB role on awaiting
+#   CAB reaches every current CAB member) and AC2 (a role recipient reaches current holders, not
+#   those at rule time) are not asserted.
 async def test_a_status_rule_reaches_its_people_but_never_one_who_cannot_see_it(
     world: World,
 ) -> None:

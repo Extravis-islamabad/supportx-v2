@@ -233,8 +233,8 @@ describe('console: problems', () => {
   // partial REQ-PRB-010: covers criteria 1, 2; missing: AC1/AC2 shown only on the from-incident
   //   path of the create form (reported by = creator, default template sent), not a plain
   //   title-only console create; AC3 (appears in every open problems list within one second) not
-  //   asserted (also:
-  //   test_problems_api.py::test_a_problem_from_one_incident_is_prefilled_and_linked)
+  //   asserted (also: test_problems_api.py::
+  //   test_a_problem_from_one_incident_is_prefilled_and_linked)
   it('creates one from an incident: prefilled, similar problems shown, linked on save', async () => {
     window.history.pushState({}, '', `/problems/new?incident=${INC_ID}`);
     const fake = api({

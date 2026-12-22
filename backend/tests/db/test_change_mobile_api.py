@@ -47,8 +47,10 @@ async def test_req_chg_110_a_decision_from_the_mobile_app_is_recorded_as_the_app
 # partial REQ-CHG-025: covers criteria 1, 2, 3; missing: AC1 refusal shown for console, mobile and
 #   bulk close only; rules, workflows and AI agent paths not tested; AC2 same-transaction move
 #   asserted at domain level plus API flow, not transactionality itself (also:
-#   test_change_closure_api.py::the test named for it; test_changes_domain.py::the test named for
-#   it; test_changes_api.py::test_approval_outcomes_are_not_a_persons_move)
+#   test_change_closure_api.py::
+#   test_bulk_close_closes_what_may_close_and_says_why_the_rest_did_not; test_changes_domain.py::
+#   test_a_completing_status_moves_on_to_the_next_stage; test_changes_api.py::
+#   test_approval_outcomes_are_not_a_persons_move)
 async def test_req_chg_110_ac2_a_move_from_the_app_follows_the_console_rules(
     world: World,
 ) -> None:

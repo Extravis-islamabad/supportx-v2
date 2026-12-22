@@ -154,9 +154,10 @@ async def test_waiting_for_my_approval_counts_and_falls_when_decided(
 
 # partial REQ-CHG-109: covers criteria 1, 2; missing: AC3 says a requester CAB member approves from
 #   the portal; tests use a requester line manager, never a requester on a board. (also:
-#   changes.test.tsx::shows where a change stands and its planned window, refreshe;
-#   test_portal_changes_api.py::the test named for it; test_portal_changes_api.py::the test named
-#   for it; changes.test.tsx::decides a change approval through the change route)
+#   changes.test.tsx:: shows where a change stands and its planned window, refreshe;
+#   test_portal_changes_api.py:: test_a_requester_raises_and_follows_a_change_without_its_internals;
+#   test_portal_changes_api.py:: test_ac3_a_requester_approver_decides_from_the_portal;
+#   changes.test.tsx:: decides a change approval through the change route)
 async def test_the_requester_channel_hears_the_stage_status_and_planned_window(
     world: World, app_db: Database
 ) -> None:

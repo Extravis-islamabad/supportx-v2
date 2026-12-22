@@ -42,8 +42,8 @@ async def patch(
 #   on PATCH); the read-only UI for a technician without the right is not asserted (UI test covers a
 #   hidden root cause with edit allowed). AC1: UI sends only the edited field, but 'one history
 #   entry for the root cause only' is not asserted on the history. AC3 pasted image stored as
-#   attachment and surviving sanitising untested. (also: problems.test.tsx::analysis: impact
-#   figures, a locked root cause, and symptoms ; problems.spec.ts::analysis written in place shows
+#   attachment and surviving sanitising untested. (also: problems.test.tsx:: analysis: impact
+#   figures, a locked root cause, and symptoms ; problems.spec.ts:: analysis written in place shows
 #   live; a linked incident move)
 # partial REQ-PRB-018: covers criteria 1; missing: AC1 only shown as root cause and symptoms
 #   accepted on API create, not tied to a template with the analysis section; AC2 (template without
@@ -142,12 +142,12 @@ async def test_analysis_fields_are_for_problems_and_need_the_right_on_create(
 
 # partial REQ-PRB-033: covers criteria 1; missing: AC2 (total worklog time = sum of linked
 #   incidents' worklogs; only UI formatting of fake minutes) and AC3 (cost figures and hiding
-#   without cost permission) not asserted (also: problems.spec.ts::analysis written in place shows
+#   without cost permission) not asserted (also: problems.spec.ts:: analysis written in place shows
 #   live; a linked incident move)
 # partial REQ-PRB-032: covers criteria 2, 3; missing: AC1 (change on an affected CI in the panel)
 #   not asserted; changes are listed as a pending source. AC2: the e2e opens the evidence tab after
 #   the link, so it does not strictly prove a live add to an already-open timeline (also:
-#   problems.spec.ts::analysis written in place shows live; a linked incident move)
+#   problems.spec.ts:: analysis written in place shows live; a linked incident move)
 async def test_impact_and_evidence_count_only_incidents_you_may_see(world: World) -> None:
     a, b = world.a, world.b
     prb = (await new_problem(world, a, a.admin, group_id=str(a.ga))).json()
@@ -319,9 +319,9 @@ async def test_merge_moves_the_incidents_and_undo_puts_them_back(world: World) -
 #   each incident and on the problem) is not tested. AC2 is only partly covered: a 409
 #   incident_has_problem error, a move offered and a move done, but nothing asserts the move is
 #   recorded on all three records. AC3 (the incident shows the problem's status, updating live) is
-#   not tested. (also:
-#   test_problems_api.py::test_one_problem_from_many_incidents_moves_only_what_was_con;
-#   problems.test.tsx::QA10-P1-02: from one incident another problem causes, the mo)
+#   not tested. (also: test_problems_api.py::
+#   test_one_problem_from_many_incidents_moves_only_what_was_confirmed; problems.test.tsx::
+#   QA10-P1-02: from one incident another problem causes, the mo)
 async def test_unlinking_incidents_one_or_in_bulk(world: World) -> None:
     """partial REQ-PRB-043 (WP-044b s2): unlink with history on both; the incident's edit counts."""
     a = world.a
@@ -389,13 +389,13 @@ async def test_unlinking_incidents_one_or_in_bulk(world: World) -> None:
 
 
 # partial REQ-PRB-045: covers parts of criteria only; missing: The cited test is about related
-#   problems, not
-#   releases. Release tests show the caused_problem/caused_by_release label pair on both sides, but
-#   history on both records is not asserted (AC1 incomplete). AC2 (one causing release, a second
-#   asks to replace) untested. (also: test_release_open_work.py::the test named for it;
-#   test_parts_api.py::test_release_links_show_on_the_record_s_side_only; problems.test.tsx::lane C
-#   WP-058b: the release that caused the problem shows, o; releases.test.tsx::REL-053 AC2: a failed
-#   release makes its problem, linked, and)
+#   problems, not releases. Release tests show the caused_problem/caused_by_release label pair on
+#   both sides, but history on both records is not asserted (AC1 incomplete). AC2 (one causing
+#   release, a second asks to replace) untested. (also: test_release_open_work.py::
+#   test_ac2_a_failed_release_makes_its_problem_and_follow_up; test_parts_api.py::
+#   test_release_links_show_on_the_record_s_side_only; problems.test.tsx:: lane C WP-058b: the
+#   release that caused the problem shows, o; releases.test.tsx:: REL-053 AC2: a failed release
+#   makes its problem, linked, and)
 async def test_related_problems_show_on_both_and_go_through_the_generic_link(world: World) -> None:
     """partial REQ-PRB-045 (WP-044b s2): related problems, on both records, removable from
     either."""

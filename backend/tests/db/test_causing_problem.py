@@ -1,7 +1,5 @@
-"""An incident's causing problem, as incident technicians see it.
-
-WP-044c D14; partial REQ-PRB-071.
-"""
+"""An incident's causing problem, as incident technicians see it (WP-044c D14;
+partial REQ-PRB-071)."""
 
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import CONSOLE, World, problem, role
@@ -17,8 +15,8 @@ ROOT_CAUSE = "<p>The relay's queue fills at nine.</p>"
 
 # partial REQ-PRB-071: covers criteria 1, 2; missing: AC1 proven (API, UI, e2e). AC2 accepted as 403
 #   or 404 rather than the stated 403. AC3: root cause hidden is asserted, but the 'unless the
-#   tenant allows it' path is untested. (also: causing.test.tsx::PRB-071: its ID, status, known
-#   error marker, workaround and ; problems.spec.ts::WP-044c in Arabic: the causing problem on an
+#   tenant allows it' path is untested. (also: causing.test.tsx:: PRB-071: its ID, status, known
+#   error marker, workaround and ; problems.spec.ts:: WP-044c in Arabic: the causing problem on an
 #   incident, the r)
 async def test_incident_technicians_see_the_problem_narrowly(world: World) -> None:
     a, b = world.a, world.b
@@ -78,8 +76,9 @@ async def test_no_cause_reads_as_null(world: World) -> None:
 # partial REQ-PRB-075: covers criteria 1; missing: AC1 proven for ID, title and root cause (notes
 #   not explicitly checked). AC2 shown after linking but only on a fresh GET; the live portal update
 #   within one second is not asserted. AC3 a requester following a known issue notified once on
-#   resolve untested. (also: test_known_problem_domain.py::the test named for it;
-#   requests.test.tsx::PRB-075: says the issue is known and being worked on, never )
+#   resolve untested. (also: test_known_problem_domain.py::
+#   test_open_or_paused_is_being_worked_on_resolved_or_closed_is_fixed; requests.test.tsx:: PRB-075:
+#   says the issue is known and being worked on, never )
 async def test_the_requester_is_told_it_is_known_never_the_problem(
     world: World,
 ) -> None:

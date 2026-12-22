@@ -165,11 +165,10 @@ describe('console: a change’s tasks, children and closing (WP-045d S1)', () =>
     });
   });
 
-  // unproven REQ-CHG-095: Neither criterion is asserted. The tests show
-  //   that closing takes a closure code and a description, and that the description is saved. AC1
-  //   (the dialog shows only the missing required fields) is not checked: no test shows a filled
-  //   field being left out. AC2 (the close summary shows the review result and actual downtime) is
-  //   not tested at all. (also: test_change_closure_api.py::the test named for it)
+  // unproven REQ-CHG-095: Neither criterion is asserted. The tests show that closing takes a
+  //   closure code and a description, and that the description is saved. AC1 (the dialog shows only
+  //   the missing required fields) is not checked: no test shows a filled field being left out. AC2
+  //   (the close summary shows the review result and actual downtime) is not tested at all.
   it('unproven REQ-CHG-095: closing asks for the code and takes a description', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     const fake = api({

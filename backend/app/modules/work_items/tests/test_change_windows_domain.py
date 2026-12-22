@@ -112,10 +112,10 @@ def test_d156_b_outside_every_maintenance_window_is_a_warning() -> None:
 #   conflict) is not tested for changes. AC3 is only partly covered: freeze, outside-maintenance and
 #   change-versus-release overlap are tested; same-CI change overlap, a CI in another change's
 #   downtime, and an implementer booked twice are not (role_booked covers releases only). (also:
-#   test_change_windows_api.py::the test named for it;
-#   test_change_windows_api.py::test_conflicts_list_the_freeze_the_maintenance_window_and_wh;
-#   test_release_conflicts_api.py::the test named for it; test_release_conflicts_api.py::the test
-#   named for it)
+#   test_change_windows_api.py:: test_a_blocking_freeze_refuses_the_change_s_window_with_why;
+#   test_change_windows_api.py:: test_conflicts_list_the_freeze_the_maintenance_window_and_why;
+#   test_release_conflicts_api.py:: test_ac1_ac2_releases_and_changes_meet_and_part_live;
+#   test_release_conflicts_api.py:: test_a_shared_ci_and_a_double_booked_manager_conflict)
 def test_another_change_at_the_same_site_or_in_the_same_group_overlaps_as_a_warning() -> None:
     me = uuid.uuid4()
     same_site = Planned(uuid.uuid4(), MON + H, MON + 3 * H, SITE, None)

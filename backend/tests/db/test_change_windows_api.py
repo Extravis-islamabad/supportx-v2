@@ -140,10 +140,10 @@ async def test_a_window_checks_its_own_values(world: World) -> None:
 # partial REQ-CHG-076: covers criteria 1, 2, 3; missing: criterion 1: calendar-drag path not tested;
 #   criterion 2: 'overrides freeze' marker on the change not asserted (only
 #   passed_window_ids/history field); criterion 3: audit row asserted by outcome only, not its
-#   user/window/reason (also: schedule.test.tsx::a window in a blocking freeze is refused, and
-#   without the ov;
-#   test_change_windows_api.py::test_the_freeze_override_is_decided_at_its_scope_audited_and;
-#   test_change_windows_api.py::test_a_technician_without_the_permission_cannot_pass_a_freez)
+#   user/window/reason (also: schedule.test.tsx:: a window in a blocking freeze is refused, and
+#   without the ov; test_change_windows_api.py::
+#   test_the_freeze_override_is_decided_at_its_scope_audited_and_in_history;
+#   test_change_windows_api.py:: test_a_technician_without_the_permission_cannot_pass_a_freeze)
 async def test_a_blocking_freeze_refuses_the_change_s_window_with_why(
     world: World,
 ) -> None:
@@ -189,13 +189,14 @@ async def test_d156_c_a_weekly_freeze_blocks_every_week(world: World) -> None:
     assert afternoon.status_code == 200, afternoon.text
 
 
-# partial REQ-CHG-077: covers criteria 1; missing: The test named the test named for it actually
-#   tests a freeze block, not maintenance windows. AC1 is only partly covered: an
-#   outside-maintenance conflict is asserted, but the setting is tenant-wide or scoped by group, not
-#   'must fall in a maintenance window' on a change type. AC2 (maintenance windows shown as a
-#   calendar layer) is not tested: calendar.test.tsx shows only the freeze layer. (also:
-#   test_change_windows_api.py::test_d156_the_tenant_can_make_outside_maintenance_block;
-#   test_change_windows_domain.py::test_d156_b_outside_every_maintenance_window_is_a_warning)
+# partial REQ-CHG-077: covers criteria 1; missing: The test once named for 077
+#   (test_a_blocking_freeze_refuses_the_change_s_window_with_why) tests a freeze block, not
+#   maintenance windows. AC1 is only partly covered: an outside-maintenance conflict is asserted,
+#   but the setting is tenant-wide or scoped by group, not 'must fall in a maintenance window' on a
+#   change type. AC2 (maintenance windows shown as a calendar layer) is not tested:
+#   calendar.test.tsx shows only the freeze layer. (also: test_change_windows_api.py::
+#   test_d156_the_tenant_can_make_outside_maintenance_block; test_change_windows_domain.py::
+#   test_d156_b_outside_every_maintenance_window_is_a_warning)
 async def test_conflicts_list_the_freeze_the_maintenance_window_and_why(world: World) -> None:
     a = world.a
     sat = SOON + timedelta(days=12, hours=22)  # far from the other tests' times
@@ -302,7 +303,7 @@ async def test_the_freeze_override_is_decided_at_its_scope_audited_and_in_histor
 # partial REQ-CHG-038: covers criteria 2, 4; missing: AC1 opening the change manager role and
 #   reading its permissions via the admin API/UI not tested (only domain grant catalogue tests); AC3
 #   a change-manager-only user moving a change to closure not tested; AC4 only that change_manager
-#   is listed among built-in roles (also: test_access_api.py::test_roles_lifecycle_with_etags)
+#   is listed among built-in roles (also: test_access_api.py:: test_roles_lifecycle_with_etags)
 async def test_a_technician_without_the_permission_cannot_pass_a_freeze(world: World) -> None:
     a = world.a
     item = await a_group_change(world, a)
@@ -677,8 +678,8 @@ async def test_d156_a_normal_change_in_a_freeze_is_still_refused(world: World) -
 
 # partial REQ-CHG-074: covers criteria 1; missing: criterion 1 only shows a later freeze then holds
 #   the change (on start), not a conflict appearing within 1 s; criterion 2 ('no conflicts found' +
-#   time) not tested; criterion 3 resolve-on-both-sides only tested between releases
-#   in test_release_conflicts_api.py, not live
+#   time) not tested; criterion 3 resolve-on-both-sides only tested between releases in
+#   test_release_conflicts_api.py, not live
 async def test_d156_a_freeze_added_after_the_cab_passed_another_still_holds_the_change(
     world: World,
 ) -> None:

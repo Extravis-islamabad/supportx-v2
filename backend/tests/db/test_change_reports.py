@@ -186,8 +186,8 @@ async def test_a_group_scoped_viewer_counts_only_their_groups_changes(
 # partial REQ-CHG-116: covers criteria 2; missing: AC1: the dashboard's widgets run in a new tenant,
 #   but it is not asserted that they show success rate and emergency share. AC3 (a change closing
 #   updates the dashboard within 2 s, live) untested; the scale test measures query time only.
-#   (also: test_change_reports.py::the test named for it; reports.test.tsx::a change report drills
-#   down to the change list)
+#   (also: test_change_reports.py:: test_ac2_each_chart_drills_down_to_the_same_changes;
+#   reports.test.tsx:: a change report drills down to the change list)
 async def test_ac1_the_changes_dashboard_is_listed_to_who_may_report_on_changes(
     world: World,
 ) -> None:

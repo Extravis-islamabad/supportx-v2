@@ -63,7 +63,7 @@ async def act(
 #   untested (AC3); no systematic console-action vs API permission parity check (AC4).
 # partial REQ-PRB-003: covers criteria 1; missing: AC2 (prefix change to PBM, old PRB-1 still opens)
 #   and AC3 (next number below highest used refused) not asserted for problems (also:
-#   test_problem_lifecycle.py::test_problems_are_a_registered_type)
+#   test_problem_lifecycle.py:: test_problems_are_a_registered_type)
 async def test_a_problem_has_its_own_ids_and_stays_in_its_tenant(world: World) -> None:
     a, b = world.a, world.b
     first = await new_problem(world, a, a.tech_a, group_id=str(a.ga))
@@ -85,12 +85,12 @@ async def test_a_problem_has_its_own_ids_and_stays_in_its_tenant(world: World) -
 
 # partial REQ-PRB-023: covers criteria 1, 2; missing: AC1 and AC2 proven. AC3: on_hold is asserted
 #   to be in the paused category, but the target-date countdown pausing is never asserted. (also:
-#   test_problem_lifecycle.py::test_the_appendix_transitions;
-#   test_problem_lifecycle.py::test_the_appendix_statuses_and_categories)
+#   test_problem_lifecycle.py:: test_the_appendix_transitions; test_problem_lifecycle.py::
+#   test_the_appendix_statuses_and_categories)
 # partial REQ-PRB-024: covers criteria 2; missing: AC2 only as server refusal naming root_cause
 #   alone (missing == [root_cause]) and a UI message naming it; no prompt dialog asserted. AC1
 #   (status refused on edit/PATCH) and AC3 (closed time set only by close, direct write refused) not
-#   asserted for problems (also: problems.test.tsx::QA10-P1-04: a move refused for an empty field
+#   asserted for problems (also: problems.test.tsx:: QA10-P1-04: a move refused for an empty field
 #   names the fiel)
 async def test_the_life_cycle_and_on_hold_resuming_where_it_was(world: World) -> None:
     a = world.a
@@ -216,7 +216,7 @@ async def test_a_problem_gets_a_target_date_and_no_first_response(world: World) 
 # partial REQ-PRB-005: covers criteria 1; missing: AC1 proven (before_start field error). AC2:
 #   root_cause_category is only listed as a report dimension; no report run grouping closed problems
 #   by it. AC3: disabling a category hiding it for new problems while kept on old ones not asserted.
-#   (also: test_problem_reports.py::test_d15_the_problem_source_offers_its_own_figures)
+#   (also: test_problem_reports.py:: test_d15_the_problem_source_offers_its_own_figures)
 async def test_a_problems_own_fields(world: World) -> None:
     """partial REQ-PRB-005, -006: type and root cause from the tenant's lists; the outage window."""
     a = world.a
@@ -287,8 +287,8 @@ async def causes(world: World, org: Org, incident: dict[str, Any]) -> list[str]:
 
 # partial REQ-PRB-011: covers criteria 1, 2; missing: AC1 subject prefill proven (API, UI, e2e) but
 #   category prefill never asserted. AC2 proven (caused_by on both, link history on both). AC3
-#   (attachments offered, not copied unless chosen) untested. (also: problems.test.tsx::creates one
-#   from an incident: prefilled, similar problems sh; problems.spec.ts::a problem from an incident:
+#   (attachments offered, not copied unless chosen) untested. (also: problems.test.tsx:: creates one
+#   from an incident: prefilled, similar problems sh; problems.spec.ts:: a problem from an incident:
 #   prefilled, a similar one shown, )
 async def test_a_problem_from_one_incident_is_prefilled_and_linked(world: World) -> None:
     """partial REQ-PRB-011 AC1, AC2: the incident's values, then caused by on both, with history."""
@@ -353,7 +353,7 @@ async def test_a_problem_from_one_incident_is_prefilled_and_linked(world: World)
 # partial REQ-PRB-012: covers criteria 1, 2; missing: AC1/AC2 proven (all linked by job;
 #   already-caused listed and moved only when confirmed). AC3: new problem's history listing every
 #   incident linked at creation not asserted. AC4: >1000 refused only checked as a bare 422, the
-#   limit explanation (code/params) not asserted. (also: problems.test.tsx::QA10-P1-02: from one
+#   limit explanation (code/params) not asserted. (also: problems.test.tsx:: QA10-P1-02: from one
 #   incident another problem causes, the mo)
 async def test_one_problem_from_many_incidents_moves_only_what_was_confirmed(
     world: World,
@@ -427,9 +427,9 @@ async def test_one_problem_from_many_incidents_moves_only_what_was_confirmed(
 # partial REQ-PRB-014: covers criteria 1; missing: AC1 essentially proven (similar listed, e2e shows
 #   it while the form is open; 1 s bound not measured). AC2 'link to this problem instead' (links
 #   incidents, no new problem) untested. AC3 only checked across tenants, not a same-tenant problem
-#   the user may not see; known errors in the list untested. (also: problems.spec.ts::a problem from
-#   an incident: prefilled, a similar one shown, ; problems.test.tsx::creates one from an incident:
-#   prefilled, similar problems sh)
+#   the user may not see; known errors in the list untested. (also: problems.spec.ts:: a problem
+#   from an incident: prefilled, a similar one shown, ; problems.test.tsx:: creates one from an
+#   incident: prefilled, similar problems sh)
 async def test_similar_problems_only_open_and_visible(world: World) -> None:
     """partial REQ-PRB-014 AC1, AC3."""
     a, b = world.a, world.b
@@ -492,12 +492,12 @@ async def test_a_copy_has_the_fields_a_marked_title_and_names_the_original(world
 
 # partial REQ-PRB-053: covers criteria 1; missing: AC1 proven. AC2 follow-up action turned into a
 #   change linked to review and problem untested. AC3 review printed with the problem and read-only
-#   after close untested. (also:
-#   test_known_errors_api.py::test_the_review_is_a_closure_rule_for_p1_and_the_listed_prio)
+#   after close untested. (also: test_known_errors_api.py::
+#   test_the_review_is_a_closure_rule_for_p1_and_the_listed_priorities)
 # partial REQ-PRB-017: covers criteria 1; missing: AC1 proven (standard and major_problem seeded).
 #   AC2 template default group filling the create form and AC3 disabled template not offered yet
-#   still opening on existing problems are untested for problems. (also: problems.spec.ts::the major
-#   problem template walks the guided analysis)
+#   still opening on existing problems are untested for problems. (also: problems.spec.ts:: the
+#   major problem template walks the guided analysis)
 async def test_the_major_problem_template_runs_the_guided_life_cycle(world: World) -> None:
     """partial REQ-PRB-017 AC1 (two templates), REQ-PRB-025 AC1 (the guided steps, review before
     close)."""
@@ -597,13 +597,13 @@ async def test_a_template_chooses_only_a_life_cycle_of_its_type(world: World) ->
 
 # partial REQ-PRB-029: covers criteria 1, 3; missing: AC1 and AC3 proven (access to that problem
 #   only; removal ends access, 2 history rows + audit). AC2 investigator notified of public notes
-#   untested. (also:
-#   test_problems_api.py::test_an_investigator_logs_only_their_own_time_and_may_step_d)
+#   untested. (also: test_problems_api.py::
+#   test_an_investigator_logs_only_their_own_time_and_may_step_down)
 # partial REQ-PRB-070: covers criteria 1, 3; missing: AC1 shown with a group-scope role in no group
 #   (404 and empty list), not a member seeing its own groups' problems; AC2 (publish to portal
 #   disabled with reason) not asserted; AC3 only that the system role exists, not that it can be
-#   copied and changed (also:
-#   test_problem_manager_role.py::test_the_problem_manager_works_every_problem_and_reads_incid)
+#   copied and changed (also: test_problem_manager_role.py::
+#   test_the_problem_manager_works_every_problem_and_reads_incidents)
 async def test_an_investigator_works_one_problem_and_nothing_more(world: World) -> None:
     """AC1 access to that problem only; AC3 removal ends it, with history; audited (ADR-040)."""
     a = world.a

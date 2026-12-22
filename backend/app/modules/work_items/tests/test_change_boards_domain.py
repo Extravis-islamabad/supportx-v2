@@ -30,9 +30,10 @@ HIGH = ChangeFacts("normal", "high", "s-hq", None)
 # partial REQ-CHG-041: covers criteria 1, 2; missing: AC1: no history entry naming the mapping is
 #   asserted (only board_reason on approval rows); mapping by service is never tested
 #   (type/risk/site only). AC2 'the change says so' only via board_reason on the API; UI shows only
-#   the mapped case. (also: test_change_boards_api.py::the test named for it;
-#   test_change_boards_api.py::the test named for it; approvals.test.tsx::CHG-042: each approval
-#   names its board and why)
+#   the mapped case. (also: test_change_boards_api.py::
+#   test_ac1_the_mapped_board_approves_by_its_rule; test_change_boards_api.py::
+#   test_ac2_the_default_board_without_members_routes_to_admins; approvals.test.tsx:: CHG-042: each
+#   approval names its board and why)
 def test_ac1_the_mapped_board_reviews_and_says_why() -> None:
     chosen = choose([DEFAULT, EMERGENCY, PAYROLL], HIGH)
     assert (chosen.board_ids, chosen.reason) == (("b-pay",), "mapped")
