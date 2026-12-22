@@ -184,6 +184,7 @@ async def test_an_order_that_leaves_receiving_answers_404_and_leaves_the_list(
         assert took.status_code == 201, took.text
         return dict(took.json()["order"])
 
+    waiting = await _ordered(world, a, f"Still {stamp}")  # stays ordered: the list is not empty
     received = await _ordered(world, a, f"Full {stamp}")
     assert (await receive(received, 20))["status"] == "received"
     closed = await _ordered(world, a, f"Short {stamp}")
@@ -201,4 +202,4 @@ async def test_an_order_that_leaves_receiving_answers_404_and_leaves_the_list(
         )
     listed = await world.call("GET", BASE, a, a.tech_c, params={"q": stamp})
     assert listed.status_code == 200, listed.text
-    assert listed.json()["items"] == []
+    assert [i["id"] for i in listed.json()["items"]] == [waiting["id"]]  # only the one left
