@@ -4,7 +4,7 @@ A team lead works its own groups' changes like a technician (edit, assign, close
 groups) and only reads the others. It runs no change advisory board, makes no emergency
 override and changes nothing tenant-wide. Separation of duties still holds for it: it never
 approves a change it implements or owns, nor, under the strict tenant setting, one its own
-group implements (REQ-CHG-039).
+group implements (partial REQ-CHG-039).
 """
 
 import uuid
@@ -94,7 +94,8 @@ async def test_a_team_lead_works_its_groups_changes_and_reads_the_others(world: 
 
 
 async def test_a_team_lead_never_approves_a_change_it_implements(world: World) -> None:
-    """REQ-CHG-039 for a lead: named the implementer after the approval opened, it is refused."""
+    """partial REQ-CHG-039 for a lead: named the implementer after the approval opened, it is
+    refused."""
     a = world.a
     await _only_team_lead(world, a, a.tech_a)
     await manager_of(world, a.requester, a.tech_a)  # the lead approves as the line manager

@@ -109,6 +109,10 @@ async def _fail(world: World, item: dict[str, object]) -> None:
         await conn.close()
 
 
+# partial REQ-PRB-013: covers criteria 1; missing: AC2 (create from a CI fills configuration items
+#   involved) and AC3 (source field records origin) not asserted; AC1's problem-side display is from
+#   fake data only (also: problems.test.tsx:: lane C WP-058b: the release that caused the problem
+#   shows, o)
 async def test_req_rel_053_ac2_a_failed_release_makes_its_problem_and_follow_up(
     world: World,
 ) -> None:

@@ -26,17 +26,18 @@ response and never reaches this function twice.
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Conflict, PermissionDenied, ValidationFailed
-from app.modules.identity_access import Subject
-from app.modules.organization import existing_unit_ids
+from app.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
+from app.modules.identity_access import Subject, user_names
+from app.modules.organization import existing_unit_ids, site_names
 from app.modules.procurement.domain import purchase_orders as rules
 from app.modules.procurement.domain import receiving
 from app.modules.procurement.domain.purchase_orders import Line, PoLineKind, PoStatus
@@ -48,6 +49,7 @@ from app.modules.procurement.infra.models import (
     PurchaseOrder,
     PurchaseOrderLine,
 )
+from app.modules.procurement.service import approvals_port
 from app.modules.procurement.service import purchase_orders as orders
 from app.modules.procurement.service.receivers import (
     AssetReceipt,
@@ -60,6 +62,7 @@ from app.modules.procurement.service.receivers import (
     consumable_receiver,
     licence_receiver,
 )
+from app.modules.procurement.service.vendors import vendor_names
 from app.shared.db.display_ids import next_display_number
 from app.shared.events import record_event
 from app.shared.history import Change, Source
@@ -72,24 +75,13 @@ APPROVAL_KIND = "purchase_order"  # the subject kind B2 registers with the appro
 
 # --- receiving ----------------------------------------------------------------------------------
 
-# --- who approved an order (work_items' approvals engine, registered there: no import cycle) ---
-#
-# work_items imports assets, which imports procurement, so procurement can't import work_items:
-# the engine registers its generic `approvers_of(session, kind, subject_id)` here at import.
-
-ApproversLookup = Callable[[AsyncSession, str, uuid.UUID], Awaitable[frozenset[uuid.UUID]]]
-_APPROVERS: list[ApproversLookup] = []
-
-
-def register_approvers_lookup(lookup: ApproversLookup) -> None:
-    """work_items registers its subject approvals' `approvers_of` (one; a second replaces it)."""
-    _APPROVERS[:] = [lookup]
-
 
 async def _approvers(session: AsyncSession, order_id: uuid.UUID) -> frozenset[uuid.UUID]:
-    if not _APPROVERS:  # fail closed: separation can't be checked, so don't receive
+    """Who approved the order (the approvals engine, registered by work_items: approvals_port)."""
+    registered = approvals_port.engine_or_none()
+    if registered is None:  # fail closed: separation can't be checked, so don't receive
         raise Conflict(code="receiving_unavailable")
-    return await _APPROVERS[0](session, APPROVAL_KIND, order_id)
+    return await registered.approvers_of(session, APPROVAL_KIND, order_id)
 
 
 Made = Literal["licences", "assets", "stock", "counted"]
@@ -313,7 +305,9 @@ class _Made:
                     source=self.source,
                 ),
             )
-            return replace(counted, made="assets", assets=tuple(refs))
+            # A line naming no catalogue product (free text) makes nothing: counted, as before
+            # assets received them (lane A, the coordinator 12-17).
+            return replace(counted, made="assets", assets=tuple(refs)) if refs else counted
         if kind is PoLineKind.CONSUMABLE and (to_stock := consumable_receiver()) is not None:
             assert self.site_id is not None  # noqa: S101 - refused above without a site
             refs_ = await to_stock(
@@ -328,7 +322,7 @@ class _Made:
                     source=self.source,
                 ),
             )
-            return replace(counted, made="stock", stock=tuple(refs_))
+            return replace(counted, made="stock", stock=tuple(refs_)) if refs_ else counted
         return counted  # services, or no receiver yet: received, nothing else made
 
     def _common(self, row: PurchaseOrderLine) -> dict[str, Any]:
@@ -373,6 +367,15 @@ async def receipts_of(session: AsyncSession, order_id: uuid.UUID) -> list[PoRece
     )
 
 
+async def receiver_names(session: AsyncSession, receipts: list[PoReceipt]) -> dict[str, str]:
+    """{user id: display name} of who took each receipt in (identity_access's public names).
+
+    Names only, in the session's tenant, never contact data: the order's Received card shows
+    "RCV-1 · 22 Dec · Aisha Store" to anyone who may read the order, without users.view (lane A).
+    """
+    return await user_names(session, sorted({str(r.received_by) for r in receipts}))
+
+
 async def receipt_lines(
     session: AsyncSession, receipt_ids: Sequence[uuid.UUID]
 ) -> list[PoReceiptLine]:
@@ -384,3 +387,163 @@ async def receipt_lines(
             select(PoReceiptLine).where(PoReceiptLine.receipt_id.in_(list(receipt_ids)))
         )
     )
+
+
+# --- receive-only reads (B3-3: mobile receiving, lane C) ---------------------------------------
+#
+# A store-keeper may hold purchase_orders.receive without .view. These reads give them exactly
+# what receiving needs, and NO money (no price, cost, tax, total, currency amount or cost
+# centre): the orders in a receivable state, and one such order's lines with what is still open.
+# The receive right is granted with scope "all" only (its PermissionSpec), so there is no
+# narrower scope to apply; if a site scope is ever added, these reads must filter by it.
+
+RECEIVABLE_PAGE_MAX = 100
+
+
+@dataclass(frozen=True, slots=True)
+class ReceivableLine:
+    """One line of an order being received: what it is and how many are still to come."""
+
+    id: uuid.UUID
+    kind: PoLineKind
+    item_text: str
+    quantity: int
+    received_quantity: int
+
+    @property
+    def open(self) -> int:
+        """How many are still to come."""
+        return max(self.quantity - self.received_quantity, 0)
+
+
+@dataclass(frozen=True, slots=True)
+class ReceivableOrder:
+    """An order in a receivable state, as receiving shows it (no money)."""
+
+    id: uuid.UUID
+    display_id: str
+    title: str
+    status: str
+    version: int
+    vendor_name: str
+    deliver_site_id: uuid.UUID | None
+    deliver_site_name: str | None
+    needed_by: date | None
+    created_at: datetime
+    lines: tuple[ReceivableLine, ...]
+
+    @property
+    def open_lines(self) -> int:
+        """Lines with something still to come."""
+        return sum(1 for line in self.lines if line.open > 0)
+
+    @property
+    def open_units(self) -> int:
+        """Units still to come, all lines together."""
+        return sum(line.open for line in self.lines)
+
+
+def _like(text: str) -> str:
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+async def _receivable_rows(
+    session: AsyncSession, rows: list[PurchaseOrder]
+) -> list[ReceivableOrder]:
+    if not rows:
+        return []
+    by_order: dict[uuid.UUID, list[ReceivableLine]] = {r.id: [] for r in rows}
+    for line in await session.scalars(
+        select(PurchaseOrderLine)
+        .where(PurchaseOrderLine.purchase_order_id.in_(list(by_order)))
+        .order_by(PurchaseOrderLine.purchase_order_id, PurchaseOrderLine.position)
+    ):
+        by_order[line.purchase_order_id].append(
+            ReceivableLine(
+                id=line.id,
+                kind=PoLineKind(line.kind),
+                item_text=line.item_text,
+                quantity=line.quantity,
+                received_quantity=line.received_quantity,
+            )
+        )
+    vendors = await vendor_names(session, [r.vendor_id for r in rows])
+    site_ids = [r.deliver_site_id for r in rows if r.deliver_site_id is not None]
+    sites = await site_names(session, site_ids) if site_ids else {}
+    return [
+        ReceivableOrder(
+            id=r.id,
+            display_id=r.display_id,
+            title=r.title,
+            status=r.status,
+            version=r.version,
+            vendor_name=vendors.get(str(r.vendor_id), ""),
+            deliver_site_id=r.deliver_site_id,
+            deliver_site_name=None if r.deliver_site_id is None else sites.get(r.deliver_site_id),
+            needed_by=r.needed_by,
+            created_at=r.created_at,
+            lines=tuple(by_order[r.id]),
+        )
+        for r in rows
+    ]
+
+
+def _require_receive(subject: Subject) -> None:
+    if not subject.holds(RECEIVE):
+        raise PermissionDenied(params={"permission": RECEIVE})
+
+
+async def receivable_orders(
+    session: AsyncSession,
+    subject: Subject,
+    *,
+    text: str | None = None,
+    after: tuple[datetime, uuid.UUID] | None = None,
+    limit: int = 50,
+) -> tuple[list[ReceivableOrder], tuple[datetime, uuid.UUID] | None]:
+    """Orders waiting for goods, oldest first, searched by number or title; the next cursor."""
+    _require_receive(subject)
+    statement = select(PurchaseOrder).where(
+        PurchaseOrder.deleted_at.is_(None),
+        PurchaseOrder.status.in_([s.value for s in rules.RECEIVABLE]),
+    )
+    wanted = " ".join((text or "").split())
+    if wanted:
+        pattern = _like(wanted)
+        statement = statement.where(
+            or_(
+                PurchaseOrder.display_id.ilike(pattern, escape="\\"),
+                PurchaseOrder.title.ilike(pattern, escape="\\"),
+            )
+        )
+    if after is not None:
+        statement = statement.where(tuple_(PurchaseOrder.created_at, PurchaseOrder.id) > after)
+    size = max(1, min(limit, RECEIVABLE_PAGE_MAX))
+    rows = list(
+        await session.scalars(
+            statement.order_by(PurchaseOrder.created_at, PurchaseOrder.id).limit(size + 1)
+        )
+    )
+    more = len(rows) > size
+    rows = rows[:size]
+    found = await _receivable_rows(session, rows)
+    cursor = (rows[-1].created_at, rows[-1].id) if more and rows else None
+    return found, cursor
+
+
+async def receivable_order(
+    session: AsyncSession, subject: Subject, order_id: uuid.UUID
+) -> ReceivableOrder:
+    """One order waiting for goods; not found and not receivable answer alike (404)."""
+    _require_receive(subject)
+    row = await session.scalar(
+        select(PurchaseOrder).where(
+            PurchaseOrder.id == order_id,
+            PurchaseOrder.deleted_at.is_(None),
+            PurchaseOrder.status.in_([s.value for s in rules.RECEIVABLE]),
+        )
+    )
+    if row is None:
+        raise NotFound(code="purchase_order_not_found")
+    return (await _receivable_rows(session, [row]))[0]

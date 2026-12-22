@@ -12,17 +12,18 @@ Amounts are never in a receipt; the order in the answer withholds money without
 purchase_orders.view_costs (D-164), as every order read does.
 """
 
+import base64
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
-from app.core.errors import ProblemDetail
+from app.core.errors import BadRequest, ProblemDetail
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
 from app.modules.procurement.api.po_routes import PurchaseOrderOut, _out
@@ -127,6 +128,10 @@ class ReceiptOut(BaseModel):
     id: uuid.UUID
     display_id: str
     received_by: uuid.UUID
+    # Their display name (lane A's Received card), or null when the person is gone, unnamed, or
+    # their name is withheld (an address used as a name, D-180);
+    # never contact data, and no users.view needed (identity_access's public user_names).
+    received_by_name: str | None
     received_at: datetime
     note: str | None
     site_id: uuid.UUID | None
@@ -141,11 +146,15 @@ class ReceivedOut(BaseModel):
     lines: list[ReceivedLineOut]
 
 
-def _receipt_out(receipt: PoReceipt, lines: list[ReceiptLineOut]) -> ReceiptOut:
+def _receipt_out(
+    receipt: PoReceipt, lines: list[ReceiptLineOut], names: dict[str, str]
+) -> ReceiptOut:
     return ReceiptOut(
         id=receipt.id,
         display_id=receipt.display_id,
         received_by=receipt.received_by,
+        # Null, never "": an unknown person and a withheld name (shown_name's "") read alike.
+        received_by_name=names.get(str(receipt.received_by)) or None,
         received_at=receipt.received_at,
         note=receipt.note,
         site_id=receipt.site_id,
@@ -204,6 +213,7 @@ async def receive_goods(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
                     )
                     for ln in done.lines
                 ],
+                await service.receiver_names(session, [done.receipt]),
             ),
             order=await _out(session, subject, done.order),
             lines=[
@@ -249,4 +259,132 @@ async def list_receipts(
                 line_id=ln.purchase_order_line_id, quantity=ln.quantity, serials=list(ln.serials)
             )
         )
-    return [_receipt_out(r, by_receipt[r.id]) for r in receipts]
+    names = await service.receiver_names(session, receipts)
+    return [_receipt_out(r, by_receipt[r.id], names) for r in receipts]
+
+
+# --- receive-only reads (B3-3: mobile receiving) ------------------------------------------------
+# For purchase_orders.receive holders, who may not hold purchase_orders.view. NO money: these
+# models list every field they carry, and a test pins the set.
+
+Receiving = Receive  # purchase_orders.receive
+
+
+class ReceivableLineOut(BaseModel):
+    """A line of an order being received: what it is and how many are still to come."""
+
+    id: uuid.UUID
+    kind: PoLineKind
+    item_text: str
+    quantity: int
+    received_quantity: int
+    open: int
+
+
+class ReceivableOrderOut(BaseModel):
+    """An order waiting for goods (no money)."""
+
+    id: uuid.UUID
+    display_id: str
+    title: str
+    status: str
+    version: int
+    vendor_name: str
+    deliver_site_id: uuid.UUID | None
+    deliver_site_name: str | None
+    needed_by: date | None  # when the goods are needed (lane C's phone cards)
+    open_lines: int
+    open_units: int
+
+
+class ReceivableOrderDetailOut(ReceivableOrderOut):
+    """One order waiting for goods, with its lines (no money)."""
+
+    lines: list[ReceivableLineOut]
+
+
+class ReceivableOrdersPage(BaseModel):
+    """A page of orders waiting for goods; `next_cursor` continues it (None: the last page)."""
+
+    items: list[ReceivableOrderOut]
+    next_cursor: str | None
+
+
+def _order_out(order: service.ReceivableOrder) -> dict[str, object]:
+    return {
+        "id": order.id,
+        "display_id": order.display_id,
+        "title": order.title,
+        "status": order.status,
+        "version": order.version,
+        "vendor_name": order.vendor_name,
+        "deliver_site_id": order.deliver_site_id,
+        "deliver_site_name": order.deliver_site_name,
+        "needed_by": order.needed_by,
+        "open_lines": order.open_lines,
+        "open_units": order.open_units,
+    }
+
+
+def _cursor(value: tuple[datetime, uuid.UUID] | None) -> str | None:
+    if value is None:
+        return None
+    raw = f"{value[0].isoformat()}|{value[1]}".encode()
+    return base64.urlsafe_b64encode(raw).decode()
+
+
+def _after(cursor: str | None) -> tuple[datetime, uuid.UUID] | None:
+    if not cursor:
+        return None
+    try:
+        when, ident = base64.urlsafe_b64decode(cursor.encode()).decode().split("|", 1)
+        return datetime.fromisoformat(when), uuid.UUID(ident)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise BadRequest(code="invalid_cursor") from exc
+
+
+@router.get("/receivable-orders", summary="Orders waiting for goods (receiving)")
+async def list_receivable_orders(
+    session: TenantSession,
+    subject: Receiving,
+    q: Annotated[str | None, Query(max_length=200, description="By number or title.")] = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=service.RECEIVABLE_PAGE_MAX)] = 50,
+) -> ReceivableOrdersPage:
+    """Ordered or partly received orders, oldest first (purchase_orders.receive). No money."""
+    found, more = await service.receivable_orders(
+        session, subject, text=q, after=_after(cursor), limit=limit
+    )
+    return ReceivableOrdersPage(
+        items=[ReceivableOrderOut.model_validate(_order_out(o)) for o in found],
+        next_cursor=_cursor(more),
+    )
+
+
+@router.get(
+    "/receivable-orders/{order_id}",
+    summary="One order waiting for goods (receiving)",
+    responses={404: {"model": ProblemDetail, "description": "purchase_order_not_found"}},
+)
+async def get_receivable_order(
+    order_id: uuid.UUID, session: TenantSession, subject: Receiving, response: Response
+) -> ReceivableOrderDetailOut:
+    """Its lines and what is still open (purchase_orders.receive); 404 when not receivable."""
+    order = await service.receivable_order(session, subject, order_id)
+    response.headers["ETag"] = f'"{order.version}"'
+    return ReceivableOrderDetailOut.model_validate(
+        {
+            **_order_out(order),
+            "lines": [
+                {
+                    "id": line.id,
+                    "kind": line.kind,
+                    "item_text": line.item_text,
+                    "quantity": line.quantity,
+                    "received_quantity": line.received_quantity,
+                    "open": line.open,
+                }
+                for line in order.lines
+            ],
+        }
+    )

@@ -52,6 +52,14 @@ export const en = {
   'errors.approval_closed': 'This approval is already decided or no longer needed.',
   'errors.approval_delegation_not_found': 'This delegation no longer exists.',
   'errors.approval_expired': 'This approval expired before it was decided.',
+  'errors.approval_limit_not_found': 'This approval limit no longer exists.',
+  'errors.approval_limit_overlap': 'This overlaps another approval limit for {{currency}}.',
+  'errors.approval_limits_no_band':
+    "This order's total falls outside the approval limits for {{currency}}. Ask an administrator to cover it.",
+  'errors.approval_limits_no_currency':
+    'No approval limits are set for {{currency}} orders. Ask an administrator to add them.',
+  'errors.approval_limits_stage_empty':
+    'Approval stage {{stage}} has nobody who can approve. Ask an administrator to fix the approval limits.',
   'errors.approval_not_found': 'This approval was not found.',
   'errors.approval_not_running':
     '{{display_id}} has no approval waiting, so its approvers can no longer be changed.',
@@ -63,6 +71,7 @@ export const en = {
     "You raised this, or are deciding for the person who did, so you can't approve it.",
   'errors.approval_pending': '{{display_id}} already waits for an approval.',
   'errors.approval_segregation': 'You cannot approve your own request.',
+  'errors.approvals_unavailable': "Approvals can't be requested right now. Try again later.",
   'errors.archive_busy': 'You already have two downloads running. Try again in a minute.',
   'errors.archive_too_large': 'These files come to more than {{max_mb}} MB. Pick fewer files.',
   'errors.archive_too_many_files': 'You can download up to {{max}} files at once.',
@@ -455,6 +464,9 @@ export const en = {
   'errors.field.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.field.api_key_scope_unknown': 'Choose at least one of the scopes offered.',
+  'errors.field.approval_limit_no_approvers': 'Each stage needs between 1 and 20 approvers.',
+  'errors.field.approval_limit_no_stages': 'Add at least one approval stage.',
+  'errors.field.approval_limit_range': 'The maximum must be more than the minimum.',
   'errors.field.approver_already_named': 'This person is already an approver of this stage.',
   'errors.field.approver_is_requester': 'You cannot approve your own request; name someone else.',
   'errors.field.approver_not_active': 'Choose an active person.',
@@ -496,6 +508,7 @@ export const en = {
   'errors.field.asset_salvage_above_cost':
     "The salvage value can't be more than what the asset cost.",
   'errors.field.asset_serial_number_taken': 'Asset {{asset}} already has this serial number.',
+  'errors.field.asset_serial_taken': 'Serial number {{serial}} already belongs to another asset.',
   'errors.field.asset_state_code_taken': 'Another state has this code.',
   'errors.field.asset_state_default_needed':
     'Each category needs a default state. Make another state the default instead.',
@@ -937,10 +950,16 @@ export const en = {
   'errors.field.reassign_group_required':
     'This person is in several groups: choose the one the record moves to.',
   'errors.field.receipt_no_lines': 'Add at least one line to receive.',
+  'errors.field.receipt_not_asset_product':
+    'This line’s product is no longer an asset product, so no asset can be made from it.',
+  'errors.field.receipt_not_consumable':
+    'This line’s consumable no longer exists, so its stock cannot be received.',
   'errors.field.receipt_serial_repeated': 'This serial number is already in this delivery.',
   'errors.field.receipt_serials_more_than_units': 'More serial numbers than units received.',
   'errors.field.receipt_site_required':
     'Choose the site where the goods were taken in: stock is kept per site.',
+  'errors.field.receipt_too_many_assets':
+    'Receive at most {{max}} assets at a time; take the rest in another receipt.',
   'errors.field.receive_more_than_open': 'Only {{open}} still to come on this line.',
   'errors.field.recipient_shape': 'Choose the person or group for this recipient.',
   'errors.field.recipients_required': 'Choose at least one person or group.',

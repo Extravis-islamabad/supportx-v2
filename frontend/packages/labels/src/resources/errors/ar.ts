@@ -51,6 +51,14 @@ export const ar: LabelResource = {
   'errors.approval_closed': 'تم البت في هذه الموافقة أو لم تعد مطلوبة.',
   'errors.approval_delegation_not_found': 'لم يعد هذا التفويض موجودًا.',
   'errors.approval_expired': 'انتهت صلاحية هذه الموافقة قبل البت فيها.',
+  'errors.approval_limit_not_found': 'حد الموافقة هذا لم يعد موجودًا.',
+  'errors.approval_limit_overlap': 'هذا يتداخل مع حد موافقة آخر لعملة {{currency}}.',
+  'errors.approval_limits_no_band':
+    'إجمالي هذا الأمر خارج حدود الموافقة لعملة {{currency}}. اطلب من المسؤول تغطيته.',
+  'errors.approval_limits_no_currency':
+    'لم تُحدَّد حدود موافقة لأوامر الشراء بعملة {{currency}}. اطلب من المسؤول إضافتها.',
+  'errors.approval_limits_stage_empty':
+    'لا يوجد في مرحلة الموافقة {{stage}} أحد يمكنه الموافقة. اطلب من المسؤول إصلاح حدود الموافقة.',
   'errors.approval_not_found': 'لم يتم العثور على هذه الموافقة.',
   'errors.approval_not_running':
     'لا توجد موافقة قيد الانتظار على {{display_id}}، لذا لا يمكن تغيير الموافقين.',
@@ -59,6 +67,7 @@ export const ar: LabelResource = {
   'errors.approval_own_side': 'أنت من طلب هذا أو تقرر نيابة عمّن طلبه، لذا لا يمكنك اعتماده.',
   'errors.approval_pending': '{{display_id}} ينتظر موافقة بالفعل.',
   'errors.approval_segregation': 'لا يمكنك الموافقة على طلبك بنفسك.',
+  'errors.approvals_unavailable': 'لا يمكن طلب الموافقات الآن. حاول لاحقًا.',
   'errors.archive_busy': 'لديك تنزيلان قيد التشغيل بالفعل. حاول مرة أخرى بعد دقيقة.',
   'errors.archive_too_large': 'يتجاوز حجم هذه الملفات {{max_mb}} ميغابايت. اختر ملفات أقل.',
   'errors.archive_too_many_files': 'يمكنك تنزيل {{max}} ملف كحد أقصى في المرة الواحدة.',
@@ -425,6 +434,9 @@ export const ar: LabelResource = {
   'errors.field.api_key_name_invalid': 'أدخل اسمًا لا يتجاوز 100 حرف.',
   'errors.field.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.field.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
+  'errors.field.approval_limit_no_approvers': 'تحتاج كل مرحلة من 1 إلى 20 موافِقًا.',
+  'errors.field.approval_limit_no_stages': 'أضف مرحلة موافقة واحدة على الأقل.',
+  'errors.field.approval_limit_range': 'يجب أن يكون الحد الأقصى أكبر من الحد الأدنى.',
   'errors.field.approver_already_named': 'هذا الشخص موافق في هذه المرحلة بالفعل.',
   'errors.field.approver_is_requester': 'لا يمكنك الموافقة على طلبك؛ سمِّ شخصًا آخر.',
   'errors.field.approver_not_active': 'اختر شخصًا نشطًا.',
@@ -461,6 +473,7 @@ export const ar: LabelResource = {
   'errors.field.asset_quantity_positive': 'أدخل كمية أكبر من الصفر.',
   'errors.field.asset_salvage_above_cost': 'لا يمكن أن تزيد قيمة الخردة عن تكلفة الأصل.',
   'errors.field.asset_serial_number_taken': 'الأصل {{asset}} يحمل هذا الرقم التسلسلي بالفعل.',
+  'errors.field.asset_serial_taken': 'الرقم التسلسلي {{serial}} مسجّل لأصل آخر.',
   'errors.field.asset_state_code_taken': 'حالة أخرى تستخدم هذا الرمز.',
   'errors.field.asset_state_default_needed':
     'تحتاج كل فئة إلى حالة افتراضية. اجعل حالة أخرى افتراضية بدلًا من ذلك.',
@@ -874,10 +887,16 @@ export const ar: LabelResource = {
   'errors.field.reassign_group_required':
     'هذا الشخص في عدة مجموعات: اختر المجموعة التي ينتقل إليها السجل.',
   'errors.field.receipt_no_lines': 'أضف بندًا واحدًا على الأقل للاستلام.',
+  'errors.field.receipt_not_asset_product':
+    'لم يعد منتج هذا البند منتج أصول، لذا لا يمكن إنشاء أصل منه.',
+  'errors.field.receipt_not_consumable':
+    'لم تعد المادة الاستهلاكية لهذا البند موجودة، لذا لا يمكن استلام مخزونها.',
   'errors.field.receipt_serial_repeated': 'هذا الرقم التسلسلي موجود بالفعل في هذا التسليم.',
   'errors.field.receipt_serials_more_than_units': 'الأرقام التسلسلية أكثر من الوحدات المستلمة.',
   'errors.field.receipt_site_required':
     'اختر الموقع الذي استُلمت فيه البضائع: يُحفظ المخزون لكل موقع.',
+  'errors.field.receipt_too_many_assets':
+    'استلم {{max}} أصل كحد أقصى في المرة الواحدة، واستلم الباقي في إيصال آخر.',
   'errors.field.receive_more_than_open': 'لم يتبقَّ على هذا البند سوى {{open}}.',
   'errors.field.recipient_shape': 'اختر الشخص أو المجموعة لهذا المستلم.',
   'errors.field.recipients_required': 'اختر شخصًا أو مجموعة واحدة على الأقل.',

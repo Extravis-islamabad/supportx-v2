@@ -37,6 +37,7 @@ class PoStatus(StrEnum):
 
     DRAFT = "draft"
     PENDING_APPROVAL = "pending_approval"
+    REJECTED = "rejected"  # B2: an approver said no; reopen it to change and resubmit, or cancel
     APPROVED = "approved"
     ORDERED = "ordered"
     PARTLY_RECEIVED = "partly_received"
@@ -59,6 +60,7 @@ class PoAction(StrEnum):
 
     SUBMIT = "submit"
     WITHDRAW = "withdraw"
+    REOPEN = "reopen"  # B2: a rejected order back to draft (PUR-007)
     MARK_ORDERED = "mark_ordered"
     CLOSE = "close"
     CANCEL = "cancel"
@@ -72,6 +74,12 @@ MACHINE = StatusMachine(
         },
         PoStatus.PENDING_APPROVAL: {
             PoAction.WITHDRAW: PoStatus.DRAFT,
+            PoAction.CANCEL: PoStatus.CANCELED,
+        },
+        # Approved and rejected are reached by the approvers' decision (the approvals engine's
+        # event), never by an action here (B2, ADR-060 §3).
+        PoStatus.REJECTED: {
+            PoAction.REOPEN: PoStatus.DRAFT,
             PoAction.CANCEL: PoStatus.CANCELED,
         },
         PoStatus.APPROVED: {

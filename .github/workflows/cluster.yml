@@ -139,6 +139,29 @@ jobs:
               -v "$HOME/.cache/trivy:/root/.cache/trivy" -v "$PWD/sbom:/sbom" "$TRIVY_IMAGE" \
               image --format cyclonedx --output "/sbom/$image.cdx.json" "$image:dev"
           done
+      - name: The scanner's bundled components in the web SBOM
+        # Haider 12-21: an image scan sees neither the npm packages bundled into the console nor
+        # the zxing-cpp engine compiled into its WebAssembly, so deploy/sbom/web-bundled.cdx.json
+        # names them (kept true by packages/ui/src/mobile/sbom.test.ts). Appended to Trivy's
+        # components; only a Trivy entry with the same purl as one of ours is dropped (nothing else,
+        # so no bom-ref in .dependencies is left dangling: lane B), then the MERGED file is checked.
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          web=sbom/supportx-web.cdx.json
+          jq -s '.[0] as $img | .[1] as $add | ($add.components | map(.purl)) as $ours | $img
+            | .components = ($add.components + (($img.components // [])
+                | map(select((.purl // "") as $p | ($ours | index($p)) == null))))' \
+            "$web" deploy/sbom/web-bundled.cdx.json > "$web.merged"
+          mv "$web.merged" "$web"
+          for name in barcode-detector zxing-wasm zxing-cpp; do
+            count=$(jq --arg n "$name" '[.components[] | select(.name == $n)] | length' "$web")
+            if [ "$count" != "1" ]; then
+              echo "::error::the web SBOM should list $name once, found $count"
+              exit 1
+            fi
+          done
       - name: D-174 - picomatch is in no shipped image
         # Its accepted advisory (GHSA-fc5q-39xc-vjpf) holds only while nothing shipped uses it.
         if: ${{ steps.changes.outputs.run == 'true' }}

@@ -745,6 +745,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
+    ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
+    ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5
     ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     # WP-065 L1, the software catalogue (REQ-SAM-001..004).

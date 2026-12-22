@@ -44,3 +44,60 @@ export function useUpdateProcurementSettings() {
     },
   });
 }
+
+// B2: purchase order approval limits (purchase_orders.configure): per currency, bands of an
+// order's total (incl. tax) and their stages. Live through the tenant broadcast
+// `procurement.approval_limits_changed`.
+export type ApprovalLimit = components['schemas']['ApprovalLimitOut'];
+export type ApprovalLimitInput = components['schemas']['ApprovalLimitIn'];
+export type ApprovalLimitPatch = components['schemas']['ApprovalLimitPatch'];
+
+export const approvalLimitsKey = ['procurement', 'approval-limits'] as const;
+
+/** Every band, by currency then position. */
+export function useApprovalLimits(enabled = true) {
+  return useQuery({
+    queryKey: approvalLimitsKey,
+    queryFn: () => call(api.GET('/api/v1/procurement/approval-limits')),
+    enabled,
+  });
+}
+
+/** Add, change (If-Match) or remove (If-Match) a band; the list refetches after each. */
+export function useApprovalLimitChange() {
+  const queryClient = useQueryClient();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: approvalLimitsKey });
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: async (
+      change:
+        | { op: 'add'; body: ApprovalLimitInput; key: string }
+        | { op: 'change'; id: string; version: number; body: ApprovalLimitPatch }
+        | { op: 'remove'; id: string; version: number },
+    ) => {
+      if (change.op === 'add') {
+        return call(
+          api.POST('/api/v1/procurement/approval-limits', {
+            params: { header: { 'Idempotency-Key': change.key } },
+            body: change.body,
+          }),
+        );
+      }
+      if (change.op === 'change') {
+        return call(
+          api.PATCH('/api/v1/procurement/approval-limits/{limit_id}', {
+            params: { path: { limit_id: change.id }, header: ifMatch(change.version) },
+            body: change.body,
+          }),
+        );
+      }
+      await call(
+        api.DELETE('/api/v1/procurement/approval-limits/{limit_id}', {
+          params: { path: { limit_id: change.id }, header: ifMatch(change.version) },
+        }),
+      );
+      return null;
+    },
+    onSuccess: refresh,
+  });
+}

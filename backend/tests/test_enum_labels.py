@@ -24,6 +24,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "ComplianceOut.status": "software_compliance",  # WP-065 L5
     "TitleComplianceOut.status": "software_compliance",
     "ReceivedLineOut.made": "receipt_line_made",  # WP-065 B3
+    "ApprovalStageIn.rule": "po_approval_rule",  # WP-065 B2
+    "ApprovalApproverIn.kind": "po_approver_kind",  # WP-065 B2
     "SoftwareLicenceListItem.kind": "software_licence_kind",
     "SoftwareLicenceTypeIn.allowance": "software_licence_allowance",
     "SoftwareLicenceTypeIn.tracked_by": "software_licence_tracked_by",

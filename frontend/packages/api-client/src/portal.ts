@@ -170,6 +170,8 @@ export function usePortalOnBehalfPeople(search: string) {
 }
 
 export type PortalRequest = components['schemas']['PortalRequestOut'];
+/** Where a request stands, for its requester (R-08, D-241): names only, no contacts. */
+export type PortalPanel = components['schemas']['PortalPanelOut'];
 export type PortalSteps = components['schemas']['PortalStepsOut'];
 
 export const portalRequestKeys = {

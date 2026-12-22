@@ -25,6 +25,8 @@ async def told(world: World, org: Org, record_id: str) -> set[tuple[str, uuid.UU
     return {(r["event_code"], r["user_id"]) for r in rows}
 
 
+# partial REQ-PRB-072: covers criteria 1; missing: AC2 (digest for 30 linked incidents) and AC3 (no
+#   self-notification) not asserted for problems
 async def test_d15_the_owner_hears_of_the_assignment(world: World) -> None:
     a = world.a
     made = await new_problem(world, a, a.admin, group_id=str(a.ga))

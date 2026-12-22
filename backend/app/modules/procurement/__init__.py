@@ -20,6 +20,7 @@ Public interface for other modules:
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.organization import register_cost_centre_usage
+from app.modules.procurement.api.approval_limit_routes import router as approval_limit_router
 from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.receipt_routes import router as receipt_router
@@ -28,9 +29,18 @@ from app.modules.procurement.api.settings_routes import router as settings_route
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import notifications as contract_notifications
-from app.modules.procurement.service import person_data, po_settings
+from app.modules.procurement.service import person_data, po_approvals, po_settings
 from app.modules.procurement.service import purchase_orders as po_service
 from app.modules.procurement.service import receiving as receiving_service
+from app.modules.procurement.service.approvals_port import (
+    ApprovalEngine,
+    ApprovalRequestSubject,
+    ApprovalStagePlan,
+    ApprovalSummaryOut,
+    SummariesPort,
+    SummaryLineOut,
+    register_approval_engine,
+)
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -65,7 +75,6 @@ from app.modules.procurement.service.receivers import (
     register_consumable_receiver,
     register_licence_receiver,
 )
-from app.modules.procurement.service.receiving import ApproversLookup, register_approvers_lookup
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -80,8 +89,10 @@ from app.modules.procurement.service.vendors import (
     vendor_problem,
     vendor_report_names,
 )
+from app.shared.events import ConsumerSpec
 from app.shared.reporting import register_names
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "procurement"
 
@@ -116,6 +127,9 @@ PERMISSIONS = (
     PermissionSpec(receiving_service.RECEIVE, FEATURE),
 )
 
+# B2: purchase orders are a money kind of the approvals engine (never self-approved), with their
+# inbox summary; registered with the engine whenever work_items registers it.
+po_approvals.register()
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
 register_names("vendor", vendor_report_names)
 # A vendor named on a live contract cannot be deleted (vendors.delete counts every module's).
@@ -133,12 +147,29 @@ module = ModuleSpec(
     name="procurement",
     # receipt_router before po_router: its fixed path ".../receipts" must win over the
     # orders' generic POST ".../{action}" (first match wins).
-    routers=[router, contract_router, receipt_router, po_router, settings_router],
+    routers=[
+        router,
+        contract_router,
+        receipt_router,
+        po_router,
+        settings_router,
+        approval_limit_router,
+    ],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
     channels=CHANNELS,
     realtime=ROUTES,
+    # B2 (ADR-060 §3): the approvers' decision comes back as work_items' event, by its type
+    # string (procurement never imports work_items), and moves the order, once per round.
+    consumers=[
+        ConsumerSpec(
+            name="procurement__po_approvals",
+            event_types=(po_approvals.DECIDED,),
+            handler=po_approvals.on_decided,
+            when_read_only=Keep("D-201: consistency, the order follows an approver's decision"),
+        ),
+    ],
     schedules=[
         # REQ-CON-003 AC1: hourly, so each tenant's midnight is caught in its own time zone.
         ScheduleSpec(
@@ -153,7 +184,10 @@ VENDORS_MANAGE = MANAGE
 __all__ = [
     "VENDORS_CREATE",
     "VENDORS_MANAGE",
-    "ApproversLookup",
+    "ApprovalEngine",
+    "ApprovalRequestSubject",
+    "ApprovalStagePlan",
+    "ApprovalSummaryOut",
     "AssetReceipt",
     "AssetReceiver",
     "AssetRef",
@@ -167,6 +201,8 @@ __all__ = [
     "LicenceReceiver",
     "LicenceRef",
     "PoLineRef",
+    "SummariesPort",
+    "SummaryLineOut",
     "asset_receiver",
     "consumable_receiver",
     "contract_refs",
@@ -177,7 +213,7 @@ __all__ = [
     "licence_receiver",
     "module",
     "purchase_order_lines",
-    "register_approvers_lookup",
+    "register_approval_engine",
     "register_asset_receiver",
     "register_consumable_receiver",
     "register_item_resolver",

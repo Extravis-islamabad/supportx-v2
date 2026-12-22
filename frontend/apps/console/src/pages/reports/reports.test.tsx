@@ -507,7 +507,7 @@ describe('Reports', () => {
       expect(screen.getByTestId('report-drill-count').textContent).toBe('Records: 8');
     });
 
-    it('a change report drills down to the change list (WP-045d S4c, REQ-CHG-116 AC2)', async () => {
+    it('a change report drills down to the change list (WP-045d S4c, partial REQ-CHG-116 AC2)', async () => {
       const change = { ...fakeIncident({ display_id: 'CHG-4', subject: 'Core switch firmware' }) };
       const fake = api({
         me: fakeSession(),
@@ -667,6 +667,9 @@ describe('Reports', () => {
       expect(fake.find('GET', '/api/v1/assets')).toHaveLength(0);
     });
 
+    // partial REQ-CHG-011: covers criteria 2; missing: AC1 disabled reason not offered but still
+    //   shown on old changes not tested; AC2 only that the report builder offers 'Reason for
+    //   change' as a grouping (mocked API); no backend run grouping changes by reason
     it('QA 2026-11-12 F-02: a change report groups by its own fields, by name', async () => {
       const riskGroup = { ...PRIORITY_GROUP, field: 'risk', label_prefix: 'risk_level' };
       const byRisk = {

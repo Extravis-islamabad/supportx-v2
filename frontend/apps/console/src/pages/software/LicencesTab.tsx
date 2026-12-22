@@ -8,10 +8,12 @@ import {
   Modal,
   Select,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import {
   usePurchaseOrder,
@@ -47,6 +49,7 @@ import { Problems } from '../admin/incidents/shared';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
+import { LicenceDocuments } from './LicenceDocuments';
 import { LicenceRights } from './LicenceRights';
 
 const RENEWAL_DAYS = 90;
@@ -119,7 +122,12 @@ export function LicencesTab() {
   const { formatDay } = useDateTime();
   const { intlLocale } = useAppearance();
   const typeName = useLicenceTypeName();
-  const licences = useSoftwareLicences({});
+  // A link from a purchase order (lane B's receive dialog): `?order=<id>` lists that order's
+  // licences, and `&licence=<id>` opens one for those who may change it.
+  const [params, setParams] = useSearchParams();
+  const order = params.get('order') ?? undefined;
+  const linked = params.get('licence') ?? undefined;
+  const licences = useSoftwareLicences({ purchaseOrderId: order });
   const renewals = useSoftwareLicences({ expiringWithin: RENEWAL_DAYS });
   const types = useSoftwareLicenceTypes();
   const [editing, setEditing] = useState<{ row: SoftwareLicenceRow | null; key: string }>();
@@ -129,6 +137,24 @@ export function LicencesTab() {
   const canReveal = access.can('software.reveal_keys');
   const byType = new Map((types.data ?? []).map((k) => [k.id, k]));
   const rows = licences.data?.pages.flatMap((p) => p.items) ?? [];
+  const opened = useRef<string>();
+  const target = rows.find((row) => row.id === linked);
+  useEffect(() => {
+    if (target === undefined || opened.current === target.id) return;
+    opened.current = target.id; // once per link, so closing the dialog keeps it closed
+    setEditing({ row: target, key: crypto.randomUUID() });
+  }, [target]);
+  const clearOrder = () => {
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        next.delete('order');
+        next.delete('licence');
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const total = licences.data?.pages[0]?.estimated_total;
   const soon = renewals.data?.pages[0]?.estimated_total;
   // L5 (REQ-SAM-015): titles under-licensed now, from the live compliance overview's first page.
@@ -178,6 +204,18 @@ export function LicencesTab() {
           </WriteButton>
         </Flex>
       )}
+      {order !== undefined && (
+        <Flex gap={8} align="center" style={{ marginBottom: 12 }}>
+          <Tag data-testid="licences-order-filter">
+            {t('software.licences.order_filter', {
+              order: rows[0]?.purchase_order_display_id ?? '…',
+            })}
+          </Tag>
+          <Button type="link" size="small" onClick={clearOrder} data-testid="licences-show-all">
+            {t('software.licences.show_all')}
+          </Button>
+        </Flex>
+      )}
       <Table<SoftwareLicenceRow>
         size="small"
         rowKey="id"
@@ -192,7 +230,9 @@ export function LicencesTab() {
             title: t('software.licences.col.software'),
             render: (_: unknown, row: SoftwareLicenceRow) => {
               const name = [row.title_name, row.title_version].filter(Boolean).join(' ');
-              return canManage ? (
+              // Everyone who may read software opens the licence: managers to change it, the
+              // others read-only with its documents (QA-1221-5).
+              return (
                 <Button
                   type="link"
                   style={{ padding: 0 }}
@@ -203,8 +243,6 @@ export function LicencesTab() {
                 >
                   <CellText title={name}>{name}</CellText>
                 </Button>
-              ) : (
-                <CellText title={name}>{name}</CellText>
               );
             },
           },
@@ -312,6 +350,7 @@ export function LicencesTab() {
         <LicenceDialog
           row={editing.row}
           formKey={editing.key}
+          readOnly={!canManage}
           onClose={() => {
             setEditing(undefined);
           }}
@@ -344,10 +383,13 @@ export function LicencesTab() {
 function LicenceDialog({
   row,
   formKey,
+  readOnly,
   onClose,
 }: {
   row: SoftwareLicenceRow | null;
   formKey: string;
+  /** A reader without software.manage: every field shown disabled, no save (QA-1221-5). */
+  readOnly: boolean;
   onClose: () => void;
 }) {
   const t = useLabel();
@@ -357,7 +399,7 @@ function LicenceDialog({
   const [titleSearch, setTitleSearch] = useState('');
   const titles = useSoftwareTitles('all', titleSearch);
   const types = useSoftwareLicenceTypes();
-  const vendors = useVendors(true);
+  const vendors = useVendors(true, !readOnly || access.can('vendors.view'));
   const [orderSearch, setOrderSearch] = useState('');
   const orders = usePurchaseOrders(
     { view: 'all', search: orderSearch },
@@ -458,12 +500,23 @@ function LicenceDialog({
       okText={t('actions.save')}
       cancelText={t('actions.cancel')}
       onOk={save}
+      // A reader gets Close only. The Save button is not rendered: a `hidden` attribute loses
+      // to .ant-btn's display in a browser (QA-1222-1).
+      {...(readOnly
+        ? {
+            footer: [
+              <Button key="close" onClick={onClose} data-testid="licence-close">
+                {t('actions.close')}
+              </Button>,
+            ],
+          }
+        : {})}
       onCancel={onClose}
       confirmLoading={change.isPending}
       destroyOnHidden
       data-testid="licence-dialog"
     >
-      <Form layout="vertical">
+      <Form layout="vertical" disabled={readOnly}>
         <Problems problems={problems} testId="licence-problems" />
         <Form.Item label={t('software.licences.col.software')} htmlFor="licence-title" required>
           <Select
@@ -560,7 +613,9 @@ function LicenceDialog({
           extra={
             row !== null && row.key_count > 0
               ? t('software.licences.keys_kept', { count: row.key_count })
-              : t('software.licences.keys_help')
+              : readOnly
+                ? t('software.licences.keys_none') // a reader enters none: no "how to" (lane C)
+                : t('software.licences.keys_help')
           }
         >
           <Input.TextArea
@@ -583,10 +638,7 @@ function LicenceDialog({
             showSearch
             optionFilterProp="label"
             value={draft.vendor_id}
-            options={(vendors.data?.pages.flatMap((p) => p.items) ?? []).map((v) => ({
-              value: v.id,
-              label: v.name,
-            }))}
+            options={vendorOptions(vendors.data?.pages.flatMap((p) => p.items) ?? [], row)}
             onChange={(value: string | undefined) => {
               set({ vendor_id: value ?? null });
             }}
@@ -638,7 +690,8 @@ function LicenceDialog({
               <Select
                 id="licence-line"
                 allowClear
-                disabled={draft.order_id === null}
+                // An explicit `disabled` overrides the form's: a reader's stays off (QA-1222-2).
+                disabled={readOnly || draft.order_id === null}
                 value={draft.purchase_order_line_id}
                 options={lines.map((line) => ({ value: line.id, label: line.item_text }))}
                 onChange={(value: string | undefined) => {
@@ -718,6 +771,7 @@ function LicenceDialog({
       </Form>
       {row !== null && <LicenceSeats licenceId={row.id} />}
       {row !== null && <LicenceRights licenceId={row.id} version={row.version} />}
+      {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
   );
 }
@@ -735,4 +789,17 @@ function LicenceSeats({ licenceId }: { licenceId: string }) {
         : t('software.installations.seats', { used, allowed: seats.data.allowed })}
     </Typography.Text>
   );
+}
+
+/** The vendor picker's options; the licence's own vendor by name even when the list doesn't
+ * hold it (a reader without vendors.view), so a raw ID never shows (rule 5d). */
+function vendorOptions(
+  listed: { id: string; name: string }[],
+  row: SoftwareLicenceRow | null,
+): { value: string; label: string }[] {
+  const options = listed.map((v) => ({ value: v.id, label: v.name }));
+  if (row?.vendor_id && row.vendor_name && !options.some((o) => o.value === row.vendor_id)) {
+    options.push({ value: row.vendor_id, label: row.vendor_name });
+  }
+  return options;
 }

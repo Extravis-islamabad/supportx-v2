@@ -83,7 +83,8 @@ def test_personas_are_pre_enrolled_and_the_password_grant_takes_their_code(
     private_keycloak: PrivateKeycloak,
 ) -> None:
     first = asyncio.run(_ensure(private_keycloak, KEY))
-    enrolled = [p for p in quick.PERSONAS if p.enrolled]
+    # The showcase seed enrols only the showcase's personas (D-242: the bank has its own key).
+    enrolled = [p for p in quick.personas_for(quick.SHOWCASE_SLUG) if p.enrolled]
     assert {f"authenticator {p.email}" for p in enrolled} <= set(first.made)
     assert "authenticator newstarter@showcase.test" not in first.made
     # One line per persona, never the secret.
@@ -181,3 +182,37 @@ def test_a_new_key_in_the_env_re_enrols(private_keycloak: PrivateKeycloak) -> No
         private_keycloak, "tech@showcase.test", _code(KEY + "-new", "tech@showcase.test")
     )
     assert granted.status_code == 200, granted.text
+
+
+BANK_KEY = "integration-bank-totp-key-" + "n" * 20
+
+
+def test_bank_personas_are_enrolled_from_the_banks_own_key_only(
+    private_keycloak: PrivateKeycloak,
+) -> None:
+    """D-242 (lane B's condition 4): the bank's personas get their authenticator from the bank's
+    own key, never the showcase's; a code from the showcase key is refused for them."""
+    target = seed.KeycloakTarget(
+        private_keycloak.base_url,
+        user=private_keycloak.admin_user,
+        password=private_keycloak.admin_password,
+        sign_in_password=PASSWORD,
+        totp_key=BANK_KEY,
+    )
+
+    async def ensure_bank() -> seed.KeycloakResult:
+        async with httpx.AsyncClient(base_url=private_keycloak.base_url, timeout=30) as client:
+            return await seed.ensure_keycloak(client, target, seed.BANK)
+
+    made = asyncio.run(ensure_bank())
+    bank_personas = quick.personas_for(quick.BANK_SLUG)
+    assert {f"authenticator {p.email}" for p in bank_personas} <= set(made.made)
+    assert not [line for line in made.enrolment if BANK_KEY in line]  # never the secret
+    buyer = "buyer@northwind-bank.test"
+    # A code from the showcase's key first would count toward the brute-force lock, so the
+    # right one goes first, then the wrong key's once.
+    granted = _grant(private_keycloak, buyer, _code(BANK_KEY, buyer))
+    assert granted.status_code == 200, granted.text
+    assert "id_token" in granted.json()
+    wrong = _grant(private_keycloak, buyer, _code(KEY, buyer))
+    assert wrong.status_code in {400, 401}, wrong.text

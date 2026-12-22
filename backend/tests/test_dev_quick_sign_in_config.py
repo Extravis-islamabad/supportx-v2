@@ -1,10 +1,13 @@
 """The dev-only quick sign-in can't be switched on outside the local dev stack (D-151)."""
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.identity_access.service.auth import quick_sign_in_secrets
 from conftest import make_settings
 
 ON = {
@@ -72,3 +75,62 @@ def test_the_quick_sign_in_client_has_its_own_id_by_default() -> None:
     }
     production_default = Settings(profile="test")
     assert production_default.dev_quick_sign_in_client_secret is None
+
+
+# --- the bank's own persona secrets (D-242) ------------------------------------------------------
+
+BANK = {"bank_password": "Northwind-Dev-2026!", "bank_totp_key": "b" * 40}
+
+
+@pytest.mark.parametrize("profile", ["test", "production"])
+@pytest.mark.parametrize("field", ["bank_password", "bank_totp_key"])
+def test_the_bank_secrets_are_refused_outside_dev(profile: str, field: str) -> None:
+    with pytest.raises((ValidationError, ValueError), match="SUPPORTX_BANK_TOTP_KEY"):
+        Settings(profile=profile, **{field: BANK[field]})  # type: ignore[arg-type]  # pydantic-settings init kwargs
+
+
+def test_the_bank_secrets_are_optional_with_the_quick_sign_in_on() -> None:
+    settings = make_settings(profile="dev", **ON)
+    assert settings.bank_password is None
+    assert settings.bank_totp_key is None
+    # Not offered: never the showcase's secrets for the bank's personas.
+    assert quick_sign_in_secrets(settings, "bank") is None
+    assert quick_sign_in_secrets(settings, "showcase") is not None
+    one_only = make_settings(profile="dev", **ON, bank_password=BANK["bank_password"])
+    assert quick_sign_in_secrets(one_only, "bank") is None
+
+
+def test_each_tenant_gets_its_own_secrets() -> None:
+    settings = make_settings(profile="dev", **ON, **BANK)
+    bank = quick_sign_in_secrets(settings, "bank")
+    showcase = quick_sign_in_secrets(settings, "showcase")
+    assert bank is not None
+    assert showcase is not None
+    assert [s.get_secret_value() for s in bank] == [BANK["bank_password"], BANK["bank_totp_key"]]
+    assert [s.get_secret_value() for s in showcase] == [
+        ON["showcase_password"],
+        ON["showcase_totp_key"],
+    ]
+    assert quick_sign_in_secrets(settings, "demo") is None
+    # SecretStr: never in a repr or a log line.
+    assert BANK["bank_totp_key"] not in repr(settings)
+    assert BANK["bank_password"] not in repr(settings)
+
+
+def test_the_charts_guard_names_every_dev_only_secret() -> None:
+    """Condition 5 without Helm (the render test needs it): the chart refuses every one."""
+    guard = (
+        Path(__file__).resolve().parents[2] / "deploy/helm/supportx/templates/_helpers.tpl"
+    ).read_text(encoding="utf-8")
+    listed = guard[guard.index('"SUPPORTX_DEV_QUICK_SIGN_IN"') :].split("}}", 1)[0]
+    for name in (
+        "dev_quick_sign_in",
+        "showcase_password",
+        "showcase_totp_key",
+        "bank_password",
+        "bank_totp_key",
+        "dev_quick_sign_in_client_id",
+        "dev_quick_sign_in_client_secret",
+    ):
+        assert name in Settings.model_fields
+        assert f'"SUPPORTX_{name.upper()}"' in listed

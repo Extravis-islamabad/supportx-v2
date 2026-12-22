@@ -12,7 +12,7 @@ import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from './App';
 
-// WP-045d S4a (REQ-CHG-109): a requester follows the changes they raised, live, and an
+// WP-045d S4a (partial REQ-CHG-109): a requester follows the changes they raised, live, and an
 // approver decides a change from the portal's approvals (AC3).
 
 let restore: () => void = () => undefined;
@@ -131,7 +131,7 @@ describe('portal: my changes', () => {
   });
 });
 
-describe('portal approvals: changes (REQ-CHG-109 AC3)', () => {
+describe('portal approvals: changes (partial REQ-CHG-109 AC3)', () => {
   it('decides a change approval through the change route', async () => {
     window.history.pushState({}, '', '/approvals');
     const approval = {

@@ -24,7 +24,7 @@ app.kubernetes.io/component: {{ .component }}
 {{- if hasKey .Values "devQuickSignIn" }}
 {{- fail "devQuickSignIn is the local dev stack's quick sign-in (D-151): it is never set in the chart" }}
 {{- end }}
-{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" }}
+{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_BANK_PASSWORD" "SUPPORTX_BANK_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" }}
 {{- if hasKey $.Values.app.extraEnv $name }}
 {{- fail (printf "%s is for the local dev stack only (D-151): never set it in the chart" $name) }}
 {{- end }}
@@ -354,12 +354,17 @@ topologySpreadConstraints:
 {{- end }}
 {{- end -}}
 
+{{/* The bundled Temporal frontend, fully qualified with a trailing dot (see clusterDomain). */}}
+{{- define "supportx.temporalBundledAddress" -}}
+{{- printf "%s-temporal-frontend.%s.svc.%s.:7233" .Release.Name .Release.Namespace .Values.clusterDomain -}}
+{{- end -}}
+
 {{/* Temporal's frontend: the configured address, else this release's bundled one, else empty. */}}
 {{- define "supportx.temporalAddress" -}}
 {{- if .Values.temporal.address -}}
 {{- .Values.temporal.address -}}
 {{- else if .Values.temporal.bundled.enabled -}}
-{{- printf "%s-temporal-frontend:7233" .Release.Name -}}
+{{- include "supportx.temporalBundledAddress" . -}}
 {{- end -}}
 {{- end -}}
 

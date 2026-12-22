@@ -1,5 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Flex, Input, List, Result, Skeleton, Space, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Flex,
+  Input,
+  List,
+  Result,
+  Row,
+  Skeleton,
+  Space,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -25,6 +38,7 @@ import {
 } from '@supportx/ui';
 
 import { PortalStatusTag } from './PortalStatusTag';
+import { StatusPanel } from './StatusPanel';
 import { RequesterActions } from './RequesterActions';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 import { usePreviewMode } from '../../preview/previewMode';
@@ -107,201 +121,207 @@ export function RequestPage() {
               {t('portal.request.reported', { when: relative(item.created_at) })}
             </time>
           </Typography.Text>
-          {item.resolution_due_at != null && (
-            <Typography.Text type="secondary" data-testid="portal-due">
-              <time dateTime={item.resolution_due_at} title={format(item.resolution_due_at)}>
-                {t('portal.request.expected', { when: format(item.resolution_due_at) })}
-              </time>
-            </Typography.Text>
-          )}
         </Space>
       </Flex>
 
-      {/* The problem behind it, in plain words only (REQ-PRB-075): never the problem itself. */}
-      {item.known_problem != null && (
-        <Alert
-          type={item.known_problem === 'fixed' ? 'success' : 'info'}
-          showIcon
-          role="status"
-          message={t(`known_problem.${item.known_problem}`)}
-          data-testid="portal-known-problem"
-        />
-      )}
-
-      {item.portal_status === 'resolved' && own && (
-        <Card data-testid="portal-fix">
-          <Typography.Title level={2} style={{ marginTop: 0 }}>
-            {t('portal.fix.title')}
-          </Typography.Title>
-          <RichTextView html={item.resolution ?? null} testId="portal-fix-text" />
-          {rejecting ? (
-            <Flex vertical gap={8} style={{ marginTop: 12 }}>
-              <Input.TextArea
-                value={comment}
-                count={lengthLimit(COMMENT_MAX)}
-                autoSize={{ minRows: 3 }}
-                onChange={(event) => {
-                  setComment(event.target.value);
-                }}
-                aria-label={t('portal.fix.why')}
-                placeholder={t('portal.fix.why')}
-                data-testid="portal-fix-comment"
+      {/* R-08: the console's two columns: the request, and where it stands beside it (on a
+          phone, where it stands comes first). */}
+      <Row gutter={[24, 16]}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 16, order: 1 }}>
+          <Flex vertical gap={16}>
+            {/* The problem behind it, in plain words only (REQ-PRB-075): never the problem itself. */}
+            {item.known_problem != null && (
+              <Alert
+                type={item.known_problem === 'fixed' ? 'success' : 'info'}
+                showIcon
+                role="status"
+                message={t(`known_problem.${item.known_problem}`)}
+                data-testid="portal-known-problem"
               />
-              <Space wrap>
-                <Button
-                  type="primary"
-                  size="large"
-                  disabled={comment.trim() === ''}
-                  loading={answer.isPending}
-                  onClick={() => {
-                    answer.mutate(comment.trim(), {
-                      onSuccess: () => {
-                        setRejecting(false);
-                        setComment('');
-                      },
-                      onError: reportError,
-                    });
-                  }}
-                  data-testid="portal-fix-reject-send"
-                >
-                  {t('portal.fix.reject_send')}
-                </Button>
-                <Button
-                  size="large"
-                  onClick={() => {
-                    setRejecting(false);
-                  }}
-                >
-                  {t('actions.cancel')}
-                </Button>
-              </Space>
-            </Flex>
-          ) : (
-            <Space wrap style={{ marginTop: 12 }}>
-              <PreviewLocked>
-                <Button
-                  type="primary"
-                  size="large"
-                  loading={answer.isPending}
-                  onClick={() => {
-                    answer.mutate(null, { onError: reportError });
-                  }}
-                  data-testid="portal-fix-confirm"
-                >
-                  {t('portal.fix.confirm')}
-                </Button>
-              </PreviewLocked>
-              <PreviewLocked>
-                <Button
-                  size="large"
-                  onClick={() => {
-                    setRejecting(true);
-                  }}
-                  data-testid="portal-fix-reject"
-                >
-                  {t('portal.fix.reject')}
-                </Button>
-              </PreviewLocked>
-            </Space>
-          )}
-        </Card>
-      )}
-      {item.portal_status === 'waiting_for_you' && own && (
-        <Alert type="warning" showIcon message={t('portal.request.waiting_for_you')} />
-      )}
-      {own && <RequesterActions item={item} />}
+            )}
 
-      {item.description !== undefined && (
-        <section aria-labelledby="portal-description">
-          <Typography.Title level={2} id="portal-description">
-            {t('portal.request.description')}
-          </Typography.Title>
-          {item.description ? (
-            <RichTextView html={item.description} testId="portal-description" />
-          ) : (
-            <EmptyText>{t('portal.request.no_description')}</EmptyText>
-          )}
-        </section>
-      )}
+            {item.portal_status === 'resolved' && own && (
+              <Card data-testid="portal-fix">
+                <Typography.Title level={2} style={{ marginTop: 0 }}>
+                  {t('portal.fix.title')}
+                </Typography.Title>
+                <RichTextView html={item.resolution ?? null} testId="portal-fix-text" />
+                {rejecting ? (
+                  <Flex vertical gap={8} style={{ marginTop: 12 }}>
+                    <Input.TextArea
+                      value={comment}
+                      count={lengthLimit(COMMENT_MAX)}
+                      autoSize={{ minRows: 3 }}
+                      onChange={(event) => {
+                        setComment(event.target.value);
+                      }}
+                      aria-label={t('portal.fix.why')}
+                      placeholder={t('portal.fix.why')}
+                      data-testid="portal-fix-comment"
+                    />
+                    <Space wrap>
+                      <Button
+                        type="primary"
+                        size="large"
+                        disabled={comment.trim() === ''}
+                        loading={answer.isPending}
+                        onClick={() => {
+                          answer.mutate(comment.trim(), {
+                            onSuccess: () => {
+                              setRejecting(false);
+                              setComment('');
+                            },
+                            onError: reportError,
+                          });
+                        }}
+                        data-testid="portal-fix-reject-send"
+                      >
+                        {t('portal.fix.reject_send')}
+                      </Button>
+                      <Button
+                        size="large"
+                        onClick={() => {
+                          setRejecting(false);
+                        }}
+                      >
+                        {t('actions.cancel')}
+                      </Button>
+                    </Space>
+                  </Flex>
+                ) : (
+                  <Space wrap style={{ marginTop: 12 }}>
+                    <PreviewLocked>
+                      <Button
+                        type="primary"
+                        size="large"
+                        loading={answer.isPending}
+                        onClick={() => {
+                          answer.mutate(null, { onError: reportError });
+                        }}
+                        data-testid="portal-fix-confirm"
+                      >
+                        {t('portal.fix.confirm')}
+                      </Button>
+                    </PreviewLocked>
+                    <PreviewLocked>
+                      <Button
+                        size="large"
+                        onClick={() => {
+                          setRejecting(true);
+                        }}
+                        data-testid="portal-fix-reject"
+                      >
+                        {t('portal.fix.reject')}
+                      </Button>
+                    </PreviewLocked>
+                  </Space>
+                )}
+              </Card>
+            )}
+            {item.portal_status === 'waiting_for_you' && own && (
+              <Alert type="warning" showIcon message={t('portal.request.waiting_for_you')} />
+            )}
+            {own && <RequesterActions item={item} />}
 
-      <section aria-labelledby="portal-files">
-        <Typography.Title level={2} id="portal-files">
-          {t('files.title')}
-        </Typography.Title>
-        {files.length === 0 && !canAttach && <EmptyText>{t('files.empty')}</EmptyText>}
-        <Attachments
-          files={files}
-          target={
-            canAttach && preview === null ? { ownerType: 'work_item', ownerId: item.id } : null
-          }
-          onStored={() => {
-            void queryClient.invalidateQueries({
-              queryKey: queryKeys.files.record('incident', item.id),
-            });
-          }}
-          camera
-          lockedReason={preview === null ? undefined : t('portal.preview.not_available')}
-          testId="portal-files"
-        />
-      </section>
+            {item.description !== undefined && (
+              <section aria-labelledby="portal-description">
+                <Typography.Title level={2} id="portal-description">
+                  {t('portal.request.description')}
+                </Typography.Title>
+                {item.description ? (
+                  <RichTextView html={item.description} testId="portal-description" />
+                ) : (
+                  <EmptyText>{t('portal.request.no_description')}</EmptyText>
+                )}
+              </section>
+            )}
 
-      <section aria-labelledby="portal-conversation">
-        <Typography.Title level={2} id="portal-conversation">
-          {t('portal.conversation.title')}
-        </Typography.Title>
-        <List
-          loading={conversation.isLoading}
-          dataSource={entries}
-          locale={{ emptyText: <EmptyText>{t('portal.conversation.empty')}</EmptyText> }}
-          data-testid="portal-conversation"
-          renderItem={(entry) => (
-            <List.Item key={entry.id} style={{ display: 'block', paddingInline: 0 }}>
-              <Typography.Text strong>
-                {entry.by_you
-                  ? t('portal.conversation.you')
-                  : (entry.author_name ?? t('portal.conversation.service_desk'))}
-              </Typography.Text>{' '}
-              <Typography.Text type="secondary">
-                <time dateTime={entry.created_at} title={format(entry.created_at)}>
-                  {relative(entry.created_at)}
-                </time>
-              </Typography.Text>
-              <RichTextView html={entry.body} />
-            </List.Item>
-          )}
-        />
-        {own && item.portal_status !== 'canceled' && (
-          <Flex vertical gap={8} style={{ marginTop: 12 }}>
-            <RichTextField
-              value={draft}
-              onChange={setDraft}
-              label={t('portal.conversation.reply')}
-              placeholder={t('portal.conversation.reply')}
-              testId="portal-reply"
-            />
-            <PreviewLocked>
-              <Button
-                type="primary"
-                size="large"
-                style={{ alignSelf: 'flex-start' }}
-                disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
-                loading={reply.isPending}
-                onClick={() => {
-                  reply.mutate(draft, {
-                    onSuccess: () => {
-                      setDraft('');
-                    },
-                    onError: reportError,
+            <section aria-labelledby="portal-files">
+              <Typography.Title level={2} id="portal-files">
+                {t('files.title')}
+              </Typography.Title>
+              {files.length === 0 && !canAttach && <EmptyText>{t('files.empty')}</EmptyText>}
+              <Attachments
+                files={files}
+                target={
+                  canAttach && preview === null
+                    ? { ownerType: 'work_item', ownerId: item.id }
+                    : null
+                }
+                onStored={() => {
+                  void queryClient.invalidateQueries({
+                    queryKey: queryKeys.files.record('incident', item.id),
                   });
                 }}
-                data-testid="portal-reply-send"
-              >
-                {t('portal.conversation.send')}
-              </Button>
-            </PreviewLocked>
+                camera
+                lockedReason={preview === null ? undefined : t('portal.preview.not_available')}
+                testId="portal-files"
+              />
+            </section>
+
+            <section aria-labelledby="portal-conversation">
+              <Typography.Title level={2} id="portal-conversation">
+                {t('portal.conversation.title')}
+              </Typography.Title>
+              <List
+                loading={conversation.isLoading}
+                dataSource={entries}
+                locale={{ emptyText: <EmptyText>{t('portal.conversation.empty')}</EmptyText> }}
+                data-testid="portal-conversation"
+                renderItem={(entry) => (
+                  <List.Item key={entry.id} style={{ display: 'block', paddingInline: 0 }}>
+                    <Typography.Text strong>
+                      {entry.by_you
+                        ? t('portal.conversation.you')
+                        : (entry.author_name ?? t('portal.conversation.service_desk'))}
+                    </Typography.Text>{' '}
+                    <Typography.Text type="secondary">
+                      <time dateTime={entry.created_at} title={format(entry.created_at)}>
+                        {relative(entry.created_at)}
+                      </time>
+                    </Typography.Text>
+                    <RichTextView html={entry.body} />
+                  </List.Item>
+                )}
+              />
+              {own && item.portal_status !== 'canceled' && (
+                <Flex vertical gap={8} style={{ marginTop: 12 }}>
+                  <RichTextField
+                    value={draft}
+                    onChange={setDraft}
+                    label={t('portal.conversation.reply')}
+                    placeholder={t('portal.conversation.reply')}
+                    testId="portal-reply"
+                  />
+                  <PreviewLocked>
+                    <Button
+                      type="primary"
+                      size="large"
+                      style={{ alignSelf: 'flex-start' }}
+                      disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
+                      loading={reply.isPending}
+                      onClick={() => {
+                        reply.mutate(draft, {
+                          onSuccess: () => {
+                            setDraft('');
+                          },
+                          onError: reportError,
+                        });
+                      }}
+                      data-testid="portal-reply-send"
+                    >
+                      {t('portal.conversation.send')}
+                    </Button>
+                  </PreviewLocked>
+                </Flex>
+              )}
+            </section>
           </Flex>
-        )}
-      </section>
+        </Col>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 8, order: 2 }}>
+          {item.panel != null && <StatusPanel status={item.portal_status} panel={item.panel} />}
+        </Col>
+      </Row>
     </Flex>
   );
 }

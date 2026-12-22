@@ -85,6 +85,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-065 B2: purchase order approval limits (purchase_orders.configure).
+            path: 'approval-limits',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ApprovalLimitsPage')).ApprovalLimitsPage,
+            }),
+          },
+          {
             path: 'orders/new',
             lazy: async () => ({
               Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))
@@ -95,6 +102,20 @@ export const routes: RouteObject[] = [
             path: 'orders/:id',
             lazy: async () => ({
               Component: (await import('./pages/purchasing/PurchaseOrderPage')).PurchaseOrderPage,
+            }),
+          },
+          {
+            // Annexure B item 22: receive goods on a phone (purchase_orders.receive; the page
+            // checks the licence and the right, as every page here does).
+            path: 'receive',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
+            }),
+          },
+          {
+            path: 'receive/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
             }),
           },
         ],

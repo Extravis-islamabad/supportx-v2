@@ -13,6 +13,8 @@ from datetime import date, timedelta
 from enum import StrEnum
 
 from app.shared.domain import StatusMachine
+from app.shared.reminders import DueReminders
+from app.shared.reminders import due_reminders as shared_due_reminders
 
 NAME_MAX = 200
 # REQ-CON-002: a type's colour, one of a fixed palette that maps to the readable tag tones
@@ -30,6 +32,8 @@ BUILT_IN_COLOURS = {
 }
 TYPE_LANGUAGES = ("en", "ar", "ur")
 TEXT_MAX = 10_000
+# Item 44 (0280): a contract's terms and its clauses, rich text, cleaned HTML at most this long.
+RICH_MAX = 50_000
 REASON_MAX = 500
 SITES_MAX = 50
 COST_MAX = 10**12  # a sanity ceiling on numeric(14, 2)
@@ -162,35 +166,15 @@ def lead_times(days: list[int] | None) -> tuple[int, ...]:
     return tuple(sorted(days or DEFAULT_REMINDER_DAYS, reverse=True))
 
 
-@dataclass(frozen=True)
-class DueReminders:
-    """The lead times reached by today.
-
-    `send`: the one to send now; `passed`: the longer ones reached in the same step, recorded as
-    passed over so nobody gets a flood.
-    """
-
-    send: int | None
-    passed: tuple[int, ...]
-
-
 def due_reminders(
     days: list[int] | None, ends_on: date, today: date, already: frozenset[int]
 ) -> DueReminders:
     """Which reminders to record now for a period ending `ends_on` (REQ-CON-006 AC1).
 
-    A lead time `d` is reached once `ends_on - today <= d`. Of those reached and not yet
-    recorded, the shortest is sent and the longer ones are passed over: a contract made 20
-    days before its end gets its 30-day reminder, not 90, 60 and 30 at once.
+    The shared rule (app/shared/reminders.py, also licence expiry's) on the contract's own lead
+    times, the D-230 default when it set none: the shortest reached is sent, longer ones passed.
     """
-    left = (ends_on - today).days
-    if left < 0:
-        return DueReminders(None, ())
-    reached = [d for d in lead_times(days) if left <= d and d not in already]
-    if not reached:
-        return DueReminders(None, ())
-    shortest = min(reached)
-    return DueReminders(shortest, tuple(d for d in reached if d != shortest))
+    return shared_due_reminders(lead_times(days), ends_on, today, already)
 
 
 def renewal_period(ends_on: date, months: int) -> tuple[date, date]:
