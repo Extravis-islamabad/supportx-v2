@@ -202,9 +202,12 @@ describe('console: software licences', () => {
     const fake = licencesApi({ 'GET /api/v1/software/licences': { body: page([office]) } });
     restore = fake.restore;
     render(<App />);
-    expect((await screen.findByTestId('licences-order-filter')).textContent).toBe(
-      'From purchase order PO-2026-0098',
-    );
+    // The tag shows "…" until the order's licences arrive: wait for the name, never race it
+    // (a merge-queue run caught the race, 12-22).
+    const filter = await screen.findByTestId('licences-order-filter');
+    await waitFor(() => {
+      expect(filter.textContent).toBe('From purchase order PO-2026-0098');
+    });
     expect(
       fake
         .find('GET', '/api/v1/software/licences')
