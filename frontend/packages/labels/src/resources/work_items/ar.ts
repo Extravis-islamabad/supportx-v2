@@ -2042,6 +2042,8 @@ export const ar: LabelResource = {
   'list_layout.cards': 'بطاقات',
   'list_layout.table': 'جدول',
   'mail_commands.priority_reason': 'عُيّنت في الرسالة التي فتحت هذا البلاغ',
+  'my_tasks.approvals.title': 'موافقات بانتظارك',
+  'my_tasks.approvals.waiting_since': 'بانتظار القرار منذ {{when}}',
   'my_tasks.blocked': 'بانتظار مهام أخرى',
   'my_tasks.none': 'لا توجد مهام مفتوحة لك.',
   'my_tasks.title': 'مهامي',

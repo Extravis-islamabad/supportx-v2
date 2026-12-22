@@ -2173,10 +2173,13 @@ export {
   type PurchaseOrderPatch,
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
+  purchaseOrderApprovalKey,
   receiptsKey,
   useGoodsReceipts,
+  usePurchaseOrderApproval,
   useReceivableOrder,
   useReceivableOrders,
+  type PurchaseOrderApproval,
   useReceiveGoods,
   type ReceivableLine,
   type ReceivableOrder,
@@ -2186,6 +2189,15 @@ export {
   type GoodsReceived,
   type GoodsReceivedLine,
 } from './purchaseOrders';
+export {
+  mySubjectApprovalsKey,
+  useDecideSubjectApproval,
+  useMySubjectApprovals,
+  type MySubjectApprovals,
+  type SubjectApproval,
+  type SubjectDecided,
+  type SubjectDecision,
+} from './subjectApprovals';
 export {
   licenceKeys,
   useRevealLicenceKeys,

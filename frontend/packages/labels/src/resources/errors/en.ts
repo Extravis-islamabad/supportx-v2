@@ -1474,7 +1474,7 @@ export const en = {
   'errors.not_a_member': 'You are not a member of that organisation.',
   'errors.not_a_person': 'This is a service identity, not a person: it has no cost per hour.',
   'errors.not_acceptable': 'The requested format is not supported.',
-  'errors.not_an_approver': 'You are not an approver of this request.',
+  'errors.not_an_approver': 'You are not one of the approvers here, so you can’t decide this.',
   'errors.not_cancelable_from_here': 'It cannot be cancelled from where it is now.',
   'errors.not_closable_from_here': 'It cannot be closed from where it is now. Move it on first.',
   'errors.not_convertible': 'This kind of record cannot be converted.',
