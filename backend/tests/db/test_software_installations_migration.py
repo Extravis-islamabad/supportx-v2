@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0276"  # 0255's down revision (re-pointed with it at its queue turn)
+BEFORE = "0280"  # 0255's down revision (re-pointed with it at its queue turn)
 TABLES = ("software_installations", "software_allocations")
 
 

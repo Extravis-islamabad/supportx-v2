@@ -14,7 +14,7 @@ allocation per installation (whichever licence), and per licence and person. The
 RLS forced, actor audit, and no DELETE grant (soft delete), as 0254.
 
 Revision ID: 0255
-Revises: 0276 (main's head now; re-pointed to main's head at its queue turn)
+Revises: 0280 (main's head at its queue turn, 12-22)
 Created: 2026-12-21
 """
 
@@ -27,7 +27,7 @@ from alembic import op
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0255"
-down_revision: str | None = "0276"  # main's head at its queue turn
+down_revision: str | None = "0280"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
