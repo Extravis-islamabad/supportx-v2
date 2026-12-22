@@ -117,9 +117,7 @@ function OrderCard({ order }: { order: ReceivableOrder }) {
             <strong dir="ltr" data-testid="receive-order-number">
               {order.display_id}
             </strong>
-            {order.open_lines !== null && (
-              <Tag>{t('purchase_order.receive_page.open_lines', { count: order.open_lines })}</Tag>
-            )}
+            <Tag>{t('purchase_order.receive_page.open_lines', { count: order.open_lines })}</Tag>
           </Flex>
           <Typography.Text strong>
             <bdi>{order.title}</bdi>

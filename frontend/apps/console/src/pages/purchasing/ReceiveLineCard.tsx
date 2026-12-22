@@ -1,10 +1,15 @@
 import { Card, Flex, Input, Switch, Tag, Typography } from 'antd';
 import { useState } from 'react';
 
-import type { PurchaseOrderLine } from '@supportx/api-client';
 import { QuantityStepper, ScanField, useLabel } from '@supportx/ui';
 
-import { openQuantity, placeSerial, type LineState, type ReceiveFieldError } from './receiveDraft';
+import {
+  openQuantity,
+  placeSerial,
+  type LineState,
+  type ReceiptLine,
+  type ReceiveFieldError,
+} from './receiveDraft';
 
 /**
  * One open line of the order as a card (Annexure B item 22): the item, what is still to come, a
@@ -17,7 +22,7 @@ export function ReceiveLineCard({
   errors,
   onChange,
 }: {
-  line: PurchaseOrderLine;
+  line: ReceiptLine;
   state: LineState;
   errors: readonly ReceiveFieldError[];
   onChange: (next: LineState) => void;

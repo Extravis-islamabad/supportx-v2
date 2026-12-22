@@ -3,7 +3,12 @@ import { Alert, Button, Flex, Form, Input, Result, Select, Typography, theme } f
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { ApiError, useUnits, type GoodsReceived, type PurchaseOrder } from '@supportx/api-client';
+import {
+  ApiError,
+  useUnits,
+  type GoodsReceived,
+  type ReceivableOrderDetail,
+} from '@supportx/api-client';
 import { lengthLimit, reportError, useAppearance, useLabel, usePageCrumbs } from '@supportx/ui';
 
 import { ReceivedLines } from './ReceivedLines';
@@ -29,7 +34,17 @@ interface Notice {
 export function ReceiveOrder({ id }: { id: string }) {
   const t = useLabel();
   const found = useReceivableOrder(id);
-  if (found.isError) {
+  // The receive-only read answers 404 once the order is no longer receivable (filled up,
+  // closed or cancelled): after a delivery or a live update that is "nothing left to receive",
+  // never "not found", and a delivery's result stays on screen. Any other refusal (403: the
+  // receive right was taken away, checked before the lookup) replaces the form, even over a
+  // copy already read.
+  const closed =
+    found.data !== undefined &&
+    found.isError &&
+    found.error instanceof ApiError &&
+    found.error.status === 404;
+  if (found.isError && !closed) {
     const error = found.error;
     const gone = !(error instanceof ApiError) || error.status === 404;
     return (
@@ -43,10 +58,11 @@ export function ReceiveOrder({ id }: { id: string }) {
       </Flex>
     );
   }
-  if (found.isPending) return null;
+  if (found.data === undefined) return null;
   return (
     <ReceiveForm
       order={found.data}
+      closed={closed}
       refetch={() => {
         void found.refetch();
       }}
@@ -78,7 +94,16 @@ function BackLink() {
  * page notice; 409 not receivable refetches the order and says so; a dropped connection keeps
  * everything and the next send reuses the same Idempotency-Key, so nothing is taken in twice.
  */
-function ReceiveForm({ order, refetch }: { order: PurchaseOrder; refetch: () => void }) {
+function ReceiveForm({
+  order,
+  closed,
+  refetch,
+}: {
+  order: ReceivableOrderDetail;
+  /** No longer receivable: nothing is offered (the last copy of the order stays for the result). */
+  closed: boolean;
+  refetch: () => void;
+}) {
   const t = useLabel();
   const navigate = useNavigate();
   const { token } = theme.useToken();
@@ -94,8 +119,8 @@ function ReceiveForm({ order, refetch }: { order: PurchaseOrder; refetch: () => 
     { label: t('nav.purchasing_receive'), path: '/purchasing/receive' },
     { label: order.display_id },
   ]);
-  const orderLines = useMemo(() => order.lines ?? [], [order.lines]);
-  const waiting = useMemo(() => waitingLines(orderLines), [orderLines]);
+  const orderLines = order.lines;
+  const waiting = useMemo(() => (closed ? [] : waitingLines(orderLines)), [closed, orderLines]);
   // The order is live: a line another delivery filled leaves, and a quantity never passes what
   // is still open now.
   const stateOf = (line: (typeof waiting)[number]): LineState => {

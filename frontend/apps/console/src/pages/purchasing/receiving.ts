@@ -1,22 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
-import { queryKeys, usePurchaseOrder, usePurchaseOrders } from '@supportx/api-client';
+import {
+  queryKeys,
+  useReceivableOrder as useReceivableOrderQuery,
+  useReceivableOrders as useReceivableOrdersQuery,
+} from '@supportx/api-client';
 import { refreshList, refreshRecord, useListChannel, useRecordChannel } from '@supportx/realtime';
-import { useLabel } from '@supportx/ui';
-
-import { refName } from './look';
 
 /**
  * Where the phone receiving page (Annexure B item 22) reads its orders: an ADAPTER, so the page
  * never knows which endpoint answers.
  *
- * TODAY it reads the purchase order endpoints (the `to_receive` view and one order), which need
- * purchase_orders.view besides purchase_orders.receive, and their live channels
- * (`purchase_orders` list, `purchase_order:{id}`; rule c). Lane B's B3-3 (12-21) adds receive-only
- * reads for store-keepers who hold receive alone: GET /procurement/receivable-orders (q= number
- * or title, open line counts, no money) and /receivable-orders/{id}, with a `receivable_orders`
- * list channel and a `receivable_order:{id}` channel. When it lands, only this file changes.
+ * It reads lane B's receive-only endpoints (WP-065 B3-3): GET /procurement/receivable-orders
+ * (`q=` matches the number or the title on the server, open line counts, no money) and
+ * /receivable-orders/{id} (each line's open quantity). Both need purchase_orders.receive alone,
+ * so a store-keeper without purchase_orders.view can receive. Live on the `receivable_orders`
+ * list channel and the `receivable_order:{id}` record channel (rule c), which carry IDs and the
+ * version only.
  */
 
 /** One order on the "To receive" list, as the page shows it (never money, never raw IDs). */
@@ -26,56 +27,48 @@ export interface ReceivableOrder {
   title: string;
   vendor: string | null;
   needed_by: string | null;
-  /** Lines with something still to come; null when the list doesn't say (today's view). */
-  open_lines: number | null;
+  /** Lines with something still to come. */
+  open_lines: number;
 }
 
-const LIST_KEY = [...queryKeys.purchaseOrders.all, 'list'];
+const LIST_KEY = [...queryKeys.receivableOrders.all, 'list'];
 
 /**
- * Orders waiting to be received, filtered by PO number or title (`q`). Today's list filters by
- * title only on the server, so the adapter reads the `to_receive` view and matches the number and
- * title here, loading the remaining pages while a search is on (the view is short: ordered and
- * partly received orders). B3-3's `q=` does this on the server.
+ * Orders waiting to be received, filtered by PO number or title (`q`, matched on the server).
+ * While a search is on, the remaining pages of its result load too (the page offers "Load more"
+ * only without one), so a scan decides on the whole result.
  */
 export function useReceivableOrders(q: string, enabled = true) {
-  const t = useLabel();
-  const list = usePurchaseOrders({ view: 'to_receive' }, enabled);
+  // The endpoint takes at most 200 characters; a longer paste or scan searches its start.
+  const needle = q.trim().slice(0, 200);
+  const list = useReceivableOrdersQuery(needle, enabled);
   const queryClient = useQueryClient();
   useListChannel(
-    enabled ? 'purchase_orders' : null,
+    enabled ? 'receivable_orders' : null,
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched the list
       refreshList(queryClient, LIST_KEY);
       for (const id of message.ids) {
-        refreshRecord(queryClient, queryKeys.purchaseOrders.detail(id, false), message);
+        refreshRecord(queryClient, queryKeys.receivableOrders.detail(id), message);
       }
     },
     { covers: [LIST_KEY] },
   );
-  const needle = q.trim().toLocaleLowerCase();
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     if (needle !== '' && hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [needle, hasNextPage, isFetchingNextPage, fetchNextPage]);
   const orders = useMemo<ReceivableOrder[]>(
     () =>
-      (list.data?.pages.flatMap((page) => page.items) ?? [])
-        .filter(
-          (o) =>
-            needle === '' ||
-            o.display_id.toLocaleLowerCase().includes(needle) ||
-            o.title.toLocaleLowerCase().includes(needle),
-        )
-        .map((o) => ({
-          id: o.id,
-          display_id: o.display_id,
-          title: o.title,
-          vendor: refName(t, o, o.vendor_id),
-          needed_by: o.needed_by,
-          open_lines: o.line_count == null ? null : (o.lines ?? []).filter(isOpen).length,
-        })),
-    [list.data, needle, t],
+      (list.data?.pages.flatMap((page) => page.items) ?? []).map((o) => ({
+        id: o.id,
+        display_id: o.display_id,
+        title: o.title,
+        vendor: o.vendor_name === '' ? null : o.vendor_name,
+        needed_by: o.needed_by,
+        open_lines: o.open_lines,
+      })),
+    [list.data],
   );
   return {
     orders,
@@ -89,23 +82,19 @@ export function useReceivableOrders(q: string, enabled = true) {
   };
 }
 
-const isOpen = (l: { quantity: number; received_quantity: number }) =>
-  l.quantity - l.received_quantity > 0;
-
-/** One order to receive against, with its lines, kept live on the order's channel. */
+/** One order to receive against, with its open lines, kept live on its receiving channel. */
 export function useReceivableOrder(id: string | undefined) {
-  const found = usePurchaseOrder(id);
+  const found = useReceivableOrderQuery(id);
   const queryClient = useQueryClient();
+  const key = queryKeys.receivableOrders.detail(id ?? '');
   useRecordChannel(
-    'purchase_order',
+    'receivable_order',
     id,
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched it
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.purchaseOrders.detail(id ?? '', false),
-      });
+      void queryClient.invalidateQueries({ queryKey: key });
     },
-    { covers: [queryKeys.purchaseOrders.detail(id ?? '', false)] },
+    { covers: [key] },
   );
   return found;
 }

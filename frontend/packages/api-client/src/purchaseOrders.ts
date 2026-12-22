@@ -251,6 +251,46 @@ export function useReceiveGoods(orderId: string) {
     onSuccess: (received: GoodsReceived) => {
       saved(received.order);
       void queryClient.invalidateQueries({ queryKey: receiptsKey(orderId) });
+      // The receive-only reads hold their own copy of the open counts: refetch them now rather
+      // than wait for the receivable_order channel.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.receivableOrders.all });
     },
+  });
+}
+
+// Receive-only reads (WP-065 B3-3): what a store-keeper holding purchase_orders.receive alone may
+// see of an order waiting for goods. No money, no purchase_orders.view needed.
+export type ReceivableOrder = components['schemas']['ReceivableOrderOut'];
+export type ReceivableOrderDetail = components['schemas']['ReceivableOrderDetailOut'];
+export type ReceivableLine = components['schemas']['ReceivableLineOut'];
+
+/** Ordered and partly received orders, oldest first; `q` matches the number or the title. */
+export function useReceivableOrders(q: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.receivableOrders.list(q),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/procurement/receivable-orders', {
+          params: { query: { q: q || undefined, cursor: pageParam ?? undefined, limit: 50 } },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next_cursor,
+    enabled,
+  });
+}
+
+/** One order waiting for goods with its lines and what is still open; 404 once not receivable. */
+export function useReceivableOrder(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.receivableOrders.detail(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/receivable-orders/{order_id}', {
+          params: { path: { order_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined,
+    retry: false,
   });
 }

@@ -37,12 +37,21 @@ export interface BuiltReceipt {
   body: GoodsReceiptInput;
 }
 
-/** Still to come on a line (open = quantity − received; never below 0). */
-export const openQuantity = (line: PurchaseOrderLine): number =>
+/**
+ * What receiving needs of an order's line: the purchase order's own line (the dialog) and the
+ * receive-only read's line (the phone page, WP-065 B3-3) both have it.
+ */
+export type ReceiptLine = Pick<
+  PurchaseOrderLine,
+  'id' | 'kind' | 'item_text' | 'quantity' | 'received_quantity'
+>;
+
+/** Still to come on a line (open = quantity − received; never below 0, as the server says). */
+export const openQuantity = (line: ReceiptLine): number =>
   Math.max(line.quantity - line.received_quantity, 0);
 
 /** The order's lines that still have something to come, in their order. */
-export const waitingLines = (lines: readonly PurchaseOrderLine[]): PurchaseOrderLine[] =>
+export const waitingLines = <L extends ReceiptLine>(lines: readonly L[]): L[] =>
   lines.filter((l) => openQuantity(l) > 0);
 
 /** Serials typed one per row (the dialog's text box), trimmed, blank rows dropped. */
@@ -58,9 +67,9 @@ export const cleanSerials = (serials: readonly string[]): string[] =>
  * site (null lets the server use the order's delivery site) and the note (blank is none). Null
  * when no line has anything: the screen says `errors.field.receipt_no_lines` without sending.
  */
-export function buildReceipt(
-  waiting: readonly PurchaseOrderLine[],
-  choiceOf: (line: PurchaseOrderLine) => LineChoice | undefined,
+export function buildReceipt<L extends ReceiptLine>(
+  waiting: readonly L[],
+  choiceOf: (line: L) => LineChoice | undefined,
   extras: ReceiptExtras,
 ): BuiltReceipt | null {
   const sent = waiting
@@ -87,7 +96,7 @@ export interface LineState {
 }
 
 /** A line's state before anyone touched it: in the delivery, everything still to come, no serials. */
-export const freshLine = (line: PurchaseOrderLine): LineState => ({
+export const freshLine = (line: ReceiptLine): LineState => ({
   included: true,
   quantity: openQuantity(line),
   serials: [],

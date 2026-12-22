@@ -34,7 +34,7 @@ const DONE_LINE = 'a0000000-0000-7000-8000-0000000001d7';
 const SITE = 'a0000000-0000-7000-8000-0000000001d8';
 const now = new Date().toISOString();
 
-const line = (over: object) => ({
+const line = <T extends { id: string; item_text: string; quantity: number }>(over: T) => ({
   position: 0,
   kind: 'asset',
   product_id: null,
@@ -93,18 +93,43 @@ const order = {
   names: { [VENDOR]: { label: 'Dell Technologies', restricted: false, gone: false } },
 };
 
+// The receive-only reads (WP-065 B3-3) answer as the server's do: no money, the vendor's name,
+// each line's open quantity, and on the list the open counts only.
+const listed = {
+  id: ORDER,
+  display_id: 'PO-142',
+  title: order.title,
+  status: 'partly_received',
+  version: 4,
+  vendor_name: 'Dell Technologies',
+  deliver_site_id: SITE,
+  deliver_site_name: 'Lahore store',
+  needed_by: '2027-01-06',
+  open_lines: 3,
+  open_units: 66,
+};
+const receivable = {
+  ...listed,
+  lines: order.lines.map((l) => ({
+    id: l.id,
+    kind: l.kind,
+    item_text: l.item_text,
+    quantity: l.quantity,
+    received_quantity: l.received_quantity,
+    open: Math.max(l.quantity - l.received_quantity, 0),
+  })),
+};
 const other = {
-  ...order,
+  ...listed,
   id: OTHER,
   display_id: 'PO-150',
   title: 'Toner for Karachi',
+  status: 'ordered',
+  vendor_name: 'Toner House',
   needed_by: null,
-  lines: [],
-  line_count: null,
+  open_lines: 1,
+  open_units: 2,
 };
-
-// The list answers as the server's does: no lines on a list item.
-const listed = (o: typeof order) => ({ ...o, lines: [], line_count: null });
 
 function grants(rights: string[]) {
   return rights.map((right) => ({
@@ -118,10 +143,13 @@ function grants(rights: string[]) {
 const keeper = (locale: 'en' | 'ar' = 'en') =>
   fakeSession(
     { roles: ['technician'], locale },
-    { permissions: [...fakePermissions('technician'), ...grants(['view', 'receive'])] },
+    // purchase_orders.receive alone: a store-keeper who may not view purchase orders (B3-3).
+    { permissions: [...fakePermissions('technician'), ...grants(['receive'])] },
   );
 
 const RECEIPTS = `/api/v1/procurement/purchase-orders/${ORDER}/receipts`;
+const LIST = '/api/v1/procurement/receivable-orders';
+const DETAIL = `${LIST}/${ORDER}`;
 
 function received(lines: object[]) {
   return {
@@ -142,22 +170,22 @@ function received(lines: object[]) {
   };
 }
 
-function api(post?: FakeRoute, me = keeper()) {
+function api(post?: FakeRoute, me = keeper(), detail: FakeRoute = { body: receivable }) {
   const fake = consoleApi({
     me,
     routes: {
-      'GET /api/v1/procurement/purchase-orders': {
-        body: {
-          items: [listed(order), other],
-          next_cursor: null,
-          has_more: false,
-          estimated_total: 2,
-        },
+      // The server matches `q` on the number or the title.
+      [`GET ${LIST}`]: (call) => {
+        const q = (call.url.searchParams.get('q') ?? '').toLocaleLowerCase();
+        const items = [listed, other].filter(
+          (o) =>
+            q === '' ||
+            o.display_id.toLocaleLowerCase().includes(q) ||
+            o.title.toLocaleLowerCase().includes(q),
+        );
+        return { body: { items, next_cursor: null } };
       },
-      [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
-        body: order,
-        headers: { ETag: '"4"' },
-      },
+      [`GET ${DETAIL}`]: detail,
       'GET /api/v1/organization/sites': { body: [{ id: SITE, name: 'Lahore store' }] },
       ...(post === undefined ? {} : { [`POST ${RECEIPTS}`]: post }),
     },
@@ -206,17 +234,28 @@ describe('phone receiving: the list', () => {
     ]);
     expect(cards[0]?.textContent).toContain('Dell Technologies');
     expect(cards[0]?.textContent).not.toContain(VENDOR); // names, never IDs (rule d)
-    const asked = fake.find('GET', '/api/v1/procurement/purchase-orders')[0];
-    expect(asked?.url.searchParams.get('view')).toBe('to_receive');
+    expect(cards[0]?.textContent).toContain('3 lines to receive');
+    // Never the purchase order endpoints: the keeper may not view purchase orders.
+    expect(fake.find('GET', '/api/v1/procurement/purchase-orders')).toHaveLength(0);
 
     fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'karachi' } });
-    expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([
-      'PO-150',
-    ]);
+    await waitFor(() => {
+      expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([
+        'PO-150',
+      ]);
+    });
+    expect(fake.find('GET', LIST).at(-1)?.url.searchParams.get('q')).toBe('karachi');
+    // A long paste is cut to the endpoint's 200 characters, never a 422.
+    fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'x'.repeat(250) } });
+    await waitFor(() => {
+      expect(fake.find('GET', LIST).at(-1)?.url.searchParams.get('q')).toHaveLength(200);
+    });
     fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'po-142' } });
-    expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([
-      'PO-142',
-    ]);
+    await waitFor(() => {
+      expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([
+        'PO-142',
+      ]);
+    });
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getByText('Receive goods')).toBeDefined();
   });
@@ -383,16 +422,67 @@ describe('phone receiving: one order', () => {
   it('no longer receivable: refetches the order and says so', async () => {
     const fake = api({ status: 409, body: problem(409, 'purchase_order_not_receivable') });
     await openOrder();
-    const reads = fake.find('GET', `/api/v1/procurement/purchase-orders/${ORDER}`).length;
+    const reads = fake.find('GET', DETAIL).length;
     fireEvent.click(screen.getByTestId('receive-submit'));
     expect((await screen.findByTestId('receive-notice')).textContent).toContain(
       'check what is still to come',
     );
     await waitFor(() => {
-      expect(fake.find('GET', `/api/v1/procurement/purchase-orders/${ORDER}`).length).toBe(
-        reads + 1,
-      );
+      expect(fake.find('GET', DETAIL).length).toBe(reads + 1);
     });
+  });
+
+  it('no longer receivable on the refetch: nothing left to receive, never "not found"', async () => {
+    let reads = 0;
+    api({ status: 409, body: problem(409, 'purchase_order_not_receivable') }, keeper(), () => {
+      reads += 1;
+      return reads === 1
+        ? { body: receivable }
+        : { status: 404, body: problem(404, 'purchase_order_not_found') };
+    });
+    await openOrder();
+    fireEvent.click(screen.getByTestId('receive-submit'));
+    await screen.findByTestId('receive-nothing-open');
+    expect(screen.queryAllByTestId('receive-line')).toHaveLength(0);
+    expect(screen.queryByTestId('receive-order-missing')).toBeNull();
+  });
+
+  it('the delivery that fills the order keeps its result on screen', async () => {
+    let reads = 0;
+    api(received([]), keeper(), () => {
+      reads += 1;
+      return reads === 1
+        ? { body: receivable }
+        : { status: 404, body: problem(404, 'purchase_order_not_found') };
+    });
+    await openOrder();
+    fireEvent.click(screen.getByTestId('receive-submit'));
+    await screen.findByTestId('receive-result');
+    await waitFor(() => {
+      expect(reads).toBe(2); // the receipt refetched the receive-only read, now 404
+    });
+    expect(screen.getByTestId('receive-result')).toBeDefined();
+    expect(screen.queryByTestId('receive-order-missing')).toBeNull();
+  });
+
+  it('a refusal on the refetch (the receive right was taken away) replaces the form', async () => {
+    let reads = 0;
+    api({ status: 409, body: problem(409, 'purchase_order_not_receivable') }, keeper(), () => {
+      reads += 1;
+      return reads === 1 ? { body: receivable } : { status: 403, body: problem(403, 'forbidden') };
+    });
+    await openOrder();
+    fireEvent.click(screen.getByTestId('receive-submit'));
+    await screen.findByTestId('receive-order-missing');
+    expect(screen.queryAllByTestId('receive-line')).toHaveLength(0);
+    expect(screen.queryByTestId('receive-nothing-open')).toBeNull();
+  });
+
+  it('an order that was never receivable says so', async () => {
+    api(undefined, keeper(), { status: 404, body: problem(404, 'purchase_order_not_found') });
+    window.history.pushState({}, '', `/purchasing/receive/${ORDER}`);
+    render(<Shown />);
+    await screen.findByTestId('receive-order-missing');
   });
 
   it('reads right to left in Arabic', async () => {

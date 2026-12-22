@@ -13,8 +13,8 @@ import { ReceiveOrder } from './ReceiveOrder';
  * native app (Haider 12-21: air-gapped sites, no app stores). One narrow column at every width,
  * so a store-keeper's phone (390 px) and a tablet (768 px) read the same; logical CSS only (RTL).
  *
- * Who: purchase_orders.receive, under the procurement licence. Today the reads also need
- * purchase_orders.view (receiving.ts); lane B's B3-3 lifts that.
+ * Who: purchase_orders.receive alone, under the procurement licence: the reads are lane B's
+ * receive-only endpoints (WP-065 B3-3, receiving.ts), so no purchase_orders.view is needed.
  */
 export function ReceivePage() {
   const { id } = useParams();
