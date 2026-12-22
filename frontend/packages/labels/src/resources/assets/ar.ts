@@ -1200,6 +1200,7 @@ export const ar: LabelResource = {
   'software.licences.keys_kept_other': '{{count}} مفتاح محفوظ. اكتب مفاتيح هنا فقط لاستبدالها.',
   'software.licences.keys_kept_two': 'مفتاحان محفوظان. اكتب مفاتيح هنا فقط لاستبدالهما.',
   'software.licences.keys_kept_zero': 'لا توجد مفاتيح محفوظة.',
+  'software.licences.keys_none': 'لا توجد مفاتيح محفوظة.',
   'software.licences.kpi.licences': 'التراخيص',
   'software.licences.kpi.renewals': 'التجديدات خلال {{days}} يومًا',
   'software.licences.no_lines': 'لا يحتوي هذا الأمر على بند برنامج لهذا البرنامج.',

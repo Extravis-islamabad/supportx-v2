@@ -196,9 +196,20 @@ describe('console: software licences', () => {
   // included, and still never reaches a key.
   it('a viewer opens a licence read-only with its documents, never its keys', async () => {
     window.history.pushState({}, '', '/software');
+    // Also purchase_orders.view, so the order and line pickers show and must stay off.
     const viewer = fakeSession(
       { roles: ['technician'] },
-      { permissions: fakePermissions('technician') },
+      {
+        permissions: [
+          ...fakePermissions('technician'),
+          {
+            key: 'purchase_orders.view',
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          },
+        ],
+      },
     );
     const fake = licencesApi(
       {
@@ -230,9 +241,15 @@ describe('console: software licences', () => {
     fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
     const dialog = await screen.findByRole('dialog', { name: 'Licence LIC-1' });
     expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
-    // The footer's Close (the corner X is a second one): no Cancel, nothing to cancel.
+    // The footer's Close (the corner X is a second one): no Cancel, and Save is not rendered at
+    // all (a `hidden` Save still shows in a browser, QA-1222-1; the e2e checks it there).
     expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(within(dialog).getByTestId('licence-close')).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    // Its own `disabled` no longer overrides the form's: the order line is off too (QA-1222-2).
+    expect(within(dialog).getByTestId('licence-line').closest('.ant-select')?.className).toContain(
+      'ant-select-disabled',
+    );
     expect(within(dialog).getByTestId<HTMLTextAreaElement>('licence-keys').disabled).toBe(true);
     expect(within(dialog).queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
     const documents = await screen.findByTestId('licence-documents');
