@@ -10,7 +10,9 @@ documents needs `contracts.view_costs`; attaching and removing need `contracts.e
 is a one-line change.
 
 A trashed contract's files are for those who may see the trash (`contracts.delete`), as its
-channel. The contract is read in the caller's tenant session, so RLS keeps another tenant's out.
+channel, and only to read: nothing is attached to or removed from a contract in the trash (as
+#1014, which needs a live owner for every change; lane A's #1051 review). The contract is read
+in the caller's tenant session, so RLS keeps another tenant's out.
 Scanning and refusing infected files is the files service's, as for every owner (REQ-INC-079).
 """
 
@@ -38,15 +40,22 @@ def _holds(actor: Actor, rights: tuple[str, ...]) -> bool:
     return isinstance(actor, Subject) and all(actor.holds(r) for r in rights)
 
 
-async def _visible(session: AsyncSession, actor: Actor, contract_id: uuid.UUID) -> bool:
-    """Whether the contract exists for this reader: live, or trashed and they may see the trash."""
+async def _visible(
+    session: AsyncSession, actor: Actor, contract_id: uuid.UUID, *, change: bool = False
+) -> bool:
+    """Whether the contract exists for this reader.
+
+    Live, or (to read only, never to change) trashed when they may see the trash.
+    """
     found = await session.execute(
         select(Contract.id, Contract.deleted_at).where(Contract.id == contract_id)
     )
     row = found.first()
     if row is None:
         return False
-    return row.deleted_at is None or _holds(actor, (DELETE,))
+    if row.deleted_at is None:
+        return True
+    return not change and _holds(actor, (DELETE,))
 
 
 class ContractFileAccess:
@@ -67,8 +76,8 @@ class ContractFileAccess:
         """The contract, if `actor` may read its documents (view) or manage them (attach/remove)."""
         if owner_type not in self.owner_types or not _holds(actor, READ):
             raise _not_found()  # never says whether a contract exists to someone who can't read
-        if not await _visible(session, actor, owner_id):
-            raise _not_found()
+        if not await _visible(session, actor, owner_id, change=action != Action.VIEW):
+            raise _not_found()  # a trashed contract's files are only read, never changed
         if action != Action.VIEW and not _holds(actor, MANAGE):
             raise PermissionDenied(params={"permission": EDIT})  # it sees the documents
         return Owner(OwnerType.CONTRACT, owner_id, RECORD_TYPE, owner_id)

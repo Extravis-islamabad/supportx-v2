@@ -3,8 +3,8 @@
 Uploaded to the contract through the shared files service, on real S3-compatible storage with the
 fake scanner (EICAR is malware), as test_licence_documents.py. An agreement shows the price, so
 the documents need the cost right (D-164; coordinator 12-23): reading needs contracts.view_costs,
-attaching needs contracts.edit as well. A trashed contract's files are for those who see the
-trash. Nobody reaches another tenant's contract or files; an infected upload is blocked.
+attaching needs contracts.edit as well. A trashed contract's files are read only, for those who see
+the trash. Nobody reaches another tenant's contract or files; an infected upload is blocked.
 """
 
 import uuid
@@ -100,6 +100,12 @@ async def test_a_trashed_contracts_files_are_for_those_who_see_the_trash(world: 
     kept = await _listed(world, a, a.admin, made["id"])  # admins see the trash (contracts.delete)
     assert kept.status_code == 200, kept.text
     assert [f["owner_type"] for f in kept.json()] == [OWNER]
+    # Read only: even an admin can't attach to (or remove from) a contract in the trash.
+    late = await upload(world, a, a.admin, (OWNER, made["id"]), AGREEMENT)
+    assert late.status_code == 404, late.text
+    assert [f["owner_type"] for f in (await _listed(world, a, a.admin, made["id"])).json()] == [
+        OWNER
+    ]
 
 
 @pytest.mark.usefixtures("files")

@@ -41,8 +41,12 @@ def test_0284_admits_a_contract_owner_up_down_up(db_config: db_testing.DbTestCon
         assert "'contract'" in after
         assert all(f"'{kind}'" in after for kind in EARLIER)
         db_testing.downgrade(database.migrator_url, BEFORE)
-        assert "'contract'" not in asyncio.run(_check(database.admin_url))
+        down = asyncio.run(_check(database.admin_url))
+        assert "'contract'" not in down
+        assert all(f"'{kind}'" in down for kind in EARLIER)  # the downgrade keeps them too
         db_testing.migrate(database.migrator_url, "0284")
-        assert "'contract'" in asyncio.run(_check(database.admin_url))
+        again = asyncio.run(_check(database.admin_url))
+        assert "'contract'" in again
+        assert all(f"'{kind}'" in again for kind in EARLIER)
     finally:
         db_testing.destroy(db_config, database)

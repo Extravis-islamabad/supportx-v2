@@ -433,6 +433,49 @@ describe('Contracts (WP-054 S1b)', () => {
     );
   });
 
+  it('documents: the cost right without edit lists them, with no way to add one', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const reader = fakeSession(
+      { roles: ['technician'] },
+      {
+        permissions: [
+          ...fakePermissions('technician'),
+          ...['contracts.view', 'contracts.view_costs'].map((key) => ({
+            key,
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          })),
+        ],
+      },
+    );
+    api(
+      {
+        [`GET /api/v1/files/records/contract/${CONTRACT}`]: {
+          body: [
+            {
+              id: 'f-1',
+              name: 'support-agreement.pdf',
+              owner_type: 'contract',
+              inline: false,
+              state: 'clean',
+              openable: true,
+              kind: 'pdf',
+              size: 1200,
+              has_thumbnail: false,
+            },
+          ],
+        },
+      },
+      reader,
+    );
+    window.history.pushState({}, '', `/assets/contracts/${CONTRACT}`);
+    render(<Shown />);
+    const documents = await screen.findByTestId('contract-documents');
+    expect(await within(documents).findByText('support-agreement.pdf')).toBeTruthy();
+    expect(within(documents).queryByTestId('contract-documents-files-drop')).toBeNull();
+  });
+
   it('a new contract: the cost in the tenant currency, and Cancel beside Save (#970 QA)', async () => {
     setDefaultClientFactory(inertClientFactory);
     const withCosts = fakeSession(
