@@ -460,6 +460,19 @@ describe('phone receiving: one order', () => {
     expect(screen.queryByTestId('receive-order-missing')).toBeNull();
   });
 
+  it('a refusal on the refetch (the receive right was taken away) replaces the form', async () => {
+    let reads = 0;
+    api({ status: 409, body: problem(409, 'purchase_order_not_receivable') }, keeper(), () => {
+      reads += 1;
+      return reads === 1 ? { body: receivable } : { status: 403, body: problem(403, 'forbidden') };
+    });
+    await openOrder();
+    fireEvent.click(screen.getByTestId('receive-submit'));
+    await screen.findByTestId('receive-order-missing');
+    expect(screen.queryAllByTestId('receive-line')).toHaveLength(0);
+    expect(screen.queryByTestId('receive-nothing-open')).toBeNull();
+  });
+
   it('an order that was never receivable says so', async () => {
     api(undefined, keeper(), { status: 404, body: problem(404, 'purchase_order_not_found') });
     window.history.pushState({}, '', `/purchasing/receive/${ORDER}`);

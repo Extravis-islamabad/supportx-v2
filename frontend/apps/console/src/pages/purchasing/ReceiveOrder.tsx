@@ -34,7 +34,17 @@ interface Notice {
 export function ReceiveOrder({ id }: { id: string }) {
   const t = useLabel();
   const found = useReceivableOrder(id);
-  if (found.data === undefined && found.isError) {
+  // The receive-only read answers 404 once the order is no longer receivable (filled up,
+  // closed or cancelled): after a delivery or a live update that is "nothing left to receive",
+  // never "not found", and a delivery's result stays on screen. Any other refusal (403: the
+  // receive right was taken away, checked before the lookup) replaces the form, even over a
+  // copy already read.
+  const closed =
+    found.data !== undefined &&
+    found.isError &&
+    found.error instanceof ApiError &&
+    found.error.status === 404;
+  if (found.isError && !closed) {
     const error = found.error;
     const gone = !(error instanceof ApiError) || error.status === 404;
     return (
@@ -49,10 +59,6 @@ export function ReceiveOrder({ id }: { id: string }) {
     );
   }
   if (found.data === undefined) return null;
-  // The receive-only read answers 404 once the order is no longer receivable (filled up,
-  // closed or cancelled): after a delivery or a live update that is "nothing left to receive",
-  // never "not found", and a delivery's result stays on screen.
-  const closed = found.isError && found.error instanceof ApiError && found.error.status === 404;
   return (
     <ReceiveForm
       order={found.data}
