@@ -163,3 +163,42 @@ async def test_the_list_pages_with_a_cursor(world: World) -> None:
     assert rest["next_cursor"] is None
     bad = await world.call("GET", BASE, a, a.admin, params={"cursor": "not-a-cursor"})
     assert problem(bad) == (400, "invalid_cursor")
+
+
+async def test_an_order_that_leaves_receiving_answers_404_and_leaves_the_list(
+    world: World,
+) -> None:
+    """Lane C's phone page reads a 404 after a successful read as "nothing left to receive": every
+    way an order leaves the receiving path (received in full, closed short, cancelled) answers
+    404 purchase_order_not_found on the one-order read and drops it from the list."""
+    a = world.a
+    await _grant(world, a.tech_c, ["purchase_orders.receive"])  # receive only, no view
+    stamp = uuid.uuid4().hex[:6]
+
+    async def receive(order: dict[str, Any], quantity: int) -> dict[str, Any]:
+        line = (await world.call("GET", f"{BASE}/{order['id']}", a, a.tech_c)).json()["lines"][0]
+        took = await world.call(
+            "POST", f"/procurement/purchase-orders/{order['id']}/receipts", a, a.tech_c,
+            json={"lines": [{"line_id": line["id"], "quantity": quantity}]}, headers=_new(),
+        )  # fmt: skip
+        assert took.status_code == 201, took.text
+        return dict(took.json()["order"])
+
+    received = await _ordered(world, a, f"Full {stamp}")
+    assert (await receive(received, 20))["status"] == "received"
+    closed = await _ordered(world, a, f"Short {stamp}")
+    partly = await receive(closed, 5)
+    assert partly["status"] == "partly_received"
+    shut = await _act(world, a, partly, "close", reason="The rest won't come")
+    assert shut.json()["status"] == "closed", shut.text
+    canceled = await _ordered(world, a, f"Off {stamp}")
+    off = await _act(world, a, canceled, "cancel", reason="Vendor can't deliver")
+    assert off.json()["status"] == "canceled", off.text
+    for order in (received, closed, canceled):
+        assert problem(await world.call("GET", f"{BASE}/{order['id']}", a, a.tech_c)) == (
+            404,
+            "purchase_order_not_found",
+        )
+    listed = await world.call("GET", BASE, a, a.tech_c, params={"q": stamp})
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"] == []
