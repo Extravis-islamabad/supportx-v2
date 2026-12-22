@@ -9,7 +9,7 @@ import {
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Card, Flex, Input, Result, Typography } from 'antd';
+import { App, Flex, Input, Result, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
@@ -389,21 +389,21 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
         />
       }
     >
+      {/* RecordPage's main column is itself the card: titled sections inside it, never a card
+          in a card (QA-1222-3; the record pattern, as ContractPage). */}
       <Flex vertical gap={16}>
-        <Card
-          title={t('purchase_order.section.items')}
-          styles={{ body: { padding: 0 } }}
-          data-testid="purchase-order-items"
-        >
+        <Flex vertical gap={8} data-testid="purchase-order-items">
+          <Typography.Text strong>{t('purchase_order.section.items')}</Typography.Text>
           <PurchaseOrderLines order={order} editable={draft && can('purchase_orders.edit')} />
-        </Card>
+        </Flex>
         <ReceivedCard order={order} />
         {order.notes !== null && order.notes !== '' && (
-          <Card title={t('purchase_order.field.notes')}>
+          <Flex vertical gap={4} data-testid="purchase-order-notes">
+            <Typography.Text strong>{t('purchase_order.field.notes')}</Typography.Text>
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
               <bdi>{order.notes}</bdi>
             </Typography.Paragraph>
-          </Card>
+          </Flex>
         )}
       </Flex>
       {receiving && (
