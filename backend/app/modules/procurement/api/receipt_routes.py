@@ -128,6 +128,10 @@ class ReceiptOut(BaseModel):
     id: uuid.UUID
     display_id: str
     received_by: uuid.UUID
+    # Their display name (lane A's Received card), or null when the person is gone, unnamed, or
+    # their name is withheld (an address used as a name, D-180);
+    # never contact data, and no users.view needed (identity_access's public user_names).
+    received_by_name: str | None
     received_at: datetime
     note: str | None
     site_id: uuid.UUID | None
@@ -142,11 +146,15 @@ class ReceivedOut(BaseModel):
     lines: list[ReceivedLineOut]
 
 
-def _receipt_out(receipt: PoReceipt, lines: list[ReceiptLineOut]) -> ReceiptOut:
+def _receipt_out(
+    receipt: PoReceipt, lines: list[ReceiptLineOut], names: dict[str, str]
+) -> ReceiptOut:
     return ReceiptOut(
         id=receipt.id,
         display_id=receipt.display_id,
         received_by=receipt.received_by,
+        # Null, never "": an unknown person and a withheld name (shown_name's "") read alike.
+        received_by_name=names.get(str(receipt.received_by)) or None,
         received_at=receipt.received_at,
         note=receipt.note,
         site_id=receipt.site_id,
@@ -205,6 +213,7 @@ async def receive_goods(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
                     )
                     for ln in done.lines
                 ],
+                await service.receiver_names(session, [done.receipt]),
             ),
             order=await _out(session, subject, done.order),
             lines=[
@@ -250,7 +259,8 @@ async def list_receipts(
                 line_id=ln.purchase_order_line_id, quantity=ln.quantity, serials=list(ln.serials)
             )
         )
-    return [_receipt_out(r, by_receipt[r.id]) for r in receipts]
+    names = await service.receiver_names(session, receipts)
+    return [_receipt_out(r, by_receipt[r.id], names) for r in receipts]
 
 
 # --- receive-only reads (B3-3: mobile receiving) ------------------------------------------------
