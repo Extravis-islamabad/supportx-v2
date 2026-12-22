@@ -5,7 +5,7 @@
 	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed bank-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
-	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test \
+	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test frontend-test-console frontend-test-others \
 	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
 	deploy-dev cluster-test cluster-tls-check encryption-check cluster-e2e cluster-down
 
@@ -343,6 +343,15 @@ frontend-typecheck: generated-frontend
 
 frontend-test: generated
 	$(FRONTEND) pnpm test
+
+# CI runs the Vitest suites in two parallel parts (the console's alone takes up to ~19 min on a
+# slow runner; together with lint and type-check one job hit its 35-min timeout, #1031's group).
+# `frontend-test` still runs both, in series, for a local check.
+frontend-test-console: generated
+	$(FRONTEND) pnpm --filter @supportx/console test
+
+frontend-test-others: generated
+	$(FRONTEND) pnpm -r --filter '!@supportx/console' --workspace-concurrency=1 test
 
 mobile-install-check:
 	$(MOBILE) CI=true pnpm install --frozen-lockfile
