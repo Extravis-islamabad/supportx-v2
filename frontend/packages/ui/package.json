@@ -15,9 +15,9 @@
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.1",
-    "@fontsource/inter": "5.3.0",
-    "@fontsource/noto-nastaliq-urdu": "5.3.0",
-    "@fontsource/noto-sans-arabic": "5.3.0",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/noto-nastaliq-urdu": "5.3.1",
+    "@fontsource/noto-sans-arabic": "5.3.1",
     "@supportx/api-client": "workspace:*",
     "@supportx/labels": "workspace:*",
     "@supportx/realtime": "workspace:*",
