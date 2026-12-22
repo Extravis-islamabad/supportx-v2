@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from tooling import showcase_procurement as procurement
@@ -278,16 +279,26 @@ async def ensure_approval_limits(
     key: Callable[..., str],
     people: Mapping[str, uuid.UUID],
 ) -> list[str]:
-    """The PKR bands, once.
+    """The PKR bands, once each.
 
-    A tenant with any PKR band keeps its own and gets none of these: an added band could overlap
-    one there, and the seed never changes or removes anything (rule 5h).
+    A band already there with the same bounds is left alone, so a run that stopped half-way adds
+    the rest (lane B: without the top band the demo's order would fit no band and be refused). A
+    tenant with a PKR band of OTHER bounds keeps its own and gets none of these: an added band
+    could overlap one there, and the seed never changes or removes anything (rule 5h).
     """
     have = await admin.call("GET", "/api/v1/procurement/approval-limits")
-    if any(band["currency"] == "PKR" for band in have["items"]):
+    there = {
+        _bounds(band["min_total"], band["max_total"])
+        for band in have["items"]
+        if band["currency"] == "PKR"
+    }
+    ours = {_bounds(band.min_total, band.max_total) for band in APPROVAL_BANDS}
+    if not there <= ours:
         return []
     made: list[str] = []
     for band in APPROVAL_BANDS:
+        if _bounds(band.min_total, band.max_total) in there:
+            continue
         row = await admin.call(
             "POST",
             "/api/v1/procurement/approval-limits",
@@ -304,3 +315,8 @@ async def ensure_approval_limits(
         )
         made.append(f"approval limit PKR {band.min_total}+ {row['id']}")
     return made
+
+
+def _bounds(low: str | float, high: str | float | None) -> tuple[Decimal, Decimal | None]:
+    """A band's bounds compared as amounts ("500000.00" and 500000 are the same)."""
+    return Decimal(str(low)), None if high is None else Decimal(str(high))

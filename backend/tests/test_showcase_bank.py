@@ -198,8 +198,27 @@ def test_the_bands_are_made_once_with_named_people() -> None:
     assert key_small != key_large
 
 
+def test_a_run_that_stopped_half_way_adds_the_rest() -> None:
+    """Lane B: the first band made, the second POST failed; the next run adds only the second."""
+    admin = _FakeAdmin([{"currency": "PKR", "min_total": "0", "max_total": "500000"}])
+    made = asyncio.run(bank.ensure_approval_limits(admin, seed.BANK.key, PEOPLE))
+    assert len(made) == len(admin.posts) == 1
+    body = admin.posts[0][0]
+    assert isinstance(body, dict)
+    assert (body["min_total"], body["max_total"]) == ("500000.00", None)
+    # Both there: nothing more.
+    both = _FakeAdmin(
+        [
+            {"currency": "PKR", "min_total": "0.00", "max_total": "500000.00"},
+            {"currency": "PKR", "min_total": "500000.00", "max_total": None},
+        ]
+    )
+    assert asyncio.run(bank.ensure_approval_limits(both, seed.BANK.key, PEOPLE)) == []
+    assert both.posts == []
+
+
 def test_a_tenant_with_its_own_pkr_bands_keeps_them() -> None:
-    """Never added beside a band there (it could overlap), never changed (rule 5h)."""
+    """Never added beside a band of other bounds (it could overlap), never changed (rule 5h)."""
     admin = _FakeAdmin([{"currency": "PKR", "min_total": "0.00", "max_total": None}])
     assert asyncio.run(bank.ensure_approval_limits(admin, seed.BANK.key, PEOPLE)) == []
     assert admin.posts == []
