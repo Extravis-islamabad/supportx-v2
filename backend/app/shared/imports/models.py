@@ -40,6 +40,7 @@ class ImportRun(TenantEntity):
             "ix_import_runs_active",
             "tenant_id",
             "created_at",
+            # nosemgrep: sx.sql-format - _ACTIVE is built from the fixed ACTIVE status codes
             postgresql_where=text(f"{_ACTIVE} AND deleted_at IS NULL"),
         ),
         Index(
@@ -47,6 +48,7 @@ class ImportRun(TenantEntity):
             "tenant_id",
             "source_id",
             unique=True,
+            # nosemgrep: sx.sql-format - _ACTIVE is built from the fixed ACTIVE status codes
             postgresql_where=text(f"source_id IS NOT NULL AND {_ACTIVE} AND deleted_at IS NULL"),
         ),
     )

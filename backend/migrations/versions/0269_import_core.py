@@ -159,6 +159,7 @@ def upgrade() -> None:
         RUNS,
         ["tenant_id", "source_id"],
         unique=True,
+        # nosemgrep: sx.sql-format - _in() quotes the fixed ACTIVE status codes from this module
         postgresql_where=sa.text(
             "source_id IS NOT NULL AND " + _in("status", ACTIVE) + " AND deleted_at IS NULL"
         ),
