@@ -40,6 +40,7 @@ from app.core.authorization import ALL_SCOPES, PermissionSpec, Scope
 from app.core.modules import ModuleSpec
 from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
+from app.modules.assets.api.compliance import router as compliance_router
 from app.modules.assets.api.financials import router as financials_router
 from app.modules.assets.api.installations import router as installations_router
 from app.modules.assets.api.labels import router as labels_router
@@ -237,6 +238,7 @@ module = ModuleSpec(
         software_router,  # /software/... (WP-065 L1): its own prefix
         licences_router,  # /software/licences, /software/licence-types (WP-065 L2)
         installations_router,  # installations and allocations (WP-065 L4)
+        compliance_router,  # compliance and downgrade rights (WP-065 L5)
     ],
     events=EVENTS,
     feature=FEATURE,

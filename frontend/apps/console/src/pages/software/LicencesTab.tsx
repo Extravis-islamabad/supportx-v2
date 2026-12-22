@@ -20,6 +20,7 @@ import {
   usePurchaseOrders,
   useRevealLicenceKeys,
   useLicenceAllocations,
+  useSoftwareCompliance,
   useSoftwareLicenceChange,
   useSoftwareLicences,
   useSoftwareLicenceTypes,
@@ -49,6 +50,7 @@ import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
 import { LicenceDocuments } from './LicenceDocuments';
+import { LicenceRights } from './LicenceRights';
 
 const RENEWAL_DAYS = 90;
 const RENEWALS = ['monthly', 'quarterly', 'half_yearly', 'annual', 'custom'] as const;
@@ -155,6 +157,13 @@ export function LicencesTab() {
   };
   const total = licences.data?.pages[0]?.estimated_total;
   const soon = renewals.data?.pages[0]?.estimated_total;
+  // L5 (REQ-SAM-015): titles under-licensed now, from the live compliance overview's first page.
+  const under = useSoftwareCompliance({ status: 'under_licensed' });
+  const firstUnder = under.data?.pages[0];
+  const underCount =
+    firstUnder === undefined
+      ? '–'
+      : `${String(firstUnder.items.length)}${firstUnder.after === null ? '' : '+'}`;
   return (
     <>
       <Flex gap={12} wrap style={{ marginBottom: 12 }}>
@@ -163,6 +172,14 @@ export function LicencesTab() {
             label={t('software.licences.kpi.licences')}
             value={total ?? '–'}
             testId="licences-kpi-total"
+          />
+        </div>
+        <div style={{ flex: '1 1 200px' }}>
+          <KpiTile
+            label={t('software.licences.kpi.under_licensed')}
+            value={underCount}
+            tone={under.data !== undefined && underCount !== '0' ? 'danger' : 'default'}
+            testId="licences-kpi-under"
           />
         </div>
         <div style={{ flex: '1 1 200px' }}>
@@ -389,6 +406,9 @@ function LicenceDialog({
     access.can('purchase_orders.view'),
   );
   const [draft, setDraft] = useState<Draft>(() => draftOf(row));
+  // A rights save bumps the licence's version; keep the one it returned, so a second rights
+  // save or the form's Save in the same dialog isn't refused (lane B's #1049 review).
+  const [version, setVersion] = useState(row?.version);
   const order = usePurchaseOrder(draft.order_id ?? undefined);
   const upgradable = useSoftwareLicences(
     { titleId: draft.title_id ?? undefined },
@@ -454,7 +474,7 @@ function LicenceDialog({
       }),
     );
     change.mutate(
-      { kind: 'update', id: row.id, version: row.version, body: changed },
+      { kind: 'update', id: row.id, version: version ?? row.version, body: changed },
       { onSuccess: onClose, onError: show },
     );
   };
@@ -753,6 +773,14 @@ function LicenceDialog({
         </Form.Item>
       </Form>
       {row !== null && <LicenceSeats licenceId={row.id} />}
+      {row !== null && (
+        <LicenceRights
+          licenceId={row.id}
+          titleId={row.title_id}
+          version={version ?? row.version}
+          onSaved={setVersion}
+        />
+      )}
       {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
   );

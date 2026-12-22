@@ -41,6 +41,7 @@ from app.modules.assets.domain import licences as rules
 from app.modules.assets.domain.catalogue import Problem
 from app.modules.assets.events import SoftwareLicenceChanged, SoftwareLicenceTypeChanged
 from app.modules.assets.infra.models import (
+    SoftwareAllocation,
     SoftwareLicence,
     SoftwareLicenceType,
     SoftwareManufacturer,
@@ -747,7 +748,11 @@ async def delete_licence(
     expected_version: int,
     source: Source,
 ) -> None:
-    """Move a licence to the trash (If-Match); refused while an upgrade names it."""
+    """Move a licence to the trash (If-Match); refused while an upgrade names it or it holds seats.
+
+    A trashed licence with live allocations would leave installations counted as licensed by
+    a licence nobody can see (WP-065 L5, lane B's #1016 review): release the seats first.
+    """
     _require(subject, MANAGE)
     row = await licence(session, subject, licence_id, lock=True)
     if _stale(row, expected_version):
@@ -762,6 +767,17 @@ async def delete_licence(
     )
     if upgrades:
         raise Conflict(code="software_licence_upgraded", params={"count": int(upgrades)})
+    allocated = await session.scalar(
+        select(func.count())
+        .select_from(SoftwareAllocation)
+        .where(
+            SoftwareAllocation.licence_id == row.id,
+            SoftwareAllocation.released_at.is_(None),
+            SoftwareAllocation.deleted_at.is_(None),
+        )
+    )
+    if allocated:
+        raise Conflict(code="software_licence_allocated", params={"count": int(allocated)})
     row.deleted_at = system_clock.now()
     row.version += 1
     row.updated_by = subject.user_id

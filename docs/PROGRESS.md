@@ -944,7 +944,15 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   uninstalling frees the seat. Screens: the Software page's Installations tab, "Allocated n of
   m" in the licence dialog, the asset's Software tab. The licences list's Installed column comes
   with L5's compliance.
-- [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
+- [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015; 0281), built
+  2026-12-21 (on 0255, after #1016 merged): computed live, one query a page (installed, own uses
+  and downgrade seats given and received); a site counts its own licences plus the
+  organisation's, never another site's; imported installations count. Downgrade rights per
+  licence (`software_licence_rights`): a downgrade use takes one seat of the licence's own cap,
+  and a right in use can't be removed. A licence holding seats can't be trashed (release them
+  first). Screens: the Software page's Compliance tab (status and site filters; Installed,
+  Allowed and Gap per title, so the licences list keeps no Installed column), the licence
+  dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
 - [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
 - [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
 - [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).

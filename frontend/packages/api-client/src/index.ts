@@ -2215,6 +2215,16 @@ export {
   type SoftwareInstallationsQuery,
 } from './installations';
 export {
+  complianceKeys,
+  useLicenceRights,
+  useSetLicenceRights,
+  useSoftwareCompliance,
+  type ComplianceQuery,
+  type ComplianceStatus,
+  type LicenceRights,
+  type TitleCompliance,
+} from './compliance';
+export {
   approvalLimitsKey,
   useApprovalLimitChange,
   useApprovalLimits,

@@ -1809,3 +1809,37 @@ class SoftwareAllocation(TenantEntity):
     user_id: Mapped[uuid.UUID | None] = mapped_column()
     released_at: Mapped[datetime | None] = mapped_column()
     release_reason: Mapped[str | None] = mapped_column(String(20))
+
+
+class SoftwareLicenceRight(TenantEntity):
+    """A title a licence may also cover: its downgrade rights (WP-065 L5; REQ-SAM-014)."""
+
+    __tablename__ = "software_licence_rights"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "licence_id"],
+            ["software_licences.tenant_id", "software_licences.id"],
+            name="fk_software_licence_rights_licence",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "title_id"],
+            ["software_titles.tenant_id", "software_titles.id"],
+            name="fk_software_licence_rights_title",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_software_licence_rights_tenant_id_id", "tenant_id", "id", unique=True),
+        Index(
+            "uq_software_licence_rights_live",
+            "tenant_id",
+            "licence_id",
+            "title_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_software_licence_rights_title", "tenant_id", "title_id"),
+    )
+
+    licence_id: Mapped[uuid.UUID] = mapped_column()
+    title_id: Mapped[uuid.UUID] = mapped_column()
