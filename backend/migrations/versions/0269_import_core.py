@@ -11,7 +11,7 @@
 Expand only; RLS forced on both tables; the downgrade refuses while any tenant has a run.
 
 Revision ID: 0269
-Revises: 0258 (main's head now; re-pointed at its queue turn)
+Revises: 0281 (main's head at its queue turn, 12-22)
 """
 
 from collections.abc import Sequence
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 revision: str = "0269"
-down_revision: str | None = "0258"  # main's head now; re-pointed at its queue turn
+down_revision: str | None = "0281"  # main's head at its queue turn (12-22)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
