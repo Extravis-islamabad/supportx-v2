@@ -442,6 +442,82 @@ async def approvers_of(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class RoundRow:
+    """One approval row of a subject's round, as the subject's own page shows it (no comment)."""
+
+    approval_id: uuid.UUID
+    stage: int
+    rule: str
+    approver_id: uuid.UUID | None  # None: the approval administrators hold it
+    on_behalf_of_id: uuid.UUID | None  # set when a delegate holds it for this person
+    state: str
+    decided_at: datetime | None
+    decided_by: uuid.UUID | None
+    version: int
+    comments_required: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SubjectRound:
+    """A subject's latest round: its opened rows, the stages still to open, and the viewer's own.
+
+    `mine` is the viewer's pending row only when the engine would let them decide it right now
+    (`may_decide`, then the kind's own-side policy: `check_decider`'s two tests), so a page can
+    offer Approve/Reject exactly when the decision would be accepted. A delegate counts, as in
+    deciding; the subject's own side (requester, for_id, or anyone deciding for them) never does.
+    """
+
+    round: int
+    rows: tuple[RoundRow, ...]
+    planned: tuple[StageSpec, ...]
+    mine: RoundRow | None
+
+
+def _round_row(row: WorkItemApproval) -> RoundRow:
+    return RoundRow(
+        approval_id=row.id,
+        stage=row.stage,
+        rule=row.rule or rules.LevelRule.ANY.value,
+        approver_id=row.approver_id,
+        on_behalf_of_id=row.on_behalf_of_id,
+        state=row.state,
+        decided_at=row.decided_at,
+        decided_by=row.decided_by,
+        version=row.version,
+        comments_required=row.comments_required,
+    )
+
+
+async def rows_of(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID, viewer: Subject
+) -> SubjectRound | None:
+    """A subject's latest round for its own page (lane B's B2-UI port; lane C's review, rule 8).
+
+    Read-only; deciding is untouched (it stays `decide_row`). The rows of every opened stage of
+    the latest round, oldest first; the stages planned after the highest opened one (its rows'
+    `subject_plan`, so stage 2's people show before it opens); and the viewer's own decidable
+    row, if any. None for a subject never asked.
+    """
+    rows = await _rows(session, kind, subject_id)
+    if not rows:
+        return None
+    latest = max(r.round for r in rows)
+    current = [r for r in rows if r.round == latest]
+    top = max(r.stage for r in current)
+    plan = next((r.subject_plan for r in current if r.stage == top and r.subject_plan), None)
+    planned = tuple(StageSpec.of_json(s) for s in plan or [])
+    mine = next(
+        (r for r in current if may_decide(viewer, r) and not own_side_refused(viewer, r)), None
+    )
+    return SubjectRound(
+        round=latest,
+        rows=tuple(_round_row(r) for r in current),
+        planned=planned,
+        mine=None if mine is None else _round_row(mine),
+    )
+
+
 # --- deciding (through the one decide_row) ------------------------------------------------------
 
 

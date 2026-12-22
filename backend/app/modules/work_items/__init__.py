@@ -497,8 +497,17 @@ from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - t
     register_subject_kind,
     unregister_subject_kind,
 )
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    RoundRow as ApprovalRoundRow,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    SubjectRound as ApprovalSubjectRound,
+)
 from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B3 (lane B)
     approvers_of as approval_approvers_of,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    rows_of as approval_rows_of,
 )
 
 procurement_port.register()
@@ -508,7 +517,9 @@ from app.modules.work_items.service.subject_approvals import state_of as approva
 
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    "ApprovalRoundRow",
     "ApprovalSubject",
+    "ApprovalSubjectRound",
     "ApprovalSummary",
     # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
     "ExternalProblemRefused",
@@ -522,6 +533,7 @@ __all__ = [
     "SubjectPolicy",
     "add_requester_reply",
     "approval_approvers_of",
+    "approval_rows_of",
     "approval_state_of",
     "cancel_approval",
     "clear_problem_kind_labels",

@@ -45,6 +45,9 @@ CONTRACT_CHANGED = "procurement.contract.changed"
 CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
 ORDER_KIND = "purchase_order"
 ORDER_CHANGED = "procurement.purchase_order.changed"
+# B2-UI: an approval row of the order was opened, decided or closed (work_items' engine). The order
+# itself may not change (stage 1 approved, stage 2 opened), so its page refetches its approval.
+APPROVAL_CHANGED = "procurement.purchase_order.approval_changed"
 ORDERS = LiveList("purchase_orders", ORDERS_VIEW)
 # B3-3 (mobile receiving, lane C): a store-keeper may hold purchase_orders.receive WITHOUT .view,
 # so receiving has its own list and record channel, admitted with the receive right. They carry
@@ -239,11 +242,35 @@ CHANNELS = [
     ChannelSpec(kind=RECEIVABLE_KIND, authorize=_receivable_channel),
 ]
 
+
+async def _approval_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """work_items' subject approval event, for a purchase order's own page (B2-UI; lane C, 12-22).
+
+    The engine's own route serves the approver's inbox; the subject's page follows its module
+    (rule c). Only purchase orders' rows; the order's ID only: no approver, state or comment.
+    """
+    del session
+    payload = envelope.payload
+    if payload.get("subject_kind") != ORDER_KIND:
+        return RealtimeEffects(publications=[])
+    order = str(payload["subject_id"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, ORDER_KIND, uuid.UUID(order)),
+                APPROVAL_CHANGED,
+                ids=(order,),
+            )
+        ]
+    )
+
+
 ROUTES = [
     RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
     RealtimeRoute(("procurement.contract.changed",), _contract_changed),
     RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
     RealtimeRoute(("procurement.purchase_order.changed",), _order_changed),
+    RealtimeRoute(("work_items.approval.subject_changed",), _approval_changed),
     RealtimeRoute(("procurement.settings.changed",), _settings_changed),
     RealtimeRoute(("procurement.approval_limit.changed",), _limits_changed),
 ]

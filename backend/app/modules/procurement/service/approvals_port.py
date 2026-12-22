@@ -15,6 +15,7 @@ approved because the engine wasn't there.
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -62,6 +63,36 @@ class ApprovalSummaryOut:
     lines: tuple[SummaryLineOut, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class ApprovalRoundRow:
+    """One row of an order's approval round, as its page shows it (never a comment)."""
+
+    approval_id: uuid.UUID
+    stage: int
+    rule: str  # any | all | majority
+    approver_id: uuid.UUID | None  # None: the approval administrators
+    on_behalf_of_id: uuid.UUID | None  # a delegate holds it for this person
+    state: str  # pending | approved | rejected | ...
+    decided_at: datetime | None
+    decided_by: uuid.UUID | None
+    version: int
+    comments_required: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalRound:
+    """An order's latest approval round (B2-UI): opened rows, stages still to open, the viewer's.
+
+    `mine` is set only when the engine would accept the viewer's decision now (an approver or
+    their active delegate, never the order's own side): the page offers Approve/Reject then.
+    """
+
+    round: int
+    rows: tuple[ApprovalRoundRow, ...]
+    planned: tuple[ApprovalStagePlan, ...]
+    mine: ApprovalRoundRow | None
+
+
 SummariesPort = Callable[
     [AsyncSession, object, Sequence[uuid.UUID]], Awaitable[Mapping[uuid.UUID, ApprovalSummaryOut]]
 ]
@@ -80,6 +111,8 @@ class ApprovalEngine:
     cancel: Callable[[AsyncSession, uuid.UUID | None, ApprovalRequestSubject], Awaitable[bool]]
     # (session, kind, subject_id) -> who approved its latest round (B3's separation of duties)
     approvers_of: Callable[[AsyncSession, str, uuid.UUID], Awaitable[frozenset[uuid.UUID]]]
+    # (session, kind, subject_id, viewer) -> its latest round for its page (B2-UI), or None
+    round_of: Callable[[AsyncSession, str, uuid.UUID, object], Awaitable[ApprovalRound | None]]
     # (kind, money, audit_action, summaries) -> None: the kind's policy, once
     register_kind: Callable[[str, bool, str, SummariesPort | None], None]
 

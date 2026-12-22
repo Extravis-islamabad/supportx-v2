@@ -35,6 +35,8 @@ from app.modules.procurement.service import receiving as receiving_service
 from app.modules.procurement.service.approvals_port import (
     ApprovalEngine,
     ApprovalRequestSubject,
+    ApprovalRound,
+    ApprovalRoundRow,
     ApprovalStagePlan,
     ApprovalSummaryOut,
     SummariesPort,
@@ -186,6 +188,8 @@ __all__ = [
     "VENDORS_MANAGE",
     "ApprovalEngine",
     "ApprovalRequestSubject",
+    "ApprovalRound",
+    "ApprovalRoundRow",
     "ApprovalStagePlan",
     "ApprovalSummaryOut",
     "AssetReceipt",

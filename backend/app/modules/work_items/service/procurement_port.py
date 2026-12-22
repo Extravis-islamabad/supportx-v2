@@ -12,9 +12,12 @@ from collections.abc import Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.identity_access import Subject
 from app.modules.procurement import (
     ApprovalEngine,
     ApprovalRequestSubject,
+    ApprovalRound,
+    ApprovalRoundRow,
     ApprovalStagePlan,
     SummariesPort,
     register_approval_engine,
@@ -26,7 +29,11 @@ from app.modules.work_items.domain.approval_subjects import (
 )
 from app.modules.work_items.domain.approvals import LevelRule
 from app.modules.work_items.service import subject_approvals as engine
-from app.modules.work_items.service.subject_approvals import ApprovalSummary, SummaryLine
+from app.modules.work_items.service.subject_approvals import (
+    ApprovalSummary,
+    RoundRow,
+    SummaryLine,
+)
 
 
 def _subject(s: ApprovalRequestSubject) -> ApprovalSubject:
@@ -54,6 +61,40 @@ async def _cancel(
     session: AsyncSession, by: uuid.UUID | None, subject: ApprovalRequestSubject
 ) -> bool:
     return await engine.cancel(session, by, _subject(subject))
+
+
+def _row(r: RoundRow) -> ApprovalRoundRow:
+    return ApprovalRoundRow(
+        approval_id=r.approval_id,
+        stage=r.stage,
+        rule=r.rule,
+        approver_id=r.approver_id,
+        on_behalf_of_id=r.on_behalf_of_id,
+        state=r.state,
+        decided_at=r.decided_at,
+        decided_by=r.decided_by,
+        version=r.version,
+        comments_required=r.comments_required,
+    )
+
+
+async def _round_of(
+    session: AsyncSession, kind: str, subject_id: uuid.UUID, viewer: object
+) -> ApprovalRound | None:
+    """B2-UI (lane B): the engine's rows_of, in procurement's shapes. The viewer is a Subject."""
+    assert isinstance(viewer, Subject)  # noqa: S101 - procurement passes its request's Subject
+    found = await engine.rows_of(session, kind, subject_id, viewer)
+    if found is None:
+        return None
+    return ApprovalRound(
+        round=found.round,
+        rows=tuple(_row(r) for r in found.rows),
+        planned=tuple(
+            ApprovalStagePlan(approvers=tuple(s.approvers), rule=s.rule.value)
+            for s in found.planned
+        ),
+        mine=None if found.mine is None else _row(found.mine),
+    )
 
 
 def _register_kind(
@@ -94,6 +135,7 @@ def register() -> None:
             request=_request,
             cancel=_cancel,
             approvers_of=engine.approvers_of,
+            round_of=_round_of,
             register_kind=_register_kind,
         )
     )

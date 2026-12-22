@@ -24,6 +24,7 @@
 
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -33,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules.identity_access import Subject, role_member_ids
+from app.modules.identity_access import Subject, role_member_ids, user_names
 from app.modules.organization import active_groups, users_in_groups
 from app.modules.procurement.domain import approval_limits as limits
 from app.modules.procurement.domain.purchase_orders import PoStatus
@@ -452,3 +453,109 @@ def _current(row: PoApprovalLimit) -> dict[str, Any]:
 
 def _history(value: Any) -> Any:  # noqa: ANN401 - a JSON-ready value for the history
     return str(value) if isinstance(value, Decimal) else value
+
+
+# --- the order's approval, as its page shows it (B2-UI) -----------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ApproverView:
+    """One person on a stage: who, for whom (a delegate's row), and where their row stands."""
+
+    person_id: uuid.UUID | None  # None: the approval administrators hold it
+    on_behalf_of_id: uuid.UUID | None
+    state: str  # pending | approved | rejected | closed (the stage ended without them) | waiting
+    decided_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class StageView:
+    """A stage of the latest round: done, current, waiting (planned), approved or rejected."""
+
+    number: int
+    rule: str
+    state: str
+    approvers: tuple[ApproverView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MineView:
+    """The viewer's own decidable row (an approver, or their delegate): what Approve sends."""
+
+    approval_id: uuid.UUID
+    version: int
+    comments_required: bool
+    on_behalf_of_id: uuid.UUID | None
+
+
+@dataclass(frozen=True, slots=True)
+class OrderApproval:
+    """An order's latest approval round for its page: stages, the viewer's row, names."""
+
+    round: int
+    stages: tuple[StageView, ...]
+    mine: MineView | None
+    names: Mapping[str, str]
+
+
+def _stage_state(number: int, top: int, status: str) -> str:
+    """Lower stages are done; the highest opened one follows the order (pending → current)."""
+    if number < top:
+        return "done"
+    if status == PoStatus.PENDING_APPROVAL.value:
+        return "current"
+    return "rejected" if status == PoStatus.REJECTED.value else "approved"
+
+
+async def approval_of(session: AsyncSession, subject: Subject, row: PurchaseOrder) -> OrderApproval:
+    """The order's latest approval round (B2-UI); empty for one never sent into stages.
+
+    An order approved at once, or still a draft, has no round. The caller has read the order
+    (purchase_orders.view, 404 first). People come as display names in `names` (rule d;
+    identity_access's names, no users.view needed); a withheld name is left out. Never a
+    comment: decisions' text stays with the decision endpoint.
+    """
+    found = await approvals_port.engine().round_of(session, KIND, row.id, subject)
+    if found is None:
+        return OrderApproval(round=0, stages=(), mine=None, names={})
+    top = max((r.stage for r in found.rows), default=0)
+    stages: list[StageView] = []
+    for number in sorted({r.stage for r in found.rows}):
+        on_stage = [r for r in found.rows if r.stage == number]
+        stages.append(
+            StageView(
+                number=number,
+                rule=on_stage[0].rule,
+                state=_stage_state(number, top, row.status),
+                approvers=tuple(
+                    ApproverView(r.approver_id, r.on_behalf_of_id, r.state, r.decided_at)
+                    for r in on_stage
+                ),
+            )
+        )
+    for offset, planned in enumerate(found.planned, start=1):
+        stages.append(
+            StageView(
+                number=top + offset,
+                rule=planned.rule,
+                state="waiting",
+                approvers=tuple(ApproverView(p, None, "waiting", None) for p in planned.approvers),
+            )
+        )
+    people = {
+        str(p)
+        for s in stages
+        for a in s.approvers
+        for p in (a.person_id, a.on_behalf_of_id)
+        if p is not None
+    }
+    names = await user_names(session, sorted(people))
+    mine = found.mine
+    return OrderApproval(
+        round=found.round,
+        stages=tuple(stages),
+        mine=None
+        if mine is None
+        else MineView(mine.approval_id, mine.version, mine.comments_required, mine.on_behalf_of_id),
+        names={k: v for k, v in names.items() if v},
+    )
