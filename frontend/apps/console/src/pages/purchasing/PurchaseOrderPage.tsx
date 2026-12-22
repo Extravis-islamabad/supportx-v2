@@ -49,6 +49,7 @@ import { formatMoney, refName, statusTone } from './look';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderForm';
 import { PurchaseOrderLines } from './PurchaseOrderLines';
 import { ReceiveGoodsDialog } from './ReceiveGoodsDialog';
+import { OrderApprovalSection } from './OrderApprovalSection';
 import { ReceivedCard } from './ReceivedCard';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -396,6 +397,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
           <Typography.Text strong>{t('purchase_order.section.items')}</Typography.Text>
           <PurchaseOrderLines order={order} editable={draft && can('purchase_orders.edit')} />
         </Flex>
+        <OrderApprovalSection order={order} />
         <ReceivedCard order={order} />
         {order.notes !== null && order.notes !== '' && (
           <Flex vertical gap={4} data-testid="purchase-order-notes">
