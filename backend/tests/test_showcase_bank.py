@@ -5,10 +5,15 @@ random-word test text, people with their job on their profile, realistic PKR amo
 demo's first order and receipt (PO-2027-0001, RCV-1) left to the demo.
 """
 
+import asyncio
 import inspect
+import itertools
 import re
+import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from app.modules.procurement.domain import contracts as rules
 from tooling import showcase_bank as bank
@@ -94,6 +99,15 @@ def test_the_storekeeper_receives_but_never_approves() -> None:
     assert not any("approve" in right for role in bank.BANK_ROLES for right in role.rights)
 
 
+def test_the_approver_can_open_what_she_approves() -> None:
+    """Lane B 12-22: her inbox card opens the order (view), with its line prices (view_costs)."""
+    assert set(bank.PURCHASE_APPROVER.rights) == {
+        "purchase_orders.view",
+        "purchase_orders.view_costs",
+    }
+    assert seed.BANK.purchasing_people[bank.PURCHASE_APPROVER.name] == seed.BANK_APPROVER
+
+
 def test_amounts_are_pkr_and_realistic() -> None:
     assert 100_000 <= float(bank.LAPTOP.price) <= 1_000_000  # a business laptop in PKR
     assert 10_000 <= float(bank.OFFICE.cost) <= 200_000  # one Office seat in PKR
@@ -122,3 +136,92 @@ def test_the_dell_reminder_is_sent_once_on_3_jan_and_nothing_else_before_the_dem
     for seeded in (date(2026, 12, 21), date(2026, 12, 27)):
         ends = seeded + timedelta(days=microsoft.ends_in_days)
         assert rules.due_reminders(None, ends, date(2027, 1, 8), frozenset()).send is None
+
+
+def test_the_approval_bands_cover_every_pkr_total_once() -> None:
+    """Demo step 2: from 0 with no gap or overlap, and open at the top (WP-065 B2)."""
+    bands = bank.APPROVAL_BANDS
+    assert bands[0].min_total == "0.00"
+    assert bands[-1].max_total is None
+    for lower, upper in itertools.pairwise(bands):
+        assert lower.max_total == upper.min_total
+    # Only the Head of IT and finance approve: never the buyer or the storekeeper.
+    assert {job for band in bands for job in band.stages} == {"approver", "finance"}
+    # A small order needs the Head of IT; the demo's (several laptops) needs finance too.
+    assert bands[0].stages == ("approver",)
+    assert bands[-1].stages == ("approver", "finance")
+    assert 3 * Decimal(bank.LAPTOP.price) >= Decimal(bands[-1].min_total)
+
+
+class _FakeAdmin:
+    """The seed's Api helper, answering the approval-limit list and recording the POSTs."""
+
+    def __init__(self, existing: list[dict[str, Any]]) -> None:
+        self.existing = existing
+        self.posts: list[tuple[object, str | None]] = []
+
+    async def call(
+        self, method: str, path: str, *, json: object = None, idempotency: str | None = None
+    ) -> dict[str, Any]:
+        assert path == "/api/v1/procurement/approval-limits"
+        if method == "GET":
+            return {"items": self.existing, "people": {}}
+        assert method == "POST"
+        self.posts.append((json, idempotency))
+        return {"id": str(uuid.uuid4())}
+
+
+PEOPLE = {"approver": uuid.uuid4(), "finance": uuid.uuid4()}
+
+
+def test_the_bands_are_made_once_with_named_people() -> None:
+    admin = _FakeAdmin([])
+    made = asyncio.run(bank.ensure_approval_limits(admin, seed.BANK.key, PEOPLE))
+    assert len(made) == len(admin.posts) == 2
+    (small, key_small), (large, key_large) = admin.posts
+    approver = {"kind": "person", "id": str(PEOPLE["approver"])}
+    finance = {"kind": "person", "id": str(PEOPLE["finance"])}
+    assert small == {
+        "currency": "PKR",
+        "min_total": "0.00",
+        "max_total": "500000.00",
+        "stages": [{"approvers": [approver], "rule": "any"}],
+    }
+    assert isinstance(large, dict)
+    assert large["max_total"] is None
+    assert large["stages"] == [
+        {"approvers": [approver], "rule": "any"},
+        {"approvers": [finance], "rule": "any"},
+    ]
+    assert key_small is not None
+    assert key_large is not None
+    assert key_small != key_large
+
+
+def test_a_run_that_stopped_half_way_adds_the_rest() -> None:
+    """Lane B: the first band made, the second POST failed; the next run adds only the second."""
+    admin = _FakeAdmin([{"currency": "PKR", "min_total": "0", "max_total": "500000"}])
+    made = asyncio.run(bank.ensure_approval_limits(admin, seed.BANK.key, PEOPLE))
+    assert len(made) == len(admin.posts) == 1
+    body = admin.posts[0][0]
+    assert isinstance(body, dict)
+    assert (body["min_total"], body["max_total"]) == ("500000.00", None)
+    # Both there: nothing more.
+    both = _FakeAdmin(
+        [
+            {"currency": "PKR", "min_total": "0.00", "max_total": "500000.00"},
+            {"currency": "PKR", "min_total": "500000.00", "max_total": None},
+        ]
+    )
+    assert asyncio.run(bank.ensure_approval_limits(both, seed.BANK.key, PEOPLE)) == []
+    assert both.posts == []
+
+
+def test_a_tenant_with_its_own_pkr_bands_keeps_them() -> None:
+    """Never added beside a band of other bounds (it could overlap), never changed (rule 5h)."""
+    admin = _FakeAdmin([{"currency": "PKR", "min_total": "0.00", "max_total": None}])
+    assert asyncio.run(bank.ensure_approval_limits(admin, seed.BANK.key, PEOPLE)) == []
+    assert admin.posts == []
+    # A band in another currency doesn't stop the PKR ones.
+    other = _FakeAdmin([{"currency": "USD", "min_total": "0.00", "max_total": None}])
+    assert len(asyncio.run(bank.ensure_approval_limits(other, seed.BANK.key, PEOPLE))) == 2

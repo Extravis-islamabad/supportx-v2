@@ -458,6 +458,7 @@ BANK = Profile(
         bank.STOREKEEPER.name: BANK_STOREKEEPER,
         bank.ASSET_MANAGER.name: BANK_ASSET_MANAGER,
         bank.CONTRACT_MANAGER.name: BANK_CONTRACT_MANAGER,
+        bank.PURCHASE_APPROVER.name: BANK_APPROVER,
     },
     # No incidents, knowledge, CMDB or assets yet (the rest of the bank's data comes from 9 Jan,
     # Haider 12-21); never PURCHASING, which would add the showcase's own contracts.
@@ -1888,6 +1889,14 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 admin, profile.key, holders[procurement.FINANCE]
             )
             report.purchasing += await bank.ensure_products(admin, profile.key)
+            report.purchasing += await bank.ensure_approval_limits(
+                admin,
+                profile.key,
+                {
+                    "approver": holders[bank.PURCHASE_APPROVER.name],
+                    "finance": holders[procurement.FINANCE],
+                },
+            )
             report.purchasing += await procurement.ensure_contracts(
                 admin,
                 profile.key,
