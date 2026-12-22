@@ -66,12 +66,28 @@ async def _an_import_file(migrator_url: str) -> None:
         await conn.close()
 
 
+async def _state(migrator_url: str) -> tuple[bool, bool]:
+    """Whether import_runs exists, and whether files' source check allows 'import'."""
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        runs = await conn.fetchval("SELECT to_regclass('public.import_runs') IS NOT NULL")
+        check = await conn.fetchval(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_files_source'"
+        )
+        return bool(runs), "'import'" in (check or "")
+    finally:
+        await conn.close()
+
+
 def test_0269_upgrades_downgrades_and_upgrades_again_while_unused(
     before: db_testing.ThrowawayDatabase,
 ) -> None:
     db_testing.migrate(before.migrator_url, REVISION)
+    assert asyncio.run(_state(before.migrator_url)) == (True, True)
     db_testing.downgrade(before.migrator_url, BEFORE)
+    assert asyncio.run(_state(before.migrator_url)) == (False, False)  # 0156's list again
     db_testing.migrate(before.migrator_url, REVISION)
+    assert asyncio.run(_state(before.migrator_url)) == (True, True)
 
 
 def test_0269_downgrade_refuses_while_a_file_has_the_import_source(
@@ -82,5 +98,5 @@ def test_0269_downgrade_refuses_while_a_file_has_the_import_source(
     asyncio.run(_an_import_file(before.migrator_url))
     with pytest.raises(Exception, match="downgrade refused"):
         db_testing.downgrade(before.migrator_url, BEFORE)
-    # Nothing was dropped: the import tables are still there.
-    db_testing.migrate(before.migrator_url, REVISION)
+    # Nothing was dropped or restored: the import tables and the 'import' source are still there.
+    assert asyncio.run(_state(before.migrator_url)) == (True, True)
