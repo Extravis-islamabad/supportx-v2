@@ -1,6 +1,21 @@
-import { AppstoreOutlined, BulbOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  BulbOutlined,
+  ExclamationCircleOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Card, Flex, Grid as AntGrid, Input, Skeleton, Statistic, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Flex,
+  Grid as AntGrid,
+  Input,
+  Skeleton,
+  Statistic,
+  Typography,
+} from 'antd';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -222,9 +237,19 @@ export function HomePage() {
             {welcome}
           </Typography.Paragraph>
         )}
+        {/* QA-1221-2: the primary (brand-coloured) search button vanished into the brand gradient
+            behind it (about 1:1, under WCAG 1.4.11's 3:1 for a control's edge), so only its icon
+            showed, seemingly apart from the field; most visibly in Arabic. A plain button takes
+            the field's own fill (white, or dark in dark mode): one field with its search icon. */}
         <Input.Search
           size="large"
-          enterButton
+          enterButton={
+            <Button
+              icon={<SearchOutlined />}
+              aria-label={t('portal.search.title')}
+              data-testid="portal-home-search-button"
+            />
+          }
           allowClear
           placeholder={t(phone ? 'portal.search.placeholder_phone' : 'portal.search.placeholder')}
           aria-label={t('portal.search.label')}
