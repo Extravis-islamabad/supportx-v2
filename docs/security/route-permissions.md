@@ -1266,6 +1266,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/approval` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
