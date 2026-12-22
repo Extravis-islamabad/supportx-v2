@@ -51,12 +51,14 @@ async def has_right(session: AsyncSession, licence_id: uuid.UUID, title_id: uuid
 
 async def rights_of(
     session: AsyncSession, subject: Subject, licence_id: uuid.UUID
-) -> tuple[list[uuid.UUID], int]:
-    """The titles the licence may also cover, and how many seats it gave them (AC2).
+) -> tuple[list[uuid.UUID], int, int]:
+    """The titles the licence may also cover, how many seats it gave them (AC2), and its version.
+
+    The version lets an open licence dialog save again after a rights change bumped it.
 
     Another tenant's or a trashed licence is a 404, never an empty list.
     """
-    await visible_licence(session, subject, licence_id)
+    row = await visible_licence(session, subject, licence_id)
     titles = list(
         await session.scalars(
             select(SoftwareLicenceRight.title_id)
@@ -79,7 +81,7 @@ async def rights_of(
             SoftwareInstallation.title_id != SoftwareLicence.title_id,
         )
     )
-    return titles, int(to_downgrades or 0)
+    return titles, int(to_downgrades or 0), row.version
 
 
 async def _not_in_use(

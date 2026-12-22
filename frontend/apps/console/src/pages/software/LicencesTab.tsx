@@ -406,6 +406,9 @@ function LicenceDialog({
     access.can('purchase_orders.view'),
   );
   const [draft, setDraft] = useState<Draft>(() => draftOf(row));
+  // A rights save bumps the licence's version; keep the one it returned, so a second rights
+  // save or the form's Save in the same dialog isn't refused (lane B's #1049 review).
+  const [version, setVersion] = useState(row?.version);
   const order = usePurchaseOrder(draft.order_id ?? undefined);
   const upgradable = useSoftwareLicences(
     { titleId: draft.title_id ?? undefined },
@@ -471,7 +474,7 @@ function LicenceDialog({
       }),
     );
     change.mutate(
-      { kind: 'update', id: row.id, version: row.version, body: changed },
+      { kind: 'update', id: row.id, version: version ?? row.version, body: changed },
       { onSuccess: onClose, onError: show },
     );
   };
@@ -770,7 +773,14 @@ function LicenceDialog({
         </Form.Item>
       </Form>
       {row !== null && <LicenceSeats licenceId={row.id} />}
-      {row !== null && <LicenceRights licenceId={row.id} version={row.version} />}
+      {row !== null && (
+        <LicenceRights
+          licenceId={row.id}
+          titleId={row.title_id}
+          version={version ?? row.version}
+          onSaved={setVersion}
+        />
+      )}
       {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
   );
