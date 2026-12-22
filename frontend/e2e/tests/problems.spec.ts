@@ -97,7 +97,7 @@ test('a problem from an incident: prefilled, a similar one shown, linked, owner 
       body: { subject: `E2E Mail relay drops ${stamp}`, requester_id: techId, group_id: groupId },
     }),
   );
-  // An open problem with a close title, to be offered while typing (REQ-PRB-014).
+  // An open problem with a close title, to be offered while typing (partial REQ-PRB-014).
   const earlier = await made(
     await call(admin.page, 'POST', '/problems', {
       body: {
@@ -223,6 +223,9 @@ test('analysis written in place shows live; a linked incident moves impact and e
   await admin.context.close();
 });
 
+// partial REQ-PRB-076: covers criteria 2; missing: AC1 (resolving a linked incident lowers the open
+//   count live in another browser) not asserted; AC3 only overall job progress moving live
+//   (followUpLive.test.tsx:52), not each incident's result as processed
 test('a known error shows live on its incident and is found in the database', async ({
   browser,
 }) => {
@@ -326,7 +329,7 @@ test('WP-044c in Arabic: the causing problem on an incident, the repeat rules, t
   await closeAppearance(admin.page);
   await expect(admin.page.locator('html')).toHaveAttribute('dir', 'rtl', LIVE);
 
-  // The incident tells what causes it, never the root cause (D14, REQ-PRB-071).
+  // The incident tells what causes it, never the root cause (D14, partial REQ-PRB-071).
   await admin.page.goto(`/incidents/${incident.id}`);
   const cause = admin.page.getByTestId('inc-causing-problem');
   await expect(cause).toContainText(problem.display_id, LIVE);

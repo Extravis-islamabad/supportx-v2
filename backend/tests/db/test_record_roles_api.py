@@ -92,7 +92,7 @@ async def test_f02_a_level_naming_the_owner_reaches_the_owner_who_is_then_barred
     world: World,
 ) -> None:
     """The level resolves to the change's technician (no longer "nobody holds it"); the owner
-    may not approve (REQ-CHG-039), so the administrators decide, and the owner cannot."""
+    may not approve (partial REQ-CHG-039), so the administrators decide, and the owner cannot."""
     a = world.a
     version = (await world.call("GET", "/changes/settings", a, a.admin)).json()["version"]
     put = await world.call(
