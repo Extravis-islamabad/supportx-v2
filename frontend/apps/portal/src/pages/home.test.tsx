@@ -164,6 +164,20 @@ describe('portal home and search (WP-032)', () => {
     expect(screen.queryByTestId('portal-items-loading')).toBeNull();
   });
 
+  it("QA-1221-2: the hero search button is the field's own colour, never the brand on the brand", async () => {
+    api();
+    render(<App />);
+    const button = await screen.findByTestId('portal-home-search-button');
+    // A primary button is the brand colour, which vanished into the brand gradient behind it.
+    expect(button.className).not.toContain('ant-btn-primary');
+    expect(button.getAttribute('aria-label')).toBe('Search');
+    fireEvent.change(screen.getByTestId('portal-home-search'), { target: { value: 'vpn' } });
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(window.location.pathname + window.location.search).toBe('/search?q=vpn');
+    });
+  });
+
   it('QA10: sent from the console, the home says the console is for the service desk', async () => {
     window.history.pushState({}, '', '/?from=console');
     api();
