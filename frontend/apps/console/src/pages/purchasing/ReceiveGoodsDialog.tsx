@@ -5,24 +5,24 @@ import {
   Form,
   Input,
   InputNumber,
-  List,
   Modal,
   Select,
   Tag,
   Typography,
 } from 'antd';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 
+import { useUnits, type GoodsReceived, type PurchaseOrder } from '@supportx/api-client';
+import { lengthLimit, reportError, useLabel } from '@supportx/ui';
+
+import { ReceivedLines } from './ReceivedLines';
 import {
-  ApiError,
-  useReceiveGoods,
-  useUnits,
-  type GoodsReceived,
-  type PurchaseOrder,
-  type PurchaseOrderLine,
-} from '@supportx/api-client';
-import { lengthLimit, reportError, useAccess, useLabel } from '@supportx/ui';
+  buildReceipt,
+  openQuantity as open,
+  splitSerials,
+  useReceiveDelivery,
+  waitingLines,
+} from './receiveDraft';
 
 /**
  * Take one delivery in against an ordered purchase order (WP-065 B3-2; the API is B3-1's).
@@ -30,7 +30,8 @@ import { lengthLimit, reportError, useAccess, useLabel } from '@supportx/ui';
  * Every line with something still to come, its quantity defaulting to what is open; serial
  * numbers for asset lines (one per row, at most one per unit); the site it was taken in at (the
  * order's delivery site by default; stock needs one); a note. One Idempotency-Key per opening of
- * the dialog, so a double click or a retry never takes the goods in twice.
+ * the dialog, so a double click or a retry never takes the goods in twice. The draft (body, key,
+ * `lines.N` errors) lives in receiveDraft.ts, shared with the phone receiving page.
  *
  * After saving, the dialog says per line what was made: licences (their IDs), assets, stock, or
  * "counted as received; no record made" for a line that makes no record (a service, or a
@@ -49,8 +50,6 @@ interface Draft {
   note: string;
 }
 
-const open = (line: PurchaseOrderLine) => Math.max(line.quantity - line.received_quantity, 0);
-
 export function ReceiveGoodsDialog({
   order,
   onClose,
@@ -59,15 +58,13 @@ export function ReceiveGoodsDialog({
   onClose: () => void;
 }) {
   const t = useLabel();
-  const { can } = useAccess();
   const [form] = Form.useForm<Draft>();
-  const receive = useReceiveGoods(order.id);
+  const receive = useReceiveDelivery(order.id);
   const sites = useUnits('sites');
-  const [key] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<GoodsReceived | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const orderLines = useMemo(() => order.lines ?? [], [order.lines]);
-  const waiting = useMemo(() => orderLines.filter((l) => open(l) > 0), [orderLines]);
+  const waiting = useMemo(() => waitingLines(orderLines), [orderLines]);
   const initial: Draft = {
     lines: Object.fromEntries(waiting.map((l) => [l.id, { quantity: open(l), serials: '' }])),
     site_id: order.deliver_site_id ?? null,
@@ -76,54 +73,39 @@ export function ReceiveGoodsDialog({
 
   const save = (draft: Draft) => {
     setProblem(null);
-    const sent = waiting
-      .map((l) => ({ line: l, value: draft.lines[l.id] }))
-      .filter(({ value }) => value !== undefined && (value.quantity ?? 0) > 0)
-      .map(({ line, value }) => ({
-        line_id: line.id,
-        quantity: value?.quantity ?? 0,
-        serials: (value?.serials ?? '')
-          .split('\n')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }));
-    if (sent.length === 0) {
+    const receipt = buildReceipt(
+      waiting,
+      (l) => {
+        const value = draft.lines[l.id];
+        return value && { quantity: value.quantity, serials: splitSerials(value.serials) };
+      },
+      { site_id: draft.site_id, note: draft.note },
+    );
+    if (receipt === null) {
       setProblem(t('errors.field.receipt_no_lines'));
       return;
     }
-    receive
-      .mutateAsync({
-        key,
-        body: { lines: sent, site_id: draft.site_id ?? null, note: draft.note.trim() || null },
-      })
-      .then(setDone)
-      .catch((error: unknown) => {
-        if (error instanceof ApiError && error.fieldErrors.length > 0) {
+    void receive.send(receipt).then((outcome) => {
+      switch (outcome.kind) {
+        case 'received':
+          setDone(outcome.received);
+          return;
+        case 'fields':
           // lines.N.<field> → this dialog's row for the N-th line sent.
-          type FieldData = Parameters<typeof form.setFields>[0][number];
           form.setFields(
-            error.fieldErrors.flatMap((f): FieldData[] => {
-              const match = /^(?:body\.)?lines\.(\d+)\.(\w+)$/.exec(f.field);
-              const row = match ? sent[Number(match[1])] : undefined;
-              const message = [t(f.message_key, f.params)];
-              if (row === undefined) {
-                const name = f.field.replace(/^body\./, '');
-                return name === 'site_id' || name === 'note'
-                  ? [{ name, errors: message }]
-                  : [{ name: 'note', errors: message }];
-              }
-              const field = match?.[2] === 'serials' ? 'serials' : 'quantity';
-              return [{ name: ['lines', row.line_id, field], errors: message }];
-            }),
+            outcome.errors.map((f) => ({
+              name: f.line_id === null ? f.field : ['lines', f.line_id, f.field],
+              errors: [t(f.message_key, f.params)],
+            })),
           );
           return;
-        }
-        if (error instanceof ApiError) {
-          setProblem(t(error.messageKey, error.params));
+        case 'problem':
+          setProblem(t(outcome.error.messageKey, outcome.error.params));
           return;
-        }
-        reportError(error);
-      });
+        case 'failed':
+          reportError(outcome.error);
+      }
+    });
   };
 
   if (done !== null) {
@@ -139,75 +121,11 @@ export function ReceiveGoodsDialog({
         }
         data-testid="purchase-order-receive-result"
       >
-        <List
-          dataSource={done.lines}
-          renderItem={(line) => {
-            const item = orderLines.find((l) => l.id === line.line_id);
-            return (
-              <List.Item data-testid="purchase-order-receive-result-line">
-                <Flex vertical gap={4} style={{ width: '100%' }}>
-                  <Typography.Text strong>
-                    <bdi>{item?.item_text}</bdi> × {line.quantity}
-                  </Typography.Text>
-                  <Typography.Text
-                    type={line.made === 'counted' ? 'secondary' : undefined}
-                    data-testid="purchase-order-receive-made"
-                  >
-                    {t(`receipt_line_made.${line.made}`)}
-                  </Typography.Text>
-                  {line.assets.length > 0 && (
-                    <Flex gap={8} wrap>
-                      {line.assets.map((asset) => (
-                        <Tag key={asset.id} data-testid="purchase-order-receive-asset">
-                          {/* A link only for a reader who may open the asset; text otherwise. */}
-                          {can('assets.view') ? (
-                            <Link to={`/assets/${asset.id}`} onClick={onClose}>
-                              <bdi>
-                                {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
-                              </bdi>
-                            </Link>
-                          ) : (
-                            <bdi>
-                              {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
-                            </bdi>
-                          )}
-                        </Tag>
-                      ))}
-                    </Flex>
-                  )}
-                  {line.stock.length > 0 && (
-                    <Typography.Text type="secondary" data-testid="purchase-order-receive-stock">
-                      {t('purchase_order.receive.stock_added', {
-                        count: line.stock.reduce((sum, s) => sum + Number(s.quantity), 0),
-                      })}
-                    </Typography.Text>
-                  )}
-                  {line.licences.length > 0 && (
-                    <Flex gap={8} wrap>
-                      {line.licences.map((licence) => (
-                        <Tag key={licence.id} data-testid="purchase-order-receive-licence">
-                          {/* Demo step 5: one click to the licence, its order filter and dialog
-                              (#1019), for a reader who may open it; a receiver without
-                              software.view sees the ID as text, never a no-access page. */}
-                          {can('software.view') ? (
-                            <Link
-                              to={`/software?tab=licences&order=${order.id}&licence=${licence.id}`}
-                              onClick={onClose}
-                            >
-                              <bdi>{licence.display_id}</bdi>
-                            </Link>
-                          ) : (
-                            <bdi>{licence.display_id}</bdi>
-                          )}{' '}
-                          · {t('purchase_order.receive.seats', { count: licence.quantity })}
-                        </Tag>
-                      ))}
-                    </Flex>
-                  )}
-                </Flex>
-              </List.Item>
-            );
-          }}
+        <ReceivedLines
+          received={done}
+          orderLines={orderLines}
+          orderId={order.id}
+          onNavigate={onClose}
         />
       </Modal>
     );
@@ -220,7 +138,7 @@ export function ReceiveGoodsDialog({
       title={t('purchase_order.receive.title', { order: order.display_id })}
       okText={t('purchase_order.receive.ok')}
       cancelText={t('actions.cancel')}
-      confirmLoading={receive.isPending}
+      confirmLoading={receive.pending}
       onOk={() => {
         form.submit();
       }}

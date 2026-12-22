@@ -384,6 +384,7 @@ export const en = {
   'nav.problems': 'Problems',
   'nav.profile': 'My profile',
   'nav.purchasing': 'Purchasing',
+  'nav.purchasing_receive': 'Receive goods',
   'nav.releases': 'Releases',
   'nav.reports': 'Reports',
   'nav.requester_portal': 'Requester portal',
@@ -545,6 +546,17 @@ export const en = {
   'richtext.toolbar': 'Formatting',
   'richtext.underline': 'Underline',
   'richtext.undo': 'Undo',
+  'scan.camera': 'Scan with the camera',
+  'scan.camera_close': 'Stop scanning',
+  'scan.camera_insecure':
+    'The camera needs a secure connection this device trusts. Type the tag instead.',
+  'scan.camera_missing': 'No camera was found on this device. Type the tag instead.',
+  'scan.camera_refused':
+    'Camera access was refused. Allow it in the browser settings, or type the tag.',
+  'scan.camera_unavailable':
+    'The camera could not be opened. Allow camera access, or type the tag.',
+  'scan.camera_view': 'Camera view for scanning',
+  'scan.placeholder': 'Scan or type, then press Enter',
   'search.find_incident': 'Find an incident by ID, words, requester or status',
   'search.incidents': 'Incidents',
   'search.knowledge': 'Knowledge articles',
@@ -997,6 +1009,8 @@ export const en = {
   'shell.menu': 'Menu',
   'shell.not_found': 'Page not found',
   'shell.not_found_body': 'There is nothing at this address.',
+  'stepper.decrease': 'Fewer: {{name}}',
+  'stepper.increase': 'More: {{name}}',
   'visibility.private': 'Private',
   'visibility.public': 'Public',
 } as const;
