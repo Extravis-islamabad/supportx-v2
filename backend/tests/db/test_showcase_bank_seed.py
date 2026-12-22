@@ -59,6 +59,7 @@ async def _counts(migrator_url: str) -> dict[str, int]:
         "purchase_orders",
         "po_receipts",
         "notifications",
+        "po_approval_limits",
     )
     conn = await _tenant_conn(migrator_url)
     try:
@@ -128,6 +129,8 @@ def test_the_bank_comes_out_demo_ready(
     assert counts["cost_centres"] == len(bank.COST_CENTRES)
     assert (counts["asset_products"], counts["software_titles"]) == (1, 1)
     assert counts["contracts"] == counts["active_contracts"] == len(bank.CONTRACTS)
+    # Demo step 2: an order is routed by its amount, never approved at once (WP-065 B2).
+    assert counts["po_approval_limits"] == len(bank.APPROVAL_BANDS)
     # Every persona with their job on their profile, never as their name.
     assert asyncio.run(_people(database.migrator_url)) == dict(seed.BANK.sign_in_titles)
     assert asyncio.run(_settings(database.migrator_url)) == ("PKR", "Asia/Karachi")

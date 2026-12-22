@@ -75,7 +75,14 @@ CONTRACT_MANAGER = BankRole(
         "vendors.view",
     ),
 )
-BANK_ROLES = (STOREKEEPER, ASSET_MANAGER, CONTRACT_MANAGER)
+PURCHASE_APPROVER = BankRole(
+    "Purchase approver",
+    # Lane B 12-22: deciding needs no right (the approver's own inbox row and summary), but the
+    # inbox card opens the order, which needs view, and view_costs shows its line prices.
+    "Approves purchase orders in the approval limits and opens them with their prices.",
+    ("purchase_orders.view", "purchase_orders.view_costs"),
+)
+BANK_ROLES = (STOREKEEPER, ASSET_MANAGER, CONTRACT_MANAGER, PURCHASE_APPROVER)
 
 # (code, English, Arabic, Urdu): where an order's cost is charged (D-231).
 COST_CENTRES = (
@@ -239,4 +246,61 @@ async def ensure_products(
             idempotency=key("software", "title", OFFICE.name),
         )
         made.append(f"software title {OFFICE.name} {row['id']}")
+    return made
+
+
+@dataclass(frozen=True, slots=True)
+class LimitBand:
+    """A PKR approval band, and who approves each of its stages.
+
+    [min_total, max_total) of an order's total WITH tax; each stage's approver by job
+    ("approver": the Head of IT, "finance": the finance controller).
+    """
+
+    min_total: str
+    max_total: str | None  # None: and above
+    stages: tuple[str, ...]
+
+
+# Demo step 2, amount-routed approval (WP-065 B2; the coordinator and lane B, 12-22): a small
+# order needs the Head of IT; from PKR 500,000 it needs the Head of IT, then finance. The demo's
+# order (laptops at 385,000 each, plus Office seats) lands in the second band. Named people, never
+# a role, so no other holder of a role becomes an approver; the buyer and the storekeeper are in
+# no band (separation of duties).
+APPROVAL_BANDS = (
+    LimitBand("0.00", "500000.00", ("approver",)),
+    LimitBand("500000.00", None, ("approver", "finance")),
+)
+
+
+async def ensure_approval_limits(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    key: Callable[..., str],
+    people: Mapping[str, uuid.UUID],
+) -> list[str]:
+    """The PKR bands, once.
+
+    A tenant with any PKR band keeps its own and gets none of these: an added band could overlap
+    one there, and the seed never changes or removes anything (rule 5h).
+    """
+    have = await admin.call("GET", "/api/v1/procurement/approval-limits")
+    if any(band["currency"] == "PKR" for band in have["items"]):
+        return []
+    made: list[str] = []
+    for band in APPROVAL_BANDS:
+        row = await admin.call(
+            "POST",
+            "/api/v1/procurement/approval-limits",
+            json={
+                "currency": "PKR",
+                "min_total": band.min_total,
+                "max_total": band.max_total,
+                "stages": [
+                    {"approvers": [{"kind": "person", "id": str(people[job])}], "rule": "any"}
+                    for job in band.stages
+                ],
+            },
+            idempotency=key("approval_limit", "PKR", band.min_total),
+        )
+        made.append(f"approval limit PKR {band.min_total}+ {row['id']}")
     return made
