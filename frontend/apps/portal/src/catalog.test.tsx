@@ -497,6 +497,12 @@ describe('portal catalog', () => {
     expect(summary.style.getPropertyValue('-webkit-box-orient')).toBe('vertical');
     expect(summary.style.overflow).toBe('hidden');
     expect(summary.className).not.toContain('ant-typography-ellipsis');
+    // QA-1221-3: the tenant's text reads in its own direction inside the page's (an English
+    // summary on an Arabic page keeps its full stop at its end); the block keeps its alignment.
+    const own = summary.querySelector('bdi');
+    expect(own?.getAttribute('dir')).toBe('auto');
+    expect(own?.textContent).toBe(long.summaries.en);
+    expect(summary.getAttribute('dir')).toBeNull();
   });
 
   it('QA6-PRT-01: category tiles show their icon and item count; items show their icon', async () => {
