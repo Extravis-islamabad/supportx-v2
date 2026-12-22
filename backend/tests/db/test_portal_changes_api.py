@@ -1,4 +1,4 @@
-"""Requesters' changes in the portal (WP-045d S4a; REQ-CHG-109).
+"""Requesters' changes in the portal (WP-045d S4a; partial REQ-CHG-109).
 
 A requester raises a change from a form offered to requesters and follows its stage, status,
 planned window and public notes; plans, risk and private notes never reach the portal API
@@ -41,7 +41,7 @@ async def _raise(world: World, org: Org, user: uuid.UUID) -> dict[str, Any]:
     return dict(made.json())
 
 
-async def test_req_chg_109_a_requester_raises_and_follows_a_change_without_its_internals(
+async def test_a_requester_raises_and_follows_a_change_without_its_internals(
     world: World,
 ) -> None:
     a = world.a
@@ -89,7 +89,7 @@ async def test_req_chg_109_a_requester_raises_and_follows_a_change_without_its_i
     assert other.status_code == 404, other.text
 
 
-async def test_req_chg_109_ac3_a_requester_approver_decides_from_the_portal(world: World) -> None:
+async def test_ac3_a_requester_approver_decides_from_the_portal(world: World) -> None:
     from tests.db.test_approvals_api import manager_of  # noqa: PLC0415 - shared helper
 
     a = world.a
@@ -114,7 +114,9 @@ async def test_req_chg_109_ac3_a_requester_approver_decides_from_the_portal(worl
     assert after["stage"] != "submission" or after["status"] != "submission_awaiting_acceptance"
 
 
-async def test_req_chg_117_waiting_for_my_approval_counts_and_falls_when_decided(
+# partial REQ-CHG-117: covers criteria 1; missing: criterion 1: the counter falls on re-read; the
+#   live (no refresh) update is not asserted
+async def test_waiting_for_my_approval_counts_and_falls_when_decided(
     world: World,
 ) -> None:
     """AC1: deciding an approval lowers the approver's "waiting for my approval" counter."""
@@ -150,7 +152,12 @@ async def test_req_chg_117_waiting_for_my_approval_counts_and_falls_when_decided
     assert "pending_my_approval" not in {c["counter"] for c in incident}
 
 
-async def test_req_chg_109_the_requester_channel_hears_the_stage_status_and_planned_window(
+# partial REQ-CHG-109: covers criteria 1, 2; missing: AC3 says a requester CAB member approves from
+#   the portal; tests use a requester line manager, never a requester on a board. (also:
+#   changes.test.tsx::shows where a change stands and its planned window, refreshe;
+#   test_portal_changes_api.py::the test named for it; test_portal_changes_api.py::the test named
+#   for it; changes.test.tsx::decides a change approval through the change route)
+async def test_the_requester_channel_hears_the_stage_status_and_planned_window(
     world: World, app_db: Database
 ) -> None:
     """Live (rule 5c): a move and the implementation's schedule reach the requester's channel;
@@ -194,9 +201,7 @@ async def test_req_chg_109_the_requester_channel_hears_the_stage_status_and_plan
     assert seen["planned_start"].startswith("2026-12-05T20:00")
 
 
-async def test_req_chg_109_change_notices_open_the_portal_change_page(
-    world: World, app_db: Database
-) -> None:
+async def test_change_notices_open_the_portal_change_page(world: World, app_db: Database) -> None:
     """A requester's e-mail about their change opens its portal page, never the console."""
     from app.core.tenancy import TenantContext  # noqa: PLC0415 - only here
     from app.modules.work_items.service.change_notifications import SOURCE  # noqa: PLC0415

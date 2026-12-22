@@ -101,6 +101,9 @@ function api(routes: Record<string, unknown> = {}) {
 }
 
 describe('console: problems', () => {
+  // partial REQ-PRB-062: covers criteria 2; missing: AC2 only as the list search sending a
+  //   display-number filter for PRB-7, not opening the record; AC1 (root-cause phrase finds the
+  //   problem) and AC3 (no problem results without access) not asserted for search
   it('WP-044c S1: the views with their counts, and a search for words or a PRB number', async () => {
     window.history.pushState({}, '', '/problems');
     const fake = api();
@@ -177,6 +180,10 @@ describe('console: problems', () => {
     });
   });
 
+  // partial REQ-PRB-004: covers criteria 3; missing: AC1 (department/site + high = P2 in a new
+  //   tenant; only organisation+critical = P1 is seen, in test_known_errors_api.py:242), AC2
+  //   (problem matrix independent of incident matrix); AC3 only the UI marking of a defaulted
+  //   priority from fake data, the server defaulting a problem is not asserted
   it('lists problems with a way to create one', async () => {
     window.history.pushState({}, '', '/problems');
     api();
@@ -223,6 +230,11 @@ describe('console: problems', () => {
     expect(fake.find('PUT', '/api/v1/incidents/list-settings/all_open')).toHaveLength(0);
   });
 
+  // partial REQ-PRB-010: covers criteria 1, 2; missing: AC1/AC2 shown only on the from-incident
+  //   path of the create form (reported by = creator, default template sent), not a plain
+  //   title-only console create; AC3 (appears in every open problems list within one second) not
+  //   asserted (also:
+  //   test_problems_api.py::test_a_problem_from_one_incident_is_prefilled_and_linked)
   it('creates one from an incident: prefilled, similar problems shown, linked on save', async () => {
     window.history.pushState({}, '', `/problems/new?incident=${INC_ID}`);
     const fake = api({

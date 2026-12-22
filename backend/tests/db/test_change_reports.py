@@ -1,4 +1,4 @@
-"""Changes as a report source with their own figures (WP-045d S4c; REQ-CHG-116).
+"""Changes as a report source with their own figures (WP-045d S4c; partial REQ-CHG-116).
 
 Success rate is of the changes whose implementation has an outcome; a group with none has no
 rate (no data), never 0%. Every measure counts only the changes the viewer could list, and each
@@ -110,7 +110,9 @@ async def _three(world: World, org: Org) -> list[dict[str, Any]]:
     return made
 
 
-async def test_req_chg_116_measures_count_outcomes_with_a_stated_denominator(world: World) -> None:
+# partial REQ-CHG-063: covers criteria 2; missing: criterion 1 (downtime outside change window
+#   warns) not tested; criterion 2 only tenant totals of planned/actual downtime, not per service
+async def test_measures_count_outcomes_with_a_stated_denominator(world: World) -> None:
     a = world.a
     made = await _three(world, a)
     totals = await _totals(world, a, a.admin)
@@ -127,7 +129,7 @@ async def test_req_chg_116_measures_count_outcomes_with_a_stated_denominator(wor
     assert empty["success_rate"] is None
 
 
-async def test_req_chg_116_ac2_each_chart_drills_down_to_the_same_changes(world: World) -> None:
+async def test_ac2_each_chart_drills_down_to_the_same_changes(world: World) -> None:
     a = world.a
     made = await _three(world, a)
     ran = await _run(world, a, a.admin, group_by=[{"field": "implementation_outcome"}])
@@ -146,7 +148,7 @@ async def test_req_chg_116_ac2_each_chart_drills_down_to_the_same_changes(world:
         assert refused.status_code == 422, (path, refused.text)
 
 
-async def test_req_chg_116_a_group_scoped_viewer_counts_only_their_groups_changes(
+async def test_a_group_scoped_viewer_counts_only_their_groups_changes(
     world: World,
 ) -> None:
     """The coordinator's access check: measures and drill-down agree with what the list shows."""
@@ -181,7 +183,12 @@ async def test_req_chg_116_a_group_scoped_viewer_counts_only_their_groups_change
     assert theirs["id"] not in seen
 
 
-async def test_req_chg_116_ac1_the_changes_dashboard_is_listed_to_who_may_report_on_changes(
+# partial REQ-CHG-116: covers criteria 2; missing: AC1: the dashboard's widgets run in a new tenant,
+#   but it is not asserted that they show success rate and emergency share. AC3 (a change closing
+#   updates the dashboard within 2 s, live) untested; the scale test measures query time only.
+#   (also: test_change_reports.py::the test named for it; reports.test.tsx::a change report drills
+#   down to the change list)
+async def test_ac1_the_changes_dashboard_is_listed_to_who_may_report_on_changes(
     world: World,
 ) -> None:
     a = world.a
@@ -267,7 +274,7 @@ async def test_0143_the_reporting_role_reads_the_change_tables_per_tenant_only(
         await conn.close()
 
 
-# --- REQ-CHG-116 "time per stage" (2026-12-09): each stage's first visit, from its history -----
+# --- partial REQ-CHG-116 "time per stage" (2026-12-09): each stage's first visit, from its history
 
 
 async def _moved(
@@ -295,7 +302,7 @@ async def _moved(
     )
 
 
-async def test_req_chg_116_time_in_each_stage_is_its_first_visit(world: World) -> None:
+async def test_time_in_each_stage_is_its_first_visit(world: World) -> None:
     a = world.a
     change = await a_change(world, a)
     await world.sql(

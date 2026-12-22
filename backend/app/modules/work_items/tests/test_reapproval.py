@@ -1,4 +1,4 @@
-"""Re-approval rules, pure (WP-045b S4; REQ-CHG-053)."""
+"""Re-approval rules, pure (WP-045b S4; partial REQ-CHG-053)."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -26,7 +26,11 @@ def moved(minutes: int) -> Snapshot:
     )
 
 
-def test_req_chg_053_ac1_a_window_moved_beyond_the_tolerance_restarts() -> None:
+# partial REQ-CHG-053: covers criteria 1, 2, 3; missing: AC1 only in the pure domain: no end-to-end
+#   test that moving the window resets the CAB approval, and the CAB notification is never asserted.
+#   (also: test_change_reapproval_api.py::the test named for it; test_change_reapproval_api.py::the
+#   test named for it; approvals.test.tsx::CHG-042: ... (renders change-changes-since))
+def test_ac1_a_window_moved_beyond_the_tolerance_restarts() -> None:
     changes = compare(APPROVED, moved(180), DEFAULT_POLICY)
     assert [c.field for c in changes] == ["window_start", "window_end"]
     assert restarts(changes)
@@ -38,7 +42,7 @@ def test_a_window_moved_within_the_tolerance_only_notifies() -> None:
     assert not restarts(changes)
 
 
-def test_req_chg_053_ac2_a_raised_risk_restarts_a_lowered_one_notifies() -> None:
+def test_ac2_a_raised_risk_restarts_a_lowered_one_notifies() -> None:
     higher = Snapshot(APPROVED.window_start, APPROVED.window_end, RiskLevel.HIGH, {"backout": 2})
     lower = Snapshot(APPROVED.window_start, APPROVED.window_end, RiskLevel.LOW, {"backout": 2})
     assert restarts(compare(APPROVED, higher, DEFAULT_POLICY))
@@ -46,7 +50,7 @@ def test_req_chg_053_ac2_a_raised_risk_restarts_a_lowered_one_notifies() -> None
     assert (change.field, change.effect) == ("risk", OnChange.NOTIFY)
 
 
-def test_req_chg_053_ac3_plans_are_listed_field_by_field_and_notify() -> None:
+def test_ac3_plans_are_listed_field_by_field_and_notify() -> None:
     edited = Snapshot(
         APPROVED.window_start, APPROVED.window_end, RiskLevel.MEDIUM, {"backout": 3, "test": 1}
     )

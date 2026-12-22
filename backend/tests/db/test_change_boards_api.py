@@ -1,4 +1,4 @@
-"""Change advisory boards over HTTP and under RLS (WP-045b S2; REQ-CHG-040, -041).
+"""Change advisory boards over HTTP and under RLS (WP-045b S2; partial REQ-CHG-040, -041).
 
 Real PostgreSQL as the application role. Each tenant starts with the two seeded boards and no
 members; an admin's board needs a member; members are replaced, never all removed; the default
@@ -43,7 +43,7 @@ async def patch(world: World, org: Org, board: dict[str, Any], **body: Any) -> h
     )
 
 
-async def test_req_chg_040_each_tenant_starts_with_two_boards_without_members(
+async def test_each_tenant_starts_with_two_boards_without_members(
     world: World,
 ) -> None:
     listed = await world.call("GET", BOARDS, world.a, world.a.admin)
@@ -57,7 +57,10 @@ async def test_req_chg_040_each_tenant_starts_with_two_boards_without_members(
     assert len(again.json()) == 2  # seeded once
 
 
-async def test_req_chg_040_ac1_a_board_without_members_is_refused(world: World) -> None:
+# partial REQ-CHG-040: covers criteria 1; missing: AC2 (removing a member withdraws their pending
+#   decision, recomputes quorum, history on affected changes) untested. AC3 (requester CAB member
+#   approves from the portal) not tested with a board; portal test uses a requester line manager.
+async def test_ac1_a_board_without_members_is_refused(world: World) -> None:
     a = world.a
     assert field_codes(await add(world, a, a.admin, members=[])) == {"members": "required"}
     made = await add(world, a, a.admin, members=[{"group_id": str(a.ga)}, {"user_id": str(a.lead)}])
@@ -112,7 +115,7 @@ async def test_the_chair_rule_needs_a_chair_and_names_are_unique(world: World) -
     assert field_codes(again) == {"name": "duplicate_name"}
 
 
-async def test_req_chg_041_ac2_the_default_board_stays(world: World) -> None:
+async def test_ac2_the_default_board_stays(world: World) -> None:
     a = world.a
     cab = next(b for b in (await world.call("GET", BOARDS, a, a.admin)).json() if b["is_default"])
     kept = await world.call(
@@ -171,7 +174,7 @@ async def test_tenant_b_cannot_write_a_board_for_tenant_a(world: World) -> None:
             )
 
 
-# --- boards on approval levels (WP-045b S3; REQ-CHG-041, -042) ---------------------------------
+# --- boards on approval levels (WP-045b S3; partial REQ-CHG-041, -042) ----------------------------
 
 
 async def acceptance_by_board(world: World, org: Org, board: str = "mapped") -> None:
@@ -206,7 +209,7 @@ async def raised(world: World, org: Org, **body: Any) -> list[dict[str, Any]]:  
     return list(listed.json()["items"])
 
 
-async def test_req_chg_041_ac1_the_mapped_board_approves_by_its_rule(world: World) -> None:
+async def test_ac1_the_mapped_board_approves_by_its_rule(world: World) -> None:
     a = world.a
     await acceptance_by_board(world, a)
     board = await add(
@@ -225,7 +228,7 @@ async def test_req_chg_041_ac1_the_mapped_board_approves_by_its_rule(world: Worl
     }
 
 
-async def test_req_chg_041_ac2_the_default_board_without_members_routes_to_admins(
+async def test_ac2_the_default_board_without_members_routes_to_admins(
     world: World,
 ) -> None:
     a = world.a
@@ -259,6 +262,10 @@ async def test_a_level_names_a_board_that_exists(world: World) -> None:
     assert field_codes(refused) == {"approvals.levels": "board_not_found"}
 
 
+# partial REQ-CHG-045: covers criteria 1; missing: AC1 the test world has no mail configured, but
+#   'no mail' is not stated explicitly; AC2 single-use and AC3 wrong-reader email links are tested
+#   for service request approvals only (test_public_links_api.py), not changes (also:
+#   test_changes_api.py::test_qa_flow_4_a_normal_change_end_to_end)
 async def test_an_optional_members_vote_is_advisory_and_never_counts(world: World) -> None:
     """Haider: an optional member may record a reject; the level's outcome ignores it."""
     a = world.a

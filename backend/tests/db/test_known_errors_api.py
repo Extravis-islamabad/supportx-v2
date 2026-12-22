@@ -1,4 +1,4 @@
-"""Known errors (WP-044b s3; REQ-PRB-034, -036, -037, -038, -042). Real Postgres.
+"""Known errors (WP-044b s3; partial REQ-PRB-034, -036, -037, -038, -042). Real Postgres.
 
 The workaround needs problems.edit_solution. Marking needs problems.mark_known_error and a
 workaround or root cause written; removing needs a reason. Resolving retires it. The database
@@ -43,6 +43,18 @@ async def post(
     )
 
 
+# partial REQ-PRB-036: covers criteria 1, 3, 4; missing: AC1, AC3 (live marker on incident in e2e)
+#   and AC4 proven. AC2 (menu has the same number of entries in the same order after marking) is not
+#   asserted: the UI test only finds 'Remove known error' in the menu. (also:
+#   test_known_errors_api.py::test_database_search_retire_on_resolve_and_suggestions;
+#   problems.spec.ts::a known error shows live on its incident and is found in the;
+#   problems.test.tsx::known error: the marker, one action that flips in place, and)
+# partial REQ-PRB-034: covers criteria 3; missing: AC1 (knowledge search from the workaround editor
+#   pre-filled with the problem title) has no test and no knowledge search exists in
+#   ProblemAnalysis.tsx. AC2 (a history entry and notifying followers on a workaround save) is not
+#   asserted. AC3 is proven only on the API side (403 and edit_solution=false); no UI test shows the
+#   solution tab read-only. (also:
+#   test_known_errors_api.py::test_a_role_without_the_rights_cannot_write_the_workaround)
 async def test_marking_needs_something_written_and_removing_needs_a_reason(world: World) -> None:
     a = world.a
     record = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
@@ -92,6 +104,15 @@ async def test_marking_needs_something_written_and_removing_needs_a_reason(world
     assert {"Seen 3 times", "Not a known error"} <= reasons
 
 
+# partial REQ-PRB-038: covers criteria 1, 2; missing: AC1 and AC2 proven. AC3 suggestions hidden for
+#   known errors the technician may not see is untested (only cross-tenant search is checked, not
+#   suggestions or same-tenant scope). (also: knownErrorTool.test.tsx::suggests, then links and
+#   inserts the workaround (nothing sen)
+# partial REQ-PRB-037: covers criteria 1, 3; missing: AC2: no test asserts that linked-incident
+#   counts update live. The code comment at KnownErrors.tsx:51 claims it, but no test checks it.
+#   (also: problems.test.tsx::the known error database lists what matches, retired ones ma)
+# partial REQ-PRB-042: covers criteria 1; missing: AC2 (portal known issue withdrawn live) and AC3
+#   (technician article review flag) not asserted
 async def test_database_search_retire_on_resolve_and_suggestions(world: World) -> None:
     a, b = world.a, world.b
     record = (
@@ -113,7 +134,7 @@ async def test_database_search_retire_on_resolve_and_suggestions(world: World) -
         assert found.status_code == 200, found.text
         return list(found.json())
 
-    hits = await search("4.4.2")  # only in the symptoms (REQ-PRB-037 AC1)
+    hits = await search("4.4.2")  # only in the symptoms (partial REQ-PRB-037 AC1)
     assert [h["display_id"] for h in hits] == [record["display_id"]]
     assert "root_cause" not in hits[0]
     assert await search("Secret") == []  # never searched in the root cause (D-140 Q7)
@@ -138,7 +159,7 @@ async def test_database_search_retire_on_resolve_and_suggestions(world: World) -
     links = (await world.call("GET", f"/incidents/{incident['id']}/links", a, a.admin)).json()
     assert [(link["relation"], link["other_known_error"]) for link in links] == [
         ("caused_by", True)
-    ]  # REQ-PRB-036 AC3: the incident shows the marker
+    ]  # partial REQ-PRB-036 AC3: the incident shows the marker
 
     # Resolving it retires it; it stays in the database, marked, and leaves the suggestions.
     record = await fresh(world, a, a.tech_a, record)
@@ -189,8 +210,11 @@ async def test_a_role_without_the_rights_cannot_write_the_workaround(world: Worl
     assert (ops["edit_solution"], ops["mark_known_error"]) == (False, False)
 
 
+# partial REQ-PRB-041: covers criteria 1; missing: AC1 proven (draft linked created_from). AC2 only
+#   checks the resolution text is in the body; formatting and images kept is not asserted; root
+#   cause prefill not asserted.
 async def test_a_problem_resolution_saves_as_knowledge(world: World) -> None:
-    """REQ-PRB-041: a draft from the problem's title and resolution, linked to it."""
+    """partial REQ-PRB-041: a draft from the problem's title and resolution, linked to it."""
     a = world.a
     topic = await _topic(world, a, "Problems")
     record = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
@@ -242,7 +266,8 @@ async def _closed_attempt(
 async def test_the_review_is_a_closure_rule_for_p1_and_the_listed_priorities(
     world: World,
 ) -> None:
-    """REQ-PRB-053, D-140 Q4: P1 (and major) need the review; P2 only when the admin lists it."""
+    """partial REQ-PRB-053, D-140 Q4: P1 (and major) need the review; P2 only when the admin lists
+    it."""
     a = world.a
     p1, refused = await _closed_attempt(world, a, a.tech_a, ("organisation", "critical"))
     assert p1["priority"] == "p1", p1["priority"]
@@ -272,10 +297,19 @@ async def test_the_review_is_a_closure_rule_for_p1_and_the_listed_priorities(
     assert settings["review_required_priorities"] == ["p1"]
 
 
+# unproven REQ-PRB-050: Only proves an acceptance approval sets accepted_at and a 90-day review
+#   date. AC1 closing 'accepted, no fix' refused without approved acceptance, AC2 accepted known
+#   error stays searchable/not retired, AC3 owner notified on review date and 'due for review' view
+#   are all untested.
+# partial REQ-PRB-049: covers criteria 1; missing: AC1 in-app decision and approval_status asserted,
+#   but the live display of the decision is not; AC2 (approval-pending list filter) and AC3
+#   (two-stage order) not asserted (also: problems.test.tsx::approvals: the named approver approves
+#   through the decision )
 async def test_problem_approvals_decide_and_accept_a_known_error_without_a_fix(
     world: World,
 ) -> None:
-    """WP-044b s4 (REQ-PRB-050): ad hoc approvals on a problem; acceptance sets a review date."""
+    """WP-044b s4 (unproven REQ-PRB-050): ad hoc approvals on a problem; acceptance sets a review
+    date."""
     a = world.a
     record = (
         await new_problem(
@@ -339,8 +373,13 @@ async def test_problem_approvals_decide_and_accept_a_known_error_without_a_fix(
     assert days == 90
 
 
+# partial REQ-PRB-052: covers criteria 1; missing: AC1 is only partly covered: the message reaches
+#   each incident's timeline (2 incidents), but nothing asserts one message per requester or the
+#   requester's language. AC2 (a requester linked through two incidents gets one message) is not
+#   tested. AC3 (no mail server: in-app and portal still deliver, and the email failure shows on the
+#   problem) is not tested.
 async def test_messages_go_to_sets_and_to_each_linked_incident(world: World) -> None:
-    """REQ-PRB-052: recipients by set, and requesters reached through their incidents."""
+    """partial REQ-PRB-052: recipients by set, and requesters reached through their incidents."""
     a = world.a
     prb = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
     one = await world.create(
@@ -383,8 +422,13 @@ async def test_messages_go_to_sets_and_to_each_linked_incident(world: World) -> 
     assert "requester_message" in fields
 
 
+# partial REQ-PRB-055: covers criteria 1, 2, 4; missing: AC1, AC2, AC4 proven (preview, untick,
+#   resolution copied and resolved, follow_up_of history). AC3 an incident blocked by its closure
+#   rules listed with the reason while the rest move is untested. (also:
+#   followUpLive.test.tsx::QA10-P1-09: the drawer moves on when the channel says the jo)
 async def test_follow_up_resolves_the_chosen_linked_incidents(world: World) -> None:
-    """REQ-PRB-055, D-140 Q1: preview, untick, then each incident resolved by its own rules."""
+    """partial REQ-PRB-055, D-140 Q1: preview, untick, then each incident resolved by its own
+    rules."""
     a = world.a
     record = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
     incidents = [await world.create(a, a.admin, group_id=str(a.ga)) for _ in range(3)]
@@ -445,8 +489,12 @@ async def test_follow_up_resolves_the_chosen_linked_incidents(world: World) -> N
     assert problem(nothing)[0] == 422  # resolved already, and no workaround written
 
 
+# unproven REQ-PRB-054: Only 'approvals pending blocks close' is tested, which is not an AC. AC1
+#   linked change in progress refused naming the change, AC2 root cause required prompts only for
+#   it, AC3 open-task warning naming the task, AC4 bulk close per-problem skip report all untested
+#   for problems.
 async def test_a_problem_waiting_for_approval_cannot_close(world: World) -> None:
-    """REQ-PRB-054: approvals must be decided before closing."""
+    """unproven REQ-PRB-054: approvals must be decided before closing."""
     a = world.a
     record = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
     for action, body in (("investigate", {}), ("resolve", {"resolution": "<p>Fixed.</p>"})):

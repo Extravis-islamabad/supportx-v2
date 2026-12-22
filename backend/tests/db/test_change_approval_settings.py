@@ -1,4 +1,4 @@
-"""Changes' approval settings (WP-045b S3; REQ-CHG-039, -041).
+"""Changes' approval settings (WP-045b S3; partial REQ-CHG-039, -041).
 
 Strict segregation of duties is the tenant's choice, audited with the type's settings: off, a
 member of an implementing group still approves (Haider's default); on, every member is barred and
@@ -43,7 +43,7 @@ async def group_implements(world: World, org: Org, item: dict[str, Any]) -> dict
     return dict((await world.call("GET", f"{CHG}/{item['id']}", org, org.admin)).json())
 
 
-async def test_req_chg_039_strict_bars_every_member_of_an_implementing_group(
+async def test_strict_bars_every_member_of_an_implementing_group(
     world: World,
 ) -> None:
     from tests.db.test_approvals_api import manager_of  # noqa: PLC0415 - shared helper
@@ -70,7 +70,8 @@ async def test_req_chg_039_strict_bars_every_member_of_an_implementing_group(
             )
         )
     assert logged == 1
-    # The fallback is audited too, naming the level, the reason and who decides (REQ-CHG-039).
+    # The fallback is audited too, naming the level, the reason and who decides
+    # (partial REQ-CHG-039).
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
         rerouted = (
             await session.execute(
@@ -101,7 +102,13 @@ async def test_change_settings_are_refused_for_other_types(world: World) -> None
     }
 
 
-async def test_req_chg_039_the_submit_warning_names_who_is_left_out(world: World) -> None:
+# partial REQ-CHG-039: covers criteria 1; missing: AC1 is proven for the implementer/owner, never
+#   for the requester as the criterion states (warning naming the rule + approve refused with a
+#   problem code). AC2: no test with a CAB board whose member is the implementer being skipped and
+#   the quorum recomputed without them. (also: test_workflow_approval_rules.py::the test named for
+#   it; approvals.test.tsx::CHG-039: the move that raises the CAB says who would approve;
+#   test_changes_api.py::the test named for it)
+async def test_the_submit_warning_names_who_is_left_out(world: World) -> None:
     """Before acceptance opens: the implementer is left out and the administrators decide."""
     from tests.db.test_approvals_api import manager_of  # noqa: PLC0415 - shared helper
 

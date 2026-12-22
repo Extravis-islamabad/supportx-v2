@@ -1,4 +1,4 @@
-"""Changes' tasks, review and closure over HTTP (WP-045d S1; REQ-CHG-088, -090..097).
+"""Changes' tasks, review and closure over HTTP (WP-045d S1; partial REQ-CHG-088, -090..097).
 
 Real PostgreSQL with RLS. Tasks belong to a stage and hold the move out of it; the review is
 written in its own plan sections, never a reason to approve again; closing waits for child
@@ -94,7 +94,11 @@ async def closed_change(world: World, org: Org) -> dict[str, Any]:
     return dict(closed.json())
 
 
-async def test_req_chg_088_a_task_belongs_to_the_stage_it_was_made_in(world: World) -> None:
+# partial REQ-CHG-088: covers criteria 1; missing: AC1 'shows in its count' not asserted. AC2 (task
+#   scheduled outside the change window warns) and AC3 (overdue implementation task marked on the
+#   change and in my tasks) untested. (also: closure.test.tsx::CHG-088: a task shows the stage it is
+#   for)
+async def test_a_task_belongs_to_the_stage_it_was_made_in(world: World) -> None:
     a = world.a
     item = await to_planning(world, a)
     made = await task(world, a, item)
@@ -106,7 +110,10 @@ async def test_req_chg_088_a_task_belongs_to_the_stage_it_was_made_in(world: Wor
     assert "invalid_choice" in wrong.text, wrong.text
 
 
-async def test_req_chg_094_a_stage_is_left_only_with_its_own_tasks_done(world: World) -> None:
+# partial REQ-CHG-094: covers criteria 1; missing: criterion 1 shown for planning with reason
+#   stage_tasks_open, not for implementation and the message does not name the task; criterion 2
+#   (pending approval blocks stage completion) not directly tested
+async def test_a_stage_is_left_only_with_its_own_tasks_done(world: World) -> None:
     a = world.a
     item = await to_planning(world, a)
     made = (await task(world, a, item)).json()
@@ -148,7 +155,9 @@ async def test_req_chg_094_a_stage_is_left_only_with_its_own_tasks_done(world: W
     assert approved["stage"] == "cab_review", approved
 
 
-async def test_req_chg_096_closing_waits_for_child_changes_and_never_loops(world: World) -> None:
+# partial REQ-CHG-081: covers criteria 2; missing: criterion 1: parent/child markers on both
+#   records, live, not asserted (only the parent's children list)
+async def test_closing_waits_for_child_changes_and_never_loops(world: World) -> None:
     a = world.a
     parent = await a_change(world, a)
     child = await a_change(world, a)
@@ -185,7 +194,11 @@ async def test_req_chg_096_closing_waits_for_child_changes_and_never_loops(world
     assert canceled.status_code == 200, canceled.text
 
 
-async def test_req_chg_096_a_closing_move_is_refused_while_a_child_is_open(world: World) -> None:
+# partial REQ-CHG-096: covers criteria 1; missing: AC1: the refusal is asserted only as reason
+#   'children_open'; the message naming the child is not. AC2 (warning mode: confirm, history lists
+#   the open child) untested. (also: closure.test.tsx::CHG-096: the children say closing waits; one
+#   is added by its)
+async def test_a_closing_move_is_refused_while_a_child_is_open(world: World) -> None:
     a = world.a
     child = await a_change(world, a)
     made = await world.call(
@@ -251,7 +264,7 @@ async def test_req_chg_096_a_closing_move_is_refused_while_a_child_is_open(world
     assert closed.status_code == 200, closed.text
 
 
-async def test_req_chg_090_the_review_is_written_without_asking_for_approval_again(
+async def test_the_review_is_written_without_asking_for_approval_again(
     world: World,
 ) -> None:
     a = world.a
@@ -274,7 +287,13 @@ async def test_req_chg_090_the_review_is_written_without_asking_for_approval_aga
     assert all(not s["changes"] for s in since), since  # the review is never "changed since"
 
 
-async def test_req_chg_091_the_review_date_is_kept_with_the_change(world: World) -> None:
+# partial REQ-CHG-091: covers criteria 2; missing: AC1 (the reviewer notified on the review date
+#   with a link) is not tested: test_change_notifications.py cites -091 in its docstring, but its
+#   reminder tests cover only the window reminder (CHG-105), and no test references
+#   review_reminded_at. AC2 is only partly covered: the due_for_review view lists past-due changes
+#   and leaves out future ones, but nothing asserts it updates live. (also:
+#   test_change_closure_api.py::the test named for it)
+async def test_the_review_date_is_kept_with_the_change(world: World) -> None:
     a = world.a
     item = await a_change(world, a)
     due = (datetime.now(UTC) + timedelta(days=14)).replace(microsecond=0)
@@ -291,11 +310,15 @@ async def test_req_chg_091_the_review_date_is_kept_with_the_change(world: World)
     assert datetime.fromisoformat(saved.json()["review_due_at"]) == due
 
 
-async def test_req_chg_097_a_closed_change_is_locked_with_a_labelled_code(world: World) -> None:
+# partial REQ-CHG-097: covers criteria 1; missing: criterion 1: refused as 409 record_closed (not
+#   403) and the 'edit closed changes' permission path not tested for changes; criterion 2 (worklog
+#   blocked by tenant setting) tested only for incidents
+async def test_a_closed_change_is_locked_with_a_labelled_code(world: World) -> None:
     """The coordinator: every write refused with `record_closed`, never a raw error."""
     a = world.a
     item = await closed_change(world, a)
-    assert item["resolution"] == "<p>Rolled out to every site.</p>"  # REQ-CHG-095's description
+    # The description (unproven REQ-CHG-095).
+    assert item["resolution"] == "<p>Rolled out to every site.</p>"
     version = {"If-Match": f'"{item["version"]}"', **CONSOLE}
     writes = [
         ("PATCH", f"{CHG}/{item['id']}", {"subject": "Changed"}, version),
@@ -403,7 +426,12 @@ async def _in_review(world: World, org: Org) -> dict[str, Any]:
     )
 
 
-async def test_req_chg_101_bulk_close_closes_what_may_close_and_says_why_the_rest_did_not(
+# partial REQ-CHG-101: covers criteria 1, 2; missing: AC1: for the change with an open child the API
+#   test asserts only 'skipped', not its reason code; the reason text is shown only from a mocked
+#   job result in the UI test. AC2 holds for close/cancel; approval state not checked. (also:
+#   changes.test.tsx::CHG-101: picked changes close together; ... skips say why;
+#   test_change_closure_api.py::the test named for it)
+async def test_bulk_close_closes_what_may_close_and_says_why_the_rest_did_not(
     world: World,
 ) -> None:
     """AC1: of three changes in review, the one with an open child is skipped, with why; a change
@@ -441,7 +469,16 @@ async def _listed(world: World, org: Org, view: str) -> set[str]:
     return {i["id"] for i in page.json()["items"]}
 
 
-async def test_req_chg_098_the_change_list_has_its_own_views(world: World) -> None:
+# partial REQ-CHG-098: covers parts of criteria only; missing: AC1: the 'pending_approval' view
+#   tested is not per
+#   user ('a pending decision for the user'), and no test shows a change leaving it live after a
+#   decision. AC2: only 5 of the roughly 15 built-in views (awaiting_cab, in_implementation,
+#   emergency, due_for_review, pending_approval) are checked, and not in a fresh tenant. AC3 (the
+#   list address can be bookmarked and reopens the same view) is not tested: the frontend test
+#   checks only the API view parameter, not the URL. (also: test_changes_api.py::the test named for
+#   it; test_changes_api.py::test_the_change_list_s_pending_approval_view_holds_changes_a;
+#   changes.test.tsx::template C: lists changes with path, type, risk, stage, stat)
+async def test_the_change_list_has_its_own_views(world: World) -> None:
     """In implementation now, emergency changes and due for review list exactly theirs; the CAB's
     own view is offered too, and those with no filter equivalent say so for export.
     """
@@ -489,7 +526,10 @@ async def test_req_chg_098_the_change_list_has_its_own_views(world: World) -> No
     assert filters["in_implementation"]["expressible"] is False
 
 
-async def test_req_chg_101_bulk_assign_and_take_follow_the_group_rule(world: World) -> None:
+# partial REQ-CHG-037: covers criteria 1, 2; missing: AC1 take sets the owner (bulk take), but the
+#   list updating live is not asserted; AC2 is shown through a business rule setting the group, not
+#   a group assignment rule (also: test_change_notifications.py::the test named for it)
+async def test_bulk_assign_and_take_follow_the_group_rule(world: World) -> None:
     """Assign sets the group and owner where the owner is in it, and skips the rest with why
     (D-154a); take makes the technician the owner of each change they may take.
     """
@@ -513,7 +553,7 @@ async def test_req_chg_101_bulk_assign_and_take_follow_the_group_rule(world: Wor
     assert (await fresh(world, a, third))["technician_id"] == str(a.tech_a)
 
 
-async def test_req_chg_101_bulk_cancel_with_a_reason_and_bulk_delete(world: World) -> None:
+async def test_bulk_cancel_with_a_reason_and_bulk_delete(world: World) -> None:
     """WP-046a S1 PR 2: cancel takes each change's own listed cancel move with the reason;
     one past the point a cancel is offered is skipped and says why; delete moves to the trash.
     """

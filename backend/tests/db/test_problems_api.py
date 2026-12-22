@@ -1,4 +1,5 @@
-"""Problems on the work-item engine (WP-044a s1; REQ-PRB-001..003, -009, -023). Real Postgres.
+"""Problems on the work-item engine (WP-044a s1; unproven REQ-PRB-001..003, -009, -023). Real
+Postgres.
 
 A problem is a work item of its own type: PRB display IDs from its own counter, the Appendix A
 life cycle (on hold resumes where it was put on hold), the engine's permissions under
@@ -57,6 +58,12 @@ async def act(
     )
 
 
+# unproven REQ-PRB-001: No shared engine contract suite run for the problem type (AC1); private-note
+#   exclusion from notifications/linked incident views untested (AC2); problem trash/restore
+#   untested (AC3); no systematic console-action vs API permission parity check (AC4).
+# partial REQ-PRB-003: covers criteria 1; missing: AC2 (prefix change to PBM, old PRB-1 still opens)
+#   and AC3 (next number below highest used refused) not asserted for problems (also:
+#   test_problem_lifecycle.py::test_problems_are_a_registered_type)
 async def test_a_problem_has_its_own_ids_and_stays_in_its_tenant(world: World) -> None:
     a, b = world.a, world.b
     first = await new_problem(world, a, a.tech_a, group_id=str(a.ga))
@@ -76,6 +83,15 @@ async def test_a_problem_has_its_own_ids_and_stays_in_its_tenant(world: World) -
     assert problem(as_incident)[0] == 404  # a problem is never read as an incident
 
 
+# partial REQ-PRB-023: covers criteria 1, 2; missing: AC1 and AC2 proven. AC3: on_hold is asserted
+#   to be in the paused category, but the target-date countdown pausing is never asserted. (also:
+#   test_problem_lifecycle.py::test_the_appendix_transitions;
+#   test_problem_lifecycle.py::test_the_appendix_statuses_and_categories)
+# partial REQ-PRB-024: covers criteria 2; missing: AC2 only as server refusal naming root_cause
+#   alone (missing == [root_cause]) and a UI message naming it; no prompt dialog asserted. AC1
+#   (status refused on edit/PATCH) and AC3 (closed time set only by close, direct write refused) not
+#   asserted for problems (also: problems.test.tsx::QA10-P1-04: a move refused for an empty field
+#   names the fiel)
 async def test_the_life_cycle_and_on_hold_resuming_where_it_was(world: World) -> None:
     a = world.a
     record = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
@@ -168,8 +184,13 @@ async def test_a_role_with_the_mapped_grants_works_group_problems(world: World) 
     assert changed.status_code == 200, changed.text
 
 
+# unproven REQ-PRB-008: Only checks the fallback policy rows (P2 = 10 business days) and that a
+#   target date exists; the computed date (10 business days in operating hours) is not asserted
+#   (AC1). Paused countdown + history (AC2), missed-target notification to owner and group head
+#   (AC3), and manual target with actor/reason not overwritten (AC4) untested.
 async def test_a_problem_gets_a_target_date_and_no_first_response(world: World) -> None:
-    """REQ-PRB-008, Appendix A: business days by priority; response SLAs are off for problems."""
+    """unproven REQ-PRB-008, Appendix A: business days by priority; response SLAs are off for
+    problems."""
     a = world.a
     made = await new_problem(
         world, a, a.admin, group_id=str(a.ga), impact="organisation", urgency="high"
@@ -192,8 +213,12 @@ async def test_a_problem_gets_a_target_date_and_no_first_response(world: World) 
     ]
 
 
+# partial REQ-PRB-005: covers criteria 1; missing: AC1 proven (before_start field error). AC2:
+#   root_cause_category is only listed as a report dimension; no report run grouping closed problems
+#   by it. AC3: disabling a category hiding it for new problems while kept on old ones not asserted.
+#   (also: test_problem_reports.py::test_d15_the_problem_source_offers_its_own_figures)
 async def test_a_problems_own_fields(world: World) -> None:
-    """REQ-PRB-005, -006: type and root cause from the tenant's lists; the outage window."""
+    """partial REQ-PRB-005, -006: type and root cause from the tenant's lists; the outage window."""
     a = world.a
     made = await new_problem(
         world,
@@ -245,7 +270,7 @@ async def test_a_problems_own_fields(world: World) -> None:
     }
 
 
-# --- from incidents, similar and copy (WP-044a s3; REQ-PRB-011, -012, -014, -015) --------------
+# --- from incidents, similar and copy (WP-044a s3; partial REQ-PRB-011, -012, -014, -015) ---------
 
 
 async def causes(world: World, org: Org, incident: dict[str, Any]) -> list[str]:
@@ -260,8 +285,13 @@ async def causes(world: World, org: Org, incident: dict[str, Any]) -> list[str]:
     return [r["display_id"] for r in rows]
 
 
+# partial REQ-PRB-011: covers criteria 1, 2; missing: AC1 subject prefill proven (API, UI, e2e) but
+#   category prefill never asserted. AC2 proven (caused_by on both, link history on both). AC3
+#   (attachments offered, not copied unless chosen) untested. (also: problems.test.tsx::creates one
+#   from an incident: prefilled, similar problems sh; problems.spec.ts::a problem from an incident:
+#   prefilled, a similar one shown, )
 async def test_a_problem_from_one_incident_is_prefilled_and_linked(world: World) -> None:
-    """REQ-PRB-011 AC1, AC2: the incident's values, then caused by on both, with history."""
+    """partial REQ-PRB-011 AC1, AC2: the incident's values, then caused by on both, with history."""
     a = world.a
     incident = await world.create(
         a, a.admin, group_id=str(a.ga), impact="organisation", urgency="high"
@@ -320,10 +350,16 @@ async def test_a_problem_from_one_incident_is_prefilled_and_linked(world: World)
     )
 
 
+# partial REQ-PRB-012: covers criteria 1, 2; missing: AC1/AC2 proven (all linked by job;
+#   already-caused listed and moved only when confirmed). AC3: new problem's history listing every
+#   incident linked at creation not asserted. AC4: >1000 refused only checked as a bare 422, the
+#   limit explanation (code/params) not asserted. (also: problems.test.tsx::QA10-P1-02: from one
+#   incident another problem causes, the mo)
 async def test_one_problem_from_many_incidents_moves_only_what_was_confirmed(
     world: World,
 ) -> None:
-    """REQ-PRB-012 AC1, AC2: the others link by job; one already caused stays unless moved."""
+    """partial REQ-PRB-012 AC1, AC2: the others link by job; one already caused stays unless
+    moved."""
     a = world.a
     main, plain, kept, moved = [
         await world.create(a, a.admin, group_id=str(a.ga)) for _ in range(4)
@@ -388,8 +424,14 @@ async def test_one_problem_from_many_incidents_moves_only_what_was_confirmed(
     assert too_many.status_code == 422  # AC4
 
 
+# partial REQ-PRB-014: covers criteria 1; missing: AC1 essentially proven (similar listed, e2e shows
+#   it while the form is open; 1 s bound not measured). AC2 'link to this problem instead' (links
+#   incidents, no new problem) untested. AC3 only checked across tenants, not a same-tenant problem
+#   the user may not see; known errors in the list untested. (also: problems.spec.ts::a problem from
+#   an incident: prefilled, a similar one shown, ; problems.test.tsx::creates one from an incident:
+#   prefilled, similar problems sh)
 async def test_similar_problems_only_open_and_visible(world: World) -> None:
-    """REQ-PRB-014 AC1, AC3."""
+    """partial REQ-PRB-014 AC1, AC3."""
     a, b = world.a, world.b
     await new_problem(world, a, a.admin, subject="Printer queue stalls on floor three")
     await new_problem(world, b, b.admin, subject="Printer queue stalls on floor three")
@@ -399,8 +441,12 @@ async def test_similar_problems_only_open_and_visible(world: World) -> None:
     assert (await world.call("GET", f"{PRB}/similar?q=pr", a, a.tech_a)).json() == []
 
 
+# partial REQ-PRB-015: covers criteria 2, 3; missing: AC2 and AC3 proven (marked title, copied_from
+#   history; retired category listed and left empty). AC1 choosing parts (fields + analysis, no
+#   tasks/attachments) not tested: copy takes no part selection and tasks/attachments absence is not
+#   asserted.
 async def test_a_copy_has_the_fields_a_marked_title_and_names_the_original(world: World) -> None:
-    """REQ-PRB-015 AC1..AC3."""
+    """partial REQ-PRB-015 AC1..AC3."""
     a = world.a
     original = (
         await new_problem(
@@ -441,11 +487,20 @@ async def test_a_copy_has_the_fields_a_marked_title_and_names_the_original(world
     ) == {"incident_id": "required"}
 
 
-# --- templates and the guided life cycle (WP-044a s4; REQ-PRB-017, -025) -----------------------
+# --- templates and the guided life cycle (WP-044a s4; partial REQ-PRB-017, -025) ------------------
 
 
+# partial REQ-PRB-053: covers criteria 1; missing: AC1 proven. AC2 follow-up action turned into a
+#   change linked to review and problem untested. AC3 review printed with the problem and read-only
+#   after close untested. (also:
+#   test_known_errors_api.py::test_the_review_is_a_closure_rule_for_p1_and_the_listed_prio)
+# partial REQ-PRB-017: covers criteria 1; missing: AC1 proven (standard and major_problem seeded).
+#   AC2 template default group filling the create form and AC3 disabled template not offered yet
+#   still opening on existing problems are untested for problems. (also: problems.spec.ts::the major
+#   problem template walks the guided analysis)
 async def test_the_major_problem_template_runs_the_guided_life_cycle(world: World) -> None:
-    """REQ-PRB-017 AC1 (two templates), REQ-PRB-025 AC1 (the guided steps, review before close)."""
+    """partial REQ-PRB-017 AC1 (two templates), REQ-PRB-025 AC1 (the guided steps, review before
+    close)."""
     a = world.a
     listed = (await world.call("GET", f"{PRB}/templates", a, a.admin)).json()
     by_code = {t["code"]: t for t in listed}
@@ -483,7 +538,7 @@ async def test_the_major_problem_template_runs_the_guided_life_cycle(world: Worl
     early = await act(world, a, a.admin, record, "close", closure_code="fixed")
     assert problem(early) == (409, "invalid_transition")  # the review comes first
     assert (await move("start_review"))["status"] == "in_review"
-    # A major problem closes only with its review written (WP-044b s4, REQ-PRB-053).
+    # A major problem closes only with its review written (WP-044b s4, partial REQ-PRB-053).
     unreviewed = await act(world, a, a.admin, record, "close", closure_code="fixed")
     assert problem(unreviewed)[0] == 422
     reviewed = await world.call(
@@ -537,9 +592,18 @@ async def test_a_template_chooses_only_a_life_cycle_of_its_type(world: World) ->
     assert field_codes(on_incident) == {"lifecycle": "invalid_choice"}
 
 
-# --- investigators (WP-044a s5; REQ-PRB-029, ADR-040) ------------------------------------------
+# --- investigators (WP-044a s5; partial REQ-PRB-029, ADR-040) -------------------------------------
 
 
+# partial REQ-PRB-029: covers criteria 1, 3; missing: AC1 and AC3 proven (access to that problem
+#   only; removal ends access, 2 history rows + audit). AC2 investigator notified of public notes
+#   untested. (also:
+#   test_problems_api.py::test_an_investigator_logs_only_their_own_time_and_may_step_d)
+# partial REQ-PRB-070: covers criteria 1, 3; missing: AC1 shown with a group-scope role in no group
+#   (404 and empty list), not a member seeing its own groups' problems; AC2 (publish to portal
+#   disabled with reason) not asserted; AC3 only that the system role exists, not that it can be
+#   copied and changed (also:
+#   test_problem_manager_role.py::test_the_problem_manager_works_every_problem_and_reads_incid)
 async def test_an_investigator_works_one_problem_and_nothing_more(world: World) -> None:
     """AC1 access to that problem only; AC3 removal ends it, with history; audited (ADR-040)."""
     a = world.a

@@ -396,8 +396,8 @@ describe('portal: the expected resolution time', () => {
   });
 });
 
-describe('portal: the problem behind an incident (REQ-PRB-075)', () => {
-  it('REQ-PRB-075: says the issue is known and being worked on, never the problem', async () => {
+describe('portal: the problem behind an incident (partial REQ-PRB-075)', () => {
+  it('partial REQ-PRB-075: says the issue is known and being worked on, never the problem', async () => {
     window.history.pushState({}, '', `/requests/${ID}`);
     const fake = fakeApi({
       ...BASE,

@@ -1,4 +1,4 @@
-"""Which board reviews a change, the pure rules (WP-045b S2; REQ-CHG-041)."""
+"""Which board reviews a change, the pure rules (WP-045b S2; partial REQ-CHG-041)."""
 
 from app.modules.work_items.domain.change_boards import (
     BoardFacts,
@@ -27,12 +27,18 @@ PAYROLL = _board("b-pay", None, 2, {"risk_levels": ["high", "very_high"], "site_
 HIGH = ChangeFacts("normal", "high", "s-hq", None)
 
 
-def test_req_chg_041_ac1_the_mapped_board_reviews_and_says_why() -> None:
+# partial REQ-CHG-041: covers criteria 1, 2; missing: AC1: no history entry naming the mapping is
+#   asserted (only board_reason on approval rows); mapping by service is never tested
+#   (type/risk/site only). AC2 'the change says so' only via board_reason on the API; UI shows only
+#   the mapped case. (also: test_change_boards_api.py::the test named for it;
+#   test_change_boards_api.py::the test named for it; approvals.test.tsx::CHG-042: each approval
+#   names its board and why)
+def test_ac1_the_mapped_board_reviews_and_says_why() -> None:
     chosen = choose([DEFAULT, EMERGENCY, PAYROLL], HIGH)
     assert (chosen.board_ids, chosen.reason) == (("b-pay",), "mapped")
 
 
-def test_req_chg_041_ac2_nothing_matches_so_the_default_reviews() -> None:
+def test_ac2_nothing_matches_so_the_default_reviews() -> None:
     low = ChangeFacts("normal", "low", "s-hq", None)
     chosen = choose([DEFAULT, EMERGENCY, PAYROLL], low)
     assert (chosen.board_ids, chosen.reason) == (("b-cab",), "default")
