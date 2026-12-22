@@ -91,8 +91,9 @@ async def test_most_requested_items_in_request_order_and_only_visible_ones(world
     assert (await world.call("GET", POPULAR, world.b, world.b.requester)).json() == []
 
 
-async def test_a_request_says_when_to_expect_it_only_if_the_tenant_shows_it(world: World) -> None:
-    """REQ-PRT-006 AC2 (the "what happens next" page), within WP-028 D5's setting."""
+async def test_d241_a_request_always_says_when_to_expect_it(world: World) -> None:
+    """REQ-PRT-006 AC2 (the "what happens next" page), now always (D-241, Haider 12-17): the
+    tenant's old switch, saved off or on, changes nothing."""
     a = world.a
     item = await an_item(world, a, status="published")
     made = (
@@ -101,14 +102,13 @@ async def test_a_request_says_when_to_expect_it_only_if_the_tenant_shows_it(worl
         )
     ).json()
     path = f"/portal/service-requests/{made['id']}"
-    hidden = (await world.call("GET", path, a, a.requester)).json()
-    assert hidden["resolution_due_at"] is None
-    switched = await admin_write(
-        world, a, "PATCH", "/service-requests/settings", {"portal_show_due_time": True}
-    )
-    assert switched.status_code == 200, switched.text
-    shown = (await world.call("GET", path, a, a.requester)).json()
-    assert shown["resolution_due_at"] is not None
+    for switch in (False, True):
+        saved = await admin_write(
+            world, a, "PATCH", "/service-requests/settings", {"portal_show_due_time": switch}
+        )
+        assert saved.status_code == 200, saved.text
+        shown = (await world.call("GET", path, a, a.requester)).json()
+        assert shown["resolution_due_at"] is not None, switch
 
 
 async def test_a_tab_count_follows_the_tabs_reach_while_the_status_line_stays_own(

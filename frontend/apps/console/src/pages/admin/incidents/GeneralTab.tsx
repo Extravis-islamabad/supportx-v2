@@ -67,7 +67,6 @@ interface General {
   priority: IncidentCatalogue['default_priority'];
   auto: boolean;
   follow: boolean;
-  dueTime: boolean;
   first: string[];
   mailCommands: boolean;
   mailFields: string[];
@@ -86,7 +85,6 @@ function savedOf(catalogue: IncidentCatalogue): General {
     priority: catalogue.default_priority,
     auto: catalogue.auto_status_on_assign,
     follow: catalogue.keep_following_on_handover,
-    dueTime: catalogue.portal_show_due_time,
     first: [...catalogue.first_response_on],
     mailCommands: catalogue.mail_commands,
     mailFields: [...(catalogue.mail_command_fields ?? [])],
@@ -148,7 +146,6 @@ export function GeneralTab({ catalogue }: { catalogue: IncidentCatalogue }) {
     if (draft.priority !== saved.priority) body.default_priority = draft.priority;
     if (draft.auto !== saved.auto) body.auto_status_on_assign = draft.auto;
     if (draft.follow !== saved.follow) body.keep_following_on_handover = draft.follow;
-    if (draft.dueTime !== saved.dueTime) body.portal_show_due_time = draft.dueTime;
     if (!same(draft.first, saved.first)) body.first_response_on = draft.first;
     if (incidents) {
       if (draft.mailCommands !== saved.mailCommands) body.mail_commands = draft.mailCommands;
@@ -306,15 +303,6 @@ export function GeneralTab({ catalogue }: { catalogue: IncidentCatalogue }) {
             }}
             title={t('settings.keep_following')}
             help={t('settings.keep_following_help')}
-          />
-          <Toggle
-            id="settings-portal-due-time"
-            checked={draft.dueTime}
-            onChange={(dueTime) => {
-              set({ dueTime });
-            }}
-            title={t('settings.portal_show_due_time')}
-            help={t('settings.portal_show_due_time_help')}
           />
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
             <legend>

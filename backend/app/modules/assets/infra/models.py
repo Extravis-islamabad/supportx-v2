@@ -284,6 +284,15 @@ class Asset(TenantEntity):
         # collides, and a deleted asset's tag is never reused (REQ-AST-007, 008).
         Index("uq_assets_tag", "tenant_id", text("lower(tag)"), unique=True),
         Index("uq_assets_serial", "tenant_id", text("lower(serial_number)"), unique=True),
+        Index(  # 0277: one asset per received unit of a receipt line
+            "uq_assets_tenant_receipt_unit",
+            "tenant_id",
+            "receipt_key",
+            "purchase_order_line_id",
+            "receipt_unit",
+            unique=True,
+            postgresql_where=text("receipt_key IS NOT NULL"),
+        ),
         Index("ix_assets_updated", "tenant_id", "updated_at", "id"),
         Index("ix_assets_type", "tenant_id", "product_type_id"),
         # 0140 (REQ-AST-047 AC1, AC3): a product type tree node's assets, newest change first.
@@ -351,6 +360,10 @@ class Asset(TenantEntity):
     warranty_noticed_on: Mapped[date | None] = mapped_column(Date)  # the date last noticed
     location: Mapped[str | None] = mapped_column(String(200))
     purchase_order_id: Mapped[uuid.UUID | None] = mapped_column()  # WP-054
+    # 0277: set only on assets a purchase order receipt made (receipt, line, unit 1..quantity).
+    receipt_key: Mapped[str | None] = mapped_column(String(64))
+    purchase_order_line_id: Mapped[uuid.UUID | None] = mapped_column()
+    receipt_unit: Mapped[int | None] = mapped_column(Integer)
     # D-141: price and tax apart; the total is worked out. Currency of both.
     purchase_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     purchase_tax: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
@@ -792,6 +805,14 @@ class AssetConsumableMovement(Base):
         Index(
             "ix_asset_consumable_movements_recipient", "tenant_id", "recipient_kind", "recipient_id"
         ),
+        Index(  # 0277: one "receive" movement per receipt line
+            "uq_asset_consumable_movements_tenant_receipt",
+            "tenant_id",
+            "receipt_key",
+            "purchase_order_line_id",
+            unique=True,
+            postgresql_where=text("receipt_key IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -816,6 +837,9 @@ class AssetConsumableMovement(Base):
     work_item_id: Mapped[uuid.UUID | None] = mapped_column()
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     comment: Mapped[str | None] = mapped_column(Text)
+    # 0277: set only on the movement a purchase order receipt line made.
+    receipt_key: Mapped[str | None] = mapped_column(String(64))
+    purchase_order_line_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class AssetStockRule(TenantEntity):

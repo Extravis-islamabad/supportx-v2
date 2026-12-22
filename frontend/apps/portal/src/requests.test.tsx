@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { PortalIncident } from '@supportx/api-client';
+import type { PortalIncident, PortalPanel } from '@supportx/api-client';
 import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
 
 import { App } from './App';
@@ -322,19 +322,64 @@ describe('portal: files on a request', () => {
 });
 
 describe('portal: the expected resolution time', () => {
-  it('shows only when the server sends it (the tenant shows it, D5)', async () => {
+  // R-08 (Haider 12-17, D-241): where it stands, beside the request, for the requester.
+  const PANEL: PortalPanel = {
+    priority: 'p2',
+    due_at: '2026-11-05T14:00:00Z',
+    late: false,
+    technician: 'Omar Farooq',
+    group: 'Service Desk',
+    site: null,
+    raised_at: '2026-11-04T09:00:00Z',
+    raised_for: null,
+  };
+
+  async function openWith(panel: PortalPanel) {
     window.history.pushState({}, '', `/requests/${ID}`);
     const fake = fakeApi({
       ...BASE,
       [`GET /api/v1/portal/incidents/${ID}`]: {
-        body: portalIncident({ resolution_due_at: '2026-11-05T14:00:00Z' }),
+        body: portalIncident({ resolution_due_at: panel.due_at, panel }),
       },
       [`GET /api/v1/portal/incidents/${ID}/conversation`]: { body: { items: [] } },
       [`GET /api/v1/files/records/incident/${ID}`]: { body: [] },
     });
     restore = fake.restore;
     render(<App />);
-    expect((await screen.findByTestId('portal-due')).textContent).toMatch(/^Expected by /);
+    return screen.findByTestId('portal-status-panel');
+  }
+
+  it('R-08: the panel says where it stands: status, priority, due, who has it (names only)', async () => {
+    const panel = await openWith(PANEL);
+    expect(within(panel).getByTestId('portal-panel-priority').textContent).toContain('P2');
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Omar Farooq',
+    );
+    expect(within(panel).getByTestId('portal-panel-group').textContent).toContain('Service Desk');
+    expect(within(panel).queryByTestId('portal-panel-site')).toBeNull(); // none: no row
+    expect(within(panel).getByTestId('portal-panel-due').textContent).not.toContain('longer');
+  });
+
+  it('a name the session may not see reads "Name withheld", never a blank row (D-180)', async () => {
+    // The server's masking sends "" for a withheld name.
+    const panel = await openWith({ ...PANEL, technician: '', raised_for: '' });
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Name withheld',
+    );
+    expect(within(panel).getByTestId('portal-panel-raised_for').textContent).toContain(
+      'Name withheld',
+    );
+  });
+
+  it('D-241: past due it is taking longer than expected, with the original date, never overdue', async () => {
+    const panel = await openWith({ ...PANEL, late: true, technician: null });
+    const due = within(panel).getByTestId('portal-panel-due').textContent;
+    expect(due).toContain('Taking longer than expected');
+    expect(due).toContain('It was expected by');
+    expect(due).not.toMatch(/overdue/i);
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Not assigned yet',
+    );
   });
 
   it('QA6-PRT-02: the report form sits on a card in a centred column', async () => {

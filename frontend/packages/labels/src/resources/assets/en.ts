@@ -1124,6 +1124,8 @@ export const en = {
   'software.licences.col.software': 'Software',
   'software.licences.col.type': 'Licence type',
   'software.licences.col.vendor': 'Vendor',
+  'software.licences.documents': 'Agreement and terms',
+  'software.licences.documents_help': 'The licence agreement and its terms and conditions',
   'software.licences.edit': 'Licence {{id}}',
   'software.licences.field.acquired_on': 'Acquired on',
   'software.licences.field.expires_on': 'Expires on',
@@ -1142,10 +1144,12 @@ export const en = {
   'software.licences.keys_kept_one': '1 key is stored. Type keys here only to replace it.',
   'software.licences.keys_kept_other':
     '{{count}} keys are stored. Type keys here only to replace them.',
+  'software.licences.keys_none': 'No keys kept.',
   'software.licences.kpi.licences': 'Licences',
   'software.licences.kpi.renewals': 'Renewals in {{days}} days',
   'software.licences.no_lines': 'This order has no software line for this title.',
   'software.licences.none': 'No licences yet.',
+  'software.licences.order_filter': 'From purchase order {{order}}',
   'software.licences.perpetual': 'Perpetual',
   'software.licences.quantity_help':
     'How many installations or users were bought. Leave empty only for an unlimited licence type.',
@@ -1154,6 +1158,7 @@ export const en = {
   'software.licences.revealed_help':
     'This reveal is recorded in the audit log. Close this window when you are done.',
   'software.licences.revealed_title': 'Licence keys',
+  'software.licences.show_all': 'Show all licences',
   'software.licences.unlimited': 'Unlimited',
   'software.merge': 'Merge',
   'software.merge_help':

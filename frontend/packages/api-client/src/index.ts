@@ -1522,6 +1522,7 @@ export {
   type PortalChangeInput,
   type PortalRequest,
   type PortalSteps,
+  type PortalPanel,
   type PortalPerson,
   useReportIssue,
   type PortalEntry,
@@ -2172,6 +2173,12 @@ export {
   type PurchaseOrderPatch,
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
+  useGoodsReceipts,
+  useReceiveGoods,
+  type GoodsReceipt,
+  type GoodsReceiptInput,
+  type GoodsReceived,
+  type GoodsReceivedLine,
 } from './purchaseOrders';
 export {
   licenceKeys,
@@ -2202,6 +2209,12 @@ export {
   type SoftwareInstallationsQuery,
 } from './installations';
 export {
+  approvalLimitsKey,
+  useApprovalLimitChange,
+  useApprovalLimits,
+  type ApprovalLimit,
+  type ApprovalLimitInput,
+  type ApprovalLimitPatch,
   useProcurementSettings,
   useUpdateProcurementSettings,
   type ProcurementSettings,

@@ -236,6 +236,13 @@ export const ar: LabelResource = {
   'availability.set_away_by': 'عيّنه {{name}} غير متاح في {{time}}',
   'dev_persona.admin': 'المسؤول',
   'dev_persona.approver': 'المعتمِد',
+  'dev_persona.bank_admin': 'حنا راشد — مسؤولة أنظمة تقنية المعلومات',
+  'dev_persona.bank_approver': 'مريم جاويد — رئيسة تقنية المعلومات (المعتمِدة)',
+  'dev_persona.bank_asset_manager': 'سعدية برويز — مديرة أصول تقنية المعلومات',
+  'dev_persona.bank_buyer': 'عثمان صديقي — مسؤول المشتريات (المشتري)',
+  'dev_persona.bank_contract_manager': 'عديل خواجة — مدير عقود الموردين',
+  'dev_persona.bank_finance': 'رخسانة طاهر — مراقِبة مالية',
+  'dev_persona.bank_storekeeper': 'فيصل بت — أمين مخزن تقنية المعلومات',
   'dev_persona.lead': 'قائد الفريق',
   'dev_persona.new_starter': 'موظف جديد',
   'dev_persona.requester': 'مقدّم الطلب',
@@ -251,6 +258,7 @@ export const ar: LabelResource = {
   'dev_sign_in.reason.keycloak_refused': 'رفض Keycloak لسبب آخر: راجع سجله.',
   'dev_sign_in.reason.mfa_setup_required':
     'يجب على هذه الشخصية إعداد تسجيل الدخول بخطوتين أولًا: شغّل make showcase-seed لتسجيلها مسبقًا.',
+  'dev_sign_in.reason.not_bank': 'هذه الشخصية ليست عضوًا في Northwind Islamic Bank.',
   'dev_sign_in.reason.not_showcase': 'هذه الشخصية ليست عضوًا في Showcase Company.',
   'dev_sign_in.sets_up_mfa': 'يُعدّ تسجيل الدخول بخطوتين',
   'dev_sign_in.setup_link_sent':
@@ -259,7 +267,7 @@ export const ar: LabelResource = {
   'dev_sign_in.unavailable':
     'تسجيل الدخول السريع هذا غير متاح هنا. يعمل فقط على بيئة التطوير المحلية مع make dev-quick-sign-in.',
   'dev_sign_in.warning':
-    'لبيئة التطوير المحلية فقط، بشخصية من Showcase Company. لا يُستخدم أبدًا على تثبيت حقيقي.',
+    'لبيئة التطوير المحلية فقط، بشخصية من مستأجر تجريبي. لا يُستخدم أبدًا على تثبيت حقيقي.',
   'domain_check.dns_check_unavailable':
     'لا يوجد خادم DNS مُهيّأ في هذا التثبيت، لذا لا يمكن التحقق من النطاق تلقائيًا.',
   'domain_check.dns_unreachable':

@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import subject_for
 from app.modules.procurement import contract_refs, purchase_order_lines
-from app.modules.procurement.service.realtime import ORDER_CHANGED, ROUTES
+from app.modules.procurement.service.realtime import ORDER_CHANGED, RECEIVABLE_CHANGED, ROUTES
 from app.shared.events import EventEnvelope
 from tests.db import test_incidents_api
 from tests.db.test_contracts_api import _add as _add_contract
@@ -90,6 +90,7 @@ async def test_an_order_with_lines_is_raised_totalled_and_numbered_from_one(worl
     assert {s["action"]: s["allowed"] for s in got.json()["actions"]} == {
         "submit": True,
         "withdraw": False,
+        "reopen": False,  # B2: only a rejected order reopens
         "mark_ordered": False,
         "close": False,
         "cancel": True,
@@ -303,7 +304,11 @@ async def test_saves_keep_events_audit_and_reach_screens(world: World) -> None:
         effects = await route.route(envelopes[-1], session)
     names = {p.channel.name for p in effects.publications}
     assert f"t:{a.tenant}:purchase_order:{order['id']}" in names
-    assert all(p.type == ORDER_CHANGED for p in effects.publications)
+    # The order's own screens get ORDER_CHANGED; a status an order leaves the receiving path by
+    # (canceled here) also signals the receive-only screens (B3-3), with the ID and version only.
+    assert {p.type for p in effects.publications} == {ORDER_CHANGED, RECEIVABLE_CHANGED}
+    assert f"t:{a.tenant}:receivable_order:{order['id']}" in names
+    assert all(p.fields == () for p in effects.publications if p.type == RECEIVABLE_CHANGED)
 
 
 async def test_the_ports_give_lines_and_contracts_as_the_reader_may_see_them(

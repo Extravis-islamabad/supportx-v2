@@ -4,6 +4,7 @@ import {
   EditOutlined,
   EnvironmentOutlined,
   FileProtectOutlined,
+  InboxOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
@@ -47,6 +48,8 @@ import {
 import { formatMoney, refName, statusTone } from './look';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderForm';
 import { PurchaseOrderLines } from './PurchaseOrderLines';
+import { ReceiveGoodsDialog } from './ReceiveGoodsDialog';
+import { ReceivedCard } from './ReceivedCard';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Shown in the menu, in this order; submit is the primary button when allowed.
@@ -96,6 +99,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
   const act = usePurchaseOrderAction(order.id);
   const remove = useDeletePurchaseOrder(order.id);
   const [editing, setEditing] = useState(false);
+  const [receiving, setReceiving] = useState(false);
   usePageCrumbs([{ label: t('nav.purchasing'), path: '/purchasing' }, { label: order.display_id }]);
   const name = (id: string | null | undefined) => refName(t, order, id);
   const money = (amount: string | null | undefined) => formatMoney(locale, order.currency, amount);
@@ -146,6 +150,8 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
   const submit = state('submit');
   const requester = name(order.requester_id);
   const draft = order.status === 'draft';
+  // WP-065 B3: deliveries are taken in while the order is ordered or partly received.
+  const receivable = order.status === 'ordered' || order.status === 'partly_received';
   const site = name(order.deliver_site_id);
   const deliverTo = join(
     [site, order.deliver_note].filter((x): x is string => Boolean(x)),
@@ -176,7 +182,18 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
         <HeaderActions
           testId="purchase-order-actions"
           primary={
-            submit?.allowed ? (
+            receivable && can('purchase_orders.receive') ? (
+              <WriteButton
+                type="primary"
+                icon={<InboxOutlined />}
+                onClick={() => {
+                  setReceiving(true);
+                }}
+                data-testid="purchase-order-receive"
+              >
+                {t('purchase_order.receive.button')}
+              </WriteButton>
+            ) : submit?.allowed ? (
               <WriteButton
                 type="primary"
                 loading={act.isPending}
@@ -380,6 +397,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
         >
           <PurchaseOrderLines order={order} editable={draft && can('purchase_orders.edit')} />
         </Card>
+        <ReceivedCard order={order} />
         {order.notes !== null && order.notes !== '' && (
           <Card title={t('purchase_order.field.notes')}>
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
@@ -388,6 +406,14 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
           </Card>
         )}
       </Flex>
+      {receiving && (
+        <ReceiveGoodsDialog
+          order={order}
+          onClose={() => {
+            setReceiving(false);
+          }}
+        />
+      )}
       {editing && (
         <PurchaseOrderFormDrawer
           order={order}

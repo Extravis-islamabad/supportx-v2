@@ -43,6 +43,9 @@ def _render(*values: str) -> subprocess.CompletedProcess[str]:
         "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN=true",
         "app.extraEnv.SUPPORTX_SHOWCASE_PASSWORD=x",
         "app.extraEnv.SUPPORTX_SHOWCASE_TOTP_KEY=x",
+        # The bank's own persona secrets (D-242).
+        "app.extraEnv.SUPPORTX_BANK_PASSWORD=x",
+        "app.extraEnv.SUPPORTX_BANK_TOTP_KEY=x",
         # Its own client's settings (D-200).
         "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID=x",
         "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET=x",

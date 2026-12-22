@@ -82,6 +82,27 @@
 9. **Realtime:** the inbox and counts update live for every kind (the existing approvals
    channel); the subject's page updates from its own module's event (rule 5c).
 
+## Wiring note (2026-12-21, WP-065 B2; the coordinator's approval)
+
+§1 has the owning module call `work_items`' port. Procurement can't import `work_items`: it would
+be a cycle at import (`work_items` → `assets` → `procurement`). So the direction is inverted; the
+decision itself is unchanged:
+
+- procurement defines its own neutral shapes and an `ApprovalEngine` (request, cancel,
+  approvers_of, register_kind) in `procurement/service/approvals_port.py`;
+- `work_items` registers ONE engine with procurement at import
+  (`work_items/service/procurement_port.py` maps the shapes to its ApprovalSubject, StageSpec,
+  SubjectPolicy and ApprovalSummary), and procurement then registers its `purchase_order` kind
+  through it;
+- decisions still come back by `work_items.approval.decided`, consumed by its type string
+  (§3), so procurement never imports `work_items`.
+
+**No engine registered fails closed:** a submit that needs approval is refused
+(`approvals_unavailable`), and receiving's separation check refuses too (`receiving_unavailable`).
+Nothing is approved because the engine wasn't there. A fresh-interpreter test checks the API app
+has the engine and the kind registered. A module that later needs the engine and is imported
+by `work_items` follows the same pattern.
+
 ## Consequences
 
 - Positive: one inbox, one set of rules and one audit for every approval; procurement and assets
