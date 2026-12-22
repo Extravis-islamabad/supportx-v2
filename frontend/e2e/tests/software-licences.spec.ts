@@ -24,6 +24,7 @@ async function newTitle(page: Page, name: string): Promise<void> {
  */
 test('software licences: add a licence with a key, masked in the list, revealed once', async ({
   page,
+  browser,
 }) => {
   test.setTimeout(180_000);
   const name = `E2E Suite ${String(Date.now())}`;
@@ -54,4 +55,28 @@ test('software licences: add a licence with a key, masked in the list, revealed 
   await expect(shown).toContainText(key);
   await shown.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText(key)).toHaveCount(0); // gone with the dialog
+
+  // QA-1221-5 / QA-1222: a technician (software.view only) opens the licence read-only, in a
+  // real browser where CSS applies: no Save at all, Close only, every field off, no key.
+  const viewer = await browser.newContext();
+  const tech = await viewer.newPage();
+  try {
+    await signInAs(tech, 'tech', '/software');
+    const techRow = tech.locator('tr').filter({ hasText: name });
+    await expect(techRow).toBeVisible(LIVE);
+    await expect(techRow.getByRole('button', { name: 'Reveal' })).toHaveCount(0);
+    await techRow.getByRole('button', { name }).click();
+    const dialog = tech.getByRole('dialog').filter({ has: tech.getByTestId('licence-keys') });
+    await expect(dialog).toBeVisible(LIVE);
+    await expect(dialog.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(dialog.getByTestId('licence-close')).toBeVisible();
+    await expect(dialog.getByTestId('licence-keys')).toBeDisabled();
+    await expect(dialog.locator('#licence-quantity')).toBeDisabled();
+    await expect(dialog).toContainText('1 key'); // kept keys as a count, never the key
+    await expect(dialog).not.toContainText(key);
+    await dialog.getByTestId('licence-close').click();
+    await expect(dialog).toHaveCount(0);
+  } finally {
+    await viewer.close();
+  }
 });

@@ -480,9 +480,19 @@ function LicenceDialog({
           : t('software.licences.edit', { id: row.display_id })
       }
       okText={t('actions.save')}
-      cancelText={readOnly ? t('actions.close') : t('actions.cancel')}
-      okButtonProps={{ hidden: readOnly }}
+      cancelText={t('actions.cancel')}
       onOk={save}
+      // A reader gets Close only. The Save button is not rendered: a `hidden` attribute loses
+      // to .ant-btn's display in a browser (QA-1222-1).
+      {...(readOnly
+        ? {
+            footer: [
+              <Button key="close" onClick={onClose} data-testid="licence-close">
+                {t('actions.close')}
+              </Button>,
+            ],
+          }
+        : {})}
       onCancel={onClose}
       confirmLoading={change.isPending}
       destroyOnHidden
@@ -585,7 +595,9 @@ function LicenceDialog({
           extra={
             row !== null && row.key_count > 0
               ? t('software.licences.keys_kept', { count: row.key_count })
-              : t('software.licences.keys_help')
+              : readOnly
+                ? t('software.licences.keys_none') // a reader enters none: no "how to" (lane C)
+                : t('software.licences.keys_help')
           }
         >
           <Input.TextArea
@@ -660,7 +672,8 @@ function LicenceDialog({
               <Select
                 id="licence-line"
                 allowClear
-                disabled={draft.order_id === null}
+                // An explicit `disabled` overrides the form's: a reader's stays off (QA-1222-2).
+                disabled={readOnly || draft.order_id === null}
                 value={draft.purchase_order_line_id}
                 options={lines.map((line) => ({ value: line.id, label: line.item_text }))}
                 onChange={(value: string | undefined) => {

@@ -1126,6 +1126,7 @@ export const en = {
   'software.licences.keys_kept_one': '1 key is stored. Type keys here only to replace it.',
   'software.licences.keys_kept_other':
     '{{count}} keys are stored. Type keys here only to replace them.',
+  'software.licences.keys_none': 'No keys kept.',
   'software.licences.kpi.licences': 'Licences',
   'software.licences.kpi.renewals': 'Renewals in {{days}} days',
   'software.licences.no_lines': 'This order has no software line for this title.',

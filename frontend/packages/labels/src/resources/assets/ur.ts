@@ -1129,6 +1129,7 @@ export const ur: LabelResource = {
   'software.licences.keys_kept_one': '1 کی محفوظ ہے۔ اسے بدلنے کے لیے ہی یہاں کیز لکھیں۔',
   'software.licences.keys_kept_other':
     '{{count}} کیز محفوظ ہیں۔ انہیں بدلنے کے لیے ہی یہاں کیز لکھیں۔',
+  'software.licences.keys_none': 'کوئی کلید محفوظ نہیں۔',
   'software.licences.kpi.licences': 'لائسنس',
   'software.licences.kpi.renewals': '{{days}} دن میں تجدید',
   'software.licences.no_lines': 'اس آرڈر میں اس سافٹ ویئر کے لیے کوئی لائن نہیں۔',
