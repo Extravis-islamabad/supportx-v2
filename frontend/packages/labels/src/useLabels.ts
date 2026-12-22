@@ -10,6 +10,7 @@ import {
   loadAllLocales,
   LOCALES,
   PDI,
+  probeParams,
   type LabelInput,
   type LabelParams,
   type Locale,
@@ -19,7 +20,8 @@ import {
 export function useLabels(): (key: LabelInput, params?: LabelParams) => string {
   const { t, i18n } = useTranslation();
   // Filled values are isolated like the server's label() does (isolateValue).
-  return (key, params) => t(key, isolatedFor(t(key), params, i18n.language as Locale));
+  return (key, params) =>
+    t(key, isolatedFor(t(key, probeParams(params)), params, i18n.language as Locale));
 }
 
 /**
