@@ -463,4 +463,5 @@ async def test_each_receipt_names_who_took_it_in_without_users_view(world: World
     # No name to show reads as null, never "": a receiver whose display name is blank.
     await world.sql("UPDATE users SET display_name = '' WHERE id = $1", a.tech_c)
     again = await world.call("GET", f"{BASE}/{order['id']}/receipts", a, a.tech_c)
+    assert again.status_code == 200, again.text
     assert again.json()[0]["received_by_name"] is None
