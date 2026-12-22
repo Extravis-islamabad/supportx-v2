@@ -245,6 +245,11 @@ describe('phone receiving: the list', () => {
       ]);
     });
     expect(fake.find('GET', LIST).at(-1)?.url.searchParams.get('q')).toBe('karachi');
+    // A long paste is cut to the endpoint's 200 characters, never a 422.
+    fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'x'.repeat(250) } });
+    await waitFor(() => {
+      expect(fake.find('GET', LIST).at(-1)?.url.searchParams.get('q')).toHaveLength(200);
+    });
     fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'po-142' } });
     await waitFor(() => {
       expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([

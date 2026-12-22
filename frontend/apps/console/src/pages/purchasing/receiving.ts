@@ -39,7 +39,8 @@ const LIST_KEY = [...queryKeys.receivableOrders.all, 'list'];
  * only without one), so a scan decides on the whole result.
  */
 export function useReceivableOrders(q: string, enabled = true) {
-  const needle = q.trim();
+  // The endpoint takes at most 200 characters; a longer paste or scan searches its start.
+  const needle = q.trim().slice(0, 200);
   const list = useReceivableOrdersQuery(needle, enabled);
   const queryClient = useQueryClient();
   useListChannel(
