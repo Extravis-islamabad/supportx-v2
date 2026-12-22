@@ -2173,6 +2173,7 @@ export {
   type PurchaseOrderPatch,
   type PurchaseOrderView,
   type PurchaseOrdersQuery,
+  receiptsKey,
   useGoodsReceipts,
   useReceiveGoods,
   type GoodsReceipt,

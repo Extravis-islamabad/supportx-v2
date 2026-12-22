@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, Flex, List, Tag, Typography } from 'antd';
+import { Flex, Tag, Typography } from 'antd';
 import { Link } from 'react-router';
 
 import {
   licenceKeys,
-  queryKeys,
+  receiptsKey,
   useGoodsReceipts,
   useSoftwareLicences,
   type PurchaseOrder,
@@ -33,15 +33,16 @@ export function ReceivedCard({ order }: { order: PurchaseOrder }) {
   const seesSoftware = can('software.view');
   const receipts = useGoodsReceipts(order.id);
   const licences = useSoftwareLicences({ purchaseOrderId: order.id }, seesSoftware);
-  const receiptsKey = [...queryKeys.purchaseOrders.all, 'receipts', order.id] as const;
+  // The api-client's own key (lane B's export), so this refresh always hits the receipts query.
+  const receiptsOf = receiptsKey(order.id);
   useRecordChannel(
     'purchase_order',
     order.id,
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched it
-      void queryClient.invalidateQueries({ queryKey: receiptsKey });
+      void queryClient.invalidateQueries({ queryKey: receiptsOf });
     },
-    { covers: [receiptsKey] },
+    { covers: [receiptsOf] },
   );
   useTenantChannel(
     (message) => {
@@ -56,41 +57,44 @@ export function ReceivedCard({ order }: { order: PurchaseOrder }) {
   const made = licences.data?.pages.flatMap((page) => page.items) ?? [];
   if (rows.length === 0) return null; // nothing received yet: no empty card on a new order
   return (
-    <Card title={t('purchase_order.section.received')} data-testid="purchase-order-received">
-      <Flex vertical gap={12}>
-        <List
-          size="small"
-          dataSource={rows}
-          renderItem={(receipt) => (
-            // The receiver's name follows with lane B's `received_by_name` (no users.view needed).
-            <List.Item data-testid="purchase-order-receipt">
-              <Flex gap={8} wrap align="baseline">
-                <Typography.Text strong>
-                  <bdi>{receipt.display_id}</bdi>
-                </Typography.Text>
-                <Typography.Text type="secondary">
-                  {dates.format(receipt.received_at)}
-                </Typography.Text>
-              </Flex>
-            </List.Item>
-          )}
-        />
-        {seesSoftware && made.length > 0 && (
-          <Flex vertical gap={6} data-testid="purchase-order-received-licences">
-            <Typography.Text strong>{t('purchase_order.received.licences')}</Typography.Text>
-            <Flex gap={8} wrap>
-              {made.map((licence) => (
-                <Tag key={licence.id} data-testid="purchase-order-received-licence">
-                  <Link to={`/software?tab=licences&order=${order.id}&licence=${licence.id}`}>
-                    <bdi>{licence.display_id}</bdi>
-                  </Link>{' '}
-                  · {t('purchase_order.receive.seats', { count: licence.quantity ?? 0 })}
-                </Tag>
-              ))}
-            </Flex>
+    // A section of the record's main card (QA-1222-3): a title and plain rows, no nested card and
+    // no list indent, so the receipts line up with "Licences from this order".
+    <Flex vertical gap={8} data-testid="purchase-order-received">
+      <Typography.Text strong>{t('purchase_order.section.received')}</Typography.Text>
+      <Flex vertical gap={4}>
+        {rows.map((receipt) => (
+          <Flex key={receipt.id} gap={8} wrap align="baseline" data-testid="purchase-order-receipt">
+            <Typography.Text>
+              <bdi>{receipt.display_id}</bdi>
+            </Typography.Text>
+            <Typography.Text type="secondary">{dates.format(receipt.received_at)}</Typography.Text>
+            {/* Who took it in (lane B's received_by_name: a name only, no users.view needed).
+                Null when the person is gone, unnamed or their name is withheld: left out. */}
+            {receipt.received_by_name ? (
+              <Typography.Text type="secondary" data-testid="purchase-order-receipt-by">
+                <bdi>{receipt.received_by_name}</bdi>
+              </Typography.Text>
+            ) : null}
           </Flex>
-        )}
+        ))}
       </Flex>
-    </Card>
+      {seesSoftware && made.length > 0 && (
+        <Flex vertical gap={6} data-testid="purchase-order-received-licences">
+          <Typography.Text type="secondary">
+            {t('purchase_order.received.licences')}
+          </Typography.Text>
+          <Flex gap={8} wrap>
+            {made.map((licence) => (
+              <Tag key={licence.id} data-testid="purchase-order-received-licence">
+                <Link to={`/software?tab=licences&order=${order.id}&licence=${licence.id}`}>
+                  <bdi>{licence.display_id}</bdi>
+                </Link>{' '}
+                · {t('purchase_order.receive.seats', { count: licence.quantity ?? 0 })}
+              </Tag>
+            ))}
+          </Flex>
+        </Flex>
+      )}
+    </Flex>
   );
 }

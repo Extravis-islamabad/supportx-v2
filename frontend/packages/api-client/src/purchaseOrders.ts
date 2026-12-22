@@ -211,7 +211,8 @@ export type GoodsReceived = components['schemas']['ReceivedOut'];
 export type GoodsReceipt = components['schemas']['ReceiptOut'];
 export type GoodsReceivedLine = components['schemas']['ReceivedLineOut'];
 
-function receiptsKey(orderId: string) {
+/** The cache key of an order's receipts, for live refresh by other screens (the Received card). */
+export function receiptsKey(orderId: string) {
   return [...queryKeys.purchaseOrders.all, 'receipts', orderId] as const;
 }
 

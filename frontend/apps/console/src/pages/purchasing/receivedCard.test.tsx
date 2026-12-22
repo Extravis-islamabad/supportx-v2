@@ -71,6 +71,7 @@ const receipt = {
   id: 'a0000000-0000-7000-8000-0000000000e5',
   display_id: 'RCV-1',
   received_by: PERSON,
+  received_by_name: 'Sadia Asset Manager',
   received_at: now,
   note: null,
   site_id: null,
@@ -146,7 +147,12 @@ describe('the order shows what came in (demo step 5)', () => {
       realtime.publish(':broadcast', { type: 'assets.software_changed', ids: [] });
     });
     const card = await screen.findByTestId('purchase-order-received');
-    expect(within(card).getByTestId('purchase-order-receipt').textContent).toContain('RCV-1');
+    const row = within(card).getByTestId('purchase-order-receipt');
+    expect(row.textContent).toContain('RCV-1');
+    // Who took it in, by name (lane B's received_by_name).
+    expect(within(row).getByTestId('purchase-order-receipt-by').textContent).toBe(
+      'Sadia Asset Manager',
+    );
     const made = await within(card).findByTestId('purchase-order-received-licence');
     expect(made.textContent).toContain('5 seats');
     expect(within(made).getByRole('link', { name: 'LIC-12' }).getAttribute('href')).toBe(
@@ -171,7 +177,10 @@ describe('the order shows what came in (demo step 5)', () => {
           body: order,
           headers: { ETag: '"4"' },
         },
-        [`GET /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: { body: [receipt] },
+        // A receiver with no name to show reads as null: the row leaves the name out.
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: {
+          body: [{ ...receipt, received_by_name: null }],
+        },
       },
     });
     restore = fake.restore;
@@ -179,6 +188,7 @@ describe('the order shows what came in (demo step 5)', () => {
     render(<Shown />);
     const card = await screen.findByTestId('purchase-order-received');
     expect(card.textContent).toContain('RCV-1');
+    expect(within(card).queryByTestId('purchase-order-receipt-by')).toBeNull();
     expect(within(card).queryByTestId('purchase-order-received-licences')).toBeNull();
     expect(fake.find('GET', '/api/v1/software/licences')).toHaveLength(0);
   });
