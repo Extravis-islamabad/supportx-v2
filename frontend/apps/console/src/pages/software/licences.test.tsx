@@ -192,6 +192,55 @@ describe('console: software licences', () => {
     expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
   });
 
+  // QA-1221-5: a reader with software.view alone opens the licence read-only, documents
+  // included, and still never reaches a key.
+  it('a viewer opens a licence read-only with its documents, never its keys', async () => {
+    window.history.pushState({}, '', '/software');
+    const viewer = fakeSession(
+      { roles: ['technician'] },
+      { permissions: fakePermissions('technician') },
+    );
+    const fake = licencesApi(
+      {
+        [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+          body: [
+            {
+              id: 'f-1',
+              name: 'm365-agreement.pdf',
+              owner_type: 'software_licence',
+              inline: false,
+              state: 'clean',
+              openable: true,
+              kind: 'pdf',
+              size: 1200,
+              has_thumbnail: false,
+            },
+          ],
+        },
+        'GET /api/v1/files/settings/rules': {
+          body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+        },
+      },
+      viewer,
+    );
+    restore = fake.restore;
+    render(<App />);
+    expect(screen.queryByTestId('licence-add')).toBeNull();
+    expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const dialog = await screen.findByRole('dialog', { name: 'Licence LIC-1' });
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+    // The footer's Close (the corner X is a second one): no Cancel, nothing to cancel.
+    expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(within(dialog).getByTestId<HTMLTextAreaElement>('licence-keys').disabled).toBe(true);
+    expect(within(dialog).queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+    const documents = await screen.findByTestId('licence-documents');
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+    expect(within(documents).queryByTestId('licence-documents-files-drop')).toBeNull();
+    expect(fake.find('POST', '/api/v1/software/licences')).toHaveLength(0);
+  });
+
   // Lane B's receive dialog links here: /software?tab=licences&order=<PO>&licence=<id>.
   it("a link lists one order's licences and opens the linked one for a manager", async () => {
     window.history.pushState(
