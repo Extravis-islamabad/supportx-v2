@@ -120,7 +120,7 @@ function ReceiveForm({ order, refetch }: { order: PurchaseOrder; refetch: () => 
           }
           style={{ paddingBlock: 16 }}
         />
-        <ReceivedLines received={done} orderLines={orderLines} />
+        <ReceivedLines received={done} orderLines={orderLines} orderId={order.id} />
         <Button
           type="primary"
           size="large"

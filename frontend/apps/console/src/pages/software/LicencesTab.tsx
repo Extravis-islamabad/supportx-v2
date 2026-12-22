@@ -137,10 +137,10 @@ export function LicencesTab() {
   const opened = useRef<string>();
   const target = rows.find((row) => row.id === linked);
   useEffect(() => {
-    if (!canManage || target === undefined || opened.current === target.id) return;
+    if (target === undefined || opened.current === target.id) return;
     opened.current = target.id; // once per link, so closing the dialog keeps it closed
     setEditing({ row: target, key: crypto.randomUUID() });
-  }, [canManage, target]);
+  }, [target]);
   const clearOrder = () => {
     setParams(
       (now) => {
@@ -212,7 +212,9 @@ export function LicencesTab() {
             title: t('software.licences.col.software'),
             render: (_: unknown, row: SoftwareLicenceRow) => {
               const name = [row.title_name, row.title_version].filter(Boolean).join(' ');
-              return canManage ? (
+              // Everyone who may read software opens the licence: managers to change it, the
+              // others read-only with its documents (QA-1221-5).
+              return (
                 <Button
                   type="link"
                   style={{ padding: 0 }}
@@ -223,8 +225,6 @@ export function LicencesTab() {
                 >
                   <CellText title={name}>{name}</CellText>
                 </Button>
-              ) : (
-                <CellText title={name}>{name}</CellText>
               );
             },
           },
@@ -332,6 +332,7 @@ export function LicencesTab() {
         <LicenceDialog
           row={editing.row}
           formKey={editing.key}
+          readOnly={!canManage}
           onClose={() => {
             setEditing(undefined);
           }}
@@ -364,10 +365,13 @@ export function LicencesTab() {
 function LicenceDialog({
   row,
   formKey,
+  readOnly,
   onClose,
 }: {
   row: SoftwareLicenceRow | null;
   formKey: string;
+  /** A reader without software.manage: every field shown disabled, no save (QA-1221-5). */
+  readOnly: boolean;
   onClose: () => void;
 }) {
   const t = useLabel();
@@ -377,7 +381,7 @@ function LicenceDialog({
   const [titleSearch, setTitleSearch] = useState('');
   const titles = useSoftwareTitles('all', titleSearch);
   const types = useSoftwareLicenceTypes();
-  const vendors = useVendors(true);
+  const vendors = useVendors(true, !readOnly || access.can('vendors.view'));
   const [orderSearch, setOrderSearch] = useState('');
   const orders = usePurchaseOrders(
     { view: 'all', search: orderSearch },
@@ -476,14 +480,15 @@ function LicenceDialog({
           : t('software.licences.edit', { id: row.display_id })
       }
       okText={t('actions.save')}
-      cancelText={t('actions.cancel')}
+      cancelText={readOnly ? t('actions.close') : t('actions.cancel')}
+      okButtonProps={{ hidden: readOnly }}
       onOk={save}
       onCancel={onClose}
       confirmLoading={change.isPending}
       destroyOnHidden
       data-testid="licence-dialog"
     >
-      <Form layout="vertical">
+      <Form layout="vertical" disabled={readOnly}>
         <Problems problems={problems} testId="licence-problems" />
         <Form.Item label={t('software.licences.col.software')} htmlFor="licence-title" required>
           <Select
@@ -603,10 +608,7 @@ function LicenceDialog({
             showSearch
             optionFilterProp="label"
             value={draft.vendor_id}
-            options={(vendors.data?.pages.flatMap((p) => p.items) ?? []).map((v) => ({
-              value: v.id,
-              label: v.name,
-            }))}
+            options={vendorOptions(vendors.data?.pages.flatMap((p) => p.items) ?? [], row)}
             onChange={(value: string | undefined) => {
               set({ vendor_id: value ?? null });
             }}
@@ -739,4 +741,17 @@ function LicenceDialog({
       {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
   );
+}
+
+/** The vendor picker's options; the licence's own vendor by name even when the list doesn't
+ * hold it (a reader without vendors.view), so a raw ID never shows (rule 5d). */
+function vendorOptions(
+  listed: { id: string; name: string }[],
+  row: SoftwareLicenceRow | null,
+): { value: string; label: string }[] {
+  const options = listed.map((v) => ({ value: v.id, label: v.name }));
+  if (row?.vendor_id && row.vendor_name && !options.some((o) => o.value === row.vendor_id)) {
+    options.push({ value: row.vendor_id, label: row.vendor_name });
+  }
+  return options;
 }

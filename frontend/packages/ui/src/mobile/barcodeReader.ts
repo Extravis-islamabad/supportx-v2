@@ -1,3 +1,7 @@
+// Every package that type-checks this file (forms, portal, console...) needs the `?url` module
+// type, so it is referenced here rather than left for each package's own includes.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- an ambient `*.wasm?url` type; an import would be a bare side-effect import, which the package forbids (sideEffects: false)
+/// <reference path="./wasm-url.d.ts" />
 import { BarcodeDetector as Ponyfill, prepareZXingModule } from 'barcode-detector/ponyfill';
 // Our own copy of the reader, emitted into the build (never the CDN the library defaults to:
 // air-gapped installs, Haider 12-21). Vite gives its URL on this server.

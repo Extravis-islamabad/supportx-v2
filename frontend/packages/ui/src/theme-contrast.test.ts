@@ -34,6 +34,8 @@ const TEXT = [
   'colorTextPlaceholder',
   'colorLink',
   'colorError',
+  // Warning TEXT (Typography type="warning", Alert text): QA-1221-6, antd's #faad14 read 1.9:1.
+  'colorWarningText',
 ] as const;
 const SURFACES = ['colorBgContainer', 'colorBgLayout', 'colorBgElevated'] as const;
 

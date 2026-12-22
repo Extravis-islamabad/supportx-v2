@@ -121,7 +121,12 @@ export function ReceiveGoodsDialog({
         }
         data-testid="purchase-order-receive-result"
       >
-        <ReceivedLines received={done} orderLines={orderLines} />
+        <ReceivedLines
+          received={done}
+          orderLines={orderLines}
+          orderId={order.id}
+          onNavigate={onClose}
+        />
       </Modal>
     );
   }
