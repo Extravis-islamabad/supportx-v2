@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fakeApi,
   fakeEntitlements,
+  fakeNotification,
   fakePortalInbox,
   fakeSession,
 } from '@supportx/api-client/testing';
@@ -187,7 +188,7 @@ describe('portal: top navigation', () => {
     });
     restore = fake.restore;
     render(<App />);
-    expect((await screen.findByTestId('portal-nav-approvals-count')).textContent).toBe('3');
+    expect((await screen.findByTestId('nav-approvals-count')).textContent).toBe('3');
     expect(screen.getByTestId('user-role').textContent).toBe('Requester · Approver');
   });
 
@@ -241,7 +242,7 @@ describe('portal: top navigation', () => {
     restore = fake.restore;
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('2');
+      expect(screen.getByTestId('nav-approvals-count').textContent).toBe('2');
       expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('2');
     });
     // Lane B: the portal's own link, never the console's; none when the kind has no portal page.
@@ -258,7 +259,7 @@ describe('portal: top navigation', () => {
       realtime.publish(`:user:${ME.user.id}`, { type: 'work_items.my_approvals_changed', ids: [] });
     });
     await waitFor(() => {
-      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('1');
+      expect(screen.getByTestId('nav-approvals-count').textContent).toBe('1');
       expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('1');
     });
     // More wait than the first page: the count stays the exact total, the page says how many
@@ -273,13 +274,71 @@ describe('portal: top navigation', () => {
       realtime.publish(`:user:${ME.user.id}`, { type: 'work_items.my_approvals_changed', ids: [] });
     });
     await waitFor(() => {
-      expect(screen.getByTestId('portal-nav-approvals-count').textContent).toBe('250');
+      expect(screen.getByTestId('nav-approvals-count').textContent).toBe('250');
       expect(screen.getByTestId('portal-approvals-kpi-waiting').textContent).toContain('250');
       expect(screen.getByTestId('portal-approvals-more').textContent).toContain('Showing 1 of 250');
     });
     fireEvent.click(screen.getByTestId('portal-approvals-load-more'));
     expect(await screen.findByTestId('portal-approval-other-PO-201')).toBeDefined();
     expect(screen.getByTestId('portal-approval-other-PO-1')).toBeDefined(); // the first page stays
+  });
+
+  it('R-02: the bell is in the portal header too, and an entry opens its portal page', async () => {
+    window.history.pushState({}, '', '/announcements');
+    const entry = fakeNotification({
+      record_type: 'service_request',
+      display_id: 'SR-19',
+      title: 'SR-19 was approved: New laptop',
+      // The server stores the portal path for a requester (REQ-PRT-024): never a console one.
+      link: '/service-requests/01900000-0000-7000-8000-0000000005r1',
+    });
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/notifications': {
+        body: { items: [entry], next_cursor: null, unread: 1 },
+      },
+      'POST /api/v1/notifications/read': { body: { changed: 1, unread: 0 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('notifications-bell'));
+    const drawer = await screen.findByTestId('notifications-drawer');
+    fireEvent.click(await within(drawer).findByTestId('notification-item'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(entry.link);
+    });
+  });
+
+  it('R-02: the header search opens the portal search (button and Ctrl+K), never a palette', async () => {
+    window.history.pushState({}, '', '/announcements');
+    const fake = fakeApi(BASE);
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('open-palette'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/search');
+    });
+    expect(screen.queryByRole('dialog')).toBeNull(); // the console palette opens as a dialog
+    window.history.pushState({}, '', '/announcements');
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/search');
+    });
+  });
+
+  it('R-03: the requester sees their own text size, as in the console (one design)', async () => {
+    window.history.pushState({}, '', '/announcements');
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/auth/me': {
+        body: fakeSession({ user_type: 'requester', roles: ['requester'], text_scale: 130 }),
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await waitFor(() => {
+      expect(document.documentElement.dataset.textScale).toBe('130');
+    });
   });
 
   it('G2: on a phone the menu is a drawer, main destinations first', async () => {
@@ -294,8 +353,8 @@ describe('portal: top navigation', () => {
     const button = await screen.findByTestId('nav-menu-button');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
-    const drawer = await screen.findByTestId('portal-nav-drawer');
-    // The drawer is its own lazy chunk (the first-load budget): wait for it to open.
+    // The console's shell (R-01): its phone drawer, with the requester's menu only.
+    const drawer = await screen.findByTestId('nav-drawer');
     const names = (await within(drawer).findAllByRole('menuitem')).map((item) => item.textContent);
     expect(names.slice(0, 4)).toEqual(['Home', 'Service catalogue', 'My requests', 'Approvals']);
     expect(names).toContain('Announcements');

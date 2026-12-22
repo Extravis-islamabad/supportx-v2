@@ -1522,6 +1522,7 @@ export {
   type PortalChangeInput,
   type PortalRequest,
   type PortalSteps,
+  type PortalPanel,
   type PortalPerson,
   useReportIssue,
   type PortalEntry,
@@ -2196,6 +2197,12 @@ export {
   type SoftwareLicenceTypeInput,
 } from './licences';
 export {
+  approvalLimitsKey,
+  useApprovalLimitChange,
+  useApprovalLimits,
+  type ApprovalLimit,
+  type ApprovalLimitInput,
+  type ApprovalLimitPatch,
   useProcurementSettings,
   useUpdateProcurementSettings,
   type ProcurementSettings,

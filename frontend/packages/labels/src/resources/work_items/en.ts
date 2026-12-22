@@ -2059,6 +2059,20 @@ export const en = {
   'portal.next.view': 'View your request',
   'portal.next.waiting_for': 'It is waiting for approval from {{names}}.',
   'portal.next.your_manager': 'your manager, {{name}}',
+  'portal.panel.due': 'Expected by',
+  'portal.panel.group': 'Team',
+  'portal.panel.late': 'Taking longer than expected',
+  'portal.panel.name_withheld': 'Name withheld',
+  'portal.panel.no_due': 'Not set yet',
+  'portal.panel.priority': 'Priority',
+  'portal.panel.raised': 'Raised on',
+  'portal.panel.raised_for': 'Raised for',
+  'portal.panel.site': 'Site',
+  'portal.panel.status': 'Status',
+  'portal.panel.technician': 'Assigned to',
+  'portal.panel.title': 'Where it stands',
+  'portal.panel.unassigned': 'Not assigned yet',
+  'portal.panel.was_due': 'It was expected by {{when}}',
   'portal.preview.banner':
     'Previewing the portal as {{name}}. Read-only, and it does not update live.',
   'portal.preview.end': 'End preview',
@@ -2171,12 +2185,6 @@ export const en = {
     'Approval links in e-mails ask the approver to sign in first.',
   'portal_settings.cancel_hint':
     'Whether requesters cancel their own incidents in the portal, or ask the team to.',
-  'portal_settings.due_incidents': 'Show when incidents should be fixed',
-  'portal_settings.due_incidents_hint':
-    'Requesters see the expected resolution time of their incidents.',
-  'portal_settings.due_requests': 'Show when requests should be delivered',
-  'portal_settings.due_requests_hint':
-    'Requesters see the expected delivery date, also right after submitting.',
   'portal_settings.group.approvals': 'Approvals',
   'portal_settings.group.later': 'Coming later',
   'portal_settings.group.own_incidents': 'Requesters and their own incidents',

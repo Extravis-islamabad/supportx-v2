@@ -12,6 +12,7 @@ import {
   Typography,
 } from 'antd';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   ApiError,
@@ -21,7 +22,7 @@ import {
   type PurchaseOrder,
   type PurchaseOrderLine,
 } from '@supportx/api-client';
-import { lengthLimit, reportError, useLabel } from '@supportx/ui';
+import { lengthLimit, reportError, useAccess, useLabel } from '@supportx/ui';
 
 /**
  * Take one delivery in against an ordered purchase order (WP-065 B3-2; the API is B3-1's).
@@ -58,6 +59,7 @@ export function ReceiveGoodsDialog({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const { can } = useAccess();
   const [form] = Form.useForm<Draft>();
   const receive = useReceiveGoods(order.id);
   const sites = useUnits('sites');
@@ -157,9 +159,18 @@ export function ReceiveGoodsDialog({
                     <Flex gap={8} wrap>
                       {line.assets.map((asset) => (
                         <Tag key={asset.id} data-testid="purchase-order-receive-asset">
-                          <bdi>
-                            {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
-                          </bdi>
+                          {/* A link only for a reader who may open the asset; text otherwise. */}
+                          {can('assets.view') ? (
+                            <Link to={`/assets/${asset.id}`} onClick={onClose}>
+                              <bdi>
+                                {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
+                              </bdi>
+                            </Link>
+                          ) : (
+                            <bdi>
+                              {asset.tag ?? asset.serial ?? t('purchase_order.receive.untagged')}
+                            </bdi>
+                          )}
                         </Tag>
                       ))}
                     </Flex>
@@ -175,8 +186,20 @@ export function ReceiveGoodsDialog({
                     <Flex gap={8} wrap>
                       {line.licences.map((licence) => (
                         <Tag key={licence.id} data-testid="purchase-order-receive-licence">
-                          <bdi>{licence.display_id}</bdi> ·{' '}
-                          {t('purchase_order.receive.seats', { count: licence.quantity })}
+                          {/* Demo step 5: one click to the licence, its order filter and dialog
+                              (#1019), for a reader who may open it; a receiver without
+                              software.view sees the ID as text, never a no-access page. */}
+                          {can('software.view') ? (
+                            <Link
+                              to={`/software?tab=licences&order=${order.id}&licence=${licence.id}`}
+                              onClick={onClose}
+                            >
+                              <bdi>{licence.display_id}</bdi>
+                            </Link>
+                          ) : (
+                            <bdi>{licence.display_id}</bdi>
+                          )}{' '}
+                          · {t('purchase_order.receive.seats', { count: licence.quantity })}
                         </Tag>
                       ))}
                     </Flex>

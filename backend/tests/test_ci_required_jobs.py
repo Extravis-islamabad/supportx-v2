@@ -348,7 +348,7 @@ def test_the_cli_paths_command(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert main(["paths", "--changed", str(changed)]) == 0
     assert capsys.readouterr().out == (
         "backend_tests=false\nsecurity_scan=true\n"
-        "deployment=true\nvalkey=true\nsign_in=false\nui=false\n"  # a lockfile: the web image
+        "deployment=true\nvalkey=true\nsign_in=false\nui=true\n"  # a lockfile: image + journeys
     )
 
 
@@ -656,6 +656,74 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         "pr, the labels only",
         "pull_request",
         ["frontend/packages/labels/src/resources/work_items/en.ts"],
+        False,
+        _ex("none", "scan"),
+    ),
+    # A front end's or a package's own package.json changes what is bundled (#1031's
+    # sideEffects skipped the journeys): the journeys run, besides the image work it already had.
+    (
+        "pr, a front end's package.json",
+        "pull_request",
+        ["frontend/apps/portal/package.json"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    (
+        "pr, a package's package.json (even labels)",
+        "pull_request",
+        ["frontend/packages/labels/package.json"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    # The workspace's own files decide bundled versions too (overrides, the lockfile), and the
+    # queue runs no journeys (D-225): the coordinator, 12-22.
+    (
+        "pr, the workspace root's package.json",
+        "pull_request",
+        ["frontend/package.json"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    (
+        "pr, pnpm-workspace.yaml (its overrides)",
+        "pull_request",
+        ["frontend/pnpm-workspace.yaml"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    (
+        "pr, the lockfile alone",
+        "pull_request",
+        ["frontend/pnpm-lock.yaml"],
+        False,
+        _ex("none", "scan", "deployment", "valkey", "ui"),
+    ),
+    # Build-shaping files of a front end or package (the coordinator, 12-22).
+    (
+        "pr, a front end's vite config",
+        "pull_request",
+        ["frontend/apps/console/vite.config.ts"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, a package's tsconfig",
+        "pull_request",
+        ["frontend/packages/ui/tsconfig.build.json"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, a front end's index.html",
+        "pull_request",
+        ["frontend/apps/portal/index.html"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, the lint config (bundles nothing): no journeys",
+        "pull_request",
+        ["frontend/eslint.config.js"],
         False,
         _ex("none", "scan"),
     ),

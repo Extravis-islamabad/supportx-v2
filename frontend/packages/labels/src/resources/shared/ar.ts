@@ -783,8 +783,6 @@ export const ar: LabelResource = {
   'settings.order': 'الترتيب',
   'settings.other_stays': 'يبقى "أخرى" دائمًا: فهو المخرج حين لا يناسب أي سبب.',
   'settings.portal_show_due_time': 'يرى مقدمو الطلبات الوقت المتوقع للحل',
-  'settings.portal_show_due_time_help':
-    'تعرض البوابة متى يُتوقع حل الحادثة، وفق اتفاقية مستوى الخدمة.',
   'settings.prefix': 'البادئة',
   'settings.prefix_help': 'من 2 إلى 6 أحرف لاتينية كبيرة، مثل INC.',
   'settings.previous_status': 'الحالة السابقة',

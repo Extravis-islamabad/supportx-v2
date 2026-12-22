@@ -54,6 +54,14 @@ export const ur: LabelResource = {
   'errors.approval_closed': 'اس منظوری کا فیصلہ ہو چکا ہے یا اب ضرورت نہیں۔',
   'errors.approval_delegation_not_found': 'یہ تفویض اب موجود نہیں۔',
   'errors.approval_expired': 'اس منظوری کی میعاد فیصلے سے پہلے ختم ہو گئی۔',
+  'errors.approval_limit_not_found': 'منظوری کی یہ حد اب موجود نہیں۔',
+  'errors.approval_limit_overlap': 'یہ {{currency}} کی ایک اور منظوری کی حد سے ٹکراتی ہے۔',
+  'errors.approval_limits_no_band':
+    'اس آرڈر کا کل {{currency}} کی منظوری کی حدوں سے باہر ہے۔ منتظم سے شامل کرنے کو کہیں۔',
+  'errors.approval_limits_no_currency':
+    '{{currency}} آرڈرز کے لیے منظوری کی حدیں مقرر نہیں۔ منتظم سے شامل کرنے کو کہیں۔',
+  'errors.approval_limits_stage_empty':
+    'منظوری کے مرحلے {{stage}} میں کوئی منظور کرنے والا نہیں۔ منتظم سے حدیں درست کرنے کو کہیں۔',
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
@@ -64,6 +72,7 @@ export const ur: LabelResource = {
     'یہ آپ نے درج کیا ہے یا آپ درج کرنے والے کی جانب سے فیصلہ کر رہے ہیں، اس لیے آپ اسے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
+  'errors.approvals_unavailable': 'ابھی منظوری کی درخواست نہیں کی جا سکتی۔ بعد میں کوشش کریں۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
   'errors.archive_too_large': 'ان فائلوں کا حجم {{max_mb}} MB سے زیادہ ہے۔ کم فائلیں منتخب کریں۔',
   'errors.archive_too_many_files':
@@ -451,6 +460,9 @@ export const ur: LabelResource = {
   'errors.field.api_key_name_invalid': 'زیادہ سے زیادہ 100 حروف کا نام درج کریں۔',
   'errors.field.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.field.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
+  'errors.field.approval_limit_no_approvers': 'ہر مرحلے میں 1 سے 20 منظور کنندگان ہونے چاہییں۔',
+  'errors.field.approval_limit_no_stages': 'کم از کم ایک منظوری کا مرحلہ شامل کریں۔',
+  'errors.field.approval_limit_range': 'زیادہ سے زیادہ کم از کم سے بڑی ہونی چاہیے۔',
   'errors.field.approver_already_named': 'یہ شخص اس مرحلے کا پہلے سے منظور کنندہ ہے۔',
   'errors.field.approver_is_requester': 'آپ اپنی درخواست منظور نہیں کر سکتے؛ کسی اور کا نام دیں۔',
   'errors.field.approver_not_active': 'کوئی فعال فرد چنیں۔',

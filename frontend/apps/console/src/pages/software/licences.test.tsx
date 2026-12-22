@@ -160,4 +160,140 @@ describe('console: software licences', () => {
     expect(await screen.findByTestId(`licence-keys-${office.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
   });
+
+  // DIBPL Annexure B item 24: a licence holds its agreement and terms.
+  it('an existing licence shows its agreement and terms, and a manager may add more', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+        body: [
+          {
+            id: 'f-1',
+            name: 'm365-agreement.pdf',
+            owner_type: 'software_licence',
+            inline: false,
+            state: 'clean',
+            openable: true,
+            kind: 'pdf',
+            size: 1200,
+            has_thumbnail: false,
+          },
+        ],
+      },
+      'GET /api/v1/files/settings/rules': {
+        body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const documents = await screen.findByTestId('licence-documents');
+    expect(within(documents).getByText('Agreement and terms')).toBeTruthy();
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+  });
+
+  // QA-1221-5: a reader with software.view alone opens the licence read-only, documents
+  // included, and still never reaches a key.
+  it('a viewer opens a licence read-only with its documents, never its keys', async () => {
+    window.history.pushState({}, '', '/software');
+    // Also purchase_orders.view, so the order and line pickers show and must stay off.
+    const viewer = fakeSession(
+      { roles: ['technician'] },
+      {
+        permissions: [
+          ...fakePermissions('technician'),
+          {
+            key: 'purchase_orders.view',
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          },
+        ],
+      },
+    );
+    const fake = licencesApi(
+      {
+        [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+          body: [
+            {
+              id: 'f-1',
+              name: 'm365-agreement.pdf',
+              owner_type: 'software_licence',
+              inline: false,
+              state: 'clean',
+              openable: true,
+              kind: 'pdf',
+              size: 1200,
+              has_thumbnail: false,
+            },
+          ],
+        },
+        'GET /api/v1/files/settings/rules': {
+          body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+        },
+      },
+      viewer,
+    );
+    restore = fake.restore;
+    render(<App />);
+    expect(screen.queryByTestId('licence-add')).toBeNull();
+    expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const dialog = await screen.findByRole('dialog', { name: 'Licence LIC-1' });
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+    // The footer's Close (the corner X is a second one): no Cancel, and Save is not rendered at
+    // all (a `hidden` Save still shows in a browser, QA-1222-1; the e2e checks it there).
+    expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(within(dialog).getByTestId('licence-close')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    // Its own `disabled` no longer overrides the form's: the order line is off too (QA-1222-2).
+    expect(within(dialog).getByTestId('licence-line').closest('.ant-select')?.className).toContain(
+      'ant-select-disabled',
+    );
+    expect(within(dialog).getByTestId<HTMLTextAreaElement>('licence-keys').disabled).toBe(true);
+    expect(within(dialog).queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+    const documents = await screen.findByTestId('licence-documents');
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+    expect(within(documents).queryByTestId('licence-documents-files-drop')).toBeNull();
+    expect(fake.find('POST', '/api/v1/software/licences')).toHaveLength(0);
+  });
+
+  // Lane B's receive dialog links here: /software?tab=licences&order=<PO>&licence=<id>.
+  it("a link lists one order's licences and opens the linked one for a manager", async () => {
+    window.history.pushState(
+      {},
+      '',
+      `/software?tab=licences&order=${base.purchase_order_id}&licence=${office.id}`,
+    );
+    const fake = licencesApi({ 'GET /api/v1/software/licences': { body: page([office]) } });
+    restore = fake.restore;
+    render(<App />);
+    // The tag shows "…" until the order's licences arrive: wait for the name, never race it
+    // (a merge-queue run caught the race, 12-22).
+    const filter = await screen.findByTestId('licences-order-filter');
+    await waitFor(() => {
+      expect(filter.textContent).toBe('From purchase order PO-2026-0098');
+    });
+    expect(
+      fake
+        .find('GET', '/api/v1/software/licences')
+        .some((c) => c.url.searchParams.get('purchase_order_id') === base.purchase_order_id),
+    ).toBe(true);
+    expect(await screen.findByRole('dialog', { name: 'Licence LIC-1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('licences-show-all'));
+    await waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get('order')).toBeNull();
+    });
+    expect(screen.queryByTestId('licences-order-filter')).toBeNull();
+  });
+
+  it('a link opens the tab it names', async () => {
+    window.history.pushState({}, '', '/software?tab=titles');
+    const fake = licencesApi();
+    restore = fake.restore;
+    render(<App />);
+    const titles = await screen.findByRole('tab', { name: 'Titles' });
+    expect(titles.getAttribute('aria-selected')).toBe('true');
+  });
 });
