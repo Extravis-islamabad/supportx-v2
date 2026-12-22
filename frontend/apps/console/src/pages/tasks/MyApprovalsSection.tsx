@@ -15,6 +15,7 @@ import { usePersonalChannel } from '@supportx/realtime';
 import {
   CatalogIcon,
   reportError,
+  useAccess,
   useAppearance,
   useDateTime,
   useLabel,
@@ -25,6 +26,10 @@ import { formatMoney } from '../purchasing/look';
 import { DecisionDialog } from '../requests/DecisionDialog';
 
 const MY_APPROVALS_CHANGED = 'work_items.my_approvals_changed';
+
+// The permission that opens a kind's record. An approver may decide without it (the card carries
+// the D-184 facts), so without it the card has no link: never a link to a page that refuses.
+const OPENS: Record<string, string> = { purchase_order: 'purchase_orders.view' };
 
 /**
  * Approvals of other records waiting for me (WP-065 B2-UI; ADR-060): purchase orders today, any
@@ -40,6 +45,7 @@ export function MyApprovalsSection() {
   const { locale } = useAppearance();
   const { relative } = useDateTime();
   const queryClient = useQueryClient();
+  const { can } = useAccess();
   const found = useMySubjectApprovals();
   usePersonalChannel(
     (event) => {
@@ -112,7 +118,8 @@ export function MyApprovalsSection() {
               <bdi>{title}</bdi>
             </>
           );
-          const link = a.summary?.console_link ?? null;
+          const opens = OPENS[a.subject_kind];
+          const link = opens === undefined || can(opens) ? (a.summary?.console_link ?? null) : null;
           return (
             <List.Item key={a.approval_id} data-testid={`my-approval-subject-${key}`}>
               <Flex gap={12} align="start" style={{ width: '100%' }}>

@@ -19,7 +19,21 @@ afterEach(() => {
   setDefaultClientFactory(inertClientFactory);
 });
 
-const ME = fakeSession({ roles: ['technician'] }, { permissions: fakePermissions('technician') });
+const viewOrders = {
+  key: 'purchase_orders.view',
+  scope: 'all' as const,
+  scopes: ['all' as const],
+  conditional: false,
+};
+const ME = fakeSession(
+  { roles: ['technician'] },
+  { permissions: [...fakePermissions('technician'), viewOrders] },
+);
+// An approver who can't open purchase orders: the same session, no purchase_orders.view.
+const ME_NO_VIEW = fakeSession(
+  { roles: ['technician'] },
+  { permissions: fakePermissions('technician') },
+);
 const PO_ROW = 'a0000000-0000-7000-8000-0000000003b1';
 const now = new Date().toISOString();
 
@@ -77,9 +91,9 @@ function Shown() {
   );
 }
 
-function api(items: () => object[], extra: Record<string, unknown> = {}) {
+function api(items: () => object[], extra: Record<string, unknown> = {}, me = ME) {
   return consoleApi({
-    me: ME,
+    me,
     routes: {
       'GET /api/v1/my-tasks': { body: [] },
       'GET /api/v1/approvals/subjects/mine': () => ({ body: { items: items(), people: {} } }),
@@ -154,6 +168,18 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('my-approvals')).toBeNull();
     });
+  });
+
+  it("has no link to an order the approver can't open, and still decides", async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api(() => [po], {}, ME_NO_VIEW);
+    restore = fake.restore;
+    window.history.pushState({}, '', '/my-tasks');
+    render(<Shown />);
+    const card = await screen.findByTestId('my-approval-subject-PO-2027-0007');
+    expect(card.textContent).toContain('Branch laptops');
+    expect(within(card).queryByRole('link')).toBeNull();
+    expect(within(card).getByTestId('my-approval-subject-approve-PO-2027-0007')).toBeTruthy();
   });
 
   it('is hidden when nothing waits', async () => {

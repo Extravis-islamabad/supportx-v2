@@ -53,6 +53,12 @@ async function signedIn(browser: Browser, as: (page: Page) => Promise<void>) {
   return { context, page };
 }
 
+interface InboxRow {
+  approval_id: string;
+  approval_version: number;
+  subject_id: string;
+}
+
 interface Band {
   id: string;
   version: number;
@@ -131,16 +137,20 @@ test('purchase order: two approval stages from My tasks, the buyer following liv
     await expect(panel.getByTestId('purchase-order-approve')).toHaveCount(0);
     await expectAccessible(buyer.page, 'purchase order approval');
 
-    // The server refuses the buyer even with the row in hand (not an approver of it).
-    const row = (await (
-      await first.page.request.get(`/api/v1/procurement/purchase-orders/${order.id}/approval`)
-    ).json()) as { mine: { approval_id: string; version: number } };
+    // The server refuses the buyer even with the row in hand (not an approver of it). The row
+    // comes from stage 1's own inbox: an approver need not be able to open the order itself.
+    const inbox = await first.page.request.get('/api/v1/approvals/subjects/mine');
+    expect(inbox.status(), await inbox.text()).toBe(200);
+    const row = ((await inbox.json()) as { items: InboxRow[] }).items.find(
+      (a) => a.subject_id === order.id,
+    );
+    expect(row, 'stage 1 has the order in their inbox').toBeDefined();
     const refused = await send(
       buyer.page,
       'POST',
-      `/approvals/${row.mine.approval_id}/decision`,
+      `/approvals/${row?.approval_id ?? ''}/decision`,
       { decision: 'approve' },
-      `"${String(row.mine.version)}"`,
+      `"${String(row?.approval_version)}"`,
     );
     expect(refused.status()).toBe(403);
     expect(((await refused.json()) as { code: string }).code).toBe('not_an_approver');
