@@ -354,12 +354,17 @@ topologySpreadConstraints:
 {{- end }}
 {{- end -}}
 
+{{/* The bundled Temporal frontend, fully qualified with a trailing dot (see clusterDomain). */}}
+{{- define "supportx.temporalBundledAddress" -}}
+{{- printf "%s-temporal-frontend.%s.svc.%s.:7233" .Release.Name .Release.Namespace .Values.clusterDomain -}}
+{{- end -}}
+
 {{/* Temporal's frontend: the configured address, else this release's bundled one, else empty. */}}
 {{- define "supportx.temporalAddress" -}}
 {{- if .Values.temporal.address -}}
 {{- .Values.temporal.address -}}
 {{- else if .Values.temporal.bundled.enabled -}}
-{{- printf "%s-temporal-frontend:7233" .Release.Name -}}
+{{- include "supportx.temporalBundledAddress" . -}}
 {{- end -}}
 {{- end -}}
 
