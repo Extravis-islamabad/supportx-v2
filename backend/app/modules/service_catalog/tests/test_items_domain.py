@@ -51,6 +51,15 @@ def test_questions_have_unique_keys_and_choices_have_options() -> None:
     ]
 
 
+def test_a_required_file_question_is_accepted() -> None:
+    """D-237: requesters send files with a request form now (the interim refusal of 2026-12-16
+    is lifted), so a file question may be required like any other."""
+    optional = Question("photo", {"en": "Photo"}, QuestionKind.ATTACHMENT)
+    required = Question("photo", {"en": "Photo"}, QuestionKind.ATTACHMENT, required=True)
+    assert question_problems([optional]) == []
+    assert question_problems([required]) == []
+
+
 def test_answers_follow_the_questions() -> None:
     questions = [
         Question("model", EN, QuestionKind.CHOICE, required=True, options=("air", "pro")),

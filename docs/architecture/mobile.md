@@ -18,6 +18,12 @@ The stack must work with the backend **as it is today** (user requirement). A ba
 - The 2026-11-03 check named SDK 57 (React Native 0.86.3, React 19.2) and missed that SDK 58 had shipped; the product owner chose SDK 58 on 2026-11-04.
 - Packages are pinned to the SDK's own versions (`expo/bundledNativeModules.json`). Releases younger than a day are refused by pnpm's release-age policy, so the lockfile holds the 2026-10-31 SDK 58 patch set (`expo` 58.0.22); `npx expo install --check` moves them on.
 - TypeScript stays on 5.9 (D-014), although the SDK 58 template ships 6.0.
+- **Node floor for local and CI builds: Node 22.12 or newer (we use 24, `.nvmrc`).** Since
+  2026-12-22, `plist` is overridden to 5.0.1 for CVE-2026-124078, and plist 5 is ESM-only.
+  Expo's iOS tooling (`@expo/config-plugins` → `xcode` → `simple-plist`) loads it with
+  `require()`, which works without a flag only from Node 20.19 / 22.12. On an older Node,
+  `expo prebuild` and the iOS config steps fail. The CI mobile job takes Node from `.nvmrc`
+  (`.github/actions/setup-frontend`).
 
 ## Tech stack (user chose Expo with local builds, no EAS cloud)
 

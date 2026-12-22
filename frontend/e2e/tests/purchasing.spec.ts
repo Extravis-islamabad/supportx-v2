@@ -26,6 +26,16 @@ async function newVendor(page: Page, name: string): Promise<void> {
   expect(made.status(), await made.text()).toBe(201);
 }
 
+/** A fresh live cost centre (suite data only, D-231), made through the public API. */
+async function newCostCentre(page: Page, code: string): Promise<void> {
+  const me = (await (await page.request.get('/api/v1/auth/me')).json()) as Me;
+  const made = await page.request.post('/api/v1/organization/cost-centres', {
+    data: { code, names: { en: `E2E branch ${code}` } },
+    headers: { 'X-CSRF-Token': me.csrf_token, 'Idempotency-Key': crypto.randomUUID() },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+}
+
 /**
  * WP-065 B1 journey (PUR-005..008; the bid's mock 09): a buyer raises a purchase order with 18 %
  * sales tax, adds an item with its price (line total, subtotal, tax and total follow), submits it
@@ -43,6 +53,9 @@ test('purchase order: raised, priced with sales tax, submitted, live on the list
   const watcher = await open(browser, '/purchasing');
   try {
     await newVendor(buyer.page, vendor);
+    // 0271: the order names a real cost centre, picked by ID (the bid's spend by cost centre).
+    const centre = `E2E-${stamp}`;
+    await newCostCentre(buyer.page, centre);
 
     // A new order: its fields, then the record opens.
     await buyer.page.getByTestId('purchase-orders-new').click();
@@ -52,10 +65,13 @@ test('purchase order: raised, priced with sales tax, submitted, live on the list
     await buyer.page.keyboard.type(vendor);
     await buyer.page.locator('.ant-select-item-option', { hasText: vendor }).click();
     await form.getByTestId('purchase-order-form-tax').fill('18');
-    await form.getByTestId('purchase-order-form-cost-centre').fill('CC-4100');
+    await form.getByTestId('purchase-order-form-cost-centre').click();
+    await buyer.page.keyboard.type(centre);
+    await buyer.page.locator('.ant-select-item-option', { hasText: centre }).click();
     await buyer.page.getByTestId('purchase-order-save').click();
     await expect(buyer.page.getByTestId('purchase-order-header-status')).toHaveText('Draft');
     await expect(buyer.page.getByTestId('purchase-order-title')).toHaveText(title);
+    await expect(buyer.page.getByTestId('purchase-order-panel')).toContainText(centre);
 
     // The watcher's list shows it without a refresh (rule c).
     await watcher.page.getByTestId('purchase-orders-search').fill(stamp);

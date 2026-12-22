@@ -146,7 +146,16 @@ export const i18n = createI18n();
  */
 export function label(key: LabelInput, locale: Locale = 'en', params?: LabelParams): string {
   const t = i18n.getFixedT(locale);
-  return t(key, isolatedFor(t(key), params, locale));
+  return t(key, isolatedFor(t(key, probeParams(params)), params, locale));
+}
+
+/**
+ * What the template probe (the unfilled text `isolatedFor` reads) is asked with: the count alone,
+ * so a plural-only key (`x_one`/`x_other`, no plain `x`) finds its form instead of reporting a
+ * missing label. Nothing else: the probe must stay unfilled.
+ */
+export function probeParams(params: LabelParams | undefined): LabelParams | undefined {
+  return params !== undefined && 'count' in params ? { count: params.count } : undefined;
 }
 
 const WHOLE_PLACEHOLDER = /^\s*\{\{\s*\w+\s*\}\}\s*$/;

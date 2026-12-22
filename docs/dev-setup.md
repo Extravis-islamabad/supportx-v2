@@ -202,7 +202,15 @@ How it works:
 - The second step's code comes from the persona's authenticator secret, derived from
   `SHOWCASE_TOTP_KEY`.
 - Every quick sign-in is in the audit log ("Signed in with the dev quick sign-in").
-- It works only from `localhost` and only for the showcase tenant.
+- It works only from this machine (loopback, nothing forwarded), and each host offers only its
+  own tenant's personas, from a fixed list: `localhost` and `showcase.localhost` the showcase's,
+  `bank.localhost` Northwind Islamic Bank's (D-242). A persona is refused on another tenant's host.
+- **Northwind Islamic Bank (D-242):** `make dev-quick-sign-in` also puts a random `BANK_PASSWORD`
+  and `BANK_TOTP_KEY` in `deploy/compose/.env` (only if empty; never shown) and copies them into
+  `backend/.env` as `SUPPORTX_BANK_PASSWORD` and `SUPPORTX_BANK_TOTP_KEY`. Then `make bank-seed`
+  adds the bank's seven console personas and enrols them from the bank's own key, and
+  <http://bank.localhost:5173/dev/sign-in> shows their buttons after an API restart. Without both
+  bank settings the bank host offers nothing (never the showcase's key).
 - **Every persona refused with `mfa_not_used`?** The realm has no `amr` references yet: a freshly
   imported or reset dev realm gets them only from `make keycloak-identity` (the sign-in steps'
   `amr` values and the app clients' `amr` mapper). Run it after any realm import or reset. A

@@ -48,6 +48,25 @@ describe('i18next labels', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('a plural-only key through the hook warns nothing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    function Probe() {
+      const t = useLabels();
+      return (
+        <span data-testid="lines">{t('purchase_order.receive_page.open_lines', { count: 2 })}</span>
+      );
+    }
+    render(
+      <LabelsProvider locale="en">
+        <Probe />
+      </LabelsProvider>,
+    );
+    expect(screen.getByTestId('lines').textContent.replace(/[\u2066-\u2069]/g, '')).toBe(
+      '2 lines to receive',
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('re-renders components when the language changes', () => {
     function Probe() {
       const t = useLabels();

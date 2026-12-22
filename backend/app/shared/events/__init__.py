@@ -11,6 +11,7 @@ from app.shared.events.outbox import (
     ProcessedEvent,
     caused_by,
     record_event,
+    stable_event_id,
 )
 from app.shared.events.registry import (
     EventRegistry,
@@ -37,4 +38,5 @@ __all__ = [
     "claim",
     "install_registry",
     "record_event",
+    "stable_event_id",
 ]

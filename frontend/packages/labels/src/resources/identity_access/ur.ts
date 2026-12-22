@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ur: LabelResource = {
   'access.ask_admin': 'رسائی کے لیے اپنے منتظم سے کہیں۔',
+  'access.grant_in_roles': 'رسائی کا انتظام ایڈمن › کردار میں ہوتا ہے۔',
   'access.groups': 'سپورٹ گروپس',
   'access.new_groups': 'نئے سپورٹ گروپ کا نام',
   'access.new_sites': 'نئی سائٹ کا نام',
@@ -229,6 +230,13 @@ export const ur: LabelResource = {
   'availability.set_away_by': '{{name}} نے {{time}} پر غیر حاضر کیا',
   'dev_persona.admin': 'منتظم',
   'dev_persona.approver': 'منظوری دینے والا',
+  'dev_persona.bank_admin': 'حنا راشد — آئی ٹی سسٹمز ایڈمنسٹریٹر',
+  'dev_persona.bank_approver': 'مریم جاوید — سربراہ آئی ٹی (منظوری دینے والی)',
+  'dev_persona.bank_asset_manager': 'سعدیہ پرویز — آئی ٹی اثاثہ جات مینیجر',
+  'dev_persona.bank_buyer': 'عثمان صدیقی — پروکیورمنٹ آفیسر (خریدار)',
+  'dev_persona.bank_contract_manager': 'عدیل خواجہ — وینڈر کنٹریکٹ مینیجر',
+  'dev_persona.bank_finance': 'رخسانہ طاہر — فنانس کنٹرولر',
+  'dev_persona.bank_storekeeper': 'فیصل بٹ — آئی ٹی اسٹور کیپر',
   'dev_persona.lead': 'ٹیم لیڈ',
   'dev_persona.new_starter': 'نیا ملازم',
   'dev_persona.requester': 'درخواست گزار',
@@ -245,6 +253,7 @@ export const ur: LabelResource = {
   'dev_sign_in.reason.keycloak_refused': 'Keycloak نے کسی اور وجہ سے انکار کیا: اس کا لاگ دیکھیں۔',
   'dev_sign_in.reason.mfa_setup_required':
     'اس کردار کو پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہوگا: پہلے سے اندراج کے لیے make showcase-seed چلائیں۔',
+  'dev_sign_in.reason.not_bank': 'یہ کردار Northwind Islamic Bank کا رکن نہیں۔',
   'dev_sign_in.reason.not_showcase': 'یہ کردار Showcase Company کا رکن نہیں۔',
   'dev_sign_in.sets_up_mfa': 'دو مرحلہ سائن اِن سیٹ اپ کرتا ہے',
   'dev_sign_in.setup_link_sent':
@@ -253,7 +262,7 @@ export const ur: LabelResource = {
   'dev_sign_in.unavailable':
     'یہ فوری سائن اِن یہاں دستیاب نہیں۔ یہ صرف مقامی ڈیولپمنٹ اسٹیک پر make dev-quick-sign-in کے ساتھ کام کرتا ہے۔',
   'dev_sign_in.warning':
-    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، Showcase Company کے کسی کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
+    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، کسی ڈیمو ٹیننٹ کے کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
   'domain_check.dns_check_unavailable':
     'اس انسٹالیشن پر کوئی DNS سرور ترتیب نہیں دیا گیا، اس لیے ڈومین کی خودکار جانچ نہیں ہو سکتی۔',
   'domain_check.dns_unreachable':
@@ -913,6 +922,9 @@ export const ur: LabelResource = {
   'permission.contracts.view_costs': 'معاہدوں کی لاگت دیکھیں',
   'permission.contracts.view_costs.description':
     'معاہدے کی لاگت دیکھیں اور مقرر کریں۔ اس کے بغیر لاگت کبھی دکھائی یا بھیجی نہیں جاتی۔',
+  'permission.cost_centres.manage': 'لاگت مراکز کا انتظام',
+  'permission.cost_centres.manage.description':
+    'لاگت مراکز شامل کریں، نام بدلیں، بند کریں، ہٹائیں اور ان کے مالیاتی مالک مقرر کریں۔',
   'permission.dashboards.create': 'ڈیش بورڈ بنانا',
   'permission.dashboards.create.description':
     'اپنے ڈیش بورڈ بنانا اور تیار شدہ یا شیئر شدہ ڈیش بورڈ کاپی کرنا۔',
@@ -1125,6 +1137,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.cancel': 'خریداری آرڈرز منسوخ کریں',
   'permission.purchase_orders.cancel.description':
     'کچھ پہنچنے سے پہلے خریداری آرڈر وجہ کے ساتھ منسوخ کریں۔',
+  'permission.purchase_orders.configure': 'خریداری آرڈر کی نمبرنگ طے کریں',
+  'permission.purchase_orders.configure.description':
+    'نئے خریداری آرڈرز کی نمبرنگ کا طریقہ منتخب کریں: سابقہ، سال اور ہندسے، اور کیا نمبرنگ ہر سال نئے سرے سے شروع ہو۔ موجودہ نمبر کبھی نہیں بدلتے۔',
   'permission.purchase_orders.create': 'خریداری آرڈرز درج کریں',
   'permission.purchase_orders.create.description': 'خریداری آرڈر بطور مسودہ درج کریں۔',
   'permission.purchase_orders.delete': 'خریداری آرڈرز حذف کریں',
@@ -1133,6 +1148,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
   'permission.purchase_orders.edit.description':
     'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.receive': 'خریداری آرڈرز کے مقابل سامان وصول کریں',
+  'permission.purchase_orders.receive.description':
+    'آرڈر کیے گئے خریداری آرڈرز کے مقابل ترسیلات درج کریں: مقداریں، سیریل نمبر اور سائٹ۔ سافٹ ویئر کی سطریں لائسنس بن جاتی ہیں۔',
   'permission.purchase_orders.view': 'خریداری آرڈرز دیکھیں',
   'permission.purchase_orders.view.description': 'خریداری آرڈرز، ان کی سطریں اور تاریخ دیکھیں۔',
   'permission.purchase_orders.view_costs': 'خریداری آرڈر کی قیمتیں دیکھیں',
@@ -1280,6 +1298,18 @@ export const ur: LabelResource = {
     'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں بنائیں اور بدلیں۔',
   'permission.sla.view': 'ایس ایل اے سیٹ اپ دیکھیں',
   'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں دیکھیں۔',
+  'permission.software.configure': 'سافٹ ویئر کیٹلاگ ترتیب دیں',
+  'permission.software.configure.description':
+    'سافٹ ویئر مینوفیکچررز (اور انہیں ضم کرنا)، زمرے اور اقسام رکھیں۔',
+  'permission.software.manage': 'سافٹ ویئر ٹائٹلز کا انتظام کریں',
+  'permission.software.manage.description':
+    'سافٹ ویئر ٹائٹلز شامل کریں، بدلیں اور ہٹائیں، ان کی قسم بدلیں اور سوئٹس بنائیں۔',
+  'permission.software.reveal_keys': 'سافٹ ویئر لائسنس کیز ظاہر کریں',
+  'permission.software.reveal_keys.description':
+    'لائسنس کیز صاف دیکھیں۔ ہر بار ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔',
+  'permission.software.view': 'سافٹ ویئر کیٹلاگ دیکھیں',
+  'permission.software.view.description':
+    'سافٹ ویئر ٹائٹلز، ان کے مینوفیکچررز، زمرے اور اقسام دیکھیں۔',
   'permission.surveys.manage': 'سروے ڈیزائن کریں',
   'permission.surveys.manage.description':
     'صارف سروے بنائیں، ترمیم کریں، شائع کریں، فعال کریں اور ریٹائر کریں۔',
@@ -1332,6 +1362,7 @@ export const ur: LabelResource = {
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'ترتیب',
   'permission_module.contracts': 'معاہدے',
+  'permission_module.cost_centres': 'لاگت مراکز',
   'permission_module.dashboards': 'ڈیش بورڈ',
   'permission_module.departments': 'شعبے',
   'permission_module.files': 'فائلیں',
@@ -1355,6 +1386,7 @@ export const ur: LabelResource = {
   'permission_module.settings': 'ترتیبات',
   'permission_module.sites': 'سائٹس',
   'permission_module.sla': 'ایس ایل اے',
+  'permission_module.software': 'سافٹ ویئر',
   'permission_module.surveys': 'سروے',
   'permission_module.users': 'صارفین',
   'permission_module.vendors': 'وینڈرز',

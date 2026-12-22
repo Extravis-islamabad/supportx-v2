@@ -88,15 +88,33 @@ export function PurchaseOrdersPage() {
           count={total == null ? undefined : String(total)}
           testId="purchase-orders-header"
           extra={
-            can('purchase_orders.create') && (
-              <WriteButton
-                type="primary"
-                onClick={() => void navigate('/purchasing/orders/new')}
-                data-testid="purchase-orders-new"
-              >
-                {t('purchase_order.action.new')}
-              </WriteButton>
-            )
+            <Flex gap={8} wrap>
+              {can('purchase_orders.configure') && (
+                <Button
+                  onClick={() => void navigate('/purchasing/settings')}
+                  data-testid="purchase-orders-numbers"
+                >
+                  {t('purchase_order.numbers.title')}
+                </Button>
+              )}
+              {can('purchase_orders.configure') && (
+                <Button
+                  onClick={() => void navigate('/purchasing/approval-limits')}
+                  data-testid="purchase-orders-limits"
+                >
+                  {t('purchase_order.limits.title')}
+                </Button>
+              )}
+              {can('purchase_orders.create') && (
+                <WriteButton
+                  type="primary"
+                  onClick={() => void navigate('/purchasing/orders/new')}
+                  data-testid="purchase-orders-new"
+                >
+                  {t('purchase_order.action.new')}
+                </WriteButton>
+              )}
+            </Flex>
           }
         />
       }

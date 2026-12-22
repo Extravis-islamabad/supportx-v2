@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ar: LabelResource = {
   'access.ask_admin': 'اطلب الصلاحية من المسؤول.',
+  'access.grant_in_roles': 'يُدار الوصول من الإدارة › الأدوار.',
   'access.groups': 'مجموعات الدعم',
   'access.new_groups': 'اسم مجموعة دعم جديدة',
   'access.new_sites': 'اسم موقع جديد',
@@ -235,6 +236,13 @@ export const ar: LabelResource = {
   'availability.set_away_by': 'عيّنه {{name}} غير متاح في {{time}}',
   'dev_persona.admin': 'المسؤول',
   'dev_persona.approver': 'المعتمِد',
+  'dev_persona.bank_admin': 'حنا راشد — مسؤولة أنظمة تقنية المعلومات',
+  'dev_persona.bank_approver': 'مريم جاويد — رئيسة تقنية المعلومات (المعتمِدة)',
+  'dev_persona.bank_asset_manager': 'سعدية برويز — مديرة أصول تقنية المعلومات',
+  'dev_persona.bank_buyer': 'عثمان صديقي — مسؤول المشتريات (المشتري)',
+  'dev_persona.bank_contract_manager': 'عديل خواجة — مدير عقود الموردين',
+  'dev_persona.bank_finance': 'رخسانة طاهر — مراقِبة مالية',
+  'dev_persona.bank_storekeeper': 'فيصل بت — أمين مخزن تقنية المعلومات',
   'dev_persona.lead': 'قائد الفريق',
   'dev_persona.new_starter': 'موظف جديد',
   'dev_persona.requester': 'مقدّم الطلب',
@@ -250,6 +258,7 @@ export const ar: LabelResource = {
   'dev_sign_in.reason.keycloak_refused': 'رفض Keycloak لسبب آخر: راجع سجله.',
   'dev_sign_in.reason.mfa_setup_required':
     'يجب على هذه الشخصية إعداد تسجيل الدخول بخطوتين أولًا: شغّل make showcase-seed لتسجيلها مسبقًا.',
+  'dev_sign_in.reason.not_bank': 'هذه الشخصية ليست عضوًا في Northwind Islamic Bank.',
   'dev_sign_in.reason.not_showcase': 'هذه الشخصية ليست عضوًا في Showcase Company.',
   'dev_sign_in.sets_up_mfa': 'يُعدّ تسجيل الدخول بخطوتين',
   'dev_sign_in.setup_link_sent':
@@ -258,7 +267,7 @@ export const ar: LabelResource = {
   'dev_sign_in.unavailable':
     'تسجيل الدخول السريع هذا غير متاح هنا. يعمل فقط على بيئة التطوير المحلية مع make dev-quick-sign-in.',
   'dev_sign_in.warning':
-    'لبيئة التطوير المحلية فقط، بشخصية من Showcase Company. لا يُستخدم أبدًا على تثبيت حقيقي.',
+    'لبيئة التطوير المحلية فقط، بشخصية من مستأجر تجريبي. لا يُستخدم أبدًا على تثبيت حقيقي.',
   'domain_check.dns_check_unavailable':
     'لا يوجد خادم DNS مُهيّأ في هذا التثبيت، لذا لا يمكن التحقق من النطاق تلقائيًا.',
   'domain_check.dns_unreachable':
@@ -910,6 +919,9 @@ export const ar: LabelResource = {
   'permission.contracts.view_costs': 'عرض تكاليف العقود',
   'permission.contracts.view_costs.description':
     'عرض تكلفة العقد وتعيينها. من دونها لا تُعرض التكلفة ولا تُرسل أبدًا.',
+  'permission.cost_centres.manage': 'إدارة مراكز التكلفة',
+  'permission.cost_centres.manage.description':
+    'إضافة مراكز التكلفة وإعادة تسميتها وإيقافها وإزالتها وتحديد مالكيها الماليين.',
   'permission.dashboards.create': 'إنشاء لوحات المعلومات',
   'permission.dashboards.create.description':
     'إنشاء لوحات معلوماتك ونسخ اللوحات الجاهزة أو المشتركة.',
@@ -1115,6 +1127,9 @@ export const ar: LabelResource = {
   'permission.profile.edit.description': 'تغيير توقيع الردود والمنطقة الزمنية الخاصة بك.',
   'permission.purchase_orders.cancel': 'إلغاء أوامر الشراء',
   'permission.purchase_orders.cancel.description': 'إلغاء أمر شراء قبل وصول أي شيء، مع ذكر السبب.',
+  'permission.purchase_orders.configure': 'ضبط ترقيم أوامر الشراء',
+  'permission.purchase_orders.configure.description':
+    'اختيار طريقة ترقيم أوامر الشراء الجديدة: البادئة والسنة وعدد الأرقام، وما إذا كان الترقيم يبدأ من جديد كل سنة. الأرقام الحالية لا تتغيّر أبدًا.',
   'permission.purchase_orders.create': 'إنشاء أوامر الشراء',
   'permission.purchase_orders.create.description': 'إنشاء أمر شراء كمسودة.',
   'permission.purchase_orders.delete': 'حذف أوامر الشراء',
@@ -1123,6 +1138,9 @@ export const ar: LabelResource = {
   'permission.purchase_orders.edit': 'تعديل أوامر الشراء',
   'permission.purchase_orders.edit.description':
     'تغيير المسودة وبنودها وإرسالها وتعليمها كمطلوبة وإغلاقها.',
+  'permission.purchase_orders.receive': 'استلام البضائع مقابل أوامر الشراء',
+  'permission.purchase_orders.receive.description':
+    'تسجيل التسليمات مقابل أوامر الشراء المطلوبة: الكميات والأرقام التسلسلية والموقع. تصبح بنود البرمجيات تراخيص.',
   'permission.purchase_orders.view': 'عرض أوامر الشراء',
   'permission.purchase_orders.view.description': 'عرض أوامر الشراء وبنودها وسجلها.',
   'permission.purchase_orders.view_costs': 'عرض أسعار أوامر الشراء',
@@ -1266,6 +1284,17 @@ export const ar: LabelResource = {
   'permission.sla.manage.description': 'إنشاء وتغيير تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
   'permission.sla.view': 'عرض إعداد اتفاقيات مستوى الخدمة',
   'permission.sla.view.description': 'رؤية تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
+  'permission.software.configure': 'إعداد كتالوج البرمجيات',
+  'permission.software.configure.description':
+    'إدارة جهات تصنيع البرمجيات (ودمجها) وفئاتها وأنواعها.',
+  'permission.software.manage': 'إدارة عناوين البرمجيات',
+  'permission.software.manage.description':
+    'إضافة عناوين البرمجيات وتغييرها وإزالتها، وتغيير نوعها وإنشاء الحزم.',
+  'permission.software.reveal_keys': 'كشف مفاتيح تراخيص البرمجيات',
+  'permission.software.reveal_keys.description':
+    'عرض مفاتيح التراخيص بوضوح. يُسجَّل كل كشف في سجل التدقيق.',
+  'permission.software.view': 'عرض كتالوج البرمجيات',
+  'permission.software.view.description': 'عرض عناوين البرمجيات وجهات تصنيعها وفئاتها وأنواعها.',
   'permission.surveys.manage': 'تصميم الاستبيانات',
   'permission.surveys.manage.description':
     'إنشاء استبيانات العملاء وتعديلها ونشرها وتفعيلها وإيقافها نهائيًا.',
@@ -1316,6 +1345,7 @@ export const ar: LabelResource = {
   'permission_module.cmdb': 'قاعدة بيانات التهيئة',
   'permission_module.config': 'الإعداد',
   'permission_module.contracts': 'العقود',
+  'permission_module.cost_centres': 'مراكز التكلفة',
   'permission_module.dashboards': 'لوحات المعلومات',
   'permission_module.departments': 'الأقسام',
   'permission_module.files': 'الملفات',
@@ -1339,6 +1369,7 @@ export const ar: LabelResource = {
   'permission_module.settings': 'الإعدادات',
   'permission_module.sites': 'المواقع',
   'permission_module.sla': 'اتفاقيات مستوى الخدمة',
+  'permission_module.software': 'البرمجيات',
   'permission_module.surveys': 'الاستبيانات',
   'permission_module.users': 'المستخدمون',
   'permission_module.vendors': 'الموردون',

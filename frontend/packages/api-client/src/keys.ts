@@ -152,14 +152,32 @@ export const queryKeys = {
     overdueRuns: ['assets', 'overdue-runs'] as const,
     overdueStates: (typeIds: string[]) => ['assets', 'overdue-states', typeIds] as const,
   },
+  costCentres: {
+    all: ['cost-centres'] as const, // organization.cost_centre.changed refetches everything here
+    list: (retired: boolean) => ['cost-centres', 'list', retired] as const,
+  },
+  contracts: {
+    all: ['contracts'] as const,
+    list: (query: object) => ['contracts', 'list', query] as const,
+    detail: (id: string, trashed: boolean) => ['contracts', 'detail', id, trashed] as const,
+    items: (id: string, kind: string) => ['contracts', 'items', id, kind] as const,
+    types: ['contracts', 'types'] as const,
+  },
   vendors: {
     all: ['vendors'] as const, // procurement.vendors_changed refetches everything here
     list: (activeOnly: boolean) => ['vendors', 'list', activeOnly] as const,
   },
+  procurementSettings: ['procurement', 'settings'] as const, // D-234: PO numbering
   purchaseOrders: {
     all: ['purchase-orders'] as const,
     list: (query: object) => ['purchase-orders', 'list', query] as const,
     detail: (id: string, trashed: boolean) => ['purchase-orders', 'detail', id, trashed] as const,
+  },
+  // WP-065 B3-3: the receive-only reads (purchase_orders.receive, no money) for the phone page.
+  receivableOrders: {
+    all: ['receivable-orders'] as const,
+    list: (q: string) => ['receivable-orders', 'list', q] as const,
+    detail: (id: string) => ['receivable-orders', 'detail', id] as const,
   },
   cmdb: {
     all: ['cmdb'] as const,

@@ -32,7 +32,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules.identity_access import Subject, user_names
-from app.modules.organization import base_currency, existing_unit_ids, site_names
+from app.modules.organization import (
+    base_currency,
+    cost_centre_problem,
+    cost_centre_refs,
+    existing_unit_ids,
+    find_cost_centre,
+    site_names,
+)
 from app.modules.procurement.domain import purchase_orders as rules
 from app.modules.procurement.domain.purchase_orders import Line, PoAction, PoLineKind, PoStatus
 from app.modules.procurement.events import PurchaseOrderChange, PurchaseOrderChanged
@@ -43,9 +50,9 @@ from app.modules.procurement.infra.models import (
     Vendor,
 )
 from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service import po_approvals, po_settings
 from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
-from app.shared.db.display_ids import next_display_id
 from app.shared.domain import InvalidTransition
 from app.shared.events import record_event
 from app.shared.history import Change, ChangeKind, Source, record_changes
@@ -66,6 +73,7 @@ SITES_VIEW = "sites.view"
 ACTION_RIGHT = {
     PoAction.SUBMIT: EDIT,
     PoAction.WITHDRAW: EDIT,
+    PoAction.REOPEN: EDIT,
     PoAction.MARK_ORDERED: EDIT,
     PoAction.CLOSE: EDIT,
     PoAction.CANCEL: CANCEL,
@@ -84,6 +92,7 @@ PO_FIELDS = ResourceFields(
         "requester_id": FilterField(PurchaseOrder.requester_id, FieldType.UUID),
         "deliver_site_id": FilterField(PurchaseOrder.deliver_site_id, FieldType.UUID),
         "cost_centre": FilterField(PurchaseOrder.cost_centre, FieldType.STRING, sortable=True),
+        "cost_centre_id": FilterField(PurchaseOrder.cost_centre_id, FieldType.UUID),  # 0271
         "needed_by": FilterField(PurchaseOrder.needed_by, FieldType.DATE, sortable=True),
         "total": FilterField(PurchaseOrder.total, FieldType.DECIMAL, sortable=True),
         "updated_at": FilterField(PurchaseOrder.updated_at, FieldType.DATETIME, sortable=True),
@@ -315,7 +324,10 @@ async def names_for(
 
 # --- writing -----------------------------------------------------------------------------------
 
-_IDS = ("vendor_id", "contract_id", "requester_id", "deliver_site_id")
+_IDS = ("vendor_id", "contract_id", "requester_id", "deliver_site_id", "cost_centre_id")
+# WP-065 B7 (0271): the cost centre's ID never reaches history; its code beside it says which
+# (rule d, as assets' UNRECORDED).
+UNRECORDED = frozenset({"cost_centre_id"})
 _REQUIRED = ("title", "vendor_id", "requester_id")
 
 
@@ -410,11 +422,45 @@ def _clean_line(values: Mapping[str, Any], prefix: str) -> _Cleaned:  # noqa: C9
     return out
 
 
+async def _cost_centre_errors(  # noqa: PLR0911 - one answer per way a cost centre is named
+    session: AsyncSession, values: dict[str, Any], current: PurchaseOrder | None
+) -> list[FieldError]:
+    """The cost centre (organization's, D-231), checked, with its ID and code both kept.
+
+    By ID from the picker, or by code or name from an older client or the API; an unknown text
+    is refused, never made into a cost centre on the fly. The order's current centre may stay
+    even when retired; a new one must be active.
+    """
+    kept = None if current is None else current.cost_centre_id
+    if "cost_centre_id" in values:
+        chosen = values["cost_centre_id"]
+        if chosen is None:
+            values["cost_centre"] = None
+            return []
+        problem = await cost_centre_problem(session, chosen, current=kept)
+        if problem is not None:
+            return [_error("cost_centre_id", problem)]
+        values["cost_centre"] = (await cost_centre_refs(session, [chosen]))[chosen].code
+        return []
+    if "cost_centre" not in values:
+        return []
+    if values["cost_centre"] is None:
+        values["cost_centre_id"] = None
+        return []
+    found = await find_cost_centre(session, values["cost_centre"])
+    if found is None:
+        return [_error("cost_centre", "cost_centre_unknown")]
+    if not found.is_active and found.id != kept:
+        return [_error("cost_centre", "cost_centre_inactive")]
+    values["cost_centre_id"], values["cost_centre"] = found.id, found.code
+    return []
+
+
 async def _check_refs(
-    session: AsyncSession, values: Mapping[str, Any], current: PurchaseOrder | None
+    session: AsyncSession, values: dict[str, Any], current: PurchaseOrder | None
 ) -> list[FieldError]:
     """What the fields point at exists and may be used; a contract is the vendor's own."""
-    errors: list[FieldError] = []
+    errors: list[FieldError] = await _cost_centre_errors(session, values, current)
     if "vendor_id" in values:
         problem = await vendor_problem(
             session, values["vendor_id"], current=None if current is None else current.vendor_id
@@ -478,7 +524,7 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, the changes, how, why,
         record_id=row.id,
         version=row.version,
         kind=_KIND[action],
-        changes=changes,
+        changes=[c for c in changes if c.field not in UNRECORDED],
         source=source,
         reason=reason,
     )
@@ -573,7 +619,7 @@ async def create_order(
     row = PurchaseOrder(
         id=new_id(),
         tenant_id=_tenant(session),
-        display_id=await next_display_id(session, rules.DISPLAY_PREFIX),
+        display_id=await po_settings.next_po_number(session),  # the tenant's format (D-234)
         status=PoStatus.DRAFT,
         currency=await base_currency(session),
         created_by=subject.user_id,
@@ -758,12 +804,6 @@ async def remove_line(  # noqa: PLR0913 - the order, the line, the If-Match and 
     return row
 
 
-async def approval_needed(session: AsyncSession, row: PurchaseOrder) -> bool:
-    """Whether a submitted order waits for approvers. None are set up until B2 (ADR-060)."""
-    del session, row
-    return False
-
-
 async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the source
     session: AsyncSession,
     subject: Subject,
@@ -802,11 +842,28 @@ async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the s
         problems = rules.cancel_problems(row.status, lines)
     if problems:
         raise Conflict(code="purchase_order_action_refused", params={"reason": problems[0]})
+    # B2: route BEFORE moving, so an order the limits can't route is refused unchanged.
+    plan = (
+        await po_approvals.plan_for(session, row, subject.user_id)
+        if action == PoAction.SUBMIT
+        else None
+    )
+    was_pending = row.status == PoStatus.PENDING_APPROVAL
     await _move(session, subject, row, target, source=source, reason=reason)
-    if action == PoAction.SUBMIT and not await approval_needed(session, row):
-        # No approval stages for this order: approved at once, recorded as the system's step.
-        await _move(session, None, row, PoStatus.APPROVED, source="system")
+    if action == PoAction.SUBMIT:
+        if plan is None:
+            # No band for this order: approved at once, recorded as the system's step.
+            await _move(session, None, row, PoStatus.APPROVED, source="system")
+        else:
+            await po_approvals.request(session, subject, row, plan)  # a new round each submit
+    elif was_pending and action in (PoAction.WITHDRAW, PoAction.CANCEL):
+        await po_approvals.cancel(session, subject, row)  # its open approval ends
     return row
+
+
+async def move_by_system(session: AsyncSession, row: PurchaseOrder, target: str) -> None:
+    """The approvers' decision (B2: the engine's event), recorded as the system's step."""
+    await _move(session, None, row, target, source="system")
 
 
 async def _move(  # noqa: PLR0913 - the order, who, where to, how and why
@@ -874,6 +931,16 @@ async def order_count_of(session: AsyncSession, vendor_id: uuid.UUID) -> int:
     count = await session.scalar(
         select(func.count()).where(
             PurchaseOrder.vendor_id == vendor_id, PurchaseOrder.deleted_at.is_(None)
+        )
+    )
+    return int(count or 0)
+
+
+async def cost_centre_order_count(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
+    """How many live orders name a cost centre (organization can't delete it while any do)."""
+    count = await session.scalar(
+        select(func.count()).where(
+            PurchaseOrder.cost_centre_id == cost_centre_id, PurchaseOrder.deleted_at.is_(None)
         )
     )
     return int(count or 0)

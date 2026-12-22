@@ -1,0 +1,38 @@
+"""The showcase's purchasing demo data (WP-065; the coordinator, 2026-12-16), without a database.
+
+The personas keep separation of duties, every right the roles name exists, and the contracts
+show what the 8 Jan demo needs.
+"""
+
+from app.core.modules import ModuleRegistry, discover_modules
+from app.modules.identity_access import build_catalogue
+from tooling import showcase_procurement as procurement
+from tooling import showcase_seed as seed
+
+
+def test_neither_purchasing_persona_is_the_admin_or_the_approver() -> None:
+    holders = set(seed.PURCHASING_PEOPLE.values())
+    assert seed.ADMIN not in holders
+    assert seed.APPROVER not in holders
+    assert len(holders) == len(seed.PURCHASING_PEOPLE)  # the buyer is not the finance person
+    assert set(seed.PURCHASING_PEOPLE) == set(procurement.ROLES)
+    # Both already use the console: giving a custom role to a requester would move them off
+    # the portal (D-129), and Rabia's and Tariq's portal journeys are demoed.
+    assert all("requester" not in person.roles for person in holders)
+
+
+def test_every_right_the_roles_name_exists_and_the_buyer_never_sees_prices() -> None:
+    known = set(build_catalogue(ModuleRegistry.from_specs(discover_modules())).permissions)
+    for _, rights in procurement.ROLES.values():
+        assert set(rights) <= known, set(rights) - known
+    _, buyer = procurement.ROLES[procurement.BUYER]
+    assert "purchase_orders.view_costs" not in buyer
+
+
+def test_the_contracts_show_a_renewal_soon_an_auto_renewal_and_dell() -> None:
+    contracts = procurement.CONTRACTS
+    assert any(c.ends_in_days <= 30 for c in contracts)  # the reminder shows (REQ-CON-006)
+    assert any(c.auto_renew_months for c in contracts)  # REQ-CON-008
+    assert any(c.vendor == "Dell Technologies" for c in contracts)  # the demo POs' vendor
+    assert {c.vendor for c in contracts} <= set(procurement.VENDORS)
+    assert len({c.name for c in contracts}) == len(contracts)  # idempotent by name

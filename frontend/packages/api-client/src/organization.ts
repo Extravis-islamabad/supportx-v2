@@ -54,6 +54,17 @@ function list(kind: StructureKind) {
 }
 
 /** Every site / group / department / desk, inactive ones included (marked `disabled`). */
+/** What would still route to a support group (REQ-ADM-032): read before disabling it, to warn. */
+export type GroupUsedBy = components['schemas']['UsedByOut'];
+
+export function groupUsedBy(groupId: string): Promise<Record<string, GroupUsedBy>> {
+  return call(
+    api.GET('/api/v1/organization/groups/{unit_id}/used-by', {
+      params: { path: { unit_id: groupId } },
+    }),
+  );
+}
+
 export function useStructure<K extends StructureKind>(kind: K, enabled = true, silent = false) {
   return useQuery({
     // `silent`: a screen where the list only feeds optional filters reports nothing itself.

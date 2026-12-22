@@ -77,6 +77,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/approval-delegations/{delegation_id}/end` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/approvals/settings` | signed_in | - | - |
 | PATCH | `/api/v1/approvals/settings` | signed_in | - | - |
+| GET | `/api/v1/approvals/subjects/decided` | signed_in | - | - |
+| GET | `/api/v1/approvals/subjects/mine` | signed_in | - | - |
+| POST | `/api/v1/approvals/{approval_id}/decision` | signed_in | - | - |
 | GET | `/api/v1/assets` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/acknowledgements/{acknowledgement_id}/answer` | signed_in | - | `assets` (module) |
@@ -1004,6 +1007,10 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/organization/branding/check` | `branding.manage` | branding.manage: all | - |
 | GET | `/api/v1/organization/branding/settings` | `branding.manage` | branding.manage: all | - |
 | PUT | `/api/v1/organization/branding/settings` | `branding.manage` | branding.manage: all | - |
+| GET | `/api/v1/organization/cost-centres` | signed_in | - | - |
+| POST | `/api/v1/organization/cost-centres` | `cost_centres.manage` | cost_centres.manage: all | - |
+| DELETE | `/api/v1/organization/cost-centres/{cost_centre_id}` | `cost_centres.manage` | cost_centres.manage: all | - |
+| PATCH | `/api/v1/organization/cost-centres/{cost_centre_id}` | `cost_centres.manage` | cost_centres.manage: all | - |
 | GET | `/api/v1/organization/departments` | `departments.view` | departments.view: all | - |
 | POST | `/api/v1/organization/departments` | `departments.manage` | departments.manage: all | - |
 | DELETE | `/api/v1/organization/departments/{department_id}` | `departments.manage` | departments.manage: all | - |
@@ -1022,6 +1029,7 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/organization/groups/{unit_id}` | `groups.manage` | groups.manage: all | - |
 | DELETE | `/api/v1/organization/groups/{unit_id}/members/{user_id}` | `groups.manage` | groups.manage: all | - |
 | PUT | `/api/v1/organization/groups/{unit_id}/members/{user_id}` | `groups.manage` | groups.manage: all | - |
+| GET | `/api/v1/organization/groups/{unit_id}/used-by` | `groups.manage` | groups.manage: all | - |
 | GET | `/api/v1/organization/settings` | signed_in | - | - |
 | PATCH | `/api/v1/organization/settings` | signed_in | - | - |
 | GET | `/api/v1/organization/sites` | `sites.view` | sites.view: all | - |
@@ -1041,6 +1049,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/people/{user_id}/legal-hold/lift` | `audit.manage_holds` | audit.manage_holds: all | - |
 | GET | `/api/v1/people/{user_id}/uploads` | `people.erase` | people.erase: all | - |
 | GET | `/api/v1/permissions` | `roles.view` | roles.view: all | - |
+| GET | `/api/v1/portal/approvals` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/changes` | signed_in | - | `change` (module) |
 | POST | `/api/v1/portal/changes` | signed_in | - | `change` (module) |
 | GET | `/api/v1/portal/changes/templates` | signed_in | - | `change` (module) |
@@ -1242,6 +1251,10 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/worklogs` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | PATCH | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/procurement/approval-limits` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/approval-limits` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/approval-limits/{limit_id}` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/approval-limits/{limit_id}` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contract-types` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contract-types` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/contract-types/{type_id}` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
@@ -1253,6 +1266,8 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/renew` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}/renewals` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/restore` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/{action}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
@@ -1260,11 +1275,18 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/approval` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/receipts` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/receipts` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/restore` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/receivable-orders` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/receivable-orders/{order_id}` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
@@ -1678,6 +1700,42 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/sla/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PUT | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| POST | `/api/v1/software/allocations/{allocation_id}/release` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/categories` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/categories` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/categories/{category_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/compliance` | `software.view` | software.view: all | `assets` (module, permission) |
+| GET | `/api/v1/software/installations` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/installations` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/installations/{installation_id}/uninstall` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licence-types` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licence-types` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}` | `software.view` | software.view: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}/allocations` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/allocations` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}/rights` | `software.view` | software.view: all | `assets` (module, permission) |
+| PUT | `/api/v1/software/licences/{licence_id}/rights` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/manufacturers` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| POST | `/api/v1/software/manufacturers/{manufacturer_id}/merge` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/titles` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/titles` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/titles/{title_id}` | `software.view` | software.view: all | `assets` (module, permission) |
+| PATCH | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/titles/{title_id}/auto-allocate` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/titles/{title_id}/compliance` | `software.view` | software.view: all | `assets` (module, permission) |
+| PUT | `/api/v1/software/titles/{title_id}/members` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/types` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/types` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| DELETE | `/api/v1/software/types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | GET | `/api/v1/surveys/definitions` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/validate` | signed_in | - | - |
@@ -1738,6 +1796,9 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | asset_manager | `groups.view` | all | all |
 | asset_manager | `profile.edit` | own | own |
 | asset_manager | `sites.view` | all | all |
+| asset_manager | `software.manage` | all | all |
+| asset_manager | `software.reveal_keys` | all | all |
+| asset_manager | `software.view` | all | all |
 | asset_manager | `users.view` | all | all |
 | auditor | `audit.export` | all | all |
 | auditor | `audit.verify` | all | all |
@@ -2140,6 +2201,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | team_lead | `requests.view` | group | group |
 | team_lead | `sites.view` | all | all |
 | team_lead | `sla.view` | all | all |
+| team_lead | `software.view` | all | all |
 | team_lead | `users.view` | all | all |
 | team_lead | `vendors.view` | all | all |
 | team_lead | `workflows.run` | all | all |
@@ -2227,6 +2289,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `requests.view` | all | all |
 | technician | `sites.view` | all | all |
 | technician | `sla.view` | all | all |
+| technician | `software.view` | all | all |
 | technician | `users.view` | all | all |
 | technician | `vendors.view` | all | all |
 | technician | `workflows.run` | all | all |
@@ -2296,6 +2359,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `contracts.edit` | all | all |
 | tenant_admin | `contracts.view` | all | all |
 | tenant_admin | `contracts.view_costs` | all | all |
+| tenant_admin | `cost_centres.manage` | all | all |
 | tenant_admin | `dashboards.create` | own | own |
 | tenant_admin | `dashboards.manage_defaults` | all | all |
 | tenant_admin | `dashboards.share` | all | all |
@@ -2377,9 +2441,11 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `problems.view_root_cause` | all | all |
 | tenant_admin | `profile.edit` | own | own |
 | tenant_admin | `purchase_orders.cancel` | all | all |
+| tenant_admin | `purchase_orders.configure` | all | all |
 | tenant_admin | `purchase_orders.create` | all | all |
 | tenant_admin | `purchase_orders.delete` | all | all |
 | tenant_admin | `purchase_orders.edit` | all | all |
+| tenant_admin | `purchase_orders.receive` | all | all |
 | tenant_admin | `purchase_orders.view` | all | all |
 | tenant_admin | `purchase_orders.view_costs` | all | all |
 | tenant_admin | `releases.add_note` | all | all |
@@ -2437,6 +2503,10 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sites.view` | all | all |
 | tenant_admin | `sla.manage` | all | all |
 | tenant_admin | `sla.view` | all | all |
+| tenant_admin | `software.configure` | all | all |
+| tenant_admin | `software.manage` | all | all |
+| tenant_admin | `software.reveal_keys` | all | all |
+| tenant_admin | `software.view` | all | all |
 | tenant_admin | `surveys.manage` | all | all |
 | tenant_admin | `surveys.view_results` | all | all |
 | tenant_admin | `users.manage` | all | all |

@@ -1,13 +1,18 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeApi,
+  fakeEntitlements,
+  fakePortalInbox,
+  fakeSession,
+} from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from './App';
 
-// WP-045d S4a (REQ-CHG-109): a requester follows the changes they raised, live, and an
+// WP-045d S4a (partial REQ-CHG-109): a requester follows the changes they raised, live, and an
 // approver decides a change from the portal's approvals (AC3).
 
 let restore: () => void = () => undefined;
@@ -126,7 +131,7 @@ describe('portal: my changes', () => {
   });
 });
 
-describe('portal approvals: changes (REQ-CHG-109 AC3)', () => {
+describe('portal approvals: changes (partial REQ-CHG-109 AC3)', () => {
   it('decides a change approval through the change route', async () => {
     window.history.pushState({}, '', '/approvals');
     const approval = {
@@ -149,6 +154,9 @@ describe('portal approvals: changes (REQ-CHG-109 AC3)', () => {
       'GET /api/v1/service-requests/my-approvals': { body: { items: [], people: {} } },
       'GET /api/v1/service-requests/my-approvals/decided': { body: { items: [], people: {} } },
       'GET /api/v1/changes/my-approvals': { body: { items: [approval], people: {} } },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ changes: { items: [approval], people: {} } }),
+      },
       [decision]: { body: { ...approval, state: 'approved' } },
     });
     render(<App />);

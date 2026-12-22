@@ -2,40 +2,64 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
+  Card,
   Checkbox,
+  Col,
+  Collapse,
   Empty,
+  Flex,
   Form,
   Input,
   List,
   Modal,
-  Space,
-  Tag,
+  Row,
+  Segmented,
+  Skeleton,
   Typography,
 } from 'antd';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
 
 import {
+  portalKeys,
   serviceRequestKeys,
   typeApprovalsKey,
   useApproveMany,
-  useMyApprovals,
   useMyDecidedApprovals,
-  useMyTypeApprovals,
+  usePortalInbox,
+  usePortalSummary,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
-import { lengthLimit, reportError, useDateTime, useLabel } from '@supportx/ui';
+import {
+  CatalogIcon,
+  FilterBar,
+  KpiTile,
+  ListPage,
+  PageHeader,
+  ToneTag,
+  lengthLimit,
+  reportError,
+  useDateTime,
+  useLabel,
+  type Tone,
+} from '@supportx/ui';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 import { usePreviewMode } from '../../preview/previewMode';
+import { ApprovalCard } from './ApprovalCard';
 import { DecisionDialog, type Waiting } from './DecisionDialog';
+import { OtherApprovals } from './OtherApprovals';
+import { isOld, waitedMs } from './waiting';
 
-// What waits for me and what I decided (under my approvals), and changes waiting for me (§8.3).
-const COVERS = [serviceRequestKeys.myApprovals, typeApprovalsKey('changes')] as const;
+// The one inbox list and its count (under portalKeys.all), and what I decided (§8.3).
+const COVERS = [portalKeys.all, serviceRequestKeys.myApprovals] as const;
 
 const COMMENT_MAX = 4000;
 const BULK_MAX = 20; // D-143: approve at most this many at once
 const MY_APPROVALS_CHANGED = 'work_items.my_approvals_changed';
+const DECIDED_TONES: Partial<Record<string, Tone>> = {
+  approved: 'success',
+  rejected: 'error',
+};
 
 /**
  * Approvals waiting for you, in the portal (WP-030 s2, REQ-PRT-008, REQ-SR-025): a
@@ -47,12 +71,22 @@ export function ApprovalsPage() {
   const t = useLabel();
   // PRT-032: a preview shows the decisions but never makes one (lane C).
   const preview = usePreviewMode();
-  const { format } = useDateTime();
+  const { format, isToday } = useDateTime();
   const queryClient = useQueryClient();
   const listFormat = useListFormat();
-  const mine = useMyApprovals();
-  // Optional: without changes on the plan it answers with an error and simply lists none.
-  const changes = useMyTypeApprovals('changes');
+  // Haider 12-16: ONE list (service requests, changes, other records) from the same service
+  // call as the summary's count, which the header, the home tile and the menu badge all show.
+  const inbox = usePortalInbox();
+  const summary = usePortalSummary();
+  // Every page loaded so far, merged (each page is oldest first across all kinds).
+  const pages = inbox.data?.pages ?? [];
+  const merged = <T extends { items: unknown[]; people: object }>(parts: T[]) => ({
+    items: parts.flatMap((part) => part.items) as T['items'],
+    people: Object.assign({}, ...parts.map((part) => part.people)) as T['people'],
+  });
+  const mine = { data: merged(pages.map((p) => p.service_requests)), isLoading: inbox.isLoading };
+  const changes = { data: merged(pages.map((p) => p.changes)) };
+  const others = pages.flatMap((p) => p.subjects.items);
   const decided = useMyDecidedApprovals();
   const approveMany = useApproveMany();
   // Bulk approve (WP-032 D6, REQ-PRT-008 AC1): the ones ticked, confirmed by name, one comment.
@@ -61,9 +95,25 @@ export function ApprovalsPage() {
   const [bulkComment, setBulkComment] = useState('');
   const [skipped, setSkipped] = useState<string[]>([]);
   const [open, setOpen] = useState<{ item: Waiting; decision: 'approve' | 'reject' }>();
+  // Haider's portal pass (12-15): filter by type, text and age, all in this browser (the inbox
+  // holds only what waits for me, a short list).
+  const [kind, setKind] = useState<'all' | Waiting['type']>('all');
+  const [query, setQuery] = useState('');
+  const [onlyOld, setOnlyOld] = useState(false);
+  // Waiting times stay current while the page is open (as the console's SLA tags).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 60_000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
   const refresh = (type: string) => {
     if (type === MY_APPROVALS_CHANGED) {
       // A request withdrawn meanwhile leaves the inbox live (AC3).
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
       void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
       void queryClient.invalidateQueries({ queryKey: typeApprovalsKey('changes') });
     }
@@ -81,10 +131,15 @@ export function ApprovalsPage() {
     { covers: COVERS },
   );
   const items: Waiting[] = [
-    ...(mine.data?.items ?? []).map((a) => ({ ...a, type: 'service-requests' as const })),
-    ...(changes.data?.items ?? []).map((a) => ({ ...a, type: 'changes' as const })),
-  ];
-  const people = { ...(changes.data?.people ?? {}), ...(mine.data?.people ?? {}) };
+    ...mine.data.items.map((a) => ({ ...a, type: 'service-requests' as const })),
+    ...changes.data.items.map((a) => ({ ...a, type: 'changes' as const })),
+    // Oldest waiting first across both kinds (Haider, 12-15): what waited longest is decided first.
+  ].sort((x, y) => x.created_at.localeCompare(y.created_at));
+  const people = {
+    ...(decided.data?.people ?? {}),
+    ...changes.data.people,
+    ...mine.data.people,
+  };
   const chosen = items.filter((a) => picked.includes(a.approval_id));
   // Bulk approval never asks a comment an item requires of its own: those are decided one by one.
   const bulkable = items.filter((a) => a.type === 'service-requests' && !a.comments_required);
@@ -92,154 +147,299 @@ export function ApprovalsPage() {
   const close = () => {
     setOpen(undefined);
   };
+  const nameOf = (a: Waiting) => people[a.on_behalf_of_id ?? a.requester_id]?.display_name ?? '';
+  const wanted = query.trim().toLowerCase();
+  const shown = items.filter(
+    (a) =>
+      (kind === 'all' || a.type === kind) &&
+      (!onlyOld || isOld(waitedMs(a.created_at, now))) &&
+      (wanted === '' ||
+        a.display_id.toLowerCase().includes(wanted) ||
+        a.subject.toLowerCase().includes(wanted)),
+  );
+  const old = items.filter((a) => isOld(waitedMs(a.created_at, now))).length;
+  const decidedToday = pastItems.filter(
+    (a) => a.decided_at != null && isToday(a.decided_at),
+  ).length;
+  const loading = mine.isLoading;
+  // The same number as the tile and the badge: the summary's exact total, from the one list.
+  const waitingCount = summary.data?.approvals ?? items.length + others.length;
+  // More wait than the pages loaded so far: say how many are shown, and load the next page.
+  const shownCount = items.length + others.length;
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Typography.Title level={1}>{t('portal.approvals.title')}</Typography.Title>
-      {skipped.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          closable
-          onClose={() => {
-            setSkipped([]);
-          }}
-          data-testid="portal-approvals-skipped"
-          message={t('portal.approvals.skipped', { ids: listFormat(skipped, 'conjunction') })}
-        />
-      )}
-      {bulkable.length > 1 && (
-        <Space wrap>
-          <Checkbox
-            checked={picked.length > 0 && picked.length === Math.min(bulkable.length, BULK_MAX)}
-            indeterminate={picked.length > 0 && picked.length < Math.min(bulkable.length, BULK_MAX)}
-            onChange={(e) => {
-              setPicked(
-                e.target.checked ? bulkable.slice(0, BULK_MAX).map((a) => a.approval_id) : [],
-              );
-            }}
-            data-testid="portal-approvals-pick-all"
-          >
-            {t('portal.approvals.pick_all', { max: BULK_MAX })}
-          </Checkbox>
-          <PreviewLocked>
-            <Button
-              type="primary"
-              disabled={picked.length === 0}
+    <ListPage
+      testId="portal-approvals-page"
+      header={<PageHeader title={t('portal.approvals.title')} count={waitingCount} />}
+      kpis={
+        <Row gutter={[12, 12]}>
+          <Col xs={12} md={8}>
+            <KpiTile
+              label={t('portal.approvals.kpi_waiting')}
+              value={waitingCount}
+              testId="portal-approvals-kpi-waiting"
+            />
+          </Col>
+          <Col xs={12} md={8}>
+            <KpiTile
+              label={t('portal.approvals.kpi_old')}
+              value={old}
+              tone={old > 0 ? 'warning' : 'default'}
               onClick={() => {
-                setConfirming(true);
+                setOnlyOld(true);
               }}
-              data-testid="portal-approvals-approve-picked"
+              testId="portal-approvals-kpi-old"
+            />
+          </Col>
+          <Col xs={24} md={8}>
+            <KpiTile
+              label={t('portal.approvals.kpi_decided_today')}
+              value={decidedToday}
+              tone={decidedToday > 0 ? 'success' : 'default'}
+              testId="portal-approvals-kpi-decided"
+            />
+          </Col>
+        </Row>
+      }
+      filters={
+        <FilterBar
+          view={
+            changes.data.items.length > 0 ? (
+              <Segmented<'all' | Waiting['type']>
+                value={kind}
+                onChange={(value) => {
+                  setKind(value);
+                }}
+                options={[
+                  { value: 'all', label: t('portal.approvals.type_all') },
+                  { value: 'service-requests', label: t('portal.approvals.type_requests') },
+                  { value: 'changes', label: t('portal.approvals.type_changes') },
+                ]}
+                data-testid="portal-approvals-kind"
+              />
+            ) : undefined
+          }
+          search={
+            <Input.Search
+              allowClear
+              value={query}
+              placeholder={t('portal.approvals.search')}
+              aria-label={t('portal.approvals.search')}
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+              style={{ maxWidth: 320 }}
+              data-testid="portal-approvals-search"
+            />
+          }
+          quick={
+            <Checkbox
+              checked={onlyOld}
+              onChange={(e) => {
+                setOnlyOld(e.target.checked);
+              }}
+              data-testid="portal-approvals-only-old"
             >
-              {t('portal.approvals.approve_picked', { count: picked.length })}
-            </Button>
-          </PreviewLocked>
-        </Space>
+              {t('portal.approvals.only_old')}
+            </Checkbox>
+          }
+          selection={
+            bulkable.length > 1 ? (
+              <Checkbox
+                checked={picked.length > 0 && picked.length === Math.min(bulkable.length, BULK_MAX)}
+                indeterminate={
+                  picked.length > 0 && picked.length < Math.min(bulkable.length, BULK_MAX)
+                }
+                onChange={(e) => {
+                  setPicked(
+                    e.target.checked ? bulkable.slice(0, BULK_MAX).map((a) => a.approval_id) : [],
+                  );
+                }}
+                data-testid="portal-approvals-pick-all"
+              >
+                {t('portal.approvals.pick_all', { max: BULK_MAX })}
+              </Checkbox>
+            ) : undefined
+          }
+        />
+      }
+      alerts={
+        <>
+          {skipped.length > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              closable
+              onClose={() => {
+                setSkipped([]);
+              }}
+              data-testid="portal-approvals-skipped"
+              message={t('portal.approvals.skipped', {
+                ids: listFormat(skipped, 'conjunction'),
+              })}
+            />
+          )}
+          {bulkable.length > 1 && bulkable.length < items.length && (
+            <Typography.Text type="secondary" data-testid="portal-approvals-one-at-a-time">
+              {t('portal.approvals.one_at_a_time')}
+            </Typography.Text>
+          )}
+        </>
+      }
+    >
+      {loading ? (
+        <Row gutter={[16, 16]} data-testid="portal-approvals-loading">
+          {[0, 1, 2].map((n) => (
+            <Col key={n} xs={24} md={12} xl={8}>
+              <Card size="small">
+                <Skeleton active avatar paragraph={{ rows: 3 }} />
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      ) : items.length === 0 && others.length === 0 ? (
+        <Card data-testid="portal-approvals">
+          <Empty
+            description={
+              <Flex vertical gap={4}>
+                <Typography.Text strong>{t('requests.no_approvals_waiting')}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {t('portal.approvals.empty_hint')}
+                </Typography.Text>
+              </Flex>
+            }
+          />
+        </Card>
+      ) : shown.length === 0 && items.length > 0 ? (
+        <Card data-testid="portal-approvals">
+          <Empty description={t('portal.approvals.no_match')} />
+        </Card>
+      ) : (
+        <Row gutter={[16, 16]} data-testid="portal-approvals">
+          {shown.map((a) => (
+            <Col key={a.approval_id} xs={24} md={12} xl={8}>
+              <ApprovalCard
+                approval={a}
+                personName={nameOf(a)}
+                now={now}
+                pick={
+                  bulkable.length > 1 && bulkable.includes(a)
+                    ? {
+                        checked: picked.includes(a.approval_id),
+                        disabled: !picked.includes(a.approval_id) && picked.length >= BULK_MAX,
+                        onChange: (checked) => {
+                          setPicked(
+                            checked
+                              ? [...picked, a.approval_id]
+                              : picked.filter((id) => id !== a.approval_id),
+                          );
+                        },
+                      }
+                    : undefined
+                }
+                onDecide={(decision) => {
+                  setOpen({ item: a, decision });
+                }}
+              />
+            </Col>
+          ))}
+        </Row>
       )}
-      <List
-        loading={mine.isLoading}
-        dataSource={items}
-        data-testid="portal-approvals"
-        locale={{ emptyText: <Empty description={t('requests.no_approvals_waiting')} /> }}
-        renderItem={(a) => (
-          <List.Item key={a.approval_id} data-testid={`portal-approval-${a.display_id}`}>
-            <Space direction="vertical" size={4} style={{ width: '100%' }}>
-              <Space>
-                {bulkable.length > 1 && bulkable.includes(a) && (
-                  <Checkbox
-                    aria-label={t('portal.approvals.pick', { id: a.display_id })}
-                    checked={picked.includes(a.approval_id)}
-                    disabled={!picked.includes(a.approval_id) && picked.length >= BULK_MAX}
-                    onChange={(e) => {
-                      setPicked(
-                        e.target.checked
-                          ? [...picked, a.approval_id]
-                          : picked.filter((id) => id !== a.approval_id),
-                      );
-                    }}
-                    data-testid={`portal-approval-pick-${a.display_id}`}
-                  />
-                )}
-                {/* What is asked opens read-only before deciding (QA10-P2-06); a change's
-                    approver decides from its summary here, as the portal shows a change to its
-                    requester only. */}
-                {a.type === 'service-requests' ? (
-                  <Link
-                    // Opened from Approvals, it stays in that context: the nav marks Approvals and
-                    // the page offers the decision (QA 12-14 R4-2).
-                    to={`/service-requests/${a.record_id}?from=approvals`}
-                    data-testid={`portal-approval-open-${a.display_id}`}
-                  >
-                    <Typography.Text strong>
-                      <span dir="ltr">{a.display_id}</span> · <bdi>{a.subject}</bdi>
-                    </Typography.Text>
-                  </Link>
-                ) : (
-                  <Typography.Text strong>
-                    <span dir="ltr">{a.display_id}</span> · <bdi>{a.subject}</bdi>
-                  </Typography.Text>
-                )}
-                {a.type === 'changes' && (
-                  <Tag data-testid={`portal-approval-change-${a.display_id}`}>
-                    {t('portal.approvals.change')}
-                  </Tag>
-                )}
-                {a.origin === 'backup' && (
-                  <Tag data-testid={`portal-approval-delegated-${a.display_id}`}>
-                    {t('portal.approvals.delegated')}
-                  </Tag>
-                )}
-              </Space>
-              <Typography.Text type="secondary">
-                {t('requests.for_person', {
-                  name: people[a.on_behalf_of_id ?? a.requester_id]?.display_name ?? '',
-                })}{' '}
-                · {format(a.created_at)}
-              </Typography.Text>
-              <Space>
+      {others.length > 0 && <OtherApprovals items={others} />}
+      {inbox.hasNextPage && (
+        <Flex align="center" justify="center" gap={12} data-testid="portal-approvals-more">
+          <Typography.Text type="secondary">
+            {t('portal.approvals.showing', {
+              shown: String(shownCount),
+              total: String(waitingCount),
+            })}
+          </Typography.Text>
+          <Button
+            loading={inbox.isFetchingNextPage}
+            onClick={() => {
+              void inbox.fetchNextPage();
+            }}
+            data-testid="portal-approvals-load-more"
+          >
+            {t('portal.approvals.load_more')}
+          </Button>
+        </Flex>
+      )}
+      {picked.length > 0 && (
+        // The selection stays in reach while scrolling, as the console's list selection bar.
+        <Card
+          size="small"
+          style={{ position: 'sticky', bottom: 16, zIndex: 2 }}
+          data-testid="portal-approvals-selection"
+        >
+          <Flex gap={12} wrap align="center" justify="space-between">
+            <Typography.Text strong>
+              {t('portal.approvals.selected', { count: picked.length })}
+            </Typography.Text>
+            <Flex gap={8} wrap>
+              <Button
+                onClick={() => {
+                  setPicked([]);
+                }}
+                data-testid="portal-approvals-clear"
+              >
+                {t('portal.approvals.clear')}
+              </Button>
+              <PreviewLocked>
                 <Button
                   type="primary"
                   onClick={() => {
-                    setOpen({ item: a, decision: 'approve' });
+                    setConfirming(true);
                   }}
+                  data-testid="portal-approvals-approve-picked"
                 >
-                  {t('requests.approve')}
+                  {t('portal.approvals.approve_picked', { count: picked.length })}
                 </Button>
-                <Button
-                  danger
-                  onClick={() => {
-                    setOpen({ item: a, decision: 'reject' });
-                  }}
-                >
-                  {t('requests.reject')}
-                </Button>
-              </Space>
-            </Space>
-          </List.Item>
-        )}
-      />
+              </PreviewLocked>
+            </Flex>
+          </Flex>
+        </Card>
+      )}
       {pastItems.length > 0 && (
-        <>
-          <Typography.Title level={2} style={{ fontSize: 18 }}>
-            {t('portal.approvals.decided_title')}
-          </Typography.Title>
-          <List
-            dataSource={pastItems}
-            data-testid="portal-approvals-decided"
-            renderItem={(a) => (
-              <List.Item key={a.approval_id}>
-                <Space wrap>
-                  <Typography.Text>
-                    <span dir="ltr">{a.display_id}</span> · <bdi>{a.subject}</bdi>
-                  </Typography.Text>
-                  <Tag>{t(`approval_state.${a.state}`)}</Tag>
-                  {a.decided_at != null && (
-                    <Typography.Text type="secondary">{format(a.decided_at)}</Typography.Text>
+        <Collapse
+          ghost
+          items={[
+            {
+              key: 'decided',
+              label: (
+                <Typography.Text strong>
+                  {t('portal.approvals.decided_title')} ({pastItems.length})
+                </Typography.Text>
+              ),
+              children: (
+                <List
+                  dataSource={pastItems}
+                  data-testid="portal-approvals-decided"
+                  renderItem={(a) => (
+                    <List.Item key={a.approval_id}>
+                      <Flex gap={12} align="center" wrap style={{ width: '100%' }}>
+                        <CatalogIcon code={a.item?.icon} size={28} />
+                        <Flex vertical gap={0} style={{ minWidth: 0, flex: 1 }}>
+                          <Typography.Text>
+                            <span dir="ltr">{a.display_id}</span> · <bdi>{a.subject}</bdi>
+                          </Typography.Text>
+                          <Typography.Text type="secondary">
+                            {t('requests.for_person', {
+                              name: people[a.on_behalf_of_id ?? a.requester_id]?.display_name ?? '',
+                            })}
+                            {a.decided_at != null && <> · {format(a.decided_at)}</>}
+                          </Typography.Text>
+                        </Flex>
+                        <ToneTag tone={DECIDED_TONES[a.state] ?? 'default'}>
+                          {t(`approval_state.${a.state}`)}
+                        </ToneTag>
+                      </Flex>
+                    </List.Item>
                   )}
-                </Space>
-              </List.Item>
-            )}
-          />
-        </>
+                />
+              ),
+            },
+          ]}
+        />
       )}
       {confirming && (
         <Modal
@@ -309,6 +509,6 @@ export function ApprovalsPage() {
       {open !== undefined && (
         <DecisionDialog item={open.item} decision={open.decision} onClose={close} />
       )}
-    </Space>
+    </ListPage>
   );
 }

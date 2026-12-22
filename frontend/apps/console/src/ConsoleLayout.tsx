@@ -40,14 +40,14 @@ import {
   useLabel,
   useLicence,
   visibleNav,
+  NotificationBell,
+  usePersonalAppearance,
 } from '@supportx/ui';
 import { useTenantChannel } from '@supportx/realtime';
 
 import { AvailabilitySwitch } from './AvailabilitySwitch';
-import { usePersonalAppearance } from './personalAppearance';
 import { EventDeliveryBanner } from './EventDeliveryBanner';
 import { SupportBanner } from './SupportBanner';
-import { NotificationBell } from './notifications/NotificationBell';
 import { RemindersDrawer } from './pages/incidents/RemindersDrawer';
 import { ApprovalsDrawer } from './pages/requests/ApprovalsDrawer';
 import { NotificationsBanner } from './notifications/NotificationsBanner';
@@ -210,7 +210,9 @@ export function ConsoleLayout() {
     (group): group is NonNullable<typeof group> => group !== undefined,
   );
   const section = pathname.split('/')[1] ?? '';
-  const activeKey = section === '' ? 'home' : section;
+  // A nav item two levels deep (/purchasing/receive, Annexure B item 22) wins over its section.
+  const nested = NAV.find((item) => item.path === `/${pathname.split('/').slice(1, 3).join('/')}`);
+  const activeKey = nested?.key ?? (section === '' ? 'home' : section);
   // Where the user is (2026-10-28): the page's own crumbs, else its section; the tab says it too.
   const sectionItem = NAV.find((item) => item.key === activeKey);
   const sectionCrumbs = useMemo(
@@ -279,7 +281,7 @@ export function ConsoleLayout() {
               <>
                 {licence.has('service_request') && <ApprovalsDrawer />}
                 {licence.has('incident') && <RemindersDrawer />}
-                <NotificationBell />
+                <NotificationBell onOpen={(link) => void navigate(link)} />
                 {session.user.user_type === 'technician' && licence.has('incident') && (
                   <AvailabilitySwitch userId={session.user.id} />
                 )}

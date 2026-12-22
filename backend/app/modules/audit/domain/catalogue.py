@@ -259,6 +259,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("group.changed", AuditCategory.ORGANISATION, "organization"),
     ("group.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.created", AuditCategory.ORGANISATION, "organization"),
+    # WP-065 B7 (D-231): cost centres and their financial owners.
+    ("cost_centre.created", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.updated", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.changed", AuditCategory.ORGANISATION, "organization"),
     ("department.deleted", AuditCategory.ORGANISATION, "organization"),
     ("desk.created", AuditCategory.CONFIGURATION, "organization"),
@@ -500,6 +504,8 @@ ACTIONS: dict[str, Action] = _actions(
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
+    # ADR-060: any approval decided by its ID (another record's, or a work item's).
+    ("approval.decided", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),
@@ -732,6 +738,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("contract.items_changed", AuditCategory.RECORDS, "procurement"),
     ("contract.deleted", AuditCategory.RECORDS, "procurement"),
     ("contract.restored", AuditCategory.RECORDS, "procurement"),
+    ("contract.renewed", AuditCategory.RECORDS, "procurement"),  # WP-065 B4
     ("contract_type.created", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("contract_type.deleted", AuditCategory.CONFIGURATION, "procurement"),
@@ -742,7 +749,33 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
+    ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
+    ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5
+    ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L1, the software catalogue (REQ-SAM-001..004).
+    ("software.title_saved", AuditCategory.RECORDS, "assets"),
+    ("software.title_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.manufacturer_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.manufacturers_merged", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L2: licences and their types; every reveal of a licence's keys (REQ-SAM-011 AC2).
+    ("software.licence_saved", AuditCategory.RECORDS, "assets"),
+    ("software.licence_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.licence_keys_revealed", AuditCategory.SECURITY, "assets"),
+    # WP-065 L4: installations and licence allocation (REQ-SAM-005, -013).
+    ("software.installation_added", AuditCategory.RECORDS, "assets"),
+    ("software.installation_uninstalled", AuditCategory.RECORDS, "assets"),
+    ("software.licence_allocated", AuditCategory.RECORDS, "assets"),
+    ("software.allocation_released", AuditCategory.RECORDS, "assets"),
+    ("software.auto_allocated", AuditCategory.RECORDS, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_deleted", AuditCategory.CONFIGURATION, "assets"),

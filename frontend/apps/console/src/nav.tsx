@@ -3,11 +3,13 @@ import {
   AppstoreOutlined,
   BarChartOutlined,
   DashboardOutlined,
+  DesktopOutlined,
   BookOutlined,
   BugOutlined,
   ClusterOutlined,
   CheckSquareOutlined,
   HomeOutlined,
+  ImportOutlined,
   InboxOutlined,
   NotificationOutlined,
   RocketOutlined,
@@ -84,6 +86,25 @@ export const NAV: readonly NavItem[] = [
     icon: <ShoppingCartOutlined />,
     feature: 'procurement',
     permissions: ['purchase_orders.view'],
+  },
+  {
+    // Annexure B item 22: phone-first receiving for store-keepers, who may hold
+    // purchase_orders.receive alone (its own item, so they see it without Purchasing).
+    key: 'purchasing_receive',
+    path: '/purchasing/receive',
+    labelKey: 'nav.purchasing_receive',
+    icon: <ImportOutlined />,
+    feature: 'procurement',
+    permissions: ['purchase_orders.receive'],
+  },
+  {
+    // WP-065 L1: the software catalogue (titles, manufacturers, categories, types).
+    key: 'software',
+    path: '/software',
+    labelKey: 'nav.software',
+    icon: <DesktopOutlined />,
+    feature: 'assets',
+    permissions: ['software.view'],
   },
   {
     key: 'cmdb',

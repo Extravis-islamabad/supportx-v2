@@ -120,7 +120,23 @@ class ContractOut(BaseModel):
     currency: str = Field(description="The cost's currency: the tenant's (one until currencies).")
     site_ids: list[uuid.UUID]
     support_details: str | None
+    terms: str | None = Field(description="The terms and conditions (sanitised HTML; item 44).")
+    clauses: str | None = Field(description="Specific clauses (sanitised HTML; item 44).")
     comments: str | None
+    reminder_days: list[int] = Field(
+        description="The lead times reminders go at, longest first (the default 90/60/30/7 when"
+        " the contract set none, D-230)."
+    )
+    reminder_days_default: bool = Field(description="True: the default lead times apply.")
+    notify_ids: list[uuid.UUID] = Field(description="People told besides the owner.")
+    auto_renew: bool
+    renew_months: int | None
+    renewed_from_id: uuid.UUID | None = Field(description="The period this one renews.")
+    reminders: dict[str, bool] = Field(
+        default_factory=dict,
+        description="On a single read: the current period's reminders by lead time (days):"
+        " true sent, false passed over.",
+    )
     status_changed_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -193,7 +209,15 @@ class ContractOut(BaseModel):
             currency=row.currency,
             site_ids=list(row.site_ids or []),
             support_details=row.support_details,
+            terms=row.terms,
+            clauses=row.clauses,
             comments=row.comments,
+            reminder_days=list(rules.lead_times(row.reminder_days)),
+            reminder_days_default=row.reminder_days is None,
+            notify_ids=list(row.notify_ids or []),
+            auto_renew=row.auto_renew,
+            renew_months=row.renew_months,
+            renewed_from_id=row.renewed_from_id,
             status_changed_at=row.status_changed_at,
             created_at=row.created_at,
             updated_at=row.updated_at,
@@ -224,7 +248,19 @@ class ContractIn(BaseModel):
     cost: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     site_ids: list[uuid.UUID] = Field(default_factory=list, max_length=rules.SITES_MAX)
     support_details: str | None = Field(default=None, max_length=rules.TEXT_MAX)
+    terms: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
+    clauses: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
     comments: str | None = Field(default=None, max_length=rules.TEXT_MAX)
+    reminder_days: list[int] | None = Field(
+        default=None, max_length=rules.REMINDERS_MAX, description="null: the default 90/60/30/7."
+    )
+    notify_ids: list[uuid.UUID] = Field(default_factory=list, max_length=rules.NOTIFY_MAX)
+    auto_renew: bool = False
+    renew_months: int | None = Field(default=None, ge=1, le=rules.RENEW_MONTHS_MAX)
 
 
 class ContractPatch(BaseModel):
@@ -243,7 +279,33 @@ class ContractPatch(BaseModel):
     cost: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     site_ids: list[uuid.UUID] | None = Field(default=None, max_length=rules.SITES_MAX)
     support_details: str | None = Field(default=None, max_length=rules.TEXT_MAX)
+    terms: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
+    clauses: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
     comments: str | None = Field(default=None, max_length=rules.TEXT_MAX)
+    reminder_days: list[int] | None = Field(
+        default=None, max_length=rules.REMINDERS_MAX, description="null: back to the default."
+    )
+    notify_ids: list[uuid.UUID] | None = Field(default=None, max_length=rules.NOTIFY_MAX)
+    auto_renew: bool | None = None
+    renew_months: int | None = Field(default=None, ge=1, le=rules.RENEW_MONTHS_MAX)
+
+
+class RenewIn(BaseModel):
+    """The new period (REQ-CON-007).
+
+    From the day after the end unless given; a cost needs contracts.view_costs, else the old
+    period's carries over.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    ends_on: date
+    starts_on: date | None = None
+    cost: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
 
 
 class ContractActionIn(BaseModel):
@@ -334,7 +396,16 @@ class ContractTypePatch(BaseModel):
 
 
 # Required fields a PATCH may not clear (null means "leave it", not "clear it").
-_REQUIRED = {"name", "type_id", "vendor_id", "owner_id", "term", "starts_on"}
+_REQUIRED = {
+    "name",
+    "type_id",
+    "vendor_id",
+    "owner_id",
+    "term",
+    "starts_on",
+    "notify_ids",
+    "auto_renew",
+}
 
 
 def _cursor(after: tuple[datetime, uuid.UUID] | None) -> str | None:
@@ -358,12 +429,14 @@ def _after(cursor: str | None) -> tuple[datetime, uuid.UUID] | None:
 
 async def _out(session: AsyncSession, subject: Subject, row: Contract) -> ContractOut:
     """One contract as a single read shows it: its action states and its references' names."""
-    return ContractOut.of(
+    out = ContractOut.of(
         row,
         await service.action_states(session, subject, row),
         await contract_names.names_for(session, subject, [row]),
         cost=service.may_see_cost(subject),
     )
+    out.reminders = {str(d): sent for d, sent in (await service.reminders_of(session, row)).items()}
+    return out
 
 
 @router.get("/contract-types", summary="Contract types")
@@ -653,6 +726,59 @@ async def change_contract_items(  # noqa: PLR0913, PLR0917 - FastAPI dependencie
     )
     set_etag(response, row.version)
     return await _out(session, subject, row)
+
+
+@router.post(
+    "/contracts/{contract_id}/renew",
+    summary="Renew a contract",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        **WRITE,
+        409: {"model": ProblemDetail, "description": "version_conflict or contract_cannot_renew"},
+    },
+    dependencies=[audited("contract.renewed", object_type="contract", object_param="contract_id")],
+)
+async def renew_contract(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    contract_id: uuid.UUID,
+    body: RenewIn,
+    session: TenantSession,
+    subject: View,
+    version: ExpectedVersion,
+    response: Response,
+    request: Request,
+) -> ContractOut:
+    """The next period as a new contract (contracts.edit; If-Match: this one's version).
+
+    This one becomes renewed; covered items carry over (REQ-CON-007 AC2).
+    """
+    row = await service.renew(
+        session,
+        subject,
+        contract_id,
+        ends_on=body.ends_on,
+        starts_on=body.starts_on,
+        cost=body.cost,
+        cost_sent="cost" in body.model_fields_set,
+        expected_version=version,
+        source=source_of(request),
+    )
+    set_etag(response, row.version)
+    return await _out(session, subject, row)
+
+
+@router.get(
+    "/contracts/{contract_id}/renewals",
+    summary="A contract's periods",
+    responses={404: {"model": ProblemDetail, "description": "contract_not_found"}},
+)
+async def list_contract_renewals(
+    contract_id: uuid.UUID, session: TenantSession, subject: View
+) -> list[ContractOut]:
+    """Every period of its chain, oldest first (REQ-CON-007 AC1); costs for the cost right."""
+    rows = await service.renewals(session, subject, contract_id)
+    names = await contract_names.names_for(session, subject, rows)
+    cost = service.may_see_cost(subject)
+    return [ContractOut.of(row, names=names, cost=cost) for row in rows]
 
 
 # Last: `/{action}` would otherwise catch `/restore` and `/items` (routes match in order).

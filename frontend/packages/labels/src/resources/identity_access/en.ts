@@ -1,6 +1,7 @@
 // identity_access labels (see ../README.md). English is the reference.
 export const en = {
   'access.ask_admin': 'Ask your administrator for access.',
+  'access.grant_in_roles': 'Access is managed in Admin › Roles.',
   'access.groups': 'Support groups',
   'access.new_groups': 'New support group name',
   'access.new_sites': 'New site name',
@@ -222,6 +223,13 @@ export const en = {
   'availability.set_away_by': 'Set Away by {{name}} at {{time}}',
   'dev_persona.admin': 'Administrator',
   'dev_persona.approver': 'Approver',
+  'dev_persona.bank_admin': 'Hina Rashid — IT systems administrator',
+  'dev_persona.bank_approver': 'Mariam Javed — Head of IT (approver)',
+  'dev_persona.bank_asset_manager': 'Sadia Pervez — IT asset manager',
+  'dev_persona.bank_buyer': 'Usman Siddiqui — Procurement officer (buyer)',
+  'dev_persona.bank_contract_manager': 'Adeel Khawaja — Vendor contract manager',
+  'dev_persona.bank_finance': 'Rukhsana Tahir — Finance controller',
+  'dev_persona.bank_storekeeper': 'Faisal Butt — IT storekeeper',
   'dev_persona.lead': 'Team lead',
   'dev_persona.new_starter': 'New starter',
   'dev_persona.requester': 'Requester',
@@ -238,6 +246,7 @@ export const en = {
   'dev_sign_in.reason.keycloak_refused': 'Keycloak refused for another reason: see its log.',
   'dev_sign_in.reason.mfa_setup_required':
     'This persona must set up two-step sign-in first: run make showcase-seed to pre-enrol it.',
+  'dev_sign_in.reason.not_bank': 'This persona isn’t a member of Northwind Islamic Bank.',
   'dev_sign_in.reason.not_showcase': 'This persona isn’t a member of Showcase Company.',
   'dev_sign_in.sets_up_mfa': 'sets up two-step sign-in',
   'dev_sign_in.setup_link_sent':
@@ -246,7 +255,7 @@ export const en = {
   'dev_sign_in.unavailable':
     'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
   'dev_sign_in.warning':
-    'For the local dev stack only, as a Showcase Company persona. Never on a real installation.',
+    'For the local dev stack only, as a demo tenant’s persona. Never on a real installation.',
   'domain_check.dns_check_unavailable':
     "This installation has no DNS server configured, so the domain can't be checked automatically.",
   'domain_check.dns_unreachable':
@@ -911,6 +920,9 @@ export const en = {
   'permission.contracts.view_costs': 'See contract costs',
   'permission.contracts.view_costs.description':
     "See and set a contract's cost. Without it the cost is never shown or sent.",
+  'permission.cost_centres.manage': 'Manage cost centres',
+  'permission.cost_centres.manage.description':
+    'Add, rename, retire and remove cost centres and set their financial owners.',
   'permission.dashboards.create': 'Create dashboards',
   'permission.dashboards.create.description':
     'Make your own dashboards and copy ready-made or shared ones.',
@@ -1129,6 +1141,9 @@ export const en = {
   'permission.purchase_orders.cancel': 'Cancel purchase orders',
   'permission.purchase_orders.cancel.description':
     'Cancel a purchase order before anything arrives, with a reason.',
+  'permission.purchase_orders.configure': 'Set purchase order numbering',
+  'permission.purchase_orders.configure.description':
+    'Choose how new purchase orders are numbered: prefix, year and digits, and whether numbering restarts each year. Existing numbers never change.',
   'permission.purchase_orders.create': 'Raise purchase orders',
   'permission.purchase_orders.create.description': 'Raise a purchase order as a draft.',
   'permission.purchase_orders.delete': 'Delete purchase orders',
@@ -1137,6 +1152,9 @@ export const en = {
   'permission.purchase_orders.edit': 'Edit purchase orders',
   'permission.purchase_orders.edit.description':
     'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.receive': 'Receive goods against purchase orders',
+  'permission.purchase_orders.receive.description':
+    'Record deliveries against ordered purchase orders: quantities, serial numbers and the site. Software lines become licences.',
   'permission.purchase_orders.view': 'See purchase orders',
   'permission.purchase_orders.view.description':
     'See purchase orders, their lines and their history.',
@@ -1285,6 +1303,18 @@ export const en = {
     'Create and change working calendars, holidays and SLA policies.',
   'permission.sla.view': 'View SLA set-up',
   'permission.sla.view.description': 'See working calendars, holidays and SLA policies.',
+  'permission.software.configure': 'Configure the software catalogue',
+  'permission.software.configure.description':
+    'Keep software manufacturers (and merge them), categories and types.',
+  'permission.software.manage': 'Manage software titles',
+  'permission.software.manage.description':
+    'Add, change and remove software titles, change their type and make suites.',
+  'permission.software.reveal_keys': 'Reveal software licence keys',
+  'permission.software.reveal_keys.description':
+    'See licence keys in clear. Every reveal is recorded in the audit log.',
+  'permission.software.view': 'View the software catalogue',
+  'permission.software.view.description':
+    'See software titles, their manufacturers, categories and types.',
   'permission.surveys.manage': 'Design surveys',
   'permission.surveys.manage.description':
     'Create, edit, publish, enable and retire customer surveys.',
@@ -1336,6 +1366,7 @@ export const en = {
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'Configuration',
   'permission_module.contracts': 'Contracts',
+  'permission_module.cost_centres': 'Cost centres',
   'permission_module.dashboards': 'Dashboards',
   'permission_module.departments': 'Departments',
   'permission_module.files': 'Files',
@@ -1359,6 +1390,7 @@ export const en = {
   'permission_module.settings': 'Settings',
   'permission_module.sites': 'Sites',
   'permission_module.sla': 'SLA',
+  'permission_module.software': 'Software',
   'permission_module.surveys': 'Surveys',
   'permission_module.users': 'Users',
   'permission_module.vendors': 'Vendors',

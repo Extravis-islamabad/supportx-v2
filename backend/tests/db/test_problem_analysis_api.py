@@ -1,4 +1,4 @@
-"""A problem's analysis, impact and evidence (WP-044b s1; REQ-PRB-030, -032, -033, -070).
+"""A problem's analysis, impact and evidence (WP-044b s1; partial REQ-PRB-030, -032, -033, -070).
 
 D-140 Q7. Real Postgres.
 
@@ -38,6 +38,19 @@ async def patch(
     )
 
 
+# partial REQ-PRB-030: covers criteria 1, 2; missing: AC2 API side proven (edit_analysis false, 403
+#   on PATCH); the read-only UI for a technician without the right is not asserted (UI test covers a
+#   hidden root cause with edit allowed). AC1: UI sends only the edited field, but 'one history
+#   entry for the root cause only' is not asserted on the history. AC3 pasted image stored as
+#   attachment and surviving sanitising untested. (also: problems.test.tsx:: analysis: impact
+#   figures, a locked root cause, and symptoms ; problems.spec.ts:: analysis written in place shows
+#   live; a linked incident move)
+# partial REQ-PRB-018: covers criteria 1; missing: AC1 only shown as root cause and symptoms
+#   accepted on API create, not tied to a template with the analysis section; AC2 (template without
+#   it hides analysis on create, tab after save) not asserted
+# partial REQ-PRB-002: covers criteria 4; missing: AC1 (every test create also sends requester_id;
+#   title-only create not asserted), AC2 (every field readable/writable and usable as column, filter
+#   and report field), AC3 (system-set, non-editable source) not asserted
 async def test_the_root_cause_is_for_problem_roles_only(world: World) -> None:
     a = world.a
     made = await new_problem(
@@ -77,7 +90,7 @@ async def test_the_root_cause_is_for_problem_roles_only(world: World) -> None:
         return {c["field"] for e in page.json()["items"] for c in e["changes"]}
 
     assert {"root_cause", "symptoms"} <= await fields(a.tech_a)
-    # Who last changed each field, and when (REQ-PRB-030); the hidden one is left out.
+    # Who last changed each field, and when (partial REQ-PRB-030); the hidden one is left out.
     mine = (await world.call("GET", f"{PRB}/{record['id']}", a, a.tech_a)).json()
     last = {c["field"]: c["changed_by"] for c in mine["analysis_changes"]}
     assert last == {"root_cause": str(a.tech_a), "symptoms": str(a.tech_a)}
@@ -127,6 +140,14 @@ async def test_analysis_fields_are_for_problems_and_need_the_right_on_create(
     assert (await new_problem(world, a, a.requester2)).status_code == 201
 
 
+# partial REQ-PRB-033: covers criteria 1; missing: AC2 (total worklog time = sum of linked
+#   incidents' worklogs; only UI formatting of fake minutes) and AC3 (cost figures and hiding
+#   without cost permission) not asserted (also: problems.spec.ts:: analysis written in place shows
+#   live; a linked incident move)
+# partial REQ-PRB-032: covers criteria 2, 3; missing: AC1 (change on an affected CI in the panel)
+#   not asserted; changes are listed as a pending source. AC2: the e2e opens the evidence tab after
+#   the link, so it does not strictly prove a live add to an already-open timeline (also:
+#   problems.spec.ts:: analysis written in place shows live; a linked incident move)
 async def test_impact_and_evidence_count_only_incidents_you_may_see(world: World) -> None:
     a, b = world.a, world.b
     prb = (await new_problem(world, a, a.admin, group_id=str(a.ga))).json()
@@ -187,8 +208,12 @@ async def _merge_refusals(
     assert problem(await merge(a.tech_a, duplicate, {"id": str(uuid.uuid4())}))[0] == 404
 
 
+# partial REQ-PRB-046: covers criteria 1, 3; missing: AC1 is only partly covered: the incidents
+#   move, but nothing asserts that each incident's history names both problems. AC2 (the duplicate's
+#   analysis text kept on the target as a note naming it) is not tested. AC3 is covered: undo moves
+#   the incidents back.
 async def test_merge_moves_the_incidents_and_undo_puts_them_back(world: World) -> None:
-    """REQ-PRB-046 (WP-044b s2): merge duplicates with undo; both problems need edit."""
+    """partial REQ-PRB-046 (WP-044b s2): merge duplicates with undo; both problems need edit."""
     a, b = world.a, world.b
 
     async def made(**values: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON
@@ -289,8 +314,16 @@ async def test_merge_moves_the_incidents_and_undo_puts_them_back(world: World) -
     assert problem(await world.call("GET", f"{PRB}/{duplicate['id']}", b, b.admin))[0] == 404
 
 
+# partial REQ-PRB-043: covers criteria 2; missing: The citing test proves only unlinking (single and
+#   bulk), which no criterion names. AC1 (a bulk link of 50 from the incident list, with history on
+#   each incident and on the problem) is not tested. AC2 is only partly covered: a 409
+#   incident_has_problem error, a move offered and a move done, but nothing asserts the move is
+#   recorded on all three records. AC3 (the incident shows the problem's status, updating live) is
+#   not tested. (also: test_problems_api.py::
+#   test_one_problem_from_many_incidents_moves_only_what_was_confirmed; problems.test.tsx::
+#   QA10-P1-02: from one incident another problem causes, the mo)
 async def test_unlinking_incidents_one_or_in_bulk(world: World) -> None:
-    """REQ-PRB-043 (WP-044b s2): unlink with history on both; the incident's edit counts."""
+    """partial REQ-PRB-043 (WP-044b s2): unlink with history on both; the incident's edit counts."""
     a = world.a
     prb = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
     incidents = [await world.create(a, a.admin, group_id=str(a.ga)) for _ in range(3)]
@@ -355,8 +388,17 @@ async def test_unlinking_incidents_one_or_in_bulk(world: World) -> None:
     assert problem(on_problem)[0] == 422  # only incidents have a cause
 
 
+# partial REQ-PRB-045: covers parts of criteria only; missing: The cited test is about related
+#   problems, not releases. Release tests show the caused_problem/caused_by_release label pair on
+#   both sides, but history on both records is not asserted (AC1 incomplete). AC2 (one causing
+#   release, a second asks to replace) untested. (also: test_release_open_work.py::
+#   test_ac2_a_failed_release_makes_its_problem_and_follow_up; test_parts_api.py::
+#   test_release_links_show_on_the_record_s_side_only; problems.test.tsx:: lane C WP-058b: the
+#   release that caused the problem shows, o; releases.test.tsx:: REL-053 AC2: a failed release
+#   makes its problem, linked, and)
 async def test_related_problems_show_on_both_and_go_through_the_generic_link(world: World) -> None:
-    """REQ-PRB-045 (WP-044b s2): related problems, on both records, removable from either."""
+    """partial REQ-PRB-045 (WP-044b s2): related problems, on both records, removable from
+    either."""
     a = world.a
     one = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()
     two = (await new_problem(world, a, a.tech_a, group_id=str(a.ga))).json()

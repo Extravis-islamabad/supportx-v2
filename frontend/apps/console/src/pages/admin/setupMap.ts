@@ -78,7 +78,7 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     group: 'people_access',
     labelKey: 'nav.admin_organization',
     permission: 'sites.view',
-    listedBy: ['sites.manage', 'groups.manage', 'departments.manage'],
+    listedBy: ['sites.manage', 'groups.manage', 'departments.manage', 'cost_centres.manage'],
   },
   { key: 'roles', group: 'people_access', labelKey: 'nav.admin_roles', permission: 'roles.view' },
   {

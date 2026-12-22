@@ -1,4 +1,5 @@
-"""Changes on the stage engine over HTTP (WP-045a S1; file 05 Appendix A; REQ-CHG-023..027, -033).
+"""Changes on the stage engine over HTTP (WP-045a S1; file 05 Appendix A; partial REQ-CHG-023..027,
+-033).
 
 Real PostgreSQL with RLS. A change starts in submission on the normal path with its own CHG
 counter; only listed moves are offered; approval outcomes are the approvals code's only; cancel
@@ -52,7 +53,11 @@ async def move(
     )
 
 
-async def test_req_chg_023_a_change_starts_in_submission_with_its_own_counter(
+# partial REQ-CHG-001: covers criteria 2; missing: AC1 no engine contract suite run for the change
+#   type; AC2 only the first ID CHG-1 is asserted, prefix change keeping old IDs is tested for
+#   incidents only (test_ac4_prefix_change_keeps_old_ids); AC3 no 403 test for a tenant without the
+#   change entitlement; AC4 merge refusal on changes not tested
+async def test_a_change_starts_in_submission_with_its_own_counter(
     world: World,
 ) -> None:
     a = world.a
@@ -85,7 +90,10 @@ async def test_approval_outcomes_are_not_a_persons_move(world: World) -> None:
     assert problem(accepted)[0] == 409
 
 
-async def test_req_chg_033_cancel_needs_a_reason(world: World) -> None:
+# partial REQ-CHG-026: covers criteria 2; missing: AC1 same prompt from edit form and header not
+#   tested; AC2 refusal without a reason asserted as 422 only, the field error and the UI dialog are
+#   not asserted
+async def test_cancel_needs_a_reason(world: World) -> None:
     a = world.a
     item = await a_change(world, a)
     assert problem(await move(world, a, item, "closure_canceled"))[0] == 422
@@ -106,7 +114,7 @@ async def test_a_technician_views_and_creates_changes_from_identity_s_grants(
     assert (await world.call("GET", CHG, world.b, world.b.admin)).json()["items"] == []
 
 
-async def test_req_chg_031_the_implementation_records_completed_backed_out_or_failed(
+async def test_the_implementation_records_completed_backed_out_or_failed(
     world: World,
 ) -> None:
     from tests.db.test_release_templates_api import field_codes  # noqa: PLC0415 - shared helper
@@ -161,7 +169,7 @@ async def details(
     )
 
 
-async def test_req_chg_005_011_a_change_has_its_type_and_reason_from_its_own_lists(
+async def test_a_change_has_its_type_and_reason_from_its_own_lists(
     world: World,
 ) -> None:
     from tests.db.test_release_templates_api import field_codes  # noqa: PLC0415 - shared helper
@@ -170,7 +178,7 @@ async def test_req_chg_005_011_a_change_has_its_type_and_reason_from_its_own_lis
     item = await a_change(world, a)
     shown = await world.call("GET", f"{CHG}/{item['id']}/details", a, a.admin)
     assert shown.status_code == 200, shown.text
-    # The default template binds the normal type (REQ-CHG-022); no reason yet.
+    # The default template binds the normal type (partial REQ-CHG-022); no reason yet.
     assert (shown.json()["change_type"], shown.json()["change_reason"]) == ("normal", None)
     # A release's type is not a change's: the lists are their own.
     assert field_codes(
@@ -234,7 +242,12 @@ async def test_change_details_are_isolated_by_rls(world: World) -> None:
     assert other.status_code == 404
 
 
-async def test_req_chg_006_a_standard_change_is_approved_at_creation_and_says_why(
+# partial REQ-CHG-006: covers criteria 1, 2; missing: AC2 warning proven only as a 409 problem from
+#   the API; no console test shows the warning/confirm (no UI handling of standard_change_locked
+#   found). AC3 (only users allowed to raise the standard model can create it) has no test. (also:
+#   test_changes_api.py:: test_ac2_editing_the_plan_warns_then_makes_the_change_normal;
+#   test_changes_domain.py:: test_only_the_system_pre_approves_at_creation)
+async def test_a_standard_change_is_approved_at_creation_and_says_why(
     world: World,
 ) -> None:
     a = world.a
@@ -264,7 +277,12 @@ async def test_req_chg_006_a_standard_change_is_approved_at_creation_and_says_wh
         ("normal", "default", "submission_submitted"),
     ],
 )
-async def test_req_chg_005_the_type_s_model_picks_the_path(
+# partial REQ-CHG-009: covers criteria 1; missing: AC1 create also sends requester_id (not strictly
+#   title+type only); AC2 no test that stage/status/approval state in create or edit are refused
+#   with a problem code; AC3 only type, risk and implementation outcome shown in list/filter/report,
+#   not all fields (also: test_change_stage_fields.py::
+#   test_ac1_required_in_planning_is_asked_when_sent_for_approval)
+async def test_the_type_s_model_picks_the_path(
     world: World, change_type: str, path: str, status: str
 ) -> None:
     a = world.a
@@ -292,7 +310,16 @@ async def test_a_change_s_fields_are_checked_and_only_changes_take_them(world: W
     assert ("change_type", "not_allowed") in field_codes(incident)
 
 
-async def test_req_chg_022_five_templates_each_bind_their_type_and_path(world: World) -> None:
+# partial REQ-CHG-022: covers criteria 1, 2; missing: AC1: only the normal (default) template is
+#   taken to closure (e2e); standard, minor, major and emergency templates are only raised, never
+#   taken to closure. (also: changes.spec.ts:: QA flow 4: raise, assess, accept, plan, CAB,
+#   implement, revi)
+# partial REQ-CHG-005: covers criteria 4; missing: AC1 saving a type without a model refused not
+#   tested (domain defaults an unknown model to normal); AC2 type picker showing model and
+#   description not tested; AC3 in-use type delete/disable not tested; AC4 colours not asserted
+#   (also: test_changes_api.py:: test_the_type_s_model_picks_the_path; test_changes_domain.py::
+#   test_a_type_has_one_model_and_its_path)
+async def test_five_templates_each_bind_their_type_and_path(world: World) -> None:
     a = world.a
     listed = await world.call("GET", f"{CHG}/templates", a, a.admin)
     assert listed.status_code == 200, listed.text
@@ -325,7 +352,7 @@ async def test_req_chg_022_five_templates_each_bind_their_type_and_path(world: W
     assert shown["change_type"] == "normal"  # the default template's type
 
 
-async def test_req_chg_006_ac2_editing_the_plan_warns_then_makes_the_change_normal(
+async def test_ac2_editing_the_plan_warns_then_makes_the_change_normal(
     world: World,
 ) -> None:
     a = world.a
@@ -348,7 +375,7 @@ async def test_req_chg_006_ac2_editing_the_plan_warns_then_makes_the_change_norm
     converted = await plan(convert_to_normal=True)
     assert converted.status_code == 200, converted.text
     after = (await world.call("GET", f"{CHG}/{item['id']}", a, a.admin)).json()
-    # Not submitted again, on the normal path (REQ-CHG-006 AC2).
+    # Not submitted again, on the normal path (partial REQ-CHG-006 AC2).
     assert (after["stage_path"], after["stage"], after["status"]) == (
         "default",
         "submission",
@@ -377,7 +404,12 @@ async def test_req_chg_006_ac2_editing_the_plan_warns_then_makes_the_change_norm
     assert again.status_code == 200, again.text
 
 
-async def test_req_chg_032_implementation_completes_only_with_its_outcome(world: World) -> None:
+# partial REQ-CHG-032: covers criteria 1; missing: AC2 (backed-out change cannot close without a
+#   completed review) not asserted; only a domain test that backed out goes to review. AC3 success
+#   rate by type, template and group not asserted (only an overall success_rate total). (also:
+#   test_changes_domain.py:: test_implementation_needs_its_matching_outcome;
+#   test_change_reports.py:: test_measures_count_outcomes_with_a_stated_denominator)
+async def test_implementation_completes_only_with_its_outcome(world: World) -> None:
     a = world.a
     item = (await new_change(world, a, a.admin, change_type="standard")).json()
     started = await move(world, a, item, "implementation_in_progress")
@@ -410,6 +442,11 @@ async def test_req_chg_032_implementation_completes_only_with_its_outcome(world:
     assert done.json()["stage"] == "review"  # implemented completes implementation
 
 
+# partial REQ-CHG-042: covers criteria 1, 2, 3; missing: AC2: the UI action shown disabled with the
+#   reason is not asserted (only an API 409). AC3: the approvals tab updating live is not asserted;
+#   only one level shown. (also: test_changes_api.py::
+#   test_approval_outcomes_are_not_a_persons_move; approvals.test.tsx:: CHG-042: each approval names
+#   its board and why, and a decisi)
 async def test_raising_acceptance_opens_the_stage_approval(world: World) -> None:
     """Appendix A's acceptance approval opens on reaching its raising status (the guard)."""
     a = world.a
@@ -445,7 +482,11 @@ async def test_raising_acceptance_opens_the_stage_approval(world: World) -> None
     assert [r["outcome"] for r in audit] == ["approved"]  # QA9-F-03 (#283)
 
 
-async def test_req_chg_036_the_line_manager_comes_from_the_requester(world: World) -> None:
+# partial REQ-CHG-036: covers criteria 1, 2; missing: AC2 empty role asserted; when the stage needs
+#   line-manager approval the system routes to administrators with reason no_holder, but the submit
+#   action explaining what is missing is not asserted (also: test_changes_api.py::
+#   test_raising_acceptance_opens_the_stage_approval)
+async def test_the_line_manager_comes_from_the_requester(world: World) -> None:
     from tests.db.test_approvals_api import manager_of  # noqa: PLC0415 - shared helper
 
     a = world.a
@@ -481,7 +522,7 @@ async def test_req_chg_036_the_line_manager_comes_from_the_requester(world: Worl
     assert await line_manager(item["id"]) == [str(a.tech_b)]
 
 
-async def test_req_chg_039_the_implementer_never_approves(world: World) -> None:
+async def test_the_implementer_never_approves(world: World) -> None:
     from tests.db.test_approvals_api import manager_of  # noqa: PLC0415 - shared helper
 
     a = world.a
@@ -509,7 +550,7 @@ async def test_req_chg_039_the_implementer_never_approves(world: World) -> None:
     assert (entry["approver_id"], entry["route_reason"]) == (None, "segregation_of_duties")
 
 
-async def test_req_chg_039_default_an_implementing_group_does_not_bar_its_members(
+async def test_default_an_implementing_group_does_not_bar_its_members(
     world: World,
 ) -> None:
     """Haider's default: only the assigned implementer and the owner may not approve.
@@ -538,7 +579,7 @@ async def test_req_chg_039_default_an_implementing_group_does_not_bar_its_member
     assert [(r["approver_id"], r["route_reason"]) for r in rows] == [(str(a.tech_a), None)]
 
 
-async def test_req_chg_039_the_change_owner_never_approves(world: World) -> None:
+async def test_the_change_owner_never_approves(world: World) -> None:
     from tests.db.test_approvals_api import manager_of  # noqa: PLC0415 - shared helper
 
     a = world.a
@@ -563,7 +604,14 @@ async def test_req_chg_039_the_change_owner_never_approves(world: World) -> None
     ]
 
 
-async def test_req_chg_002_a_change_made_from_a_problem_is_prefilled_and_linked(
+# partial REQ-CHG-002: covers criteria 1, 2, 3; missing: AC2 only the UI's create body (ci_ids) is
+#   asserted with a mocked API; no test asserts the stored change lists the CI in its CIs involved
+#   (server-side storage is tested for incidents only) (also: changes.test.tsx:: ?ci= links a known
+#   CI: its name on the form, ci_ids on creat)
+# partial REQ-PRB-044: covers criteria 1; missing: AC1 only prefill of subject and link on save; the
+#   problem's CIs filled into the change are not asserted. AC2 (linked change status shown live) and
+#   AC3 (owner notified, resolve offered on change completion) not asserted
+async def test_a_change_made_from_a_problem_is_prefilled_and_linked(
     world: World,
 ) -> None:
     from tests.db.test_release_templates_api import field_codes  # noqa: PLC0415 - shared helper
@@ -621,7 +669,11 @@ async def test_req_chg_002_a_change_made_from_a_problem_is_prefilled_and_linked(
     assert field_codes(incident) == {("from_record_id", "not_allowed")}
 
 
-async def test_req_chg_004_a_retrospective_change_enters_at_its_review(world: World) -> None:
+# partial REQ-CHG-004: covers criteria 1, 2; missing: AC1 start-in-past not asserted (only end in
+#   the future); AC2 enters review and the retrospective flag is on the record via API, but the
+#   marker in lists and in the UI is not asserted; AC3 retrospective_share is fetched in
+#   test_change_reports but its value is never asserted, no filter/count test
+async def test_a_retrospective_change_enters_at_its_review(world: World) -> None:
     from tests.db.test_release_templates_api import field_codes  # noqa: PLC0415 - shared helper
 
     a = world.a
@@ -661,7 +713,9 @@ async def test_req_chg_004_a_retrospective_change_enters_at_its_review(world: Wo
     assert rail["closure"] == "future"
 
 
-async def test_req_chg_003_a_copy_brings_what_is_chosen_and_never_approvals(
+# partial REQ-CHG-003: covers criteria 2; missing: AC1 the source has no approval decision to carry
+#   over, so none is shown dropped; AC3 only the backout plan is checked, not rollout and test plans
+async def test_a_copy_brings_what_is_chosen_and_never_approvals(
     world: World,
 ) -> None:
     a = world.a
@@ -710,6 +764,9 @@ async def test_req_chg_003_a_copy_brings_what_is_chosen_and_never_approvals(
     assert "old firmware" in backout["content"]  # AC3: as editable text
 
 
+# partial REQ-CHG-013: covers criteria 2; missing: AC1 sections save individually (per-section
+#   If-Match) but who/when history per section is not asserted; AC3 plan sanitising not tested for
+#   changes
 async def test_req_chg_093_the_plan_goes_for_approval_only_with_a_backout_plan(
     world: World,
 ) -> None:
@@ -746,7 +803,10 @@ async def test_req_chg_093_the_plan_goes_for_approval_only_with_a_backout_plan(
     del raised
 
 
-async def test_req_chg_017_an_implementation_past_its_window_shows_overdue(world: World) -> None:
+# partial REQ-CHG-017: covers criteria 1; missing: AC1 only the overdue flag on the schedule API
+#   after the end; not live on open screens, lists or calendar; AC2 one-time notification to owner
+#   and change manager not tested; AC3 absence of an editable implementation status field not tested
+async def test_an_implementation_past_its_window_shows_overdue(world: World) -> None:
     a = world.a
     item = (await new_change(world, a, a.admin, change_type="standard")).json()
     shown = (await world.call("GET", f"{CHG}/{item['id']}/schedule", a, a.admin)).json()
@@ -775,7 +835,15 @@ NINE = {
 }
 
 
-async def test_req_chg_057_060_assess_the_risk_then_override_it_with_a_reason(
+# partial REQ-CHG-060: covers criteria 1; missing: AC2: lists showing calculated and chosen risk
+#   side by side, and reports counting overrides, are not tested (list shows only the risk in
+#   force). (also: test_change_risk.py:: test_an_override_says_why_and_both_are_kept;
+#   changes.test.tsx:: CHG-060: setting the risk by hand asks why before it saves)
+# partial REQ-CHG-057: covers criteria 1, 2; missing: AC3 (editing the questionnaire keeps
+#   already-assessed changes on their version/score) not tested; only risk_version==1 is read.
+#   (also: test_change_risk.py:: test_ac2_changing_one_answer_recomputes; changes.test.tsx::
+#   CHG-057: the questionnaire scores as you answer)
+async def test_assess_the_risk_then_override_it_with_a_reason(
     world: World,
 ) -> None:
     from tests.db.test_release_templates_api import field_codes  # noqa: PLC0415 - shared helper
@@ -804,7 +872,7 @@ async def test_req_chg_057_060_assess_the_risk_then_override_it_with_a_reason(
     history = (await world.call("GET", f"{CHG}/{item['id']}/history", a, a.admin)).json()
     lines = {c["field"]: c["new"] for e in history["items"] for c in e["changes"]}
     assert lines["risk"] == "high"
-    # An override without a reason is refused; with one, both levels are kept (REQ-CHG-060).
+    # An override without a reason is refused; with one, both levels are kept (partial REQ-CHG-060).
     bare = await details(world, a, item, shown["version"], risk_chosen="low")
     assert field_codes(bare) == {("risk_reason", "reason_required")}
     chosen = await details(
@@ -865,6 +933,14 @@ async def _approve_pending(world: World, org: Org, item: dict[str, Any]) -> dict
     return dict((await world.call("GET", f"{CHG}/{item['id']}", org, org.admin)).json())
 
 
+# partial REQ-CHG-052: covers criteria 1; missing: criterion 2: no test that a rule/workflow setting
+#   approval status on a change is refused at design time (only a generic workflow sample,
+#   test_workflows_domain.py::test_system_statuses_are_refused_at_design_time); criterion 1's 'one
+#   transaction' is implied by one decision call, not asserted
+# partial REQ-CHG-024: covers criteria 1, 2; missing: AC2 offered transitions are asserted for
+#   submission_submitted and cab_rejected only, not for every status (also: test_changes_api.py::
+#   test_a_change_starts_in_submission_with_its_own_counter; test_changes_domain.py::
+#   test_a_rejected_cab_replans_only_where_there_is_planning)
 async def test_qa_flow_4_a_normal_change_end_to_end(world: World) -> None:
     """The change screens' journey (QA flow 4), as the console drives it, move by move.
 
@@ -927,7 +1003,7 @@ async def test_qa_flow_4_a_normal_change_end_to_end(world: World) -> None:
     assert (closed.json()["stage"], closed.json()["status"]) == ("closure", "closure_closed")
 
 
-async def test_req_chg_098_the_change_list_carries_each_row_s_type_and_risk(world: World) -> None:
+async def test_the_change_list_carries_each_row_s_type_and_risk(world: World) -> None:
     """The list's type and risk columns: one side map per page, the effective risk."""
     a = world.a
     item = await a_change(world, a)

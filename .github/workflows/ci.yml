@@ -471,7 +471,10 @@ jobs:
     # coordinator: about 1.5x the p95): over the last 19 green runs every shard's median was 20-24
     # min but its p95 30-33 min (slow runners), and #633's shard 1 was cut off at 35 min 9 s. The
     # shards are balanced (they follow the nightly's timings), so the limit, not the split, moved.
-    timeout-minutes: 50
+    # 60 minutes since 2026-12-16 (PLAT-ci-1, a stopgap): over 21 runs the shards' means were
+    # 32-35 min and their maxes 44-49 (the pytest step about 43 min), so #985's shard 6 timed out
+    # in coverage with every test passed. Back to 50 once coverage's cost is cut (PLAT-ci-1 (1)).
+    timeout-minutes: 60
     strategy:
       fail-fast: false # every shard reports its failures in one run
       matrix:
@@ -853,12 +856,13 @@ jobs:
         if: ${{ steps.changes.outputs.run == 'true' && steps.app.outputs.present == 'true' }}
         run: make mobile-test
 
-  # Lint, types and Vitest (about 6.5 min on a normal runner; a slow one ran them 4x slower in
-  # merge-group run 45258067785, which cut off the builds after them at the old single job's 25).
+  # Lint and types (a slow runner ran the old lint+types+Vitest job 4x slower in merge-group run
+  # 45258067785, which cut off the builds after them at the old single job's 25). Vitest is its own
+  # job since #1031's queue group hit this job's 35 min: the console's suite alone took 19 min.
   frontend-checks:
     name: frontend checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -916,9 +920,35 @@ jobs:
       - name: Type-check (tsc strict)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make frontend-typecheck
-      - name: Test (Vitest)
+
+  # Vitest in two parts side by side, beside the checks and the builds: the console's suite
+  # (1,632 tests; 19 min on the slow runner of #1031's queue group, 870 s of it module import) and
+  # every other package's. No job-level `if:` and no `needs:`, like the checks: a docs-only or
+  # mobile-only PR skips the steps and the job still ends `success` for the required check.
+  frontend-tests:
+    name: frontend tests (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [console, others]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Changes (docs-only PRs skip)
+        id: changes
+        uses: ./.github/actions/changes
+        with:
+          light: '^(docs/|mobile/|.*\.(md|mdx)$)'
+      - uses: ./.github/actions/setup-backend
         if: ${{ steps.changes.outputs.run == 'true' }}
-        run: make frontend-test
+      - uses: ./.github/actions/setup-frontend
+        if: ${{ steps.changes.outputs.run == 'true' }}
+      - name: Test (Vitest, ${{ matrix.part }})
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: make frontend-test-${{ matrix.part }}
 
   # The production builds in parallel with the checks (about 20 s plus setup on a normal runner),
   # so a slow runner on the checks can never cut them off again.
@@ -951,9 +981,9 @@ jobs:
   frontend:
     name: frontend
     # The one required check for the frontend and the mobile app (see mobile): it carries the
-    # results of both frontend jobs and of `mobile`. Always runs, so a failed, cancelled or timed-out
+    # results of the three frontend jobs and of `mobile`. Always runs, so a failed, cancelled or timed-out
     # job fails this check instead of skipping it (a skipped required check would count as passed).
-    needs: [mobile, frontend-checks, frontend-builds]
+    needs: [mobile, frontend-checks, frontend-tests, frontend-builds]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -962,19 +992,20 @@ jobs:
         env:
           MOBILE: ${{ needs.mobile.result }}
           CHECKS: ${{ needs.frontend-checks.result }}
+          TESTS: ${{ needs.frontend-tests.result }}
           BUILDS: ${{ needs.frontend-builds.result }}
-        # Only `mobile` may be skipped (its own path filter). The two frontend jobs have no job-level
+        # Only `mobile` may be skipped (its own path filter). The three frontend jobs have no job-level
         # `if:` and no `needs:`, so they always run: a docs-only or mobile-only PR skips their
         # steps and they still end `success`. Anything else from them, skipped included (in the
         # queue or anywhere), fails this check (the coordinator's condition on #591).
         run: |
-          echo "mobile: $MOBILE, frontend checks: $CHECKS, frontend builds: $BUILDS"
+          echo "mobile: $MOBILE, frontend checks: $CHECKS, frontend tests: $TESTS, frontend builds: $BUILDS"
           failed=0
           case "$MOBILE" in
             success|skipped) ;;
             *) echo "::error title=mobile::the mobile job $MOBILE"; failed=1 ;;
           esac
-          for pair in "frontend checks=$CHECKS" "frontend builds=$BUILDS"; do
+          for pair in "frontend checks=$CHECKS" "frontend tests=$TESTS" "frontend builds=$BUILDS"; do
             if [ "${pair#*=}" != success ]; then
               echo "::error title=${pair%%=*}::the ${pair%%=*} job ${pair#*=}"
               failed=1

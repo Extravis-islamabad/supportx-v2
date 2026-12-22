@@ -51,10 +51,8 @@ from app.modules.work_items.domain.templates import rules_from_json
 from app.modules.work_items.domain.types import (
     INCIDENT,
     SERVICE_REQUEST,
-    TYPES,
     Channel,
     WorkItemType,
-    WorkItemTypeCode,
 )
 from app.modules.work_items.infra.models import (
     WorkItem,
@@ -63,7 +61,7 @@ from app.modules.work_items.infra.models import (
     WorkItemStageSchedule,
     WorkItemTemplate,
 )
-from app.modules.work_items.service import catalogue, resolution, templates
+from app.modules.work_items.service import resolution, templates
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.conversations import RequesterReply, add_requester_reply
 
@@ -173,8 +171,9 @@ async def _shape(
     reach: PortalReach | None = None,
 ) -> list[PortalRecord]:
     rules = await _rules(session, {r.template_id for r in records if r.template_id is not None})
-    # The expected resolution time, only if the tenant shows it (REQ-INC-147, D5).
-    shown = DUE_TIME if records and await _shows_due_time(session, records[0].type) else frozenset()
+    # The expected resolution time, always (D-241, Haider 12-17: a requester always sees when to
+    # expect it; it was only if the tenant showed it, REQ-INC-147 D5).
+    shown = DUE_TIME
     causes = await _known_problems(session, [r.id for r in records])
     item_ids = [r.catalog_item_id for r in records if r.catalog_item_id is not None]
     theirs = await service_catalog.requester_question_keys(session, item_ids)
@@ -241,11 +240,6 @@ async def _known_problems(
 
 
 DUE_TIME = frozenset({"resolution_due_at"})
-
-
-async def _shows_due_time(session: AsyncSession, type_code: str) -> bool:
-    wtype = TYPES.get(WorkItemTypeCode(type_code))
-    return wtype is not None and (await catalogue.load(session, wtype)).portal_show_due_time
 
 
 SEARCH_WORDS = 8  # words of one search that each must appear (more are ignored)

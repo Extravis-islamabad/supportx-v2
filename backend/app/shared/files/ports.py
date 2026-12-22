@@ -44,6 +44,8 @@ class OwnerType(StrEnum):
     ASSET = "asset"  # an asset's attachments: invoices, photos (WP-049b s2, REQ-AST-050; 0131)
     KB_IMPORT = "kb_import"  # a knowledge import's uploaded file, kept for its history (0220)
     IMPORT_RUN = "import_run"  # a shared import's uploaded file (ADR-061; 0269), private (B2)
+    # A software licence's agreement and terms (WP-065, DIBPL Annexure B item 24; 0279).
+    SOFTWARE_LICENCE = "software_licence"
 
 
 class Action(StrEnum):

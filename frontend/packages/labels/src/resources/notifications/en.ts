@@ -68,6 +68,7 @@ export const en = {
   'notification_area.change': 'Changes',
   'notification_area.cmdb_ci': 'Configuration items',
   'notification_area.connector': 'Connectors',
+  'notification_area.contract': 'Contracts',
   'notification_area.custom_field': 'Custom fields',
   'notification_area.incident': 'Incidents',
   'notification_area.kb_article': 'Knowledge',
@@ -144,6 +145,8 @@ export const en = {
   'notification_event.cmdb_ci.state_changed': "A configuration item's state changed",
   'notification_event.connector.failing': 'Connector stopped working',
   'notification_event.connector.recovered': 'Connector works again',
+  'notification_event.contract.renewal_due': 'A contract you own or follow is due for renewal',
+  'notification_event.contract.renewed': 'A contract you own or follow was renewed',
   'notification_event.custom_field.seal_paused': "Sealing a sensitive field's values has paused",
   'notification_event.incident.approval_rejected': 'Approval rejected',
   'notification_event.incident.approval_requested': 'Approval requested',
@@ -267,6 +270,7 @@ export const en = {
   'notification_recipient.change_owner': 'Change owner',
   'notification_recipient.ci_owner': 'Configuration item owner',
   'notification_recipient.connector_admins': 'People who set up this connector',
+  'notification_recipient.contract_owner': 'Contract owner',
   'notification_recipient.custom_field_admins': 'Those who manage custom fields',
   'notification_recipient.delegate': 'The delegate',
   'notification_recipient.delegator': 'The approver who delegated',
@@ -564,6 +568,17 @@ export const en = {
     'Hello {{ recipient.name }},\n\n{{ record.title }} works again. Nothing else is needed.',
   'notification_template.connector.recovered.in_app': '{{ record.title }} works again',
   'notification_template.connector.recovered.subject': '{{ record.title }} works again',
+  'notification_template.contract.renewal_due.body':
+    'Hello {{ recipient.name }},\n\nThe contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} ends on {{ contract.ends_on }}, in {{ contract.days_left }} days. Renew it or let it end.',
+  'notification_template.contract.renewal_due.in_app':
+    'Renewal due in {{ contract.days_left }} days: {{ record.title }}',
+  'notification_template.contract.renewal_due.subject':
+    'Renewal due in {{ contract.days_left }} days: {{ record.display_id }} {{ record.title }}',
+  'notification_template.contract.renewed.body':
+    'Hello {{ recipient.name }},\n\nThe contract "{{ record.title }}" with {{ contract.vendor }} was renewed: the new period is {{ record.display_id }} and ends on {{ contract.ends_on }}.',
+  'notification_template.contract.renewed.in_app': 'Renewed: {{ record.title }}',
+  'notification_template.contract.renewed.subject':
+    'Renewed: {{ record.display_id }} {{ record.title }}',
   'notification_template.custom_field.seal_paused.body':
     "Hello {{ recipient.name }},\n{{ notice.direction }} for the custom field {{ record.title }} has paused: the encryption keys are not available. The field's values stay as they are, and the job carries on by itself once the keys are back. Please check the key configuration. {{ record.link }}",
   'notification_template.custom_field.seal_paused.in_app':
@@ -1102,6 +1117,9 @@ export const en = {
   'notification_variable.change.from_status': 'Change › Previous status',
   'notification_variable.connector.name': 'Connector › Name',
   'notification_variable.connector.reason': 'Connector › Reason',
+  'notification_variable.contract.days_left': 'Contract › Days left',
+  'notification_variable.contract.ends_on': 'Contract › Ends',
+  'notification_variable.contract.vendor': 'Contract › Vendor',
   'notification_variable.conversation.author': 'Reply or note › Author',
   'notification_variable.conversation.excerpt': 'Reply or note › Text',
   'notification_variable.custom_field.direction': 'Custom field › What was running',
