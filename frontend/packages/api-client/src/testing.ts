@@ -662,6 +662,9 @@ export function fakeIncidentCatalogue(): IncidentCatalogue {
     approval_reminder_count: 3,
     approval_reminder_minute: 600,
     first_task_starts_work: true,
+    // The response still carries the deprecated field (D-241: kept as saved, ignored), so the
+    // fake does too, or it would not match the type.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- D-241: still in the response
     portal_show_due_time: false,
     requester_cancel: 'off',
     requester_edit_fields: [],

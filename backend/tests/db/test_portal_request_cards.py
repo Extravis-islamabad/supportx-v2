@@ -131,3 +131,29 @@ async def test_a_card_in_fulfilment_names_its_group_and_none_without_one(world: 
     )
     without = await _card(world, asker, plain.json()["id"])
     assert (without["kind"], without["group"]) == ("step", None)
+
+
+async def test_r08_a_request_page_names_whom_it_was_raised_for(world: World) -> None:
+    """R-08 (D-241): a service request's page has the same panel as an incident's; raised on
+    someone's behalf, it names them (a name only); the list's cards carry no panel."""
+    a = world.a
+    item = await an_item(world, a)
+    made = await raise_request(
+        world,
+        a,
+        a.admin,
+        requester_id=str(a.requester),
+        on_behalf_of_id=str(a.requester2),
+        catalog_item_id=item["id"],
+        answers={"model": "air"},
+    )
+    assert made.status_code == 201, made.text
+    got = await world.call("GET", f"/portal/service-requests/{made.json()['id']}", a, a.requester)
+    assert got.status_code == 200, got.text
+    panel = got.json()["panel"]
+    [behalf] = await world.sql("SELECT display_name, email FROM users WHERE id = $1", a.requester2)
+    assert panel["raised_for"] == behalf["display_name"]
+    assert "due_at" in panel  # always sent (D-241), even when no time is set yet
+    assert behalf["email"] not in got.text  # names only (D-180/181)
+    listed = await world.call("GET", "/portal/service-requests", a, a.requester)
+    assert all("panel" not in row or row["panel"] is None for row in listed.json()["items"])
