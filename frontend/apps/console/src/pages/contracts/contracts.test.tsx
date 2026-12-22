@@ -87,9 +87,12 @@ const MANAGER = fakeSession(
   },
 );
 
-function api(extra: NonNullable<NonNullable<Parameters<typeof consoleApi>[0]>['routes']> = {}) {
+function api(
+  extra: NonNullable<NonNullable<Parameters<typeof consoleApi>[0]>['routes']> = {},
+  me = MANAGER,
+) {
   const fake = consoleApi({
-    me: MANAGER,
+    me,
     routes: {
       'GET /api/v1/procurement/contract-types': {
         body: [
@@ -375,6 +378,59 @@ describe('Contracts (WP-054 S1b)', () => {
     const body = sent?.body as { starts_on?: unknown; ends_on?: unknown } | undefined;
     expect(typeof body?.starts_on).toBe('string');
     expect(typeof body?.ends_on).toBe('string');
+  });
+
+  it('documents (item 44): only with the cost right; attach only with edit as well', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const files = {
+      [`GET /api/v1/files/records/contract/${CONTRACT}`]: {
+        body: [
+          {
+            id: 'f-1',
+            name: 'support-agreement.pdf',
+            owner_type: 'contract',
+            inline: false,
+            state: 'clean',
+            openable: true,
+            kind: 'pdf',
+            size: 1200,
+            has_thumbnail: false,
+          },
+        ],
+      },
+    };
+    const right = (key: string) => ({
+      key,
+      scope: 'all' as const,
+      scopes: ['all' as const],
+      conditional: false,
+    });
+    // The manager reads contracts but not their cost: no Documents section, no files request.
+    let fake = api(files);
+    window.history.pushState({}, '', `/assets/contracts/${CONTRACT}`);
+    const first = render(<Shown />);
+    // The Details tab has rendered (its sections), so an absent Documents section is decided.
+    await screen.findByTestId('contract-tabs');
+    expect(screen.queryByTestId('contract-documents')).toBeNull();
+    expect(fake.find('GET', `/api/v1/files/records/contract/${CONTRACT}`)).toHaveLength(0);
+    first.unmount();
+    restore();
+    // With the cost right and edit: listed, and the upload target is offered.
+    const costs = fakeSession(
+      { roles: ['tenant_admin'] },
+      {
+        permissions: [...(MANAGER.permissions ?? []), right('contracts.view_costs')],
+      },
+    );
+    fake = api(files, costs);
+    render(<Shown />);
+    const documents = await screen.findByTestId('contract-documents');
+    expect(within(documents).getByText('Documents')).toBeTruthy();
+    expect(await within(documents).findByText('support-agreement.pdf')).toBeTruthy();
+    expect(within(documents).getByTestId('contract-documents-files-drop')).toBeTruthy();
+    expect(fake.find('GET', `/api/v1/files/records/contract/${CONTRACT}`).length).toBeGreaterThan(
+      0,
+    );
   });
 
   it('a new contract: the cost in the tenant currency, and Cancel beside Save (#970 QA)', async () => {

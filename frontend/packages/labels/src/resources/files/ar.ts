@@ -10,6 +10,7 @@ export const ar: LabelResource = {
   'file_owner_type.asset': 'الأصل',
   'file_owner_type.asset_disposal': 'شهادة التخلّص',
   'file_owner_type.branding': 'العلامة التجارية',
+  'file_owner_type.contract': 'العقد',
   'file_owner_type.conversation_entry': 'رد أو ملاحظة',
   'file_owner_type.draft': 'مسودة',
   'file_owner_type.kb_article': 'مقالة معرفة',

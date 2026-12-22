@@ -905,6 +905,12 @@ Lane B, demo slice first:
   year); one continuous counter by default, a counter per year when restarting; switching
   mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
   numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
+- [ ] Item 44 Contract documents (DIBPL Annexure B item 44; 0284), built 2026-12-23 (draft PR):
+  a contract holds its agreement and signed copies through the shared files service (scanned,
+  previews and short-lived links once clean), on its Details tab. An agreement shows the price,
+  so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
+  (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
+  `contracts.delete` holders. Live through the contract's channel.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import

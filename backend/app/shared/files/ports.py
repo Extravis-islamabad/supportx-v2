@@ -45,6 +45,8 @@ class OwnerType(StrEnum):
     KB_IMPORT = "kb_import"  # a knowledge import's uploaded file, kept for its history (0220)
     # A software licence's agreement and terms (WP-065, DIBPL Annexure B item 24; 0279).
     SOFTWARE_LICENCE = "software_licence"
+    # A contract's agreement and its signed copies (WP-065, DIBPL Annexure B item 44; 0284).
+    CONTRACT = "contract"
 
 
 class Action(StrEnum):
