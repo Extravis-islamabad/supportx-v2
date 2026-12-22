@@ -128,7 +128,8 @@ class ReceiptOut(BaseModel):
     id: uuid.UUID
     display_id: str
     received_by: uuid.UUID
-    # Their display name (lane A's Received card), or null when the person is gone or unnamed;
+    # Their display name (lane A's Received card), or null when the person is gone, unnamed, or
+    # their name is withheld (an address used as a name, D-180);
     # never contact data, and no users.view needed (identity_access's public user_names).
     received_by_name: str | None
     received_at: datetime
@@ -152,7 +153,8 @@ def _receipt_out(
         id=receipt.id,
         display_id=receipt.display_id,
         received_by=receipt.received_by,
-        received_by_name=names.get(str(receipt.received_by)),
+        # Null, never "": an unknown person and a withheld name (shown_name's "") read alike.
+        received_by_name=names.get(str(receipt.received_by)) or None,
         received_at=receipt.received_at,
         note=receipt.note,
         site_id=receipt.site_id,
