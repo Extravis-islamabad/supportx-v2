@@ -274,6 +274,9 @@ def test_no_workflow_runs_again_on_push_to_main() -> None:
         assert "merge_group" not in triggers, workflow
 
 
+TESTS_JOB = "frontend tests (${{ matrix.part }})"  # the Vitest parts (console, others)
+
+
 def test_the_mobile_job_is_gated_through_the_required_frontend_check() -> None:
     """#236: mobile/** runs only the mobile job; the required `frontend` check carries it."""
     jobs = _all_jobs()
@@ -282,12 +285,13 @@ def test_the_mobile_job_is_gated_through_the_required_frontend_check() -> None:
     assert "uses: ./.github/actions/changes" in mobile
     assert "needs: '^(mobile/|frontend/packages/" in mobile
     frontend = "\n".join(jobs["frontend"])
-    assert "needs: [mobile, frontend-checks, frontend-builds]" in frontend
+    assert "needs: [mobile, frontend-checks, frontend-tests, frontend-builds]" in frontend
     assert "always()" in _job_if(jobs["frontend"])
     assert "success|skipped" in frontend  # anything else fails the required check
     for carried in (
         "needs.mobile.result",
         "needs.frontend-checks.result",
+        "needs.frontend-tests.result",
         "needs.frontend-builds.result",
     ):
         assert carried in frontend, carried
@@ -295,25 +299,53 @@ def test_the_mobile_job_is_gated_through_the_required_frontend_check() -> None:
 
 def test_the_frontend_builds_run_beside_the_checks_with_room_to_spare() -> None:
     """Merge-group run 45258067785: a 4x slower runner cut the builds off at the one job's 25 min.
+    #1031's queue group: the checks job (lint, types and Vitest) hit its 35 min on a slow runner,
+    the console's Vitest alone taking 19 min.
 
-    The builds are their own job, in parallel with the checks; neither waits for the other, and
-    each has a timeout well above a normal run (checks about 6.5 min, builds under 1 min).
+    Checks, tests and builds are their own jobs, in parallel; none waits for another. The tests
+    run in two parts side by side (the console's suite, every other package's), each with its own
+    35 min, so no slow runner sums lint, types and every suite in one job again.
     """
     jobs = _all_jobs()
     checks, builds = "\n".join(jobs["frontend checks"]), "\n".join(jobs["frontend builds"])
+    tests = "\n".join(jobs[TESTS_JOB])
     assert "make build" in builds
     assert "make build" not in checks
-    assert "make frontend-test" in checks
+    assert "make build" not in tests
+    assert "make frontend-lint" in checks
+    assert "make frontend-typecheck" in checks
+    assert "make frontend-test" not in checks  # Vitest left the checks job
     assert "make frontend-test" not in builds
-    assert "needs:" not in checks  # in parallel with the builds
-    assert "needs:" not in builds
-    assert "timeout-minutes: 35" in checks
+    assert "run: make frontend-test-${{ matrix.part }}" in tests
+    assert "part: [console, others]" in tests
+    assert "fail-fast: false" in tests  # one part failing still reports the other
+    for job in (checks, tests, builds):
+        assert "needs:" not in job  # all in parallel
+    assert "timeout-minutes: 25" in checks
+    assert "timeout-minutes: 35" in tests
     assert "timeout-minutes: 15" in builds
+
+
+def test_the_two_vitest_parts_cover_every_package_once() -> None:
+    """The console's part and the others' part together are `make frontend-test`, no more."""
+    makefile = (WORKFLOWS.parents[1] / "Makefile").read_text(encoding="utf-8")
+    assert "\t$(FRONTEND) pnpm --filter @supportx/console test" in makefile
+    assert (
+        "\t$(FRONTEND) pnpm -r --filter '!@supportx/console' --workspace-concurrency=1 test"
+        in makefile
+    )
 
 
 def test_a_mobile_only_change_skips_the_backend_and_frontend_jobs() -> None:
     jobs = _all_jobs()
-    for name in ("backend checks", SHARD_JOB, "backend", "frontend checks", "frontend builds"):
+    for name in (
+        "backend checks",
+        SHARD_JOB,
+        "backend",
+        "frontend checks",
+        TESTS_JOB,
+        "frontend builds",
+    ):
         text = "\n".join(jobs[name])
         assert "light: '^(docs/|mobile/|" in text, name
 
@@ -653,7 +685,7 @@ def test_the_frontend_jobs_can_never_pass_the_required_check_by_being_skipped() 
     The required `frontend` check accepts nothing but `success` from them, in the queue too.
     """
     jobs = _all_jobs()
-    for name in ("frontend checks", "frontend builds"):
+    for name in ("frontend checks", TESTS_JOB, "frontend builds"):
         assert _job_if(jobs[name]) == "", name  # never skipped as a whole
         assert "needs:" not in "\n".join(jobs[name]), name
     frontend = "\n".join(jobs["frontend"])
@@ -661,6 +693,7 @@ def test_the_frontend_jobs_can_never_pass_the_required_check_by_being_skipped() 
     assert "success|skipped" in frontend  # mobile's own path filter only
     assert '[ "${pair#*=}" != success ]' in frontend  # checks and builds: success or fail
     assert "frontend checks=$CHECKS" in frontend
+    assert "frontend tests=$TESTS" in frontend
     assert "frontend builds=$BUILDS" in frontend
 
 
