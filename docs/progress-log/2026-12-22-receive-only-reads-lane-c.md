@@ -1,4 +1,4 @@
-# 2026-12-22 — Phone receiving on the receive-only reads (lane C)
+### 2026-12-22 — Phone receiving on the receive-only reads (lane C)
 
 Follow-up to #1028 (Annexure B item 22). The phone receiving page now reads lane B's
 receive-only endpoints (WP-065 B3-3, #1032) instead of the purchase order endpoints, so a
