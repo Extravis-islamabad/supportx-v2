@@ -40,6 +40,7 @@ import {
   useLabel,
   useLicence,
   usePageCrumbs,
+  RichTextView,
 } from '@supportx/ui';
 
 import { ContractFormDrawer } from './ContractForm';
@@ -406,6 +407,16 @@ function ContractRecord({ contract }: { contract: Contract }) {
                   text={contract.support_details}
                 />
                 <Section title={t('contract.field.comments')} text={contract.comments} />
+                <RichSection
+                  title={t('contract.field.terms')}
+                  html={contract.terms}
+                  testId="contract-terms"
+                />
+                <RichSection
+                  title={t('contract.field.clauses')}
+                  html={contract.clauses}
+                  testId="contract-clauses"
+                />
               </Flex>
             ),
           },
@@ -444,6 +455,30 @@ function ContractRecord({ contract }: { contract: Contract }) {
         />
       )}
     </RecordPage>
+  );
+}
+
+/** Item 44: sanitised rich text (the server cleaned it), shown through the shared viewer. */
+function RichSection({
+  title,
+  html,
+  testId,
+}: {
+  title: string;
+  html: string | null;
+  testId: string;
+}) {
+  const t = useLabel();
+  return (
+    <Flex vertical gap={4}>
+      <Typography.Text strong>{title}</Typography.Text>
+      {/* Older answers (and test fixtures) may lack the field: treat as blank. */}
+      {!html ? (
+        <Typography.Text type="secondary">{t('contract.nothing_yet')}</Typography.Text>
+      ) : (
+        <RichTextView html={html} testId={testId} />
+      )}
+    </Flex>
   );
 }
 
