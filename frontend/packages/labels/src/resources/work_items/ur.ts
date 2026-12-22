@@ -1876,7 +1876,7 @@ export const ur: LabelResource = {
   'list_layout.table': 'ٹیبل',
   'mail_commands.priority_reason': 'اس واقعے کو کھولنے والی ای میل میں سیٹ کی گئی',
   'my_tasks.approvals.title': 'آپ کی منتظر منظوریاں',
-  'my_tasks.approvals.waiting_since': '{{when}} سے منتظر',
+  'my_tasks.approvals.waiting_since': '{{when}} طلب کی گئی',
   'my_tasks.blocked': 'دوسرے کاموں کا انتظار',
   'my_tasks.none': 'آپ کے لیے کوئی کھلا کام نہیں۔',
   'my_tasks.title': 'میرے کام',

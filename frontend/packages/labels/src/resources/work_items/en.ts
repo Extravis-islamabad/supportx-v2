@@ -1867,7 +1867,7 @@ export const en = {
   'list_layout.table': 'Table',
   'mail_commands.priority_reason': 'Set in the e-mail that opened this incident',
   'my_tasks.approvals.title': 'Approvals waiting for you',
-  'my_tasks.approvals.waiting_since': 'Waiting since {{when}}',
+  'my_tasks.approvals.waiting_since': 'Asked {{when}}',
   'my_tasks.blocked': 'Waiting for other tasks',
   'my_tasks.none': 'No open tasks for you.',
   'my_tasks.title': 'My tasks',

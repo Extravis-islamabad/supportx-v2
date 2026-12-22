@@ -100,6 +100,7 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
     const card = await screen.findByTestId('my-approval-subject-PO-2027-0007');
     expect(card.textContent).toContain('Branch laptops');
     expect(card.textContent).toContain('Purchase order');
+    expect(card.textContent).toMatch(/Asked \S/); // relative time reads "Asked 3 hours ago", never "since … ago"
     // Intl puts a no-break space between the code and the amount.
     expect(within(card).getByTestId('my-approval-subject-amount-PO-2027-0007').textContent).toMatch(
       /^PKR\s780,000$/,
