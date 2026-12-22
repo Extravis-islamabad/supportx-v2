@@ -275,6 +275,7 @@ from app.modules.identity_access.service.resource_access import (
     AccessCriteria,
     register_access_criteria,
 )
+from app.modules.identity_access.service.role_members import role_member_ids
 from app.modules.identity_access.service.roles import (
     RoleName,
     ServiceRole,
@@ -916,6 +917,7 @@ __all__ = [
     "rename_group_mapping",
     "require",
     "restricted_fields",
+    "role_member_ids",
     "role_names",
     "roles_for_service",
     "run_sign_in_address_job",

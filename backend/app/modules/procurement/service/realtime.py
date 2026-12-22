@@ -39,6 +39,7 @@ from app.shared.realtime import (
 VENDORS_CHANGED = "procurement.vendors_changed"
 CONTRACT_TYPES_CHANGED = "procurement.contract_types_changed"
 SETTINGS_CHANGED = "procurement.settings_changed"  # D-234
+LIMITS_CHANGED = "procurement.approval_limits_changed"  # B2: the approval limits admin
 CONTRACT_KIND = "contract"
 CONTRACT_CHANGED = "procurement.contract.changed"
 CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
@@ -98,6 +99,22 @@ async def _settings_changed(envelope: EventEnvelope, session: AsyncSession) -> R
                 broadcast(envelope.tenant_id),
                 SETTINGS_CHANGED,
                 ids=(),
+                fields=tuple(envelope.payload.get("changed_fields", ())),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
+async def _limits_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """The approval limits screen refetches (B2): the band's ID and changed field names only."""
+    del session
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                LIMITS_CHANGED,
+                ids=(str(envelope.payload.get("limit_id", "")),),
                 fields=tuple(envelope.payload.get("changed_fields", ())),
                 version=envelope.aggregate_version,
             )
@@ -228,4 +245,5 @@ ROUTES = [
     RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
     RealtimeRoute(("procurement.purchase_order.changed",), _order_changed),
     RealtimeRoute(("procurement.settings.changed",), _settings_changed),
+    RealtimeRoute(("procurement.approval_limit.changed",), _limits_changed),
 ]

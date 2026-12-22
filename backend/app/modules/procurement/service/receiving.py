@@ -26,7 +26,7 @@ response and never reaches this function twice.
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -49,6 +49,7 @@ from app.modules.procurement.infra.models import (
     PurchaseOrder,
     PurchaseOrderLine,
 )
+from app.modules.procurement.service import approvals_port
 from app.modules.procurement.service import purchase_orders as orders
 from app.modules.procurement.service.receivers import (
     AssetReceipt,
@@ -74,24 +75,13 @@ APPROVAL_KIND = "purchase_order"  # the subject kind B2 registers with the appro
 
 # --- receiving ----------------------------------------------------------------------------------
 
-# --- who approved an order (work_items' approvals engine, registered there: no import cycle) ---
-#
-# work_items imports assets, which imports procurement, so procurement can't import work_items:
-# the engine registers its generic `approvers_of(session, kind, subject_id)` here at import.
-
-ApproversLookup = Callable[[AsyncSession, str, uuid.UUID], Awaitable[frozenset[uuid.UUID]]]
-_APPROVERS: list[ApproversLookup] = []
-
-
-def register_approvers_lookup(lookup: ApproversLookup) -> None:
-    """work_items registers its subject approvals' `approvers_of` (one; a second replaces it)."""
-    _APPROVERS[:] = [lookup]
-
 
 async def _approvers(session: AsyncSession, order_id: uuid.UUID) -> frozenset[uuid.UUID]:
-    if not _APPROVERS:  # fail closed: separation can't be checked, so don't receive
+    """Who approved the order (the approvals engine, registered by work_items: approvals_port)."""
+    registered = approvals_port.engine_or_none()
+    if registered is None:  # fail closed: separation can't be checked, so don't receive
         raise Conflict(code="receiving_unavailable")
-    return await _APPROVERS[0](session, APPROVAL_KIND, order_id)
+    return await registered.approvers_of(session, APPROVAL_KIND, order_id)
 
 
 Made = Literal["licences", "assets", "stock", "counted"]

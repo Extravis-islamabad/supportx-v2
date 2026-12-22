@@ -97,6 +97,14 @@ export function PurchaseOrdersPage() {
                   {t('purchase_order.numbers.title')}
                 </Button>
               )}
+              {can('purchase_orders.configure') && (
+                <Button
+                  onClick={() => void navigate('/purchasing/approval-limits')}
+                  data-testid="purchase-orders-limits"
+                >
+                  {t('purchase_order.limits.title')}
+                </Button>
+              )}
               {can('purchase_orders.create') && (
                 <WriteButton
                   type="primary"

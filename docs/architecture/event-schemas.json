@@ -6497,6 +6497,31 @@
         "type": "object"
       }
     },
+    "procurement.approval_limit.changed": {
+      "1": {
+        "description": "An approval band was added, changed or removed (WP-065 B2). IDs and field names only.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "limit_id": {
+            "format": "uuid",
+            "title": "Limit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit_id",
+          "changed_fields"
+        ],
+        "title": "ApprovalLimitsChanged",
+        "type": "object"
+      }
+    },
     "procurement.contract.changed": {
       "1": {
         "description": "A contract was added, changed, moved status, trashed or restored, or its items changed.\n\nWP-054 S1 (REQ-CON-001, 003, 004, 012): IDs, the status code and changed field names only.",
