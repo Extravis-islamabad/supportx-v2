@@ -7,6 +7,7 @@ import {
   useSetLicenceRights,
   useSoftwareTitles,
 } from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
 import { reportError, useAccess, useLabel } from '@supportx/ui';
 
 /**
@@ -16,6 +17,7 @@ import { reportError, useAccess, useLabel } from '@supportx/ui';
  */
 export function LicenceRights({ licenceId, version }: { licenceId: string; version: number }) {
   const t = useLabel();
+  const list = useListFormat();
   const { can } = useAccess();
   const { message } = AntApp.useApp();
   const manage = can('software.manage');
@@ -75,7 +77,7 @@ export function LicenceRights({ licenceId, version }: { licenceId: string; versi
           <Typography.Text data-testid="licence-rights-list">
             {current.length === 0
               ? t('software.compliance.no_rights')
-              : current.map((title) => title.name).join(', ')}
+              : list(current.map((title) => title.name))}
           </Typography.Text>
         )}
       </Form.Item>

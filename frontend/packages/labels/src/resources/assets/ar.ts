@@ -1162,8 +1162,18 @@ export const ar: LabelResource = {
   'software.compliance.more': 'عرض المزيد',
   'software.compliance.no_rights': 'لا شيء',
   'software.compliance.rights': 'حقوق الرجوع إلى إصدار أقدم',
-  'software.compliance.rights_help':
+  'software.compliance.rights_help_few':
     'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. {{count}} مقاعد مخصّصة للإصدارات الأقدم.',
+  'software.compliance.rights_help_many':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. {{count}} مقعدًا مخصّصًا للإصدارات الأقدم.',
+  'software.compliance.rights_help_one':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. مقعد واحد مخصّص للإصدارات الأقدم.',
+  'software.compliance.rights_help_other':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. {{count}} مقعد مخصّص للإصدارات الأقدم.',
+  'software.compliance.rights_help_two':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. مقعدان مخصّصان للإصدارات الأقدم.',
+  'software.compliance.rights_help_zero':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. لا مقاعد مخصّصة للإصدارات الأقدم.',
   'software.compliance.save_rights': 'حفظ حقوق الرجوع',
   'software.compliance.site': 'الموقع',
   'software.compliance.status': 'الامتثال',

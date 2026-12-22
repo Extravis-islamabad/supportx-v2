@@ -1095,7 +1095,9 @@ export const en = {
   'software.compliance.more': 'Show more',
   'software.compliance.no_rights': 'None',
   'software.compliance.rights': 'Downgrade rights',
-  'software.compliance.rights_help':
+  'software.compliance.rights_help_one':
+    'Other titles this licence may also cover; each uses one of its own seats. {{count}} seat allocated to downgrades.',
+  'software.compliance.rights_help_other':
     'Other titles this licence may also cover; each uses one of its own seats. {{count}} seats allocated to downgrades.',
   'software.compliance.save_rights': 'Save downgrade rights',
   'software.compliance.site': 'Site',

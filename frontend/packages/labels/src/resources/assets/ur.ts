@@ -1098,7 +1098,9 @@ export const ur: LabelResource = {
   'software.compliance.more': 'مزید دکھائیں',
   'software.compliance.no_rights': 'کوئی نہیں',
   'software.compliance.rights': 'ڈاؤن گریڈ کے حقوق',
-  'software.compliance.rights_help':
+  'software.compliance.rights_help_one':
+    'دیگر سافٹ ویئر جنہیں یہ لائسنس بھی کور کر سکتا ہے؛ ہر ایک اس کی اپنی ایک نشست استعمال کرتا ہے۔ {{count}} نشست ڈاؤن گریڈ کو مختص۔',
+  'software.compliance.rights_help_other':
     'دیگر سافٹ ویئر جنہیں یہ لائسنس بھی کور کر سکتا ہے؛ ہر ایک اس کی اپنی ایک نشست استعمال کرتا ہے۔ {{count}} نشستیں ڈاؤن گریڈ کو مختص۔',
   'software.compliance.save_rights': 'ڈاؤن گریڈ کے حقوق محفوظ کریں',
   'software.compliance.site': 'مقام',
