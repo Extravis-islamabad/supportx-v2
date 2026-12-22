@@ -937,7 +937,13 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   shared files service (scanned, previews and short-lived links once clean). `software.view` sees
   them, `software.manage` adds and removes, and another tenant's licence is out of reach. Live
   through the licence's own channel.
-- [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255).
+- [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255), built 2026-12-21 (PR in review):
+  installations by hand (imports with I4), never refused for want of a seat (unallocated =
+  over-deployed for L5); allocation capped at the licence's allowed uses under its row lock;
+  auto-allocate the site's licence first, then the department's, then the organisation's;
+  uninstalling frees the seat. Screens: the Software page's Installations tab, "Allocated n of
+  m" in the licence dialog, the asset's Software tab. The licences list's Installed column comes
+  with L5's compliance.
 - [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015).
 - [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
 - [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).

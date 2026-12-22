@@ -1018,14 +1018,22 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_allocation_one_target':
+    'Choose either an installation or a person, not both.',
+  'errors.field.software_installation_uninstalled':
+    'This software was uninstalled, so no licence can be allocated to it.',
+  'errors.field.software_licence_expired': 'This licence has expired, so it cannot be allocated.',
   'errors.field.software_licence_line_no_title':
     "This purchase order line doesn't name a software title.",
   'errors.field.software_licence_line_not_software':
     'This purchase order line is not for software.',
   'errors.field.software_licence_line_other_title':
     'This purchase order line is for a different software title.',
+  'errors.field.software_licence_other_title': 'This licence is for different software.',
   'errors.field.software_licence_title_gone':
     'This software title was removed, so the licence cannot be received against it.',
+  'errors.field.software_licence_wrong_target':
+    'This licence type counts the other way: computers or people.',
   'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
@@ -1670,11 +1678,17 @@ export const en = {
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
   'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
+  'errors.software_allocation_exists': 'This licence is already allocated here.',
+  'errors.software_allocation_not_found': 'This allocation was not found.',
   'errors.software_category_exists': 'Another category already has this name.',
   'errors.software_category_in_use_one': '1 software title uses this category. Move it first.',
   'errors.software_category_in_use_other':
     '{{count}} software titles use this category. Move them first.',
   'errors.software_category_not_found': 'This category was not found.',
+  'errors.software_installation_exists': 'This software is already installed on this asset.',
+  'errors.software_installation_not_found': 'This installation was not found.',
+  'errors.software_licence_full':
+    'All {{allowed}} seats of this licence are in use. Release one or buy more.',
   'errors.software_licence_keys_unreadable':
     'These licence keys cannot be read right now. Try again later or contact your administrator.',
   'errors.software_licence_not_found': 'This licence was not found.',

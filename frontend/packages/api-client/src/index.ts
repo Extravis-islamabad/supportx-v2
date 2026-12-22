@@ -2203,6 +2203,18 @@ export {
   type SoftwareLicenceTypeInput,
 } from './licences';
 export {
+  installationKeys,
+  useInstallationChange,
+  useLicenceAllocations,
+  useSoftwareInstallations,
+  type AutoAllocated,
+  type InstallationChange,
+  type LicenceAllocations,
+  type SoftwareAllocation,
+  type SoftwareInstallation,
+  type SoftwareInstallationsQuery,
+} from './installations';
+export {
   approvalLimitsKey,
   useApprovalLimitChange,
   useApprovalLimits,

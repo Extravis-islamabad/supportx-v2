@@ -19,6 +19,7 @@ import {
   usePurchaseOrder,
   usePurchaseOrders,
   useRevealLicenceKeys,
+  useLicenceAllocations,
   useSoftwareLicenceChange,
   useSoftwareLicences,
   useSoftwareLicenceTypes,
@@ -751,8 +752,24 @@ function LicenceDialog({
           />
         </Form.Item>
       </Form>
+      {row !== null && <LicenceSeats licenceId={row.id} />}
       {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>
+  );
+}
+
+/** "Allocated n of m" (WP-065 L4; REQ-SAM-013): the licence's live seats against its uses. */
+function LicenceSeats({ licenceId }: { licenceId: string }) {
+  const t = useLabel();
+  const seats = useLicenceAllocations(licenceId);
+  if (seats.data === undefined) return null;
+  const used = seats.data.items.length;
+  return (
+    <Typography.Text type="secondary" data-testid="licence-seats">
+      {seats.data.allowed === null
+        ? t('software.installations.seats_unlimited', { used })
+        : t('software.installations.seats', { used, allowed: seats.data.allowed })}
+    </Typography.Text>
   );
 }
 

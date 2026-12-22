@@ -91,6 +91,7 @@ import { LinkedRecordsPanel } from './LinkedRecords';
 import { RaiseFromAssetDialog } from './RaiseFromAsset';
 import type { RaiseKind } from './raise';
 import { ScansTab } from './Scans';
+import { AssetSoftware } from '../software/AssetSoftware';
 import { bodyOf, draftOf, type AssetDraft } from './draft';
 import { useAssetSaveProblems } from './problems';
 
@@ -947,6 +948,16 @@ function AssetView({ asset }: { asset: AssetRecord }) {
             label: t('assets.scans.tab'),
             children: <ScansTab assetId={asset.id} />,
           },
+          ...(access.can('software.view')
+            ? [
+                {
+                  // WP-065 L4 (REQ-SAM-005): the titles installed on it, licensed or not.
+                  key: 'software',
+                  label: t('software.installations.asset_tab'),
+                  children: <AssetSoftware assetId={asset.id} />,
+                },
+              ]
+            : []),
           {
             // WP-049b s3 (REQ-AST-039 AC3): every print and reprint of its label.
             key: 'labels',

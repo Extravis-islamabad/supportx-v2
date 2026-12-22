@@ -765,6 +765,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
     ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("software.licence_keys_revealed", AuditCategory.SECURITY, "assets"),
+    # WP-065 L4: installations and licence allocation (REQ-SAM-005, -013).
+    ("software.installation_added", AuditCategory.RECORDS, "assets"),
+    ("software.installation_uninstalled", AuditCategory.RECORDS, "assets"),
+    ("software.licence_allocated", AuditCategory.RECORDS, "assets"),
+    ("software.allocation_released", AuditCategory.RECORDS, "assets"),
+    ("software.auto_allocated", AuditCategory.RECORDS, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_deleted", AuditCategory.CONFIGURATION, "assets"),

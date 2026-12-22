@@ -1690,9 +1690,13 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/sla/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PUT | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| POST | `/api/v1/software/allocations/{allocation_id}/release` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/categories` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/categories` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | DELETE | `/api/v1/software/categories/{category_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
+| GET | `/api/v1/software/installations` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/installations` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/installations/{installation_id}/uninstall` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/licence-types` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licence-types` | `software.configure` | software.configure: all | `assets` (module, permission) |
 | DELETE | `/api/v1/software/licence-types/{type_id}` | `software.configure` | software.configure: all | `assets` (module, permission) |
@@ -1702,6 +1706,8 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/licences/{licence_id}` | `software.view` | software.view: all | `assets` (module, permission) |
 | PATCH | `/api/v1/software/licences/{licence_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}/allocations` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/allocations` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
 | GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/manufacturers` | `software.configure` | software.configure: all | `assets` (module, permission) |
@@ -1711,6 +1717,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/titles/{title_id}` | `software.view` | software.view: all | `assets` (module, permission) |
 | PATCH | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
+| POST | `/api/v1/software/titles/{title_id}/auto-allocate` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | PUT | `/api/v1/software/titles/{title_id}/members` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/types` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/types` | `software.configure` | software.configure: all | `assets` (module, permission) |
