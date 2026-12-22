@@ -95,6 +95,9 @@ function api(extra: Routes = {}) {
 }
 
 describe('console: the change calendar (WP-045c S3)', () => {
+  // partial REQ-CHG-066: covers criteria 2; missing: criterion 1 (filter by service) and 3 (shared
+  //   saved calendar view) not tested; criterion 2 only shows both layers in one month grid, freeze
+  //   drawn behind bars not asserted
   it('shows a month with the change on its day and the freeze across its days', async () => {
     window.history.pushState({}, '', '/changes/calendar');
     const fake = api();

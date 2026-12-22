@@ -25,6 +25,9 @@ export const en = {
   'contract.done.cancel': '{{id}} is cancelled',
   'contract.empty': 'No contracts in this view.',
   'contract.field.auto_renew': 'Renew automatically',
+  'contract.field.clauses': 'Clauses',
+  'contract.field.clauses_help':
+    'Specific clauses, for example liability, termination or service levels.',
   'contract.field.comments': 'Comments',
   'contract.field.cost': 'Cost',
   'contract.field.cost_in': 'Cost ({{currency}})',
@@ -47,6 +50,8 @@ export const en = {
   'contract.field.status': 'Status',
   'contract.field.support_details': 'Support details',
   'contract.field.term': 'Term',
+  'contract.field.terms': 'Terms and conditions',
+  'contract.field.terms_help': "The contract's terms and conditions, as agreed.",
   'contract.field.type_id': 'Type',
   'contract.field.vendor_id': 'Vendor',
   'contract.items_actions': 'Actions',

@@ -120,6 +120,8 @@ class ContractOut(BaseModel):
     currency: str = Field(description="The cost's currency: the tenant's (one until currencies).")
     site_ids: list[uuid.UUID]
     support_details: str | None
+    terms: str | None = Field(description="The terms and conditions (sanitised HTML; item 44).")
+    clauses: str | None = Field(description="Specific clauses (sanitised HTML; item 44).")
     comments: str | None
     reminder_days: list[int] = Field(
         description="The lead times reminders go at, longest first (the default 90/60/30/7 when"
@@ -207,6 +209,8 @@ class ContractOut(BaseModel):
             currency=row.currency,
             site_ids=list(row.site_ids or []),
             support_details=row.support_details,
+            terms=row.terms,
+            clauses=row.clauses,
             comments=row.comments,
             reminder_days=list(rules.lead_times(row.reminder_days)),
             reminder_days_default=row.reminder_days is None,
@@ -244,6 +248,12 @@ class ContractIn(BaseModel):
     cost: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     site_ids: list[uuid.UUID] = Field(default_factory=list, max_length=rules.SITES_MAX)
     support_details: str | None = Field(default=None, max_length=rules.TEXT_MAX)
+    terms: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
+    clauses: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
     comments: str | None = Field(default=None, max_length=rules.TEXT_MAX)
     reminder_days: list[int] | None = Field(
         default=None, max_length=rules.REMINDERS_MAX, description="null: the default 90/60/30/7."
@@ -269,6 +279,12 @@ class ContractPatch(BaseModel):
     cost: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     site_ids: list[uuid.UUID] | None = Field(default=None, max_length=rules.SITES_MAX)
     support_details: str | None = Field(default=None, max_length=rules.TEXT_MAX)
+    terms: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
+    clauses: str | None = Field(
+        default=None, max_length=rules.RICH_MAX, description="Rich text; cleaned on the server."
+    )
     comments: str | None = Field(default=None, max_length=rules.TEXT_MAX)
     reminder_days: list[int] | None = Field(
         default=None, max_length=rules.REMINDERS_MAX, description="null: back to the default."

@@ -137,6 +137,8 @@ class Contract(TenantEntity):
         ),
         CheckConstraint("length(btrim(name)) BETWEEN 1 AND 200", name="name_length"),
         CheckConstraint(_codes("status", CONTRACT_STATUSES), name="status_code"),
+        CheckConstraint("terms IS NULL OR length(terms) <= 50000", name="terms_length"),
+        CheckConstraint("clauses IS NULL OR length(clauses) <= 50000", name="clauses_length"),
         CheckConstraint(_codes("term", CONTRACT_TERMS), name="term_code"),
         CheckConstraint(
             "(term = 'fixed' AND ends_on IS NOT NULL AND ends_on > starts_on)"
@@ -200,6 +202,9 @@ class Contract(TenantEntity):
     )
     support_details: Mapped[str | None] = mapped_column(Text)
     comments: Mapped[str | None] = mapped_column(Text)
+    # Item 44 (0280): the terms and conditions and specific clauses, sanitised rich text.
+    terms: Mapped[str | None] = mapped_column(Text)
+    clauses: Mapped[str | None] = mapped_column(Text)
     status_changed_at: Mapped[datetime | None]
     custom: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     search_vector: Unmapped[Any] = unmapped_column(
