@@ -18,7 +18,8 @@ export function ReceivedLines({
   onNavigate,
 }: {
   received: GoodsReceived;
-  orderLines: readonly PurchaseOrderLine[];
+  /** The order's lines (only their IDs and item text are read). */
+  orderLines: readonly Pick<PurchaseOrderLine, 'id' | 'item_text'>[];
   /** The order: the licence link opens its licences filtered by it (demo step 5, #1019). */
   orderId: string;
   /** Called when a link is followed (the dialog closes itself). */
