@@ -438,3 +438,25 @@ async def test_a_receiver_making_nothing_reports_the_line_as_counted(world: Worl
     took = await _receive(world, a, order, [{"line_id": _line(order), "quantity": 2}])
     assert took.status_code == 201, took.text
     assert (took.json()["lines"][0]["made"], took.json()["lines"][0]["assets"]) == ("counted", [])
+
+
+async def test_each_receipt_names_who_took_it_in_without_users_view(world: World) -> None:
+    """Lane A's Received card on the order: "RCV-1 · Tech C". The name comes with the receipt, in
+    the list and in the receive answer, for a reader holding no users.view (never contact data).
+    """
+    a = world.a
+    await _grant(world, a.tech_c, ["purchase_orders.view", "purchase_orders.receive"])
+    order = await _ordered(world, a, LAPTOPS)
+    took = await _receive(
+        world, a, order, [{"line_id": _line(order), "quantity": 2}], user=a.tech_c
+    )
+    assert took.status_code == 201, took.text
+    name = (await world.sql("SELECT display_name FROM users WHERE id = $1", a.tech_c))[0][
+        "display_name"
+    ]
+    assert took.json()["receipt"]["received_by_name"] == name
+    listed = await world.call("GET", f"{BASE}/{order['id']}/receipts", a, a.tech_c)
+    assert listed.status_code == 200, listed.text
+    receipt = listed.json()[0]
+    assert (receipt["received_by"], receipt["received_by_name"]) == (str(a.tech_c), name)
+    assert not {k for k in receipt if "email" in k or "phone" in k}  # a name, never contact data

@@ -36,7 +36,7 @@ from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, user_names
 from app.modules.organization import existing_unit_ids, site_names
 from app.modules.procurement.domain import purchase_orders as rules
 from app.modules.procurement.domain import receiving
@@ -375,6 +375,15 @@ async def receipts_of(session: AsyncSession, order_id: uuid.UUID) -> list[PoRece
             .order_by(PoReceipt.received_at, PoReceipt.id)
         )
     )
+
+
+async def receiver_names(session: AsyncSession, receipts: list[PoReceipt]) -> dict[str, str]:
+    """{user id: display name} of who took each receipt in (identity_access's public names).
+
+    Names only, in the session's tenant, never contact data: the order's Received card shows
+    "RCV-1 · 22 Dec · Aisha Store" to anyone who may read the order, without users.view (lane A).
+    """
+    return await user_names(session, sorted({str(r.received_by) for r in receipts}))
 
 
 async def receipt_lines(
