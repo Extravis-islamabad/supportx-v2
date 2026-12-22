@@ -1562,11 +1562,18 @@ export const ar: LabelResource = {
   'errors.software_category_not_found': 'لم يُعثر على هذه الفئة.',
   'errors.software_installation_exists': 'هذا البرنامج مثبّت بالفعل على هذا الأصل.',
   'errors.software_installation_not_found': 'لم يُعثر على هذا التثبيت.',
+  'errors.software_licence_allocated_few': '{{count}} مقاعد من هذا الترخيص مخصصة. حررها أولًا.',
+  'errors.software_licence_allocated_many': '{{count}} مقعدًا من هذا الترخيص مخصص. حررها أولًا.',
+  'errors.software_licence_allocated_one': 'مقعد واحد من هذا الترخيص مخصص. حرره أولًا.',
+  'errors.software_licence_allocated_other': '{{count}} مقعد من هذا الترخيص مخصص. حررها أولًا.',
+  'errors.software_licence_allocated_two': 'مقعدان من هذا الترخيص مخصصان. حررهما أولًا.',
+  'errors.software_licence_allocated_zero': 'لا توجد مقاعد مخصصة من هذا الترخيص.',
   'errors.software_licence_full':
     'جميع مقاعد هذا الترخيص ({{allowed}}) مستخدمة. حرّر مقعدًا أو اشترِ المزيد.',
   'errors.software_licence_keys_unreadable':
     'لا يمكن قراءة مفاتيح الترخيص هذه الآن. حاول لاحقًا أو تواصل مع المسؤول.',
   'errors.software_licence_not_found': 'لم يُعثر على هذا الترخيص.',
+  'errors.software_licence_right_in_use': 'ما زال مقعد مخصّص يستخدم هذا الحق. حرّر ذلك المقعد أولًا.',
   'errors.software_licence_type_built_in':
     'لا يمكن تغيير نوع الترخيص المضمّن إلا في خياراته، ولا يمكن إزالته.',
   'errors.software_licence_type_exists': 'يوجد نوع ترخيص آخر بهذا الاسم.',

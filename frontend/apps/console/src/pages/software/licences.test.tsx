@@ -192,6 +192,66 @@ describe('console: software licences', () => {
     expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
   });
 
+  // Lane B's #1049 review: the licence's own title is never offered as a right (it was
+  // compared with the licence id), and a rights save hands its new version to the dialog, so
+  // the form's Save that follows isn't refused with version_conflict.
+  it("offers other titles as rights and saves the form with the rights save's version", async () => {
+    window.history.pushState({}, '', '/software');
+    const other = {
+      id: '01900000-0000-7000-8000-0000000d0009',
+      name: 'Visio',
+      version_label: '2016',
+    };
+    const own = { id: base.title_id, name: 'Microsoft 365 E3', version_label: '2021' };
+    const rights = `/api/v1/software/licences/${office.id}/rights`;
+    const fake = licencesApi({
+      'GET /api/v1/software/titles': { body: page([own, other]) },
+      [`GET ${rights}`]: {
+        body: { title_ids: [], titles: [], allocated_to_downgrades: 0, version: 1 },
+      },
+      [`PUT ${rights}`]: {
+        body: {
+          title_ids: [other.id],
+          titles: [{ id: other.id, name: 'Visio 2016' }],
+          allocated_to_downgrades: 0,
+          version: 2,
+        },
+      },
+      [`GET /api/v1/software/licences/${office.id}/allocations`]: {
+        body: { items: [], allowed: 450 },
+      },
+      [`PATCH /api/v1/software/licences/${office.id}`]: { body: { ...office, version: 3 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const picker = await screen.findByTestId('licence-rights-titles');
+    fireEvent.mouseDown(within(picker).getByRole('combobox'));
+    fireEvent.click(await screen.findByTitle('Visio 2016'));
+    // Only the rights picker's list is open: its options never include the licence's own title.
+    const options = [...document.querySelectorAll('.ant-select-item-option')].map((o) =>
+      o.getAttribute('title'),
+    );
+    expect(options).toContain('Visio 2016');
+    expect(options).not.toContain('Microsoft 365 E3 2021');
+    fireEvent.click(screen.getByTestId('licence-rights-save'));
+    await waitFor(() => {
+      expect(fake.find('PUT', rights)).toHaveLength(1);
+    });
+    expect(fake.find('PUT', rights)[0]?.headers.get('If-Match')).toBe('"1"');
+    await waitFor(() => {
+      expect(screen.queryByTestId('licence-rights-save')).toBeNull();
+    });
+    fireEvent.click(
+      within(screen.getByTestId('licence-dialog')).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/software/licences/${office.id}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/software/licences/${office.id}`);
+    expect(sent?.headers.get('If-Match')).toBe('"2"');
+  });
+
   // QA-1221-5: a reader with software.view alone opens the licence read-only, documents
   // included, and still never reaches a key.
   it('a viewer opens a licence read-only with its documents, never its keys', async () => {

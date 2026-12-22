@@ -36,6 +36,7 @@ from app.modules.assets.infra.models import (
     SoftwareTitle,
 )
 from app.modules.assets.service.assets import _refuse, _require, _tenant
+from app.modules.assets.service.licence_rights import has_right
 from app.modules.assets.service.software import MANAGE, VIEW
 from app.modules.identity_access import Subject, active_user_ids
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
@@ -260,7 +261,11 @@ async def allocate(  # noqa: PLR0913 - the licence and exactly one target
     if installation_id is not None:
         target = rules.AllocationTarget.INSTALLATION
         installation = await _installation(session, installation_id, lock=True)
-        same_title = installation.title_id == licence.title_id
+        # L5 (REQ-SAM-014 AC1): another title is fine when the licence has a right to it; it
+        # takes one seat of this licence's own cap like any other (the coordinator, 12-21).
+        same_title = installation.title_id == licence.title_id or await has_right(
+            session, licence.id, installation.title_id
+        )
         if installation.uninstalled_at is not None:
             _refuse([Problem("installation_id", "software_installation_uninstalled")])
     else:

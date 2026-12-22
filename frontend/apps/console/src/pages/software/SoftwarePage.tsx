@@ -46,6 +46,7 @@ import {
 
 import { Problems } from '../admin/incidents/shared';
 import { useAssetSaveProblems } from '../assets/problems';
+import { ComplianceTab } from './ComplianceTab';
 import { InstallationsTab } from './InstallationsTab';
 import { LicencesTab } from './LicencesTab';
 
@@ -71,7 +72,15 @@ const manufacturerName = (m: SoftwareManufacturer | undefined) =>
  * type and category; manufacturers (with merge), categories and types. Another person's change
  * arrives live on the tenant channel (`assets.software_changed`, rule 5c).
  */
-const TABS = ['licences', 'installations', 'titles', 'manufacturers', 'categories', 'types'];
+const TABS = [
+  'licences',
+  'compliance',
+  'installations',
+  'titles',
+  'manufacturers',
+  'categories',
+  'types',
+];
 const LICENCE_PARAMS = ['order', 'licence'];
 
 export function SoftwarePage() {
@@ -115,6 +124,11 @@ export function SoftwarePage() {
         }}
         items={[
           { key: 'licences', label: t('software.tab.licences'), children: <LicencesTab /> },
+          {
+            key: 'compliance',
+            label: t('software.tab.compliance'),
+            children: <ComplianceTab />,
+          },
           {
             key: 'installations',
             label: t('software.tab.installations'),

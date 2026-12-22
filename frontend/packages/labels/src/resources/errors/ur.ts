@@ -1697,11 +1697,16 @@ export const ur: LabelResource = {
   'errors.software_category_not_found': 'یہ زمرہ نہیں ملا۔',
   'errors.software_installation_exists': 'یہ سافٹ ویئر اس اثاثے پر پہلے سے انسٹال ہے۔',
   'errors.software_installation_not_found': 'یہ تنصیب نہیں ملی۔',
+  'errors.software_licence_allocated_one': 'اس لائسنس کی 1 سیٹ مختص ہے۔ پہلے اسے آزاد کریں۔',
+  'errors.software_licence_allocated_other':
+    'اس لائسنس کی {{count}} سیٹیں مختص ہیں۔ پہلے انہیں آزاد کریں۔',
   'errors.software_licence_full':
     'اس لائسنس کی تمام {{allowed}} نشستیں استعمال میں ہیں۔ ایک واپس لیں یا مزید خریدیں۔',
   'errors.software_licence_keys_unreadable':
     'یہ لائسنس کیز ابھی پڑھی نہیں جا سکتیں۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
   'errors.software_licence_not_found': 'یہ لائسنس نہیں ملا۔',
+  'errors.software_licence_right_in_use':
+    'اس حق کو ابھی ایک مختص نشست استعمال کر رہی ہے۔ پہلے وہ نشست واپس لیں۔',
   'errors.software_licence_type_built_in':
     'پہلے سے موجود لائسنس قسم میں صرف اختیارات بدلے جا سکتے ہیں، اور اسے ہٹایا نہیں جا سکتا۔',
   'errors.software_licence_type_exists': 'اس نام کی ایک اور لائسنس قسم پہلے سے موجود ہے۔',
