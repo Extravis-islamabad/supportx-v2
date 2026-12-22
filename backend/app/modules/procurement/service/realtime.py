@@ -45,6 +45,15 @@ CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
 ORDER_KIND = "purchase_order"
 ORDER_CHANGED = "procurement.purchase_order.changed"
 ORDERS = LiveList("purchase_orders", ORDERS_VIEW)
+# B3-3 (mobile receiving, lane C): a store-keeper may hold purchase_orders.receive WITHOUT .view,
+# so receiving has its own list and record channel, admitted with the receive right. They carry
+# the order's ID and version only (never a field name or value), and only for the statuses on
+# the receiving path (ordered, partly received) and the ones an order leaves it by.
+RECEIVE = "purchase_orders.receive"
+RECEIVABLE_KIND = "receivable_order"
+RECEIVABLE_CHANGED = "procurement.receivable_order.changed"
+RECEIVABLE = LiveList("receivable_orders", RECEIVE)
+_RECEIVING_PATH = frozenset({"ordered", "partly_received", "received", "closed", "canceled"})
 
 
 async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
@@ -150,6 +159,39 @@ async def _order_channel(request: ChannelRequest) -> ChannelAccess | None:
     return ChannelAccess(presence=True)
 
 
+async def _receivable_channel(request: ChannelRequest) -> ChannelAccess | None:
+    """One order's receiving screen (B3-3): the receive right, a live (not trashed) order."""
+    try:
+        order_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    if not request.subject.holds(RECEIVE):
+        return None
+    found = await request.session.scalar(  # RLS: only the subject's tenant's orders
+        select(PurchaseOrder.id).where(
+            PurchaseOrder.id == order_id, PurchaseOrder.deleted_at.is_(None)
+        )
+    )
+    return None if found is None else ChannelAccess()
+
+
+def _receiving(envelope: EventEnvelope, order: uuid.UUID, actor: str | None) -> list[Publication]:
+    """IDs and version only, for receive-only screens, while the order is on the receiving path."""
+    if str(envelope.payload.get("status")) not in _RECEIVING_PATH:
+        return []
+    return [
+        Publication(
+            record(envelope.tenant_id, RECEIVABLE_KIND, order),
+            RECEIVABLE_CHANGED,
+            ids=(str(order),),
+            fields=(),
+            version=envelope.aggregate_version,
+            actor_id=actor,
+        ),
+        *RECEIVABLE.publications(envelope.tenant_id, RECEIVABLE_CHANGED, order, actor_id=actor),
+    ]
+
+
 async def _order_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
     del session
     order = uuid.UUID(str(envelope.payload["purchase_order_id"]))
@@ -157,6 +199,7 @@ async def _order_changed(envelope: EventEnvelope, session: AsyncSession) -> Real
     actor = envelope.actor.id if envelope.actor.type == "user" else None
     return RealtimeEffects(
         publications=[
+            *_receiving(envelope, order, actor),
             Publication(
                 record(envelope.tenant_id, ORDER_KIND, order),
                 ORDER_CHANGED,
@@ -175,6 +218,8 @@ CHANNELS = [
     ChannelSpec(kind=CONTRACT_KIND, authorize=_contract_channel),
     ORDERS.spec(),
     ChannelSpec(kind=ORDER_KIND, authorize=_order_channel),
+    RECEIVABLE.spec(),
+    ChannelSpec(kind=RECEIVABLE_KIND, authorize=_receivable_channel),
 ]
 
 ROUTES = [
