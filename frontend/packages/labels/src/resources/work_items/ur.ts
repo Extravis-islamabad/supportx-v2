@@ -2169,6 +2169,7 @@ export const ur: LabelResource = {
   'portal.service_requests.received_yes': 'جی ہاں، مل گیا',
   'portal.service_requests.step': 'مرحلہ {{n}} از {{total}}',
   'portal.service_requests.step_done': 'مکمل',
+  'portal.service_requests.step_later': 'بعد میں',
   'portal.service_requests.step_next': 'اگلا',
   'portal.service_requests.step_now': 'جاری ہے',
   'portal.service_requests.steps_done': '{{total}} میں سے {{done}} مراحل مکمل',

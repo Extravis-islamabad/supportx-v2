@@ -130,6 +130,12 @@ describe('portal home and search (WP-032)', () => {
     expect(requests.getAttribute('href')).toBe('/service-requests');
     expect(within(screen.getByTestId('portal-summary-approvals')).getByText('1')).toBeDefined();
     // R-04: the console's KPI cards, with what is due in the next 7 days.
+    // QA-1223-3: the cards of a row are as tall as each other, and a label wraps, never "…".
+    const summary = screen.getByTestId('portal-summary');
+    expect(summary.querySelectorAll('.ant-typography-ellipsis')).toHaveLength(0);
+    for (const card of summary.querySelectorAll<HTMLElement>('.ant-card')) {
+      expect(card.style.height).toBe('100%');
+    }
     const dueSoon = screen.getByTestId('portal-summary-due-soon');
     expect(within(dueSoon).getByText('Due in the next 7 days')).toBeDefined();
     expect(within(dueSoon).getByText('2')).toBeDefined();

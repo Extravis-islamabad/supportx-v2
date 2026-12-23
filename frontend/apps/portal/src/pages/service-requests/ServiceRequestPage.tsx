@@ -405,11 +405,14 @@ export function ServiceRequestPage() {
                       description: (
                         <span data-testid={`portal-step-${String(s.position)}-${state}`}>
                           {t(
+                            // QA-1223-1: only the first open step comes next; those after it later.
                             s.done
                               ? 'portal.service_requests.step_done'
                               : working
                                 ? 'portal.service_requests.step_now'
-                                : 'portal.service_requests.step_next',
+                                : n === firstOpen
+                                  ? 'portal.service_requests.step_next'
+                                  : 'portal.service_requests.step_later',
                           )}
                         </span>
                       ),

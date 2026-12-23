@@ -1,7 +1,7 @@
-import { Card, Flex, List, Tag, Typography } from 'antd';
+import { Card, Flex, List, Typography } from 'antd';
 
 import type { useApprovals } from '@supportx/api-client';
-import { useDateTime, useLabel } from '@supportx/ui';
+import { ToneTag, useDateTime, useLabel, type Tone } from '@supportx/ui';
 
 type Approvals = NonNullable<ReturnType<typeof useApprovals>['data']>;
 type Approval = Approvals['items'][number];
@@ -10,10 +10,12 @@ type Approval = Approvals['items'][number];
 // (an approval replaced by a later round's, or no longer needed) stay out.
 const LEFT_OUT = new Set<Approval['state']>(['replaced', 'not_needed']);
 
-const TAG_COLOUR: Partial<Record<Approval['state'], string>> = {
+// QA-1223-2: the shared tones, readable in every theme (tones.ts checks them at 4.5:1); Ant
+// Design's own green tag read 2.21:1 in light.
+const TONE: Partial<Record<Approval['state'], Tone>> = {
   approved: 'success',
   rejected: 'error',
-  pending: 'processing',
+  pending: 'info',
 };
 
 /**
@@ -45,9 +47,9 @@ export function ApprovalsCard({ approvals }: { approvals: Approvals }) {
           <List.Item key={a.id} data-testid={`portal-approval-${a.id}`}>
             <Flex vertical gap={4} style={{ width: '100%' }}>
               <Flex gap={8} align="center" wrap>
-                <Tag color={TAG_COLOUR[a.state]} style={{ marginInlineEnd: 0 }}>
+                <ToneTag tone={TONE[a.state] ?? 'default'} testId={`portal-approval-state-${a.id}`}>
                   {t(`approval_state.${a.state}`)}
-                </Tag>
+                </ToneTag>
                 <Typography.Text strong>
                   <bdi dir="auto">{who(a)}</bdi>
                 </Typography.Text>

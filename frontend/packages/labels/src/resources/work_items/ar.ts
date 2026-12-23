@@ -2386,6 +2386,7 @@ export const ar: LabelResource = {
   'portal.service_requests.received_yes': 'نعم، استلمته',
   'portal.service_requests.step': 'الخطوة {{n}} من {{total}}',
   'portal.service_requests.step_done': 'تم',
+  'portal.service_requests.step_later': 'لاحقًا',
   'portal.service_requests.step_next': 'التالي',
   'portal.service_requests.step_now': 'قيد التنفيذ',
   'portal.service_requests.steps_done': 'تم إنجاز {{done}} من {{total}} خطوات',
