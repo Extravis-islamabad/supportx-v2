@@ -5,6 +5,7 @@ export const ar: LabelResource = {
   'access_settings.banner':
     'حتى تختار، يرى الفنيون سجلات مجموعاتهم وسجلاتهم والسجلات الجديدة غير المسندة في مواقعهم.',
   'access_settings.choose': 'اختر',
+  'access_settings.close': 'إخفاء هذا السؤال',
   'access_settings.confirm': 'حفظ',
   'access_settings.explain':
     'يحدد هذا ما يراه دور الفني المضمّن ويعمل عليه. يمكنك تغييره لاحقًا من الإدارة › الأدوار.',
@@ -2205,6 +2206,8 @@ export const ar: LabelResource = {
   'portal.catalog.needed_by': 'مطلوب بحلول',
   'portal.catalog.needed_earlier':
     'هذا أبكر مما نتوقع تسليمه. لا يزال بإمكانك الطلب؛ وسيرى الفريق ذلك.',
+  'portal.catalog.next_text': 'ستجده ضمن طلبات الخدمة، حيث يمكنك متابعة تقدّمه والرد على الفريق.',
+  'portal.catalog.next_title': 'ما الذي يحدث بعد ذلك',
   'portal.catalog.no_match': 'لا توجد نتائج. جرّب كلمات أخرى أو أبلغ عن مشكلة.',
   'portal.catalog.quantity': 'الكمية',
   'portal.catalog.quantity_max': 'حتى {{max}}',
@@ -2212,6 +2215,7 @@ export const ar: LabelResource = {
   'portal.catalog.send': 'إرسال الطلب',
   'portal.catalog.sent': 'تم إرسال الطلب {{id}}.',
   'portal.catalog.someone_approves': 'تتم الموافقة عليه أولًا، ثم يبدأ العمل.',
+  'portal.catalog.still_needed': 'ما زال مطلوبًا:',
   'portal.catalog.subcategories': 'في هذه الفئة',
   'portal.catalog.subject_from_answers': 'يُملأ من إجاباتك',
   'portal.changes.back': 'العودة إلى تغييراتي',
@@ -2255,6 +2259,7 @@ export const ar: LabelResource = {
   'portal.home.answer': 'ابحث عن إجابة',
   'portal.home.answer_hint': 'ابحث في مقالات المساعدة والإعلانات وطلباتك.',
   'portal.home.approvals': 'بانتظار موافقتك',
+  'portal.home.due_soon': 'مستحقة خلال الأيام السبعة القادمة',
   'portal.home.featured': 'مميزة',
   'portal.home.open_issues': 'المشكلات المفتوحة',
   'portal.home.open_requests': 'الطلبات المفتوحة',

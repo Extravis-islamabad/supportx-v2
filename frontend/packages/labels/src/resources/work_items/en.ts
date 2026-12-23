@@ -3,6 +3,7 @@ export const en = {
   'access_settings.banner':
     "Until you choose, technicians see their own groups' records, their own, and new unassigned ones at their sites.",
   'access_settings.choose': 'Choose',
+  'access_settings.close': 'Hide this question',
   'access_settings.confirm': 'Save',
   'access_settings.explain':
     'This sets what the built-in Technician role can see and work on. You can change it later in Admin › Roles.',
@@ -1984,6 +1985,9 @@ export const en = {
   'portal.catalog.needed_by': 'Needed by',
   'portal.catalog.needed_earlier':
     'That is earlier than we expect to deliver it. You can still ask; the team will see it.',
+  'portal.catalog.next_text':
+    'You will find it under Service requests, where you can follow its progress and reply to the team.',
+  'portal.catalog.next_title': 'What happens next',
   'portal.catalog.no_match': 'Nothing matches. Try other words, or report an issue.',
   'portal.catalog.quantity': 'Quantity',
   'portal.catalog.quantity_max': 'Up to {{max}}',
@@ -1991,6 +1995,7 @@ export const en = {
   'portal.catalog.send': 'Send the request',
   'portal.catalog.sent': 'Request {{id}} sent.',
   'portal.catalog.someone_approves': 'This is approved first; work starts after that.',
+  'portal.catalog.still_needed': 'Still needed:',
   'portal.catalog.subcategories': 'In this category',
   'portal.catalog.subject_from_answers': 'Filled in from your answers',
   'portal.changes.back': 'Back to my changes',
@@ -2035,6 +2040,7 @@ export const en = {
   'portal.home.answer': 'Find an answer',
   'portal.home.answer_hint': 'Search help articles, announcements and your requests.',
   'portal.home.approvals': 'Waiting for your approval',
+  'portal.home.due_soon': 'Due in the next 7 days',
   'portal.home.featured': 'Featured',
   'portal.home.open_issues': 'Open issues',
   'portal.home.open_requests': 'Open requests',
