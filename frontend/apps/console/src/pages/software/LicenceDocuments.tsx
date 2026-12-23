@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Card } from 'antd';
+import { Flex, Typography } from 'antd';
 
 import { queryKeys, useRecordFiles } from '@supportx/api-client';
 import { useRecordChannel } from '@supportx/realtime';
@@ -35,12 +35,11 @@ export function LicenceDocuments({ licenceId }: { licenceId: string }) {
     { covers: [queryKeys.files.record('software_licence', licenceId)] },
   );
   return (
-    <Card
-      size="small"
-      title={t('software.licences.documents')}
-      extra={t('software.licences.documents_help')}
-      data-testid="licence-documents"
-    >
+    // A plain section, not a card: inside the dialog a card nests a box in a box and, at phone
+    // width, squeezes the file list (QA-1222-8).
+    <Flex vertical gap={4} style={{ marginTop: 16 }} data-testid="licence-documents">
+      <Typography.Text strong>{t('software.licences.documents')}</Typography.Text>
+      <Typography.Text type="secondary">{t('software.licences.documents_help')}</Typography.Text>
       {documents.length === 0 && !manage && <EmptyText>{t('files.empty')}</EmptyText>}
       <Attachments
         files={documents}
@@ -51,6 +50,6 @@ export function LicenceDocuments({ licenceId }: { licenceId: string }) {
         canRescan={can('files.manage')}
         testId="licence-documents-files"
       />
-    </Card>
+    </Flex>
   );
 }
