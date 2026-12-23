@@ -629,6 +629,7 @@ _NOT_MOVED: dict[str, str] = {
     "workflow_test_runs": "an admin's test runs, not the record's life",
     # Logs and append-only records: what happened when, never rewritten.
     "ai_calls": "the AI usage log (append-only)",
+    "import_rows": "an import's row log: what came in when (ADR-061)",
     "automation_runs": "the automation log (append-only)",
     "field_change_redactions": "erasure redactions (append-only)",
     "mail_fetched": "the mailbox fetch log (append-only)",

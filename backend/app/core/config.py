@@ -279,6 +279,12 @@ class Settings(BaseSettings):
     relay_poll_interval_seconds: float = Field(default=2.0, gt=0, le=60)
     relay_publish_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     outbox_retention_hours: int = Field(default=72, ge=1)
+    # ADR-061 §10 B6: an import's uploaded file (raw personal data) is deleted this many days
+    # after its run ends; a row left in review expires (unreviewed) after this many days; a run
+    # and its kept rows go after this many days.
+    imports_file_retention_days: int = Field(default=30, ge=1, le=3650)
+    imports_review_days: int = Field(default=90, ge=1, le=3650)
+    imports_run_retention_days: int = Field(default=365, ge=30, le=3650)
     outbox_purge_interval_seconds: int = Field(default=3600, ge=10)
     # Consumer idempotency records (processed_events) are kept this long, then the relay deletes
     # them (WP-012). Never below 7 days, the event stream's maximum age: a redelivery could still

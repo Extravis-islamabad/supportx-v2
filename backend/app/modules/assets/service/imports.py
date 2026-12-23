@@ -503,7 +503,7 @@ async def _run(database: Database, tenant: uuid.UUID, ref: tuple[uuid.UUID, uuid
 
 
 @dataclass(slots=True)
-class _Tally:
+class Tally:
     """One transaction's outcomes, written to the import once at its end."""
 
     problems: list[dict[str, Any]]
@@ -511,8 +511,13 @@ class _Tally:
     updated: int = 0
     failed: int = 0
     columns: Mapping[str, Column] = field(default_factory=dict)  # a mapped file's columns
+    # Each row's outcome in order, for a caller that reports rows itself (the shared import
+    # core's assets target, ADR-061 §9); the old job reads only the counts and problems.
+    rows: list[tuple[int, ImportRowOutcome | RowProblem]] = field(default_factory=list)
 
     def add(self, number: int, outcome: ImportRowOutcome | RowProblem) -> None:
+        """Count one row's outcome (and keep its problem, up to the cap)."""
+        self.rows.append((number, outcome))
         if isinstance(outcome, RowProblem):
             self.failed += 1
             if len(self.problems) < MAX_IMPORT_PROBLEMS:
@@ -530,7 +535,7 @@ class _Tally:
 
 
 @dataclass(frozen=True, slots=True)
-class _How:
+class RowRules:
     """How the rows of one import are applied, and by whom."""
 
     subject: Subject
@@ -562,7 +567,7 @@ async def _batch(  # noqa: PLR0913 - the batch, its place, and the mapped column
     job = await session.get(AssetImport, import_id, with_for_update=True)
     if job is None or job.created_by is None:  # pragma: no cover - never hard-deleted
         return len(rows)
-    how = _How(
+    how = RowRules(
         subject=await subject_for(session, lookups.tenant, job.created_by),
         kind=ImportKind(job.kind),
         mode=ImportMode(job.mode),
@@ -572,15 +577,8 @@ async def _batch(  # noqa: PLR0913 - the batch, its place, and the mapped column
         deadline=time.monotonic() + BATCH_SECONDS,
     )
     batch = list(rows[offset : offset + BATCH])
-    tally = _Tally(problems=list(job.problems), columns=columns or {})
-    done = 0
-    found = await _prefetch(session, how, batch)
-    while done < len(batch) and (done == 0 or time.monotonic() < how.deadline):
-        plans = await _chunk(session, how, batch[done:], found)
-        applied = await _apply_chunk(session, how, plans, tally)
-        done += applied
-        if not how.dry_run and done < len(batch):
-            found = await _prefetch(session, how, batch[done:])  # what this run just made
+    tally = Tally(problems=list(job.problems), columns=columns or {})
+    done = await apply_rows(session, how, batch, tally)
     job.processed += done
     job.created_count += tally.created
     job.updated_count += tally.updated
@@ -591,9 +589,32 @@ async def _batch(  # noqa: PLR0913 - the batch, its place, and the mapped column
     return offset + done
 
 
+async def apply_rows(
+    session: AsyncSession,
+    how: RowRules,
+    batch: Sequence[tuple[int, dict[str, str]]],
+    tally: Tally,
+) -> int:
+    """The rows of one batch through the row rules, in order, until the time is up.
+
+    The ONE copy of the asset import's row path (ADR-061 §9, lane A's condition 1): the old
+    `/assets/imports` job and the shared import core's assets target both call it. Each row's
+    outcome goes to `tally`; returns how many rows it used (at least one).
+    """
+    done = 0
+    found = await _prefetch(session, how, batch)
+    while done < len(batch) and (done == 0 or time.monotonic() < how.deadline):
+        plans = await _chunk(session, how, batch[done:], found)
+        applied = await _apply_chunk(session, how, plans, tally)
+        done += applied
+        if not how.dry_run and done < len(batch):
+            found = await _prefetch(session, how, batch[done:])  # what this run just made
+    return done
+
+
 async def _chunk(
     session: AsyncSession,
-    how: _How,
+    how: RowRules,
     rows: Sequence[tuple[int, dict[str, str]]],
     found: Mapping[Key, uuid.UUID],
 ) -> list["Plan"]:
@@ -615,7 +636,7 @@ async def _chunk(
 
 
 async def _apply_chunk(
-    session: AsyncSession, how: _How, plans: Sequence["Plan"], tally: _Tally
+    session: AsyncSession, how: RowRules, plans: Sequence["Plan"], tally: Tally
 ) -> int:
     """The checked rows through the services in one savepoint; row by row once any is refused.
 
@@ -655,7 +676,7 @@ async def _apply_chunk(
 
 
 async def _one_by_one(
-    session: AsyncSession, how: _How, plans: Sequence["Plan"], tally: _Tally
+    session: AsyncSession, how: RowRules, plans: Sequence["Plan"], tally: Tally
 ) -> int:
     """Each row in its own savepoint, checked afresh: the per-row problems exactly as before."""
     used = 0
@@ -684,7 +705,7 @@ async def _one_by_one(
 
 
 async def _dry_limit(
-    session: AsyncSession, how: _How, plan: "Plan", outcome: ImportRowOutcome | RowProblem
+    session: AsyncSession, how: RowRules, plan: "Plan", outcome: ImportRowOutcome | RowProblem
 ) -> ImportRowOutcome | RowProblem:
     """A dry run's row as the run would end it under the asset limit (lane A, #434).
 
@@ -856,7 +877,7 @@ class Plan:
 
 
 async def _prefetch(
-    session: AsyncSession, how: _How, rows: Sequence[tuple[int, dict[str, str]]]
+    session: AsyncSession, how: RowRules, rows: Sequence[tuple[int, dict[str, str]]]
 ) -> dict[Key, uuid.UUID]:
     """The existing records the rows match, in one query for all of them (S4c)."""
     match how.kind:
@@ -900,7 +921,7 @@ async def _prefetch(
 
 
 async def _existing(
-    session: AsyncSession, how: _How, key: Key, found: Mapping[Key, uuid.UUID] | None
+    session: AsyncSession, how: RowRules, key: Key, found: Mapping[Key, uuid.UUID] | None
 ) -> uuid.UUID | None:
     """The record a row matches: from the batch's prefetch, or (`found` None) read now."""
     if found is not None:
@@ -924,7 +945,7 @@ async def _existing(
 
 async def prepare_row(
     session: AsyncSession,
-    how: _How,
+    how: RowRules,
     number: int,
     values: Mapping[str, str],
     found: Mapping[Key, uuid.UUID] | None,
@@ -946,7 +967,7 @@ async def prepare_row(
         return Plan(number=number, values=values, problem=problem)
 
 
-async def execute_row(session: AsyncSession, how: _How, plan: Plan) -> ImportRowOutcome:
+async def execute_row(session: AsyncSession, how: RowRules, plan: Plan) -> ImportRowOutcome:
     """Apply a checked row through the services, as the importer; RowProblem when refused."""
     try:
         match how.kind:
@@ -1081,7 +1102,7 @@ def _currency(value: str) -> str:
 
 async def _asset_plan(
     session: AsyncSession,
-    how: _How,
+    how: RowRules,
     number: int,
     values: Mapping[str, str],
     found: Mapping[Key, uuid.UUID] | None,
@@ -1123,7 +1144,7 @@ async def _asset_row(session: AsyncSession, subject: Subject, plan: Plan) -> Imp
 
 async def _consumable_plan(
     session: AsyncSession,
-    how: _How,
+    how: RowRules,
     number: int,
     values: Mapping[str, str],
     found: Mapping[Key, uuid.UUID] | None,
@@ -1167,7 +1188,7 @@ async def _consumable_row(session: AsyncSession, subject: Subject, plan: Plan) -
 
 async def _vendor_plan(
     session: AsyncSession,
-    how: _How,
+    how: RowRules,
     number: int,
     values: Mapping[str, str],
     found: Mapping[Key, uuid.UUID] | None,
