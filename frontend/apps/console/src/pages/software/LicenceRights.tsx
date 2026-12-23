@@ -7,6 +7,7 @@ import {
   useSetLicenceRights,
   useSoftwareTitles,
 } from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
 import { reportError, useAccess, useLabel } from '@supportx/ui';
 
 /**
@@ -14,8 +15,21 @@ import { reportError, useAccess, useLabel } from '@supportx/ui';
  * and how many of its seats went to them ("allocated to downgrades", AC2). Each such seat is one
  * of the licence's own. `software.manage` changes the set (If-Match on the licence).
  */
-export function LicenceRights({ licenceId, version }: { licenceId: string; version: number }) {
+export function LicenceRights({
+  licenceId,
+  titleId,
+  version,
+  onSaved,
+}: {
+  licenceId: string;
+  /** The licence's own title: never offered as a right (it covers it already). */
+  titleId: string;
+  version: number;
+  /** The licence's version after a save, for the dialog's next save (If-Match). */
+  onSaved: (version: number) => void;
+}) {
   const t = useLabel();
+  const list = useListFormat();
   const { can } = useAccess();
   const { message } = AntApp.useApp();
   const manage = can('software.manage');
@@ -29,15 +43,16 @@ export function LicenceRights({ licenceId, version }: { licenceId: string; versi
   const value = chosen ?? current.map((title) => title.id);
   const options = new Map(current.map((title) => [title.id, title.name]));
   for (const title of titles.data?.pages.flatMap((p) => p.items) ?? []) {
-    if (title.id !== licenceId) {
+    if (title.id !== titleId) {
       options.set(title.id, [title.name, title.version_label].filter(Boolean).join(' '));
     }
   }
   const store = () => {
     save
       .mutateAsync({ licenceId, version, titleIds: value })
-      .then(() => {
+      .then((saved) => {
         setChosen(undefined);
+        onSaved(saved.version);
       })
       .catch((error: unknown) => {
         if (error instanceof ApiError) {
@@ -75,7 +90,7 @@ export function LicenceRights({ licenceId, version }: { licenceId: string; versi
           <Typography.Text data-testid="licence-rights-list">
             {current.length === 0
               ? t('software.compliance.no_rights')
-              : current.map((title) => title.name).join(', ')}
+              : list(current.map((title) => title.name))}
           </Typography.Text>
         )}
       </Form.Item>

@@ -1,0 +1,168 @@
+"""Northwind Islamic Bank's seed (D-242), run once through the API against a throwaway database.
+
+The demo's tenant must come out demo-ready (Haider 12-21, the coordinator's script):
+- its people with their jobs, PKR and Karachi time, its cost centres, products and contracts;
+- never a purchase order or a receipt: PO-2027-0001 and RCV-1 are the live demo's;
+- no unread notification for any demo persona. The one the demo opens on stage (step 7) is the
+  Dell contract's renewal reminder, which the reminder job sends later, inside its window; the
+  seed itself leaves every bell empty;
+- a second run adds nothing (rule 5h: idempotent, nothing updated or deleted).
+"""
+
+import asyncio
+from collections.abc import Iterator
+
+import asyncpg
+import httpx
+import pytest
+
+from conftest import make_settings
+from tests.db.test_showcase_seed import FakeKeycloak
+from tooling import db_testing
+from tooling import showcase_bank as bank
+from tooling import showcase_seed as seed
+
+PASSWORD = "Northwind-Pass-2026!"
+
+
+async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -> seed.Report:
+    settings = make_settings(
+        database_url=database.app_url, migration_database_url=database.migrator_url
+    )
+    target = seed.KeycloakTarget("http://kc", "admin", "pw", PASSWORD)
+    report = seed.Report()
+    report.tenant = await seed.ensure_tenant(database.migrator_url, seed.BANK)
+    transport = httpx.MockTransport(keycloak.handle)
+    async with httpx.AsyncClient(base_url="http://kc", transport=transport) as client:
+        found = await seed.ensure_keycloak(client, target, seed.BANK)
+    report.keycloak = found.made
+    await seed.fill(settings, found.subjects, report, profile=seed.BANK)
+    return report
+
+
+async def _tenant_conn(migrator_url: str) -> asyncpg.Connection:
+    """The migrator, with the bank's tenant set: business tables force RLS, so without it every
+    count reads 0 and a "none" check would pass for the wrong reason."""
+    conn = await asyncpg.connect(migrator_url)
+    await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.BANK.tenant_id))
+    return conn
+
+
+async def _counts(migrator_url: str) -> dict[str, int]:
+    """The bank tenant's rows the demo needs (by tenant: the migrator bypasses RLS)."""
+    tables = (
+        "users",
+        "cost_centres",
+        "asset_products",
+        "software_titles",
+        "contracts",
+        "purchase_orders",
+        "po_receipts",
+        "notifications",
+        "po_approval_limits",
+    )
+    conn = await _tenant_conn(migrator_url)
+    try:
+        counts = {
+            t: await conn.fetchval(
+                f"SELECT count(*) FROM {t} WHERE tenant_id = $1",  # noqa: S608 - fixed names above
+                seed.BANK.tenant_id,
+            )
+            for t in tables
+        }
+        counts["unread"] = await conn.fetchval(
+            "SELECT count(*) FROM notifications WHERE tenant_id = $1 AND read_at IS NULL",
+            seed.BANK.tenant_id,
+        )
+        counts["active_contracts"] = await conn.fetchval(
+            "SELECT count(*) FROM contracts WHERE tenant_id = $1 AND status = 'active'",
+            seed.BANK.tenant_id,
+        )
+        return counts
+    finally:
+        await conn.close()
+
+
+async def _people(migrator_url: str) -> dict[str, str | None]:
+    conn = await _tenant_conn(migrator_url)
+    try:
+        rows = await conn.fetch(
+            "SELECT email, job_title FROM users WHERE tenant_id = $1", seed.BANK.tenant_id
+        )
+        return {r["email"]: r["job_title"] for r in rows}
+    finally:
+        await conn.close()
+
+
+async def _settings(migrator_url: str) -> tuple[str, str | None]:
+    conn = await _tenant_conn(migrator_url)
+    try:
+        row = await conn.fetchrow(
+            "SELECT base_currency, time_zone FROM tenant_settings WHERE tenant_id = $1",
+            seed.BANK.tenant_id,
+        )
+        assert row is not None
+        return row["base_currency"], row["time_zone"]
+    finally:
+        await conn.close()
+
+
+@pytest.fixture(scope="module")
+def bank_seeded(
+    db_config: db_testing.DbTestConfig,
+) -> Iterator[tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report]]:
+    database = db_testing.create(db_config)
+    try:
+        keycloak = FakeKeycloak()
+        first = asyncio.run(_run(database, keycloak))
+        yield database, keycloak, first
+    finally:
+        db_testing.destroy(db_config, database)
+
+
+def test_the_bank_comes_out_demo_ready(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    database, keycloak, first = bank_seeded
+    counts = asyncio.run(_counts(database.migrator_url))
+    assert counts["users"] == len(seed.BANK.sign_ins)
+    assert counts["cost_centres"] == len(bank.COST_CENTRES)
+    assert (counts["asset_products"], counts["software_titles"]) == (1, 1)
+    assert counts["contracts"] == counts["active_contracts"] == len(bank.CONTRACTS)
+    # Demo step 2: an order is routed by its amount, never approved at once (WP-065 B2).
+    assert counts["po_approval_limits"] == len(bank.APPROVAL_BANDS)
+    # Every persona with their job on their profile, never as their name.
+    assert asyncio.run(_people(database.migrator_url)) == dict(seed.BANK.sign_in_titles)
+    assert asyncio.run(_settings(database.migrator_url)) == ("PKR", "Asia/Karachi")
+    assert keycloak.passwords == dict.fromkeys(keycloak.users, PASSWORD)
+    assert all(m.endswith(f"@{bank.DOMAIN}") for m in seed.BANK.sign_in_places)
+    assert first.po_numbering is True
+
+
+def test_the_demos_order_and_receipt_are_left_to_the_demo(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    database, _, _ = bank_seeded
+    counts = asyncio.run(_counts(database.migrator_url))
+    assert (counts["purchase_orders"], counts["po_receipts"]) == (0, 0)
+
+
+def test_no_demo_persona_has_an_unread_notification(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """The coordinator 12-21: on stage, the contract manager's ONLY unread is the renewal reminder
+    (sent later by the reminder job); the seed itself leaves every demo persona's bell empty."""
+    database, _, _ = bank_seeded
+    assert asyncio.run(_counts(database.migrator_url))["unread"] == 0
+
+
+def test_a_second_run_adds_nothing(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    database, keycloak, _ = bank_seeded
+    before = asyncio.run(_counts(database.migrator_url))
+    again = asyncio.run(_run(database, keycloak))
+    assert asyncio.run(_counts(database.migrator_url)) == before
+    assert again.purchasing == []
+    assert again.made == []
+    assert again.po_numbering is False

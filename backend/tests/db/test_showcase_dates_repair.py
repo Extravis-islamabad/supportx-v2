@@ -50,6 +50,14 @@ async def _repairs(url: str) -> int:
     return int(rows[0]["n"])
 
 
+# PLAT-flake-4 (quarantined 2026-12-22, the coordinator's rule after a second queue failure):
+# INC-67's sla_applications row is sometimes refused. It still runs on every shard, so its refusal
+# (with #1030's evidence line) lands in the log; it can't turn a run red meanwhile. Removed by
+# the fix PR.
+@pytest.mark.xfail(
+    strict=False,
+    reason="PLAT-flake-4: a sla_applications row refused intermittently; removed by its fix",
+)
 def test_puts_back_what_the_old_step_moved_and_only_what_is_certain(
     db_config: db_testing.DbTestConfig,
 ) -> None:

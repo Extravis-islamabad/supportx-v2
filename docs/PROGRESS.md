@@ -926,6 +926,17 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   one licence per receipt line, idempotent on the receipt, procurement passing every field (rule
   5e); `assets.licences_for_po` for the order page. The demo journey (PO received → licence) lands
   with lane B's B3 receiving.
+- [ ] L3b Assets and stock received from a PO line (the bid's "receive into assets and
+  consumables"; 0277), built 2026-12-17 (PR in review): assets' receivers for lane B's B3-1. An
+  asset line makes one asset per unit (serials in order, in stock, with the order, cost, cost
+  centre and site); a consumable line raises the stock at the receipt's site. Idempotent per
+  receipt line (and unit), made whatever the receiver's asset rights, nothing for a free-text
+  line. Lot-tracked consumables are refused for now (LATER, the coordinator 12-17).
+- [ ] Item 24 Licence agreements and terms (DIBPL Annexure B item 24; D-240; 0279), built
+  2026-12-21 (PR in review): a licence holds its agreement and terms and conditions through the
+  shared files service (scanned, previews and short-lived links once clean). `software.view` sees
+  them, `software.manage` adds and removes, and another tenant's licence is out of reach. Live
+  through the licence's own channel.
 - [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255), built 2026-12-21 (PR in review):
   installations by hand (imports with I4), never refused for want of a seat (unallocated =
   over-deployed for L5); allocation capped at the licence's allowed uses under its row lock;
@@ -934,7 +945,7 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   m" in the licence dialog, the asset's Software tab. The licences list's Installed column comes
   with L5's compliance.
 - [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015; 0281), built
-  2026-12-21 (draft until #1016 merges): computed live, one query a page (installed, own uses
+  2026-12-21 (on 0255, after #1016 merged): computed live, one query a page (installed, own uses
   and downgrade seats given and received); a site counts its own licences plus the
   organisation's, never another site's; imported installations count. Downgrade rights per
   licence (`software_licence_rights`): a downgrade use takes one seat of the licence's own cap,

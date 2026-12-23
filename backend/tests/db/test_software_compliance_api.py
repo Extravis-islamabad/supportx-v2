@@ -106,6 +106,94 @@ async def test_a_downgrade_right_covers_another_title_taking_one_own_seat(world:
     assert problem(in_use) == (409, "software_licence_right_in_use")
 
 
+async def _give(world: World, org: Org, licence: str, titles: list[str]) -> None:
+    seen = await world.call("GET", f"{BASE}/licences/{licence}", org, org.admin)
+    given = await world.call(
+        "PUT", f"{BASE}/licences/{licence}/rights", org, org.admin, json={"title_ids": titles},
+        headers={"If-Match": seen.headers["etag"], **CONSOLE},
+    )  # fmt: skip
+    assert given.status_code == 200, given.text
+
+
+async def test_a_site_counts_only_the_downgrade_seats_crossing_in_its_own_pool(
+    world: World,
+) -> None:
+    """REQ-SAM-014 with REQ-SAM-015 AC3 (lane B's #1049 review): both titles, per site.
+
+    S1's own licence for `new` (2 seats) gives one seat to `old` on S1; S2 has only an
+    organisation-wide licence for `new` (3). S2 never sees S1's crossing, on either title.
+    """
+    a = world.a
+    new, old = (await _title(world, a))["id"], (await _title(world, a))["id"]
+    s1_licence = await _seats(world, a, new, 2, org_wide=False, site_id=str(a.s1))
+    await _seats(world, a, new, 3)  # organisation-wide
+    await _give(world, a, s1_licence, [old])
+    on_s1 = await _install(world, a, (await _asset(world, a, site_id=str(a.s1)))["id"], old)
+    assert (await _allocate(world, a, s1_licence, on_s1.json()["id"])).status_code == 201
+    await _install(world, a, (await _asset(world, a, site_id=str(a.s2)))["id"], new)
+    s1_new = await _compliance(world, a, new, site_id=str(a.s1))
+    s1_old = await _compliance(world, a, old, site_id=str(a.s1))
+    s2_new = await _compliance(world, a, new, site_id=str(a.s2))
+    s2_old = await _compliance(world, a, old, site_id=str(a.s2))
+    assert (s1_new["allowed"], s1_new["installed"]) == (4, 0)  # 2 + 3, minus the one given
+    assert (s1_old["allowed"], s1_old["installed"], s1_old["status"]) == (1, 1, "compliant")
+    assert (s2_new["allowed"], s2_new["installed"], s2_new["status"]) == (3, 1, "over_licensed")
+    assert (s2_old["allowed"], s2_old["installed"]) == (0, 0)  # S1's seat never reaches S2
+    whole_old = await _compliance(world, a, old)
+    assert (whole_old["allowed"], whole_old["installed"]) == (1, 1)
+
+
+async def test_an_expired_licence_gives_no_downgrade_seats(world: World) -> None:
+    """Lane B's #1049 review: an expired giver neither lowers `allowed` below 0 nor covers.
+
+    Before the fix the giving title showed 0 allowed (clamped in Python) yet sat under the
+    under-licensed filter at -1: the list and the row disagreed.
+    """
+    a = world.a
+    new, old = (await _title(world, a))["id"], (await _title(world, a))["id"]
+    licence = await _seats(world, a, new, 1)
+    await _give(world, a, licence, [old])
+    held = (await _install(world, a, (await _asset(world, a))["id"], old)).json()
+    assert (await _allocate(world, a, licence, held["id"])).status_code == 201
+    await world.sql(
+        "UPDATE software_licences SET expires_on = current_date - 1"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant, uuid.UUID(licence),
+    )  # fmt: skip
+    gave = await _compliance(world, a, new)
+    assert (gave["allowed"], gave["installed"], gave["status"]) == (0, 0, "compliant")
+    covered = await _compliance(world, a, old)
+    assert (covered["allowed"], covered["installed"], covered["status"]) == (
+        0, 1, "under_licensed",
+    )  # fmt: skip
+    under = await world.call(
+        "GET", f"{BASE}/compliance", a, a.tech_a, params={"status": "under_licensed"}
+    )
+    listed = {i["title_id"] for i in under.json()["items"]}
+    assert old in listed
+    assert new not in listed
+
+
+async def test_the_rights_answer_carries_the_licence_version(world: World) -> None:
+    """Lane B's #1049 review: an open dialog saves again after a rights change (no 409)."""
+    a = world.a
+    new, old = (await _title(world, a))["id"], (await _title(world, a))["id"]
+    licence = await _seats(world, a, new, 1)
+    seen = await world.call("GET", f"{BASE}/licences/{licence}", a, a.admin)
+    given = await world.call(
+        "PUT", f"{BASE}/licences/{licence}/rights", a, a.admin, json={"title_ids": [old]},
+        headers={"If-Match": seen.headers["etag"], **CONSOLE},
+    )  # fmt: skip
+    assert given.headers["etag"] == f'"{given.json()["version"]}"'
+    again = await world.call(
+        "PUT", f"{BASE}/licences/{licence}/rights", a, a.admin, json={"title_ids": []},
+        headers=_match(given.json()["version"]),
+    )  # fmt: skip
+    assert again.status_code == 200, again.text
+    read = await world.call("GET", f"{BASE}/licences/{licence}/rights", a, a.admin)
+    assert read.json()["version"] == again.json()["version"]
+
+
 async def test_a_licence_holding_seats_cannot_be_trashed(world: World) -> None:
     """Lane B's #1016 review: never a trashed licence still counted by installations."""
     a = world.a

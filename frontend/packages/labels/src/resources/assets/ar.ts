@@ -1162,8 +1162,18 @@ export const ar: LabelResource = {
   'software.compliance.more': 'عرض المزيد',
   'software.compliance.no_rights': 'لا شيء',
   'software.compliance.rights': 'حقوق الرجوع إلى إصدار أقدم',
-  'software.compliance.rights_help':
+  'software.compliance.rights_help_few':
     'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. {{count}} مقاعد مخصّصة للإصدارات الأقدم.',
+  'software.compliance.rights_help_many':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. {{count}} مقعدًا مخصّصًا للإصدارات الأقدم.',
+  'software.compliance.rights_help_one':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. مقعد واحد مخصّص للإصدارات الأقدم.',
+  'software.compliance.rights_help_other':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. {{count}} مقعد مخصّص للإصدارات الأقدم.',
+  'software.compliance.rights_help_two':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. مقعدان مخصّصان للإصدارات الأقدم.',
+  'software.compliance.rights_help_zero':
+    'برامج أخرى قد يغطيها هذا الترخيص؛ كلٌّ منها يستخدم أحد مقاعده. لا مقاعد مخصّصة للإصدارات الأقدم.',
   'software.compliance.save_rights': 'حفظ حقوق الرجوع',
   'software.compliance.site': 'الموقع',
   'software.compliance.status': 'الامتثال',
@@ -1205,6 +1215,8 @@ export const ar: LabelResource = {
   'software.licences.col.software': 'البرنامج',
   'software.licences.col.type': 'نوع الترخيص',
   'software.licences.col.vendor': 'المورّد',
+  'software.licences.documents': 'الاتفاقية والشروط',
+  'software.licences.documents_help': 'اتفاقية الترخيص وشروطها وأحكامها',
   'software.licences.edit': 'الترخيص {{id}}',
   'software.licences.expiring.any': 'أي تاريخ انتهاء',
   'software.licences.expiring.label': 'ينتهي خلال',
@@ -1233,11 +1245,13 @@ export const ar: LabelResource = {
   'software.licences.keys_kept_other': '{{count}} مفتاح محفوظ. اكتب مفاتيح هنا فقط لاستبدالها.',
   'software.licences.keys_kept_two': 'مفتاحان محفوظان. اكتب مفاتيح هنا فقط لاستبدالهما.',
   'software.licences.keys_kept_zero': 'لا توجد مفاتيح محفوظة.',
+  'software.licences.keys_none': 'لا توجد مفاتيح محفوظة.',
   'software.licences.kpi.licences': 'التراخيص',
   'software.licences.kpi.renewals': 'التجديدات خلال {{days}} يومًا',
   'software.licences.kpi.under_licensed': 'برامج بتراخيص ناقصة',
   'software.licences.no_lines': 'لا يحتوي هذا الأمر على بند برنامج لهذا البرنامج.',
   'software.licences.none': 'لا توجد تراخيص بعد.',
+  'software.licences.order_filter': 'من أمر الشراء {{order}}',
   'software.licences.perpetual': 'دائم',
   'software.licences.quantity_help':
     'عدد التثبيتات أو المستخدمين المشترى. اتركه فارغًا فقط لنوع ترخيص غير محدود.',
@@ -1256,6 +1270,7 @@ export const ar: LabelResource = {
   'software.licences.revealed_help':
     'يُسجَّل هذا الكشف في سجل التدقيق. أغلق هذه النافذة عند الانتهاء.',
   'software.licences.revealed_title': 'مفاتيح الترخيص',
+  'software.licences.show_all': 'عرض كل التراخيص',
   'software.licences.unlimited': 'غير محدود',
   'software.merge': 'دمج',
   'software.merge_help':

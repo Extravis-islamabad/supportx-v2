@@ -25,9 +25,12 @@ import {
  */
 export function LicenceRenewal({
   row,
+  version,
   onRenewed,
 }: {
   row: SoftwareLicenceRow;
+  /** The dialog's current version: a rights save in the same dialog bumps it (#1049 review). */
+  version: number;
   onRenewed: () => void;
 }) {
   const t = useLabel();
@@ -42,7 +45,7 @@ export function LicenceRenewal({
   const periodic = row.renewal !== null;
   const renew = () => {
     change.mutate(
-      { kind: 'renew', id: row.id, version: row.version, expiresOn: until },
+      { kind: 'renew', id: row.id, version, expiresOn: until },
       {
         onSuccess: () => {
           void message.success(t('software.licences.renewal.done'));

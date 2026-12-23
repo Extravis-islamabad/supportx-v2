@@ -160,4 +160,200 @@ describe('console: software licences', () => {
     expect(await screen.findByTestId(`licence-keys-${office.id}`)).toBeTruthy();
     expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
   });
+
+  // DIBPL Annexure B item 24: a licence holds its agreement and terms.
+  it('an existing licence shows its agreement and terms, and a manager may add more', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+        body: [
+          {
+            id: 'f-1',
+            name: 'm365-agreement.pdf',
+            owner_type: 'software_licence',
+            inline: false,
+            state: 'clean',
+            openable: true,
+            kind: 'pdf',
+            size: 1200,
+            has_thumbnail: false,
+          },
+        ],
+      },
+      'GET /api/v1/files/settings/rules': {
+        body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const documents = await screen.findByTestId('licence-documents');
+    expect(within(documents).getByText('Agreement and terms')).toBeTruthy();
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+  });
+
+  // Lane B's #1049 review: the licence's own title is never offered as a right (it was
+  // compared with the licence id), and a rights save hands its new version to the dialog, so
+  // the form's Save that follows isn't refused with version_conflict.
+  it("offers other titles as rights and saves the form with the rights save's version", async () => {
+    window.history.pushState({}, '', '/software');
+    const other = {
+      id: '01900000-0000-7000-8000-0000000d0009',
+      name: 'Visio',
+      version_label: '2016',
+    };
+    const own = { id: base.title_id, name: 'Microsoft 365 E3', version_label: '2021' };
+    const rights = `/api/v1/software/licences/${office.id}/rights`;
+    const fake = licencesApi({
+      'GET /api/v1/software/titles': { body: page([own, other]) },
+      [`GET ${rights}`]: {
+        body: { title_ids: [], titles: [], allocated_to_downgrades: 0, version: 1 },
+      },
+      [`PUT ${rights}`]: {
+        body: {
+          title_ids: [other.id],
+          titles: [{ id: other.id, name: 'Visio 2016' }],
+          allocated_to_downgrades: 0,
+          version: 2,
+        },
+      },
+      [`GET /api/v1/software/licences/${office.id}/allocations`]: {
+        body: { items: [], allowed: 450 },
+      },
+      [`PATCH /api/v1/software/licences/${office.id}`]: { body: { ...office, version: 3 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const picker = await screen.findByTestId('licence-rights-titles');
+    fireEvent.mouseDown(within(picker).getByRole('combobox'));
+    fireEvent.click(await screen.findByTitle('Visio 2016'));
+    // Only the rights picker's list is open: its options never include the licence's own title.
+    const options = [...document.querySelectorAll('.ant-select-item-option')].map((o) =>
+      o.getAttribute('title'),
+    );
+    expect(options).toContain('Visio 2016');
+    expect(options).not.toContain('Microsoft 365 E3 2021');
+    fireEvent.click(screen.getByTestId('licence-rights-save'));
+    await waitFor(() => {
+      expect(fake.find('PUT', rights)).toHaveLength(1);
+    });
+    expect(fake.find('PUT', rights)[0]?.headers.get('If-Match')).toBe('"1"');
+    await waitFor(() => {
+      expect(screen.queryByTestId('licence-rights-save')).toBeNull();
+    });
+    fireEvent.click(
+      within(screen.getByTestId('licence-dialog')).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/software/licences/${office.id}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/software/licences/${office.id}`);
+    expect(sent?.headers.get('If-Match')).toBe('"2"');
+  });
+
+  // QA-1221-5: a reader with software.view alone opens the licence read-only, documents
+  // included, and still never reaches a key.
+  it('a viewer opens a licence read-only with its documents, never its keys', async () => {
+    window.history.pushState({}, '', '/software');
+    // Also purchase_orders.view, so the order and line pickers show and must stay off.
+    const viewer = fakeSession(
+      { roles: ['technician'] },
+      {
+        permissions: [
+          ...fakePermissions('technician'),
+          {
+            key: 'purchase_orders.view',
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          },
+        ],
+      },
+    );
+    const fake = licencesApi(
+      {
+        [`GET /api/v1/files/records/software_licence/${office.id}`]: {
+          body: [
+            {
+              id: 'f-1',
+              name: 'm365-agreement.pdf',
+              owner_type: 'software_licence',
+              inline: false,
+              state: 'clean',
+              openable: true,
+              kind: 'pdf',
+              size: 1200,
+              has_thumbnail: false,
+            },
+          ],
+        },
+        'GET /api/v1/files/settings/rules': {
+          body: { max_bytes: 26214400, blocked_extensions: [], allowed_extensions: null },
+        },
+      },
+      viewer,
+    );
+    restore = fake.restore;
+    render(<App />);
+    expect(screen.queryByTestId('licence-add')).toBeNull();
+    expect(screen.queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const dialog = await screen.findByRole('dialog', { name: 'Licence LIC-1' });
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
+    // The footer's Close (the corner X is a second one): no Cancel, and Save is not rendered at
+    // all (a `hidden` Save still shows in a browser, QA-1222-1; the e2e checks it there).
+    expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(within(dialog).getByTestId('licence-close')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    // Its own `disabled` no longer overrides the form's: the order line is off too (QA-1222-2).
+    expect(within(dialog).getByTestId('licence-line').closest('.ant-select')?.className).toContain(
+      'ant-select-disabled',
+    );
+    expect(within(dialog).getByTestId<HTMLTextAreaElement>('licence-keys').disabled).toBe(true);
+    expect(within(dialog).queryByTestId(`licence-reveal-${office.id}`)).toBeNull();
+    const documents = await screen.findByTestId('licence-documents');
+    expect(await within(documents).findByText('m365-agreement.pdf')).toBeTruthy();
+    expect(within(documents).queryByTestId('licence-documents-files-drop')).toBeNull();
+    expect(fake.find('POST', '/api/v1/software/licences')).toHaveLength(0);
+  });
+
+  // Lane B's receive dialog links here: /software?tab=licences&order=<PO>&licence=<id>.
+  it("a link lists one order's licences and opens the linked one for a manager", async () => {
+    window.history.pushState(
+      {},
+      '',
+      `/software?tab=licences&order=${base.purchase_order_id}&licence=${office.id}`,
+    );
+    const fake = licencesApi({ 'GET /api/v1/software/licences': { body: page([office]) } });
+    restore = fake.restore;
+    render(<App />);
+    // The tag shows "…" until the order's licences arrive: wait for the name, never race it
+    // (a merge-queue run caught the race, 12-22).
+    const filter = await screen.findByTestId('licences-order-filter');
+    await waitFor(() => {
+      expect(filter.textContent).toBe('From purchase order PO-2026-0098');
+    });
+    expect(
+      fake
+        .find('GET', '/api/v1/software/licences')
+        .some((c) => c.url.searchParams.get('purchase_order_id') === base.purchase_order_id),
+    ).toBe(true);
+    expect(await screen.findByRole('dialog', { name: 'Licence LIC-1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByTestId('licences-show-all'));
+    await waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get('order')).toBeNull();
+    });
+    expect(screen.queryByTestId('licences-order-filter')).toBeNull();
+  });
+
+  it('a link opens the tab it names', async () => {
+    window.history.pushState({}, '', '/software?tab=titles');
+    const fake = licencesApi();
+    restore = fake.restore;
+    render(<App />);
+    const titles = await screen.findByRole('tab', { name: 'Titles' });
+    expect(titles.getAttribute('aria-selected')).toBe('true');
+  });
 });

@@ -7,7 +7,7 @@ import { App } from '../../App';
 import { consoleApi } from '../../test/api';
 
 // WP-045d S1: a change's tasks per stage, its child changes and releases, and closing with a
-// description (REQ-CHG-088, -095, -096).
+// description (partial REQ-CHG-088, -095, -096).
 
 const CHG_ID = '01a1a2b3-0000-7000-8000-0000000c0005';
 const CHILD_ID = '01a1a2b3-0000-7000-8000-0000000c0006';
@@ -132,14 +132,14 @@ function api(extra: Routes = {}) {
 }
 
 describe('console: a change’s tasks, children and closing (WP-045d S1)', () => {
-  it('REQ-CHG-088: a task shows the stage it is for', async () => {
+  it('partial REQ-CHG-088: a task shows the stage it is for', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}?tab=tasks`);
     api();
     render(<App />);
     expect((await screen.findByTestId('inc-task-stage-0')).textContent).toBe('Review');
   });
 
-  it('REQ-CHG-096: the children say closing waits; one is added by its number', async () => {
+  it('partial REQ-CHG-096: the children say closing waits; one is added by its number', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}?tab=children`);
     const fake = api({
       'GET /api/v1/changes/lookup/CHG-32': { body: { ...change, id: 'c32', display_id: 'CHG-32' } },
@@ -165,7 +165,11 @@ describe('console: a change’s tasks, children and closing (WP-045d S1)', () =>
     });
   });
 
-  it('REQ-CHG-095: closing asks for the code and takes a description', async () => {
+  // unproven REQ-CHG-095: Neither criterion is asserted. The tests show that closing takes a
+  //   closure code and a description, and that the description is saved. AC1 (the dialog shows only
+  //   the missing required fields) is not checked: no test shows a filled field being left out. AC2
+  //   (the close summary shows the review result and actual downtime) is not tested at all.
+  it('unproven REQ-CHG-095: closing asks for the code and takes a description', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     const fake = api({
       [`POST /api/v1/changes/${CHG_ID}/moves`]: {
@@ -194,7 +198,10 @@ describe('console: a change’s tasks, children and closing (WP-045d S1)', () =>
     });
   });
 
-  it('REQ-CHG-100: the conversation and files come from the change’s own routes', async () => {
+  // unproven REQ-CHG-100: Cited tests only check the tabs call change routes. No test of fixed
+  //   header action order with disabled-with-reason (AC1), live side-panel counters (AC2), or phone
+  //   width/RTL for the change record page (AC3).
+  it('unproven REQ-CHG-100: the conversation and files come from the change’s own routes', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}?tab=conversation`);
     const fake = api({
       [`GET /api/v1/changes/${CHG_ID}/conversation`]: {
@@ -218,7 +225,7 @@ describe('console: a change’s tasks, children and closing (WP-045d S1)', () =>
     expect(strays.map((c) => c.path)).toEqual([]);
   });
 
-  it('REQ-CHG-100: the details tab lists the change’s own files', async () => {
+  it('unproven REQ-CHG-100: the details tab lists the change’s own files', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     const fake = api({
       [`GET /api/v1/files/records/change/${CHG_ID}`]: { body: [] },

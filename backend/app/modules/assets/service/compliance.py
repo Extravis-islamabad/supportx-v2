@@ -121,9 +121,24 @@ def _own_uses(on: date, site_id: uuid.UUID | None) -> Any:  # noqa: ANN401 - a s
     return query.cte("own_uses")
 
 
-def _downgrade_seats() -> tuple[Any, Any]:
-    """Seats given away through rights (per giving title) and received (per receiving title)."""
-    crossing = (
+def _in_force(on: date) -> ColumnElement[bool]:
+    """A licence whose seats count today: not trashed, not expired, and not an upgrade."""
+    return and_(
+        SoftwareLicence.deleted_at.is_(None),
+        SoftwareLicence.kind != "upgrade",
+        or_(SoftwareLicence.expires_on.is_(None), SoftwareLicence.expires_on >= on),
+    )
+
+
+def _downgrade_seats(on: date, site_id: uuid.UUID | None) -> tuple[Any, Any]:
+    """Seats given away through rights (per giving title) and received (per receiving title).
+
+    Only licences in force cross seats (an expired or upgrade licence has no uses of its own to
+    give, so counting its seats would push `allowed` below 0: lane B's #1049 review). Per site
+    (AC3), a crossing counts when the installation is on that site and the giving licence is in
+    the site's pool (its own or the organisation's), the same pool `_own_uses` counts.
+    """
+    query = (
         select(
             SoftwareLicence.title_id.label("giver"),
             SoftwareInstallation.title_id.label("receiver"),
@@ -134,10 +149,18 @@ def _downgrade_seats() -> tuple[Any, Any]:
         .where(
             SoftwareAllocation.released_at.is_(None),
             SoftwareAllocation.deleted_at.is_(None),
+            SoftwareInstallation.uninstalled_at.is_(None),
+            SoftwareInstallation.deleted_at.is_(None),
             SoftwareInstallation.title_id != SoftwareLicence.title_id,
+            _in_force(on),
         )
-        .cte("crossing")
     )
+    if site_id is not None:
+        query = query.join(Asset, Asset.id == SoftwareInstallation.asset_id).where(
+            Asset.site_id == site_id,
+            or_(SoftwareLicence.org_wide.is_(true()), SoftwareLicence.site_id == site_id),
+        )
+    crossing = query.cte("crossing")
     given = (
         select(crossing.c.giver.label("title_id"), func.count().label("seats"))
         .group_by(crossing.c.giver)
@@ -162,13 +185,15 @@ def _rows(  # noqa: PLR0913 - the screen's filters
 ) -> Any:  # noqa: ANN401 - a select
     installed = _live_installations(site_id)
     own = _own_uses(on, site_id)
-    given, received = _downgrade_seats()
+    given, received = _downgrade_seats(on, site_id)
     count = func.coalesce(installed.c.installed, 0)
     unlimited = func.coalesce(own.c.unlimited, false())
-    allowed = (
+    # Clamped in SQL, so the status filters agree with the standing shown (never below 0).
+    allowed = func.greatest(
         func.coalesce(own.c.uses, 0)
         - func.coalesce(given.c.seats, 0)
-        + func.coalesce(received.c.seats, 0)
+        + func.coalesce(received.c.seats, 0),
+        0,
     )
     query = (
         select(

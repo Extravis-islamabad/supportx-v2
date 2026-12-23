@@ -770,7 +770,11 @@ async def delete_licence(
     allocated = await session.scalar(
         select(func.count())
         .select_from(SoftwareAllocation)
-        .where(SoftwareAllocation.licence_id == row.id, SoftwareAllocation.released_at.is_(None))
+        .where(
+            SoftwareAllocation.licence_id == row.id,
+            SoftwareAllocation.released_at.is_(None),
+            SoftwareAllocation.deleted_at.is_(None),
+        )
     )
     if allocated:
         raise Conflict(code="software_licence_allocated", params={"count": int(allocated)})

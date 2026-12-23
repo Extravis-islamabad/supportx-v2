@@ -1242,6 +1242,10 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/worklogs` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | PATCH | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/procurement/approval-limits` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/approval-limits` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/approval-limits/{limit_id}` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/approval-limits/{limit_id}` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contract-types` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contract-types` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/contract-types/{type_id}` | `contracts.configure` | contracts.configure: all | `procurement` (module, permission) |
@@ -1262,6 +1266,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/approval` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
@@ -1269,6 +1274,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/receipts` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/restore` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/receivable-orders` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/receivable-orders/{order_id}` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |

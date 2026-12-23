@@ -83,3 +83,6 @@ export {
 export { ChannelIcon, ChannelTag, type ChannelIconProps } from './workItems/ChannelIcon';
 export { CHANNEL_LOOKS } from './workItems/channelLooks';
 export * from './catalog';
+export { NotificationBell, type NotificationBellProps } from './notifications/NotificationBell';
+export { usePersonalAppearance } from './personalAppearance';
+export * from './mobile';

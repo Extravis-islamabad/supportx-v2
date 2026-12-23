@@ -382,6 +382,7 @@ export const ur: LabelResource = {
   'nav.problems': 'مسائل',
   'nav.profile': 'میری پروفائل',
   'nav.purchasing': 'خریداری',
+  'nav.purchasing_receive': 'سامان وصول کریں',
   'nav.releases': 'ریلیزز',
   'nav.reports': 'رپورٹس',
   'nav.requester_portal': 'درخواست گزار پورٹل',
@@ -541,6 +542,16 @@ export const ur: LabelResource = {
   'richtext.toolbar': 'فارمیٹنگ',
   'richtext.underline': 'زیر خط',
   'richtext.undo': 'واپس کریں',
+  'scan.camera': 'کیمرے سے اسکین کریں',
+  'scan.camera_close': 'اسکین بند کریں',
+  'scan.camera_insecure':
+    'کیمرے کو ایسا محفوظ کنکشن درکار ہے جس پر یہ آلہ بھروسہ کرے۔ اس کے بجائے ٹیگ لکھیں۔',
+  'scan.camera_missing': 'اس آلے پر کوئی کیمرا نہیں ملا۔ اس کے بجائے ٹیگ لکھیں۔',
+  'scan.camera_refused':
+    'کیمرے تک رسائی سے انکار کیا گیا۔ براؤزر کی ترتیبات میں اجازت دیں یا ٹیگ لکھیں۔',
+  'scan.camera_unavailable': 'کیمرا نہیں کھل سکا۔ کیمرے کی اجازت دیں یا کوڈ لکھیں۔',
+  'scan.camera_view': 'اسکین کے لیے کیمرے کا منظر',
+  'scan.placeholder': 'اسکین کریں یا لکھیں، پھر Enter دبائیں',
   'search.find_incident': 'نمبر، الفاظ، درخواست گزار یا حالت سے واقعہ تلاش کریں',
   'search.incidents': 'واقعات',
   'search.knowledge': 'علمی مضامین',
@@ -768,8 +779,6 @@ export const ur: LabelResource = {
   'settings.order': 'ترتیب',
   'settings.other_stays': '"دیگر" ہمیشہ رہتا ہے: جب کوئی وجہ موزوں نہ ہو تو یہی راستہ ہے۔',
   'settings.portal_show_due_time': 'درخواست گزار حل کا متوقع وقت دیکھیں',
-  'settings.portal_show_due_time_help':
-    'پورٹل دکھاتا ہے کہ واقعہ کب تک حل ہونا چاہیے، اس کے SLA کے مطابق۔',
   'settings.prefix': 'سابقہ',
   'settings.prefix_help': '2 سے 6 بڑے لاطینی حروف، مثلاً INC۔',
   'settings.previous_status': 'پچھلی حالت',
@@ -977,6 +986,8 @@ export const ur: LabelResource = {
   'shell.menu': 'مینو',
   'shell.not_found': 'صفحہ نہیں ملا',
   'shell.not_found_body': 'اس پتے پر کچھ نہیں ہے۔',
+  'stepper.decrease': 'کم: {{name}}',
+  'stepper.increase': 'زیادہ: {{name}}',
   'visibility.private': 'نجی',
   'visibility.public': 'عوامی',
 };

@@ -30,7 +30,12 @@ export function ItemCard({ item }: { item: CatalogItem }) {
         <Flex align="center" gap={12}>
           <CatalogIcon code={item.icon} />
           <Flex vertical gap={2} style={{ minWidth: 0, flex: 1 }}>
-            <Typography.Text strong>{textIn(item.names, locale)}</Typography.Text>
+            {/* QA-1221-3: tenant-written text reads in its own direction (an English summary on
+                an Arabic page ends with its full stop, not starts with it); <bdi>, so the block
+                keeps the page's alignment. */}
+            <Typography.Text strong>
+              <bdi dir="auto">{textIn(item.names, locale)}</bdi>
+            </Typography.Text>
             {/* G7 (the coordinator's portal review): two lines, not one. A CSS clamp keeps the
                 whole text in the page (screen readers read it all) and needs no hover tooltip,
                 which touch screens never show. Our own clamp, not antd's `ellipsis`: antd picks
@@ -50,7 +55,7 @@ export function ItemCard({ item }: { item: CatalogItem }) {
               }}
               data-testid={`portal-cat-summary-${item.id}`}
             >
-              {textIn(item.summaries, locale)}
+              <bdi dir="auto">{textIn(item.summaries, locale)}</bdi>
             </Typography.Paragraph>
             {price !== null && (
               <Typography.Text data-testid={`portal-cat-price-${item.id}`}>{price}</Typography.Text>
@@ -124,14 +129,16 @@ export function CategoryTile({
       <Flex align="flex-start" gap={12}>
         <CatalogIcon code={category.icon} />
         <Flex vertical gap={2} style={{ minWidth: 0 }}>
-          <Typography.Text strong>{textIn(category.names, locale)}</Typography.Text>
+          <Typography.Text strong>
+            <bdi dir="auto">{textIn(category.names, locale)}</bdi>
+          </Typography.Text>
           {description !== '' && (
             <Typography.Paragraph
               type="secondary"
               ellipsis={{ rows: 2 }}
               style={{ marginBottom: 0 }}
             >
-              {description}
+              <bdi dir="auto">{description}</bdi>
             </Typography.Paragraph>
           )}
           <Typography.Text type="secondary" data-testid={`portal-cat-count-${category.id}`}>

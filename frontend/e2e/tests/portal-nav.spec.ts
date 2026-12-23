@@ -37,7 +37,8 @@ test('on a phone the menu is a drawer, main destinations first', async ({ page }
   await expect(button).toBeVisible(LIVE);
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await button.click();
-  const drawer = page.getByTestId('portal-nav-drawer');
+  // R-01: the console's shell draws the phone menu now (AppShell's drawer, same on both apps).
+  const drawer = page.getByTestId('nav-drawer');
   await expect(drawer).toBeVisible(LIVE);
   const names = await drawer.getByRole('menuitem').allTextContents();
   expect(names.slice(0, 3)).toEqual(['Home', 'Service catalogue', 'My requests']);

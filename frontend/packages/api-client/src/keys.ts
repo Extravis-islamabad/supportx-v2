@@ -173,6 +173,12 @@ export const queryKeys = {
     list: (query: object) => ['purchase-orders', 'list', query] as const,
     detail: (id: string, trashed: boolean) => ['purchase-orders', 'detail', id, trashed] as const,
   },
+  // WP-065 B3-3: the receive-only reads (purchase_orders.receive, no money) for the phone page.
+  receivableOrders: {
+    all: ['receivable-orders'] as const,
+    list: (q: string) => ['receivable-orders', 'list', q] as const,
+    detail: (id: string) => ['receivable-orders', 'detail', id] as const,
+  },
   cmdb: {
     all: ['cmdb'] as const,
     types: ['cmdb', 'types'] as const,

@@ -84,6 +84,7 @@ class LicenceRightsOut(BaseModel):
     title_ids: list[uuid.UUID]
     titles: list[RightTitleOut]
     allocated_to_downgrades: int
+    version: int = Field(description="The licence's version now (its ETag), for the next save.")
 
 
 class LicenceRightsIn(BaseModel):
@@ -137,12 +138,13 @@ async def licence_rights(
 async def _rights_out(
     session: TenantSession, subject: Subject, licence_id: uuid.UUID
 ) -> LicenceRightsOut:
-    titles, given = await rights.rights_of(session, subject, licence_id)
+    titles, given, version = await rights.rights_of(session, subject, licence_id)
     named = await title_names(session, titles)
     return LicenceRightsOut(
         title_ids=titles,
         titles=[RightTitleOut(id=t, name=named.get(t, "")) for t in titles],
         allocated_to_downgrades=given,
+        version=version,
     )
 
 

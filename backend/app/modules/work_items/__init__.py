@@ -36,7 +36,6 @@ from app.modules.assets import register_linked_records, register_ticket_requeste
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
 from app.modules.organization import register_cost_centre_usage
-from app.modules.procurement import register_approvers_lookup
 from app.modules.work_items.api.access_routes import build_access_router
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
@@ -487,26 +486,40 @@ from app.modules.work_items.domain.approval_subjects import (  # noqa: E402 - th
     StageSpec,
     SubjectPolicy,
 )
+
+# ADR-060's wiring note (lane B's B2/B3; lane C OK'd, rule 8): procurement can't import work_items
+# (work_items → assets → procurement), so the approvals engine registers with procurement here:
+# requests, cancels, approvers_of (B3's separation of duties) and kind registration.
+from app.modules.work_items.service import procurement_port  # noqa: E402 - after the port
 from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - the port, grouped
     ApprovalSummary,
     SubjectOutcome,
     register_subject_kind,
     unregister_subject_kind,
 )
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    RoundRow as ApprovalRoundRow,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    SubjectRound as ApprovalSubjectRound,
+)
 from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B3 (lane B)
     approvers_of as approval_approvers_of,
 )
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    rows_of as approval_rows_of,
+)
 
-# B3 receiving's separation of duties (lane B; lane C OK'd the port, rule 8): procurement can't
-# import work_items (work_items → assets → procurement), so the engine registers its lookup there.
-register_approvers_lookup(approval_approvers_of)
+procurement_port.register()
 from app.modules.work_items.service.subject_approvals import cancel as cancel_approval  # noqa: E402
 from app.modules.work_items.service.subject_approvals import request as request_approval  # noqa: E402
 from app.modules.work_items.service.subject_approvals import state_of as approval_state_of  # noqa: E402
 
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    "ApprovalRoundRow",
     "ApprovalSubject",
+    "ApprovalSubjectRound",
     "ApprovalSummary",
     # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
     "ExternalProblemRefused",
@@ -520,6 +533,7 @@ __all__ = [
     "SubjectPolicy",
     "add_requester_reply",
     "approval_approvers_of",
+    "approval_rows_of",
     "approval_state_of",
     "cancel_approval",
     "clear_problem_kind_labels",

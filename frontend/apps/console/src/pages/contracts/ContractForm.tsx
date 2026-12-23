@@ -34,6 +34,7 @@ import {
   useAppearance,
   useConflict,
   useLabel,
+  RichTextField,
 } from '@supportx/ui';
 
 import { UserPicker } from '../incidents/pickers';
@@ -52,6 +53,9 @@ interface Draft {
   site_ids: string[];
   support_details?: string;
   comments?: string;
+  // Item 44 (0280): rich text, cleaned by the server.
+  terms?: string;
+  clauses?: string;
   // WP-065 B4 (REQ-CON-006..008, D-230).
   reminder_days: number[];
   notify_ids: string[];
@@ -94,6 +98,8 @@ function draftOf(contract: Contract | undefined): Draft {
     site_ids: contract.site_ids,
     support_details: contract.support_details ?? '',
     comments: contract.comments ?? '',
+    terms: contract.terms ?? '',
+    clauses: contract.clauses ?? '',
     reminder_days: contract.reminder_days,
     notify_ids: contract.notify_ids,
     auto_renew: contract.auto_renew,
@@ -119,6 +125,8 @@ function bodyOf(draft: Draft, costs: boolean): ContractInput {
     site_ids: draft.site_ids,
     support_details: text(draft.support_details),
     comments: text(draft.comments),
+    terms: draft.terms?.trim() ? draft.terms : null,
+    clauses: draft.clauses?.trim() ? draft.clauses : null,
     // The default lead times are sent as none, so a contract keeps following the default.
     reminder_days: sameAsDefault(draft.reminder_days) ? null : draft.reminder_days,
     notify_ids: draft.notify_ids,
@@ -344,6 +352,20 @@ export function ContractFormDrawer({
         </Form.Item>
         <Form.Item name="comments" label={t('contract.field.comments')}>
           <Input.TextArea rows={3} count={lengthLimit(10000)} />
+        </Form.Item>
+        <Form.Item
+          name="terms"
+          label={t('contract.field.terms')}
+          extra={t('contract.field.terms_help')}
+        >
+          <RichTextField label={t('contract.field.terms')} testId="contract-form-terms" />
+        </Form.Item>
+        <Form.Item
+          name="clauses"
+          label={t('contract.field.clauses')}
+          extra={t('contract.field.clauses_help')}
+        >
+          <RichTextField label={t('contract.field.clauses')} testId="contract-form-clauses" />
         </Form.Item>
         <Form.Item
           name="reminder_days"

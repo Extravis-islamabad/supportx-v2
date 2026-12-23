@@ -72,6 +72,7 @@ from app.shared.events import record_event
 from app.shared.history import Change, ChangeKind, Source, record_changes
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
+from app.shared.richtext import is_blank, sanitize_html
 from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
@@ -505,6 +506,8 @@ def _period(row: Contract) -> Period:
 # --- writing -----------------------------------------------------------------------------------
 
 _TEXT = {"support_details": rules.TEXT_MAX, "comments": rules.TEXT_MAX}
+# Item 44 (0280): rich text, cleaned on the server before it is stored (never the raw HTML).
+_RICH = ("terms", "clauses")
 _IDS = ("type_id", "vendor_id", "owner_id", "parent_id")
 
 
@@ -556,6 +559,14 @@ def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912, PLR09
                 out.errors.append(_error(key, "value_too_long", max=_TEXT[key]))
             else:
                 out.values[key] = text
+        elif key in _RICH:
+            html = sanitize_html(str(value or ""))
+            if is_blank(html):
+                out.values[key] = None
+            elif len(html) > rules.RICH_MAX:
+                out.errors.append(_error(key, "value_too_long", max=rules.RICH_MAX))
+            else:
+                out.values[key] = html
         elif key in _IDS:
             out.values[key] = value
         elif key == "reminder_days":  # D-230: NULL keeps the default lead times
@@ -1149,6 +1160,8 @@ async def renew(  # noqa: PLR0913 - the new period, its cost, the If-Match and t
         "site_ids": list(row.site_ids or []),
         "support_details": row.support_details,
         "comments": row.comments,
+        "terms": row.terms,
+        "clauses": row.clauses,
         "reminder_days": row.reminder_days,
         "notify_ids": list(row.notify_ids or []),
         "auto_renew": row.auto_renew,

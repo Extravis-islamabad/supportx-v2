@@ -27,6 +27,7 @@ from app.core.database import TenantSession
 from app.modules import service_catalog
 from app.modules.identity_access import PolicyService, Subject, get_policy
 from app.modules.organization import base_currency
+from app.modules.work_items.api.portal_panel_out import PortalPanelOut, panel_out
 from app.modules.work_items.api.portal_routes import (
     PortalConversationOut,
     PortalEntryOut,
@@ -131,6 +132,8 @@ class PortalRequestOut(BaseModel):
     version: int
     # Haider's portal pass, fix 4: on the list's cards, what it waits on now (None: nothing).
     waiting_on: PortalWaitingOut | None = None
+    # R-08: the record page's status panel (one request only; never on the list's cards).
+    panel: PortalPanelOut | None = None
 
 
 class PortalRequestPage(BaseModel):
@@ -246,7 +249,7 @@ async def get_portal_request(
 ) -> PortalRequestOut:
     """Out of reach reads as not found (404), never forbidden."""
     found = await service.get_record(session, subject, record_id, SERVICE_REQUEST)
-    return _out(
+    out = _out(
         found,
         prices_shown=await _prices_shown(session),
         currency=await base_currency(session),
@@ -255,6 +258,8 @@ async def get_portal_request(
         # The portal's one rule for "approver" (named on an approval, open or decided: D-189).
         approver=await is_named_approver(session, subject.user_id, record_id),
     )
+    out.panel = await panel_out(session, found.record)  # R-08: the record page's side panel
+    return out
 
 
 class PortalAnswerNamesOut(BaseModel):
