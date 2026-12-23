@@ -395,5 +395,7 @@ async function moreMenuAccessible(page: Page, where: string): Promise<void> {
   const first = menu.getByRole('menuitem').first();
   const name = ((await first.textContent()) ?? '').trim();
   await first.click();
-  await expect(page.getByRole('tab', { name, selected: true })).toBeVisible();
+  // The chosen tab is the active one now (a tab's accessible name carries its icons' labels and
+  // counts, so its text is compared rather than its name).
+  await expect(page.locator('[data-testid="inc-tabs"] .ant-tabs-tab-active')).toContainText(name);
 }
