@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./locales": "./src/locales.ts",
     "./full": "./src/full.ts",
-    "./first/portal": "./src/first/portal.ts"
+    "./first/portal": "./src/first/portal.ts",
+    "./first/console": "./src/first/console.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
