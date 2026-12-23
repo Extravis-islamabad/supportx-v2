@@ -851,6 +851,9 @@ export const ur: LabelResource = {
   'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
   'errors.field.import_source_schedule_range':
     'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
+  'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
+  'errors.field.import_source_settings_not_allowed':
+    'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
   'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',

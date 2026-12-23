@@ -5,6 +5,7 @@ shared import core), how they are matched and mapped, and how often it runs. Its
 core's runs (ADR-061 §2): nothing here keeps a second run, row or problem model.
 """
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -19,6 +20,13 @@ NAME_REQUIRED = "import_source_name_required"
 SCHEDULE_RANGE = "import_source_schedule_range"
 CONNECTOR_UNAVAILABLE = "import_connector_unavailable"
 IDENTITY_INACTIVE = "import_identity_inactive"
+SETTINGS_NOT_ALLOWED = "import_source_settings_not_allowed"
+SCOPE_TOO_LARGE = "import_source_scope_too_large"
+
+# A target's scope (ADR-061 §6) is opaque here but never unbounded: it is stored, answered and
+# kept in field history, so it stays small and shallow (lane B's #1069 review).
+SCOPE_MAX_CHARS = 4096  # as compact JSON
+SCOPE_MAX_DEPTH = 4  # {"a": {"b": [..]}} is depth 3
 
 
 class ConnectorKind(StrEnum):
@@ -65,6 +73,32 @@ def problems(name: str, schedule_minutes: int | None) -> list[FieldProblem]:
         MIN_SCHEDULE_MINUTES <= schedule_minutes <= MAX_SCHEDULE_MINUTES
     ):
         found.append(FieldProblem("schedule_minutes", SCHEDULE_RANGE))
+    return found
+
+
+def _depth(value: object) -> int:
+    if isinstance(value, Mapping):
+        return 1 + max((_depth(v) for v in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((_depth(v) for v in value), default=0)
+    return 0
+
+
+def shape_problems(
+    scope: Mapping[str, object], settings: Mapping[str, object]
+) -> list[FieldProblem]:
+    """What is wrong with a source's opaque parts (lane B's #1069 review).
+
+    Settings stay empty until I2/I3 name each connector's allowed keys: a value here is stored,
+    answered and kept in field history for good, so a pasted token must never land in it (a
+    secret goes through the credential, write-only). Scope is bounded in size and depth.
+    """
+    found: list[FieldProblem] = []
+    if settings:
+        found.append(FieldProblem("settings", SETTINGS_NOT_ALLOWED))
+    compact = json.dumps(scope, separators=(",", ":"), ensure_ascii=False, default=str)
+    if len(compact) > SCOPE_MAX_CHARS or _depth(scope) > SCOPE_MAX_DEPTH:
+        found.append(FieldProblem("scope", SCOPE_TOO_LARGE))
     return found
 
 

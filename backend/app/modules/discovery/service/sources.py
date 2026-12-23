@@ -142,6 +142,10 @@ async def _checked(
         _problem(p.field, p.code)
         for p in rules.problems(str(merged.get("name") or ""), merged.get("schedule_minutes"))
     ]
+    problems += [
+        _problem(p.field, p.code)
+        for p in rules.shape_problems(merged.get("scope") or {}, merged.get("settings") or {})
+    ]
     if merged.get("connector") not in {k.value for k in rules.ConnectorKind}:
         problems.append(_problem("connector", core.UNKNOWN_VALUE))
     if merged.get("mode") not in {m.value for m in core.ImportRunMode}:
@@ -284,7 +288,7 @@ async def update_source(
 
 
 def _json(value: object) -> Any:  # noqa: ANN401 - a JSON value for history
-    """A steering value as history keeps it (settings are non-secret by construction)."""
+    """A steering value as history keeps it (settings stay empty until I2/I3; scope is bounded)."""
     return value
 
 

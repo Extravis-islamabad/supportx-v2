@@ -39,3 +39,20 @@ def test_steering_changes_name_fields_never_values() -> None:
 
 def test_connector_kinds_are_the_cores_source_kinds() -> None:
     assert {k.value for k in rules.ConnectorKind} == {"file_drop", "rest"}
+
+
+def test_settings_stay_empty_and_scope_stays_small() -> None:
+    """Lane B's #1069 review: nothing in settings until I2/I3 name the keys; scope bounded."""
+    assert rules.shape_problems({}, {}) == []
+    assert rules.shape_problems({"site": "HQ", "tags": ["a", "b"]}, {}) == []
+    token = {"headers": {"Authorization": "Bearer abc"}}
+    assert rules.shape_problems({}, token) == [
+        rules.FieldProblem("settings", rules.SETTINGS_NOT_ALLOWED)
+    ]
+    big = {"x": "y" * rules.SCOPE_MAX_CHARS}
+    deep: dict[str, object] = {"a": {"b": {"c": {"d": {"e": 1}}}}}
+    assert rules._depth({"a": {"b": {"c": {"d": 1}}}}) == rules.SCOPE_MAX_DEPTH  # noqa: SLF001
+    for scope in (big, deep):
+        assert rules.shape_problems(scope, {}) == [
+            rules.FieldProblem("scope", rules.SCOPE_TOO_LARGE)
+        ]

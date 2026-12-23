@@ -793,6 +793,9 @@ export const ar: LabelResource = {
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
+  'errors.field.import_source_scope_too_large': 'النطاق كبير جدًا. اجعله قصيرًا وبسيطًا.',
+  'errors.field.import_source_settings_not_allowed':
+    'لا يقبل هذا المصدر إعدادات بعد. ضع أي سرّ في بيانات اعتماد المصدر بدلًا من ذلك.',
   'errors.field.import_target_unknown': 'لا يمكن استيراد هذا النوع من السجلات هنا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',

@@ -853,6 +853,9 @@ export const en = {
   'errors.field.import_source_name_required': 'Give the source a name.',
   'errors.field.import_source_schedule_range':
     'Choose a schedule between once an hour and once a week.',
+  'errors.field.import_source_scope_too_large': 'The scope is too large. Keep it short and simple.',
+  'errors.field.import_source_settings_not_allowed':
+    "This source takes no settings yet. Put a secret in the source's credential instead.",
   'errors.field.import_target_unknown': "This kind of record can't be imported here.",
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',

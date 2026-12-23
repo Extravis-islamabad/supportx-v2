@@ -149,6 +149,31 @@ async def test_a_source_is_checked_against_its_target_and_versioned(world: World
     assert problem(stale)[0] == 409
 
 
+async def test_settings_stay_empty_and_scope_is_bounded(world: World) -> None:
+    """Lane B's #1069 review: a token pasted into settings would live on in field history."""
+    a = world.a
+    pasted = await _add(world, a, settings={"headers": {"Authorization": "Bearer e2e-not-real"}})
+    assert pasted.status_code == 422, pasted.text
+    assert field_codes(pasted) == {"settings": "import_source_settings_not_allowed"}
+    big = await _add(world, a, scope={"x": "y" * 5000})
+    assert field_codes(big) == {"scope": "import_source_scope_too_large"}
+    deep = await _add(world, a, scope={"a": {"b": {"c": {"d": {"e": 1}}}}})
+    assert field_codes(deep) == {"scope": "import_source_scope_too_large"}
+    row = await _source(world, a, scope={"site": "HQ"})
+    changed = await world.call(
+        "PUT", f"{BASE}/{row['id']}", a, a.admin,
+        json=_body(name=row["name"], settings={"token": "e2e-not-real"}),
+        headers={"If-Match": f'"{row["version"]}"'},
+    )  # fmt: skip
+    assert field_codes(changed) == {"settings": "import_source_settings_not_allowed"}
+    stored = await world.sql(
+        "SELECT settings FROM import_sources WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(row["id"]),
+    )
+    assert json.dumps(stored[0]["settings"]) in ("{}", '"{}"')  # nothing was kept
+
+
 async def test_only_source_managers_reach_sources(world: World) -> None:
     """Tenant admins by default; a technician has neither right (lane B's condition 2)."""
     a = world.a
