@@ -204,3 +204,117 @@ export function useDeletePurchaseOrder(id: string) {
     },
   });
 }
+
+// An order's approval round (WP-065 B2-UI): its stages, who approves each, and the viewer's own
+// decidable row. Live on the order's record channel (procurement.purchase_order.approval_changed).
+export type PurchaseOrderApproval = components['schemas']['OrderApprovalOut'];
+
+/** The cache key of an order's approval round (the panel; refetched by its live message). */
+export function purchaseOrderApprovalKey(orderId: string) {
+  return [...queryKeys.purchaseOrders.all, 'approval', orderId] as const;
+}
+
+/** An order's latest approval round (purchase_orders.view); round 0: never sent into stages. */
+export function usePurchaseOrderApproval(orderId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: purchaseOrderApprovalKey(orderId ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/purchase-orders/{order_id}/approval', {
+          params: { path: { order_id: orderId ?? '' } },
+        }),
+      ),
+    enabled: enabled && orderId !== undefined,
+    retry: false,
+  });
+}
+
+// Goods receipts (WP-065 B3): take a delivery in against an ordered order, list what came.
+export type GoodsReceiptInput = components['schemas']['ReceiptIn'];
+export type GoodsReceived = components['schemas']['ReceivedOut'];
+export type GoodsReceipt = components['schemas']['ReceiptOut'];
+export type GoodsReceivedLine = components['schemas']['ReceivedLineOut'];
+
+/** The cache key of an order's receipts, for live refresh by other screens (the Received card). */
+export function receiptsKey(orderId: string) {
+  return [...queryKeys.purchaseOrders.all, 'receipts', orderId] as const;
+}
+
+/** An order's receipts with their lines, oldest first (purchase_orders.view). */
+export function useGoodsReceipts(orderId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: receiptsKey(orderId ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/purchase-orders/{order_id}/receipts', {
+          params: { path: { order_id: orderId ?? '' } },
+        }),
+      ),
+    enabled: enabled && orderId !== undefined,
+    retry: false,
+  });
+}
+
+/**
+ * Receive one delivery (purchase_orders.receive). Send a fresh key per delivery the person
+ * means: a retry with the same key never takes the goods in twice. The order in the answer
+ * replaces the cached one (its counts, status and ETag).
+ */
+export function useReceiveGoods(orderId: string) {
+  const saved = usePurchaseOrderSaved();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ body, key }: { body: GoodsReceiptInput; key: string }) =>
+      call(
+        api.POST('/api/v1/procurement/purchase-orders/{order_id}/receipts', {
+          params: { path: { order_id: orderId }, header: { 'Idempotency-Key': key } },
+          body,
+        }),
+      ),
+    onSuccess: (received: GoodsReceived) => {
+      saved(received.order);
+      void queryClient.invalidateQueries({ queryKey: receiptsKey(orderId) });
+      // The receive-only reads hold their own copy of the open counts: refetch them now rather
+      // than wait for the receivable_order channel.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.receivableOrders.all });
+    },
+  });
+}
+
+// Receive-only reads (WP-065 B3-3): what a store-keeper holding purchase_orders.receive alone may
+// see of an order waiting for goods. No money, no purchase_orders.view needed.
+export type ReceivableOrder = components['schemas']['ReceivableOrderOut'];
+export type ReceivableOrderDetail = components['schemas']['ReceivableOrderDetailOut'];
+export type ReceivableLine = components['schemas']['ReceivableLineOut'];
+
+/** Ordered and partly received orders, oldest first; `q` matches the number or the title. */
+export function useReceivableOrders(q: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.receivableOrders.list(q),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/procurement/receivable-orders', {
+          params: { query: { q: q || undefined, cursor: pageParam ?? undefined, limit: 50 } },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next_cursor,
+    enabled,
+  });
+}
+
+/** One order waiting for goods with its lines and what is still open; 404 once not receivable. */
+export function useReceivableOrder(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.receivableOrders.detail(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/receivable-orders/{order_id}', {
+          params: { path: { order_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined,
+    retry: false,
+  });
+}

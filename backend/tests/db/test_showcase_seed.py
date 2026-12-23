@@ -718,6 +718,10 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
     # QA6-DATA-01: knowledge and releases to show, not empty modules.
     assert first.articles == len(seed.KB_ARTICLES) == 5
     assert first.releases == len(seed.RELEASES) == 2
+    assert first.po_numbering  # D-234: PO-YYYY-NNNN saved for the showcase
+    # WP-065's purchasing demo: two roles on their people, two vendors, three contracts.
+    made = [line.split(" ", 1)[0] for line in first.purchasing]
+    assert (made.count("role"), made.count("vendor"), made.count("contract")) == (2, 2, 3)
     found = asyncio.run(_first_assets(first, database.migrator_url))
     stock = asyncio.run(_first_stock(first, database))
     audit = _first_audit(first, database)
@@ -792,6 +796,8 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
         second.scans,
         second.cmdb,
     ) == ([], [], 0, False, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    assert not second.po_numbering  # already chosen: left as it is
+    assert second.purchasing == []  # roles, vendors and contracts found, none made again
     assert asyncio.run(_seed_audit(database.migrator_url)) == audit
     assert second.backdated == 0  # nothing made now, so nothing moved
     assert asyncio.run(_seed_assets(database.migrator_url)) == found

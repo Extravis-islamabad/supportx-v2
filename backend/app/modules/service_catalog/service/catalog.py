@@ -1544,6 +1544,11 @@ class RequestItem:
     # The keys of its "person" questions: each answer must name a live person of the tenant,
     # which work_items checks on the server (lane B's and the coordinator's #582 review).
     person_questions: tuple[str, ...] = ()
+    # Its file answers (D-237): the "attachment" questions' keys, and each table's attachment
+    # columns as (table key, column keys). work_items claims every file named there, in the
+    # request's own transaction, from the requester's own drafts only (lane B's rules).
+    attachment_questions: tuple[str, ...] = ()
+    attachment_columns: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # Whether the stages engine runs it: the catalog's one answer (`uses_stages`), the same one
     # that gates saving, so the save and the raise can never disagree (lane C's #582 review).
     uses_stages: bool = False
@@ -1699,6 +1704,15 @@ def _decides(
         workflow_id=item.workflow_id,
         stages=tuple(_spec(s) for s in (rules.stages or ((stage,) if stage else ()))),
         person_questions=tuple(q.key for q in rules.questions if q.kind is QuestionKind.PERSON),
+        attachment_questions=tuple(
+            q.key for q in rules.questions if q.kind is QuestionKind.ATTACHMENT
+        ),
+        attachment_columns=tuple(
+            (q.key, files)
+            for q in rules.questions
+            if q.kind is QuestionKind.TABLE
+            and (files := tuple(c.key for c in q.columns if c.kind is QuestionKind.ATTACHMENT))
+        ),
         uses_stages=uses_stages(rules.stages),
         restart_keys=tuple(
             sorted(

@@ -10,7 +10,7 @@ import {
 import { App } from '../../App';
 import { consoleApi } from '../../test/api';
 
-// WP-044c D14 (REQ-PRB-071): incident technicians see the causing problem narrowly.
+// WP-044c D14 (partial REQ-PRB-071): incident technicians see the causing problem narrowly.
 
 const ITEM = fakeIncident();
 const PATH = `/api/v1/incidents/${ITEM.id}`;
@@ -49,7 +49,7 @@ function open(cause: unknown) {
 }
 
 describe('the causing problem on an incident (WP-044c D14)', () => {
-  it('REQ-PRB-071: its ID, status, known error marker, workaround and target, never a link without access', async () => {
+  it('partial REQ-PRB-071: its ID, status, known error marker, workaround and target, never a link without access', async () => {
     open(CAUSE);
     const card = await screen.findByTestId('inc-causing-problem');
     expect(card.textContent).toContain('PRB-7');
@@ -60,13 +60,13 @@ describe('the causing problem on an incident (WP-044c D14)', () => {
     expect(within(card).queryByTestId('inc-causing-problem-open')).toBeNull();
   });
 
-  it('REQ-PRB-071: who may see problems gets a link to it', async () => {
+  it('partial REQ-PRB-071: who may see problems gets a link to it', async () => {
     open({ ...CAUSE, may_open: true });
     const link = await screen.findByTestId('inc-causing-problem-open');
     expect(link.getAttribute('href')).toBe(`/problems/${CAUSE.id}`);
   });
 
-  it('REQ-PRB-071: no cause, no card', async () => {
+  it('partial REQ-PRB-071: no cause, no card', async () => {
     open(null);
     await screen.findByTestId('inc-heading');
     expect(screen.queryByTestId('inc-causing-problem')).toBeNull();

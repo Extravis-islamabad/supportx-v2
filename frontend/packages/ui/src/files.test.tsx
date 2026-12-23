@@ -57,7 +57,12 @@ describe('file rules in the browser (REQ-INC-079 AC2)', () => {
     expect(extensionOf('.bashrc')).toBe('');
     expect(extensionOf('README')).toBe('');
     expect(formatSize(2_400_000, 'en')).toBe('2.4 MB');
-    expect(formatSize(512, 'en')).toBe('512 byte');
+    // QA-1221-4: bytes in words, with their plural, in every language (never "402 byte").
+    expect(formatSize(512, 'en')).toBe('512 bytes');
+    expect(formatSize(1, 'en')).toBe('1 byte');
+    expect(formatSize(402, 'ur')).toContain('بائٹس');
+    expect(formatSize(402, 'ur')).not.toContain('byte');
+    expect(formatSize(402, 'ar')).toContain('بايت');
     expect(formatSize(2_400_000, 'ar')).not.toContain('MB'); // the unit in Arabic
   });
 });

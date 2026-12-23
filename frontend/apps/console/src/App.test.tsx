@@ -71,8 +71,9 @@ describe('console shell', () => {
     render(<App />);
     const adminNav = await screen.findByRole('navigation', { name: 'Main navigation' });
     await waitFor(() => {
-      // Six: Purchasing (procurement, WP-065 B1) joined the five.
-      expect(within(adminNav).getAllByLabelText('Not in your plan').length).toBe(6);
+      // Problems, changes, releases, assets, Purchasing and Receive goods (procurement, WP-065
+      // B1 and Annexure B item 22), software (WP-065 L1, the assets feature) and CMDB.
+      expect(within(adminNav).getAllByLabelText('Not in your plan').length).toBe(8);
     });
     fireEvent.click(within(adminNav).getByText('CMDB'));
     expect(

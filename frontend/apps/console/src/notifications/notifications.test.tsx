@@ -289,7 +289,7 @@ describe('Admin › Notifications', () => {
     expect(within(table).queryByTestId('rule-reset-incident.assigned')).toBeNull();
   });
 
-  it('REQ-CHG-103: a change rule fires on the statuses chosen, saved as its condition', async () => {
+  it('unproven REQ-CHG-103: a change rule fires on the statuses chosen, saved as its condition', async () => {
     const entered = fakeNotificationRule({
       event_code: 'change.status_entered',
       record_type: 'change',

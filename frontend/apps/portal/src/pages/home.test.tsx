@@ -89,6 +89,11 @@ function api(routes: Record<string, unknown> = {}) {
         ],
         approvals: 1,
         tasks: 0,
+        open_by_type: [
+          { type: 'incident', status: 'in_progress', count: 2 },
+          { type: 'service_request', status: 'awaiting_approval', count: 1 },
+          { type: 'service_request', status: 'in_progress', count: 2 },
+        ],
       },
     },
     'GET /api/v1/catalog/items': { body: [LAPTOP] },
@@ -113,8 +118,15 @@ describe('portal home and search (WP-032)', () => {
     expect(await screen.findByTestId('portal-start-report')).toBeDefined();
     expect(screen.getByTestId('portal-start-request')).toBeDefined();
     expect(screen.getByTestId('portal-start-answer')).toBeDefined();
-    const summary = await screen.findByTestId('portal-summary');
-    expect(within(summary).getByText('3')).toBeDefined(); // open requests
+    // G1: a tile per "My requests" tab, with the tab's own count, opening that tab.
+    const issues = await screen.findByTestId('portal-summary-open-incident');
+    expect(within(issues).getByText('Open issues')).toBeDefined();
+    expect(within(issues).getByText('2')).toBeDefined();
+    expect(issues.getAttribute('href')).toBe('/requests');
+    const requests = screen.getByTestId('portal-summary-open-service_request');
+    expect(within(requests).getByText('3')).toBeDefined();
+    expect(within(requests).getByText('Waiting for approval: 1, In progress: 2')).toBeDefined();
+    expect(requests.getAttribute('href')).toBe('/service-requests');
     expect(within(screen.getByTestId('portal-summary-approvals')).getByText('1')).toBeDefined();
     const featured = await screen.findByTestId('portal-featured');
     expect(within(featured).getByText('New laptop')).toBeDefined();
@@ -135,7 +147,7 @@ describe('portal home and search (WP-032)', () => {
     api({
       'GET /api/v1/portal/summary': async () => {
         await held;
-        return { body: { open_by_status: [], approvals: 0, tasks: 0 } };
+        return { body: { open_by_status: [], approvals: 0, tasks: 0, open_by_type: [] } };
       },
       'GET /api/v1/catalog/items/popular': async () => {
         await held;

@@ -220,7 +220,8 @@ async def test_d216_a_self_named_holder_is_audited_when_the_level_opens(world: W
 async def test_qa_p5_05_taking_a_change_as_its_owner_never_joins(world: World) -> None:
     """Lane B's review and item 87: a level naming the change owner, opened with nobody owning
     it; the technician who takes the change does not join, as a change's owner may never approve
-    it (REQ-CHG-039: segregation bars the technician), so nothing is audited as joined either."""
+    it (partial REQ-CHG-039: segregation bars the technician), so nothing is audited as joined
+    either."""
     a = world.a
     current = (await world.call("GET", f"{CHG}/settings", a, a.admin)).json()
     levels = await world.call(

@@ -76,6 +76,7 @@ import { fieldName } from '../customFields/values';
 import { UserPicker } from '../incidents/pickers';
 import { CopyAssetDialog, MoveAssetDialog } from './AssetActions';
 import { AssetRelations } from './AssetRelations';
+import { CoveringContracts } from '../contracts/CoveringContracts';
 import { AssetBookings } from './Bookings';
 import { STATE_TONES } from './stateTones';
 import { ageBetween, basisDay } from './age';
@@ -90,6 +91,7 @@ import { LinkedRecordsPanel } from './LinkedRecords';
 import { RaiseFromAssetDialog } from './RaiseFromAsset';
 import type { RaiseKind } from './raise';
 import { ScansTab } from './Scans';
+import { AssetSoftware } from '../software/AssetSoftware';
 import { bodyOf, draftOf, type AssetDraft } from './draft';
 import { useAssetSaveProblems } from './problems';
 
@@ -104,6 +106,7 @@ const TABS = [
   'notes',
   'scans',
   'labels',
+  'contracts',
   'history',
 ] as const;
 type TabKey = (typeof TABS)[number];
@@ -227,8 +230,11 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   usePageCrumbs([{ label: t('nav.assets'), path: '/assets' }, { label: asset.name }]);
   const seesMoney = access.can('assets.view_financials');
   const asked = params.get('tab') as TabKey;
-  const tab: TabKey =
-    TABS.includes(asked) && (asked !== 'financials' || seesMoney) ? asked : 'details';
+  // A hidden tab asked for by a link falls back to the details (lane A, B4).
+  const hidden =
+    (asked === 'financials' && !seesMoney) ||
+    (asked === 'contracts' && !access.can('contracts.view'));
+  const tab: TabKey = TABS.includes(asked) && !hidden ? asked : 'details';
   const types = useAssetProductTypes();
   const states = useAssetStates();
   const change = useAssetRecordChange();
@@ -942,12 +948,32 @@ function AssetView({ asset }: { asset: AssetRecord }) {
             label: t('assets.scans.tab'),
             children: <ScansTab assetId={asset.id} />,
           },
+          ...(access.can('software.view')
+            ? [
+                {
+                  // WP-065 L4 (REQ-SAM-005): the titles installed on it, licensed or not.
+                  key: 'software',
+                  label: t('software.installations.asset_tab'),
+                  children: <AssetSoftware assetId={asset.id} />,
+                },
+              ]
+            : []),
           {
             // WP-049b s3 (REQ-AST-039 AC3): every print and reprint of its label.
             key: 'labels',
             label: t('assets.labels.tab'),
             children: <LabelHistory assetId={asset.id} />,
           },
+          // WP-054 S1: the contracts covering it, from procurement (REQ-CON-004).
+          ...(access.can('contracts.view')
+            ? [
+                {
+                  key: 'contracts',
+                  label: t('nav.contracts'),
+                  children: <CoveringContracts kind="asset" id={asset.id} />,
+                },
+              ]
+            : []),
           {
             key: 'history',
             label: t('assets.record.history'),

@@ -52,13 +52,26 @@ export const en = {
   'errors.approval_closed': 'This approval is already decided or no longer needed.',
   'errors.approval_delegation_not_found': 'This delegation no longer exists.',
   'errors.approval_expired': 'This approval expired before it was decided.',
+  'errors.approval_limit_not_found': 'This approval limit no longer exists.',
+  'errors.approval_limit_overlap': 'This overlaps another approval limit for {{currency}}.',
+  'errors.approval_limits_no_band':
+    "This order's total falls outside the approval limits for {{currency}}. Ask an administrator to cover it.",
+  'errors.approval_limits_no_currency':
+    'No approval limits are set for {{currency}} orders. Ask an administrator to add them.',
+  'errors.approval_limits_stage_empty':
+    'Approval stage {{stage}} has nobody who can approve. Ask an administrator to fix the approval limits.',
   'errors.approval_not_found': 'This approval was not found.',
   'errors.approval_not_running':
     '{{display_id}} has no approval waiting, so its approvers can no longer be changed.',
+  'errors.approval_one_by_one':
+    'This one is decided on its own, with its amount in view: open it to approve.',
   'errors.approval_own_request':
     'You cannot approve your own request through a group you belong to.',
+  'errors.approval_own_side':
+    "You raised this, or are deciding for the person who did, so you can't approve it.",
   'errors.approval_pending': '{{display_id}} already waits for an approval.',
   'errors.approval_segregation': 'You cannot approve your own request.',
+  'errors.approvals_unavailable': "Approvals can't be requested right now. Try again later.",
   'errors.archive_busy': 'You already have two downloads running. Try again in a minute.',
   'errors.archive_too_large': 'These files come to more than {{max_mb}} MB. Pick fewer files.',
   'errors.archive_too_many_files': 'You can download up to {{max}} files at once.',
@@ -285,6 +298,7 @@ export const en = {
   'errors.contract_action_not_allowed': "That can't be done to a contract in this status.",
   'errors.contract_cannot_activate':
     "This contract can't be activated yet. Check its dates and vendor.",
+  'errors.contract_cannot_renew': 'Only an active or expired fixed-term contract can be renewed.',
   'errors.contract_closed': "This contract is {{status}} and can't be changed.",
   'errors.contract_has_children':
     'Other contracts have this one as their parent ({{children}}). Change them first.',
@@ -298,6 +312,11 @@ export const en = {
   'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
+  'errors.cost_centre_in_use_one':
+    "One record uses this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_in_use_other':
+    "{{count}} records use this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_not_found': "This cost centre doesn't exist or was removed.",
   'errors.cost_rate_date_taken':
     'This person already has a rate from that moment. Change that one instead.',
   'errors.cost_rate_not_found': 'The rate was not found.',
@@ -445,6 +464,9 @@ export const en = {
   'errors.field.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.field.api_key_scope_unknown': 'Choose at least one of the scopes offered.',
+  'errors.field.approval_limit_no_approvers': 'Each stage needs between 1 and 20 approvers.',
+  'errors.field.approval_limit_no_stages': 'Add at least one approval stage.',
+  'errors.field.approval_limit_range': 'The maximum must be more than the minimum.',
   'errors.field.approver_already_named': 'This person is already an approver of this stage.',
   'errors.field.approver_is_requester': 'You cannot approve your own request; name someone else.',
   'errors.field.approver_not_active': 'Choose an active person.',
@@ -486,6 +508,7 @@ export const en = {
   'errors.field.asset_salvage_above_cost':
     "The salvage value can't be more than what the asset cost.",
   'errors.field.asset_serial_number_taken': 'Asset {{asset}} already has this serial number.',
+  'errors.field.asset_serial_taken': 'Serial number {{serial}} already belongs to another asset.',
   'errors.field.asset_state_code_taken': 'Another state has this code.',
   'errors.field.asset_state_default_needed':
     'Each category needs a default state. Make another state the default instead.',
@@ -511,6 +534,7 @@ export const en = {
     'Only someone who manages all automation can add this step: it can reach beyond this kind of record.',
   'errors.field.automation_field_sealed':
     "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
+  'errors.field.before_acquired': 'The expiry date is before the acquisition date.',
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -575,14 +599,25 @@ export const en = {
     'A blocking conflict cannot be acknowledged. Choose another time, or someone allowed to may let it go ahead with a reason.',
   'errors.field.conflict_not_found':
     'This conflict is no longer there. The list shows the conflicts now.',
+  'errors.field.contract_auto_renew_fixed_only': 'Only a fixed-term contract renews itself.',
   'errors.field.contract_end_before_start': 'The end date must be after the start date.',
   'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
   'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
   'errors.field.contract_parent_loop':
     "A contract can't be its own parent, directly or through others.",
+  'errors.field.contract_reminder_days_range':
+    'Each reminder is a whole number of days, from 1 to 3650.',
+  'errors.field.contract_reminder_days_repeat': 'Each lead time once only.',
+  'errors.field.contract_reminders_count': 'Set between 1 and {{max}} reminders.',
+  'errors.field.contract_renewal_starts_early':
+    'The new period starts after the current one starts.',
   'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
   'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
   'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
+  'errors.field.cost_centre_code_taken': 'Another cost centre has this code.',
+  'errors.field.cost_centre_inactive': "This cost centre is retired and can't be picked.",
+  'errors.field.cost_centre_unknown':
+    'No cost centre has this code or name. Pick one from the list.',
   'errors.field.country_invalid': 'Choose a country from the list.',
   'errors.field.criteria_required': 'Name at least one thing the rule lets through.',
   'errors.field.criteria_too_large': 'This rule names too much. Split it into smaller rules.',
@@ -902,6 +937,10 @@ export const en = {
   'errors.field.plain_connection_refused':
     'A connection without encryption is refused unless you allow it.',
   'errors.field.plan_waits_in_a_loop': 'These steps wait for each other, so none could start.',
+  'errors.field.po_padding_range': 'Choose between 0 and 8 digits.',
+  'errors.field.po_prefix_invalid': 'Use 2 to 6 capital letters, like PO.',
+  'errors.field.po_restart_needs_year':
+    "Turn off 'Restart each year' first. Without the year, numbers would repeat.",
   'errors.field.port_not_allowed': 'Use a mail port: 993 (TLS) or 143.',
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
@@ -915,6 +954,18 @@ export const en = {
   'errors.field.reason_required': 'Give a reason.',
   'errors.field.reassign_group_required':
     'This person is in several groups: choose the one the record moves to.',
+  'errors.field.receipt_no_lines': 'Add at least one line to receive.',
+  'errors.field.receipt_not_asset_product':
+    'This line’s product is no longer an asset product, so no asset can be made from it.',
+  'errors.field.receipt_not_consumable':
+    'This line’s consumable no longer exists, so its stock cannot be received.',
+  'errors.field.receipt_serial_repeated': 'This serial number is already in this delivery.',
+  'errors.field.receipt_serials_more_than_units': 'More serial numbers than units received.',
+  'errors.field.receipt_site_required':
+    'Choose the site where the goods were taken in: stock is kept per site.',
+  'errors.field.receipt_too_many_assets':
+    'Receive at most {{max}} assets at a time; take the rest in another receipt.',
+  'errors.field.receive_more_than_open': 'Only {{open}} still to come on this line.',
   'errors.field.recipient_shape': 'Choose the person or group for this recipient.',
   'errors.field.recipients_required': 'Choose at least one person or group.',
   'errors.field.record_closed': 'Closed incidents cannot be linked as parent or child.',
@@ -972,6 +1023,23 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_allocation_one_target':
+    'Choose either an installation or a person, not both.',
+  'errors.field.software_installation_uninstalled':
+    'This software was uninstalled, so no licence can be allocated to it.',
+  'errors.field.software_licence_expired': 'This licence has expired, so it cannot be allocated.',
+  'errors.field.software_licence_line_no_title':
+    "This purchase order line doesn't name a software title.",
+  'errors.field.software_licence_line_not_software':
+    'This purchase order line is not for software.',
+  'errors.field.software_licence_line_other_title':
+    'This purchase order line is for a different software title.',
+  'errors.field.software_licence_other_title': 'This licence is for different software.',
+  'errors.field.software_licence_title_gone':
+    'This software title was removed, so the licence cannot be received against it.',
+  'errors.field.software_licence_wrong_target':
+    'This licence type counts the other way: computers or people.',
+  'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
   'errors.field.sso_certificate_missing': 'The metadata has no signing certificate.',
@@ -1063,6 +1131,7 @@ export const en = {
   'errors.field.timezone_required': 'Include a time zone.',
   'errors.field.title_required': 'Enter a title.',
   'errors.field.too_deep': 'Categories have at most three levels.',
+  'errors.field.too_long': 'This is too long.',
   'errors.field.too_many': 'Too many recipients.',
   'errors.field.too_many_actions': 'A rule can have at most {{max}} actions.',
   'errors.field.too_many_addresses': 'Keep at most 20 addresses informed.',
@@ -1074,6 +1143,7 @@ export const en = {
   'errors.field.too_many_copies': 'Make 1 to {{max}} copies at a time.',
   'errors.field.too_many_decimals': 'Use at most {{max}} decimal places.',
   'errors.field.too_many_items': 'There are too many entries.',
+  'errors.field.too_many_keys': 'A licence holds at most 20 keys.',
   'errors.field.too_many_keywords': 'Use at most 20 keywords per language.',
   'errors.field.too_many_levels': 'At most {{max}} escalation levels per target.',
   'errors.field.too_many_options': 'A question can have at most 50 choices.',
@@ -1430,7 +1500,7 @@ export const en = {
   'errors.not_a_member': 'You are not a member of that organisation.',
   'errors.not_a_person': 'This is a service identity, not a person: it has no cost per hour.',
   'errors.not_acceptable': 'The requested format is not supported.',
-  'errors.not_an_approver': 'You are not an approver of this request.',
+  'errors.not_an_approver': 'You are not one of the approvers here, so you can’t decide this.',
   'errors.not_cancelable_from_here': 'It cannot be cancelled from where it is now.',
   'errors.not_closable_from_here': 'It cannot be closed from where it is now. Move it on first.',
   'errors.not_convertible': 'This kind of record cannot be converted.',
@@ -1519,6 +1589,8 @@ export const en = {
     'Only a draft or cancelled purchase order can go to the trash.',
   'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
   'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
+  'errors.purchase_order_not_receivable':
+    'Goods can be received only against an ordered purchase order.',
   'errors.quick_sign_in_not_configured':
     'Quick sign-in isn’t set up on this stack: run make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'Keycloak refused this quick sign-in.',
@@ -1537,6 +1609,10 @@ export const en = {
   'errors.reauth_required': 'Confirm it is you to continue: sign in again, then try once more.',
   'errors.reauth_unavailable':
     'Your organisation signs you in through a provider that cannot confirm it again on request. Ask an administrator.',
+  'errors.receive_by_approver':
+    'You approved this purchase order, so someone else must receive it.',
+  'errors.receiving_unavailable':
+    "Software can't be received into licences right now. Try again later or ask an administrator.",
   'errors.recipient_deferred': "The recipient's mail server asked to try later.",
   'errors.recipient_refused': 'The mail server refused the recipient.',
   'errors.record_closed': 'Closed and cancelled records cannot be changed.',
@@ -1628,6 +1704,50 @@ export const en = {
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
   'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
+  'errors.software_allocation_exists': 'This licence is already allocated here.',
+  'errors.software_allocation_not_found': 'This allocation was not found.',
+  'errors.software_category_exists': 'Another category already has this name.',
+  'errors.software_category_in_use_one': '1 software title uses this category. Move it first.',
+  'errors.software_category_in_use_other':
+    '{{count}} software titles use this category. Move them first.',
+  'errors.software_category_not_found': 'This category was not found.',
+  'errors.software_installation_exists': 'This software is already installed on this asset.',
+  'errors.software_installation_not_found': 'This installation was not found.',
+  'errors.software_licence_allocated_one': '1 seat of this licence is allocated. Release it first.',
+  'errors.software_licence_allocated_other':
+    '{{count}} seats of this licence are allocated. Release them first.',
+  'errors.software_licence_full':
+    'All {{allowed}} seats of this licence are in use. Release one or buy more.',
+  'errors.software_licence_keys_unreadable':
+    'These licence keys cannot be read right now. Try again later or contact your administrator.',
+  'errors.software_licence_not_found': 'This licence was not found.',
+  'errors.software_licence_right_in_use':
+    'This right is still used by an allocated seat. Release that seat first.',
+  'errors.software_licence_type_built_in':
+    'A built-in licence type can only change its options, and cannot be removed.',
+  'errors.software_licence_type_exists': 'Another licence type already has this name.',
+  'errors.software_licence_type_in_use_one': '1 licence uses this type. Change it first.',
+  'errors.software_licence_type_in_use_other':
+    '{{count}} licences use this type. Change them first.',
+  'errors.software_licence_type_not_found': 'This licence type was not found.',
+  'errors.software_licence_upgraded_one': '1 upgrade licence names this licence. Remove it first.',
+  'errors.software_licence_upgraded_other':
+    '{{count}} upgrade licences name this licence. Remove them first.',
+  'errors.software_manufacturer_exists': 'Another manufacturer already has this name.',
+  'errors.software_manufacturer_not_found': 'This manufacturer was not found.',
+  'errors.software_merge_same': 'A manufacturer cannot be merged into itself.',
+  'errors.software_merge_title_clash':
+    'Both manufacturers have a title with the same name and version. Rename one first.',
+  'errors.software_title_exists':
+    'A software title with this name and version already exists for this manufacturer.',
+  'errors.software_title_not_a_suite': 'This title is not a suite.',
+  'errors.software_title_not_found': 'This software title was not found.',
+  'errors.software_type_built_in': 'A built-in type cannot be removed.',
+  'errors.software_type_exists': 'Another type already has this name.',
+  'errors.software_type_in_use_one': '1 software title has this type. Change it first.',
+  'errors.software_type_in_use_other':
+    '{{count}} software titles have this type. Change them first.',
+  'errors.software_type_not_found': 'This software type was not found.',
   'errors.special_hours_not_found': 'These special hours do not exist or were removed.',
   'errors.sso_not_tested': 'Test the set-up with a sign-in before switching it on.',
   'errors.sso_provider_limit': 'You can have at most {{max}} single sign-on set-ups.',

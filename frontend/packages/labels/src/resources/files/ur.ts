@@ -15,6 +15,7 @@ export const ur: LabelResource = {
   'file_owner_type.import_run': 'ڈیٹا درآمد',
   'file_owner_type.kb_article': 'علمی مضمون',
   'file_owner_type.kb_import': 'نالج درآمد',
+  'file_owner_type.software_licence': 'سافٹ ویئر لائسنس',
   'file_owner_type.work_item': 'ریکارڈ',
   'file_state.clean': 'تیار',
   'file_state.deleted': 'حذف شدہ',

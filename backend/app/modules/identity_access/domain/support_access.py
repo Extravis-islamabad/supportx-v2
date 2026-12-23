@@ -209,6 +209,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "sites.manage",
             "departments.manage",
             "config.organisation",
+            # WP-065 B7 (D-231): cost centres and their financial owners (the coordinator).
+            "cost_centres.manage",
         ),
         **_never("costs", "users.view_cost_rates", "users.manage_cost_rates"),
         # --- never ---------------------------------------------------------------------------
@@ -269,6 +271,17 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "purchase_orders.edit",
             "purchase_orders.cancel",
             "purchase_orders.delete",
+            "purchase_orders.configure",  # D-234: the tenant's numbering
+            "purchase_orders.receive",  # WP-065 B3: goods taken in are the tenant's own
+        ),
+        # WP-065 L1 (the software catalogue): licences and their costs are commercial, outside
+        # the desk; support neither reads nor changes the catalogue.
+        **_never(
+            "not_desk",
+            "software.view",
+            "software.manage",
+            "software.configure",
+            "software.reveal_keys",
         ),
         # WP-065 I1 (lane B's review, 12-21): import sources steer what a run's identity writes
         # and hold a credential, so vendor support never reads or changes one.

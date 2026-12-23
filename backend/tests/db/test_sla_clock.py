@@ -464,3 +464,50 @@ async def test_a_priority_change_moving_the_due_date_is_no_due_date_edit_in_the_
     last = list(rows[-1]["events"])
     assert "incident.priority_changed" in last
     assert "incident.due_date_changed" not in last
+
+
+async def test_req_adm_037_ac2_a_sites_calendar_times_new_records_there_only(
+    world: World,
+) -> None:
+    """REQ-ADM-037 AC2 (lane C's cite pass; lane B's pointers): a P4 resolution target runs on
+    the record's site calendar (the default policy). Changing the site's calendar changes the
+    calendar, and so the due date, of NEW records at that site only: a record already open
+    keeps its clock, and a record at another site is untouched."""
+    a = world.a
+    calendars = {
+        c["system_key"]: c["id"]
+        for c in (await world.call("GET", "/sla/calendars", a, a.admin)).json()
+        if c.get("system_key")
+    }
+    around, hours = calendars["around_the_clock"], calendars["operating_hours"]
+    sites = {
+        s["id"]: s for s in (await world.call("GET", "/organization/sites", a, a.admin)).json()
+    }
+
+    async def site_calendar(site: uuid.UUID, calendar: str) -> None:
+        current = sites[str(site)]
+        changed = await world.call(
+            "PATCH", f"/organization/sites/{site}", a, a.admin,
+            json={"calendar_id": calendar}, headers={"If-Match": f'"{current["version"]}"'},
+        )  # fmt: skip
+        assert changed.status_code == 200, changed.text
+        sites[str(site)] = changed.json()
+
+    async def p4(site: uuid.UUID) -> dict[str, Any]:
+        item = await _p1(world, a, priority="p4", site_id=str(site))
+        assert item["site_id"] == str(site)
+        return item
+
+    await site_calendar(a.s1, hours)
+    await site_calendar(a.s2, hours)
+    before = await p4(a.s1)
+    kept = (await _targets(world, before))["resolution:1"]
+    assert str(kept["calendar_id"]) == hours
+
+    await site_calendar(a.s1, around)
+    after = await p4(a.s1)
+    elsewhere = await p4(a.s2)
+    assert str((await _targets(world, after))["resolution:1"]["calendar_id"]) == around
+    assert str((await _targets(world, elsewhere))["resolution:1"]["calendar_id"]) == hours
+    still = (await _targets(world, before))["resolution:1"]
+    assert (str(still["calendar_id"]), still["due_at"]) == (hours, kept["due_at"])  # unchanged

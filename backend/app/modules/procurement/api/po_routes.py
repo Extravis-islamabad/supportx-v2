@@ -30,6 +30,7 @@ from app.modules.identity_access import Subject, get_policy
 from app.modules.procurement.domain import purchase_orders as rules
 from app.modules.procurement.domain.purchase_orders import PoAction, PoLineKind, PoStatus
 from app.modules.procurement.infra.models import PurchaseOrder, PurchaseOrderLine
+from app.modules.procurement.service import po_approvals
 from app.modules.procurement.service import purchase_orders as service
 from app.modules.procurement.service.purchase_orders import PoView
 from app.shared.api.concurrency import ExpectedVersion, set_etag
@@ -170,7 +171,11 @@ class PurchaseOrderOut(_Withholding):
     vendor_id: uuid.UUID
     contract_id: uuid.UUID | None
     requester_id: uuid.UUID
-    cost_centre: str | None
+    cost_centre: str | None = Field(description="The cost centre's code (kept beside its ID).")
+    cost_centre_id: uuid.UUID | None = Field(
+        description="Organization's cost centre (D-231); empty on an older order whose text "
+        "named no centre."
+    )
     deliver_site_id: uuid.UUID | None
     deliver_note: str | None
     needed_by: date | None
@@ -218,6 +223,7 @@ class PurchaseOrderOut(_Withholding):
             contract_id=row.contract_id,
             requester_id=row.requester_id,
             cost_centre=row.cost_centre,
+            cost_centre_id=row.cost_centre_id,
             deliver_site_id=row.deliver_site_id,
             deliver_note=row.deliver_note,
             needed_by=row.needed_by,
@@ -281,7 +287,13 @@ class PurchaseOrderIn(BaseModel):
     vendor_id: uuid.UUID
     contract_id: uuid.UUID | None = None
     requester_id: uuid.UUID | None = None
-    cost_centre: str | None = Field(default=None, max_length=rules.COST_CENTRE_MAX)
+    cost_centre: str | None = Field(
+        default=None,
+        max_length=rules.COST_CENTRE_MAX,
+        description="A cost centre's code or English name (older clients); an unknown one is "
+        "refused. cost_centre_id wins when both are sent.",
+    )
+    cost_centre_id: uuid.UUID | None = None  # WP-065 B7 (D-231): the picker
     deliver_site_id: uuid.UUID | None = None
     deliver_note: str | None = Field(default=None, max_length=rules.DELIVER_NOTE_MAX)
     needed_by: date | None = None
@@ -299,7 +311,13 @@ class PurchaseOrderPatch(BaseModel):
     vendor_id: uuid.UUID | None = None
     contract_id: uuid.UUID | None = None
     requester_id: uuid.UUID | None = None
-    cost_centre: str | None = Field(default=None, max_length=rules.COST_CENTRE_MAX)
+    cost_centre: str | None = Field(
+        default=None,
+        max_length=rules.COST_CENTRE_MAX,
+        description="A cost centre's code or English name (older clients); an unknown one is "
+        "refused. cost_centre_id wins when both are sent.",
+    )
+    cost_centre_id: uuid.UUID | None = None  # WP-065 B7 (D-231): the picker
     deliver_site_id: uuid.UUID | None = None
     deliver_note: str | None = Field(default=None, max_length=rules.DELIVER_NOTE_MAX)
     needed_by: date | None = None
@@ -603,3 +621,96 @@ async def act_on_purchase_order(  # noqa: PLR0913, PLR0917 - FastAPI dependencie
     )
     set_etag(response, row.version)
     return await _out(session, subject, row)
+
+
+# --- the order's approval (B2-UI) ---------------------------------------------------------------
+
+
+class OrderApproverOut(BaseModel):
+    """One person on a stage. `person_id` keys `names`; null: the approval administrators."""
+
+    person_id: uuid.UUID | None
+    on_behalf_of_id: uuid.UUID | None = Field(
+        description="Set when a delegate holds the row for this person (`person_id` decides)."
+    )
+    state: str = Field(description="pending, approved, rejected, closed, or waiting (planned).")
+    decided_at: datetime | None
+
+
+class OrderApprovalStageOut(BaseModel):
+    """A stage of the latest round, in order."""
+
+    number: int
+    rule: str = Field(description="any, all or majority.")
+    state: str = Field(description="done, current, waiting, approved or rejected.")
+    approvers: list[OrderApproverOut]
+
+
+class OrderApprovalMineOut(BaseModel):
+    """The viewer's own row, only when the engine would accept their decision now.
+
+    Send it to POST /api/v1/approvals/{approval_id}/decision with If-Match: "{version}".
+    """
+
+    approval_id: uuid.UUID
+    version: int
+    comments_required: bool
+    on_behalf_of_id: uuid.UUID | None
+
+
+class OrderApprovalOut(BaseModel):
+    """An order's latest approval round. `round` 0: never sent into stages (no stages, no mine)."""
+
+    round: int
+    stages: list[OrderApprovalStageOut]
+    mine: OrderApprovalMineOut | None
+    names: dict[str, str] = Field(
+        description="Display names by person ID (rule d); a withheld one is absent."
+    )
+
+
+@router.get(
+    "/purchase-orders/{order_id}/approval",
+    summary="A purchase order's approval round",
+    responses={404: {"model": ProblemDetail, "description": "purchase_order_not_found"}},
+)
+async def order_approval(
+    order_id: uuid.UUID, session: TenantSession, subject: View
+) -> OrderApprovalOut:
+    """Its stages, who approves each and where they stand, and the viewer's own row (B2-UI).
+
+    purchase_orders.view, as the order itself. No comments and no amounts. `mine` is set only for
+    an approver (or their active delegate) the engine would let decide now: never the order's own
+    side (D-223), so the buyer sees the stages and no Approve.
+    """
+    row = await service.get_order(session, subject, order_id)
+    found = await po_approvals.approval_of(session, subject, row)
+    return OrderApprovalOut(
+        round=found.round,
+        stages=[
+            OrderApprovalStageOut(
+                number=s.number,
+                rule=s.rule,
+                state=s.state,
+                approvers=[
+                    OrderApproverOut(
+                        person_id=a.person_id,
+                        on_behalf_of_id=a.on_behalf_of_id,
+                        state=a.state,
+                        decided_at=a.decided_at,
+                    )
+                    for a in s.approvers
+                ],
+            )
+            for s in found.stages
+        ],
+        mine=None
+        if found.mine is None
+        else OrderApprovalMineOut(
+            approval_id=found.mine.approval_id,
+            version=found.mine.version,
+            comments_required=found.mine.comments_required,
+            on_behalf_of_id=found.mine.on_behalf_of_id,
+        ),
+        names=dict(found.names),
+    )

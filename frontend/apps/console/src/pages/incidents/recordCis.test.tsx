@@ -9,7 +9,7 @@ import { AppearanceProvider, createQueryClient, ErrorReporterProvider } from '@s
 
 import { ChangeImpactPanel, RecordCis } from './RecordCis';
 
-// REQ-INC-015, REQ-PRB-006, REQ-CHG-080: a record's CIs (a hidden one never named), linked and
+// REQ-INC-015, unproven REQ-PRB-006, unproven REQ-CHG-080: a record's CIs (a hidden one never named), linked and
 // unlinked; REQ-CHG-082 (R1): the change's impact by direction and depth, hidden CIs as
 // placeholders.
 
@@ -50,6 +50,12 @@ function show(ui: ReactNode) {
 }
 
 describe("a record's configuration items", () => {
+  // unproven REQ-CHG-080: The cited test only links/unlinks CIs on a change. No test of the
+  //   asset/CI open/total changes counter, its live increment (AC1) or the open-to-total move on
+  //   close (AC2).
+  // unproven REQ-PRB-006: Cited test covers CIs on a change, not assets on a problem. No test of
+  //   the problem appearing on the asset page with a live counter (AC1), the asset picker by
+  //   name/tag/serial (AC2), or removal history on both records (AC3).
   it('lists them (a hidden one unnamed), links by the picker and unlinks with If-Match', async () => {
     const fake = fakeApi({
       [`GET /api/v1/changes/${CHG}/cis`]: { body: { items: [LINKED, HIDDEN] } },

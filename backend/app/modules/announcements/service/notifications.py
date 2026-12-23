@@ -6,8 +6,8 @@ second sender: the engine applies the tenant's rules, personal preferences and t
 - `announcement.updated`: a published announcement's text or window changed;
 - `announcement.ended`: it was taken down (unpublished or archived).
 
-Recipients are its followers only. An announcement whose window simply runs out raises no event
-yet (there is no timer in the module); that case is recorded for lane C's WP-062b.
+Recipients are its followers only. A window that simply runs out ends it too: the sweep in
+expiry.py raises `window_ended` once per window (WP-062b).
 """
 
 import uuid
@@ -18,7 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.tenancy import ANY_SOURCE
 from app.modules.announcements.domain.announcement import AnnouncementStatus
-from app.modules.announcements.events import AnnouncementStatusChanged, AnnouncementUpdated
+from app.modules.announcements.events import (
+    AnnouncementStatusChanged,
+    AnnouncementUpdated,
+    AnnouncementWindowEnded,
+)
 from app.modules.announcements.infra.models import Announcement, AnnouncementFollow
 from app.modules.announcements.service.announcements import addressed_to
 from app.modules.announcements.service.personal import followers_of
@@ -70,11 +74,17 @@ class AnnouncementNotifications:
     recipient_kinds = (FOLLOWERS,)
     variables = VARIABLES
     conditions = ("severity",)
-    event_types = (AnnouncementUpdated.event_type, AnnouncementStatusChanged.event_type)
+    event_types = (
+        AnnouncementUpdated.event_type,
+        AnnouncementStatusChanged.event_type,
+        AnnouncementWindowEnded.event_type,
+    )
 
     def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:
         """A published one changed, or a published one was taken down."""
         payload = envelope.payload
+        if envelope.event_type == AnnouncementWindowEnded.event_type:
+            return (ENDED,)  # WP-062b: its window ran out (the sweep, once per window)
         if envelope.event_type == AnnouncementUpdated.event_type:
             return (UPDATED,) if payload.get("status") == AnnouncementStatus.PUBLISHED else ()
         if (

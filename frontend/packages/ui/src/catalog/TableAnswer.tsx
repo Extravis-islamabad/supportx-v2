@@ -4,7 +4,7 @@ import { Button, Card, Flex, Form, Table, Typography } from 'antd';
 import type { CatalogQuestion } from '@supportx/api-client';
 
 import { useLabel } from '../appearance';
-import { QuestionField } from './QuestionField';
+import { QuestionField, type QuestionFieldProps } from './QuestionField';
 import { textIn, type QuestionValue, type TableRow } from './answers';
 import { columnQuestion, tableRows } from './table';
 import { useAnswerWords } from './useAnswerWords';
@@ -19,12 +19,15 @@ export function TableInput({
   onChange,
   locale,
   disabled = false,
+  renderFiles,
 }: {
   question: CatalogQuestion;
   value: QuestionValue;
   onChange: (value: QuestionValue) => void;
   locale: string;
   disabled?: boolean;
+  /** The app's own file upload, for attachment columns (D-237). */
+  renderFiles?: QuestionFieldProps['renderFiles'];
 }) {
   const t = useLabel();
   const rows = tableRows(value);
@@ -75,6 +78,7 @@ export function TableInput({
                   }}
                   locale={locale}
                   disabled={disabled}
+                  renderFiles={renderFiles}
                 />
               </Form.Item>
             );

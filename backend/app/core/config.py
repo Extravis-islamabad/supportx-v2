@@ -492,6 +492,11 @@ class Settings(BaseSettings):
     # The dev-only key the personas' authenticator secrets are derived from (D-151): in the dev
     # .env only, never committed, never logged or shown.
     showcase_totp_key: SecretStr | None = None
+    # D-242: the second demo tenant's (Northwind Islamic Bank, bank.localhost) persona password and
+    # TOTP key, under the same dev-only rules. Optional even with the quick sign-in on: without
+    # both, the bank's personas are simply not offered (never the showcase's key instead).
+    bank_password: SecretStr | None = None
+    bank_totp_key: SecretStr | None = None
     # The quick sign-in's own dev-only Keycloak client (D-200): only the dev realm file has it,
     # and only it allows the password grant (the console and portal never do). Its secret is the
     # dev .env's (make dev-init), never committed. Refused outside the dev profile.
@@ -521,6 +526,12 @@ class Settings(BaseSettings):
             msg = (
                 "SUPPORTX_SHOWCASE_PASSWORD and SUPPORTX_SHOWCASE_TOTP_KEY are for the local dev "
                 f"stack only: not with the {self.profile} profile (D-151)"
+            )
+            raise ValueError(msg)
+        if self.profile != "dev" and (self.bank_totp_key or self.bank_password):
+            msg = (
+                "SUPPORTX_BANK_PASSWORD and SUPPORTX_BANK_TOTP_KEY are for the local dev stack "
+                f"only: not with the {self.profile} profile (D-151, D-242)"
             )
             raise ValueError(msg)
         if self.profile != "dev" and (

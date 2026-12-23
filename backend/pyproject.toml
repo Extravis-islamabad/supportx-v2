@@ -50,7 +50,7 @@ package = false
 pdf = ["weasyprint>=66.0"]
 dev = [
     # test helper: reads the text back out of generated PDFs (BSD-3, D-012)
-    "pypdf>=6.0",
+    "pypdf>=7.2.0",  # GHSA-vxwm-8m4v-3m2w (high) fixed in 7.2.0
     "asyncpg-stubs>=0.32.0",
     "import-linter>=2.15",
     "mypy>=2.4.0",

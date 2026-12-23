@@ -373,4 +373,18 @@ describe('Admin › Users', () => {
     render(<App />);
     expect(await screen.findByText(/Ask your administrator for access/)).toBeDefined();
   });
+
+  it('tells someone who manages roles where access is managed (#968 QA)', async () => {
+    api({
+      me: fakeSession(
+        { roles: ['custom_roles'], user_type: 'technician' },
+        {
+          permissions: [{ key: 'roles.manage', scope: 'all', scopes: ['all'], conditional: false }],
+        },
+      ),
+    });
+    render(<App />);
+    expect(await screen.findByText(/Access is managed in Admin › Roles/)).toBeDefined();
+    expect(screen.queryByText(/Ask your administrator for access/)).toBeNull();
+  });
 });

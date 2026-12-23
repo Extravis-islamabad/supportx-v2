@@ -27,6 +27,14 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/SectionPage')).SectionPage }),
       })),
       {
+        // WP-065 L1: the software catalogue.
+        path: 'software',
+        handle: { section: 'software' },
+        lazy: async () => ({
+          Component: (await import('./pages/software/SoftwarePage')).SoftwarePage,
+        }),
+      },
+      {
         // WP-053 S1: the CMDB home, a new CI and one CI.
         path: 'cmdb',
         handle: { section: 'cmdb' },
@@ -70,6 +78,20 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // D-234: how purchase orders are numbered (purchase_orders.configure).
+            path: 'settings',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/PoNumbersPage')).PoNumbersPage,
+            }),
+          },
+          {
+            // WP-065 B2: purchase order approval limits (purchase_orders.configure).
+            path: 'approval-limits',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ApprovalLimitsPage')).ApprovalLimitsPage,
+            }),
+          },
+          {
             path: 'orders/new',
             lazy: async () => ({
               Component: (await import('./pages/purchasing/NewPurchaseOrderPage'))
@@ -80,6 +102,20 @@ export const routes: RouteObject[] = [
             path: 'orders/:id',
             lazy: async () => ({
               Component: (await import('./pages/purchasing/PurchaseOrderPage')).PurchaseOrderPage,
+            }),
+          },
+          {
+            // Annexure B item 22: receive goods on a phone (purchase_orders.receive; the page
+            // checks the licence and the right, as every page here does).
+            path: 'receive',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
+            }),
+          },
+          {
+            path: 'receive/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
             }),
           },
         ],
@@ -99,6 +135,39 @@ export const routes: RouteObject[] = [
             path: 'vendors',
             lazy: async () => ({
               Component: (await import('./pages/assets/VendorsPage')).VendorsPage,
+            }),
+          },
+          {
+            // WP-054 S1 (REQ-CON-001..005, 012): contracts, a new one, and one contract.
+            path: 'contracts',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractsPage')).ContractsPage,
+            }),
+          },
+          {
+            // REQ-CON-002: the contract types, with their colours (contracts.configure).
+            path: 'contracts/types',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractTypesPage')).ContractTypesPage,
+            }),
+          },
+          {
+            path: 'contracts/new',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/NewContractPage')).NewContractPage,
+            }),
+          },
+          {
+            path: 'contracts/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ContractPage')).ContractPage,
+            }),
+          },
+          {
+            // REQ-PUR-001 AC1 (WP-054 S1): a vendor's own page, its contracts and assets.
+            path: 'vendors/:id',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/VendorPage')).VendorPage,
             }),
           },
           {

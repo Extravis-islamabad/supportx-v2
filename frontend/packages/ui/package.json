@@ -4,6 +4,7 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "sideEffects": false,
   "description": "Design system: Ant Design theme tokens, appearance (light/dark, RTL, locale), wrapped components (architecture.md §9.2).",
   "exports": {
     ".": "./src/index.ts",
@@ -32,7 +33,9 @@
     "@tiptap/react": "catalog:",
     "@tiptap/starter-kit": "catalog:",
     "@tiptap/suggestion": "catalog:",
-    "dayjs": "catalog:"
+    "barcode-detector": "3.2.5",
+    "dayjs": "catalog:",
+    "zxing-wasm": "3.1.8"
   },
   "peerDependencies": {
     "@tanstack/react-query": "catalog:",

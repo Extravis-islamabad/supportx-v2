@@ -20,6 +20,7 @@ afterEach(() => {
 });
 
 const ORDER = 'a0000000-0000-7000-8000-0000000000d1';
+const CENTRE = '0193b6a0-0000-7000-8000-00000000c100'; // retired: not in the picker's list
 const VENDOR = 'a0000000-0000-7000-8000-0000000000d2';
 const REQUESTER = 'a0000000-0000-7000-8000-0000000000d3';
 const LINE = 'a0000000-0000-7000-8000-0000000000d4';
@@ -45,7 +46,8 @@ const order = {
   vendor_id: VENDOR,
   contract_id: null,
   requester_id: REQUESTER,
-  cost_centre: 'CC-4100 Branch Operations',
+  cost_centre: 'CC-4100',
+  cost_centre_id: CENTRE,
   deliver_site_id: null,
   deliver_note: 'IT store room',
   needed_by: '2027-01-06',
@@ -126,6 +128,10 @@ function api(me = BUYER, shown: object = order) {
       [`POST /api/v1/procurement/purchase-orders/${ORDER}/lines`]: {
         body: { ...shown, version: 5 },
       },
+      [`PATCH /api/v1/procurement/purchase-orders/${ORDER}`]: {
+        body: { ...shown, version: 5 },
+      },
+      'GET /api/v1/organization/cost-centres': { body: [] },
     },
   });
   restore = fake.restore;
@@ -216,5 +222,282 @@ describe('Purchase orders (WP-065 B1)', () => {
     const sent = fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)[0];
     expect(sent?.body).toEqual({ kind: 'asset', item_text: 'Toner', quantity: 1 });
     expect(sent?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('the cost centre (0271): picked by ID; a retired one stays shown by its code and kept', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api();
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-edit'));
+    const form = await screen.findByTestId('purchase-order-form');
+    const picker = within(form).getByTestId('purchase-order-form-cost-centre');
+    await waitFor(() => {
+      expect(picker.textContent).toContain('CC-4100');
+    });
+    expect(picker.textContent).not.toContain(CENTRE); // never the raw ID (rule d)
+    fireEvent.click(screen.getByTestId('purchase-order-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)[0];
+    expect(sent?.body).toMatchObject({ cost_centre_id: CENTRE });
+    expect(sent?.body).not.toHaveProperty('cost_centre');
+  });
+});
+
+describe('Receiving goods (WP-065 B3-2)', () => {
+  const SOFTWARE = 'a0000000-0000-7000-8000-0000000000d5';
+  const TITLE = 'a0000000-0000-7000-8000-0000000000d6';
+  const ordered = {
+    ...order,
+    status: 'ordered',
+    lines: [
+      { ...line, received_quantity: 5 },
+      {
+        ...line,
+        id: SOFTWARE,
+        position: 1,
+        kind: 'software',
+        item_text: 'Microsoft 365 E3',
+        product_id: TITLE,
+        quantity: 50,
+      },
+    ],
+    actions: order.actions.map((a) => ({ ...a, allowed: false })),
+  };
+  const RECEIVER = fakeSession(
+    { roles: ['tenant_admin'] },
+    {
+      permissions: [...fakePermissions('tenant_admin'), ...grants(['view', 'receive'])],
+    },
+  );
+
+  it('takes a delivery in once, then says per line what was made and what was only counted', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = consoleApi({
+      me: RECEIVER,
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+        [`POST /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: {
+          status: 201,
+          body: {
+            receipt: {
+              id: 'a0000000-0000-7000-8000-0000000000e1',
+              display_id: 'RCV-7',
+              received_by: REQUESTER,
+              received_at: now,
+              note: null,
+              site_id: null,
+              lines: [],
+            },
+            order: { ...ordered, status: 'received', version: 5 },
+            lines: [
+              {
+                line_id: LINE,
+                kind: 'asset',
+                quantity: 15,
+                made: 'counted',
+                licences: [],
+                assets: [],
+                stock: [],
+              },
+              {
+                line_id: SOFTWARE,
+                kind: 'software',
+                quantity: 50,
+                made: 'licences',
+                licences: [{ id: TITLE, display_id: 'LIC-12', quantity: 50 }],
+                assets: [],
+                stock: [],
+              },
+            ],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    const dialog = await screen.findByTestId('purchase-order-receive-dialog');
+    const rows = within(dialog).getAllByTestId('purchase-order-receive-line');
+    expect(rows).toHaveLength(2);
+    const laptops = rows[0];
+    if (laptops === undefined) throw new Error('no laptop row');
+    expect(laptops.textContent).toContain('15 of 20 still to come');
+    fireEvent.change(within(laptops).getByTestId('purchase-order-receive-serials'), {
+      target: { value: 'SN-1\n\n SN-2 ' },
+    });
+    fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
+    const result = await screen.findByTestId('purchase-order-receive-result');
+    const sent = fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/receipts`)[0];
+    expect(sent?.body).toEqual({
+      lines: [
+        { line_id: LINE, quantity: 15, serials: ['SN-1', 'SN-2'] },
+        { line_id: SOFTWARE, quantity: 50, serials: [] },
+      ],
+      site_id: null,
+      note: null,
+    });
+    expect(sent?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+    const made = within(result).getAllByTestId('purchase-order-receive-made');
+    expect(made.map((m) => m.textContent)).toEqual([
+      'Counted as received; no record made',
+      'Licences made',
+    ]);
+    expect(within(result).getByTestId('purchase-order-receive-licence').textContent).toContain(
+      'LIC-12',
+    );
+    expect(result.textContent).not.toContain(TITLE); // never a raw ID (rule d)
+    // Demo step 5: one click to the licence, its order filter and its dialog (#1019).
+    expect(
+      within(within(result).getByTestId('purchase-order-receive-licence'))
+        .getByRole('link', { name: 'LIC-12' })
+        .getAttribute('href'),
+    ).toBe(`/software?tab=licences&order=${ORDER}&licence=${TITLE}`);
+  });
+
+  it('names the assets a line made by their tags once assets receives them', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const laptopsOnly = { ...ordered, lines: [ordered.lines[0]] };
+    const fake = consoleApi({
+      me: RECEIVER,
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: laptopsOnly,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+        [`POST /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: {
+          status: 201,
+          body: {
+            receipt: {
+              id: 'a0000000-0000-7000-8000-0000000000e2',
+              display_id: 'RCV-8',
+              received_by: REQUESTER,
+              received_at: now,
+              note: null,
+              site_id: null,
+              lines: [],
+            },
+            order: { ...laptopsOnly, status: 'partly_received', version: 5 },
+            lines: [
+              {
+                line_id: LINE,
+                kind: 'asset',
+                quantity: 2,
+                made: 'assets',
+                licences: [],
+                assets: [
+                  { id: 'a0000000-0000-7000-8000-0000000000f1', tag: 'AST-0042', serial: 'SN-1' },
+                  { id: 'a0000000-0000-7000-8000-0000000000f2', tag: null, serial: null },
+                ],
+                stock: [],
+              },
+            ],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    await screen.findByTestId('purchase-order-receive-dialog');
+    fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
+    const result = await screen.findByTestId('purchase-order-receive-result');
+    expect(within(result).getByTestId('purchase-order-receive-made').textContent).toBe(
+      'Assets made',
+    );
+    expect(
+      within(result)
+        .getAllByTestId('purchase-order-receive-asset')
+        .map((a) => a.textContent),
+    ).toEqual(['AST-0042', 'No tag yet']);
+    const tagged = within(result).getByRole('link', { name: 'AST-0042' });
+    expect(tagged.getAttribute('href')).toMatch(/^\/assets\/[0-9a-f-]{36}$/);
+  });
+
+  it('shows what was made as text, not a link, to a receiver who may not open it', async () => {
+    // The demo storekeeper (lane B, 12-21): receives goods, but holds neither assets.view nor
+    // software.view, so a link would only lead to a no-access page.
+    setDefaultClientFactory(inertClientFactory);
+    const STOREKEEPER = fakeSession(
+      { roles: ['technician'] },
+      { permissions: grants(['view', 'receive']) },
+    );
+    const fake = consoleApi({
+      me: STOREKEEPER,
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+        [`POST /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: {
+          status: 201,
+          body: {
+            receipt: {
+              id: 'a0000000-0000-7000-8000-0000000000e3',
+              display_id: 'RCV-9',
+              received_by: REQUESTER,
+              received_at: now,
+              note: null,
+              site_id: null,
+              lines: [],
+            },
+            order: { ...ordered, status: 'received', version: 5 },
+            lines: [
+              {
+                line_id: LINE,
+                kind: 'asset',
+                quantity: 1,
+                made: 'assets',
+                licences: [],
+                assets: [
+                  { id: 'a0000000-0000-7000-8000-0000000000f3', tag: 'AST-0043', serial: null },
+                ],
+                stock: [],
+              },
+              {
+                line_id: SOFTWARE,
+                kind: 'software',
+                quantity: 50,
+                made: 'licences',
+                licences: [{ id: TITLE, display_id: 'LIC-13', quantity: 50 }],
+                assets: [],
+                stock: [],
+              },
+            ],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    await screen.findByTestId('purchase-order-receive-dialog');
+    fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
+    const result = await screen.findByTestId('purchase-order-receive-result');
+    expect(within(result).getByTestId('purchase-order-receive-asset').textContent).toBe('AST-0043');
+    expect(within(result).getByTestId('purchase-order-receive-licence').textContent).toContain(
+      'LIC-13',
+    );
+    expect(within(result).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('shows no Receive button without the right, or before the order is ordered', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(BUYER, ordered); // the buyer holds view/create/edit… but not receive
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    await screen.findByTestId('purchase-order-header-status');
+    expect(screen.queryByTestId('purchase-order-receive')).toBeNull();
   });
 });

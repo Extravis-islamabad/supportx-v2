@@ -11,8 +11,8 @@ export interface AssetDraft {
   /** The support group managing it (0183, D-172): its `group` scope. */
   managed_by_group_id: string | null;
   location: string;
-  /** REQ-AST-038: free text until real cost centres arrive (WP-054). */
-  cost_centre: string;
+  /** WP-065 B7 (D-231): the organization's cost centre, picked; its code is kept beside it. */
+  cost_centre_id: string | null;
   gl_code: string;
   purchase_price: string | null;
   purchase_tax: string | null;
@@ -34,7 +34,7 @@ export function draftOf(asset: AssetRecord | null): AssetDraft {
     vendor_id: asset?.vendor_id ?? null,
     managed_by_group_id: asset?.managed_by_group_id ?? null,
     location: asset?.location ?? '',
-    cost_centre: asset?.cost_centre ?? '',
+    cost_centre_id: asset?.cost_centre_id ?? null,
     gl_code: asset?.gl_code ?? '',
     purchase_price: asset?.purchase_price ?? null,
     purchase_tax: asset?.purchase_tax ?? null,
@@ -58,7 +58,7 @@ export function bodyOf(draft: AssetDraft, before?: AssetDraft): Record<string, u
     vendor_id: draft.vendor_id,
     managed_by_group_id: draft.managed_by_group_id,
     location: blank(draft.location),
-    cost_centre: blank(draft.cost_centre),
+    cost_centre_id: draft.cost_centre_id,
     gl_code: blank(draft.gl_code),
     purchase_price: draft.purchase_price,
     purchase_tax: draft.purchase_tax,

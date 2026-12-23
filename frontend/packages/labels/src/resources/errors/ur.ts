@@ -54,12 +54,25 @@ export const ur: LabelResource = {
   'errors.approval_closed': 'اس منظوری کا فیصلہ ہو چکا ہے یا اب ضرورت نہیں۔',
   'errors.approval_delegation_not_found': 'یہ تفویض اب موجود نہیں۔',
   'errors.approval_expired': 'اس منظوری کی میعاد فیصلے سے پہلے ختم ہو گئی۔',
+  'errors.approval_limit_not_found': 'منظوری کی یہ حد اب موجود نہیں۔',
+  'errors.approval_limit_overlap': 'یہ {{currency}} کی ایک اور منظوری کی حد سے ٹکراتی ہے۔',
+  'errors.approval_limits_no_band':
+    'اس آرڈر کا کل {{currency}} کی منظوری کی حدوں سے باہر ہے۔ منتظم سے شامل کرنے کو کہیں۔',
+  'errors.approval_limits_no_currency':
+    '{{currency}} آرڈرز کے لیے منظوری کی حدیں مقرر نہیں۔ منتظم سے شامل کرنے کو کہیں۔',
+  'errors.approval_limits_stage_empty':
+    'منظوری کے مرحلے {{stage}} میں کوئی منظور کرنے والا نہیں۔ منتظم سے حدیں درست کرنے کو کہیں۔',
   'errors.approval_not_found': 'یہ منظوری نہیں ملی۔',
   'errors.approval_not_running':
     '{{display_id}} پر کوئی منظوری زیرِ انتظار نہیں، اس لیے منظور کنندگان اب نہیں بدلے جا سکتے۔',
+  'errors.approval_one_by_one':
+    'اس کا فیصلہ الگ سے، اس کی رقم دیکھ کر ہوتا ہے: منظور کرنے کے لیے اسے کھولیں۔',
   'errors.approval_own_request': 'آپ اپنی درخواست اپنے گروپ کے ذریعے منظور نہیں کر سکتے۔',
+  'errors.approval_own_side':
+    'یہ آپ نے درج کیا ہے یا آپ درج کرنے والے کی جانب سے فیصلہ کر رہے ہیں، اس لیے آپ اسے منظور نہیں کر سکتے۔',
   'errors.approval_pending': '{{display_id}} پہلے ہی منظوری کا منتظر ہے۔',
   'errors.approval_segregation': 'آپ اپنی درخواست خود منظور نہیں کر سکتے۔',
+  'errors.approvals_unavailable': 'ابھی منظوری کی درخواست نہیں کی جا سکتی۔ بعد میں کوشش کریں۔',
   'errors.archive_busy': 'آپ کے دو ڈاؤن لوڈ پہلے سے چل رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
   'errors.archive_too_large': 'ان فائلوں کا حجم {{max_mb}} MB سے زیادہ ہے۔ کم فائلیں منتخب کریں۔',
   'errors.archive_too_many_files':
@@ -283,6 +296,7 @@ export const ur: LabelResource = {
   'errors.contract_action_not_allowed': 'اس حالت کے معاہدے پر یہ نہیں ہو سکتا۔',
   'errors.contract_cannot_activate':
     'یہ معاہدہ ابھی فعال نہیں ہو سکتا۔ اس کی تاریخیں اور وینڈر دیکھیں۔',
+  'errors.contract_cannot_renew': 'صرف فعال یا ختم شدہ مقررہ مدت کا معاہدہ تجدید ہو سکتا ہے۔',
   'errors.contract_closed': 'یہ معاہدہ {{status}} ہے اور تبدیل نہیں ہو سکتا۔',
   'errors.contract_has_children':
     'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
@@ -296,6 +310,11 @@ export const ur: LabelResource = {
   'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
+  'errors.cost_centre_in_use_one':
+    'ایک ریکارڈ یہ لاگت مرکز استعمال کرتا ہے، اس لیے اسے ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے بند کریں۔',
+  'errors.cost_centre_in_use_other':
+    '{{count}} ریکارڈ یہ لاگت مرکز استعمال کرتے ہیں، اس لیے اسے ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے بند کریں۔',
+  'errors.cost_centre_not_found': 'یہ لاگت مرکز موجود نہیں یا ہٹا دیا گیا۔',
   'errors.cost_rate_date_taken': 'اس فرد کی اسی وقت سے ایک لاگت پہلے سے ہے۔ اسی کو بدلیں۔',
   'errors.cost_rate_not_found': 'لاگت نہیں ملی۔',
   'errors.cost_rate_superseded':
@@ -441,6 +460,9 @@ export const ur: LabelResource = {
   'errors.field.api_key_name_invalid': 'زیادہ سے زیادہ 100 حروف کا نام درج کریں۔',
   'errors.field.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.field.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
+  'errors.field.approval_limit_no_approvers': 'ہر مرحلے میں 1 سے 20 منظور کنندگان ہونے چاہییں۔',
+  'errors.field.approval_limit_no_stages': 'کم از کم ایک منظوری کا مرحلہ شامل کریں۔',
+  'errors.field.approval_limit_range': 'زیادہ سے زیادہ کم از کم سے بڑی ہونی چاہیے۔',
   'errors.field.approver_already_named': 'یہ شخص اس مرحلے کا پہلے سے منظور کنندہ ہے۔',
   'errors.field.approver_is_requester': 'آپ اپنی درخواست منظور نہیں کر سکتے؛ کسی اور کا نام دیں۔',
   'errors.field.approver_not_active': 'کوئی فعال فرد چنیں۔',
@@ -479,6 +501,7 @@ export const ur: LabelResource = {
   'errors.field.asset_quantity_positive': 'صفر سے زیادہ مقدار درج کریں۔',
   'errors.field.asset_salvage_above_cost': 'باقی قدر اثاثے کی لاگت سے زیادہ نہیں ہو سکتی۔',
   'errors.field.asset_serial_number_taken': 'اثاثہ {{asset}} کے پاس پہلے سے یہ سیریل نمبر ہے۔',
+  'errors.field.asset_serial_taken': 'سیریل نمبر {{serial}} پہلے ہی کسی اور اثاثے کا ہے۔',
   'errors.field.asset_state_code_taken': 'کوئی اور حالت یہ کوڈ رکھتی ہے۔',
   'errors.field.asset_state_default_needed':
     'ہر کیٹیگری کو ایک طے شدہ حالت چاہیے۔ اس کے بجائے کسی اور حالت کو طے شدہ بنائیں۔',
@@ -503,6 +526,7 @@ export const ur: LabelResource = {
     'یہ مرحلہ صرف وہ شامل کر سکتا ہے جو ساری آٹومیشن کا انتظام کرتا ہو، کیونکہ یہ اس قسم کے ریکارڈ سے باہر جا سکتا ہے۔',
   'errors.field.automation_field_sealed':
     'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
+  'errors.field.before_acquired': 'میعاد ختم ہونے کی تاریخ حصول کی تاریخ سے پہلے ہے۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
   'errors.field.before_start': 'اختتام آغاز سے پہلے نہیں ہو سکتا۔',
   'errors.field.below_minimum': 'کم از کم {{min}} ہے۔',
@@ -572,16 +596,24 @@ export const ur: LabelResource = {
   'errors.field.conflict_blocks':
     'روکنے والا ٹکراؤ تسلیم نہیں کیا جا سکتا۔ کوئی اور وقت چنیں، یا اجازت رکھنے والا وجہ کے ساتھ اسے آگے بڑھنے دے سکتا ہے۔',
   'errors.field.conflict_not_found': 'یہ ٹکراؤ اب موجود نہیں۔ فہرست موجودہ ٹکراؤ دکھاتی ہے۔',
+  'errors.field.contract_auto_renew_fixed_only': 'صرف مقررہ مدت کا معاہدہ خود بخود تجدید ہوتا ہے۔',
   'errors.field.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ کے بعد ہونی چاہیے۔',
   'errors.field.contract_end_required': 'مقررہ مدت کے معاہدے کو اختتامی تاریخ درکار ہے۔',
   'errors.field.contract_open_term_has_end':
     'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
   'errors.field.contract_parent_loop':
     'معاہدہ براہِ راست یا دوسروں کے ذریعے اپنا والد نہیں ہو سکتا۔',
+  'errors.field.contract_reminder_days_range': 'ہر یاددہانی دنوں کی پوری تعداد ہے، 1 سے 3650 تک۔',
+  'errors.field.contract_reminder_days_repeat': 'ہر پیشگی مدت صرف ایک بار۔',
+  'errors.field.contract_reminders_count': '1 سے {{max}} تک یاددہانیاں مقرر کریں۔',
+  'errors.field.contract_renewal_starts_early': 'نئی مدت موجودہ مدت کے آغاز کے بعد شروع ہوتی ہے۔',
   'errors.field.contract_type_built_in': 'بلٹ اِن قسم کا نام بدلا نہیں جا سکتا۔',
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
   'errors.field.contract_type_name_too_long':
     'قسم کا نام زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
+  'errors.field.cost_centre_code_taken': 'کسی اور لاگت مرکز کا یہی کوڈ ہے۔',
+  'errors.field.cost_centre_inactive': 'یہ لاگت مرکز بند ہے اور منتخب نہیں ہو سکتا۔',
+  'errors.field.cost_centre_unknown': 'اس کوڈ یا نام کا کوئی لاگت مرکز نہیں۔ فہرست سے منتخب کریں۔',
   'errors.field.country_invalid': 'فہرست میں سے ملک چنیں۔',
   'errors.field.criteria_required': 'کم از کم ایک چیز بتائیں جسے اصول گزرنے دے۔',
   'errors.field.criteria_too_large': 'یہ اصول بہت کچھ بتاتا ہے۔ اسے چھوٹے اصولوں میں بانٹیں۔',
@@ -912,6 +944,10 @@ export const ur: LabelResource = {
     'بغیر انکرپشن کنکشن رد کیا جاتا ہے جب تک آپ اجازت نہ دیں۔',
   'errors.field.plan_waits_in_a_loop':
     'یہ مراحل ایک دوسرے کے منتظر ہیں، اس لیے کوئی شروع نہیں ہو سکتا۔',
+  'errors.field.po_padding_range': '0 سے 8 ہندسوں کے درمیان منتخب کریں۔',
+  'errors.field.po_prefix_invalid': '2 سے 6 بڑے انگریزی حروف استعمال کریں، جیسے PO۔',
+  'errors.field.po_restart_needs_year':
+    "پہلے 'ہر سال نئے سرے سے' بند کریں۔ سال کے بغیر نمبر دہرائے جائیں گے۔",
   'errors.field.port_not_allowed': 'میل پورٹ استعمال کریں: 993 (TLS) یا 143۔',
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
@@ -925,6 +961,18 @@ export const ur: LabelResource = {
   'errors.field.reason_required': 'وجہ بتائیں۔',
   'errors.field.reassign_group_required':
     'یہ فرد کئی گروپوں میں ہیں: وہ گروپ چنیں جس میں ریکارڈ جائے گا۔',
+  'errors.field.receipt_no_lines': 'وصول کرنے کے لیے کم از کم ایک سطر شامل کریں۔',
+  'errors.field.receipt_not_asset_product':
+    'اس لائن کی پروڈکٹ اب اثاثہ پروڈکٹ نہیں رہی، اس لیے اس سے اثاثہ نہیں بنایا جا سکتا۔',
+  'errors.field.receipt_not_consumable':
+    'اس لائن کا استعمالی سامان اب موجود نہیں، اس لیے اس کا اسٹاک وصول نہیں کیا جا سکتا۔',
+  'errors.field.receipt_serial_repeated': 'یہ سیریل نمبر اس ترسیل میں پہلے سے موجود ہے۔',
+  'errors.field.receipt_serials_more_than_units': 'سیریل نمبر وصول شدہ اکائیوں سے زیادہ ہیں۔',
+  'errors.field.receipt_site_required':
+    'وہ سائٹ منتخب کریں جہاں سامان وصول ہوا: اسٹاک ہر سائٹ کے لیے الگ رکھا جاتا ہے۔',
+  'errors.field.receipt_too_many_assets':
+    'ایک وقت میں زیادہ سے زیادہ {{max}} اثاثے وصول کریں؛ باقی کسی اور رسید میں لیں۔',
+  'errors.field.receive_more_than_open': 'اس سطر پر صرف {{open}} باقی ہیں۔',
   'errors.field.recipient_shape': 'اس وصول کنندہ کے لیے شخص یا گروپ منتخب کریں۔',
   'errors.field.recipients_required': 'کم از کم ایک شخص یا گروپ منتخب کریں۔',
   'errors.field.record_closed': 'بند واقعات کو مرکزی یا ذیلی کے طور پر نہیں جوڑا جا سکتا۔',
@@ -981,6 +1029,23 @@ export const ur: LabelResource = {
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
   'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
   'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
+  'errors.field.software_allocation_one_target': 'تنصیب یا فرد میں سے ایک منتخب کریں، دونوں نہیں۔',
+  'errors.field.software_installation_uninstalled':
+    'یہ سافٹ ویئر ان انسٹال ہو چکا ہے، اس لیے اس کے لیے لائسنس مختص نہیں ہو سکتا۔',
+  'errors.field.software_licence_expired':
+    'اس لائسنس کی میعاد ختم ہو چکی ہے، اس لیے اسے مختص نہیں کیا جا سکتا۔',
+  'errors.field.software_licence_line_no_title':
+    'یہ خریداری آرڈر لائن کسی سافٹ ویئر کا نام نہیں بتاتی۔',
+  'errors.field.software_licence_line_not_software':
+    'یہ خریداری آرڈر لائن سافٹ ویئر کے لیے نہیں ہے۔',
+  'errors.field.software_licence_line_other_title':
+    'یہ خریداری آرڈر لائن کسی دوسرے سافٹ ویئر کے لیے ہے۔',
+  'errors.field.software_licence_other_title': 'یہ لائسنس کسی اور سافٹ ویئر کے لیے ہے۔',
+  'errors.field.software_licence_title_gone':
+    'یہ سافٹ ویئر ہٹا دیا گیا ہے، اس لیے اس کا لائسنس وصول نہیں کیا جا سکتا۔',
+  'errors.field.software_licence_wrong_target':
+    'اس لائسنس کی قسم دوسرے طریقے سے گنی جاتی ہے: کمپیوٹر یا افراد۔',
+  'errors.field.software_suite_in_suite': 'سوئٹ میں دوسرا سوئٹ نہیں ہو سکتا۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
   'errors.field.sso_certificate_missing': 'میٹا ڈیٹا میں دستخطی سرٹیفکیٹ نہیں ہے۔',
@@ -1074,6 +1139,7 @@ export const ur: LabelResource = {
   'errors.field.timezone_required': 'ٹائم زون شامل کریں۔',
   'errors.field.title_required': 'عنوان درج کریں۔',
   'errors.field.too_deep': 'زمروں کی زیادہ سے زیادہ تین سطحیں ہیں۔',
+  'errors.field.too_long': 'یہ بہت لمبا ہے۔',
   'errors.field.too_many': 'وصول کنندگان بہت زیادہ ہیں۔',
   'errors.field.too_many_actions': 'ایک قاعدے میں زیادہ سے زیادہ {{max}} عمل ہو سکتے ہیں۔',
   'errors.field.too_many_addresses': 'زیادہ سے زیادہ 20 پتوں کو باخبر رکھیں۔',
@@ -1086,6 +1152,7 @@ export const ur: LabelResource = {
   'errors.field.too_many_copies': 'ایک وقت میں 1 سے {{max}} نقول بنائیں۔',
   'errors.field.too_many_decimals': 'زیادہ سے زیادہ {{max}} اعشاری مقامات استعمال کریں۔',
   'errors.field.too_many_items': 'اندراجات بہت زیادہ ہیں۔',
+  'errors.field.too_many_keys': 'ایک لائسنس میں زیادہ سے زیادہ 20 کیز ہو سکتی ہیں۔',
   'errors.field.too_many_keywords': 'ہر زبان میں زیادہ سے زیادہ 20 کلیدی الفاظ استعمال کریں۔',
   'errors.field.too_many_levels': 'ہر ہدف کے لیے زیادہ سے زیادہ {{max}} ایسکلیشن درجے۔',
   'errors.field.too_many_options': 'ایک سوال میں زیادہ سے زیادہ 50 انتخاب ہو سکتے ہیں۔',
@@ -1443,7 +1510,7 @@ export const ur: LabelResource = {
   'errors.not_a_member': 'آپ اس ادارے کے رکن نہیں ہیں۔',
   'errors.not_a_person': 'یہ سروس شناخت ہے، فرد نہیں: اس کی کوئی فی گھنٹہ لاگت نہیں۔',
   'errors.not_acceptable': 'مطلوبہ فارمیٹ معاون نہیں ہے۔',
-  'errors.not_an_approver': 'آپ اس درخواست کے منظوری دہندہ نہیں ہیں۔',
+  'errors.not_an_approver': 'آپ یہاں منظوری دہندگان میں شامل نہیں، اس لیے یہ فیصلہ نہیں کر سکتے۔',
   'errors.not_cancelable_from_here': 'اسے اس کی موجودہ جگہ سے منسوخ نہیں کیا جا سکتا۔',
   'errors.not_closable_from_here':
     'اسے موجودہ مرحلے سے بند نہیں کیا جا سکتا۔ پہلے اسے آگے بڑھائیں۔',
@@ -1531,6 +1598,8 @@ export const ur: LabelResource = {
     'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
   'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
   'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
+  'errors.purchase_order_not_receivable':
+    'سامان صرف آرڈر شدہ خریداری آرڈر کے مقابل وصول کیا جا سکتا ہے۔',
   'errors.quick_sign_in_not_configured':
     'اس اسٹیک پر فوری سائن اِن سیٹ اپ نہیں: make dev-quick-sign-in چلائیں۔',
   'errors.quick_sign_in_refused': 'Keycloak نے یہ فوری سائن اِن مسترد کر دیا۔',
@@ -1549,6 +1618,10 @@ export const ur: LabelResource = {
     'جاری رکھنے کے لیے تصدیق کریں کہ یہ آپ ہیں: دوبارہ سائن اِن کریں، پھر ایک بار پھر کوشش کریں۔',
   'errors.reauth_unavailable':
     'آپ کی تنظیم آپ کو ایسے فراہم کنندہ کے ذریعے سائن اِن کرتی ہے جو درخواست پر دوبارہ تصدیق نہیں کر سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
+  'errors.receive_by_approver':
+    'آپ نے یہ خریداری آرڈر منظور کیا، اس لیے کسی اور کو اسے وصول کرنا ہوگا۔',
+  'errors.receiving_unavailable':
+    'سافٹ ویئر ابھی لائسنس میں وصول نہیں کیا جا سکتا۔ بعد میں کوشش کریں یا منتظم سے پوچھیں۔',
   'errors.recipient_deferred': 'وصول کنندہ کے میل سرور نے بعد میں کوشش کرنے کو کہا۔',
   'errors.recipient_refused': 'میل سرور نے وصول کنندہ رد کر دیا۔',
   'errors.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',
@@ -1640,6 +1713,51 @@ export const ur: LabelResource = {
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',
   'errors.sla_target_not_found': 'اس واقعے کا ایسا کوئی SLA ہدف نہیں ہے۔',
   'errors.sla_test_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
+  'errors.software_allocation_exists': 'یہ لائسنس یہاں پہلے سے مختص ہے۔',
+  'errors.software_allocation_not_found': 'یہ تخصیص نہیں ملی۔',
+  'errors.software_category_exists': 'کسی اور زمرے کا یہی نام ہے۔',
+  'errors.software_category_in_use_one':
+    '1 سافٹ ویئر ٹائٹل یہ زمرہ استعمال کرتا ہے۔ پہلے اسے منتقل کریں۔',
+  'errors.software_category_in_use_other':
+    '{{count}} سافٹ ویئر ٹائٹلز یہ زمرہ استعمال کرتے ہیں۔ پہلے انہیں منتقل کریں۔',
+  'errors.software_category_not_found': 'یہ زمرہ نہیں ملا۔',
+  'errors.software_installation_exists': 'یہ سافٹ ویئر اس اثاثے پر پہلے سے انسٹال ہے۔',
+  'errors.software_installation_not_found': 'یہ تنصیب نہیں ملی۔',
+  'errors.software_licence_allocated_one': 'اس لائسنس کی 1 سیٹ مختص ہے۔ پہلے اسے آزاد کریں۔',
+  'errors.software_licence_allocated_other':
+    'اس لائسنس کی {{count}} سیٹیں مختص ہیں۔ پہلے انہیں آزاد کریں۔',
+  'errors.software_licence_full':
+    'اس لائسنس کی تمام {{allowed}} نشستیں استعمال میں ہیں۔ ایک واپس لیں یا مزید خریدیں۔',
+  'errors.software_licence_keys_unreadable':
+    'یہ لائسنس کیز ابھی پڑھی نہیں جا سکتیں۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
+  'errors.software_licence_not_found': 'یہ لائسنس نہیں ملا۔',
+  'errors.software_licence_right_in_use':
+    'اس حق کو ابھی ایک مختص نشست استعمال کر رہی ہے۔ پہلے وہ نشست واپس لیں۔',
+  'errors.software_licence_type_built_in':
+    'پہلے سے موجود لائسنس قسم میں صرف اختیارات بدلے جا سکتے ہیں، اور اسے ہٹایا نہیں جا سکتا۔',
+  'errors.software_licence_type_exists': 'اس نام کی ایک اور لائسنس قسم پہلے سے موجود ہے۔',
+  'errors.software_licence_type_in_use_one': '1 لائسنس یہ قسم استعمال کرتا ہے۔ پہلے اسے بدلیں۔',
+  'errors.software_licence_type_in_use_other':
+    '{{count}} لائسنس یہ قسم استعمال کرتے ہیں۔ پہلے انہیں بدلیں۔',
+  'errors.software_licence_type_not_found': 'یہ لائسنس قسم نہیں ملی۔',
+  'errors.software_licence_upgraded_one':
+    '1 اپ گریڈ لائسنس اس لائسنس کا حوالہ دیتا ہے۔ پہلے اسے ہٹائیں۔',
+  'errors.software_licence_upgraded_other':
+    '{{count}} اپ گریڈ لائسنس اس لائسنس کا حوالہ دیتے ہیں۔ پہلے انہیں ہٹائیں۔',
+  'errors.software_manufacturer_exists': 'کسی اور مینوفیکچرر کا یہی نام ہے۔',
+  'errors.software_manufacturer_not_found': 'یہ مینوفیکچرر نہیں ملا۔',
+  'errors.software_merge_same': 'مینوفیکچرر کو اسی میں ضم نہیں کیا جا سکتا۔',
+  'errors.software_merge_title_clash':
+    'دونوں مینوفیکچررز کے پاس ایک ہی نام اور ورژن کا ٹائٹل ہے۔ پہلے ایک کا نام بدلیں۔',
+  'errors.software_title_exists':
+    'اس مینوفیکچرر کے لیے اس نام اور ورژن کا سافٹ ویئر ٹائٹل پہلے سے موجود ہے۔',
+  'errors.software_title_not_a_suite': 'یہ ٹائٹل سوئٹ نہیں ہے۔',
+  'errors.software_title_not_found': 'یہ سافٹ ویئر ٹائٹل نہیں ملا۔',
+  'errors.software_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی۔',
+  'errors.software_type_exists': 'کسی اور قسم کا یہی نام ہے۔',
+  'errors.software_type_in_use_one': '1 سافٹ ویئر ٹائٹل کی یہ قسم ہے۔ پہلے اسے بدلیں۔',
+  'errors.software_type_in_use_other': '{{count}} سافٹ ویئر ٹائٹلز کی یہ قسم ہے۔ پہلے انہیں بدلیں۔',
+  'errors.software_type_not_found': 'یہ سافٹ ویئر قسم نہیں ملی۔',
   'errors.special_hours_not_found': 'یہ مخصوص اوقات موجود نہیں یا ہٹا دیے گئے ہیں۔',
   'errors.sso_not_tested': 'چالو کرنے سے پہلے سیٹ اپ کو ایک سائن اِن سے آزمائیں۔',
   'errors.sso_provider_limit': 'آپ زیادہ سے زیادہ {{max}} سنگل سائن آن سیٹ اپ رکھ سکتے ہیں۔',

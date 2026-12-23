@@ -25,7 +25,7 @@ import re
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any, Protocol
@@ -53,10 +53,16 @@ from app.modules.procurement.domain.contracts import (
 from app.modules.procurement.events import (
     ContractChange,
     ContractChanged,
+    ContractRenewalDue,
     ContractTypeChange,
     ContractTypeChanged,
 )
-from app.modules.procurement.infra.models import Contract, ContractItem, ContractType
+from app.modules.procurement.infra.models import (
+    Contract,
+    ContractItem,
+    ContractReminder,
+    ContractType,
+)
 from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.db.display_ids import next_display_id
@@ -66,6 +72,7 @@ from app.shared.events import record_event
 from app.shared.history import Change, ChangeKind, Source, record_changes
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
+from app.shared.richtext import is_blank, sanitize_html
 from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
@@ -82,6 +89,7 @@ CONFIGURE = "contracts.configure"
 VIEW_COSTS = "contracts.view_costs"
 MONEY_FIELDS = frozenset({"cost"})
 RECORD_TYPE = "contract"
+SWEEP_BATCH = 500  # the hourly sweeps read this many contracts at a time, until none are left
 ITEMS_PER_CALL = 1_000  # bulk ≤ 1,000 (§10); a larger set arrives in batches
 PAGE_DEFAULT, PAGE_MAX = 25, 100
 # Each tenant's built-in types, made the first time its contracts are used (labels by code).
@@ -498,6 +506,8 @@ def _period(row: Contract) -> Period:
 # --- writing -----------------------------------------------------------------------------------
 
 _TEXT = {"support_details": rules.TEXT_MAX, "comments": rules.TEXT_MAX}
+# Item 44 (0280): rich text, cleaned on the server before it is stored (never the raw HTML).
+_RICH = ("terms", "clauses")
 _IDS = ("type_id", "vendor_id", "owner_id", "parent_id")
 
 
@@ -507,7 +517,7 @@ class _Cleaned:
     errors: list[FieldError] = field(default_factory=list)
 
 
-def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912 - one check per field
+def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912, PLR0915 - one check per field
     """Types and lengths of the fields sent (the database checks the same again)."""
     out = _Cleaned()
     for key, value in values.items():
@@ -549,12 +559,40 @@ def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912 - one 
                 out.errors.append(_error(key, "value_too_long", max=_TEXT[key]))
             else:
                 out.values[key] = text
+        elif key in _RICH:
+            html = sanitize_html(str(value or ""))
+            if is_blank(html):
+                out.values[key] = None
+            elif len(html) > rules.RICH_MAX:
+                out.errors.append(_error(key, "value_too_long", max=rules.RICH_MAX))
+            else:
+                out.values[key] = html
         elif key in _IDS:
             out.values[key] = value
+        elif key == "reminder_days":  # D-230: NULL keeps the default lead times
+            if value is None:
+                out.values[key] = None
+            elif problems := rules.reminder_problems(list(value)):
+                out.errors.append(_error(key, problems[0], max=rules.REMINDERS_MAX))
+            else:
+                out.values[key] = sorted(value, reverse=True)
+        elif key == "notify_ids":
+            ids = list(dict.fromkeys(value or []))
+            if len(ids) > rules.NOTIFY_MAX:
+                out.errors.append(_error(key, "too_many", max=rules.NOTIFY_MAX))
+            else:
+                out.values[key] = ids
+        elif key == "auto_renew":
+            out.values[key] = bool(value)
+        elif key == "renew_months":
+            if value is not None and not 1 <= int(value) <= rules.RENEW_MONTHS_MAX:
+                out.errors.append(_error(key, "out_of_range"))
+            else:
+                out.values[key] = value
     return out
 
 
-async def _check_refs(  # noqa: C901 - one check per reference
+async def _check_refs(  # noqa: C901, PLR0912 - one check per reference
     session: AsyncSession,
     subject: Subject,
     holders: PermissionHolders,
@@ -585,6 +623,13 @@ async def _check_refs(  # noqa: C901 - one check per reference
             errors.append(_error("owner_id", "unknown_value"))
         elif not await holders.user_holds(session, subject.tenant_id, owner, VIEW):
             errors.append(_error("owner_id", "owner_not_allowed"))
+    for person in values.get("notify_ids") or []:  # told about a contract: may read contracts
+        if str(person) not in await user_names(session, [str(person)]):
+            errors.append(_error("notify_ids", "unknown_value"))
+            break
+        if not await holders.user_holds(session, subject.tenant_id, person, VIEW):
+            errors.append(_error("notify_ids", "owner_not_allowed"))
+            break
     if values.get("site_ids"):
         known = await existing_unit_ids(session, "site", values["site_ids"])
         if set(values["site_ids"]) - known:
@@ -594,6 +639,17 @@ async def _check_refs(  # noqa: C901 - one check per reference
     if parent is not None and (parent == child or not await _parent_ok(session, parent, child)):
         errors.append(_error("parent_id", "contract_parent_loop"))
     return errors
+
+
+def _auto_renew_problems(auto_renew: bool, months: int | None, term: str) -> list[FieldError]:  # noqa: FBT001 - the merged values
+    """Auto-renewal names its period, and only a fixed term ends to renew (REQ-CON-008)."""
+    if not auto_renew:
+        return []
+    if term != ContractTerm.FIXED:
+        return [_error("auto_renew", "contract_auto_renew_fixed_only")]
+    if months is None:
+        return [_error("renew_months", "required")]
+    return []
 
 
 async def _parent_ok(session: AsyncSession, parent: uuid.UUID, child: uuid.UUID | None) -> bool:
@@ -729,6 +785,9 @@ async def create_contract(
         period = Period(data["term"], data["starts_on"], data.get("ends_on"))
         errors += [_error("ends_on", code) for code in period.problems()]
         errors += await _check_refs(session, subject, holders, data, None)
+        errors += _auto_renew_problems(
+            bool(data.get("auto_renew")), data.get("renew_months"), data["term"]
+        )
     _refuse(errors)
     row = Contract(
         id=new_id(),
@@ -788,6 +847,11 @@ async def update_contract(  # noqa: PLR0913 - the If-Match, the policy and the s
             if required in cleaned.values and cleaned.values[required] is None:
                 errors.append(_error(required, "required"))
         errors += await _check_refs(session, subject, holders, cleaned.values, row)
+        errors += _auto_renew_problems(
+            bool(cleaned.values.get("auto_renew", row.auto_renew)),
+            cleaned.values.get("renew_months", row.renew_months),
+            cleaned.values.get("term", row.term),
+        )
     _refuse(errors)
     changes: list[Change] = []
     for name, value in cleaned.values.items():
@@ -1048,6 +1112,276 @@ async def contract_count_of(session: AsyncSession, vendor_id: uuid.UUID) -> int:
     return int(count or 0)
 
 
+# --- renewals (WP-065 B4; REQ-CON-007, 008) ----------------------------------------------------
+
+
+async def renew(  # noqa: PLR0913 - the new period, its cost, the If-Match and the source
+    session: AsyncSession,
+    subject: Subject | None,
+    contract_id: uuid.UUID,
+    *,
+    ends_on: date,
+    starts_on: date | None = None,
+    cost: Decimal | None = None,
+    cost_sent: bool = False,
+    expected_version: int | None,
+    source: Source,
+) -> Contract:
+    """A new period of a contract (REQ-CON-007): a new contract record, linked to this one.
+
+    It keeps the type, vendor, owner, sites, terms, reminder settings and covered items
+    (AC2); this one becomes `renewed` and stays readable in the renewals. `subject` None: the
+    automatic renewal (REQ-CON-008), recorded as the system's. A cost needs view_costs.
+    """
+    if subject is not None:
+        _require(subject, EDIT)
+        if cost_sent:
+            _require(subject, VIEW_COSTS)
+    row = await _locked(session, contract_id)
+    if expected_version is not None:
+        await _fresh(session, row, expected_version)
+    if row.status not in rules.RENEWABLE or row.term != ContractTerm.FIXED or row.ends_on is None:
+        raise Conflict(code="contract_cannot_renew", params={"status": row.status})
+    starts = starts_on or row.ends_on + timedelta(days=1)
+    if starts <= row.starts_on:
+        _refuse([_error("starts_on", "contract_renewal_starts_early")])
+    period = Period(ContractTerm.FIXED, starts, ends_on)
+    _refuse([_error("ends_on", code) for code in period.problems()])
+    copied = {
+        "name": row.name,
+        "type_id": row.type_id,
+        "vendor_id": row.vendor_id,
+        "owner_id": row.owner_id,
+        "parent_id": row.parent_id,
+        "term": ContractTerm.FIXED.value,
+        "starts_on": starts,
+        "ends_on": ends_on,
+        "cost": cost if cost_sent else row.cost,
+        "site_ids": list(row.site_ids or []),
+        "support_details": row.support_details,
+        "comments": row.comments,
+        "terms": row.terms,
+        "clauses": row.clauses,
+        "reminder_days": row.reminder_days,
+        "notify_ids": list(row.notify_ids or []),
+        "auto_renew": row.auto_renew,
+        "renew_months": row.renew_months,
+    }
+    who = None if subject is None else subject.user_id
+    new = Contract(
+        id=new_id(),
+        tenant_id=_tenant(session),
+        display_id=await next_display_id(session, rules.DISPLAY_PREFIX),
+        status=ContractStatus.ACTIVE,
+        status_changed_at=datetime.now(UTC),
+        currency=row.currency,
+        renewed_from_id=row.id,
+        created_by=who,
+        **copied,
+    )
+    session.add(new)
+    await session.flush()
+    items = list(
+        await session.scalars(select(ContractItem).where(ContractItem.contract_id == row.id))
+    )
+    if items:
+        await session.execute(
+            insert(ContractItem).values(
+                [
+                    {
+                        "tenant_id": new.tenant_id,
+                        "id": new_id(),
+                        "contract_id": new.id,
+                        "kind": i.kind,
+                        "item_id": i.item_id,
+                        "added_by": who,
+                    }
+                    for i in items
+                ]
+            )
+        )
+    # History names the new period and where it came from, never the cost (D-164).
+    created = [
+        Change("renewed_from_id", None, str(row.id)),
+        Change("starts_on", None, starts.isoformat()),
+        Change("ends_on", None, ends_on.isoformat()),
+    ]
+    await _saved(session, subject, new, created, action="created", source=source)
+    before = row.status
+    row.status = ContractStatus.RENEWED
+    row.status_changed_at = datetime.now(UTC)
+    await _saved(
+        session,
+        subject,
+        row,
+        [
+            Change("status", before, ContractStatus.RENEWED.value),
+            Change("renewed_to", None, str(new.id)),
+        ],
+        action="status_changed",  # status `renewed`: v1's actions stay as published
+        source=source,
+    )
+    return new
+
+
+async def renewals(
+    session: AsyncSession, subject: Subject, contract_id: uuid.UUID
+) -> list[Contract]:
+    """Every period of a contract's chain, oldest first (REQ-CON-007 AC1: the renewals tab)."""
+    row = await get_contract(session, subject, contract_id)
+    chain = [row]
+    seen = {row.id}
+    at = row
+    while at.renewed_from_id is not None and len(seen) < 100:  # noqa: PLR2004 - a bound
+        earlier = await session.get(Contract, at.renewed_from_id)
+        if earlier is None or earlier.id in seen:
+            break
+        chain.insert(0, earlier)
+        seen.add(earlier.id)
+        at = earlier
+    at = row
+    while len(seen) < 100:  # noqa: PLR2004 - a bound
+        later = await session.scalar(select(Contract).where(Contract.renewed_from_id == at.id))
+        if later is None or later.id in seen:
+            break
+        chain.append(later)
+        seen.add(later.id)
+        at = later
+    return [c for c in chain if c.deleted_at is None]
+
+
+async def reminders_of(session: AsyncSession, row: Contract) -> dict[int, bool]:
+    """{lead time: sent} recorded for the contract's current period (the screen's chips)."""
+    if row.ends_on is None:
+        return {}
+    found = await session.execute(
+        select(ContractReminder.days, ContractReminder.sent).where(
+            ContractReminder.contract_id == row.id, ContractReminder.ends_on == row.ends_on
+        )
+    )
+    return {int(d): bool(sent) for d, sent in found.tuples()}
+
+
+async def remind_due(session: AsyncSession, today: date) -> int:
+    """Record and announce the reminders reached today (REQ-CON-006); how many were sent.
+
+    Active fixed-term contracts only: a renewed or cancelled one is told nothing more (AC3).
+    Each lead time is written once per period (a unique key), so a rerun sends nothing twice.
+    """
+    horizon = today + timedelta(days=rules.REMINDER_DAYS_MAX)
+    sent = 0
+    after: uuid.UUID | None = None
+    while True:  # keyset batches: every contract in the horizon, however many (lane A, #970)
+        statement = (
+            select(Contract)
+            .where(
+                Contract.deleted_at.is_(None),
+                Contract.status == ContractStatus.ACTIVE,
+                Contract.term == ContractTerm.FIXED,
+                Contract.ends_on >= today,
+                Contract.ends_on <= horizon,
+            )
+            .order_by(Contract.id)
+            .limit(SWEEP_BATCH)
+        )
+        if after is not None:
+            statement = statement.where(Contract.id > after)
+        rows = list(await session.scalars(statement))
+        if not rows:
+            return sent
+        after = rows[-1].id
+        sent += await _remind_rows(session, rows, today)
+
+
+async def _remind_rows(session: AsyncSession, rows: list[Contract], today: date) -> int:
+    """One batch of `remind_due`."""
+    sent = 0
+    for row in rows:
+        assert row.ends_on is not None  # noqa: S101 - a fixed term has an end (a check)
+        already = frozenset((await reminders_of(session, row)).keys())
+        due = rules.due_reminders(row.reminder_days, row.ends_on, today, already)
+        if due.send is None:
+            continue
+        marks = [(due.send, True), *((d, False) for d in due.passed)]
+        statement = (
+            insert(ContractReminder)
+            .values(
+                [
+                    {
+                        "tenant_id": row.tenant_id,
+                        "id": new_id(),
+                        "contract_id": row.id,
+                        "ends_on": row.ends_on,
+                        "days": days,
+                        "sent": was_sent,
+                    }
+                    for days, was_sent in marks
+                ]
+            )
+            .on_conflict_do_nothing(constraint="uq_contract_reminders_due")
+            .returning(ContractReminder.days)
+        )
+        written = set((await session.execute(statement)).scalars().all())
+        if due.send not in written:  # another runner wrote it first: it sends, not this one
+            continue
+        await record_event(
+            session,
+            ContractRenewalDue(contract_id=row.id, days=due.send),
+            aggregate_id=row.id,
+            aggregate_version=row.version,
+        )
+        sent += 1
+    return sent
+
+
+async def auto_renew_due(session: AsyncSession, today: date) -> int:
+    """Renew the auto-renewing contracts whose end date has passed (REQ-CON-008 AC1).
+
+    Before the expiry: one switched off before its end is never renewed (AC2), and expires.
+    """
+    # Every one due, in batches: a renewed one leaves the query (status renewed), so each pass
+    # takes the next (lane A, #970); the bound stops a loop on a row that cannot renew.
+    due: list[uuid.UUID] = []
+    after: uuid.UUID | None = None
+    while True:
+        statement = (
+            select(Contract.id)
+            .where(
+                Contract.deleted_at.is_(None),
+                Contract.status == ContractStatus.ACTIVE,
+                Contract.term == ContractTerm.FIXED,
+                Contract.auto_renew,
+                Contract.ends_on < today,
+            )
+            .order_by(Contract.id)
+            .limit(SWEEP_BATCH)
+        )
+        if after is not None:
+            statement = statement.where(Contract.id > after)
+        batch = list(await session.scalars(statement))
+        if not batch:
+            break
+        due += batch
+        after = batch[-1]
+    renewed = 0
+    for contract_id in due:
+        row = await session.get(Contract, contract_id)
+        if row is None or row.ends_on is None or row.renew_months is None:
+            continue
+        starts, ends = rules.renewal_period(row.ends_on, row.renew_months)
+        await renew(
+            session,
+            None,
+            contract_id,
+            starts_on=starts,
+            ends_on=ends,
+            expected_version=None,
+            source="system",
+        )
+        renewed += 1
+    return renewed
+
+
 # --- the daily expiry (REQ-CON-003 AC1) ---------------------------------------------------------
 
 
@@ -1058,8 +1392,10 @@ async def expire_due(session: AsyncSession, today: date) -> int:
     Rows another runner holds are skipped and caught by the next run; each is recorded as
     automatic (`system`), with its own event.
     """
-    due = list(
-        await session.scalars(
+    expired = 0
+    after: uuid.UUID | None = None
+    while True:  # keyset batches: every one due, however many (lane A, #970)
+        statement = (
             select(Contract)
             .where(
                 Contract.deleted_at.is_(None),
@@ -1068,16 +1404,21 @@ async def expire_due(session: AsyncSession, today: date) -> int:
                 Contract.ends_on < today,
             )
             .order_by(Contract.id)
-            .limit(500)
+            .limit(SWEEP_BATCH)
             .with_for_update(skip_locked=True)
         )
-    )
-    for row in due:
-        row.status = ContractStatus.EXPIRED
-        row.status_changed_at = datetime.now(UTC)
-        changes = [Change("status", ContractStatus.ACTIVE.value, ContractStatus.EXPIRED.value)]
-        await _saved(session, None, row, changes, action="status_changed", source="system")
-    return len(due)
+        if after is not None:
+            statement = statement.where(Contract.id > after)
+        due = list(await session.scalars(statement))
+        if not due:
+            return expired
+        after = due[-1].id
+        for row in due:
+            row.status = ContractStatus.EXPIRED
+            row.status_changed_at = datetime.now(UTC)
+            changes = [Change("status", ContractStatus.ACTIVE.value, ContractStatus.EXPIRED.value)]
+            await _saved(session, None, row, changes, action="status_changed", source="system")
+        expired += len(due)
 
 
 # Paused for a read-only tenant (D-212: no writes); the next writable run catches up, as every
@@ -1092,6 +1433,15 @@ async def expiry_sweep(database: Database, settings: Settings) -> None:
         database, purpose="procurement__contract_expiry", when_read_only=WHEN_READ_ONLY
     ):
         async with database.tenant_session(TenantContext(tenant)) as session:
-            count = await expire_due(session, await tenant_today(session))
-        if count:
-            log.info("contracts_expired", tenant_id=str(tenant), contracts=count)
+            today = await tenant_today(session)
+            renewed = await auto_renew_due(session, today)  # first: a renewed one never expires
+            count = await expire_due(session, today)
+            reminded = await remind_due(session, today)
+        if count or renewed or reminded:
+            log.info(
+                "contracts_swept",
+                tenant_id=str(tenant),
+                expired=count,
+                renewed=renewed,
+                reminded=reminded,
+            )

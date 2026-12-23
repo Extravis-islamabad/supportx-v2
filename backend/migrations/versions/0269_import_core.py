@@ -11,7 +11,7 @@
 Expand only; RLS forced on both tables; the downgrade refuses while any tenant has a run.
 
 Revision ID: 0269
-Revises: 0258 (main's head now; re-pointed at its queue turn)
+Revises: 0281 (main's head at its queue turn, 12-22)
 """
 
 from collections.abc import Sequence
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 revision: str = "0269"
-down_revision: str | None = "0258"  # main's head now; re-pointed at its queue turn
+down_revision: str | None = "0281"  # main's head at its queue turn (12-22)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -51,13 +51,16 @@ COUNTS = (
     "needs_review_count",
     "awaiting_review_count",
 )
+# The check as its parent left it: 0279 (licence documents, before 0269 in the chain since the
+# re-point at its queue turn) added 'software_licence' (lane B's review, 12-22). Both lists keep it,
+# so neither the upgrade nor the downgrade refuses a licence's documents.
 OWNER_TYPES_BEFORE = (
     "owner_type IN ('work_item', 'conversation_entry', 'draft', 'branding', 'kb_article',"
-    " 'asset_disposal', 'asset', 'kb_import')"
+    " 'asset_disposal', 'asset', 'kb_import', 'software_licence')"
 )
 OWNER_TYPES_AFTER = (
     "owner_type IN ('work_item', 'conversation_entry', 'draft', 'branding', 'kb_article',"
-    " 'asset_disposal', 'asset', 'kb_import', 'import_run')"
+    " 'asset_disposal', 'asset', 'kb_import', 'software_licence', 'import_run')"
 )
 # An import's upload is kept as a file with source `import` (system/service/imports.FILE_SOURCE);
 # 0156's list didn't have it, so every upload broke this check (found 12-21 when B1/B2 first ran
@@ -156,6 +159,7 @@ def upgrade() -> None:
         RUNS,
         ["tenant_id", "source_id"],
         unique=True,
+        # nosemgrep: sx.sql-format - _in() quotes the fixed ACTIVE status codes from this module
         postgresql_where=sa.text(
             "source_id IS NOT NULL AND " + _in("status", ACTIVE) + " AND deleted_at IS NULL"
         ),

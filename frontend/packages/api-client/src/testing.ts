@@ -44,6 +44,7 @@ const TECHNICIAN: Grant[] = [
   ['assets.view', 'all'],
   ['assets.manage', 'group'],
   ['vendors.view', 'all'], // WP-049a s2: the technician default
+  ['software.view', 'all'], // WP-065 L1: the technician default
   ['cmdb.view', 'all'],
   ['knowledge.view', 'group'],
   ['knowledge.create', 'group'],
@@ -80,6 +81,9 @@ const ADMIN_EXTRA: Grant[] = [
   ['assets.view_financials', 'all'], // WP-049b s2: costs, depreciation, book value
   ['vendors.create', 'all'],
   ['vendors.manage', 'all'],
+  ['software.manage', 'all'],
+  ['software.configure', 'all'],
+  ['software.reveal_keys', 'all'], // WP-065 L2
   ['catalog_items.manage', 'all'], // WP-031: the catalog's administration
   ['knowledge.view', 'all'],
   ['knowledge.edit_any', 'all'],
@@ -410,6 +414,37 @@ export type FakeRoute = FakeReply | ((call: RecordedCall) => FakeReply | Promise
  * Replace global fetch with a route table: `'GET /api/v1/auth/me': {body: fakeSession()}`.
  * Unknown routes answer 404 problem details. Returns the recorded calls and a restore function.
  */
+interface FakeList {
+  items: unknown[];
+  people: Record<string, unknown>;
+}
+
+/**
+ * The body of GET /portal/approvals (Haider 12-16: one inbox list): service requests, changes
+ * and other records, with the count the summary also gives.
+ */
+export function fakePortalInbox(parts: {
+  service_requests?: FakeList;
+  changes?: FakeList;
+  subjects?: FakeList;
+  count?: number;
+  next_cursor?: string | null;
+}) {
+  const empty: FakeList = { items: [], people: {} };
+  const service_requests = parts.service_requests ?? empty;
+  const changes = parts.changes ?? empty;
+  const subjects = parts.subjects ?? empty;
+  return {
+    service_requests,
+    changes,
+    subjects,
+    count:
+      parts.count ?? service_requests.items.length + changes.items.length + subjects.items.length,
+    capped: (parts.next_cursor ?? null) !== null,
+    next_cursor: parts.next_cursor ?? null,
+  };
+}
+
 export function fakeApi(routes: Record<string, FakeRoute>) {
   const calls: RecordedCall[] = [];
   const original = globalThis.fetch;
@@ -627,6 +662,9 @@ export function fakeIncidentCatalogue(): IncidentCatalogue {
     approval_reminder_count: 3,
     approval_reminder_minute: 600,
     first_task_starts_work: true,
+    // The response still carries the deprecated field (D-241: kept as saved, ignored), so the
+    // fake does too, or it would not match the type.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- D-241: still in the response
     portal_show_due_time: false,
     requester_cancel: 'off',
     requester_edit_fields: [],

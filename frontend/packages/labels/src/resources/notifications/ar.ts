@@ -78,6 +78,7 @@ export const ar: LabelResource = {
   'notification_area.change': 'التغييرات',
   'notification_area.cmdb_ci': 'عناصر التهيئة',
   'notification_area.connector': 'الموصلات',
+  'notification_area.contract': 'العقود',
   'notification_area.custom_field': 'الحقول المخصصة',
   'notification_area.incident': 'الحوادث',
   'notification_area.kb_article': 'المعرفة',
@@ -154,6 +155,8 @@ export const ar: LabelResource = {
   'notification_event.cmdb_ci.state_changed': 'تغيرت حالة عنصر تهيئة',
   'notification_event.connector.failing': 'توقف الموصل عن العمل',
   'notification_event.connector.recovered': 'عاد الموصل إلى العمل',
+  'notification_event.contract.renewal_due': 'حان موعد تجديد عقد تملكه أو تتابعه',
+  'notification_event.contract.renewed': 'جُدّد عقد تملكه أو تتابعه',
   'notification_event.custom_field.seal_paused': 'توقف ختم قيم حقل حساس',
   'notification_event.incident.approval_rejected': 'رُفضت الموافقة',
   'notification_event.incident.approval_requested': 'طُلبت الموافقة',
@@ -275,6 +278,7 @@ export const ar: LabelResource = {
   'notification_recipient.change_owner': 'مالك التغيير',
   'notification_recipient.ci_owner': 'مالك عنصر التهيئة',
   'notification_recipient.connector_admins': 'الأشخاص الذين يُعدّون هذا الموصل',
+  'notification_recipient.contract_owner': 'مالك العقد',
   'notification_recipient.custom_field_admins': 'من يديرون الحقول المخصصة',
   'notification_recipient.delegate': 'المفوَّض إليه',
   'notification_recipient.delegator': 'الموافق المفوِّض',
@@ -569,6 +573,17 @@ export const ar: LabelResource = {
     'مرحبًا {{ recipient.name }}،\n\nعاد {{ record.title }} إلى العمل. لا حاجة إلى أي إجراء آخر.',
   'notification_template.connector.recovered.in_app': 'عاد {{ record.title }} إلى العمل',
   'notification_template.connector.recovered.subject': 'عاد {{ record.title }} إلى العمل',
+  'notification_template.contract.renewal_due.body':
+    'مرحبًا {{ recipient.name }}،\n\nينتهي العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} في {{ contract.ends_on }}، بعد {{ contract.days_left }} يومًا. جدّده أو اتركه ينتهي.',
+  'notification_template.contract.renewal_due.in_app':
+    'التجديد بعد {{ contract.days_left }} يومًا: {{ record.title }}',
+  'notification_template.contract.renewal_due.subject':
+    'التجديد بعد {{ contract.days_left }} يومًا: {{ record.display_id }} {{ record.title }}',
+  'notification_template.contract.renewed.body':
+    'مرحبًا {{ recipient.name }}،\n\nجُدّد العقد "{{ record.title }}" مع {{ contract.vendor }}: الفترة الجديدة هي {{ record.display_id }} وتنتهي في {{ contract.ends_on }}.',
+  'notification_template.contract.renewed.in_app': 'جُدّد: {{ record.title }}',
+  'notification_template.contract.renewed.subject':
+    'جُدّد: {{ record.display_id }} {{ record.title }}',
   'notification_template.custom_field.seal_paused.body':
     'مرحبًا {{ recipient.name }}،\nتوقف {{ notice.direction }} للحقل المخصص {{ record.title }}: مفاتيح التشفير غير متاحة. تبقى قيم الحقل كما هي، وتستأنف المهمة من تلقاء نفسها عند عودة المفاتيح. يرجى التحقق من إعداد المفاتيح. {{ record.link }}',
   'notification_template.custom_field.seal_paused.in_app':
@@ -1097,6 +1112,9 @@ export const ar: LabelResource = {
   'notification_variable.change.from_status': 'التغيير › الحالة السابقة',
   'notification_variable.connector.name': 'الموصل › الاسم',
   'notification_variable.connector.reason': 'الموصل › السبب',
+  'notification_variable.contract.days_left': 'العقد › الأيام المتبقية',
+  'notification_variable.contract.ends_on': 'العقد › ينتهي',
+  'notification_variable.contract.vendor': 'العقد › المورّد',
   'notification_variable.conversation.author': 'الرد أو الملاحظة › الكاتب',
   'notification_variable.conversation.excerpt': 'الرد أو الملاحظة › النص',
   'notification_variable.custom_field.direction': 'الحقل المخصص › ما كان قيد التشغيل',

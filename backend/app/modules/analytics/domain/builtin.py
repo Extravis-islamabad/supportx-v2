@@ -449,7 +449,18 @@ BUILTIN_REPORTS += (
         "asset",
         ASSETS,
         "assets_book_value_by_cost_centre",
-        group_by=[{"field": "cost_centre"}],
+        # WP-065 B7 (D-231): the organization's cost centre, named, no longer the typed text.
+        group_by=[{"field": "cost_centre_id"}],
+        measures=["book_value_total", "count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    # WP-065 B7 (D-231): assets by their cost centre's financial owner, with their book value.
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_financial_owner",
+        group_by=[{"field": "financial_owner_id"}],
         measures=["book_value_total", "count"],
         order="value_desc",
         chart="bar",

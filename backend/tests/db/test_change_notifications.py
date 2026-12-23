@@ -1,4 +1,4 @@
-"""Change notifications and reminders on the engine (WP-045d S3; REQ-CHG-091, -103..105).
+"""Change notifications and reminders on the engine (WP-045d S3; partial REQ-CHG-091, -103..105).
 
 Lane B's review of the design: approvers without `changes.view` are told through their live
 approval (the public side and their own link), requesters see only their own view, a person a
@@ -81,7 +81,7 @@ async def _window(world: World, org: Org, item: dict[str, Any], start: datetime)
     assert saved.status_code == 200, saved.text
 
 
-async def test_req_chg_104_the_new_owner_and_the_change_manager_hear_without_set_up(
+async def test_the_new_owner_and_the_change_manager_hear_without_set_up(
     world: World,
 ) -> None:
     a = world.a
@@ -130,6 +130,10 @@ async def test_lane_b_an_approver_without_changes_view_is_told_with_the_public_s
     assert "risk" not in body.lower()
 
 
+# partial REQ-CHG-046: covers criteria 1; missing: AC1 access is 'public' while pending and 'none'
+#   after deciding, and the approver decides from the portal, but the approval view's content is not
+#   asserted; AC2 unresolved conflicts at the top of the approval view not tested (also:
+#   test_portal_changes_api.py:: test_ac3_a_requester_approver_decides_from_the_portal)
 async def test_lane_b_a_decided_approval_gives_no_public_side_any_more(world: World) -> None:
     from app.modules.work_items.service.change_notifications import SOURCE  # noqa: PLC0415
 
@@ -154,7 +158,7 @@ async def test_lane_b_a_decided_approval_gives_no_public_side_any_more(world: Wo
     assert (before.value, after.value) == ("public", "none")
 
 
-async def test_req_chg_104_the_requester_sees_only_their_own_view(world: World) -> None:
+async def test_the_requester_sees_only_their_own_view(world: World) -> None:
     """Closed goes to the requester as its status: no plans, no risk words."""
     a = world.a
     item = await _in_review(world, a)
@@ -185,7 +189,7 @@ async def test_req_chg_104_the_requester_sees_only_their_own_view(world: World) 
     for d in told:
         body = (d["text_body"] or "") + (d["subject"] or "")
         assert f"{CONSOLE_URL}/changes/" not in body
-        if d["channel"] == "email":  # its portal page (REQ-CHG-109)
+        if d["channel"] == "email":  # its portal page (partial REQ-CHG-109)
             assert f"{PORTAL_URL}/changes/{item['id']}" in body
         assert "Secret backout steps" not in body
         assert "risk" not in body.lower()
@@ -213,7 +217,10 @@ async def test_lane_b_a_mention_of_someone_who_cannot_see_it_tells_nobody(world:
     )
 
 
-async def test_req_chg_105_each_reminder_is_sent_once_and_a_moved_window_reminds_again(
+# partial REQ-CHG-105: covers criteria 1, 2; missing: criterion 1: implementer reminder asserted
+#   (sweep at 30 min before) but the link in the reminder is not asserted, nor the 1-hour default
+#   (also: test_change_notifications.py:: test_a_canceled_change_is_never_reminded)
+async def test_each_reminder_is_sent_once_and_a_moved_window_reminds_again(
     world: World,
 ) -> None:
     a = world.a
@@ -233,7 +240,7 @@ async def test_req_chg_105_each_reminder_is_sent_once_and_a_moved_window_reminds
     assert await _sweep(world, a, later - timedelta(minutes=30)) == 1  # moved: a fresh one
 
 
-async def test_req_chg_105_a_moved_window_s_old_reminder_is_never_sent_late(world: World) -> None:
+async def test_a_moved_window_s_old_reminder_is_never_sent_late(world: World) -> None:
     a = world.a
     made = await new_change(world, a, a.admin, change_type="standard")
     item = made.json()
@@ -246,7 +253,7 @@ async def test_req_chg_105_a_moved_window_s_old_reminder_is_never_sent_late(worl
     assert await sent(world, a, item["id"], "change.window_reminder") == []
 
 
-async def test_req_chg_105_a_canceled_change_is_never_reminded(world: World) -> None:
+async def test_a_canceled_change_is_never_reminded(world: World) -> None:
     a = world.a
     made = await new_change(world, a, a.admin, change_type="standard")
     item = made.json()
@@ -259,10 +266,14 @@ async def test_req_chg_105_a_canceled_change_is_never_reminded(world: World) -> 
     assert await _sweep(world, a, start - timedelta(minutes=30)) == 0  # AC2
 
 
-async def test_req_chg_103_a_status_rule_reaches_its_people_but_never_one_who_cannot_see_it(
+# unproven REQ-CHG-103: Tests use named users on a status rule. AC1 (notify the CAB role on awaiting
+#   CAB reaches every current CAB member) and AC2 (a role recipient reaches current holders, not
+#   those at rule time) are not asserted.
+async def test_a_status_rule_reaches_its_people_but_never_one_who_cannot_see_it(
     world: World,
 ) -> None:
-    """Notify on entering a status (REQ-CHG-103): the rule's named staff member hears of it;
+    """Notify on entering a status (unproven REQ-CHG-103): the rule's named staff member hears of
+    it;
     a requester named in the same rule gets nothing, as the event is staff-only (lane B)."""
     a = world.a
     rule = (await world.call("GET", "/notifications/rules", a, a.admin)).json()

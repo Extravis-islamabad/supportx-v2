@@ -18,6 +18,19 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # WP-065 L2: software licences and their types.
+    "SoftwareLicenceOut.kind": "software_licence_kind",
+    "SoftwareInstallationOut.source": "software_installation_source",  # WP-065 L4
+    "ComplianceOut.status": "software_compliance",  # WP-065 L5
+    "TitleComplianceOut.status": "software_compliance",
+    "ReceivedLineOut.made": "receipt_line_made",  # WP-065 B3
+    "ApprovalStageIn.rule": "po_approval_rule",  # WP-065 B2
+    "ApprovalApproverIn.kind": "po_approver_kind",  # WP-065 B2
+    "SoftwareLicenceListItem.kind": "software_licence_kind",
+    "SoftwareLicenceTypeIn.allowance": "software_licence_allowance",
+    "SoftwareLicenceTypeIn.tracked_by": "software_licence_tracked_by",
+    "SoftwareLicenceTypeOut.allowance": "software_licence_allowance",
+    "SoftwareLicenceTypeOut.tracked_by": "software_licence_tracked_by",
     # REQ-DSH-027: who a dashboard is shared with, and with which right.
     "DashboardShareIn.kind": "dashboard_share_kind",
     "DashboardShareOut.kind": "dashboard_share_kind",
@@ -226,6 +239,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
     "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
     "ImpactRecordOut.type": "work_item_type",  # REQ-PRB-007 AC2
+    "PortalTypeCount.type": "work_item_type",  # portal pass G1: the home tile per tab
+    "PortalWaitingOut.kind": "portal_waiting",  # portal pass fix 4: a card's "waiting on"
     "SlaPolicyTestCheckedOut.outcome": "sla_test_outcome",  # REQ-SLA-032
     "NotifySet": "notify_set",  # REQ-NTF-025
     "CandidateOut.outcome": "assignment_candidate",  # REQ-ASG-015

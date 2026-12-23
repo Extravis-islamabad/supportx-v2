@@ -19,13 +19,30 @@ Public interface for other modules:
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules.organization import register_cost_centre_usage
+from app.modules.procurement.api.approval_limit_routes import router as approval_limit_router
 from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.po_routes import router as po_router
+from app.modules.procurement.api.receipt_routes import router as receipt_router
 from app.modules.procurement.api.routes import router
+from app.modules.procurement.api.settings_routes import router as settings_router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contracts as contract_service
-from app.modules.procurement.service import person_data
+from app.modules.procurement.service import notifications as contract_notifications
+from app.modules.procurement.service import person_data, po_approvals, po_settings
 from app.modules.procurement.service import purchase_orders as po_service
+from app.modules.procurement.service import receiving as receiving_service
+from app.modules.procurement.service.approvals_port import (
+    ApprovalEngine,
+    ApprovalRequestSubject,
+    ApprovalRound,
+    ApprovalRoundRow,
+    ApprovalStagePlan,
+    ApprovalSummaryOut,
+    SummariesPort,
+    SummaryLineOut,
+    register_approval_engine,
+)
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -38,10 +55,28 @@ from app.modules.procurement.service.purchase_orders import (
     ContractRef,
     PoLineRef,
     contract_refs,
+    cost_centre_order_count,
     order_count_of,
     purchase_order_lines,
 )
 from app.modules.procurement.service.realtime import CHANNELS, ROUTES
+from app.modules.procurement.service.receivers import (
+    AssetReceipt,
+    AssetReceiver,
+    AssetRef,
+    ConsumableReceipt,
+    ConsumableReceiver,
+    ConsumableRef,
+    LicenceReceipt,
+    LicenceReceiver,
+    LicenceRef,
+    asset_receiver,
+    consumable_receiver,
+    licence_receiver,
+    register_asset_receiver,
+    register_consumable_receiver,
+    register_licence_receiver,
+)
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -56,8 +91,10 @@ from app.modules.procurement.service.vendors import (
     vendor_problem,
     vendor_report_names,
 )
+from app.shared.events import ConsumerSpec
 from app.shared.reporting import register_names
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "procurement"
 
@@ -85,24 +122,56 @@ PERMISSIONS = (
     PermissionSpec(po_service.CANCEL, FEATURE),
     PermissionSpec(po_service.DELETE, FEATURE),
     PermissionSpec(po_service.VIEW_COSTS, FEATURE),
+    # D-234: the purchase order number format (admins, and any role they give it to).
+    PermissionSpec(po_settings.CONFIGURE, FEATURE),
+    # WP-065 B3: receiving goods, apart from buying (a store-keeper may hold it alone). Admins
+    # and the roles they make; who approved an order may not receive it (receive_separation).
+    PermissionSpec(receiving_service.RECEIVE, FEATURE),
 )
 
+# B2: purchase orders are a money kind of the approvals engine (never self-approved), with their
+# inbox summary; registered with the engine whenever work_items registers it.
+po_approvals.register()
 # Vendor names in report files (assets group by vendor): at import, for the consumers worker too.
 register_names("vendor", vendor_report_names)
 # A vendor named on a live contract cannot be deleted (vendors.delete counts every module's).
 register_vendor_usage(contract_count_of)
 register_vendor_usage(order_count_of)
+# WP-065 B7 (0271): a cost centre a live order names cannot be deleted (only retired).
+register_cost_centre_usage(cost_centre_order_count)
 # ADR-052 §4: an erased person's contracts pass to their successor.
 person_data.register()
+# WP-065 B4: renewal reminders and renewals through the notification engine (at import, for the
+# workers too).
+contract_notifications.register()
 
 module = ModuleSpec(
     name="procurement",
-    routers=[router, contract_router, po_router],
+    # receipt_router before po_router: its fixed path ".../receipts" must win over the
+    # orders' generic POST ".../{action}" (first match wins).
+    routers=[
+        router,
+        contract_router,
+        receipt_router,
+        po_router,
+        settings_router,
+        approval_limit_router,
+    ],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
     channels=CHANNELS,
     realtime=ROUTES,
+    # B2 (ADR-060 §3): the approvers' decision comes back as work_items' event, by its type
+    # string (procurement never imports work_items), and moves the order, once per round.
+    consumers=[
+        ConsumerSpec(
+            name="procurement__po_approvals",
+            event_types=(po_approvals.DECIDED,),
+            handler=po_approvals.on_decided,
+            when_read_only=Keep("D-201: consistency, the order follows an approver's decision"),
+        ),
+    ],
     schedules=[
         # REQ-CON-003 AC1: hourly, so each tenant's midnight is caught in its own time zone.
         ScheduleSpec(
@@ -117,17 +186,42 @@ VENDORS_MANAGE = MANAGE
 __all__ = [
     "VENDORS_CREATE",
     "VENDORS_MANAGE",
+    "ApprovalEngine",
+    "ApprovalRequestSubject",
+    "ApprovalRound",
+    "ApprovalRoundRow",
+    "ApprovalStagePlan",
+    "ApprovalSummaryOut",
+    "AssetReceipt",
+    "AssetReceiver",
+    "AssetRef",
+    "ConsumableReceipt",
+    "ConsumableReceiver",
+    "ConsumableRef",
     "ContractRef",
     "CoveredItem",
+    # WP-065 L3: a received software line becomes licences in assets (registered there).
+    "LicenceReceipt",
+    "LicenceReceiver",
+    "LicenceRef",
     "PoLineRef",
+    "SummariesPort",
+    "SummaryLineOut",
+    "asset_receiver",
+    "consumable_receiver",
     "contract_refs",
     "create_vendor",
     "find_vendor",
     "find_vendor_id",
     "find_vendors",
+    "licence_receiver",
     "module",
     "purchase_order_lines",
+    "register_approval_engine",
+    "register_asset_receiver",
+    "register_consumable_receiver",
     "register_item_resolver",
+    "register_licence_receiver",
     "register_vendor_usage",
     "unregister_item_resolver",
     "update_vendor",
