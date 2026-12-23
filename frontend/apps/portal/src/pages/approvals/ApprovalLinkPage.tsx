@@ -17,6 +17,7 @@ import { ApiError, useActionLink, usePeekActionLink } from '@supportx/api-client
 import { describeError, lengthLimit, useLabel } from '@supportx/ui';
 
 import { HANDOVER_KEY } from './handover';
+import { LinkLines } from './linkLines';
 import { FORM_COLUMN } from '../formColumn';
 import { useCommentGate } from './useCommentGate';
 
@@ -117,6 +118,7 @@ export function ApprovalLinkPage() {
       <Typography.Title level={1}>{t('requests.approval_by_link')}</Typography.Title>
       <Card data-testid="approval-link-summary">
         <span dir="ltr">{text(summary.display_id)}</span> · <bdi>{text(summary.subject)}</bdi>
+        <LinkLines lines={summary.lines} testId="approval-link-line" />
       </Card>
       <Form layout="vertical">
         <Form.Item

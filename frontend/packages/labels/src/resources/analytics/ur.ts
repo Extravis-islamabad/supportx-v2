@@ -296,7 +296,6 @@ export const ur: LabelResource = {
   'dashboards.widget_unavailable': 'اس وجیٹ کے پیچھے کی رپورٹ آپ کے لیے دستیاب نہیں۔',
   'dashboards.widget_updated': '{{title}} اپ ڈیٹ ہو گیا',
   'dashboards.your_home': 'آپ کا ہوم',
-  'errors.pdf_not_available': 'اس سرور پر PDF ایکسپورٹ دستیاب نہیں۔',
   'measure.asset.book_value_total': 'کتابی قیمت',
   'measure.asset.book_value_total.help':
     'فرسودگی کے بعد آج اثاثوں کی مجموعی قیمت، بنیادی کرنسی میں۔',

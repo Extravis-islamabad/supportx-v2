@@ -1083,7 +1083,6 @@ export const ur: LabelResource = {
   'my_assets.none_bookable': 'بُک کرنے کو کچھ نہیں۔',
   'my_assets.none_hint': 'آپ کو دیے گئے آلات اور لائسنس یہاں نظر آئیں گے۔',
   'my_assets.report_issue': 'مسئلہ رپورٹ کریں',
-  'my_assets.title': 'میرے اثاثے',
   'report_field.parent_asset_id': 'بنیادی اثاثہ',
   'software.add_category': 'زمرہ شامل کریں',
   'software.add_manufacturer': 'تیار کنندہ شامل کریں',

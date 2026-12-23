@@ -24,6 +24,8 @@ export const ur: LabelResource = {
   'contract.days_before_other': '{{count}} دن',
   'contract.delete_confirm': '{{id}} کو ردی میں منتقل کریں؟',
   'contract.deleted': '{{id}} ردی میں منتقل ہوا',
+  'contract.documents_help':
+    'معاہدہ اور اس کی دستخط شدہ نقول۔ ان میں قیمت درج ہوتی ہے، اس لیے صرف وہی لوگ انہیں دیکھ سکتے ہیں جنہیں معاہدوں کی لاگت دیکھنے کی اجازت ہے۔',
   'contract.done.activate': '{{id}} فعال ہے',
   'contract.done.cancel': '{{id}} منسوخ ہو گیا',
   'contract.empty': 'اس منظر میں کوئی معاہدہ نہیں۔',
@@ -110,6 +112,7 @@ export const ur: LabelResource = {
   'contract.renews_in_one': '{{count}} دن میں تجدید',
   'contract.renews_in_other': '{{count}} دن میں تجدید',
   'contract.saved': 'معاہدہ محفوظ ہو گیا',
+  'contract.section.documents': 'دستاویزات',
   'contract.section.lines': 'سطری اشیاء',
   'contract.section.properties': 'خصوصیات',
   'contract.section.reminders': 'تجدید کی یاددہانیاں',

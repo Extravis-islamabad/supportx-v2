@@ -972,9 +972,10 @@ jobs:
       - name: Production builds (console, portal)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make build
-      # REQ-PRT-023: the portal's first load (index.html's scripts and preloads, gzip) stays
-      # within its budget; raise it only on purpose (backend/tooling/bundle_budget.py).
-      - name: Portal first-load budget
+      # REQ-PRT-023, WP-066: the portal's and the console's first loads (index.html's scripts and
+      # preloads, gzip) stay within their budgets; raise one only on purpose
+      # (backend/tooling/bundle_budget.py).
+      - name: First-load budgets (portal, console)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make bundle-budget
 

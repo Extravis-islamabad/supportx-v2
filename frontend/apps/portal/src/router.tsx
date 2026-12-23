@@ -2,12 +2,16 @@ import { Skeleton } from 'antd';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { PortalLayout } from './PortalLayout';
+import { RouteError } from './RouteError';
+import { withLabels } from './routeLabels';
 
 /** Lazy, route-level chunks as in the console. */
 export const routes: RouteObject[] = [
   {
     path: '/',
     element: <PortalLayout />,
+    // A route that fails, or whose code or labels fail to load: the crash page with Reload.
+    errorElement: <RouteError />,
     // REQ-PRT-023: the page's shape, not a spinner, while the first route loads.
     hydrateFallbackElement: (
       <div style={{ padding: 24 }} aria-busy="true" data-testid="portal-loading">
@@ -23,7 +27,10 @@ export const routes: RouteObject[] = [
         // WP-049a s4 (REQ-AST-023, 024): what I hold, and acknowledging it.
         path: 'my-assets',
         handle: { titleKey: 'my_assets.title' },
-        lazy: async () => ({ Component: (await import('./pages/MyAssetsPage')).MyAssetsPage }),
+        // WP-066 S2a: held assets and bookings (assets' labels).
+        lazy: withLabels(['assets'], async () => ({
+          Component: (await import('./pages/MyAssetsPage')).MyAssetsPage,
+        })),
       },
       {
         // REQ-PRT-009: every announcement live for the person, on its own page.
@@ -36,7 +43,10 @@ export const routes: RouteObject[] = [
       {
         path: 'account',
         handle: { titleKey: 'nav.profile' },
-        lazy: async () => ({ Component: (await import('./pages/AccountPage')).AccountPage }),
+        // WP-066 S2a: the account cards (sessions, contact, security).
+        lazy: withLabels(['identity_access', 'integrations'], async () => ({
+          Component: (await import('./pages/AccountPage')).AccountPage,
+        })),
       },
       {
         path: 'requests',
@@ -48,17 +58,19 @@ export const routes: RouteObject[] = [
       {
         path: 'requests/new',
         handle: { titleKey: 'portal.report.title' },
-        lazy: async () => ({
+        // WP-066 S2a: the asset picker and yes/no answers.
+        lazy: withLabels(['assets', 'audit'], async () => ({
           Component: (await import('./pages/requests/ReportPage')).ReportPage,
-        }),
+        })),
       },
       {
         // WP-030 s3: approve or reject from an e-mail link (the token is in the URL fragment).
         path: 'requests/approval-link',
         handle: { titleKey: 'portal.approvals.title' },
-        lazy: async () => ({
+        // WP-066 S2a: a purchase order's summary lines.
+        lazy: withLabels(['procurement'], async () => ({
           Component: (await import('./pages/approvals/ApprovalLinkPage')).ApprovalLinkPage,
-        }),
+        })),
       },
       {
         path: 'approvals',
@@ -109,10 +121,11 @@ export const routes: RouteObject[] = [
         // WP-047a S4 (REQ-SR-017 AC2): a request made from mail asks its missing answers.
         path: 'service-requests/:id/complete',
         handle: { titleKey: 'portal.complete.title' },
-        lazy: async () => ({
+        // WP-066 S2a: the questions still to answer.
+        lazy: withLabels(['assets', 'audit'], async () => ({
           Component: (await import('./pages/service-requests/CompleteRequestPage'))
             .CompleteRequestPage,
-        }),
+        })),
       },
       {
         path: 'service-requests/:id',
@@ -155,9 +168,10 @@ export const routes: RouteObject[] = [
       {
         path: 'catalog/items/:id',
         handle: { titleKey: 'nav.catalog' },
-        lazy: async () => ({
+        // WP-066 S2a: the request form's questions and asset picker.
+        lazy: withLabels(['assets', 'audit'], async () => ({
           Component: (await import('./pages/catalog/CatalogItemPage')).CatalogItemPage,
-        }),
+        })),
       },
       {
         // WP-060 S2 (REQ-KB-081, 082): knowledge for requesters; the article page is deep-linked

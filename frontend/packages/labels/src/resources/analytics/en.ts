@@ -297,7 +297,6 @@ export const en = {
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
   'dashboards.widget_updated': '{{title}} updated',
   'dashboards.your_home': 'Your home',
-  'errors.pdf_not_available': 'PDF export is not available on this server.',
   'measure.asset.book_value_total': 'Book value',
   'measure.asset.book_value_total.help':
     "The assets' value today after depreciation, added up, in the base currency.",

@@ -65,6 +65,9 @@ def test_the_markers_are_real_labels() -> None:
     root = Path(__file__).resolve().parents[2] / "frontend/packages/labels/src/resources/shared"
     ar = (root / "ar.ts").read_text(encoding="utf-8")
     ur = (root / "ur.ts").read_text(encoding="utf-8")
-    (_, arabic), (_, urdu) = bundle_budget.FORBIDDEN["portal"]
+    (_, arabic), (_, urdu), (_, console_only) = bundle_budget.FORBIDDEN["portal"]
     assert arabic in ar
     assert urdu in ur
+    # WP-066 S2a: an English label of a console-only module (audit), never in the portal's first.
+    audit = Path(__file__).resolve().parents[2] / "frontend/packages/labels/src/resources/audit"
+    assert console_only in (audit / "en.ts").read_text(encoding="utf-8")

@@ -10,9 +10,17 @@ export {
   isRtlLocale,
   hasLabel,
   isLocaleLoaded,
+  isNamespaceLoaded,
   label,
   loadAllLocales,
   loadLocale,
+  loadNamespaces,
+  forgetEnglishForTests,
+  forgetNamespacesForTests,
+  setNamespaceLoadersForTests,
+  registerEnglish,
+  startFromFirstLoad,
+  loadWantedIn,
   registerLocale,
   LOCALES,
   stripIsolates,
@@ -20,6 +28,7 @@ export {
   type LabelParams,
   type Locale,
 } from './label';
+export { NAMESPACE_LOADERS, NAMESPACES, type Namespace } from './namespaces';
 export { en, type LabelKey } from './resources/en';
 export { LabelsProvider, type LabelsProviderProps } from './react';
 export { useLocaleStatus, type LocaleStatus } from './localeStatus';

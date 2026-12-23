@@ -45,6 +45,7 @@ import {
 
 import { ContractLines } from './ContractLines';
 import { ContractFormDrawer } from './ContractForm';
+import { ContractDocuments } from './ContractDocuments';
 import { CoveredItems } from './CoveredItems';
 import { RenewDrawer, RenewalsTab } from './Renewals';
 import { daysLeft, statusTone, typeName, typeTone } from './look';
@@ -419,6 +420,7 @@ function ContractRecord({ contract }: { contract: Contract }) {
                   testId="contract-clauses"
                 />
                 <ContractLines contract={contract} />
+                <ContractDocuments contractId={contract.id} />
               </Flex>
             ),
           },

@@ -240,8 +240,9 @@ e2e-signin: ## The @signin journeys only (sign-in, MFA, confirm identity, SSO), 
 build: generated-frontend ## Production builds of the console and portal
 	$(FRONTEND) pnpm build
 
-bundle-budget: ## The portal's first-load budget (REQ-PRT-023); run after `make build`
+bundle-budget: ## The portal's and the console's first-load budgets (REQ-PRT-023, WP-066); run after `make build`
 	cd backend && uv run python -m tooling.bundle_budget ../frontend/apps/portal/dist portal
+	cd backend && uv run python -m tooling.bundle_budget ../frontend/apps/console/dist console
 
 precommit: ## Run every pre-commit hook against all files (as CI does)
 	uv run --project backend pre-commit run --all-files --show-diff-on-failure
