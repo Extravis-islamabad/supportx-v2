@@ -199,6 +199,17 @@ describe('console: problems', () => {
     ).toBeDefined();
   });
 
+  it('QA-1223-4: a click anywhere on a row opens the problem, as on incidents and changes', async () => {
+    window.history.pushState({}, '', '/problems');
+    api();
+    render(<App />);
+    const row = await screen.findByTestId('prb-tr-PRB-7');
+    fireEvent.click(within(row).getByText('Mail relay drops messages')); // not the ID's link
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/problems/${PRB_ID}`);
+    });
+  });
+
   it('Haider 2026-11-10: the list is the list template; a column resized by keyboard is kept for this view', async () => {
     window.history.pushState({}, '', '/problems');
     const fake = api({
@@ -729,6 +740,32 @@ describe('console: problems', () => {
     expect(row.textContent).toContain('Mail relay drops messages');
     expect(screen.getByText('Error 4.4.2')).toBeDefined();
     expect(screen.getByText('Retired known error')).toBeDefined();
+  });
+
+  it('QA-1223-4: a known error row opens its problem from anywhere on the row', async () => {
+    window.history.pushState({}, '', '/problems/known-errors');
+    api({
+      'GET /api/v1/problems/known-errors': {
+        body: [
+          {
+            id: PRB_ID,
+            display_id: 'PRB-7',
+            subject: 'Mail relay drops messages',
+            status: 'resolved',
+            symptoms: '<p>Error 4.4.2</p>',
+            workaround: '<p>Restart the relay.</p>',
+            known_error_at: '2026-11-01T08:00:00Z',
+            retired_at: null,
+            incidents: 4,
+          },
+        ],
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByText('Restart the relay.'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/problems/${PRB_ID}`);
+    });
   });
 
   it('approvals: the named approver approves through the decision dialog', async () => {
