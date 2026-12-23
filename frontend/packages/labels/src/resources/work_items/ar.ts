@@ -2122,6 +2122,7 @@ export const ar: LabelResource = {
   'portal.approvals.confirm_title_zero': 'الموافقة على الطلبات؟',
   'portal.approvals.decided_title': 'ما قررته خلال آخر 30 يومًا',
   'portal.approvals.delegated': 'مفوَّضة إليك',
+  'portal.approvals.details_failed': 'تعذّر تحميل تفاصيل الطلب، لذا لا تظهر هنا.',
   'portal.approvals.empty_hint': 'تظهر الموافقات الجديدة هنا فور وصولها.',
   'portal.approvals.estimate': 'التكلفة التقديرية',
   'portal.approvals.kpi_decided_today': 'تم البت فيها اليوم',

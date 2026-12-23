@@ -253,7 +253,7 @@ describe('after submitting, what happens next (REQ-PRT-006)', () => {
           id: SR,
           display_id: 'SR-72',
           subject: 'Laptop',
-          portal_status: 'waiting_for_approval',
+          portal_status: 'awaiting_approval',
           reach: 'own',
           requester_id: session.user.id,
           on_behalf_of_id: null,

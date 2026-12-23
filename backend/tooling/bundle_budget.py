@@ -17,7 +17,10 @@ from pathlib import Path
 # Gzip bytes. 2026-12-09: 869,004 measured once Arabic and Urdu labels load on demand (lane C's
 # labels split, part 1; was about 1,400,685 with every language up front), plus about 3.5%. The
 # console-only modules' English (60-80 KB) still loads up front: their split is post-R1.
-BUDGETS: dict[str, int] = {"portal": 900_000}
+# 2026-12-23 (WP-066 S2a): the portal's first load carries only its shell's English labels
+# (669,064 measured, was 790,541); the budget stays as it is, the room is for features. The
+# console gets a budget at last: 951,589 measured, plus about 5% (its own label split is S2b).
+BUDGETS: dict[str, int] = {"portal": 900_000, "console": 999_000}
 
 # Text that must never be in an app's first load (REQ-PRT-023): Arabic and Urdu labels arrive on
 # demand (packages/labels, lane C). One distinctive label per language, from the shared module.
@@ -25,6 +28,9 @@ FORBIDDEN: dict[str, tuple[tuple[str, str], ...]] = {
     "portal": (
         ("Arabic labels", "تعذّر تحميل {{language}}"),
         ("Urdu labels", "لوڈ نہیں ہو سکی"),
+        # WP-066 S2a: console-only English (the audit module's) loads with the console's screens,
+        # never in the portal's first load.
+        ("console-only English labels", "Used or was refused an action link"),
     ),
 }
 

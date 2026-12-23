@@ -1,3 +1,5 @@
+// WP-066: tests render with every English label, as before (the apps register their own sets).
+import '@supportx/labels/full';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 

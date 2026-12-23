@@ -8,6 +8,12 @@ import {
   fakeSession,
 } from '@supportx/api-client/testing';
 
+import {
+  forgetNamespacesForTests,
+  NAMESPACE_LOADERS,
+  setNamespaceLoadersForTests,
+} from '@supportx/labels';
+
 import { App } from './App';
 
 // WP-030: a requester-only approver decides in the portal (REQ-SR-022 AC2), from the inbox or
@@ -414,10 +420,57 @@ describe('portal: approvals', () => {
     restore = fake.restore;
     render(<App />);
     const summary = await screen.findByTestId('public-approval-summary');
-    const lines = within(summary)
-      .getAllByTestId('public-approval-line')
-      .map((line) => line.textContent);
+    // The lines follow their labels (WP-066: procurement loads first on this page).
+    const lines = (await within(summary).findAllByTestId('public-approval-line')).map(
+      (line) => line.textContent,
+    );
     expect(lines).toEqual(['Vendor: Dell', 'Needed by 18 Dec 2026']); // the day, never shifted
+  });
+
+  it("the order's facts that could not load are said to be missing, with Try again (#1062)", async () => {
+    forgetNamespacesForTests();
+    let offline = true;
+    setNamespaceLoadersForTests({
+      ...NAMESPACE_LOADERS,
+      procurement: {
+        en: () =>
+          offline ? Promise.reject(new Error('offline')) : NAMESPACE_LOADERS.procurement.en(),
+        ar: () => NAMESPACE_LOADERS.procurement.ar(),
+        ur: () => NAMESPACE_LOADERS.procurement.ur(),
+      },
+    });
+    try {
+      window.history.pushState({}, '', `/approve?t=acme#${TOKEN}`);
+      const fake = fakeApi({
+        'POST /api/v1/public/action-links/peek': {
+          body: {
+            action: 'service_request.approval',
+            object_type: 'work_item_approval',
+            object_id: APPROVAL,
+            expires_at: '2026-11-07T08:00:00Z',
+            summary: {
+              subject_kind: 'purchase_order',
+              display_id: 'PO-2027-0007',
+              subject: 'Branch laptops',
+              comments_required: false,
+              can_decide: true,
+              lines: [{ key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell' } }],
+            },
+          },
+        },
+      });
+      restore = fake.restore;
+      render(<App />);
+      const failed = await screen.findByTestId('public-approval-line-failed');
+      expect(failed.textContent).toContain("The order's details could not be loaded");
+      expect(screen.queryByTestId('public-approval-line')).toBeNull();
+      offline = false;
+      fireEvent.click(within(failed).getByTestId('public-approval-line-retry'));
+      expect((await screen.findByTestId('public-approval-line')).textContent).toBe('Vendor: Dell');
+      expect(screen.queryByTestId('public-approval-line-failed')).toBeNull();
+    } finally {
+      setNamespaceLoadersForTests();
+    }
   });
 
   it('deployed under /portal/ too: the page loads with no session (D-132, Cluster nightly)', async () => {

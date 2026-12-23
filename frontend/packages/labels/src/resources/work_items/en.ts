@@ -1922,6 +1922,8 @@ export const en = {
   'portal.approvals.confirm_title_other': 'Approve these {{count}} requests?',
   'portal.approvals.decided_title': 'Decided in the last 30 days',
   'portal.approvals.delegated': 'Delegated to you',
+  'portal.approvals.details_failed':
+    "The order's details could not be loaded, so they are not shown here.",
   'portal.approvals.empty_hint': 'New approvals appear here as soon as they arrive.',
   'portal.approvals.estimate': 'Estimated cost',
   'portal.approvals.kpi_decided_today': 'Decided today',

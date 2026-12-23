@@ -19,10 +19,20 @@ export const ur: LabelResource = {
   'errors.admin_email_in_use': 'یہ ای میل پتہ پہلے سے کسی دوسرے اکاؤنٹ کا ہے۔',
   'errors.admin_inactive': 'یہ شخص غیر فعال ہے۔ پہلے اسے دوبارہ فعال کریں۔',
   'errors.admin_not_a_technician': 'منتظم کا ٹیکنیشن ہونا ضروری ہے۔',
+  'errors.ai_call_not_found': 'یہ AI جواب موجود نہیں یا آپ کا نہیں۔',
+  'errors.ai_feature_off': 'یہ AI خصوصیت آپ کے ادارے کے لیے بند ہے۔',
   'errors.ai_mask_pattern_name_taken': 'اس نام کا ایک اور پیٹرن پہلے سے موجود ہے۔',
   'errors.ai_mask_patterns_too_many': 'آپ زیادہ سے زیادہ {{max}} چھپانے کے پیٹرن رکھ سکتے ہیں۔',
+  'errors.ai_not_configured':
+    'اس سرور پر اے آئی ترتیب نہیں دیا گیا۔ اپنے منتظم سے کوئی ماڈل جوڑنے کو کہیں۔',
   'errors.ai_output_unsafe':
     'AI کا جواب روک دیا گیا: یہ نقصان دہ مواد کی جانچ میں کامیاب نہیں ہوا۔ دوبارہ کوشش کریں یا خود لکھیں۔',
+  'errors.ai_record_not_visible': 'آپ یہ ریکارڈ نہیں دیکھ سکتے، اس لیے AI اس پر کام نہیں کر سکتا۔',
+  'errors.ai_summary_nothing': 'ابھی خلاصہ کرنے کو کچھ نہیں: نہ تفصیل، نہ جوابات، نہ نوٹس۔',
+  'errors.ai_unavailable': 'AI ماڈل جواب نہیں دے رہا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔',
+  'errors.ai_writing_instruction_required': 'بتائیں کہ متن میں کیا کہنا ہے۔',
+  'errors.ai_writing_language_required': 'وہ زبان منتخب کریں جس میں ترجمہ کرنا ہے۔',
+  'errors.ai_writing_text_required': 'پہلے کچھ متن لکھیں، پھر اس میں مدد مانگیں۔',
   'errors.alias_not_found': 'اس نمبر کا کوئی ریکارڈ نہیں جو آپ کھول سکیں۔',
   'errors.already_known_error': '{{display_id}} پہلے ہی معلوم خرابی ہے۔',
   'errors.already_major': '{{display_id}} پہلے ہی بڑا واقعہ ہے۔',
@@ -280,11 +290,69 @@ export const ur: LabelResource = {
     'اس منظوری پر ایک سوال ابھی کھلا ہے۔ جواب کا انتظار کریں، یا فیصلہ کریں۔',
   'errors.client_id_invalid': 'سنک ایپ کی ایپلیکیشن (کلائنٹ) آئی ڈی درج کریں۔',
   'errors.closure_rules': 'یہ کرنے سے پہلے کچھ چیزیں درکار ہیں۔',
+  'errors.cmdb_asset_has_ci': 'اس اثاثے کا پہلے سے ایک اور کنفیگریشن آئٹم ہے۔',
+  'errors.cmdb_built_in_locked': 'بلٹ اِن اقسام اور حالتیں اپنا کوڈ، جگہ اور زمرہ برقرار رکھتی ہیں۔',
+  'errors.cmdb_business_view_not_found': 'یہ کاروباری منظر موجود نہیں، یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.cmdb_business_view_not_owner':
+    'اس ویو کو صرف اس کا مالک یا CMDB منتظم تبدیل کر یا ہٹا سکتا ہے۔',
+  'errors.cmdb_ci_baseline_not_found':
+    'اس کنفیگریشن آئٹم کی ایسی کوئی بیس لائن نہیں، یا اسے حذف کر دیا گیا ہے۔',
+  'errors.cmdb_ci_merged': 'یہ کنفیگریشن آئٹم کسی دوسرے میں ضم ہو گیا۔',
+  'errors.cmdb_ci_not_found': 'یہ کنفیگریشن آئٹم موجود نہیں، یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.cmdb_ci_restore_merged':
+    'یہ کنفیگریشن آئٹم کسی دوسرے ({{display_id}}) میں ضم ہوا تھا۔ اسے بحال کرنے سے یہ اکیلا واپس آتا ہے؛ کچھ واپس منتقل نہیں ہوتا۔',
+  'errors.cmdb_ci_state_in_use': 'کنفیگریشن آئٹم ابھی اس حالت میں ہیں ({{ci_count}})۔',
+  'errors.cmdb_ci_state_not_found': 'CI کی یہ حالت موجود نہیں۔',
+  'errors.cmdb_ci_type_change_drops_fields':
+    'نئی قسم میں {{field_count}} ایسے خانے نہیں جن میں یہ آئٹم قدریں رکھتا ہے۔ دیکھیں کیا ہٹے گا، پھر تصدیق کریں۔',
+  'errors.cmdb_ci_type_has_fields':
+    'حسب ضرورت خانے اس قسم سے متعلق ہیں ({{field_count}})۔ پہلے انہیں منتقل کریں یا ہٹائیں۔',
+  'errors.cmdb_ci_type_in_use':
+    'یہ قسم ابھی {{ci_count}} کنفیگریشن آئٹمز اور اس کے نیچے {{type_count}} اقسام میں استعمال ہے۔',
+  'errors.cmdb_ci_type_move_drops_fields':
+    'اس قسم کو منتقل کرنے سے {{ci_count}} کنفیگریشن آئٹمز کی حسب ضرورت قدریں ہٹ جائیں گی۔ پہلے ان خانوں کو منتقل کریں یا ان کا دائرہ بڑھائیں۔',
+  'errors.cmdb_ci_type_not_found': 'CI کی یہ قسم موجود نہیں۔',
+  'errors.cmdb_ci_version_not_found': 'اس وقت کے لیے اس کنفیگریشن آئٹم کا کوئی ورژن نہیں۔',
+  'errors.cmdb_downtime_not_found': 'یہ ڈاؤن ٹائم موجود نہیں، یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.cmdb_downtime_synced': 'یہ ڈاؤن ٹائم کسی اور ریکارڈ سے آتا ہے۔ اسے وہیں تبدیل کریں۔',
   'errors.cmdb_import_ambiguous_state': 'ایک سے زیادہ حالتوں کا یہ نام ہے: اس کا کوڈ استعمال کریں۔',
+  'errors.cmdb_import_cell_too_long': 'ایک خانے میں 5,000 سے زیادہ حروف ہیں۔',
+  'errors.cmdb_import_duplicate_column': 'فائل میں ایک ہی کالم دو بار ہے۔',
+  'errors.cmdb_import_file_empty': 'فائل میں کوئی قطار نہیں۔',
+  'errors.cmdb_import_file_not_readable': 'CSV فائل یا Excel ورک بک (.xlsx) استعمال کریں۔',
+  'errors.cmdb_import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کریں اور دوبارہ کوشش کریں۔',
+  'errors.cmdb_import_file_too_large': 'فائل {{max_megabytes}} MB سے بڑی ہے۔',
+  'errors.cmdb_import_file_unsafe':
+    'ورک بک اپنے سائز سے کہیں زیادہ کھلتی ہے، اس لیے نہیں کھولی گئی۔',
+  'errors.cmdb_import_missing_column': 'فائل میں وہ کالم نہیں جو اس درآمد کو چاہیے۔',
+  'errors.cmdb_import_not_checked': 'صرف جانچی گئی فائل درآمد ہو سکتی ہے۔ اسے دوبارہ جانچیں۔',
+  'errors.cmdb_import_not_found': 'یہ درآمد نہیں ملی۔',
+  'errors.cmdb_import_too_many_columns': 'ایک قطار میں 40 سے زیادہ کالم ہیں۔',
+  'errors.cmdb_import_too_many_rows': 'فائل میں {{max_rows}} سے زیادہ قطاریں ہیں۔',
+  'errors.cmdb_import_type_required': 'فائل میں موجود کنفیگریشن آئٹمز کی قسم منتخب کریں۔',
+  'errors.cmdb_import_unexpected': 'درآمد غیر متوقع طور پر رک گئی۔ دوبارہ کوشش کریں۔',
+  'errors.cmdb_import_unknown_column': 'فائل میں ایسا کالم ہے جسے یہ درآمد نہیں جانتی۔',
   'errors.cmdb_import_unknown_impact': 'کم، درمیانہ، زیادہ یا نازک استعمال کریں۔',
   'errors.cmdb_import_unknown_state': 'اس نام یا کوڈ کی کوئی حالت نہیں۔',
+  'errors.cmdb_merge_both_assets':
+    'دونوں کنفیگریشن آئٹمز ایک اثاثے سے جڑے ہیں۔ پہلے اثاثے ضم کریں۔',
+  'errors.cmdb_merge_same': 'دو مختلف کنفیگریشن آئٹمز منتخب کریں۔',
+  'errors.cmdb_merge_types_differ': 'صرف ایک ہی قسم کے کنفیگریشن آئٹمز ضم ہو سکتے ہیں۔',
+  'errors.cmdb_relationship_exists': '{{display_id}} پہلے ہی اس تعلق کی قسم سے جڑا ہے۔',
+  'errors.cmdb_relationship_not_found': 'یہ تعلق موجود نہیں، یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.cmdb_relationship_self': 'کسی CI کو خود سے نہیں جوڑا جا سکتا۔',
+  'errors.cmdb_relationship_target_denied':
+    'آپ {{display_id}} تبدیل نہیں کر سکتے، اس لیے اسے یہاں جوڑا یا الگ نہیں کیا جا سکتا۔',
+  'errors.cmdb_relationship_type_in_use':
+    'یہ تعلق کی قسم ابھی {{relationship_count}} تعلقات میں استعمال ہے۔',
+  'errors.cmdb_relationship_type_not_found': 'یہ تعلق کی قسم موجود نہیں۔',
+  'errors.cmdb_sync_author_restricted':
+    'مطابقت کے اصول صرف وہی بنا یا بدل سکتا ہے جو ہر اثاثہ اور ہر CI دیکھ سکے۔',
+  'errors.cmdb_sync_rule_not_found': 'مطابقت کا یہ اصول موجود نہیں۔',
+  'errors.cmdb_sync_run_not_found': 'مطابقت کا یہ عمل موجود نہیں۔',
   'errors.command_in_flight':
     'یہ رن ایک ایسے مرحلے کا انتظار کر رہا ہے جو دوسری قسم کے مرحلے پر جائے گا۔ پہلے اسے مکمل ہونے دیں۔',
+  'errors.command_not_pending': 'یہ مرحلہ کسی جواب کا انتظار نہیں کر رہا۔',
   'errors.config_version_not_found': 'وہ نسخہ اب محفوظ نہیں ہے۔',
   'errors.config_version_redacted':
     'اس نسخے میں ایک خفیہ قدر تھی جو تاریخ کبھی محفوظ نہیں رکھتی، اس لیے اسے بحال نہیں کیا جا سکتا۔ اس کے بجائے موجودہ نسخہ بدلیں۔',
@@ -428,10 +496,12 @@ export const ur: LabelResource = {
   'errors.erasure_step_failed': 'مٹانے کا ایک مرحلہ کامیاب نہیں ہوا۔ دوبارہ کوشش کی جائے گی۔',
   'errors.erasure_storage_unavailable':
     'رپورٹ ایکسپورٹس حذف کرنے کے لیے فائل اسٹور تک رسائی نہیں ہو سکی۔ مٹانے کا عمل دوبارہ کوشش کرے گا۔',
+  'errors.fast_forward_range': 'گھڑی کو 1 سیکنڈ سے {{max}} سیکنڈ تک آگے کریں۔',
   'errors.field.above_maximum': 'زیادہ سے زیادہ {{max}} ہے۔',
   'errors.field.action_not_offered': 'اس قسم کے ریکارڈ پر یہ کارروائی نہیں ہو سکتی۔',
   'errors.field.address_not_allowed':
     'یہ سرور ایڈریس استعمال نہیں ہو سکتا۔ میل سرور کا عوامی نام استعمال کریں۔',
+  'errors.field.ai_feature_unknown': 'صرف فہرست میں سے خصوصیات چنیں۔',
   'errors.field.ai_mask_pattern_backreference': 'بیک ریفرنس جیسے \\1 کی اجازت نہیں۔',
   'errors.field.ai_mask_pattern_empty': 'پیٹرن درج کریں۔',
   'errors.field.ai_mask_pattern_invalid': 'یہ درست ریگولر ایکسپریشن نہیں۔',
@@ -445,6 +515,9 @@ export const ur: LabelResource = {
     'زیادہ سے زیادہ ایک کھلا دہراؤ (*، + یا {n,}) استعمال کریں؛ باقیوں کی حد مقرر کریں، جیسے {1,20}۔',
   'errors.field.ai_mask_pattern_unsupported':
     'لُک بی ہائنڈ اور اِن لائن فلیگ جیسے (?i) کی اجازت نہیں۔',
+  'errors.field.ai_retention_out_of_range': 'متن 1 سے 365 دن کے درمیان رکھیں۔',
+  'errors.field.ai_summary_source_unknown': 'تفصیل، جوابات، عوامی نوٹس اور نجی نوٹس میں سے چنیں۔',
+  'errors.field.ai_summary_sources_empty': 'خلاصوں کے پڑھنے کے لیے کم از کم ایک حصہ چنیں۔',
   'errors.field.already_has_parent':
     'اس واقعے کا پہلے سے ایک مرکزی واقعہ ہے؛ پہلے اسے وہاں سے ہٹائیں۔',
   'errors.field.already_linked': 'یہ ریکارڈ پہلے سے منسلک ہیں۔',
@@ -583,10 +656,30 @@ export const ur: LabelResource = {
     'اس واقعے کے اپنے ذیلی واقعات ہیں، اس لیے یہ ذیلی نہیں بن سکتا۔',
   'errors.field.choices_required': 'کم از کم ایک انتخاب شامل کریں۔',
   'errors.field.ci_not_linkable': 'آپ یہ کنفیگریشن آئٹم منسلک نہیں کر سکتے، یا یہ موجود نہیں۔',
+  'errors.field.cmdb_ci_type_loop': 'کوئی قسم اپنے ہی نیچے نہیں ہو سکتی۔',
+  'errors.field.cmdb_ci_type_too_deep': 'اقسام کا درخت یہاں مزید گہرا نہیں ہو سکتا۔',
+  'errors.field.cmdb_import_ambiguous':
+    'آپ کو نظر آنے والے ایک سے زیادہ کنفیگریشن آئٹمز کا یہ نام ہے۔ اس کا CI ID استعمال کریں۔',
   'errors.field.cmdb_import_ambiguous_state':
     'ایک سے زیادہ حالتوں کا یہ نام ہے: اس کا کوڈ استعمال کریں۔',
+  'errors.field.cmdb_import_not_permitted': 'آپ یہ کنفیگریشن آئٹم نہیں بدل سکتے۔',
+  'errors.field.cmdb_import_relationship_type_unknown': 'اس کوڈ کی کوئی تعلق کی قسم نہیں۔',
   'errors.field.cmdb_import_unknown_impact': 'کم، درمیانہ، زیادہ یا نازک استعمال کریں۔',
   'errors.field.cmdb_import_unknown_state': 'اس نام یا کوڈ کی کوئی حالت نہیں۔',
+  'errors.field.cmdb_not_business_service': 'صرف بزنس سروس کے سبسکرائبر ہوتے ہیں۔',
+  'errors.field.cmdb_relationship_not_allowed':
+    'یہ تعلق کی قسم ان دو اقسام کے آئٹمز کو نہیں جوڑ سکتی۔',
+  'errors.field.cmdb_relationship_self': 'کسی آئٹم کو خود سے نہیں جوڑا جا سکتا۔',
+  'errors.field.cmdb_source_hand_first': 'یہاں ہاتھ سے کی گئی تبدیلیاں پہلے آنی چاہئیں۔',
+  'errors.field.cmdb_source_order_incomplete': 'ہر ذریعہ ایک بار درج کریں۔',
+  'errors.field.cmdb_source_too_many_overrides': 'بہت زیادہ خانوں کی اپنی ترتیب ہے۔',
+  'errors.field.cmdb_source_unknown_attribute': 'CI کا ایسا کوئی خانہ نہیں۔',
+  'errors.field.cmdb_sync_field_map_too_long': 'ایک اصول زیادہ سے زیادہ 50 خانے جوڑ سکتا ہے۔',
+  'errors.field.cmdb_sync_field_not_syncable': 'اثاثے کے اس خانے کی مطابقت نہیں ہو سکتی۔',
+  'errors.field.cmdb_sync_item_refused': 'اس اثاثے کے لیے CI محفوظ نہ ہو سکا۔',
+  'errors.field.cmdb_sync_kind_mismatch': 'ان دونوں خانوں میں مختلف قسم کی قدریں ہیں۔',
+  'errors.field.cmdb_sync_name_required': 'اثاثے کا وہ خانہ چنیں جو CI کو نام دے۔',
+  'errors.field.cmdb_sync_target_unknown': 'مطابقت کا اصول CI کا یہ خانہ نہیں بھر سکتا۔',
   'errors.field.code_taken': 'یہ کوڈ پہلے سے استعمال میں ہے۔',
   'errors.field.column_not_sortable':
     'ریکارڈز کو اس کالم کے مطابق ترتیب نہیں دیا جا سکتا، کیونکہ اس میں کئی قدریں ہو سکتی ہیں۔',
@@ -662,6 +755,7 @@ export const ur: LabelResource = {
   'errors.field.domain_reserved': 'اس انسٹالیشن کے اپنے ڈومین کے پتے خودکار طور پر دیے جاتے ہیں۔',
   'errors.field.domain_single_label': 'پورا ڈومین درج کریں، جیسے example.com۔',
   'errors.field.domains_too_many': 'آپ ڈومینز کی حد تک پہنچ گئے ہیں۔',
+  'errors.field.downtime_too_long': 'ڈاؤن ٹائم زیادہ سے زیادہ ایک سال کا ہو سکتا ہے۔',
   'errors.field.draft_not_values': 'مسودہ صرف فارم کی قدریں رکھتا ہے۔',
   'errors.field.draft_too_large': 'یہ مسودہ رکھنے کے لیے بہت بڑا ہے۔',
   'errors.field.due_in_past': 'مستقبل کا کوئی وقت منتخب کریں۔',
@@ -998,6 +1092,8 @@ export const ur: LabelResource = {
   'errors.field.role_disabled': 'یہ کردار ختم کیا جا چکا ہے: کسی نئے کو نہیں دیا جا سکتا۔',
   'errors.field.role_held_by_record':
     'یہ کردار ریکارڈ کے اپنے فیلڈ سے آتا ہے۔ اسے تفصیلات کے پینل میں بدلیں۔',
+  'errors.field.row_conflict':
+    'یہ قطار ایک موجودہ کنفیگریشن آئٹم سے ٹکراتی ہے، اس لیے شامل نہیں کی گئی۔',
   'errors.field.rule_too_deep': 'شرطیں زیادہ سے زیادہ تین سطحوں تک ایک دوسرے کے اندر ہو سکتی ہیں۔',
   'errors.field.same_as_resolution_update_only':
     'صرف اپ ڈیٹ ہدف ہی حل کے ہدف کا کیلنڈر استعمال کر سکتا ہے۔',
@@ -1434,6 +1530,9 @@ export const ur: LabelResource = {
   'errors.list_body_too_large':
     'فہرست کی یہ درخواست بہت بڑی ہے۔ فلٹر مختصر کریں اور دوبارہ کوشش کریں۔',
   'errors.list_not_found': 'یہ فہرست ترتیبات محفوظ نہیں کرتی۔',
+  'errors.live_call_needs_record': 'لائیو کال کے لیے ریکارڈ پر ٹیسٹ رن چاہیے، نمونہ قدروں پر نہیں۔',
+  'errors.live_call_not_allowed': 'ٹیسٹ سے لائیو کال صرف ویب ہک یا اطلاع کا مرحلہ کر سکتا ہے۔',
+  'errors.live_call_used': 'یہ ٹیسٹ رن اپنی واحد لائیو کال پہلے ہی کر چکا ہے۔',
   'errors.login_failed': 'سائن اِن مکمل نہیں ہوا۔ براہِ کرم دوبارہ کوشش کریں۔',
   'errors.login_not_this_browser':
     'یہ سائن اِن کسی اور براؤزر میں شروع ہوا تھا یا اس کی میعاد ختم ہو گئی ہے۔ براہِ کرم یہاں دوبارہ سائن اِن کریں۔',
@@ -1502,6 +1601,7 @@ export const ur: LabelResource = {
   'errors.monitoring_policy_not_found': 'اس کنکشن کی کوئی مسئلہ پالیسی نہیں۔',
   'errors.monitoring_webhook_body_invalid': 'یہ ترسیل مسائل کی فہرست نہیں ہے۔',
   'errors.monitoring_webhook_refused': 'یہ ترسیل قبول نہیں کی گئی۔',
+  'errors.name_invalid': '200 حروف تک کا نام دیں۔',
   'errors.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.network_error':
     'SupportX تک ابھی رسائی نہیں ہو رہی۔ اپنا کنکشن چیک کریں؛ ہم کوشش جاری رکھیں گے۔',
@@ -1512,6 +1612,7 @@ export const ur: LabelResource = {
     'یہ رن جس مرحلے پر ہے اس کی نئے ورژن میں جگہ نہیں: اسے کسی مرحلے سے جوڑیں۔',
   'errors.not_a_member': 'آپ اس ادارے کے رکن نہیں ہیں۔',
   'errors.not_a_person': 'یہ سروس شناخت ہے، فرد نہیں: اس کی کوئی فی گھنٹہ لاگت نہیں۔',
+  'errors.not_a_service_identity': 'یہاں صرف ورک فلو یا کنیکٹر کی اپنی شناخت بدلی جا سکتی ہے۔',
   'errors.not_acceptable': 'مطلوبہ فارمیٹ معاون نہیں ہے۔',
   'errors.not_an_approver': 'آپ یہاں منظوری دہندگان میں شامل نہیں، اس لیے یہ فیصلہ نہیں کر سکتے۔',
   'errors.not_cancelable_from_here': 'اسے اس کی موجودہ جگہ سے منسوخ نہیں کیا جا سکتا۔',
@@ -1566,6 +1667,7 @@ export const ur: LabelResource = {
     'اس شخص نے ابھی سائن اِن نہیں کیا۔ اس کے بجائے دعوت نامہ بھیجیں۔',
   'errors.payload_too_large':
     'بھیجا گیا مواد قبول کرنے کے لیے بہت بڑا ہے۔ کم بھیجیں، یا چھوٹی فائل۔',
+  'errors.pdf_not_available': 'اس سرور پر PDF ایکسپورٹ دستیاب نہیں۔',
   'errors.people_import_file_not_readable': 'CSV فائل یا Excel ورک بُک ({{xlsx}}) استعمال کریں۔',
   'errors.people_import_file_too_large': 'فائل 5 MB سے بڑی ہے۔',
   'errors.people_import_file_unsafe': 'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
@@ -1629,6 +1731,7 @@ export const ur: LabelResource = {
   'errors.recipient_refused': 'میل سرور نے وصول کنندہ رد کر دیا۔',
   'errors.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',
   'errors.record_not_editable': 'یہ کرنے کے لیے آپ کو ریکارڈ میں ترمیم کا اختیار ہونا چاہیے۔',
+  'errors.record_not_found': 'یہ ریکارڈ نہیں ملا، یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.reference_copied': 'حوالہ کاپی ہو گیا',
   'errors.reference_is': 'حوالہ: {{reference}}',
   'errors.release_not_failed':
@@ -1675,6 +1778,7 @@ export const ur: LabelResource = {
   'errors.role_not_found': 'یہ رول نہیں ملا۔',
   'errors.rule_not_found': 'یہ قاعدہ اب موجود نہیں۔',
   'errors.rule_refused': '{{message_ur}}',
+  'errors.sample_too_large': 'زیادہ سے زیادہ {{max}} نمونہ قدریں استعمال کریں۔',
   'errors.saved_search_limit': 'آپ محفوظ تلاشوں کی حد تک پہنچ گئے ہیں۔ پہلے ایک حذف کریں۔',
   'errors.saved_search_not_found': 'یہ محفوظ تلاش موجود نہیں ہے۔',
   'errors.saved_view_not_found': 'یہ محفوظ منظر اب موجود نہیں، یا یہ آپ کا نہیں۔',
@@ -1686,6 +1790,8 @@ export const ur: LabelResource = {
   'errors.service_category_not_found': 'یہ کیٹیگری موجود نہیں۔',
   'errors.service_identity_managed':
     'یہ ایک کنیکٹر کی اپنی شناخت ہے۔ اسے ایڈمن › انٹیگریشنز سے تبدیل کریں۔',
+  'errors.service_identity_role_not_allowed':
+    'ورک فلو یا کنیکٹر یہ کردار نہیں رکھ سکتا: اس سے وہ بدل سکے گا کہ کون کیا کر سکتا ہے۔',
   'errors.service_identity_roles_elsewhere':
     'ورک فلو یا کنیکٹر کی اپنی شناخت کو کردار اس کی اپنی ترتیبات سے ملتے ہیں، یہاں سے نہیں۔',
   'errors.service_unavailable':
@@ -1838,6 +1944,7 @@ export const ur: LabelResource = {
     'آپ کے ادارے کے پلان میں ٹیکنیشن کی تمام نشستیں استعمال میں ہیں۔ نشست خالی کرنے یا مزید شامل کرنے کے لیے اپنے منتظم سے کہیں۔',
   'errors.technicians_only': 'صرف ٹیکنیشن دوسرے صارفین کو دیکھ سکتا ہے۔',
   'errors.template_not_found': 'یہ سانچہ اب موجود نہیں۔',
+  'errors.templates_not_found': 'کچھ ٹیمپلیٹس یہاں اس قسم کے ریکارڈ کے ٹیمپلیٹس نہیں ({{count}})۔',
   'errors.tenant_admin_is_technician':
     'ٹیننٹ منتظم ٹیکنیشن ہی رہتا ہے۔ پہلے منتظم کا کردار ہٹائیں۔',
   'errors.tenant_has_an_admin': 'اس ادارے کا پہلے سے ایک منتظم موجود ہے۔',
@@ -1845,6 +1952,7 @@ export const ur: LabelResource = {
   'errors.tenant_not_provisioned':
     'آپ کا ادارہ ابھی SupportX میں ترتیب نہیں دیا گیا۔ براہِ کرم اپنے منتظم سے رابطہ کریں۔',
   'errors.tenant_suspended': 'آپ کے ادارے کی رسائی معطل ہے۔',
+  'errors.test_answer_one_of': 'ایک وقت میں ایک چیز کا جواب دیں: مرحلہ، تبدیلی یا گھڑی۔',
   'errors.timer_not_running': 'اس ریکارڈ پر آپ کا کوئی ٹائمر نہیں چل رہا۔',
   'errors.timer_record_done':
     'یہ ریکارڈ حل یا بند ہو چکا ہے۔ اس کے بجائے وقت کو ورک لاگ کے طور پر درج کریں۔',
@@ -1899,11 +2007,30 @@ export const ur: LabelResource = {
   'errors.work_item_type_not_found': 'اس قسم کا کوئی ریکارڈ نہیں۔',
   'errors.work_item_view_not_found': 'یہ محفوظ ویو اب موجود نہیں، یا آپ کے ساتھ شیئر نہیں کیا گیا۔',
   'errors.work_item_worklog_not_found': 'یہ ورک لاگ اب موجود نہیں۔',
+  'errors.workflow_already_running': 'یہ ورک فلو اس ریکارڈ پر پہلے سے چل رہا ہے۔',
+  'errors.workflow_disabled': 'یہ ورک فلو بند ہے، اس لیے شروع نہیں ہو سکتا۔',
+  'errors.workflow_file_other_tenant':
+    'یہ فائل کسی اور ادارے کی ہے، اس لیے اس میں نامزد افراد، گروپس اور ٹیمپلیٹس آپ کے نہیں۔ اسے وہیں امپورٹ کریں جہاں سے ایکسپورٹ کیا گیا تھا۔',
+  'errors.workflow_file_too_large': 'یہ فائل بہت بڑی ہے (حد {{max}} بائٹس ہے)۔',
+  'errors.workflow_has_problems': 'شائع کرنے سے پہلے ورک فلو کے مسائل درست کریں۔',
+  'errors.workflow_has_running_instances':
+    'اس ورک فلو کے ابھی رنز چل رہے ہیں ({{count}})۔ اس کے بجائے اسے غیر فعال کریں، یا پہلے انہیں روکیں۔',
   'errors.workflow_instance_changed':
     'آپ کے کھولنے کے بعد یہ ورک فلو بدل گیا۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
   'errors.workflow_instance_not_found': 'ورک فلو کا یہ رن نہیں ملا۔',
   'errors.workflow_job_not_found': 'یہ جاب نہیں ملی۔',
+  'errors.workflow_move_without_action':
+    'یہ ورک فلو قدم ریکارڈ منتقل کرتا ہے مگر کوئی حالت کی منتقلی نہیں بتاتا۔ ورک فلو میں ایک منتخب کریں۔',
+  'errors.workflow_name_taken': 'اس ریکارڈ کی قسم کے لیے اس نام کا ورک فلو پہلے سے موجود ہے۔',
+  'errors.workflow_not_found': 'ورک فلو نہیں ملا۔',
+  'errors.workflow_not_published': 'پہلے ورک فلو شائع کریں۔',
+  'errors.workflow_test_run_changed':
+    'آپ کے کھولنے کے بعد یہ ٹیسٹ رن آگے بڑھ گیا۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
+  'errors.workflow_test_run_not_found': 'یہ ٹیسٹ رن نہیں ملا۔',
+  'errors.workflow_unreadable':
+    'یہ مسودہ ابھی ورک فلو کے طور پر پڑھا نہیں جا سکتا۔ پہلے اس کے مسائل درست کریں۔',
   'errors.workflow_version_not_found': 'ورک فلو کا یہ ورژن نہیں ملا۔',
+  'errors.workflow_wrong_record_type': 'یہ ورک فلو کسی اور قسم کے ریکارڈ کے لیے ہے۔',
   'errors.worklog_record_closed': 'یہاں بند ریکارڈ پر وقت درج یا تبدیل نہیں کیا جا سکتا۔',
   'errors.would_lose_access':
     'اس تبدیلی کے بعد آپ {{display_id}} نہیں دیکھ سکیں گے۔ حوالے کرنے کے لیے تصدیق کریں۔',

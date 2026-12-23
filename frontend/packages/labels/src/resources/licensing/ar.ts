@@ -5,17 +5,6 @@ export const ar: LabelResource = {
   'edition.enterprise': 'المؤسسية',
   'edition.essentials': 'الأساسية',
   'edition.professional': 'الاحترافية',
-  'entitlement_reason.expired': 'انتهت صلاحية الترخيص أو الاشتراك.',
-  'entitlement_reason.licence_binding':
-    'تعذر تأكيد ارتباط الترخيص بهذا التثبيت، لذا أصبح SupportX للقراءة فقط. تواصل مع Extravis لإعادة إصدار الترخيص.',
-  'entitlement_reason.licence_mismatch': 'الترخيص لا يطابق هذا التثبيت.',
-  'entitlement_reason.licence_refused':
-    'تعذّر التحقق من الترخيص، لذلك يعمل SupportX للقراءة فقط. استورد ترخيصًا صالحًا.',
-  'entitlement_reason.maintenance_expired':
-    'هذا الإصدار أحدث من فترة الصيانة في الترخيص، لذلك يعمل SupportX للقراءة فقط. استورد ترخيصًا مجدَّدًا.',
-  'entitlement_reason.no_entitlement': 'لم يتم إعداد اشتراك أو ترخيص.',
-  'entitlement_reason.not_yet_valid': 'الترخيص غير ساري بعد.',
-  'entitlement_reason.suspended': 'الاشتراك موقوف.',
   'entitlement_state.active': 'نشط',
   'entitlement_state.grace': 'فترة سماح',
   'entitlement_state.invalid': 'لا يوجد ترخيص صالح',
@@ -52,34 +41,6 @@ export const ar: LabelResource = {
   'feature.siem_stream': 'بث مراقبة الأمان',
   'feature.sla': 'اتفاقيات مستوى الخدمة',
   'feature.workflows': 'سير العمل المرئي',
-  'licence.ask_admin': 'اسأل المسؤول عن ترقية الخطة.',
-  'licence.expiry_warning_few': 'ينتهي ترخيصك بعد {{count}} أيام.',
-  'licence.expiry_warning_many': 'ينتهي ترخيصك بعد {{count}} يومًا.',
-  'licence.expiry_warning_next':
-    'جدّده قبل ذلك. بعد انتهائه تبدأ فترة سماح، ثم وضع القراءة فقط حيث يستطيع الجميع عرض بياناتهم وتصديرها.',
-  'licence.expiry_warning_one': 'ينتهي ترخيصك بعد يوم واحد.',
-  'licence.expiry_warning_other': 'ينتهي ترخيصك بعد {{count}} يوم.',
-  'licence.expiry_warning_two': 'ينتهي ترخيصك بعد يومين.',
-  'licence.expiry_warning_zero': 'ينتهي ترخيصك اليوم.',
-  'licence.grace_banner_few': 'ترخيصك يحتاج إلى انتباه: تبقّت {{count}} أيام قبل وضع القراءة فقط.',
-  'licence.grace_banner_many': 'ترخيصك يحتاج إلى انتباه: تبقّى {{count}} يومًا قبل وضع القراءة فقط.',
-  'licence.grace_banner_one': 'ترخيصك يحتاج إلى انتباه: تبقّى يوم واحد قبل وضع القراءة فقط.',
-  'licence.grace_banner_other': 'ترخيصك يحتاج إلى انتباه: تبقّى {{count}} يوم قبل وضع القراءة فقط.',
-  'licence.grace_banner_two': 'ترخيصك يحتاج إلى انتباه: تبقّى يومان قبل وضع القراءة فقط.',
-  'licence.grace_banner_zero': 'ترخيصك يحتاج إلى انتباه: لم يتبقَّ أي يوم قبل وضع القراءة فقط.',
-  'licence.grace_warning':
-    'تنبيه الترخيص: جدّد الترخيص قبل انتهاء فترة السماح لتجنّب وضع القراءة فقط.',
-  'licence.limit_warning': '{{limit}}: استُخدم {{used}} من {{total}}.',
-  'licence.limit_warning_next':
-    'عند استخدام الكل تُرفض أي إضافة جديدة. حرّر بعضها أو اطلب من Extravis رفع الحد.',
-  'licence.locked': 'غير مشمول في خطتك',
-  'licence.read_only_action': 'غير متاح في وضع القراءة فقط. لا يزال العرض والتصدير متاحين.',
-  'licence.read_only_banner':
-    'وضع القراءة فقط: يمكنك عرض البيانات وتصديرها. التغييرات متوقفة حتى يتم تجديد الترخيص.',
-  'licence.read_only_paused': 'متوقف حتى تجديد الترخيص:',
-  'licence.read_only_paused_note':
-    'يستمر استلام البريد الوارد وتنبيهات MonetX ومؤقتات اتفاقيات مستوى الخدمة ومهام الأمان.',
-  'licence.upgrade_hint': 'غير مشمول في خطتك. تواصل مع Extravis للترقية.',
   'licence_page.days_few': '{{count}} أيام',
   'licence_page.days_many': '{{count}} يومًا',
   'licence_page.days_one': 'يوم واحد',
@@ -105,20 +66,4 @@ export const ar: LabelResource = {
   'licence_page.usage': 'الاستخدام',
   'licence_page.used_of': '{{used}} من {{limit}}',
   'licence_page.used_unlimited': '{{used}}، بلا حد',
-  'limit.ai_agent_runs_per_month': 'تشغيلات وكلاء الذكاء الاصطناعي شهريًا',
-  'limit.assets': 'الأصول المُدارة',
-  'limit.desks': 'المكاتب',
-  'limit.msp_customers': 'عملاء مزوّد الخدمات المُدارة',
-  'limit.storage_gb': 'تخزين الملفات (غيغابايت)',
-  'limit.technicians': 'الفنيون',
-  'read_only_paused.ai': 'ملخصات الذكاء الاصطناعي واقتراحاته وفهرسته',
-  'read_only_paused.automations': 'الأتمتة وسير العمل',
-  'read_only_paused.queued_jobs':
-    'عمليات الاستيراد والمهام المجمّعة (تُرفض، ويمكن إعادة تشغيلها بعد التجديد)',
-  'read_only_paused.reminders': 'التذكيرات والإشعارات',
-  'read_only_paused.reports': 'التقارير المجدولة',
-  'read_only_paused.sla_actions':
-    'إجراءات اتفاقية مستوى الخدمة التلقائية (تستمر المؤقتات والتنبيهات)',
-  'read_only_paused.surveys': 'إرسال الاستبيانات',
-  'read_only_paused.topology_import': 'استيراد مخطط الشبكة من MonetX',
 };
