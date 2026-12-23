@@ -1956,6 +1956,8 @@ export const ur: LabelResource = {
   'portal.approvals.type_requests': 'درخواستیں',
   'portal.approvals.waiting': '{{time}} سے منتظر',
   'portal.approvals.waiting_since': '{{when}} سے منتظر',
+  'portal.approvals_card.asked': 'پوچھا گیا: {{date}}',
+  'portal.approvals_card.decided': 'فیصلہ: {{date}}',
   'portal.cancel.ask': 'منسوخی کی درخواست کریں',
   'portal.cancel.ask_hint': 'ٹیم فیصلہ کرے گی؛ تب تک یہ کھلا رہے گا۔',
   'portal.cancel.ask_title': 'اس واقعے کی منسوخی کی درخواست',
@@ -2159,6 +2161,9 @@ export const ur: LabelResource = {
   'portal.service_requests.received_yes': 'جی ہاں، مل گیا',
   'portal.service_requests.step': 'مرحلہ {{n}} از {{total}}',
   'portal.service_requests.step_done': 'مکمل',
+  'portal.service_requests.step_next': 'اگلا',
+  'portal.service_requests.step_now': 'جاری ہے',
+  'portal.service_requests.steps_done': '{{total}} میں سے {{done}} مراحل مکمل',
   'portal.service_requests.title': 'میری سروس درخواستیں',
   'portal.surveys.answer_required': 'بھیجنے کے لیے لازمی سوالات کے جواب دیں۔',
   'portal.surveys.intro':
