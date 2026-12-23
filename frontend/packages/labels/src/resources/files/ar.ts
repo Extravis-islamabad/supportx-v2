@@ -14,6 +14,7 @@ export const ar: LabelResource = {
   'file_owner_type.draft': 'مسودة',
   'file_owner_type.kb_article': 'مقالة معرفة',
   'file_owner_type.kb_import': 'استيراد معرفة',
+  'file_owner_type.purchase_invoice': 'فاتورة أمر شراء',
   'file_owner_type.software_licence': 'ترخيص برنامج',
   'file_owner_type.work_item': 'السجل',
   'file_state.clean': 'جاهز',

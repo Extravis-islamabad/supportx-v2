@@ -80,6 +80,7 @@ export const ur: LabelResource = {
   'notification_area.outgoing_mail': 'جانے والی میل',
   'notification_area.problem': 'مسائل',
   'notification_area.problem_repeat': 'مسائل',
+  'notification_area.purchase_order': 'پرچیز آرڈرز',
   'notification_area.release': 'ریلیزز',
   'notification_area.reminder': 'یاد دہانیاں',
   'notification_area.report_schedule': 'شیڈول شدہ رپورٹس',
@@ -207,6 +208,8 @@ export const ur: LabelResource = {
   'notification_event.problem.target_warning': 'مسئلے کی ہدف تاریخ قریب',
   'notification_event.problem.updated_in_group': 'گروپ میں مسئلہ اپ ڈیٹ ہوا',
   'notification_event.problem_repeat.detected': 'بار بار واقعات ملے',
+  'notification_event.purchase_order.invoice_due':
+    'آپ کے مانگے گئے پرچیز آرڈر کی انوائس کی ادائیگی قریب ہے',
   'notification_event.release.public_reply': 'درخواست گزار کو جواب',
   'notification_event.reminder.due': 'آپ کی یاد دہانی',
   'notification_event.report_schedule.recipients_skipped':
@@ -303,6 +306,7 @@ export const ur: LabelResource = {
   'notification_recipient.owner': 'مضمون کا مالک',
   'notification_recipient.owner_group': 'مالک گروپ',
   'notification_recipient.previous_assignee': 'سابقہ تکنیکی ماہر',
+  'notification_recipient.purchase_order_requester': 'آرڈر کا درخواست گزار',
   'notification_recipient.requester': 'درخواست گزار',
   'notification_recipient.reviewer': 'جائزہ کار',
   'notification_recipient.rule_fixers': 'وہ لوگ جو اثاثے حذف اور ترتیب دے سکتے ہیں',
@@ -896,6 +900,12 @@ export const ur: LabelResource = {
     '{{ incident.count }} ملتے جلتے واقعات: {{ rule.name }}',
   'notification_template.problem_repeat.detected.subject':
     '{{ incident.count }} ملتے جلتے واقعات: {{ rule.name }}',
+  'notification_template.purchase_order.invoice_due.body':
+    'السلام علیکم {{ recipient.name }}،\n\nپرچیز آرڈر {{ record.display_id }} "{{ record.title }}" کی انوائس {{ invoice.number }} کی ادائیگی {{ invoice.due_on }} کو ہے۔',
+  'notification_template.purchase_order.invoice_due.in_app':
+    'انوائس {{ invoice.number }} کی ادائیگی {{ invoice.days_left }} دن میں',
+  'notification_template.purchase_order.invoice_due.subject':
+    'انوائس کی ادائیگی: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ conversation.author }} نے {{ record.display_id }} "{{ record.title }}" پر جواب دیا:\n\n{{ conversation.excerpt }}',
   'notification_template.release.public_reply.in_app':
@@ -1136,6 +1146,9 @@ export const ur: LabelResource = {
   'notification_variable.holdings.assets': 'ہولڈنگز › اثاثے',
   'notification_variable.holdings.count': 'ہولڈنگز › تعداد',
   'notification_variable.incident.count': 'واقعات کی تعداد',
+  'notification_variable.invoice.days_left': 'انوائس › باقی دن',
+  'notification_variable.invoice.due_on': 'انوائس › ادائیگی کی تاریخ',
+  'notification_variable.invoice.number': 'انوائس › نمبر',
   'notification_variable.licence.days_left': 'لائسنس › باقی دن',
   'notification_variable.licence.expires_at': 'لائسنس › ختم ہونے کی تاریخ',
   'notification_variable.licence.limit': 'لائسنس › حد',

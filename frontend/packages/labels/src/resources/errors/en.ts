@@ -777,6 +777,13 @@ export const en = {
   'errors.field.invalid_value': 'This value is not valid for the field.',
   'errors.field.invalid_website': 'Enter a web address starting with http:// or https://.',
   'errors.field.invitation_days_out_of_range': 'Use between {{min}} and {{max}} days.',
+  'errors.field.invoice_due_before_received':
+    "The due date can't be before the date it was received.",
+  'errors.field.invoice_line_not_on_order': 'Choose a line of this purchase order.',
+  'errors.field.invoice_line_twice': 'Each order line can be billed once per invoice.',
+  'errors.field.invoice_no_lines': 'Bill at least one line.',
+  'errors.field.invoice_number_taken': 'This order already has an invoice with this number.',
+  'errors.field.invoice_reminder_needs_due_date': 'Set a due date to get a reminder.',
   'errors.field.ip_allow_everything':
     '“{{entry}}” would allow every address. Leave the list empty to allow everyone.',
   'errors.field.ip_allow_invalid':
@@ -1313,6 +1320,8 @@ export const en = {
     'This invitation link does not work. It may have been used, replaced by a newer one, or run out. Ask whoever invited you for a new link.',
   'errors.invite_link_mail_configured':
     'Outgoing mail is set up, so the invitation goes by e-mail. Send it again instead of copying a link.',
+  'errors.invoice_not_flagged': 'Only a flagged invoice can be accepted or disputed.',
+  'errors.invoice_self_accept': 'You entered this invoice, so someone else must accept it.',
   'errors.ip_not_allowed':
     'Your organisation does not allow sign-in from this network. Connect from an allowed network, or ask your administrator.',
   'errors.job_kind_not_available': 'This kind of job is not available yet.',
@@ -1558,11 +1567,14 @@ export const en = {
   'errors.purchase_order_action_not_allowed':
     "That can't be done to a purchase order in this status.",
   'errors.purchase_order_action_refused': "This purchase order isn't ready for that yet.",
+  'errors.purchase_order_invoice_not_found': "This invoice isn't there any more.",
   'errors.purchase_order_line_not_found': "This line doesn't exist or was removed.",
   'errors.purchase_order_not_deletable':
     'Only a draft or cancelled purchase order can go to the trash.',
   'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
   'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
+  'errors.purchase_order_not_invoiceable':
+    'Invoices can be entered only once goods have been received.',
   'errors.purchase_order_not_receivable':
     'Goods can be received only against an ordered purchase order.',
   'errors.quick_sign_in_not_configured':

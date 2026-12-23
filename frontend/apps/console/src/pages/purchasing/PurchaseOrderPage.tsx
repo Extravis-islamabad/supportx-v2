@@ -47,6 +47,7 @@ import {
 
 import { formatMoney, refName, statusTone } from './look';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderForm';
+import { InvoicesSection } from './InvoicesSection';
 import { PurchaseOrderLines } from './PurchaseOrderLines';
 import { ReceiveGoodsDialog } from './ReceiveGoodsDialog';
 import { OrderApprovalSection } from './OrderApprovalSection';
@@ -399,6 +400,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
         </Flex>
         <OrderApprovalSection order={order} />
         <ReceivedCard order={order} />
+        <InvoicesSection order={order} />
         {order.notes !== null && order.notes !== '' && (
           <Flex vertical gap={4} data-testid="purchase-order-notes">
             <Typography.Text strong>{t('purchase_order.field.notes')}</Typography.Text>

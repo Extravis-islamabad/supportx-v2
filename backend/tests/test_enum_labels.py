@@ -362,6 +362,8 @@ ENUM_PREFIXES: dict[str, str] = {
     # Purchase orders (WP-065 B1).
     "PoStatus": "purchase_order_status",
     "PoLineKind": "purchase_order_line_kind",
+    "MatchState": "invoice_match_state",  # WP-065 B5
+    "MatchReason": "invoice_match_reason",
     "PoAction": "purchase_order_action",
     "PoView": "purchase_order_view",
     "AnnouncementVisibility": "announcement_visibility",

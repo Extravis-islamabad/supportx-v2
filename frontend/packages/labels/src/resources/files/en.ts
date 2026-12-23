@@ -12,6 +12,7 @@ export const en = {
   'file_owner_type.draft': 'Draft',
   'file_owner_type.kb_article': 'Knowledge article',
   'file_owner_type.kb_import': 'Knowledge import',
+  'file_owner_type.purchase_invoice': 'Purchase order invoice',
   'file_owner_type.software_licence': 'Software licence',
   'file_owner_type.work_item': 'Record',
   'file_state.clean': 'Ready',

@@ -1146,6 +1146,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
   'permission.purchase_orders.edit.description':
     'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.match_invoices': 'انوائس قبول کریں یا اعتراض کریں',
+  'permission.purchase_orders.match_invoices.description':
+    'ان انوائسز کا فیصلہ کریں جو پرچیز آرڈر سے مطابقت نہیں رکھتیں: فرق قبول کریں یا وینڈر کو واپس بھیجیں، ہمیشہ وجہ کے ساتھ۔ اپنی درج کردہ انوائس کبھی نہیں۔',
   'permission.purchase_orders.receive': 'خریداری آرڈرز کے مقابل سامان وصول کریں',
   'permission.purchase_orders.receive.description':
     'آرڈر کیے گئے خریداری آرڈرز کے مقابل ترسیلات درج کریں: مقداریں، سیریل نمبر اور سائٹ۔ سافٹ ویئر کی سطریں لائسنس بن جاتی ہیں۔',
