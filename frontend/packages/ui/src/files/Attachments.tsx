@@ -14,6 +14,7 @@ import {
   App as AntApp,
   Button,
   Flex,
+  Grid,
   List,
   Progress,
   Tag,
@@ -114,6 +115,10 @@ export function Attachments({
   const remove = useDeleteFile();
   const rescan = useRescanFile();
   const [preview, setPreview] = useState<StoredFile | null>(null);
+  // On a phone the actions take their own row under the name (QA-1222-8): beside it they left
+  // the name a ~30 px column that broke it letter by letter. `{}` before the first measure, so
+  // desktop never flips.
+  const phone = Grid.useBreakpoint().sm === false;
   const uploads = useUploads(target, rules.data, t, (stored) => {
     onStored?.(stored);
   });
@@ -155,6 +160,7 @@ export function Attachments({
       {files.length > 0 && (
         <List
           size="small"
+          itemLayout={phone ? 'vertical' : 'horizontal'}
           dataSource={files}
           rowKey="id"
           renderItem={(file) => (
@@ -214,7 +220,11 @@ export function Attachments({
             >
               <List.Item.Meta
                 avatar={<Icon file={file} />}
-                title={<Typography.Text>{file.name}</Typography.Text>}
+                title={
+                  <Typography.Text style={{ overflowWrap: 'anywhere' }}>
+                    {file.name}
+                  </Typography.Text>
+                }
                 description={
                   <Flex gap={8} align="center" wrap>
                     <Typography.Text type="secondary">
