@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FileRules, StoredFile } from '@supportx/api-client';
 import { fakeApi } from '@supportx/api-client/testing';
@@ -186,4 +186,51 @@ describe('attachments in a portal preview (PRT-032)', () => {
       fake.restore();
     }
   });
+});
+
+describe('attachments on a phone (QA-1222-8)', () => {
+  function phone() {
+    vi.stubGlobal('matchMedia', (query: string) => {
+      const min = /min-width:\s*([\d.]+)px/.exec(query);
+      const max = /max-width:\s*([\d.]+)px/.exec(query);
+      const matches =
+        (min === null || 390 >= Number(min[1])) && (max === null || 390 <= Number(max[1]));
+      return {
+        matches,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      };
+    });
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['en', 'ar'] as const)(
+    'put the actions on their own row under the name, which wraps at the edge (%s)',
+    async (locale) => {
+      phone();
+      fakeApi({ 'GET /api/v1/files/settings/rules': { body: RULES } });
+      const name = 'QA-1221-licence-agreement-with-a-long-name.pdf';
+      const { container } = renderUi(<Attachments files={[stored({ name })]} canRemove />, {
+        locale,
+      });
+      await waitFor(() => {
+        expect(container.querySelector('.ant-list-vertical')).not.toBeNull();
+      });
+      const row = screen.getByTestId(`file-${stored().id}`);
+      const actions = row.querySelector('.ant-list-item-action');
+      const meta = row.querySelector('.ant-list-item-meta');
+      expect(actions).not.toBeNull();
+      // Below the name, size and state, not beside them.
+      expect(meta?.compareDocumentPosition(actions as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByText(name).style.overflowWrap).toBe('anywhere');
+      if (locale === 'ar') expect(container.querySelector('.ant-list-rtl')).not.toBeNull();
+    },
+  );
 });

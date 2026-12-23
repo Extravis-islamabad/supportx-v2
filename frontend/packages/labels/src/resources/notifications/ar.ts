@@ -91,6 +91,7 @@ export const ar: LabelResource = {
   'notification_area.outgoing_mail': 'البريد الصادر',
   'notification_area.problem': 'المشكلات',
   'notification_area.problem_repeat': 'المشكلات',
+  'notification_area.purchase_order': 'أوامر الشراء',
   'notification_area.release': 'الإصدارات',
   'notification_area.reminder': 'التذكيرات',
   'notification_area.report_schedule': 'التقارير المجدولة',
@@ -216,6 +217,7 @@ export const ar: LabelResource = {
   'notification_event.problem.target_warning': 'اقترب الموعد المستهدف لمشكلة',
   'notification_event.problem.updated_in_group': 'تحديث مشكلة في مجموعة',
   'notification_event.problem_repeat.detected': 'وُجدت حوادث متكررة',
+  'notification_event.purchase_order.invoice_due': 'اقترب موعد استحقاق فاتورة على أمر شراء طلبته',
   'notification_event.release.public_reply': 'رد على مقدم الطلب',
   'notification_event.reminder.due': 'تذكيرك',
   'notification_event.report_schedule.recipients_skipped': 'تقرير مجدول استبعد أشخاصًا',
@@ -311,6 +313,7 @@ export const ar: LabelResource = {
   'notification_recipient.owner': 'مالك المقالة',
   'notification_recipient.owner_group': 'مجموعة المالك',
   'notification_recipient.previous_assignee': 'الفني السابق',
+  'notification_recipient.purchase_order_requester': 'مقدّم طلب الأمر',
   'notification_recipient.requester': 'مقدّم الطلب',
   'notification_recipient.reviewer': 'المراجِع',
   'notification_recipient.rule_fixers': 'من يمكنهم حذف الأصول وتهيئتها',
@@ -902,6 +905,12 @@ export const ar: LabelResource = {
     '{{ incident.count }} حوادث متشابهة: {{ rule.name }}',
   'notification_template.problem_repeat.detected.subject':
     '{{ incident.count }} حوادث متشابهة: {{ rule.name }}',
+  'notification_template.purchase_order.invoice_due.body':
+    'مرحبًا {{ recipient.name }}،\n\nالفاتورة {{ invoice.number }} على أمر الشراء {{ record.display_id }} "{{ record.title }}" مستحقة في {{ invoice.due_on }}.',
+  'notification_template.purchase_order.invoice_due.in_app':
+    'الفاتورة {{ invoice.number }} مستحقة خلال {{ invoice.days_left }} يوم',
+  'notification_template.purchase_order.invoice_due.subject':
+    'فاتورة مستحقة: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
     'مرحبًا {{ recipient.name }}،\n\nردّ {{ conversation.author }} على {{ record.display_id }} «{{ record.title }}»:\n\n{{ conversation.excerpt }}',
   'notification_template.release.public_reply.in_app':
@@ -1139,6 +1148,9 @@ export const ar: LabelResource = {
   'notification_variable.holdings.assets': 'العهدة › الأصول',
   'notification_variable.holdings.count': 'العهدة › العدد',
   'notification_variable.incident.count': 'عدد الحوادث',
+  'notification_variable.invoice.days_left': 'الفاتورة › الأيام المتبقية',
+  'notification_variable.invoice.due_on': 'الفاتورة › تاريخ الاستحقاق',
+  'notification_variable.invoice.number': 'الفاتورة › الرقم',
   'notification_variable.licence.days_left': 'الترخيص › الأيام المتبقية',
   'notification_variable.licence.expires_at': 'الترخيص › ينتهي في',
   'notification_variable.licence.limit': 'الترخيص › الحد',

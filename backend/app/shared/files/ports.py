@@ -48,6 +48,8 @@ class OwnerType(StrEnum):
     SOFTWARE_LICENCE = "software_licence"
     # A contract's agreement and its signed copies (WP-065, DIBPL Annexure B item 44; 0284).
     CONTRACT = "contract"
+    # A purchase order's invoice: the vendor's PDF or scan (WP-065 B5, PUR-011; 0285).
+    PURCHASE_INVOICE = "purchase_invoice"
 
 
 class Action(StrEnum):

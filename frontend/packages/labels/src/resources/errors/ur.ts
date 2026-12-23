@@ -881,6 +881,13 @@ export const ur: LabelResource = {
   'errors.field.invalid_value': 'یہ قدر درست نہیں۔',
   'errors.field.invalid_website': 'http:// یا https:// سے شروع ہونے والا ویب پتہ درج کریں۔',
   'errors.field.invitation_days_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
+  'errors.field.invoice_due_before_received':
+    'ادائیگی کی تاریخ وصولی کی تاریخ سے پہلے نہیں ہو سکتی۔',
+  'errors.field.invoice_line_not_on_order': 'اس پرچیز آرڈر کی کوئی سطر منتخب کریں۔',
+  'errors.field.invoice_line_twice': 'ہر سطر کا بل ایک انوائس میں ایک بار ہو سکتا ہے۔',
+  'errors.field.invoice_no_lines': 'کم از کم ایک سطر کا بل بنائیں۔',
+  'errors.field.invoice_number_taken': 'اس آرڈر پر اس نمبر کی انوائس پہلے سے موجود ہے۔',
+  'errors.field.invoice_reminder_needs_due_date': 'یاد دہانی کے لیے ادائیگی کی تاریخ مقرر کریں۔',
   'errors.field.ip_allow_everything':
     '“{{entry}}” ہر پتے کی اجازت دے دے گا۔ سب کو اجازت دینے کے لیے فہرست خالی چھوڑیں۔',
   'errors.field.ip_allow_invalid':
@@ -1458,6 +1465,9 @@ export const ur: LabelResource = {
     'یہ دعوتی لنک کام نہیں کرتا۔ ہو سکتا ہے یہ استعمال ہو چکا ہو، نئے لنک سے بدل گیا ہو یا اس کی مدت ختم ہو گئی ہو۔ جس نے آپ کو مدعو کیا اس سے نیا لنک مانگیں۔',
   'errors.invite_link_mail_configured':
     'باہر جانے والی میل ترتیب دی گئی ہے، اس لیے دعوت نامہ ای میل سے جاتا ہے۔ لنک نقل کرنے کے بجائے اسے دوبارہ بھیجیں۔',
+  'errors.invoice_not_flagged': 'صرف نشان زد انوائس قبول یا اس پر اعتراض کیا جا سکتا ہے۔',
+  'errors.invoice_self_accept':
+    'یہ انوائس آپ نے درج کی ہے یا آخری بار تبدیل کی ہے، اس لیے اسے کوئی اور قبول کرے گا۔',
   'errors.ip_not_allowed':
     'آپ کی تنظیم اس نیٹ ورک سے سائن اِن کی اجازت نہیں دیتی۔ کسی اجازت یافتہ نیٹ ورک سے جڑیں، یا اپنے منتظم سے کہیں۔',
   'errors.job_kind_not_available': 'اس قسم کی جاب ابھی دستیاب نہیں۔',
@@ -1710,11 +1720,13 @@ export const ur: LabelResource = {
   'errors.problem_closed': '{{display_id}} بند ہے، اس لیے ضم نہیں ہو سکتا۔',
   'errors.purchase_order_action_not_allowed': 'اس حیثیت کے خریداری آرڈر پر یہ نہیں ہو سکتا۔',
   'errors.purchase_order_action_refused': 'یہ خریداری آرڈر ابھی اس کے لیے تیار نہیں۔',
+  'errors.purchase_order_invoice_not_found': 'یہ انوائس اب موجود نہیں۔',
   'errors.purchase_order_line_not_found': 'یہ سطر موجود نہیں یا ہٹا دی گئی۔',
   'errors.purchase_order_not_deletable':
     'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
   'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
   'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
+  'errors.purchase_order_not_invoiceable': 'انوائس صرف سامان وصول ہونے کے بعد درج کی جا سکتی ہے۔',
   'errors.purchase_order_not_receivable':
     'سامان صرف آرڈر شدہ خریداری آرڈر کے مقابل وصول کیا جا سکتا ہے۔',
   'errors.quick_sign_in_not_configured':
