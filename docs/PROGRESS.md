@@ -953,7 +953,7 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   first). Screens: the Software page's Compliance tab (status and site filters; Installed,
   Allowed and Gap per title, so the licences list keeps no Installed column), the licence
   dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
-- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282), built 2026-12-21 (draft until L4 and L5 merge):
+- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282 on 0269, after #988), built 2026-12-21:
   reminders 60, 30 and 7 days before expiry, once each per expiry date, through the one
   notification engine to the licence's owner, or with none its software managers (the
   coordinator); the lead-time rule shared with contract renewals (app/shared/reminders.py, #1023).
