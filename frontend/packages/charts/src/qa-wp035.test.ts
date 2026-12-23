@@ -148,3 +148,35 @@ describe('A-03: many names scroll instead of overlapping (lane A)', () => {
     expect(option.dataZoom).toBeUndefined();
   });
 });
+
+describe("A-03: lane A's #1061 review", () => {
+  const twenty = () =>
+    kitOption({
+      type: 'bar',
+      categories: Array.from({ length: 20 }, (_, i) => `Technician ${String(i + 1)}`),
+      series: [{ name: 'Open', values: Array.from({ length: 20 }, () => 1) }],
+    });
+
+  it('a swipe over the bars never scrolls them (the page scrolls on a phone); the wheel does', () => {
+    const option = twenty() as { dataZoom: Record<string, unknown>[] };
+    const inside = option.dataZoom.find((z) => z.type === 'inside');
+    expect(inside?.moveOnMouseMove).toBe(false);
+    expect(inside?.preventDefaultMouseMove).toBe(false);
+    expect(inside?.moveOnMouseWheel).toBe(true);
+  });
+
+  it('in Arabic the slider and the grid room move to the left, with the names on the right', () => {
+    const plain = twenty() as { grid: { left: number; right: number } };
+    const option = mirrorForRtl(twenty(), true) as {
+      grid: { left: number; right: number };
+      dataZoom: Record<string, unknown>[];
+      yAxis: { position: string };
+    };
+    expect(option.yAxis.position).toBe('right');
+    expect(option.grid.left).toBe(plain.grid.right);
+    expect(option.grid.right).toBe(plain.grid.left);
+    const slider = option.dataZoom.find((z) => z.type === 'slider');
+    expect(slider?.left).toBe(4);
+    expect(slider?.right).toBeUndefined();
+  });
+});

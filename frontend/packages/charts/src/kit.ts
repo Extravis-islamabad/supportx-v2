@@ -174,11 +174,17 @@ export function kitOption(input: KitInput): EChartsCoreOption {
       dataZoom: scrolls
         ? [
             {
+              // The wheel scrolls the bars; a drag or a swipe never does, so on a phone a swipe
+              // over the tile still scrolls the page (lane A's #1061 review).
               type: 'inside',
               yAxisIndex: 0,
               startValue: 0,
               endValue: ACROSS_VISIBLE - 1,
               zoomLock: true,
+              moveOnMouseMove: false,
+              preventDefaultMouseMove: false,
+              zoomOnMouseWheel: false,
+              moveOnMouseWheel: true,
             },
             {
               type: 'slider',
@@ -187,6 +193,8 @@ export function kitOption(input: KitInput): EChartsCoreOption {
               endValue: ACROSS_VISIBLE - 1,
               zoomLock: true,
               width: 12,
+              // On the side away from the names: the right here, the left in RTL (mirrorForRtl).
+              right: 4,
               showDetail: false,
               brushSelect: false,
             },
