@@ -962,6 +962,9 @@ export const ar: LabelResource = {
   'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
   'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
   'errors.field.software_licence_other_title': 'هذا الترخيص لبرنامج آخر.',
+  'errors.field.software_licence_renew_date_required':
+    'ليس لهذا الترخيص فترة تجديد: اختر تاريخ الانتهاء الجديد.',
+  'errors.field.software_licence_renew_not_later': 'اختر تاريخًا بعد تاريخ الانتهاء الحالي.',
   'errors.field.software_licence_title_gone': 'أُزيل هذا البرنامج، لذا لا يمكن استلام الترخيص له.',
   'errors.field.software_licence_wrong_target':
     'يُحتسب نوع هذا الترخيص بالطريقة الأخرى: أجهزة أو أشخاص.',

@@ -1035,6 +1035,9 @@ export const en = {
   'errors.field.software_licence_line_other_title':
     'This purchase order line is for a different software title.',
   'errors.field.software_licence_other_title': 'This licence is for different software.',
+  'errors.field.software_licence_renew_date_required':
+    'This licence has no renewal period: choose the new expiry date.',
+  'errors.field.software_licence_renew_not_later': 'Choose a date after the current expiry date.',
   'errors.field.software_licence_title_gone':
     'This software title was removed, so the licence cannot be received against it.',
   'errors.field.software_licence_wrong_target':

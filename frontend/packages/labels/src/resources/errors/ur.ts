@@ -1041,6 +1041,9 @@ export const ur: LabelResource = {
   'errors.field.software_licence_line_other_title':
     'یہ خریداری آرڈر لائن کسی دوسرے سافٹ ویئر کے لیے ہے۔',
   'errors.field.software_licence_other_title': 'یہ لائسنس کسی اور سافٹ ویئر کے لیے ہے۔',
+  'errors.field.software_licence_renew_date_required':
+    'اس لائسنس کی تجدید کی کوئی مدت نہیں: نئی اختتامی تاریخ چنیں۔',
+  'errors.field.software_licence_renew_not_later': 'موجودہ اختتامی تاریخ کے بعد کی تاریخ چنیں۔',
   'errors.field.software_licence_title_gone':
     'یہ سافٹ ویئر ہٹا دیا گیا ہے، اس لیے اس کا لائسنس وصول نہیں کیا جا سکتا۔',
   'errors.field.software_licence_wrong_target':

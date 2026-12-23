@@ -1720,6 +1720,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/software/licences/{licence_id}/allocations` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/allocations` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}/reminders` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/renew` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/licences/{licence_id}/rights` | `software.view` | software.view: all | `assets` (module, permission) |
 | PUT | `/api/v1/software/licences/{licence_id}/rights` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |

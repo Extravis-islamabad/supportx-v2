@@ -56,6 +56,7 @@ from app.modules.assets.service import (
     erasure_mentions,
     goods_receiving,
     import_target,
+    licence_notifications,
     licence_receiving,
     licences,
     notifications,
@@ -87,6 +88,8 @@ from app.modules.assets.service.handover import HANDED_OVER, AssetHandover, hand
 from app.modules.assets.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.assets.service.imports import run_asset_imports
 from app.modules.assets.service.labels import on_label_requested
+from app.modules.assets.service.licence_expiry import WHEN_READ_ONLY as LICENCE_EXPIRY_READ_ONLY
+from app.modules.assets.service.licence_expiry import expiry_sweep as licence_expiry_sweep
 from app.modules.assets.service.licence_files import LICENCE_DOCUMENTS
 from app.modules.assets.service.licence_receiving import (
     PoLicences,
@@ -290,6 +293,14 @@ module = ModuleSpec(
             "assets__bulk_jobs", 5, run_asset_bulk_jobs, when_read_only=BULK_JOBS_READ_ONLY
         ),
         ScheduleSpec("assets__imports", 5, run_asset_imports, when_read_only=IMPORTS_READ_ONLY),
+        # WP-065 L6 (REQ-SAM-019): licence expiry reminders, hourly so each tenant's midnight
+        # is caught in its own time zone (as contract renewals).
+        ScheduleSpec(
+            "assets__licence_expiry",
+            3600,
+            licence_expiry_sweep,
+            when_read_only=LICENCE_EXPIRY_READ_ONLY,
+        ),
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],
@@ -300,6 +311,8 @@ erasure_mentions.register()
 # GDPR erasure (ADR-052 §4): assets' two ports and what a person still holds, at import too.
 person_data.register()
 type_tree.register()  # custom fields scoped to a product type subtree (0175)
+# WP-065 L6: licence expiry reminders through the notification engine (at import, workers too).
+licence_notifications.register()
 # Disposal certificates (REQ-AST-017): at import, for the workers too; startup registers again
 # after a shutdown (tests start and stop the app), as knowledge does.
 register_owner_access(FILE_ACCESS)

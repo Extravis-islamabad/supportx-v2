@@ -953,7 +953,14 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   first). Screens: the Software page's Compliance tab (status and site filters; Installed,
   Allowed and Gap per title, so the licences list keeps no Installed column), the licence
   dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
-- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
+- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282 on 0269, after #988), built 2026-12-21:
+  reminders 60, 30 and 7 days before expiry, once each per expiry date, through the one
+  notification engine to the licence's owner, or with none its software managers (the
+  coordinator); the lead-time rule shared with contract renewals (app/shared/reminders.py, #1023).
+  Renewal moves the date on (by the renewal period, or to a chosen date), the history keeps the
+  previous one and reminders start afresh; compliance counts a renewed licence again at once.
+  Screens: "Ending within" on the licences list, the licence dialog's renewal, next date,
+  reminders sent and Renew. Not in R1: a renewal request raised from a licence.
 - [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
 - [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
 - [ ] I3 Generic REST pull through `app/shared/egress`.
