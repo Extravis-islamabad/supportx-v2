@@ -1931,6 +1931,8 @@ export const ur: LabelResource = {
   'portal.approvals.confirm_title_other': 'یہ {{count}} درخواستیں منظور کریں؟',
   'portal.approvals.decided_title': 'پچھلے 30 دنوں کے فیصلے',
   'portal.approvals.delegated': 'آپ کو سونپی گئی',
+  'portal.approvals.details_failed':
+    'آرڈر کی تفصیلات لوڈ نہیں ہو سکیں، اس لیے یہاں نہیں دکھائی گئیں۔',
   'portal.approvals.empty_hint': 'نئی منظوریاں آتے ہی یہاں نظر آتی ہیں۔',
   'portal.approvals.estimate': 'تخمینی لاگت',
   'portal.approvals.kpi_decided_today': 'آج فیصلہ ہوا',

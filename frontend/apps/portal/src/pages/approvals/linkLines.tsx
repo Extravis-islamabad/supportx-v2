@@ -1,8 +1,8 @@
-import { Typography } from 'antd';
+import { Button, Flex, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { isNamespaceLoaded, loadNamespaces, NAMESPACES, type Namespace } from '@supportx/labels';
-import { useAppearance, useSummaryLines, type SummaryLine } from '@supportx/ui';
+import { useAppearance, useLabel, useSummaryLines, type SummaryLine } from '@supportx/ui';
 
 /** The summary's lines when the server sent them as lines (key + text params), else none. */
 function linesIn(value: unknown): SummaryLine[] {
@@ -22,6 +22,7 @@ function linesIn(value: unknown): SummaryLine[] {
  * written as the reader writes dates.
  */
 export function LinkLines({ lines, testId }: { lines: unknown; testId: string }) {
+  const t = useLabel();
   const linesOf = useSummaryLines();
   const { locale } = useAppearance();
   const shown = linesIn(lines);
@@ -39,22 +40,46 @@ export function LinkLines({ lines, testId }: { lines: unknown; testId: string })
       (name) =>
         isNamespaceLoaded(name, 'en') && (locale === 'en' || isNamespaceLoaded(name, locale)),
     );
-  const [loaded, setLoaded] = useState(here);
-  const key = `${locale}:${wanted.join(' ')}`;
+  // A chunk that could not be fetched (offline, a deploy mid-session): the approver is told the
+  // order's details are missing and may try again, never left deciding without them (the
+  // coordinator's #1062 review). A failure is never cached, so a retry fetches again.
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState<number | null>(null);
+  const [, setArrived] = useState(0);
+  const key = `${locale}:${wanted.join(' ')}:${String(attempt)}`;
   useEffect(() => {
     if (here()) return undefined;
     let live = true;
     const locales = locale === 'en' ? (['en'] as const) : (['en', locale] as const);
     void Promise.all(locales.map((one) => loadNamespaces(wanted, one))).then((done) => {
-      if (live && done.every(Boolean)) setLoaded(true);
+      if (!live) return;
+      if (done.every(Boolean)) setArrived((n) => n + 1);
+      else setFailed(attempt);
     });
     return () => {
       live = false;
     };
-    // `key` stands for `wanted` and `locale` (a new array each render).
+    // `key` stands for `wanted`, `locale` and `attempt` (`wanted` is a new array each render).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   }, [key]);
-  if (!loaded && !here()) return null;
+  const state = here() ? 'ready' : failed === attempt ? 'failed' : 'loading';
+  if (state === 'failed') {
+    return (
+      <Flex gap={8} align="center" wrap style={{ marginTop: 8 }} data-testid={`${testId}-failed`}>
+        <Typography.Text type="warning">{t('portal.approvals.details_failed')}</Typography.Text>
+        <Button
+          size="small"
+          onClick={() => {
+            setAttempt((n) => n + 1);
+          }}
+          data-testid={`${testId}-retry`}
+        >
+          {t('actions.retry')}
+        </Button>
+      </Flex>
+    );
+  }
+  if (state !== 'ready') return null;
   return (
     <>
       {linesOf(shown).map((line, n) => (
