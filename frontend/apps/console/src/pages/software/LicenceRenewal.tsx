@@ -80,7 +80,7 @@ export function LicenceRenewal({
           {(reminders.data ?? []).map((r) => (
             <Tag key={r.days} color={r.sent ? 'blue' : 'default'}>
               {t(r.sent ? 'software.licences.renewal.sent' : 'software.licences.renewal.passed', {
-                days: r.days,
+                count: r.days,
               })}
             </Tag>
           ))}

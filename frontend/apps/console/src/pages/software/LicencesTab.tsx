@@ -207,7 +207,7 @@ export function LicencesTab() {
           style={{ minWidth: 200 }}
           options={EXPIRING_DAYS.map((days) => ({
             value: days,
-            label: t('software.licences.expiring.within', { days }),
+            label: t('software.licences.expiring.within', { count: days }),
           }))}
           data-testid="licences-expiring"
         />

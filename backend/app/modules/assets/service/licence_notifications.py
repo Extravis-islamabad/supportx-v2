@@ -16,6 +16,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
+from app.modules.assets.domain.licence_expiry import LEAD_TIMES
 from app.modules.assets.events import SoftwareLicenceExpiryDue
 from app.modules.assets.infra.models import SoftwareLicence, SoftwareTitle
 from app.modules.assets.service.software import MANAGE, VIEW
@@ -23,6 +24,7 @@ from app.modules.identity_access import subject_for, worker_policy
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
     EventDefault,
+    LabelRef,
     NotificationCategory,
     NotificationEvent,
     RecordAccess,
@@ -71,6 +73,17 @@ async def _owners(session: AsyncSession, row: SoftwareLicence) -> frozenset[uuid
     return frozenset(user_id for user_id, _ in found)
 
 
+def _days_left(days: object) -> VariableValue:
+    """The days as words in each reader's language ("7 أيام", "30 يومًا"): a label per lead time.
+
+    A bare number would need the template to add its own word for "days", which cannot agree
+    with the number in Arabic (the coordinator's #1056 review).
+    """
+    if isinstance(days, int) and days in LEAD_TIMES:
+        return LabelRef(f"notice.software_licence.days_{days}")
+    return None if days is None else str(days)
+
+
 class LicenceNotifications:
     """`RecordSource` for software licences: expiry reminders to the owner."""
 
@@ -100,7 +113,7 @@ class LicenceNotifications:
             "record.title": title.name if title is not None else row.display_id,
             "record.link": link,
             "software_licence.expires_on": row.expires_on.isoformat(),
-            "software_licence.days_left": str(envelope.payload.get("days", "")),
+            "software_licence.days_left": _days_left(envelope.payload.get("days")),
         }
         return RecordContext(
             record_id=row.id,

@@ -170,7 +170,10 @@ async def renew(  # noqa: PLR0913 - the licence, its new date, the If-Match and 
 
 
 def _error(field: str, code: str) -> FieldError:
-    return FieldError(field=field, code=code, message_key=f"errors.field.{code}", params={})
+    """A body field's problem, named `body.<field>` as the other modules' helpers do."""
+    return FieldError(
+        field=f"body.{field}", code=code, message_key=f"errors.field.{code}", params={}
+    )
 
 
 async def expiry_sweep(database: Database, settings: Settings) -> None:

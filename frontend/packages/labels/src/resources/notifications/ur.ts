@@ -53,6 +53,9 @@ export const ur: LabelResource = {
   'notice.sign_in_secret.expired': 'ختم ہو چکی ہے',
   'notice.sign_in_secret.item_certificate': 'دستخطی سرٹیفکیٹ',
   'notice.sign_in_secret.item_client_secret': 'کلائنٹ کی خفیہ کلید',
+  'notice.software_licence.days_30': '30 دن',
+  'notice.software_licence.days_60': '60 دن',
+  'notice.software_licence.days_7': '7 دن',
   'notification.answers.answer': 'جواب',
   'notification.answers.question': 'سوال',
   'notification.answers.someone': 'کوئی شخص',
@@ -1053,11 +1056,11 @@ export const ur: LabelResource = {
   'notification_template.sign_in_secret.expiring.subject':
     'سنگل سائن آن {{ record.title }}: {{ notice.item }} {{ notice.left }}',
   'notification_template.software_licence.expiry_due.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا سافٹ ویئر لائسنس {{ record.display_id }} {{ software_licence.expires_on }} کو، {{ software_licence.days_left }} دن میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا سافٹ ویئر لائسنس {{ record.display_id }} {{ software_licence.expires_on }} کو، {{ software_licence.days_left }} میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
   'notification_template.software_licence.expiry_due.in_app':
-    'لائسنس {{ software_licence.days_left }} دن میں ختم: {{ record.title }}',
+    'لائسنس {{ software_licence.days_left }} میں ختم: {{ record.title }}',
   'notification_template.software_licence.expiry_due.subject':
-    'لائسنس {{ software_licence.days_left }} دن میں ختم: {{ record.display_id }} {{ record.title }}',
+    'لائسنس {{ software_licence.days_left }} میں ختم: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'سلام {{ recipient.name }}،\n\n{{ record.title }} کی Extravis سپورٹ رسائی ختم ہو گئی ہے اور ان کا اکاؤنٹ ہٹایا جا رہا ہے۔ دیکھیں اس دوران کیا کیا گیا: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':

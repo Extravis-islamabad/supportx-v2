@@ -17,6 +17,7 @@ from app.core.tenancy import TenantContext
 from app.modules.assets.infra.models import SoftwareLicenceReminder
 from app.modules.assets.service import licence_expiry, licence_notifications
 from app.shared.events import EventEnvelope
+from app.shared.notifications.ports import LabelRef
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import CONSOLE, Org, World, field_codes, problem
 from tests.db.test_software_installations_api import _asset, _install
@@ -108,7 +109,10 @@ async def test_the_owner_hears_it_and_without_one_the_software_managers_do(world
         context = await source.context(session, licence_notifications.EXPIRY_DUE, envelope)
         assert context is not None
         assert context.relatives[licence_notifications.OWNER] == frozenset({a.tech_a})
-        assert context.variables["software_licence.days_left"] == "7"
+        # Words per language, never a bare number beside a fixed word (plurals: #1056 review).
+        assert context.variables["software_licence.days_left"] == LabelRef(
+            "notice.software_licence.days_7"
+        )
         assert context.link == f"/software?tab=licences&licence={owned['id']}"
         assert not {"cost", "purchase_cost", "keys"} & set(context.variables)
         orphaned = await source.context(

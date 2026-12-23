@@ -53,6 +53,9 @@ export const ar: LabelResource = {
   'notice.sign_in_secret.expired': 'انتهت',
   'notice.sign_in_secret.item_certificate': 'شهادة التوقيع',
   'notice.sign_in_secret.item_client_secret': 'سر العميل',
+  'notice.software_licence.days_30': '30 يومًا',
+  'notice.software_licence.days_60': '60 يومًا',
+  'notice.software_licence.days_7': '7 أيام',
   'notification.answers.answer': 'الإجابة',
   'notification.answers.question': 'السؤال',
   'notification.answers.someone': 'شخص ما',
@@ -1050,11 +1053,11 @@ export const ar: LabelResource = {
   'notification_template.sign_in_secret.expiring.subject':
     'تسجيل الدخول الموحّد {{ record.title }}: صلاحية {{ notice.item }} {{ notice.left }}',
   'notification_template.software_licence.expiry_due.body':
-    'مرحبًا {{ recipient.name }}،\n\nينتهي ترخيص البرنامج {{ record.display_id }} لـ {{ record.title }} في {{ software_licence.expires_on }}، بعد {{ software_licence.days_left }} يومًا. جدّده أو اتركه ينتهي.',
+    'مرحبًا {{ recipient.name }}،\n\nينتهي ترخيص البرنامج {{ record.display_id }} لـ {{ record.title }} في {{ software_licence.expires_on }}، بعد {{ software_licence.days_left }}. جدّده أو اتركه ينتهي.',
   'notification_template.software_licence.expiry_due.in_app':
-    'ينتهي الترخيص بعد {{ software_licence.days_left }} يومًا: {{ record.title }}',
+    'ينتهي الترخيص بعد {{ software_licence.days_left }}: {{ record.title }}',
   'notification_template.software_licence.expiry_due.subject':
-    'ينتهي الترخيص بعد {{ software_licence.days_left }} يومًا: {{ record.display_id }} {{ record.title }}',
+    'ينتهي الترخيص بعد {{ software_licence.days_left }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'مرحبًا {{ recipient.name }}،\n\nانتهى وصول دعم Extravis لـ {{ record.title }} ويجري حذف حسابه. اطّلع على ما أُنجز خلاله: {{ record.link }}',
   'notification_template.support_grant.ended.in_app': 'انتهى وصول الدعم لـ {{ record.title }}',

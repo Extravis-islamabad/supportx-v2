@@ -76,7 +76,8 @@ DECLARE t uuid;
 BEGIN
     FOR t IN SELECT id FROM tenants LOOP
         PERFORM set_config('app.tenant_id', t::text, true);
-        IF EXISTS (SELECT 1 FROM {REMINDERS}) THEN
+        -- tenant_id named too: a migrator that bypasses RLS must still blame the right tenant
+        IF EXISTS (SELECT 1 FROM {REMINDERS} WHERE tenant_id = t) THEN
             RAISE EXCEPTION 'downgrade refused: tenant % has licence reminders (rule 5h)', t;
         END IF;
     END LOOP;

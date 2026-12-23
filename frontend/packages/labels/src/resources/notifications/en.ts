@@ -51,6 +51,9 @@ export const en = {
   'notice.sign_in_secret.expired': 'has run out',
   'notice.sign_in_secret.item_certificate': 'signing certificate',
   'notice.sign_in_secret.item_client_secret': 'client secret',
+  'notice.software_licence.days_30': '30 days',
+  'notice.software_licence.days_60': '60 days',
+  'notice.software_licence.days_7': '7 days',
   'notification.answers.answer': 'Answer',
   'notification.answers.question': 'Question',
   'notification.answers.someone': 'Someone',
@@ -1048,11 +1051,11 @@ export const en = {
   'notification_template.sign_in_secret.expiring.subject':
     'Single sign-on {{ record.title }}: the {{ notice.item }} {{ notice.left }}',
   'notification_template.software_licence.expiry_due.body':
-    'Hello {{ recipient.name }},\n\nThe software licence {{ record.display_id }} for {{ record.title }} expires on {{ software_licence.expires_on }}, in {{ software_licence.days_left }} days. Renew it or let it lapse.',
+    'Hello {{ recipient.name }},\n\nThe software licence {{ record.display_id }} for {{ record.title }} expires on {{ software_licence.expires_on }}, in {{ software_licence.days_left }}. Renew it or let it lapse.',
   'notification_template.software_licence.expiry_due.in_app':
-    'Licence expires in {{ software_licence.days_left }} days: {{ record.title }}',
+    'Licence expires in {{ software_licence.days_left }}: {{ record.title }}',
   'notification_template.software_licence.expiry_due.subject':
-    'Licence expires in {{ software_licence.days_left }} days: {{ record.display_id }} {{ record.title }}',
+    'Licence expires in {{ software_licence.days_left }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'Hello {{ recipient.name }},\n\nThe Extravis support access of {{ record.title }} has ended and their account is being removed. See what was done during it: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
