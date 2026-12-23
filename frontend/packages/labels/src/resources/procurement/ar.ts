@@ -2,13 +2,6 @@ import type { LabelResource } from '../en';
 
 // procurement labels (see ../README.md).
 export const ar: LabelResource = {
-  'action_reason.contract_end_before_start': 'تاريخ الانتهاء قبل تاريخ البدء.',
-  'action_reason.contract_end_required': 'أضف تاريخ انتهاء أولًا: إنه عقد محدد المدة.',
-  'action_reason.contract_open_term_has_end': 'لا يمكن أن يكون للعقد مفتوح المدة تاريخ انتهاء.',
-  'action_reason.purchase_order_line_cost_missing': 'يحتاج كل بند إلى سعر الوحدة أولًا.',
-  'action_reason.purchase_order_no_lines': 'أضف بندًا أولًا.',
-  'action_reason.purchase_order_partly_received': 'وصلت بعض الأصناف بالفعل.',
-  'action_reason.vendor_inactive': 'مورده غير نشط.',
   'contract.action.delete': 'نقل إلى سلة المحذوفات',
   'contract.action.edit': 'تعديل العقد',
   'contract.action.new': 'عقد جديد',
