@@ -16,10 +16,21 @@ export const en = {
   'errors.admin_email_in_use': 'This email address already belongs to another account.',
   'errors.admin_inactive': 'This person is inactive. Reactivate them first.',
   'errors.admin_not_a_technician': 'The administrator must be a technician.',
+  'errors.ai_call_not_found': 'This AI answer does not exist or is not yours.',
+  'errors.ai_feature_off': 'This AI feature is switched off for your organisation.',
   'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
   'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
+  'errors.ai_not_configured':
+    "AI isn't set up on this server. Ask your administrator to connect a model.",
   'errors.ai_output_unsafe':
     "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
+  'errors.ai_record_not_visible': 'You cannot see this record, so AI cannot work on it.',
+  'errors.ai_summary_nothing':
+    'There is nothing to summarise yet: no description, replies or notes.',
+  'errors.ai_unavailable': 'The AI model is not answering. Try again in a moment.',
+  'errors.ai_writing_instruction_required': 'Say what the text should say.',
+  'errors.ai_writing_language_required': 'Choose the language to translate into.',
+  'errors.ai_writing_text_required': 'Write some text first, then ask for help with it.',
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -283,11 +294,70 @@ export const en = {
     'A question on this approval is still open. Wait for the answer, or decide.',
   'errors.client_id_invalid': "Enter the sync app's application (client) ID.",
   'errors.closure_rules': 'Some things are needed before this can be done.',
+  'errors.cmdb_asset_has_ci': 'This asset already has another configuration item.',
+  'errors.cmdb_built_in_locked': 'Built-in types and states keep their code, place and category.',
+  'errors.cmdb_business_view_not_found': 'This business view does not exist, or you cannot see it.',
+  'errors.cmdb_business_view_not_owner':
+    "Only the view's owner or a CMDB administrator can change or remove it.",
+  'errors.cmdb_ci_baseline_not_found':
+    'This configuration item has no such baseline, or it has been deleted.',
+  'errors.cmdb_ci_merged': 'This configuration item was merged into another one.',
+  'errors.cmdb_ci_not_found': 'This configuration item does not exist, or you cannot see it.',
+  'errors.cmdb_ci_restore_merged':
+    'This configuration item was merged into another ({{display_id}}). Restoring it brings it back on its own; nothing moves back.',
+  'errors.cmdb_ci_state_in_use': 'Configuration items still hold this state ({{ci_count}}).',
+  'errors.cmdb_ci_state_not_found': 'This CI state does not exist.',
+  'errors.cmdb_ci_type_change_drops_fields':
+    "The new type doesn't have {{field_count}} fields this CI holds values in. Check what would be dropped, then confirm.",
+  'errors.cmdb_ci_type_has_fields':
+    'Custom fields belong to this type ({{field_count}}). Move or remove them first.',
+  'errors.cmdb_ci_type_in_use':
+    'This type is still used by {{ci_count}} configuration items and {{type_count}} types below it.',
+  'errors.cmdb_ci_type_move_drops_fields':
+    'Moving this type would drop custom values held by {{ci_count}} configuration items. Move or widen those fields first.',
+  'errors.cmdb_ci_type_not_found': 'This CI type does not exist.',
+  'errors.cmdb_ci_version_not_found': 'This configuration item has no version for that time.',
+  'errors.cmdb_downtime_not_found': 'This downtime does not exist, or you cannot see it.',
+  'errors.cmdb_downtime_synced': 'This downtime comes from another record. Change it there.',
   'errors.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.cmdb_import_cell_too_long': 'A cell holds more than 5,000 characters.',
+  'errors.cmdb_import_duplicate_column': 'The file has the same column twice.',
+  'errors.cmdb_import_file_empty': 'The file has no rows.',
+  'errors.cmdb_import_file_not_readable': 'Use a CSV file or an Excel workbook (.xlsx).',
+  'errors.cmdb_import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
+  'errors.cmdb_import_file_too_large': 'The file is larger than {{max_megabytes}} MB.',
+  'errors.cmdb_import_file_unsafe':
+    'The workbook unpacks to far more than its size, so it was not opened.',
+  'errors.cmdb_import_missing_column': 'The file lacks a column this import needs.',
+  'errors.cmdb_import_not_checked': 'Only a checked file can be imported. Check it again.',
+  'errors.cmdb_import_not_found': 'This import was not found.',
+  'errors.cmdb_import_too_many_columns': 'A row has more than 40 columns.',
+  'errors.cmdb_import_too_many_rows': 'The file has more than {{max_rows}} rows.',
+  'errors.cmdb_import_type_required': 'Choose the type of the configuration items in the file.',
+  'errors.cmdb_import_unexpected': 'The import stopped unexpectedly. Try again.',
+  'errors.cmdb_import_unknown_column': "The file has a column this import doesn't know.",
   'errors.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
   'errors.cmdb_import_unknown_state': 'No state has this name or code.',
+  'errors.cmdb_merge_both_assets':
+    'Both configuration items are linked to an asset. Merge the assets first.',
+  'errors.cmdb_merge_same': 'Choose two different configuration items.',
+  'errors.cmdb_merge_types_differ': 'Only configuration items of the same type can be merged.',
+  'errors.cmdb_relationship_exists':
+    '{{display_id}} is already linked with this relationship type.',
+  'errors.cmdb_relationship_not_found': 'This relationship does not exist, or you cannot see it.',
+  'errors.cmdb_relationship_self': 'A CI cannot be linked to itself.',
+  'errors.cmdb_relationship_target_denied':
+    'You cannot change {{display_id}}, so it cannot be linked or unlinked here.',
+  'errors.cmdb_relationship_type_in_use':
+    'This relationship type is still used by {{relationship_count}} relationships.',
+  'errors.cmdb_relationship_type_not_found': 'This relationship type does not exist.',
+  'errors.cmdb_sync_author_restricted':
+    'Only someone who sees every asset and every CI can make or change sync rules.',
+  'errors.cmdb_sync_rule_not_found': 'This sync rule does not exist.',
+  'errors.cmdb_sync_run_not_found': 'This sync run does not exist.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
+  'errors.command_not_pending': 'That step is not waiting for an answer.',
   'errors.config_version_not_found': 'That version is no longer kept.',
   'errors.config_version_redacted':
     'That version held a secret, which history never keeps, so it cannot be restored. Change the current version instead.',
@@ -432,10 +502,12 @@ export const en = {
   'errors.erasure_step_failed': 'A step of the erasure did not work. It will try again.',
   'errors.erasure_storage_unavailable':
     'The file store could not be reached to delete report exports. The erasure will try again.',
+  'errors.fast_forward_range': 'Move the clock on by between 1 second and {{max}} seconds.',
   'errors.field.above_maximum': 'Maximum is {{max}}.',
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_feature_unknown': 'Choose only features from the list.',
   'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
   'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
   'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
@@ -449,6 +521,10 @@ export const en = {
     'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
   'errors.field.ai_mask_pattern_unsupported':
     'Look-behind and inline flags such as (?i) are not allowed.',
+  'errors.field.ai_retention_out_of_range': 'Keep the text between 1 and 365 days.',
+  'errors.field.ai_summary_source_unknown':
+    'Choose from the description, replies, public notes and private notes.',
+  'errors.field.ai_summary_sources_empty': 'Choose at least one part for summaries to read.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
@@ -586,9 +662,30 @@ export const en = {
     'That incident has children of its own, so it cannot become a child.',
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
+  'errors.field.cmdb_ci_type_loop': 'A type cannot sit below itself.',
+  'errors.field.cmdb_ci_type_too_deep': 'The type tree cannot go deeper here.',
+  'errors.field.cmdb_import_ambiguous':
+    'More than one configuration item you can see has this name. Use its CI ID.',
   'errors.field.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.field.cmdb_import_not_permitted': 'You may not change this configuration item.',
+  'errors.field.cmdb_import_relationship_type_unknown':
+    'There is no relationship type with this code.',
   'errors.field.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
   'errors.field.cmdb_import_unknown_state': 'No state has this name or code.',
+  'errors.field.cmdb_not_business_service': 'Only a business service has subscribers.',
+  'errors.field.cmdb_relationship_not_allowed':
+    'This relationship type cannot join these two kinds of CI.',
+  'errors.field.cmdb_relationship_self': 'A CI cannot be linked to itself.',
+  'errors.field.cmdb_source_hand_first': 'Changes made by hand must come first here.',
+  'errors.field.cmdb_source_order_incomplete': 'List every source once.',
+  'errors.field.cmdb_source_too_many_overrides': 'Too many fields have an order of their own.',
+  'errors.field.cmdb_source_unknown_attribute': 'There is no such CI field.',
+  'errors.field.cmdb_sync_field_map_too_long': 'A rule can map at most 50 fields.',
+  'errors.field.cmdb_sync_field_not_syncable': 'This asset field cannot be synced.',
+  'errors.field.cmdb_sync_item_refused': 'The CI could not be saved for this asset.',
+  'errors.field.cmdb_sync_kind_mismatch': 'These two fields hold different kinds of value.',
+  'errors.field.cmdb_sync_name_required': 'Choose the asset field that gives the CI its name.',
+  'errors.field.cmdb_sync_target_unknown': 'This CI field cannot be filled by a sync rule.',
   'errors.field.code_taken': 'Another one already uses this code.',
   'errors.field.column_not_sortable':
     "Records can't be sorted by this column, as it can hold several values.",
@@ -665,6 +762,7 @@ export const en = {
     "Addresses under this installation's own domain are given automatically.",
   'errors.field.domain_single_label': 'Enter a full domain, such as example.com.',
   'errors.field.domains_too_many': "You've reached the limit of domains.",
+  'errors.field.downtime_too_long': 'A downtime can last at most a year.',
   'errors.field.draft_not_values': 'A draft keeps form values only.',
   'errors.field.draft_too_large': 'This draft is too large to keep.',
   'errors.field.due_in_past': 'Choose a moment in the future.',
@@ -991,6 +1089,8 @@ export const en = {
   'errors.field.role_disabled': 'This role is retired: it cannot be given to anyone new.',
   'errors.field.role_held_by_record':
     "This role follows the record's own field. Change it in the details panel.",
+  'errors.field.row_conflict':
+    'This row clashes with an existing configuration item, so it was not added.',
   'errors.field.rule_too_deep': 'Conditions nest at most three levels.',
   'errors.field.same_as_resolution_update_only':
     'Only an update target can use the resolution target’s calendar.',
@@ -1427,6 +1527,10 @@ export const en = {
   'errors.list_body_too_large':
     'This list request is too large. Make the filter shorter and try again.',
   'errors.list_not_found': 'This list does not keep settings.',
+  'errors.live_call_needs_record':
+    'A live call needs a test run on a record, not on sample values.',
+  'errors.live_call_not_allowed': 'Only a webhook or notify step can make a live call from a test.',
+  'errors.live_call_used': 'This test run has already made its one live call.',
   'errors.login_failed': 'Sign-in did not complete. Please try again.',
   'errors.login_not_this_browser':
     'This sign-in was started in another browser or has expired. Please sign in again here.',
@@ -1493,6 +1597,7 @@ export const en = {
   'errors.monitoring_policy_not_found': 'This connection has no problem policy.',
   'errors.monitoring_webhook_body_invalid': "The delivery isn't a list of problems.",
   'errors.monitoring_webhook_refused': "This delivery isn't accepted.",
+  'errors.name_invalid': 'Give it a name of up to 200 characters.',
   'errors.name_taken': 'This name is already used.',
   'errors.network_error':
     'SupportX cannot be reached right now. Check your connection; we will keep trying.',
@@ -1502,6 +1607,8 @@ export const en = {
   'errors.node_not_mapped': 'A step this run is at has no place in the new version: map it to one.',
   'errors.not_a_member': 'You are not a member of that organisation.',
   'errors.not_a_person': 'This is a service identity, not a person: it has no cost per hour.',
+  'errors.not_a_service_identity':
+    'Only a workflow’s or connector’s own identity can be changed here.',
   'errors.not_acceptable': 'The requested format is not supported.',
   'errors.not_an_approver': 'You are not one of the approvers here, so you can’t decide this.',
   'errors.not_cancelable_from_here': 'It cannot be cancelled from where it is now.',
@@ -1554,6 +1661,7 @@ export const en = {
   'errors.password_reset_not_signed_in':
     'This person has not signed in yet. Send them an invitation instead.',
   'errors.payload_too_large': 'What was sent is too large to accept. Send less, or a smaller file.',
+  'errors.pdf_not_available': 'PDF export is not available on this server.',
   'errors.people_import_file_not_readable': 'Use a CSV file or an Excel workbook ({{xlsx}}).',
   'errors.people_import_file_too_large': 'The file is larger than 5 MB.',
   'errors.people_import_file_unsafe':
@@ -1620,6 +1728,7 @@ export const en = {
   'errors.recipient_refused': 'The mail server refused the recipient.',
   'errors.record_closed': 'Closed and cancelled records cannot be changed.',
   'errors.record_not_editable': 'You need to be able to edit the record to do this.',
+  'errors.record_not_found': 'That record was not found, or you cannot see it.',
   'errors.reference_copied': 'Reference copied',
   'errors.reference_is': 'Reference: {{reference}}',
   'errors.release_not_failed':
@@ -1666,6 +1775,7 @@ export const en = {
   'errors.role_not_found': 'This role was not found.',
   'errors.rule_not_found': 'This rule no longer exists.',
   'errors.rule_refused': '{{message}}',
+  'errors.sample_too_large': 'Use at most {{max}} sample values.',
   'errors.saved_search_limit': 'You have reached the limit of saved searches. Delete one first.',
   'errors.saved_search_not_found': 'This saved search does not exist.',
   'errors.saved_view_not_found': 'This saved view no longer exists, or it is not yours.',
@@ -1677,6 +1787,8 @@ export const en = {
   'errors.service_category_not_found': 'This category does not exist.',
   'errors.service_identity_managed':
     'This is a connector’s own identity. Change it from Admin › Integrations.',
+  'errors.service_identity_role_not_allowed':
+    'A workflow or connector cannot hold this role: it would let it change who may do what.',
   'errors.service_identity_roles_elsewhere':
     'A workflow’s or connector’s own identity gets its roles from its own settings, not here.',
   'errors.service_unavailable': 'The service is temporarily unavailable. Please try again shortly.',
@@ -1828,6 +1940,8 @@ export const en = {
     'All technician seats in your organisation’s plan are in use. Ask your administrator to free a seat or add more.',
   'errors.technicians_only': 'Only technicians can see other users.',
   'errors.template_not_found': 'That template no longer exists.',
+  'errors.templates_not_found':
+    'Some of the templates are not templates of this record type here ({{count}}).',
   'errors.tenant_admin_is_technician':
     'A tenant administrator stays a technician. Remove the administrator role first.',
   'errors.tenant_has_an_admin': 'This organisation already has an administrator.',
@@ -1835,6 +1949,7 @@ export const en = {
   'errors.tenant_not_provisioned':
     'Your organisation is not set up in SupportX yet. Please contact your administrator.',
   'errors.tenant_suspended': 'Your organisation’s access is suspended.',
+  'errors.test_answer_one_of': 'Answer one thing at a time: a step, a change or the clock.',
   'errors.timer_not_running': 'You have no timer running on this record.',
   'errors.timer_record_done':
     'This record is resolved or closed. Log the time as a worklog instead.',
@@ -1890,11 +2005,30 @@ export const en = {
   'errors.work_item_view_not_found':
     'This saved view no longer exists, or it is not shared with you.',
   'errors.work_item_worklog_not_found': 'This worklog no longer exists.',
+  'errors.workflow_already_running': 'This workflow is already running on this record.',
+  'errors.workflow_disabled': 'This workflow is switched off, so it cannot start.',
+  'errors.workflow_file_other_tenant':
+    'This file comes from another organisation, so the people, groups and templates it names are not yours. Import it where it was exported.',
+  'errors.workflow_file_too_large': 'This file is too large (the limit is {{max}} bytes).',
+  'errors.workflow_has_problems': 'Fix the workflow’s problems before publishing it.',
+  'errors.workflow_has_running_instances':
+    'This workflow still has live runs ({{count}}). Disable it instead, or stop them first.',
   'errors.workflow_instance_changed':
     'This workflow changed since you opened it. Reload and try again.',
   'errors.workflow_instance_not_found': 'This workflow run was not found.',
   'errors.workflow_job_not_found': 'This job was not found.',
+  'errors.workflow_move_without_action':
+    'This workflow step moves the record but names no status move. Choose one in the workflow.',
+  'errors.workflow_name_taken': 'A workflow with this name already exists for this record type.',
+  'errors.workflow_not_found': 'The workflow was not found.',
+  'errors.workflow_not_published': 'Publish the workflow first.',
+  'errors.workflow_test_run_changed':
+    'This test run moved on since you opened it. Reload and try again.',
+  'errors.workflow_test_run_not_found': 'This test run was not found.',
+  'errors.workflow_unreadable':
+    'This draft cannot be read as a workflow yet. Fix its problems first.',
   'errors.workflow_version_not_found': 'That version of the workflow was not found.',
+  'errors.workflow_wrong_record_type': 'This workflow is for another kind of record.',
   'errors.worklog_record_closed': "Time can't be logged or changed on a closed record here.",
   'errors.would_lose_access':
     'After this change you will no longer see {{display_id}}. Confirm to hand it over.',

@@ -1080,7 +1080,6 @@ export const en = {
   'my_assets.none_bookable': 'Nothing to book.',
   'my_assets.none_hint': 'Equipment and licences given to you show up here.',
   'my_assets.report_issue': 'Report an issue',
-  'my_assets.title': 'My assets',
   'report_field.parent_asset_id': 'Parent asset',
   'software.add_category': 'Add category',
   'software.add_manufacturer': 'Add manufacturer',

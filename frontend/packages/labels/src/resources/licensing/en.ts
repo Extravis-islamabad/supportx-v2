@@ -3,17 +3,6 @@ export const en = {
   'edition.enterprise': 'Enterprise',
   'edition.essentials': 'Essentials',
   'edition.professional': 'Professional',
-  'entitlement_reason.expired': 'The licence or subscription has expired.',
-  'entitlement_reason.licence_binding':
-    "This installation's licence binding could not be confirmed, so SupportX is read-only. Contact Extravis to re-issue the licence.",
-  'entitlement_reason.licence_mismatch': 'The licence does not match this installation.',
-  'entitlement_reason.licence_refused':
-    'The licence could not be verified, so SupportX is read-only. Import a valid licence.',
-  'entitlement_reason.maintenance_expired':
-    "This release is newer than the licence's maintenance period, so SupportX is read-only. Import a renewed licence.",
-  'entitlement_reason.no_entitlement': 'No subscription or licence is set up.',
-  'entitlement_reason.not_yet_valid': 'The licence is not valid yet.',
-  'entitlement_reason.suspended': 'The subscription is suspended.',
   'entitlement_state.active': 'Active',
   'entitlement_state.grace': 'Grace period',
   'entitlement_state.invalid': 'No valid licence',
@@ -50,28 +39,6 @@ export const en = {
   'feature.siem_stream': 'Security Monitoring Stream',
   'feature.sla': 'Service Level Agreements',
   'feature.workflows': 'Visual Workflows',
-  'licence.ask_admin': 'Ask your administrator about upgrading the plan.',
-  'licence.expiry_warning_next':
-    'Renew it before then. After it ends there is a grace period, then read-only mode, where people can still view and export their data.',
-  'licence.expiry_warning_one': 'Your licence ends in {{count}} day.',
-  'licence.expiry_warning_other': 'Your licence ends in {{count}} days.',
-  'licence.grace_banner_one':
-    'Your licence needs attention: {{count}} day left before read-only mode.',
-  'licence.grace_banner_other':
-    'Your licence needs attention: {{count}} days left before read-only mode.',
-  'licence.grace_warning':
-    'Licence warning: renew before the grace period ends to avoid read-only mode.',
-  'licence.limit_warning': '{{limit}}: {{used}} of {{total}} used.',
-  'licence.limit_warning_next':
-    'When all are used, adding more is refused. Free some up or ask Extravis to raise the limit.',
-  'licence.locked': 'Not in your plan',
-  'licence.read_only_action': 'Not available in read-only mode. Viewing and export still work.',
-  'licence.read_only_banner':
-    'Read-only mode: you can view and export data. Changes are paused until the licence is renewed.',
-  'licence.read_only_paused': 'Paused until the licence is renewed:',
-  'licence.read_only_paused_note':
-    'Incoming mail, MonetX alerts, SLA timers and security tasks keep running.',
-  'licence.upgrade_hint': 'Not included in your plan. Contact Extravis to upgrade.',
   'licence_page.days_one': '{{count}} day',
   'licence_page.days_other': '{{count}} days',
   'licence_page.edition': 'Edition',
@@ -93,18 +60,4 @@ export const en = {
   'licence_page.usage': 'Usage',
   'licence_page.used_of': '{{used}} of {{limit}}',
   'licence_page.used_unlimited': '{{used}}, no limit',
-  'limit.ai_agent_runs_per_month': 'AI agent runs per month',
-  'limit.assets': 'Managed assets',
-  'limit.desks': 'Desks',
-  'limit.msp_customers': 'MSP customers',
-  'limit.storage_gb': 'File storage (GB)',
-  'limit.technicians': 'Technicians',
-  'read_only_paused.ai': 'AI summaries, suggestions and indexing',
-  'read_only_paused.automations': 'Automations and workflows',
-  'read_only_paused.queued_jobs': 'Imports and bulk jobs (refused; run them again after renewal)',
-  'read_only_paused.reminders': 'Reminders and notices',
-  'read_only_paused.reports': 'Scheduled reports',
-  'read_only_paused.sla_actions': 'Automatic SLA actions (SLA timers and alerts keep running)',
-  'read_only_paused.surveys': 'Survey sending',
-  'read_only_paused.topology_import': 'MonetX topology import',
 } as const;

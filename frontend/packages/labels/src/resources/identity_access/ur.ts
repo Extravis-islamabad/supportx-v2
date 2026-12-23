@@ -98,12 +98,6 @@ export const ur: LabelResource = {
     'آپ کے رولز کے لیے اختیاری، اور تجویز کردہ: تصدیقی ایپ کا کوڈ پاس ورڈ لیک ہونے پر بھی آپ کا اکاؤنٹ محفوظ رکھتا ہے۔',
   'account.mfa.policy.required':
     'آپ کے رولز کے لیے لازمی: پاس ورڈ کے بعد آپ تصدیقی ایپ کا کوڈ درج کرتے ہیں۔',
-  'account.mfa.reminder':
-    'آپ کی تنظیم دو مرحلہ سائن اِن لازمی کرتی ہے۔ اسے {{date}} تک سیٹ اپ کریں؛ اس کے بعد کچھ اور کرنے سے پہلے آپ سے کہا جائے گا۔',
-  'account.mfa.reminder_close': 'اگلے سائن اِن تک یہ یاد دہانی چھپائیں',
-  'account.mfa.reminder_short': 'دو مرحلہ سائن اِن {{date}} تک درکار',
-  'account.mfa.set_up': 'دو مرحلہ سائن اِن سیٹ اپ کریں',
-  'account.mfa.set_up_short': 'سیٹ اپ کریں',
   'account.mfa.title': 'دو مرحلہ سائن اِن',
   'account.password': 'پاس ورڈ',
   'account.recent': 'حالیہ سائن اِن',
@@ -209,15 +203,6 @@ export const ur: LabelResource = {
   'api_keys.title': 'API کلیدیں',
   'api_keys.unused': 'غیر استعمال شدہ',
   'api_keys.used_from': '{{when}}، {{address}} سے',
-  'auth.checking_session': 'آپ کا سیشن چیک کیا جا رہا ہے…',
-  'auth.redirecting_to_login': 'سائن اِن کی طرف بھیجا جا رہا ہے…',
-  'auth.retry': 'دوبارہ کوشش کریں',
-  'auth.session_error': 'ہم آپ کا سیشن لوڈ نہیں کر سکے۔',
-  'auth.sign_in_again': 'دوبارہ سائن اِن کریں',
-  'auth.sign_out': 'سائن آؤٹ',
-  'auth.switch_tenant': 'ادارہ تبدیل کریں',
-  'auth.switch_to': '{{tenant}} پر جائیں',
-  'auth.tenant_switched': 'اب آپ {{tenant}} میں کام کر رہے ہیں۔',
   'availability.available': 'دستیاب',
   'availability.away': 'غیر حاضر',
   'availability.group_members': 'اراکین اور دستیابی',
@@ -1430,16 +1415,6 @@ export const ur: LabelResource = {
   'readiness_check.session_keys': 'سائن اِن کی کلیدیں',
   'readiness_status.not_ready': 'تیار نہیں',
   'readiness_status.ready': 'تیار',
-  'reauth.back': 'SupportX پر واپس جائیں',
-  'reauth.body':
-    'اس تبدیلی کے لیے حال ہی میں سائن اِن ضروری ہے۔ نئی ونڈو میں دوبارہ سائن اِن کریں، آپ کے مکمل کرتے ہی تبدیلی ہو جائے گی۔',
-  'reauth.close_window': 'آپ یہ ونڈو بند کر سکتے ہیں۔',
-  'reauth.confirm': 'دوبارہ سائن اِن کریں',
-  'reauth.done_failed': 'آپ کی شناخت کی تصدیق نہیں ہو سکی۔ کچھ بھی تبدیل نہیں ہوا۔',
-  'reauth.done_ok': 'شکریہ، آپ کی تصدیق ہو گئی۔',
-  'reauth.title': 'تصدیق کریں کہ یہ آپ ہیں',
-  'reauth.waiting':
-    'کھلنے والی ونڈو میں سائن اِن مکمل کریں۔ آپ کے مکمل کرتے ہی یہ پیغام خود بند ہو جائے گا۔',
   'resource_access.add': 'اصول شامل کریں',
   'resource_access.add_title': '{{resource}} کے لیے نیا اصول',
   'resource_access.all_must_hold': 'ریکارڈ تب گزرتا ہے جب وہ یہاں چنی گئی ہر چیز سے ملتا ہو۔',
@@ -1473,69 +1448,6 @@ export const ur: LabelResource = {
   'resource_access_criterion.type_ids': 'کنفیگریشن آئٹم کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_resource.asset': 'اثاثے',
   'resource_access_resource.ci': 'کنفیگریشن آئٹمز',
-  'role.asset_manager': 'اثاثہ مینیجر',
-  'role.asset_manager.description':
-    'پوری تنظیم کے اثاثوں، CMDB، سافٹ ویئر لائسنسوں اور دریافت کے نتائج کا انتظام کرتا ہے۔',
-  'role.asset_manager.scope': 'تمام اثاثے',
-  'role.auditor': 'آڈیٹر',
-  'role.auditor.description':
-    'آڈٹ لاگ پڑھتا، تلاش کرتا، برآمد کرتا اور اس کی تصدیق کرتا ہے اور رسائی کی ترتیبات پڑھتا ہے؛ کچھ تبدیل نہیں کرتا۔',
-  'role.auditor.scope': 'آڈٹ لاگ، صرف پڑھنے کے لیے',
-  'role.change_manager': 'تبدیلی مینیجر',
-  'role.change_manager.description':
-    'تبدیلیوں کو درخواست سے جائزے تک چلاتا ہے اور تبدیلی کے مشاورتی بورڈ کا شیڈول بناتا ہے۔',
-  'role.change_manager.scope': 'تمام تبدیلیاں',
-  'role.department_viewer': 'شعبہ ناظر',
-  'role.department_viewer.description':
-    'پورٹل میں اپنے شعبے کی درخواستیں صرف پڑھنے کے لیے اور تکنیکی تفصیلات کے بغیر دیکھتا ہے۔',
-  'role.department_viewer.scope': 'صرف اپنا شعبہ',
-  'role.knowledge_manager': 'نالج مینیجر',
-  'role.knowledge_manager.description':
-    'پوری تنظیم کے لیے نالج کے مضامین لکھتا، ان کا جائزہ لیتا اور انہیں شائع کرتا ہے۔',
-  'role.knowledge_manager.scope': 'تمام علمی مضامین',
-  'role.problem_manager': 'مسائل کا منتظم',
-  'role.problem_manager.description':
-    'مسائل کا انتظام چلاتا ہے: ہر مسئلہ دیکھتا، اس پر کام کرتا، تفویض کرتا، منظور اور بند کرتا ہے، بشمول بنیادی وجہ اور معلوم خرابیاں، اور متعلقہ واقعات پڑھتا ہے۔',
-  'role.problem_manager.scope': 'تمام مسائل',
-  'role.purchase_manager': 'خریداری اور معاہدہ مینیجر',
-  'role.purchase_manager.description': 'خریداریوں، فروشندگان اور معاہدوں کی دیکھ بھال کرتا ہے۔',
-  'role.purchase_manager.scope': 'تمام خریداریاں اور معاہدے',
-  'role.release_manager': 'ریلیز مینیجر',
-  'role.release_manager.description':
-    'ریلیزز کو ان کے مراحل سے گزارتا ہے اور مراحل کے کردار تفویض کرتا ہے۔',
-  'role.release_manager.scope': 'تمام ریلیزز',
-  'role.report_viewer': 'رپورٹ دیکھنے والا',
-  'role.report_viewer.description':
-    'ہر واقعہ اور درخواست اور ان کی رپورٹس پڑھتا ہے، بغیر کچھ بدلے۔',
-  'role.report_viewer.scope': 'تمام واقعات اور درخواستیں، صرف پڑھنے کے لیے',
-  'role.requester': 'درخواست گزار',
-  'role.requester.description':
-    'اپنی درخواستیں درج کرتا اور ان پر نظر رکھتا ہے، اور علمی ذخیرہ پڑھتا ہے۔',
-  'role.requester.scope': 'اپنی درخواستیں',
-  'role.security_admin': 'سکیورٹی ایڈمنسٹریٹر',
-  'role.security_admin.description':
-    'سائن اِن اور سکیورٹی: سنگل سائن آن، پاس ورڈ، ایم ایف اے، سیشن اور دعوت نامے؛ ریکارڈز تک رسائی نہیں۔',
-  'role.security_admin.scope': 'سائن اِن اور سیکیورٹی کی ترتیبات',
-  'role.service_desk_manager': 'سروس ڈیسک مینیجر',
-  'role.service_desk_manager.description':
-    'سروس ڈیسک چلاتا ہے: ہر واقعہ اور درخواست، ڈیسک کے SLA، آٹومیشن، رپورٹس اور اعلانات۔',
-  'role.service_desk_manager.scope': 'سروس ڈیسک کے تمام ریکارڈ',
-  'role.site_admin': 'سائٹ ایڈمنسٹریٹر',
-  'role.site_admin.description':
-    'ایک سائٹ کی دیکھ بھال کرتا ہے: اس کے واقعات اور درخواستیں، لوگ، اثاثے اور اعلانات۔',
-  'role.site_admin.scope': 'ایک سائٹ',
-  'role.team_lead': 'ٹیم لیڈ',
-  'role.team_lead.description':
-    'اپنے گروپس کے واقعات، درخواستوں اور مسائل پر کام کرتا ہے اور صرف انہی گروپس کا انتظام کرتا ہے جن کی وہ قیادت کرتا ہے؛ تبدیلیاں، اثاثے اور CMDB دیکھتا ہے۔',
-  'role.team_lead.scope': 'وہ گروپس جن کی وہ قیادت کرتا ہے',
-  'role.technician': 'ٹیکنیشن',
-  'role.technician.description':
-    'درخواستوں، مسائل، تبدیلیوں اور اثاثوں پر کام کرتا ہے؛ علمی ذخیرہ پڑھتا ہے۔',
-  'role.technician.scope': 'اپنے گروپس اور اپنے ریکارڈ',
-  'role.tenant_admin': 'ادارہ منتظم',
-  'role.tenant_admin.description':
-    'پلان میں موجود ہر چیز تک مکمل رسائی، بشمول صارفین، کردار اور ترتیبات۔',
-  'role.tenant_admin.scope': 'سب کچھ',
   'roles.col.name': 'کردار',
   'roles.col.type': 'قسم',
   'roles.col.users': 'صارفین',

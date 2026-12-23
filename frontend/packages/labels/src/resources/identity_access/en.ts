@@ -94,12 +94,6 @@ export const en = {
     'Optional for your roles, and recommended: a code from an authenticator app keeps your account safe even if your password leaks.',
   'account.mfa.policy.required':
     'Required for your roles: after your password, you enter a code from an authenticator app.',
-  'account.mfa.reminder':
-    'Your organisation requires two-step sign-in. Set it up by {{date}}; after that you will be asked to before anything else.',
-  'account.mfa.reminder_close': 'Hide this reminder until you next sign in',
-  'account.mfa.reminder_short': 'Two-step sign-in due {{date}}',
-  'account.mfa.set_up': 'Set up two-step sign-in',
-  'account.mfa.set_up_short': 'Set up',
   'account.mfa.title': 'Two-step sign-in',
   'account.password': 'Password',
   'account.recent': 'Recent sign-ins',
@@ -202,15 +196,6 @@ export const en = {
   'api_keys.title': 'API keys',
   'api_keys.unused': 'Unused',
   'api_keys.used_from': '{{when}} from {{address}}',
-  'auth.checking_session': 'Checking your session…',
-  'auth.redirecting_to_login': 'Redirecting to sign in…',
-  'auth.retry': 'Try again',
-  'auth.session_error': 'We could not load your session.',
-  'auth.sign_in_again': 'Sign in again',
-  'auth.sign_out': 'Sign out',
-  'auth.switch_tenant': 'Switch organisation',
-  'auth.switch_to': 'Switch to {{tenant}}',
-  'auth.tenant_switched': 'You are now working in {{tenant}}.',
   'availability.available': 'Available',
   'availability.away': 'Away',
   'availability.group_members': 'Members and availability',
@@ -1434,16 +1419,6 @@ export const en = {
   'readiness_check.session_keys': 'Sign-in keys',
   'readiness_status.not_ready': 'Not ready',
   'readiness_status.ready': 'Ready',
-  'reauth.back': 'Back to SupportX',
-  'reauth.body':
-    'This change needs a recent sign-in. Sign in again in a new window, and the change goes ahead as soon as you are done.',
-  'reauth.close_window': 'You can close this window.',
-  'reauth.confirm': 'Sign in again',
-  'reauth.done_failed': 'We could not confirm it is you. Nothing was changed.',
-  'reauth.done_ok': 'Thank you, you are confirmed.',
-  'reauth.title': 'Confirm it is you',
-  'reauth.waiting':
-    'Finish signing in in the window that opened. This message closes by itself when you are done.',
   'resource_access.add': 'Add rule',
   'resource_access.add_title': 'New rule for {{resource}}',
   'resource_access.all_must_hold': 'A record passes when it matches everything you choose here.',
@@ -1477,69 +1452,6 @@ export const en = {
   'resource_access_criterion.type_ids': 'CI types (and their subtypes)',
   'resource_access_resource.asset': 'Assets',
   'resource_access_resource.ci': 'Configuration items',
-  'role.asset_manager': 'Asset manager',
-  'role.asset_manager.description':
-    'Manages assets, the CMDB, software licences and discovery results for the whole organisation.',
-  'role.asset_manager.scope': 'Every asset',
-  'role.auditor': 'Auditor',
-  'role.auditor.description':
-    'Reads, searches, exports and verifies the audit log and reads access settings; changes nothing.',
-  'role.auditor.scope': 'The audit log, read-only',
-  'role.change_manager': 'Change manager',
-  'role.change_manager.description':
-    'Runs changes from request to review and schedules the change advisory board.',
-  'role.change_manager.scope': 'Every change',
-  'role.department_viewer': 'Department viewer',
-  'role.department_viewer.description':
-    'Sees their own department’s requests in the portal, read-only and without technician details.',
-  'role.department_viewer.scope': 'Their own department',
-  'role.knowledge_manager': 'Knowledge manager',
-  'role.knowledge_manager.description':
-    'Writes, reviews and publishes knowledge articles for the whole organisation.',
-  'role.knowledge_manager.scope': 'All knowledge articles',
-  'role.problem_manager': 'Problem manager',
-  'role.problem_manager.description':
-    'Runs problem management: sees, works, assigns, approves and closes every problem, including its root cause and known errors, and reads the incidents they are about.',
-  'role.problem_manager.scope': 'Every problem',
-  'role.purchase_manager': 'Purchase and contract manager',
-  'role.purchase_manager.description': 'Looks after purchases, vendors and contracts.',
-  'role.purchase_manager.scope': 'Every purchase and contract',
-  'role.release_manager': 'Release manager',
-  'role.release_manager.description':
-    'Runs releases through their stages and assigns the stage roles.',
-  'role.release_manager.scope': 'Every release',
-  'role.report_viewer': 'Report viewer',
-  'role.report_viewer.description':
-    'Reads every incident and request and their reports, without changing anything.',
-  'role.report_viewer.scope': 'Every incident and request, read-only',
-  'role.requester': 'Requester',
-  'role.requester.description':
-    'Raises and follows their own requests and reads the knowledge base.',
-  'role.requester.scope': 'Their own requests',
-  'role.security_admin': 'Security administrator',
-  'role.security_admin.description':
-    'Sign-in and security: single sign-on, passwords, MFA, sessions and invitations; no access to records.',
-  'role.security_admin.scope': 'Sign-in and security settings',
-  'role.service_desk_manager': 'Service desk manager',
-  'role.service_desk_manager.description':
-    'Runs the service desk: every incident and request, the desk’s SLAs, automation, reports and announcements.',
-  'role.service_desk_manager.scope': 'Every desk record',
-  'role.site_admin': 'Site administrator',
-  'role.site_admin.description':
-    'Looks after one site: its incidents and requests, people, assets and announcements.',
-  'role.site_admin.scope': 'One site',
-  'role.team_lead': 'Team lead',
-  'role.team_lead.description':
-    'Works the incidents, requests and problems of their groups and manages only the groups they lead; views changes, assets and the CMDB.',
-  'role.team_lead.scope': 'The groups they lead',
-  'role.technician': 'Technician',
-  'role.technician.description':
-    'Works requests, problems, changes and assets; reads the knowledge base.',
-  'role.technician.scope': 'Their groups and their own records',
-  'role.tenant_admin': 'Tenant administrator',
-  'role.tenant_admin.description':
-    'Full access to everything in the plan, including users, roles and settings.',
-  'role.tenant_admin.scope': 'Everything',
   'roles.col.name': 'Role',
   'roles.col.type': 'Type',
   'roles.col.users': 'Users',

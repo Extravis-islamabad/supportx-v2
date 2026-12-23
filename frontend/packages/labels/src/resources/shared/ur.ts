@@ -10,6 +10,12 @@ export const ur: LabelResource = {
   'about.open': 'SupportX کے بارے میں',
   'about.version': 'ورژن {{version}}',
   'about.version_unavailable': 'سرور کا ورژن ابھی دستیاب نہیں ہے۔',
+  'account.mfa.reminder':
+    'آپ کی تنظیم دو مرحلہ سائن اِن لازمی کرتی ہے۔ اسے {{date}} تک سیٹ اپ کریں؛ اس کے بعد کچھ اور کرنے سے پہلے آپ سے کہا جائے گا۔',
+  'account.mfa.reminder_close': 'اگلے سائن اِن تک یہ یاد دہانی چھپائیں',
+  'account.mfa.reminder_short': 'دو مرحلہ سائن اِن {{date}} تک درکار',
+  'account.mfa.set_up': 'دو مرحلہ سائن اِن سیٹ اپ کریں',
+  'account.mfa.set_up_short': 'سیٹ اپ کریں',
   'actions.add': 'شامل کریں',
   'actions.cancel': 'منسوخ کریں',
   'actions.close': 'بند کریں',
@@ -68,6 +74,15 @@ export const ur: LabelResource = {
   'approval_subject_outcome.approved': 'منظور شدہ',
   'approval_subject_outcome.canceled': 'منسوخ',
   'approval_subject_outcome.rejected': 'مسترد',
+  'auth.checking_session': 'آپ کا سیشن چیک کیا جا رہا ہے…',
+  'auth.redirecting_to_login': 'سائن اِن کی طرف بھیجا جا رہا ہے…',
+  'auth.retry': 'دوبارہ کوشش کریں',
+  'auth.session_error': 'ہم آپ کا سیشن لوڈ نہیں کر سکے۔',
+  'auth.sign_in_again': 'دوبارہ سائن اِن کریں',
+  'auth.sign_out': 'سائن آؤٹ',
+  'auth.switch_tenant': 'ادارہ تبدیل کریں',
+  'auth.switch_to': '{{tenant}} پر جائیں',
+  'auth.tenant_switched': 'اب آپ {{tenant}} میں کام کر رہے ہیں۔',
   'board.count_of': '{{total}} میں سے {{shown}}',
   'board.move_to': 'منتقل کریں…',
   'check_status.failed': 'ناکام',
@@ -99,6 +114,17 @@ export const ur: LabelResource = {
   'dev.toast_sample': 'نمونہ پیغام',
   'dev.toasts': 'اطلاعات دکھائیں (کھلی رہیں)',
   'dev.write_button': 'ترمیم کریں (لکھنے کی کارروائی)',
+  'entitlement_reason.expired': 'لائسنس یا سبسکرپشن کی میعاد ختم ہو گئی ہے۔',
+  'entitlement_reason.licence_binding':
+    'اس انسٹالیشن کے لائسنس کی وابستگی کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ لائسنس دوبارہ جاری کروانے کے لیے Extravis سے رابطہ کریں۔',
+  'entitlement_reason.licence_mismatch': 'لائسنس اس انسٹالیشن سے مطابقت نہیں رکھتا۔',
+  'entitlement_reason.licence_refused':
+    'لائسنس کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ درست لائسنس امپورٹ کریں۔',
+  'entitlement_reason.maintenance_expired':
+    'یہ ریلیز لائسنس کی مینٹیننس مدت سے نئی ہے، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ تجدید شدہ لائسنس امپورٹ کریں۔',
+  'entitlement_reason.no_entitlement': 'کوئی سبسکرپشن یا لائسنس ترتیب نہیں دیا گیا۔',
+  'entitlement_reason.not_yet_valid': 'لائسنس ابھی مؤثر نہیں ہوا۔',
+  'entitlement_reason.suspended': 'سبسکرپشن معطل ہے۔',
   'filter.add': 'شرط شامل کریں',
   'filter.days': 'دن',
   'filter.field': 'فیلڈ',
@@ -190,6 +216,35 @@ export const ur: LabelResource = {
   'layout.tabs_later': 'اگلے ٹیب',
   'layout.unstar': 'پسندیدہ سے ہٹائیں',
   'layout.view': 'دیکھیں',
+  'licence.ask_admin': 'پلان اپ گریڈ کرنے کے بارے میں اپنے منتظم سے پوچھیں۔',
+  'licence.expiry_warning_next':
+    'اس سے پہلے اس کی تجدید کریں۔ ختم ہونے کے بعد رعایتی مدت ہوتی ہے، پھر صرف پڑھنے کا موڈ، جس میں لوگ اپنا ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔',
+  'licence.expiry_warning_one': 'آپ کا لائسنس {{count}} دن میں ختم ہو جائے گا۔',
+  'licence.expiry_warning_other': 'آپ کا لائسنس {{count}} دن میں ختم ہو جائے گا۔',
+  'licence.grace_banner_one':
+    'آپ کے لائسنس پر توجہ درکار ہے: صرف پڑھنے کے موڈ سے پہلے {{count}} دن باقی ہے۔',
+  'licence.grace_banner_other':
+    'آپ کے لائسنس پر توجہ درکار ہے: صرف پڑھنے کے موڈ سے پہلے {{count}} دن باقی ہیں۔',
+  'licence.grace_warning':
+    'لائسنس انتباہ: صرف پڑھنے کی حالت سے بچنے کے لیے رعایتی مدت ختم ہونے سے پہلے تجدید کریں۔',
+  'licence.limit_warning': '{{limit}}: {{total}} میں سے {{used}} استعمال ہو چکے۔',
+  'licence.limit_warning_next':
+    'سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔ کچھ خالی کریں یا Extravis سے حد بڑھانے کو کہیں۔',
+  'licence.locked': 'آپ کے پلان میں شامل نہیں',
+  'licence.read_only_action':
+    'صرف پڑھنے کی حالت میں دستیاب نہیں۔ دیکھنا اور برآمد کرنا اب بھی ممکن ہے۔',
+  'licence.read_only_banner':
+    'صرف پڑھنے کا موڈ: آپ ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔ لائسنس کی تجدید تک تبدیلیاں روک دی گئی ہیں۔',
+  'licence.read_only_paused': 'لائسنس کی تجدید تک موقوف:',
+  'licence.read_only_paused_note':
+    'آنے والی میل، MonetX الرٹس، SLA ٹائمرز اور سیکیورٹی کے کام جاری رہتے ہیں۔',
+  'licence.upgrade_hint': 'آپ کے پلان میں شامل نہیں۔ اپ گریڈ کے لیے Extravis سے رابطہ کریں۔',
+  'limit.ai_agent_runs_per_month': 'ماہانہ AI ایجنٹ رنز',
+  'limit.assets': 'زیرِ انتظام اثاثے',
+  'limit.desks': 'ڈیسک',
+  'limit.msp_customers': 'MSP صارفین',
+  'limit.storage_gb': 'فائل اسٹوریج (GB)',
+  'limit.technicians': 'ٹیکنیشن',
   'live.changed_by':
     'اس ریکارڈ کو ابھی {{name}} نے تبدیل کیا۔ محفوظ کرنے سے پہلے تبدیلیاں دیکھنے کے لیے دوبارہ لوڈ کریں۔',
   'live.reload': 'دوبارہ لوڈ کریں',
@@ -327,6 +382,7 @@ export const ur: LabelResource = {
   'mobile.toast.start_work': '{{id}} پر کام شروع ہو گیا',
   'mobile.toast.take': 'آپ نے {{id}} لے لیا',
   'mobile.you': 'آپ',
+  'my_assets.title': 'میرے اثاثے',
   'nav.admin': 'ایڈمن',
   'nav.admin_api_keys': 'API کلیدیں',
   'nav.admin_assets': 'اثاثے',
@@ -467,6 +523,24 @@ export const ur: LabelResource = {
   'raise.none': 'استعمال کے قابل کچھ نہیں۔',
   'raise.open_form': 'فارم کھولیں',
   'raise.template': 'سانچہ',
+  'read_only_paused.ai': 'AI خلاصے، تجاویز اور انڈیکسنگ',
+  'read_only_paused.automations': 'آٹومیشنز اور ورک فلوز',
+  'read_only_paused.queued_jobs': 'امپورٹس اور بلک کام (مسترد؛ تجدید کے بعد دوبارہ چلائیں)',
+  'read_only_paused.reminders': 'یاد دہانیاں اور نوٹس',
+  'read_only_paused.reports': 'شیڈول شدہ رپورٹس',
+  'read_only_paused.sla_actions': 'خودکار SLA اقدامات (SLA ٹائمرز اور الرٹس جاری رہتے ہیں)',
+  'read_only_paused.surveys': 'سروے بھیجنا',
+  'read_only_paused.topology_import': 'MonetX ٹوپولوجی امپورٹ',
+  'reauth.back': 'SupportX پر واپس جائیں',
+  'reauth.body':
+    'اس تبدیلی کے لیے حال ہی میں سائن اِن ضروری ہے۔ نئی ونڈو میں دوبارہ سائن اِن کریں، آپ کے مکمل کرتے ہی تبدیلی ہو جائے گی۔',
+  'reauth.close_window': 'آپ یہ ونڈو بند کر سکتے ہیں۔',
+  'reauth.confirm': 'دوبارہ سائن اِن کریں',
+  'reauth.done_failed': 'آپ کی شناخت کی تصدیق نہیں ہو سکی۔ کچھ بھی تبدیل نہیں ہوا۔',
+  'reauth.done_ok': 'شکریہ، آپ کی تصدیق ہو گئی۔',
+  'reauth.title': 'تصدیق کریں کہ یہ آپ ہیں',
+  'reauth.waiting':
+    'کھلنے والی ونڈو میں سائن اِن مکمل کریں۔ آپ کے مکمل کرتے ہی یہ پیغام خود بند ہو جائے گا۔',
   'reset.back': 'سائن اِن پر واپس',
   'reset.email': 'ای میل',
   'reset.email_invalid': 'ای میل پتا درج کریں۔',
@@ -542,6 +616,69 @@ export const ur: LabelResource = {
   'richtext.toolbar': 'فارمیٹنگ',
   'richtext.underline': 'زیر خط',
   'richtext.undo': 'واپس کریں',
+  'role.asset_manager': 'اثاثہ مینیجر',
+  'role.asset_manager.description':
+    'پوری تنظیم کے اثاثوں، CMDB، سافٹ ویئر لائسنسوں اور دریافت کے نتائج کا انتظام کرتا ہے۔',
+  'role.asset_manager.scope': 'تمام اثاثے',
+  'role.auditor': 'آڈیٹر',
+  'role.auditor.description':
+    'آڈٹ لاگ پڑھتا، تلاش کرتا، برآمد کرتا اور اس کی تصدیق کرتا ہے اور رسائی کی ترتیبات پڑھتا ہے؛ کچھ تبدیل نہیں کرتا۔',
+  'role.auditor.scope': 'آڈٹ لاگ، صرف پڑھنے کے لیے',
+  'role.change_manager': 'تبدیلی مینیجر',
+  'role.change_manager.description':
+    'تبدیلیوں کو درخواست سے جائزے تک چلاتا ہے اور تبدیلی کے مشاورتی بورڈ کا شیڈول بناتا ہے۔',
+  'role.change_manager.scope': 'تمام تبدیلیاں',
+  'role.department_viewer': 'شعبہ ناظر',
+  'role.department_viewer.description':
+    'پورٹل میں اپنے شعبے کی درخواستیں صرف پڑھنے کے لیے اور تکنیکی تفصیلات کے بغیر دیکھتا ہے۔',
+  'role.department_viewer.scope': 'صرف اپنا شعبہ',
+  'role.knowledge_manager': 'نالج مینیجر',
+  'role.knowledge_manager.description':
+    'پوری تنظیم کے لیے نالج کے مضامین لکھتا، ان کا جائزہ لیتا اور انہیں شائع کرتا ہے۔',
+  'role.knowledge_manager.scope': 'تمام علمی مضامین',
+  'role.problem_manager': 'مسائل کا منتظم',
+  'role.problem_manager.description':
+    'مسائل کا انتظام چلاتا ہے: ہر مسئلہ دیکھتا، اس پر کام کرتا، تفویض کرتا، منظور اور بند کرتا ہے، بشمول بنیادی وجہ اور معلوم خرابیاں، اور متعلقہ واقعات پڑھتا ہے۔',
+  'role.problem_manager.scope': 'تمام مسائل',
+  'role.purchase_manager': 'خریداری اور معاہدہ مینیجر',
+  'role.purchase_manager.description': 'خریداریوں، فروشندگان اور معاہدوں کی دیکھ بھال کرتا ہے۔',
+  'role.purchase_manager.scope': 'تمام خریداریاں اور معاہدے',
+  'role.release_manager': 'ریلیز مینیجر',
+  'role.release_manager.description':
+    'ریلیزز کو ان کے مراحل سے گزارتا ہے اور مراحل کے کردار تفویض کرتا ہے۔',
+  'role.release_manager.scope': 'تمام ریلیزز',
+  'role.report_viewer': 'رپورٹ دیکھنے والا',
+  'role.report_viewer.description':
+    'ہر واقعہ اور درخواست اور ان کی رپورٹس پڑھتا ہے، بغیر کچھ بدلے۔',
+  'role.report_viewer.scope': 'تمام واقعات اور درخواستیں، صرف پڑھنے کے لیے',
+  'role.requester': 'درخواست گزار',
+  'role.requester.description':
+    'اپنی درخواستیں درج کرتا اور ان پر نظر رکھتا ہے، اور علمی ذخیرہ پڑھتا ہے۔',
+  'role.requester.scope': 'اپنی درخواستیں',
+  'role.security_admin': 'سکیورٹی ایڈمنسٹریٹر',
+  'role.security_admin.description':
+    'سائن اِن اور سکیورٹی: سنگل سائن آن، پاس ورڈ، ایم ایف اے، سیشن اور دعوت نامے؛ ریکارڈز تک رسائی نہیں۔',
+  'role.security_admin.scope': 'سائن اِن اور سیکیورٹی کی ترتیبات',
+  'role.service_desk_manager': 'سروس ڈیسک مینیجر',
+  'role.service_desk_manager.description':
+    'سروس ڈیسک چلاتا ہے: ہر واقعہ اور درخواست، ڈیسک کے SLA، آٹومیشن، رپورٹس اور اعلانات۔',
+  'role.service_desk_manager.scope': 'سروس ڈیسک کے تمام ریکارڈ',
+  'role.site_admin': 'سائٹ ایڈمنسٹریٹر',
+  'role.site_admin.description':
+    'ایک سائٹ کی دیکھ بھال کرتا ہے: اس کے واقعات اور درخواستیں، لوگ، اثاثے اور اعلانات۔',
+  'role.site_admin.scope': 'ایک سائٹ',
+  'role.team_lead': 'ٹیم لیڈ',
+  'role.team_lead.description':
+    'اپنے گروپس کے واقعات، درخواستوں اور مسائل پر کام کرتا ہے اور صرف انہی گروپس کا انتظام کرتا ہے جن کی وہ قیادت کرتا ہے؛ تبدیلیاں، اثاثے اور CMDB دیکھتا ہے۔',
+  'role.team_lead.scope': 'وہ گروپس جن کی وہ قیادت کرتا ہے',
+  'role.technician': 'ٹیکنیشن',
+  'role.technician.description':
+    'درخواستوں، مسائل، تبدیلیوں اور اثاثوں پر کام کرتا ہے؛ علمی ذخیرہ پڑھتا ہے۔',
+  'role.technician.scope': 'اپنے گروپس اور اپنے ریکارڈ',
+  'role.tenant_admin': 'ادارہ منتظم',
+  'role.tenant_admin.description':
+    'پلان میں موجود ہر چیز تک مکمل رسائی، بشمول صارفین، کردار اور ترتیبات۔',
+  'role.tenant_admin.scope': 'سب کچھ',
   'scan.camera': 'کیمرے سے اسکین کریں',
   'scan.camera_close': 'اسکین بند کریں',
   'scan.camera_insecure':
