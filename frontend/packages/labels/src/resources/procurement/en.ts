@@ -1,12 +1,5 @@
 // procurement labels (see ../README.md). English is the reference.
 export const en = {
-  'action_reason.contract_end_before_start': 'The end date is before the start date.',
-  'action_reason.contract_end_required': "Add an end date first: it's a fixed-term contract.",
-  'action_reason.contract_open_term_has_end': "An open-ended contract can't have an end date.",
-  'action_reason.purchase_order_line_cost_missing': 'Every line needs a unit price first.',
-  'action_reason.purchase_order_no_lines': 'Add a line first.',
-  'action_reason.purchase_order_partly_received': 'Some items have arrived already.',
-  'action_reason.vendor_inactive': 'Its vendor is inactive.',
   'contract.action.delete': 'Move to trash',
   'contract.action.edit': 'Edit contract',
   'contract.action.new': 'New contract',

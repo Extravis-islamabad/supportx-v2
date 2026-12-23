@@ -18,6 +18,9 @@ export const en = {
   'action_reason.children_open': 'Close or cancel its child changes and releases first.',
   'action_reason.condition_not_met': 'Your role only covers some records of this kind.',
   'action_reason.content_missing': 'Add a title and a message first.',
+  'action_reason.contract_end_before_start': 'The end date is before the start date.',
+  'action_reason.contract_end_required': "Add an end date first: it's a fixed-term contract.",
+  'action_reason.contract_open_term_has_end': "An open-ended contract can't have an end date.",
   'action_reason.delegation_self_appointed': 'You can’t name yourself as someone else’s delegate.',
   'action_reason.four_eyes': 'Someone other than the author or owner must publish it.',
   'action_reason.freeze_needs_emergency_cab':
@@ -36,6 +39,9 @@ export const en = {
   'action_reason.own_request_approval': 'You cannot approve a record you requested yourself.',
   'action_reason.own_worklogs_only': 'You can change and remove only the time you logged yourself.',
   'action_reason.pir_required': 'The post-implementation review is required before closing.',
+  'action_reason.purchase_order_line_cost_missing': 'Every line needs a unit price first.',
+  'action_reason.purchase_order_no_lines': 'Add a line first.',
+  'action_reason.purchase_order_partly_received': 'Some items have arrived already.',
   'action_reason.record_closed': 'Closed and cancelled records cannot be changed.',
   'action_reason.relative.assignee': 'the assigned technician',
   'action_reason.relative.department_head': 'the department head',
@@ -55,6 +61,9 @@ export const en = {
   'action_reason.sub_releases_not_tested_others':
     "Sub-releases still behind: {{releases}}, and others you can't open.",
   'action_reason.system_calendar': 'Every organisation keeps this calendar.',
+  'action_reason.trash_rule_needs_tenant_wide_delete':
+    'A rule that moves assets to the trash needs delete rights for assets on every site.',
+  'action_reason.vendor_inactive': 'Its vendor is inactive.',
   'action_reason.window_already_ended': 'The "show until" time has already passed.',
   'action_reason.window_end_before_start': '"Show until" must be after "show from".',
   'approval_auto_reason.approved_earlier':

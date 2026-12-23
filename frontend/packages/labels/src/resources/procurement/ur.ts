@@ -2,14 +2,6 @@ import type { LabelResource } from '../en';
 
 // procurement labels (see ../README.md).
 export const ur: LabelResource = {
-  'action_reason.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ سے پہلے ہے۔',
-  'action_reason.contract_end_required': 'پہلے اختتامی تاریخ شامل کریں: یہ مقررہ مدت کا معاہدہ ہے۔',
-  'action_reason.contract_open_term_has_end':
-    'غیر معینہ مدت کے معاہدے کی اختتامی تاریخ نہیں ہو سکتی۔',
-  'action_reason.purchase_order_line_cost_missing': 'ہر سطر کے لیے پہلے فی اکائی قیمت درکار ہے۔',
-  'action_reason.purchase_order_no_lines': 'پہلے ایک سطر شامل کریں۔',
-  'action_reason.purchase_order_partly_received': 'کچھ اشیاء پہلے ہی پہنچ چکی ہیں۔',
-  'action_reason.vendor_inactive': 'اس کا وینڈر غیر فعال ہے۔',
   'contract.action.delete': 'ردی میں منتقل کریں',
   'contract.action.edit': 'معاہدے میں ترمیم',
   'contract.action.new': 'نیا معاہدہ',

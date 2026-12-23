@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
@@ -63,12 +63,13 @@ const LAPTOP = {
   },
 };
 
-function api(shell: { readOnly?: boolean; mfaDue?: boolean } = {}) {
+function api(shell: { readOnly?: boolean; mfaDue?: boolean; idleSeconds?: number } = {}) {
   const fake = fakeApi({
     'GET /api/v1/auth/me': {
       body: {
         ...fakeSession({ user_type: 'requester', roles: ['requester'] }),
         ...(shell.mfaDue === true ? { mfa_due_at: '2027-01-10T09:00:00Z' } : {}),
+        ...(shell.idleSeconds === undefined ? {} : { idle_timeout_seconds: shell.idleSeconds }),
       },
     },
     'GET /api/v1/entitlements': {
@@ -141,6 +142,16 @@ describe('the portal first load (WP-066 S2a)', () => {
     expect(await screen.findByText('Something went wrong on this page')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Reload the page' })).toBeDefined();
     expect(screen.queryByTestId(`my-asset-${LAPTOP.id}`)).toBeNull();
+    expect(warned).toEqual([]);
+  });
+
+  it('QA-1223-5: the idle warning, shown only after inactivity, needs no label outside it', async () => {
+    window.history.pushState({}, '', '/');
+    // Under the warning's two minutes from the start: it opens on the watcher's first tick.
+    api({ idleSeconds: 60 });
+    render(<App />);
+    const warning = await screen.findByTestId('idle-warning');
+    expect(within(warning.ownerDocument.body).getByTestId('idle-stay')).toBeDefined();
     expect(warned).toEqual([]);
   });
 });

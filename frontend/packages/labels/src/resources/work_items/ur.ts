@@ -21,6 +21,10 @@ export const ur: LabelResource = {
   'action_reason.children_open': 'پہلے اس کی ذیلی تبدیلیاں اور ریلیزیں بند یا منسوخ کریں۔',
   'action_reason.condition_not_met': 'آپ کے کردار کا ایک اصول یہاں اس کی اجازت نہیں دیتا۔',
   'action_reason.content_missing': 'پہلے عنوان اور پیغام شامل کریں۔',
+  'action_reason.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ سے پہلے ہے۔',
+  'action_reason.contract_end_required': 'پہلے اختتامی تاریخ شامل کریں: یہ مقررہ مدت کا معاہدہ ہے۔',
+  'action_reason.contract_open_term_has_end':
+    'غیر معینہ مدت کے معاہدے کی اختتامی تاریخ نہیں ہو سکتی۔',
   'action_reason.delegation_self_appointed': 'آپ خود کو کسی اور کا نائب مقرر نہیں کر سکتے۔',
   'action_reason.four_eyes': 'مصنف یا مالک کے علاوہ کسی اور کو اسے شائع کرنا ہوگا۔',
   'action_reason.freeze_needs_emergency_cab':
@@ -39,6 +43,9 @@ export const ur: LabelResource = {
   'action_reason.own_worklogs_only':
     'آپ صرف وہی وقت تبدیل یا حذف کر سکتے ہیں جو آپ نے خود درج کیا ہے۔',
   'action_reason.pir_required': 'بند کرنے سے پہلے عمل درآمد کے بعد کا جائزہ ضروری ہے۔',
+  'action_reason.purchase_order_line_cost_missing': 'ہر سطر کے لیے پہلے فی اکائی قیمت درکار ہے۔',
+  'action_reason.purchase_order_no_lines': 'پہلے ایک سطر شامل کریں۔',
+  'action_reason.purchase_order_partly_received': 'کچھ اشیاء پہلے ہی پہنچ چکی ہیں۔',
   'action_reason.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',
   'action_reason.relative.assignee': 'تفویض شدہ ٹیکنیشن',
   'action_reason.relative.department_head': 'شعبے کا سربراہ',
@@ -58,6 +65,9 @@ export const ur: LabelResource = {
   'action_reason.sub_releases_not_tested_others':
     'ذیلی ریلیزز جو ابھی پیچھے ہیں: {{releases}}، اور کچھ دوسری جنہیں آپ نہیں کھول سکتے۔',
   'action_reason.system_calendar': 'ہر ادارہ یہ کیلنڈر رکھتا ہے۔',
+  'action_reason.trash_rule_needs_tenant_wide_delete':
+    'اثاثے ردی میں منتقل کرنے والے اصول کے لیے ہر سائٹ پر اثاثے حذف کرنے کا اختیار درکار ہے۔',
+  'action_reason.vendor_inactive': 'اس کا وینڈر غیر فعال ہے۔',
   'action_reason.window_already_ended': '«دکھانا ختم» کا وقت گزر چکا ہے۔',
   'action_reason.window_end_before_start': '«دکھانا ختم» کو «دکھانا شروع» کے بعد ہونا چاہیے۔',
   'approval_auto_reason.approved_earlier':
