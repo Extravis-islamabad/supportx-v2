@@ -407,6 +407,10 @@ describe('the conversation on a request (WP-047a S3a; REQ-SR-037)', () => {
     const talk = await screen.findByTestId('portal-request-conversation');
     expect(await screen.findByText('Which size do you need?')).toBeDefined();
     expect(talk.textContent).toContain('Omar Manager');
+    // R-11: each entry is a message card, the requester's own told apart from the desk's.
+    const cards = within(talk).getAllByTestId('portal-message');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((card) => ['true', 'false'].includes(card.dataset.byYou ?? ''))).toBe(true);
     expect(await screen.findByTestId('portal-request-reply-send')).toBeDefined();
     expect(fake.find('GET', `/api/v1/portal/service-requests/${SR}/conversation`)).toHaveLength(1);
   });

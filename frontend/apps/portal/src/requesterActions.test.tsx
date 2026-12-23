@@ -18,6 +18,7 @@ function mine(over: Partial<PortalIncident> = {}): PortalIncident {
     subject: 'Laptop fan is loud',
     portal_status: 'in_progress',
     reach: 'own',
+    late: false,
     requester_id: '01a1a2b3-0000-7000-8000-0000000000aa',
     created_at: '2026-11-03T09:00:00Z',
     updated_at: '2026-11-03T10:00:00Z',

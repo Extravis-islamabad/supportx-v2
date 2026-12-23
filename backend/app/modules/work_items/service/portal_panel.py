@@ -14,6 +14,8 @@ the other where the request stands. Haider's fields, as the requester may see th
 Never contact details, SLA policy names, targets, timers or breaches, private notes, or cost.
 """
 
+import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -56,11 +58,10 @@ async def panel_of(session: AsyncSession, record: WorkItem, *, now: datetime) ->
         if record.site_id is not None
         else {}
     )
-    due = record.resolution_due_at
     return PortalPanel(
         priority=record.priority,
-        due_at=due,
-        late=due is not None and due < now and record.status_category not in _SETTLED,
+        due_at=record.resolution_due_at,
+        late=_late(record, now),
         technician=names.get(str(record.technician_id)) if record.technician_id else None,
         group=groups.get(record.group_id) if record.group_id is not None else None,
         site=sites.get(record.site_id) if record.site_id is not None else None,
@@ -69,4 +70,33 @@ async def panel_of(session: AsyncSession, record: WorkItem, *, now: datetime) ->
     )
 
 
-__all__ = ["PortalPanel", "panel_of"]
+def _late(record: WorkItem, now: datetime) -> bool:
+    """Past its due time and still open (the page says "Taking longer than expected")."""
+    due = record.resolution_due_at
+    return due is not None and due < now and record.status_category not in _SETTLED
+
+
+@dataclass(frozen=True)
+class Standing:
+    """A list row's share of the panel (R-07): who has it, and whether it is late."""
+
+    technician: str | None
+    late: bool
+
+
+async def standing_of(
+    session: AsyncSession, records: Sequence[WorkItem], *, now: datetime
+) -> dict[uuid.UUID, Standing]:
+    """Each listed record's technician (a name, masked as everywhere) and lateness, one lookup."""
+    people = sorted({str(r.technician_id) for r in records if r.technician_id is not None})
+    names = await user_names(session, people) if people else {}
+    return {
+        r.id: Standing(
+            technician=names.get(str(r.technician_id)) if r.technician_id is not None else None,
+            late=_late(r, now),
+        )
+        for r in records
+    }
+
+
+__all__ = ["PortalPanel", "Standing", "panel_of", "standing_of"]

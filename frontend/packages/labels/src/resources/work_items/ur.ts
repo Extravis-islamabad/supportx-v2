@@ -2056,6 +2056,8 @@ export const ur: LabelResource = {
   'portal.home.request_hint': 'کیٹلاگ سے کوئی سروس، رسائی یا سامان منگوائیں۔',
   'portal.home.summary': 'آپ کی درخواستیں ایک نظر میں',
   'portal.home.tasks': 'آپ کے کھلے کام',
+  'portal.list.request': 'درخواست',
+  'portal.list.updated': 'آخری اپ ڈیٹ',
   'portal.my_requests.changes': 'تبدیلیاں',
   'portal.my_requests.issues': 'مسائل',
   'portal.my_requests.service_requests': 'سروس درخواستیں',
