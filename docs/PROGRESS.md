@@ -886,7 +886,12 @@ Lane B, demo slice first:
   - [ ] the renewal request from a template at its lead time (REQ-CON-006 AC2; a work-items port);
   - [ ] telling free e-mail addresses besides people (REQ-CON-006).
   Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
-- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
+- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0285). Built 2026-12-23 (PR waits for 0284):
+  invoices on an order (number once per order, dates, amount in the order's currency, comments,
+  files, a payment reminder 3 days before due, sent once); a received order moves to
+  invoice_received; the three-way match flags over-invoiced lines, prices and amounts outside the
+  tenant's tolerance (0 by default); a flagged invoice is accepted or disputed with a reason, never
+  by who entered it (`purchase_orders.match_invoices`, interim: Haider, 24 Dec). Payments LATER.
 - [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
   Built 2026-12-15 (PR in review):

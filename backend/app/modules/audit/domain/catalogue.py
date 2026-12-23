@@ -750,6 +750,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    # WP-065 B5: invoices and the three-way match (accept/dispute are money decisions).
+    ("purchase_order.invoice_added", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_removed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_accepted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_disputed", AuditCategory.RECORDS, "procurement"),
     ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5

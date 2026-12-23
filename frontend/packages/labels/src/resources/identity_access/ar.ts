@@ -1089,6 +1089,9 @@ export const ar: LabelResource = {
   'permission.purchase_orders.edit': 'تعديل أوامر الشراء',
   'permission.purchase_orders.edit.description':
     'تغيير المسودة وبنودها وإرسالها وتعليمها كمطلوبة وإغلاقها.',
+  'permission.purchase_orders.match_invoices': 'قبول الفواتير أو الاعتراض عليها',
+  'permission.purchase_orders.match_invoices.description':
+    'البتّ في الفواتير التي لا تطابق أمر الشراء: قبول الفروق أو إعادتها إلى المورّد، مع ذكر السبب دائمًا. ولا يشمل ذلك فاتورة أدخلتها بنفسك.',
   'permission.purchase_orders.receive': 'استلام البضائع مقابل أوامر الشراء',
   'permission.purchase_orders.receive.description':
     'تسجيل التسليمات مقابل أوامر الشراء المطلوبة: الكميات والأرقام التسلسلية والموقع. تصبح بنود البرمجيات تراخيص.',

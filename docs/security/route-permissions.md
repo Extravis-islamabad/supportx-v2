@@ -1276,6 +1276,12 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders/{order_id}/approval` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/invoices` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/invoices` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| PUT | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}/accept` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}/dispute` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
@@ -2447,6 +2453,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `purchase_orders.create` | all | all |
 | tenant_admin | `purchase_orders.delete` | all | all |
 | tenant_admin | `purchase_orders.edit` | all | all |
+| tenant_admin | `purchase_orders.match_invoices` | all | all |
 | tenant_admin | `purchase_orders.receive` | all | all |
 | tenant_admin | `purchase_orders.view` | all | all |
 | tenant_admin | `purchase_orders.view_costs` | all | all |

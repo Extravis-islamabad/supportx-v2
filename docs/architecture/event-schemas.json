@@ -6735,6 +6735,82 @@
         "type": "object"
       }
     },
+    "procurement.invoice.changed": {
+      "1": {
+        "description": "A purchase order's invoice was entered, changed, removed, accepted or disputed (B5).\n\nIDs, the match state and its reason codes only: never an amount, a number or a vendor's\ncontact (D-164; the coordinator's B5 condition 4). The order itself also sends\n`purchase_order.changed`, which screens follow; this one is for consumers of the match\n(a flagged invoice to look at; B8's spend reads invoices through the service).",
+        "properties": {
+          "action": {
+            "enum": [
+              "added",
+              "updated",
+              "removed",
+              "accepted",
+              "disputed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "match_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Match Reasons",
+            "type": "array"
+          },
+          "match_state": {
+            "title": "Match State",
+            "type": "string"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "purchase_order_id",
+          "action",
+          "match_state",
+          "match_reasons"
+        ],
+        "title": "PoInvoiceChanged",
+        "type": "object"
+      }
+    },
+    "procurement.invoice.payment_due": {
+      "1": {
+        "description": "An invoice with its reminder on is due within 3 days (B5; PUR-011 AC2). Sent once.\n\nThe order's requester is told through the notification engine. IDs and the days left only.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "purchase_order_id",
+          "days"
+        ],
+        "title": "PoInvoicePaymentDue",
+        "type": "object"
+      }
+    },
     "procurement.purchase_order.changed": {
       "1": {
         "description": "A purchase order was added, changed, moved status, trashed or restored, or its lines changed.\n\nWP-065 B1: IDs, the status code and changed field names only (never an amount: money is\nfor readers holding purchase_orders.view_costs, D-164).",

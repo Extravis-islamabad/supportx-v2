@@ -11,6 +11,7 @@ const STATUS_TONES: Partial<Record<string, Tone>> = {
   ordered: 'purple',
   partly_received: 'purple',
   received: 'success',
+  invoice_received: 'success', // B5: billed after receiving (PUR-011 AC1)
   closed: 'default',
   canceled: 'default',
 };

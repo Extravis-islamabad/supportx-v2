@@ -3,8 +3,10 @@
 - `GET   /procurement/settings`: the number format and the next number it gives (nothing
   reserved); `purchase_orders.configure`.
 - `PATCH /procurement/settings`: change the fields sent (If-Match; "0" before the first save).
+- WP-065 B5: the invoice match tolerance, in the same settings.
 """
 
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -16,6 +18,7 @@ from app.core.errors import ProblemDetail
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
 from app.modules.procurement.domain import po_numbers as rules
+from app.modules.procurement.domain.purchase_orders import CENT
 from app.modules.procurement.service import po_settings as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.ratelimit import rate_limit
@@ -41,6 +44,13 @@ class ProcurementSettingsOut(BaseModel):
     padding: int = Field(description="Digits the number is padded to (0: none).")
     restart_yearly: bool = Field(description="Numbering restarts each year (needs the year).")
     next_number: str = Field(description="What the next order would get now; never reserved.")
+    invoice_tolerance_percent: Decimal = Field(
+        description="B5: an invoice price or amount this many percent off the order still "
+        "matches (0: any difference is flagged)."
+    )
+    invoice_tolerance_amount: Decimal = Field(
+        description="B5: ... or this much off, in the order's currency (0: none)."
+    )
     version: int = Field(description="0 until the settings are first saved.")
 
 
@@ -53,6 +63,12 @@ class ProcurementSettingsPatch(BaseModel):
     with_year: bool | None = None
     padding: int | None = Field(default=None, ge=0, le=rules.PADDING_MAX)
     restart_yearly: bool | None = None
+    invoice_tolerance_percent: Decimal | None = Field(
+        default=None, ge=0, le=100, max_digits=5, decimal_places=2
+    )
+    invoice_tolerance_amount: Decimal | None = Field(
+        default=None, ge=0, max_digits=14, decimal_places=2
+    )
 
 
 def _out(saved: service.Saved) -> ProcurementSettingsOut:
@@ -63,6 +79,8 @@ def _out(saved: service.Saved) -> ProcurementSettingsOut:
         padding=fmt.padding,
         restart_yearly=fmt.restart_yearly,
         next_number=saved.next_number,
+        invoice_tolerance_percent=saved.tolerance.percent.quantize(CENT),
+        invoice_tolerance_amount=saved.tolerance.amount.quantize(CENT),
         version=saved.version,
     )
 
