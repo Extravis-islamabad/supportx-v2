@@ -750,6 +750,10 @@ export const ur: LabelResource = {
     'یہ کلیم شخص کو ظاہر کرتا ہے، اس کے گروپ نہیں۔ وہ کلیم استعمال کریں جو گروپوں کی فہرست دیتا ہے، جیسے groups۔',
   'errors.field.idp_groups_saml_unsupported':
     'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
+  'errors.field.import_duplicate_in_file': 'یہی قدر پچھلی قطار میں ہے (قطار {{row}})۔',
+  'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
+  'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
+  'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',
@@ -908,6 +912,7 @@ export const ur: LabelResource = {
   'errors.field.order_must_list_every_value':
     'اس دوران فہرست بدل گئی۔ ری لوڈ کر کے دوبارہ کوشش کریں۔',
   'errors.field.out_of_range': 'یہ عدد اجازت یافتہ حد سے باہر ہے۔',
+  'errors.field.out_of_scope': 'یہ ریکارڈ اس درآمد کی تبدیلی کی حد سے باہر ہے۔',
   'errors.field.owner_not_allowed':
     'یہ شخص اعلانات کا انتظام نہیں کر سکتا، اس لیے مالک نہیں بن سکتا۔',
   'errors.field.parent_is_a_child': 'یہ واقعہ خود ذیلی ہے، اس لیے اس کے ذیلی واقعات نہیں ہو سکتے۔',
@@ -1276,6 +1281,27 @@ export const ur: LabelResource = {
     'سائن اِن عارضی طور پر دستیاب نہیں۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
   'errors.idp_groups_unavailable':
     'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
+  'errors.import_cell_too_long': 'فائل کا ایک خانہ بہت لمبا ہے۔',
+  'errors.import_file_empty': 'فائل میں کوئی قطار نہیں۔',
+  'errors.import_file_not_readable':
+    'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel (.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
+  'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
+  'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
+  'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_reader_missing':
+    'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
+  'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
+  'errors.import_row_not_found': 'یہ قطار موجود نہیں۔',
+  'errors.import_run_finished': 'یہ درآمد پہلے ہی مکمل ہو چکی ہے۔',
+  'errors.import_run_not_checked': 'پہلے اس فائل کی جانچ کریں۔',
+  'errors.import_run_not_found': 'یہ درآمد موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.import_run_not_yours': 'اس درآمد کو صرف وہی شخص اصل میں چلا سکتا ہے جس نے اسے شروع کیا۔',
+  'errors.import_run_stalled': 'یہ درآمد آگے نہیں بڑھ رہی تھی اس لیے ختم کر دی گئی۔',
+  'errors.import_source_busy': 'اس ماخذ کی پچھلی درآمد ابھی جاری ہے، اس لیے یہ درآمد چھوڑ دی گئی۔',
+  'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
+  'errors.import_target_unavailable': 'اس قسم کی درآمد اب دستیاب نہیں۔',
+  'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
+  'errors.import_too_many_rows': 'فائل میں بہت زیادہ قطاریں ہیں۔',
   'errors.incident_has_problem':
     'یہ واقعہ پہلے سے {{display_id}} سے جڑا ہے۔ تصدیق کے لیے اسے منتقل کریں۔',
   'errors.insert_too_large':

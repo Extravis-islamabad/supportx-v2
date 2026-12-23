@@ -705,6 +705,15 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/identity/vendor-support/grants/{grant_id}/revoke` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/vendor-support/setting` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/vendor-support/setting` | `identity.manage` | identity.manage: all | - |
+| POST | `/api/v1/imports/preview` | signed_in | - | - |
+| GET | `/api/v1/imports/runs` | signed_in | - | - |
+| POST | `/api/v1/imports/runs` | signed_in | - | - |
+| GET | `/api/v1/imports/runs/{run_id}` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/cancel` | signed_in | - | - |
+| GET | `/api/v1/imports/runs/{run_id}/rows` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/rows/{row_id}/decision` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/start` | signed_in | - | - |
+| GET | `/api/v1/imports/targets` | signed_in | - | - |
 | GET | `/api/v1/incidents` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents` | `incidents.create` | incidents.create: all | `incident` (module, permission) |
 | GET | `/api/v1/incidents/alias/{value}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
