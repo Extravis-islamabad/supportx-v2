@@ -2102,6 +2102,28 @@
         "type": "object"
       }
     },
+    "assets.software_licence.expiry_due": {
+      "1": {
+        "description": "A licence's expiry lead time was reached (WP-065 L6; REQ-SAM-019): 60, 30 or 7 days.\n\nOnce per lead time and expiry date. IDs and the lead time only (rule 5c): never a key or cost.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "licence_id": {
+            "format": "uuid",
+            "title": "Licence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_id",
+          "days"
+        ],
+        "title": "SoftwareLicenceExpiryDue",
+        "type": "object"
+      }
+    },
     "assets.software_licence_type.changed": {
       "1": {
         "description": "A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).\n\nIts own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum\nwould break its consumers (the event-schema check, #993).",

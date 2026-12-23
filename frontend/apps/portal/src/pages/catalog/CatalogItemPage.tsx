@@ -3,10 +3,12 @@ import {
   App as AntApp,
   Alert,
   Button,
+  Col,
   Flex,
   Form,
   Input,
   InputNumber,
+  Row,
   Skeleton,
   Typography,
 } from 'antd';
@@ -47,7 +49,6 @@ import { FileAnswer } from './FileAnswer';
 import { FormCard } from '../FormCard';
 import { deliveryText } from './delivery';
 import { estimateOf, moneyText, periodText, priceText } from './price';
-import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from '../requests/AssetsField';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 
@@ -200,272 +201,322 @@ export function CatalogItemPage() {
         ? t('portal.catalog.manager_approves')
         : t('portal.catalog.someone_approves');
 
-  return (
-    <Flex vertical gap={16} style={FORM_COLUMN}>
-      <Link to="/catalog">{t('portal.catalog.back')}</Link>
-      <Flex vertical gap={4}>
-        <Typography.Title level={1} style={{ margin: 0 }}>
-          {name}
-        </Typography.Title>
-        <Typography.Text type="secondary">{textIn(item.summaries, locale)}</Typography.Text>
+  // R-13 (Haider 12-17): the form wider, with what to expect beside it (below it on a phone).
+  // The price is the one the item's card shows (D-184: only when the tenant shows prices);
+  // nothing more about cost here (the coordinator, 12-23).
+  const aside = (
+    <FormCard testId="portal-cat-context">
+      <Flex vertical gap={12}>
         {price !== null && (
           <Typography.Text strong data-testid="portal-cat-price">
             {price}
           </Typography.Text>
         )}
-      </Flex>
-      {description !== '' && (
-        <section aria-label={t('portal.catalog.about')} data-testid="portal-cat-description">
-          <RichTextView html={description} />
-        </section>
-      )}
-      {(included.length > 0 || approval !== null || delivery !== null) && (
-        <FormCard testId="portal-cat-context">
-          {included.length > 0 && (
-            <div data-testid="portal-cat-included">
-              <Typography.Text strong>{t('requests.context.included')}</Typography.Text>
-              <ul style={{ marginTop: 4, marginBottom: approval === null ? 0 : 12 }}>
-                {included.map((title) => (
-                  <li key={title}>
-                    <bdi dir="auto">{title}</bdi>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {approval !== null && (
-            <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-approval">
-              {approval}
-            </Typography.Paragraph>
-          )}
-          {/* One delivery line (the coordinator's review): the expected date when the SLA gives
+        {included.length > 0 && (
+          <div data-testid="portal-cat-included">
+            <Typography.Text strong>{t('requests.context.included')}</Typography.Text>
+            <ul style={{ marginTop: 4, marginBottom: 0 }}>
+              {included.map((title) => (
+                <li key={title}>
+                  <bdi dir="auto">{title}</bdi>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {approval !== null && (
+          <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-approval">
+            {approval}
+          </Typography.Paragraph>
+        )}
+        {/* One delivery line (the coordinator's review): the expected date when the SLA gives
               one, with its time only for an SLA under a day; else how long it usually takes. */}
-          {expectedAt !== null && (
-            <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-expected">
-              {t('portal.catalog.expected_on', {
-                date: underADay(item.expected_delivery)
-                  ? format(expectedAt)
-                  : formatDay(dayIn(expectedAt, zone)),
-              })}
-            </Typography.Paragraph>
-          )}
-          {expectedAt === null && delivery !== null && (
-            <Typography.Paragraph
-              style={{ margin: approval === null ? 0 : '8px 0 0' }}
-              data-testid="portal-cat-delivery"
-            >
-              {delivery}
-            </Typography.Paragraph>
-          )}
-        </FormCard>
-      )}
-      {again.data?.available === false && again.data.reason != null && (
-        <Alert
-          type="warning"
-          showIcon
-          message={t(`errors.${again.data.reason}`)}
-          data-testid="portal-cat-again-unavailable"
-        />
-      )}
-      {again.data?.available === true && again.data.dropped.length > 0 && (
-        <Alert
-          type="info"
-          showIcon
-          message={t('portal.catalog.again_dropped', { count: again.data.dropped.length })}
-          data-testid="portal-cat-again-dropped"
-        />
-      )}
-      <FormCard testId="portal-cat-form">
-        <div style={{ display: 'contents' }}>
-          <Form
-            layout="vertical"
-            requiredMark
-            onFinish={() => {
-              if (!ready) return;
-              setProblems({});
-              raise.mutate(
-                {
-                  key,
-                  body: {
-                    ...(typed.trim() !== '' ? { subject: typed.trim() } : {}),
-                    ...(asksQuantity ? { quantity: quantity ?? 1 } : {}),
-                    ...(item.asks_needed_by && neededBy !== null ? { needed_by: neededBy } : {}),
-                    requester_id: session.user.id,
-                    catalog_item_id: item.id,
-                    answers: answersToSend(ruled, sentAnswers(shown)),
-                    confirm_lose_access: false,
-                    ...(onBehalf !== null ? { on_behalf_of_id: onBehalf } : {}),
-                    ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
-                  },
-                },
-                {
-                  onSuccess: (made) => {
-                    void message.success(t('portal.catalog.sent', { id: made.display_id }));
-                    // The files go to the new request, then what happens next (WP-032 D4, D5).
-                    void files
-                      .attach(made.id)
-                      .then(() =>
-                        navigate(`/service-requests/${made.id}?submitted=1`, { replace: true }),
-                      );
-                  },
-                  onError: (error) => {
-                    if (error instanceof ApiError && error.status === 422) {
-                      markHandled(error);
-                      setProblems(
-                        Object.fromEntries(
-                          error.fieldErrors.map((f) => [
-                            f.field.replace(/^body\.answers\./, ''),
-                            t(f.message_key, f.params ?? {}),
-                          ]),
-                        ),
-                      );
-                      return;
-                    }
-                    reportError(error);
-                  },
-                },
-              );
-            }}
-          >
-            <Form.Item label={t('portal.report.for_whom')}>
-              <ForWhom value={onBehalf} onChange={setOnBehalf} />
-            </Form.Item>
-            <Form.Item label={t('portal.request.subject')} htmlFor="portal-cat-subject" required>
-              <Input
-                id="portal-cat-subject"
-                size="large"
-                value={typed}
-                placeholder={templated ? t('portal.catalog.subject_from_answers') : undefined}
-                count={lengthLimit(SUBJECT_MAX)}
-                onChange={(event) => {
-                  setSubject(event.target.value);
-                }}
-                data-testid="portal-cat-subject"
-              />
-            </Form.Item>
-            {/* The questions' inputs at the subject's size (QA 12-14 R4-11). */}
-            <ConfigProvider componentSize="large">
-              <ItemQuestions
-                questions={questions}
-                sections={item.form_sections ?? []}
-                shown={ruled.shown}
-                required={ruled.required}
-                answers={withRuleValues(ruled, shown)}
-                onChange={(qKey, value) => {
-                  setAnswers({ ...shown, [qKey]: value });
-                }}
-                problems={problems}
-                locale={locale}
-                forUser={onBehalf}
-                renderFiles={(props) => <FileAnswer {...props} />}
-                testId="portal-cat-questions"
-              />
-            </ConfigProvider>
-            {asksQuantity && (
-              <Form.Item
-                label={t('portal.catalog.quantity')}
-                htmlFor="portal-cat-quantity"
-                extra={t('portal.catalog.quantity_max', { max: item.max_quantity ?? 1 })}
-                validateStatus={problems['body.quantity'] !== undefined ? 'error' : undefined}
-                help={problems['body.quantity']}
-              >
-                <InputNumber
-                  id="portal-cat-quantity"
-                  min={1}
-                  max={item.max_quantity ?? 1}
-                  precision={0}
-                  value={quantity ?? 1}
-                  onChange={(value) => {
-                    setQuantity(value);
-                  }}
-                  data-testid="portal-cat-quantity"
-                />
-              </Form.Item>
-            )}
-            {estimate !== null && (
-              <Typography.Text data-testid="portal-cat-estimate">
-                {t('portal.catalog.estimate', {
-                  amount: periodText(
-                    t,
-                    moneyText(estimate.toFixed(2), item.currency, intlLocale) ?? '',
-                    item.price_period,
-                  ),
-                })}
-              </Typography.Text>
-            )}
-            {item.asks_needed_by && (
-              <Form.Item
-                label={t('portal.catalog.needed_by')}
-                htmlFor="portal-cat-needed-by"
-                validateStatus={neededEarlier ? 'warning' : undefined}
-                help={neededEarlier ? t('portal.catalog.needed_earlier') : undefined}
-              >
-                <DateTimeField
-                  id="portal-cat-needed-by"
-                  value={neededBy}
-                  onChange={setNeededBy}
-                  testId="portal-cat-needed-by"
-                />
-              </Form.Item>
-            )}
-            {/* REQ-AST-025: the assets it is about, the person's own only (AC1). */}
-            {hasAssets && (
-              <Form.Item label={t('work_item.field.asset_ids')} htmlFor="portal-cat-assets">
-                <AssetsField
-                  id="portal-cat-assets"
-                  value={assetIds}
-                  onChange={setAssetIds}
-                  forUser={onBehalf}
-                  testId="portal-cat-assets"
-                />
-              </Form.Item>
-            )}
-            <Form.Item label={t('portal.report.files')}>
-              <AttachFiles
-                files={files.files}
-                keep={files.keep}
-                remove={files.remove}
-                testId="portal-cat"
-              />
-            </Form.Item>
-            {/* Template B's footer (D-147, Haider 2026-11-10): Cancel, then the request. */}
-            <FormFooter
-              testId="portal-cat-footer"
-              notice={
-                why === null ? undefined : (
-                  <Typography.Text
-                    type="secondary"
-                    id="portal-cat-why"
-                    data-testid="portal-cat-why"
-                  >
-                    {why}
-                  </Typography.Text>
-                )
-              }
-              cancel={
-                <Button size="large" onClick={cancel} data-testid="portal-cat-cancel">
-                  {t('actions.cancel')}
-                </Button>
-              }
-              primary={
-                <PreviewLocked>
-                  <Button
-                    type="primary"
-                    size="large"
-                    htmlType="submit"
-                    disabled={!ready}
-                    loading={raise.isPending || files.sending}
-                    aria-describedby={why === null ? undefined : 'portal-cat-why'}
-                    data-testid="portal-cat-send"
-                  >
-                    {t('portal.catalog.send')}
-                  </Button>
-                </PreviewLocked>
-              }
-            />
-          </Form>
+        {expectedAt !== null && (
+          <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-expected">
+            {t('portal.catalog.expected_on', {
+              date: underADay(item.expected_delivery)
+                ? format(expectedAt)
+                : formatDay(dayIn(expectedAt, zone)),
+            })}
+          </Typography.Paragraph>
+        )}
+        {expectedAt === null && delivery !== null && (
+          <Typography.Paragraph style={{ margin: 0 }} data-testid="portal-cat-delivery">
+            {delivery}
+          </Typography.Paragraph>
+        )}
+        <div data-testid="portal-cat-next">
+          <Typography.Text strong>{t('portal.catalog.next_title')}</Typography.Text>
+          <Typography.Paragraph style={{ margin: '4px 0 0' }}>
+            {t('portal.catalog.next_text')}
+          </Typography.Paragraph>
         </div>
-      </FormCard>
+      </Flex>
+    </FormCard>
+  );
+  return (
+    <Flex vertical gap={16} style={{ width: '100%' }}>
+      <Link to="/catalog">{t('portal.catalog.back')}</Link>
+      <Row gutter={[24, 16]}>
+        <Col xs={24} lg={16}>
+          <Flex vertical gap={16}>
+            <Flex vertical gap={4}>
+              <Typography.Title level={1} style={{ margin: 0 }}>
+                {name}
+              </Typography.Title>
+              <Typography.Text type="secondary">{textIn(item.summaries, locale)}</Typography.Text>
+            </Flex>
+            {description !== '' && (
+              <section aria-label={t('portal.catalog.about')} data-testid="portal-cat-description">
+                <RichTextView html={description} />
+              </section>
+            )}
+            {again.data?.available === false && again.data.reason != null && (
+              <Alert
+                type="warning"
+                showIcon
+                message={t(`errors.${again.data.reason}`)}
+                data-testid="portal-cat-again-unavailable"
+              />
+            )}
+            {again.data?.available === true && again.data.dropped.length > 0 && (
+              <Alert
+                type="info"
+                showIcon
+                message={t('portal.catalog.again_dropped', { count: again.data.dropped.length })}
+                data-testid="portal-cat-again-dropped"
+              />
+            )}
+            <FormCard testId="portal-cat-form">
+              <div style={{ display: 'contents' }}>
+                <Form
+                  layout="vertical"
+                  requiredMark
+                  onFinish={() => {
+                    if (!ready) return;
+                    setProblems({});
+                    raise.mutate(
+                      {
+                        key,
+                        body: {
+                          ...(typed.trim() !== '' ? { subject: typed.trim() } : {}),
+                          ...(asksQuantity ? { quantity: quantity ?? 1 } : {}),
+                          ...(item.asks_needed_by && neededBy !== null
+                            ? { needed_by: neededBy }
+                            : {}),
+                          requester_id: session.user.id,
+                          catalog_item_id: item.id,
+                          answers: answersToSend(ruled, sentAnswers(shown)),
+                          confirm_lose_access: false,
+                          ...(onBehalf !== null ? { on_behalf_of_id: onBehalf } : {}),
+                          ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
+                        },
+                      },
+                      {
+                        onSuccess: (made) => {
+                          void message.success(t('portal.catalog.sent', { id: made.display_id }));
+                          // The files go to the new request, then what happens next (WP-032 D4, D5).
+                          void files.attach(made.id).then(() =>
+                            navigate(`/service-requests/${made.id}?submitted=1`, {
+                              replace: true,
+                            }),
+                          );
+                        },
+                        onError: (error) => {
+                          if (error instanceof ApiError && error.status === 422) {
+                            markHandled(error);
+                            setProblems(
+                              Object.fromEntries(
+                                error.fieldErrors.map((f) => [
+                                  f.field.replace(/^body\.answers\./, ''),
+                                  t(f.message_key, f.params ?? {}),
+                                ]),
+                              ),
+                            );
+                            return;
+                          }
+                          reportError(error);
+                        },
+                      },
+                    );
+                  }}
+                >
+                  <Form.Item label={t('portal.report.for_whom')}>
+                    <ForWhom value={onBehalf} onChange={setOnBehalf} />
+                  </Form.Item>
+                  <Form.Item
+                    label={t('portal.request.subject')}
+                    htmlFor="portal-cat-subject"
+                    required
+                  >
+                    <Input
+                      id="portal-cat-subject"
+                      size="large"
+                      value={typed}
+                      placeholder={templated ? t('portal.catalog.subject_from_answers') : undefined}
+                      count={lengthLimit(SUBJECT_MAX)}
+                      onChange={(event) => {
+                        setSubject(event.target.value);
+                      }}
+                      data-testid="portal-cat-subject"
+                    />
+                  </Form.Item>
+                  {/* The questions' inputs at the subject's size (QA 12-14 R4-11). */}
+                  <ConfigProvider componentSize="large">
+                    <ItemQuestions
+                      questions={questions}
+                      sections={item.form_sections ?? []}
+                      shown={ruled.shown}
+                      required={ruled.required}
+                      answers={withRuleValues(ruled, shown)}
+                      onChange={(qKey, value) => {
+                        setAnswers({ ...shown, [qKey]: value });
+                      }}
+                      problems={problems}
+                      locale={locale}
+                      forUser={onBehalf}
+                      renderFiles={(props) => <FileAnswer {...props} />}
+                      testId="portal-cat-questions"
+                    />
+                  </ConfigProvider>
+                  {asksQuantity && (
+                    <Form.Item
+                      label={t('portal.catalog.quantity')}
+                      htmlFor="portal-cat-quantity"
+                      extra={t('portal.catalog.quantity_max', { max: item.max_quantity ?? 1 })}
+                      validateStatus={problems['body.quantity'] !== undefined ? 'error' : undefined}
+                      help={problems['body.quantity']}
+                    >
+                      <InputNumber
+                        id="portal-cat-quantity"
+                        min={1}
+                        max={item.max_quantity ?? 1}
+                        precision={0}
+                        value={quantity ?? 1}
+                        onChange={(value) => {
+                          setQuantity(value);
+                        }}
+                        data-testid="portal-cat-quantity"
+                      />
+                    </Form.Item>
+                  )}
+                  {estimate !== null && (
+                    <Typography.Text data-testid="portal-cat-estimate">
+                      {t('portal.catalog.estimate', {
+                        amount: periodText(
+                          t,
+                          moneyText(estimate.toFixed(2), item.currency, intlLocale) ?? '',
+                          item.price_period,
+                        ),
+                      })}
+                    </Typography.Text>
+                  )}
+                  {item.asks_needed_by && (
+                    <Form.Item
+                      label={t('portal.catalog.needed_by')}
+                      htmlFor="portal-cat-needed-by"
+                      validateStatus={neededEarlier ? 'warning' : undefined}
+                      help={neededEarlier ? t('portal.catalog.needed_earlier') : undefined}
+                    >
+                      <DateTimeField
+                        id="portal-cat-needed-by"
+                        value={neededBy}
+                        onChange={setNeededBy}
+                        testId="portal-cat-needed-by"
+                      />
+                    </Form.Item>
+                  )}
+                  {/* REQ-AST-025: the assets it is about, the person's own only (AC1). */}
+                  {hasAssets && (
+                    <Form.Item label={t('work_item.field.asset_ids')} htmlFor="portal-cat-assets">
+                      <AssetsField
+                        id="portal-cat-assets"
+                        value={assetIds}
+                        onChange={setAssetIds}
+                        forUser={onBehalf}
+                        testId="portal-cat-assets"
+                      />
+                    </Form.Item>
+                  )}
+                  <Form.Item label={t('portal.report.files')}>
+                    <AttachFiles
+                      files={files.files}
+                      keep={files.keep}
+                      remove={files.remove}
+                      testId="portal-cat"
+                    />
+                  </Form.Item>
+                  {/* Template B's footer (D-147, Haider 2026-11-10): Cancel, then the request. */}
+                  <FormFooter
+                    testId="portal-cat-footer"
+                    notice={
+                      why === null ? undefined : (
+                        <Typography.Text
+                          type="secondary"
+                          id="portal-cat-why"
+                          data-testid="portal-cat-why"
+                        >
+                          {missing.length > 0 && (templated || typed.trim() !== '') ? (
+                            // R-14 (Haider 12-17): name what is missing; each name goes to its field.
+                            <>
+                              {t('portal.catalog.still_needed')}{' '}
+                              {missing.map((q, n) => (
+                                <span key={q.key}>
+                                  {n > 0 && ', '}
+                                  <Button
+                                    type="link"
+                                    size="small"
+                                    style={{ padding: 0, height: 'auto' }}
+                                    onClick={() => {
+                                      const field = document.getElementById(`sr-q-${q.key}`);
+                                      // jsdom has no scrollIntoView; browsers all do.
+                                      if ('scrollIntoView' in (field ?? {}))
+                                        field?.scrollIntoView({ block: 'center' });
+                                      field?.focus();
+                                    }}
+                                    data-testid={`portal-cat-missing-${q.key}`}
+                                  >
+                                    <bdi dir="auto">{textIn(q.label, locale)}</bdi>
+                                  </Button>
+                                </span>
+                              ))}
+                            </>
+                          ) : (
+                            why
+                          )}
+                        </Typography.Text>
+                      )
+                    }
+                    cancel={
+                      <Button size="large" onClick={cancel} data-testid="portal-cat-cancel">
+                        {t('actions.cancel')}
+                      </Button>
+                    }
+                    primary={
+                      <PreviewLocked>
+                        <Button
+                          type="primary"
+                          size="large"
+                          htmlType="submit"
+                          disabled={!ready}
+                          loading={raise.isPending || files.sending}
+                          aria-describedby={why === null ? undefined : 'portal-cat-why'}
+                          data-testid="portal-cat-send"
+                        >
+                          {t('portal.catalog.send')}
+                        </Button>
+                      </PreviewLocked>
+                    }
+                  />
+                </Form>
+              </div>
+            </FormCard>
+          </Flex>
+        </Col>
+        <Col xs={24} lg={8}>
+          <div style={{ position: 'sticky', top: 16 }}>{aside}</div>
+        </Col>
+      </Row>
     </Flex>
   );
 }

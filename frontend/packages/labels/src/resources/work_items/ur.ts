@@ -5,6 +5,7 @@ export const ur: LabelResource = {
   'access_settings.banner':
     'جب تک آپ انتخاب نہ کریں، ٹیکنیشن اپنے گروپوں کے، اپنے، اور اپنی سائٹس کے نئے غیر تفویض ریکارڈ دیکھتے ہیں۔',
   'access_settings.choose': 'منتخب کریں',
+  'access_settings.close': 'یہ سوال چھپائیں',
   'access_settings.confirm': 'محفوظ کریں',
   'access_settings.explain':
     'یہ طے کرتا ہے کہ بلٹ اِن ٹیکنیشن کردار کیا دیکھ اور کر سکتا ہے۔ آپ اسے بعد میں ایڈمن › کردار میں بدل سکتے ہیں۔',
@@ -1930,6 +1931,8 @@ export const ur: LabelResource = {
   'portal.approvals.confirm_title_other': 'یہ {{count}} درخواستیں منظور کریں؟',
   'portal.approvals.decided_title': 'پچھلے 30 دنوں کے فیصلے',
   'portal.approvals.delegated': 'آپ کو سونپی گئی',
+  'portal.approvals.details_failed':
+    'آرڈر کی تفصیلات لوڈ نہیں ہو سکیں، اس لیے یہاں نہیں دکھائی گئیں۔',
   'portal.approvals.empty_hint': 'نئی منظوریاں آتے ہی یہاں نظر آتی ہیں۔',
   'portal.approvals.estimate': 'تخمینی لاگت',
   'portal.approvals.kpi_decided_today': 'آج فیصلہ ہوا',
@@ -1956,6 +1959,8 @@ export const ur: LabelResource = {
   'portal.approvals.type_requests': 'درخواستیں',
   'portal.approvals.waiting': '{{time}} سے منتظر',
   'portal.approvals.waiting_since': '{{when}} سے منتظر',
+  'portal.approvals_card.asked': 'پوچھا گیا: {{date}}',
+  'portal.approvals_card.decided': 'فیصلہ: {{date}}',
   'portal.cancel.ask': 'منسوخی کی درخواست کریں',
   'portal.cancel.ask_hint': 'ٹیم فیصلہ کرے گی؛ تب تک یہ کھلا رہے گا۔',
   'portal.cancel.ask_title': 'اس واقعے کی منسوخی کی درخواست',
@@ -1994,6 +1999,9 @@ export const ur: LabelResource = {
   'portal.catalog.needed_by': 'کب تک درکار',
   'portal.catalog.needed_earlier':
     'یہ ہماری متوقع ترسیل سے پہلے ہے۔ آپ پھر بھی درخواست کر سکتے ہیں؛ ٹیم اسے دیکھے گی۔',
+  'portal.catalog.next_text':
+    'یہ آپ کو سروس درخواستوں میں ملے گی، جہاں آپ اس کی پیش رفت دیکھ سکتے ہیں اور ٹیم کو جواب دے سکتے ہیں۔',
+  'portal.catalog.next_title': 'آگے کیا ہوگا',
   'portal.catalog.no_match': 'کچھ نہیں ملا۔ دوسرے الفاظ آزمائیں، یا مسئلے کی اطلاع دیں۔',
   'portal.catalog.quantity': 'تعداد',
   'portal.catalog.quantity_max': 'زیادہ سے زیادہ {{max}}',
@@ -2001,6 +2009,7 @@ export const ur: LabelResource = {
   'portal.catalog.send': 'درخواست بھیجیں',
   'portal.catalog.sent': 'درخواست {{id}} بھیج دی گئی۔',
   'portal.catalog.someone_approves': 'پہلے اس کی منظوری ہوتی ہے، اس کے بعد کام شروع ہوتا ہے۔',
+  'portal.catalog.still_needed': 'ابھی درکار:',
   'portal.catalog.subcategories': 'اس کیٹیگری میں',
   'portal.catalog.subject_from_answers': 'آپ کے جوابات سے بھرا جائے گا',
   'portal.changes.back': 'میری تبدیلیوں پر واپس',
@@ -2045,6 +2054,7 @@ export const ur: LabelResource = {
   'portal.home.answer': 'جواب تلاش کریں',
   'portal.home.answer_hint': 'مدد کے مضامین، اعلانات اور اپنی درخواستیں تلاش کریں۔',
   'portal.home.approvals': 'آپ کی منظوری کی منتظر',
+  'portal.home.due_soon': 'اگلے 7 دنوں میں مکمل ہونی ہیں',
   'portal.home.featured': 'نمایاں',
   'portal.home.open_issues': 'کھلے مسائل',
   'portal.home.open_requests': 'کھلی درخواستیں',
@@ -2056,6 +2066,8 @@ export const ur: LabelResource = {
   'portal.home.request_hint': 'کیٹلاگ سے کوئی سروس، رسائی یا سامان منگوائیں۔',
   'portal.home.summary': 'آپ کی درخواستیں ایک نظر میں',
   'portal.home.tasks': 'آپ کے کھلے کام',
+  'portal.list.request': 'درخواست',
+  'portal.list.updated': 'آخری اپ ڈیٹ',
   'portal.my_requests.changes': 'تبدیلیاں',
   'portal.my_requests.issues': 'مسائل',
   'portal.my_requests.service_requests': 'سروس درخواستیں',
@@ -2159,6 +2171,9 @@ export const ur: LabelResource = {
   'portal.service_requests.received_yes': 'جی ہاں، مل گیا',
   'portal.service_requests.step': 'مرحلہ {{n}} از {{total}}',
   'portal.service_requests.step_done': 'مکمل',
+  'portal.service_requests.step_next': 'اگلا',
+  'portal.service_requests.step_now': 'جاری ہے',
+  'portal.service_requests.steps_done': '{{total}} میں سے {{done}} مراحل مکمل',
   'portal.service_requests.title': 'میری سروس درخواستیں',
   'portal.surveys.answer_required': 'بھیجنے کے لیے لازمی سوالات کے جواب دیں۔',
   'portal.surveys.intro':

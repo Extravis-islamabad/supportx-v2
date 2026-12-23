@@ -65,19 +65,6 @@ export const en = {
   'discovery.schedule.every_360': 'Every 6 hours',
   'discovery.schedule.every_60': 'Every hour',
   'discovery.schedule.manual': 'Only when asked',
-  'errors.field.import_source_name_required': 'Give the source a name.',
-  'errors.field.import_source_schedule_range':
-    'Choose a schedule between once an hour and once a week.',
-  'errors.field.import_target_unknown': "This kind of record can't be imported here.",
-  'errors.import_connector_unavailable':
-    "This source's connection can't read yet. Ask an administrator.",
-  'errors.import_identity_inactive':
-    "This source's run-as identity is switched off, so nothing was imported.",
-  'errors.import_source_gone': 'This import source was removed, so its run stopped.',
-  'errors.import_source_name_taken': 'Another import source already has this name.',
-  'errors.import_source_no_credential': 'No credential is set for this source yet.',
-  'errors.import_source_not_found': 'This import source no longer exists.',
-  'errors.import_source_paused': 'This source is switched off. Switch it on to run it.',
   'event_type.discovery.import_source.changed': 'Import source changed',
   'import_source_connector.file_drop': 'Scheduled file',
   'import_source_connector.rest': 'REST API',

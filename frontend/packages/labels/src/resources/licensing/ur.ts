@@ -5,17 +5,6 @@ export const ur: LabelResource = {
   'edition.enterprise': 'انٹرپرائز',
   'edition.essentials': 'بنیادی',
   'edition.professional': 'پروفیشنل',
-  'entitlement_reason.expired': 'لائسنس یا سبسکرپشن کی میعاد ختم ہو گئی ہے۔',
-  'entitlement_reason.licence_binding':
-    'اس انسٹالیشن کے لائسنس کی وابستگی کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ لائسنس دوبارہ جاری کروانے کے لیے Extravis سے رابطہ کریں۔',
-  'entitlement_reason.licence_mismatch': 'لائسنس اس انسٹالیشن سے مطابقت نہیں رکھتا۔',
-  'entitlement_reason.licence_refused':
-    'لائسنس کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ درست لائسنس امپورٹ کریں۔',
-  'entitlement_reason.maintenance_expired':
-    'یہ ریلیز لائسنس کی مینٹیننس مدت سے نئی ہے، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ تجدید شدہ لائسنس امپورٹ کریں۔',
-  'entitlement_reason.no_entitlement': 'کوئی سبسکرپشن یا لائسنس ترتیب نہیں دیا گیا۔',
-  'entitlement_reason.not_yet_valid': 'لائسنس ابھی مؤثر نہیں ہوا۔',
-  'entitlement_reason.suspended': 'سبسکرپشن معطل ہے۔',
   'entitlement_state.active': 'فعال',
   'entitlement_state.grace': 'رعایتی مدت',
   'entitlement_state.invalid': 'کوئی درست لائسنس نہیں',
@@ -52,29 +41,6 @@ export const ur: LabelResource = {
   'feature.siem_stream': 'سیکیورٹی نگرانی اسٹریم',
   'feature.sla': 'سروس لیول معاہدے',
   'feature.workflows': 'بصری ورک فلوز',
-  'licence.ask_admin': 'پلان اپ گریڈ کرنے کے بارے میں اپنے منتظم سے پوچھیں۔',
-  'licence.expiry_warning_next':
-    'اس سے پہلے اس کی تجدید کریں۔ ختم ہونے کے بعد رعایتی مدت ہوتی ہے، پھر صرف پڑھنے کا موڈ، جس میں لوگ اپنا ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔',
-  'licence.expiry_warning_one': 'آپ کا لائسنس {{count}} دن میں ختم ہو جائے گا۔',
-  'licence.expiry_warning_other': 'آپ کا لائسنس {{count}} دن میں ختم ہو جائے گا۔',
-  'licence.grace_banner_one':
-    'آپ کے لائسنس پر توجہ درکار ہے: صرف پڑھنے کے موڈ سے پہلے {{count}} دن باقی ہے۔',
-  'licence.grace_banner_other':
-    'آپ کے لائسنس پر توجہ درکار ہے: صرف پڑھنے کے موڈ سے پہلے {{count}} دن باقی ہیں۔',
-  'licence.grace_warning':
-    'لائسنس انتباہ: صرف پڑھنے کی حالت سے بچنے کے لیے رعایتی مدت ختم ہونے سے پہلے تجدید کریں۔',
-  'licence.limit_warning': '{{limit}}: {{total}} میں سے {{used}} استعمال ہو چکے۔',
-  'licence.limit_warning_next':
-    'سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔ کچھ خالی کریں یا Extravis سے حد بڑھانے کو کہیں۔',
-  'licence.locked': 'آپ کے پلان میں شامل نہیں',
-  'licence.read_only_action':
-    'صرف پڑھنے کی حالت میں دستیاب نہیں۔ دیکھنا اور برآمد کرنا اب بھی ممکن ہے۔',
-  'licence.read_only_banner':
-    'صرف پڑھنے کا موڈ: آپ ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔ لائسنس کی تجدید تک تبدیلیاں روک دی گئی ہیں۔',
-  'licence.read_only_paused': 'لائسنس کی تجدید تک موقوف:',
-  'licence.read_only_paused_note':
-    'آنے والی میل، MonetX الرٹس، SLA ٹائمرز اور سیکیورٹی کے کام جاری رہتے ہیں۔',
-  'licence.upgrade_hint': 'آپ کے پلان میں شامل نہیں۔ اپ گریڈ کے لیے Extravis سے رابطہ کریں۔',
   'licence_page.days_one': '{{count}} دن',
   'licence_page.days_other': '{{count}} دن',
   'licence_page.edition': 'ایڈیشن',
@@ -97,18 +63,4 @@ export const ur: LabelResource = {
   'licence_page.usage': 'استعمال',
   'licence_page.used_of': '{{limit}} میں سے {{used}}',
   'licence_page.used_unlimited': '{{used}}، کوئی حد نہیں',
-  'limit.ai_agent_runs_per_month': 'ماہانہ AI ایجنٹ رنز',
-  'limit.assets': 'زیرِ انتظام اثاثے',
-  'limit.desks': 'ڈیسک',
-  'limit.msp_customers': 'MSP صارفین',
-  'limit.storage_gb': 'فائل اسٹوریج (GB)',
-  'limit.technicians': 'ٹیکنیشن',
-  'read_only_paused.ai': 'AI خلاصے، تجاویز اور انڈیکسنگ',
-  'read_only_paused.automations': 'آٹومیشنز اور ورک فلوز',
-  'read_only_paused.queued_jobs': 'امپورٹس اور بلک کام (مسترد؛ تجدید کے بعد دوبارہ چلائیں)',
-  'read_only_paused.reminders': 'یاد دہانیاں اور نوٹس',
-  'read_only_paused.reports': 'شیڈول شدہ رپورٹس',
-  'read_only_paused.sla_actions': 'خودکار SLA اقدامات (SLA ٹائمرز اور الرٹس جاری رہتے ہیں)',
-  'read_only_paused.surveys': 'سروے بھیجنا',
-  'read_only_paused.topology_import': 'MonetX ٹوپولوجی امپورٹ',
 };

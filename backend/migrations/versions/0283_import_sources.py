@@ -10,7 +10,7 @@ Tenant-scoped with RLS forced, through migrations/helpers.py only; every index s
 tenant_id. Expand only, no data step. The downgrade refuses while any tenant has a source (5h).
 
 Revision ID: 0283
-Revises: 0269 (#988, built on it; re-pointed onto main's head at its queue turn)
+Revises: 0285 (main's head at its queue turn, 12-23; built on 0269, #988)
 Created: 2026-12-21
 """
 
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 revision: str = "0283"
-down_revision: str | None = "0269"  # built on #988; re-pointed onto main's head at its turn
+down_revision: str | None = "0285"  # main's head at its queue turn (built on 0269, #988)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

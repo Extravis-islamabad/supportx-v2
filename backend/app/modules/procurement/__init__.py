@@ -17,6 +17,8 @@ Public interface for other modules:
   vendor, dates, status; never the cost), for assets' licences and receiving (lane A).
 """
 
+from fastapi import FastAPI
+
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.organization import register_cost_centre_usage
@@ -43,6 +45,7 @@ from app.modules.procurement.service.approvals_port import (
     SummaryLineOut,
     register_approval_engine,
 )
+from app.modules.procurement.service.contract_files import CONTRACT_DOCUMENTS
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -92,6 +95,7 @@ from app.modules.procurement.service.vendors import (
     vendor_report_names,
 )
 from app.shared.events import ConsumerSpec
+from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.reporting import register_names
 from app.shared.schedules import ScheduleSpec
 from app.shared.tenants import Keep
@@ -144,6 +148,20 @@ person_data.register()
 # WP-065 B4: renewal reminders and renewals through the notification engine (at import, for the
 # workers too).
 contract_notifications.register()
+# WP-065 item 44: a contract's documents, through the files service. At import, for the workers
+# too; startup registers again after a shutdown (tests start and stop the app), as assets does.
+register_owner_access(CONTRACT_DOCUMENTS)
+
+
+async def _startup(app: FastAPI) -> None:
+    del app
+    register_owner_access(CONTRACT_DOCUMENTS)
+
+
+async def _shutdown(app: FastAPI) -> None:
+    del app
+    unregister_owner_access(CONTRACT_DOCUMENTS.owner_types)
+
 
 module = ModuleSpec(
     name="procurement",
@@ -178,6 +196,8 @@ module = ModuleSpec(
             "procurement__contract_expiry", 3600, expiry_sweep, when_read_only=EXPIRY_READ_ONLY
         ),
     ],
+    on_startup=[_startup],
+    on_shutdown=[_shutdown],
 )
 
 VENDORS_CREATE = CREATE

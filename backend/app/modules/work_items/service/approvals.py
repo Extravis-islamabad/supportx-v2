@@ -1006,6 +1006,23 @@ async def issue_links(session: AsyncSession, rows: list[WorkItemApproval]) -> di
     }
 
 
+async def _link_lines(
+    session: AsyncSession, subject: Subject, row: WorkItemApproval
+) -> list[dict[str, object]]:
+    """Another kind's summary lines for its approval link (key and params), every one.
+
+    The link page is all a no-sign-in approver has (lane B, 12-23), so nothing is cut; the inbox
+    card's two-line limit is the card's, not this page's.
+    """
+    port = subject_approvals.summaries_of(row.subject_kind)
+    if port is None or row.subject_id is None:
+        return []
+    shown = (await port(session, subject, [row.subject_id])).get(row.subject_id)
+    if shown is None:
+        return []
+    return [{"key": line.key, "params": dict(line.params)} for line in shown.lines]
+
+
 class ApprovalLinkHandler:
     """Approve or reject from a link: the same decision as the app, run again now (condition 5)."""
 
@@ -1036,6 +1053,7 @@ class ApprovalLinkHandler:
             refused = row.state != rules.ApprovalState.PENDING or not (
                 subject_approvals.may_decide(subject, row)
             )
+            can_decide = not refused and not subject_approvals.own_side_refused(subject, row)
             return {
                 "subject_kind": row.subject_kind,
                 "record_id": str(row.subject_id),
@@ -1044,7 +1062,10 @@ class ApprovalLinkHandler:
                 "approval_id": str(row.id),
                 "approval_version": row.version,
                 "comments_required": row.comments_required,
-                "can_decide": not refused and not subject_approvals.own_side_refused(subject, row),
+                "can_decide": can_decide,
+                # The kind's summary lines (lane B, 12-23): a link's approver may not open the
+                # record, so these are what they decide on. Only for someone who may decide it.
+                "lines": await _link_lines(session, subject, row) if can_decide else [],
             }
         record = await session.get(WorkItem, row.work_item_id) if row is not None else None
         if row is None or record is None:

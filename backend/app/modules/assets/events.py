@@ -525,10 +525,25 @@ class SoftwareAllocationChanged(DomainEvent):
     change: Literal["allocated", "released"]
 
 
+class SoftwareLicenceExpiryDue(DomainEvent):
+    """A licence's expiry lead time was reached (WP-065 L6; REQ-SAM-019): 60, 30 or 7 days.
+
+    Once per lead time and expiry date. IDs and the lead time only (rule 5c): never a key or cost.
+    """
+
+    event_type: ClassVar[str] = "assets.software_licence.expiry_due"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "software_licence"
+
+    licence_id: uuid.UUID
+    days: int
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     SoftwareAllocationChanged,
     SoftwareInstallationChanged,
     SoftwareLicenceChanged,
+    SoftwareLicenceExpiryDue,
     SoftwareLicenceTypeChanged,
     SoftwareTitleChanged,
     SoftwareCatalogueChanged,

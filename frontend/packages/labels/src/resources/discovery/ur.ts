@@ -67,18 +67,6 @@ export const ur: LabelResource = {
   'discovery.schedule.every_360': 'ہر 6 گھنٹے',
   'discovery.schedule.every_60': 'ہر گھنٹے',
   'discovery.schedule.manual': 'صرف کہنے پر',
-  'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
-  'errors.field.import_source_schedule_range':
-    'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
-  'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
-  'errors.import_connector_unavailable':
-    'اس سورس کا کنکشن ابھی پڑھ نہیں سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
-  'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
-  'errors.import_source_gone': 'یہ امپورٹ سورس ہٹا دیا گیا، اس لیے اس کا رن رک گیا۔',
-  'errors.import_source_name_taken': 'اس نام کا ایک اور امپورٹ سورس پہلے سے موجود ہے۔',
-  'errors.import_source_no_credential': 'اس سورس کے لیے ابھی کوئی اسناد مقرر نہیں ہیں۔',
-  'errors.import_source_not_found': 'یہ امپورٹ سورس اب موجود نہیں ہے۔',
-  'errors.import_source_paused': 'یہ سورس بند ہے۔ اسے چلانے کے لیے آن کریں۔',
   'event_type.discovery.import_source.changed': 'امپورٹ سورس تبدیل ہوا',
   'import_source_connector.file_drop': 'شیڈول شدہ فائل',
   'import_source_connector.rest': 'REST API',

@@ -21,6 +21,8 @@ export const en = {
   'contract.days_before_other': '{{count}} days',
   'contract.delete_confirm': 'Move {{id}} to the trash?',
   'contract.deleted': '{{id}} moved to the trash',
+  'contract.documents_help':
+    'The agreement and its signed copies. They show the price, so only people who may see contract costs see them.',
   'contract.done.activate': '{{id}} is active',
   'contract.done.cancel': '{{id}} is cancelled',
   'contract.empty': 'No contracts in this view.',
@@ -81,6 +83,7 @@ export const en = {
   'contract.renews_in_one': 'Renews in {{count}} day',
   'contract.renews_in_other': 'Renews in {{count}} days',
   'contract.saved': 'Contract saved',
+  'contract.section.documents': 'Documents',
   'contract.section.properties': 'Properties',
   'contract.section.reminders': 'Renewal reminders',
   'contract.tab.details': 'Details',

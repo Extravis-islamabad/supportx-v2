@@ -905,6 +905,12 @@ Lane B, demo slice first:
   year); one continuous counter by default, a counter per year when restarting; switching
   mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
   numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
+- [ ] Item 44 Contract documents (DIBPL Annexure B item 44; 0284), built 2026-12-23 (draft PR):
+  a contract holds its agreement and signed copies through the shared files service (scanned,
+  previews and short-lived links once clean), on its Details tab. An agreement shows the price,
+  so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
+  (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
+  `contracts.delete` holders. Live through the contract's channel.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
@@ -953,7 +959,14 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   first). Screens: the Software page's Compliance tab (status and site filters; Installed,
   Allowed and Gap per title, so the licences list keeps no Installed column), the licence
   dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
-- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
+- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282 on 0269, after #988), built 2026-12-21:
+  reminders 60, 30 and 7 days before expiry, once each per expiry date, through the one
+  notification engine to the licence's owner, or with none its software managers (the
+  coordinator); the lead-time rule shared with contract renewals (app/shared/reminders.py, #1023).
+  Renewal moves the date on (by the renewal period, or to a chosen date), the history keeps the
+  previous one and reminders start afresh; compliance counts a renewed licence again at once.
+  Screens: "Ending within" on the licences list, the licence dialog's renewal, next date,
+  reminders sent and Renew. Not in R1: a renewal request raised from a licence.
 - [ ] I1 Import sources: the `discovery` module (ADR-059 on ADR-061's import core; 0283), built
   2026-12-23 (draft until its migration turn): sources with a schedule, run now and dry run, one
   active run per source, a run-as service identity, a write-only credential and run history; the

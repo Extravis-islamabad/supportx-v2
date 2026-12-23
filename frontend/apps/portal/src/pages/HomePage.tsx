@@ -1,6 +1,6 @@
 import { AppstoreOutlined, BulbOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Card, Flex, Grid as AntGrid, Input, Skeleton, Statistic, Typography } from 'antd';
+import { Alert, Card, Col, Flex, Grid as AntGrid, Input, Row, Skeleton, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -13,10 +13,17 @@ import {
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel } from '@supportx/realtime';
-import { brandText, FROM_CONSOLE, useAppearance, useLabel, useLicence } from '@supportx/ui';
+import {
+  brandText,
+  FROM_CONSOLE,
+  KpiTile,
+  useAppearance,
+  useLabel,
+  useLicence,
+} from '@supportx/ui';
 
 import { AnnouncementsList } from './announcements/AnnouncementsList';
-import { Grid } from './catalog/cards';
+import { ItemCard } from './catalog/cards';
 
 // The home page's counts, refreshed live and on every catch-up (§8.3).
 const SUMMARY = [...portalKeys.all, 'summary'] as const;
@@ -37,7 +44,7 @@ function Start({
 }) {
   return (
     <Link to={to} data-testid={testId} style={{ display: 'block' }}>
-      <Card hoverable style={{ height: '100%' }}>
+      <Card size="small" hoverable style={{ height: '100%' }}>
         <Flex gap={12} align="flex-start">
           <span aria-hidden style={{ fontSize: 24 }}>
             {icon}
@@ -64,29 +71,42 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
   // REQ-PRT-023: the summary's shape while it loads, so the page does not jump when it arrives.
   if (summary.isPending) {
     return (
-      <Flex gap={12} wrap data-testid="portal-summary-loading" aria-busy="true">
-        {[0, 1].map((n) => (
-          <Card size="small" key={n} style={{ minWidth: 200 }}>
-            <Skeleton active title={false} paragraph={{ rows: 2 }} />
-          </Card>
+      <Row gutter={[12, 12]} data-testid="portal-summary-loading" aria-busy="true">
+        {[0, 1, 2, 3].map((n) => (
+          <Col xs={12} md={6} key={n}>
+            <Card size="small">
+              <Skeleton active title={false} paragraph={{ rows: 2 }} />
+            </Card>
+          </Col>
         ))}
-      </Flex>
+      </Row>
     );
   }
   if (data === undefined) return null;
-  // G1: one tile per "My requests" tab, counted as that tab lists them (open_by_type), so the
-  // number on the tile is the number of rows the tab it opens shows.
-  const tile = (kind: 'incident' | 'service_request', to: string, title: string) => {
+  // R-04 (Haider 12-17): the console's KPI cards, each opening its list as a real link.
+  const card = (to: string | null, testId: string, tile: ReactNode) => (
+    <Col xs={12} md={6}>
+      {to === null ? (
+        <div data-testid={testId}>{tile}</div>
+      ) : (
+        <Link to={to} data-testid={testId} style={{ display: 'block' }}>
+          {tile}
+        </Link>
+      )}
+    </Col>
+  );
+  // G1: one card per "My requests" tab, counted as that tab lists them (open_by_type), so the
+  // number on the card is the number of rows the tab it opens shows.
+  const open = (kind: 'incident' | 'service_request', to: string, label: string) => {
     const rows = data.open_by_type.filter((e) => e.type === kind);
-    return (
-      <Link to={to} data-testid={`portal-summary-open-${kind}`}>
-        <Card size="small">
-          <Statistic title={title} value={rows.reduce((n, e) => n + e.count, 0)} />
-          <Typography.Text type="secondary">
-            {listFormat(rows.map((e) => `${t(`portal_status.${e.status}`)}: ${String(e.count)}`))}
-          </Typography.Text>
-        </Card>
-      </Link>
+    return card(
+      to,
+      `portal-summary-open-${kind}`,
+      <KpiTile
+        label={label}
+        value={rows.reduce((n, e) => n + e.count, 0)}
+        hint={listFormat(rows.map((e) => `${t(`portal_status.${e.status}`)}: ${String(e.count)}`))}
+      />,
     );
   };
   return (
@@ -94,26 +114,55 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
       <Typography.Title level={2} id="summary-heading">
         {t('portal.home.summary')}
       </Typography.Title>
-      <Flex gap={12} wrap>
-        {tile('incident', '/requests', t('portal.home.open_issues'))}
+      <Row gutter={[12, 12]}>
+        {open('incident', '/requests', t('portal.home.open_issues'))}
         {serviceRequests &&
-          tile('service_request', '/service-requests', t('portal.home.open_service_requests'))}
+          open('service_request', '/service-requests', t('portal.home.open_service_requests'))}
         {/* As the menu's Approvals entry: only for someone who approves (Haider, 12-15). */}
         {serviceRequests &&
-          (data.approvals > 0 || data.may_approve || data.decided_recently > 0) && (
-            <Link to="/approvals" data-testid="portal-summary-approvals">
-              <Card size="small">
-                <Statistic title={t('portal.home.approvals')} value={data.approvals} />
-              </Card>
-            </Link>
+          (data.approvals > 0 || data.may_approve || data.decided_recently > 0) &&
+          card(
+            '/approvals',
+            'portal-summary-approvals',
+            <KpiTile
+              label={t('portal.home.approvals')}
+              value={data.approvals}
+              tone={data.approvals > 0 ? 'warning' : 'default'}
+            />,
           )}
-        {data.tasks > 0 && (
-          <Card size="small" data-testid="portal-summary-tasks">
-            <Statistic title={t('portal.home.tasks')} value={data.tasks} />
-          </Card>
+        {card(
+          null,
+          'portal-summary-due-soon',
+          <KpiTile
+            label={t('portal.home.due_soon')}
+            value={data.due_soon}
+            tone={data.due_soon > 0 ? 'warning' : 'default'}
+          />,
         )}
-      </Flex>
+        {data.tasks > 0 &&
+          card(
+            '/tasks',
+            'portal-summary-tasks',
+            <KpiTile label={t('portal.home.tasks')} value={data.tasks} />,
+          )}
+      </Row>
     </section>
+  );
+}
+
+/**
+ * R-05 (Haider 12-17): the home's cards on one even grid (one, two or three across), the
+ * starting points and the items alike, so no row ends with a lone card of another width.
+ */
+function HomeGrid({ children, testId }: { children: ReactNode[]; testId?: string }) {
+  return (
+    <Row gutter={[12, 12]} data-testid={testId}>
+      {children.map((child, n) => (
+        <Col xs={24} sm={12} lg={8} key={n}>
+          {child}
+        </Col>
+      ))}
+    </Row>
   );
 }
 
@@ -139,7 +188,11 @@ function Items() {
           <Typography.Title level={2} id="featured-heading">
             {t('portal.home.featured')}
           </Typography.Title>
-          <Grid items={featuredItems} />
+          <HomeGrid>
+            {featuredItems.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </HomeGrid>
         </section>
       )}
       {popularItems.length > 0 && (
@@ -147,7 +200,11 @@ function Items() {
           <Typography.Title level={2} id="popular-heading">
             {t('portal.home.popular')}
           </Typography.Title>
-          <Grid items={popularItems} />
+          <HomeGrid>
+            {popularItems.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </HomeGrid>
         </section>
       )}
     </>
@@ -236,37 +293,39 @@ export function HomePage() {
           }}
         />
       </section>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: 12,
-          marginBottom: 32,
-        }}
-      >
-        <Start
-          to="/requests/new"
-          icon={<ExclamationCircleOutlined />}
-          title={t('portal.home.report')}
-          hint={t('portal.home.report_hint')}
-          testId="portal-start-report"
-        />
-        {catalog && (
-          <Start
-            to="/catalog"
-            icon={<AppstoreOutlined />}
-            title={t('portal.home.request')}
-            hint={t('portal.home.request_hint')}
-            testId="portal-start-request"
-          />
-        )}
-        <Start
-          to="/search"
-          icon={<BulbOutlined />}
-          title={t('portal.home.answer')}
-          hint={t('portal.home.answer_hint')}
-          testId="portal-start-answer"
-        />
+      <div style={{ marginBottom: 32 }}>
+        <HomeGrid>
+          {[
+            <Start
+              key="report"
+              to="/requests/new"
+              icon={<ExclamationCircleOutlined />}
+              title={t('portal.home.report')}
+              hint={t('portal.home.report_hint')}
+              testId="portal-start-report"
+            />,
+            ...(catalog
+              ? [
+                  <Start
+                    key="request"
+                    to="/catalog"
+                    icon={<AppstoreOutlined />}
+                    title={t('portal.home.request')}
+                    hint={t('portal.home.request_hint')}
+                    testId="portal-start-request"
+                  />,
+                ]
+              : []),
+            <Start
+              key="answer"
+              to="/search"
+              icon={<BulbOutlined />}
+              title={t('portal.home.answer')}
+              hint={t('portal.home.answer_hint')}
+              testId="portal-start-answer"
+            />,
+          ]}
+        </HomeGrid>
       </div>
       <Flex vertical gap={32} style={{ marginBottom: 32 }}>
         <Summary serviceRequests={catalog} />

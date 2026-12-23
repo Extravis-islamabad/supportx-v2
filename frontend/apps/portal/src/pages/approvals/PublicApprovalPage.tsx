@@ -21,6 +21,7 @@ import {
 import { describeError, lengthLimit, useLabel } from '@supportx/ui';
 
 import { HANDOVER_KEY } from './handover';
+import { LinkLines } from './linkLines';
 import { linkTenant, useFragmentToken } from '../publicLink';
 
 const COMMENT_MAX = 4000;
@@ -106,6 +107,7 @@ export function PublicApprovalPage() {
         <Typography.Title level={1}>{t('requests.approval_by_link')}</Typography.Title>
         <Card data-testid="public-approval-summary">
           <span dir="ltr">{text(summary.display_id)}</span> · <bdi>{text(summary.subject)}</bdi>
+          <LinkLines lines={summary.lines} testId="public-approval-line" />
         </Card>
         <Form layout="vertical">
           <Form.Item

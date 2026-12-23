@@ -7,7 +7,9 @@
   "description": "Label dictionary (en, ar, ur) on i18next + react-i18next, humanize() fallback (architecture.md §9.5, D-013).",
   "exports": {
     ".": "./src/index.ts",
-    "./locales": "./src/locales.ts"
+    "./locales": "./src/locales.ts",
+    "./full": "./src/full.ts",
+    "./first/portal": "./src/first/portal.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -30,5 +32,11 @@
   },
   "peerDependencies": {
     "react": "^18.3.1 || ^19.3.0"
-  }
+  },
+  "sideEffects": [
+    "./src/full.ts",
+    "./src/locales.ts",
+    "./src/first/*.ts",
+    "./src/test-setup.ts"
+  ]
 }

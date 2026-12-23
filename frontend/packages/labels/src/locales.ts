@@ -5,9 +5,11 @@
  *
  *     import '@supportx/labels/locales';
  */
-import { registerLocale } from './label';
+import { registerEnglish, registerLocale } from './label';
 import { ar } from './resources/ar';
+import { en } from './resources/en';
 import { ur } from './resources/ur';
 
+registerEnglish(en);
 registerLocale('ar', ar);
 registerLocale('ur', ur);
