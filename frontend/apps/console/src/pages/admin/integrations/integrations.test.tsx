@@ -101,7 +101,7 @@ describe('Admin › Integrations', () => {
         [`GET ${CATALOGUE}`]: {
           body: [
             mailboxKind(),
-            mailboxKind({ code: 'entra_id', category: 'identity', instances: [] }),
+            mailboxKind({ code: 'directory', category: 'identity', instances: [] }),
           ],
         },
       },

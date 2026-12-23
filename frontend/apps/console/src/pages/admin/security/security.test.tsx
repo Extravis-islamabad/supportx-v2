@@ -117,7 +117,7 @@ describe('sessions and people creation', () => {
       routes({
         routes: {
           'PUT /api/v1/identity/settings': ({ body }) => ({
-            body: { ...(body as IdentitySettings), version: 1 },
+            body: { ...DEFAULTS, ...(body as IdentitySettings), version: 1 },
             headers: { ETag: '"1"' },
           }),
         },

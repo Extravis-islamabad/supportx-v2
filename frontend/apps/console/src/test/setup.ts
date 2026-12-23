@@ -94,3 +94,20 @@ afterEach(() => {
 
 // Arabic and Urdu load on demand in the app (REQ-PRT-023); tests render any language at once.
 await loadAllLocales();
+
+// P9 (rule d): a label missing from every file shows a fallback on screen, so it fails the test
+// that rendered it (the WP-066 triage found 22 such keys, most in fixtures that used codes the
+// server never sends). A test that spies on console.warn itself takes the warning instead.
+const missingEverywhere: string[] = [];
+const warnAsBefore = console.warn.bind(console);
+console.warn = (...args: unknown[]) => {
+  const found = /\[labels\] missing label for "([^"]+)"/.exec(String(args[0]));
+  if (found?.[1] !== undefined) missingEverywhere.push(found[1]);
+  warnAsBefore(...args);
+};
+afterEach(() => {
+  const keys = [...new Set(missingEverywhere.splice(0))];
+  // Unmounted first: a throw here must not leave this test's screen for the next one.
+  if (keys.length > 0) cleanup();
+  if (keys.length > 0) throw new Error(`labels missing from every file: ${JSON.stringify(keys)}`);
+});

@@ -77,7 +77,7 @@ function api(routes: Record<string, unknown> = {}) {
       'GET /api/v1/problem-repeats/hits': { body: [] },
       'GET /api/v1/problems/views': {
         body: [
-          { view: 'all_open', count: 1, capped: false },
+          { view: 'open', count: 1, capped: false },
           { view: 'known_errors', count: 0, capped: false },
           { view: 'accepted_due_review', count: 0, capped: false },
         ],
@@ -114,7 +114,7 @@ describe('console: problems', () => {
     expect(
       listCalls(fake, '/api/v1/problems').map((c) => c.url.searchParams.get('view')),
     ).not.toContain(null);
-    expect(listCalls(fake, '/api/v1/problems')[0]?.url.searchParams.get('view')).toBe('all_open');
+    expect(listCalls(fake, '/api/v1/problems')[0]?.url.searchParams.get('view')).toBe('open');
     const selector = screen.getByTestId('prb-view').querySelector('.ant-select-selector');
     if (selector === null) throw new Error('not an Ant Design Select');
     fireEvent.mouseDown(selector);
@@ -202,11 +202,11 @@ describe('console: problems', () => {
   it('Haider 2026-11-10: the list is the list template; a column resized by keyboard is kept for this view', async () => {
     window.history.pushState({}, '', '/problems');
     const fake = api({
-      'GET /api/v1/problems/list-settings/all_open': {
-        body: { view_key: 'all_open', columns: [], sort: null, page_size: 50, version: null },
+      'GET /api/v1/problems/list-settings/open': {
+        body: { view_key: 'open', columns: [], sort: null, page_size: 50, version: null },
       },
-      'PUT /api/v1/problems/list-settings/all_open': (call: { body: unknown }) => ({
-        body: { view_key: 'all_open', version: 1, ...(call.body as object) },
+      'PUT /api/v1/problems/list-settings/open': (call: { body: unknown }) => ({
+        body: { view_key: 'open', version: 1, ...(call.body as object) },
         headers: { ETag: '"1"' },
       }),
     });
@@ -219,15 +219,15 @@ describe('console: problems', () => {
     for (let i = 1; i <= 3; i += 1) {
       fireEvent.keyDown(subject, { key: 'ArrowLeft', shiftKey: true });
       await waitFor(() => {
-        expect(fake.find('PUT', '/api/v1/problems/list-settings/all_open')).toHaveLength(i);
+        expect(fake.find('PUT', '/api/v1/problems/list-settings/open')).toHaveLength(i);
       });
     }
-    const last = fake.find('PUT', '/api/v1/problems/list-settings/all_open').at(-1)?.body as {
+    const last = fake.find('PUT', '/api/v1/problems/list-settings/open').at(-1)?.body as {
       columns: { key: string; width: number | null }[];
     };
     // Never narrower than the subject's minimum; saved under this list's own settings.
     expect(last.columns.find((c) => c.key === 'subject')?.width).toBe(180);
-    expect(fake.find('PUT', '/api/v1/incidents/list-settings/all_open')).toHaveLength(0);
+    expect(fake.find('PUT', '/api/v1/incidents/list-settings/open')).toHaveLength(0);
   });
 
   // partial REQ-PRB-010: covers criteria 1, 2; missing: AC1/AC2 shown only on the from-incident

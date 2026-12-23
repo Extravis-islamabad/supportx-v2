@@ -18,7 +18,7 @@ const CAUSE = {
   id: '01a1a2b3-0000-7000-8000-00000000e001',
   display_id: 'PRB-7',
   subject: 'Mail relay drops messages',
-  status: 'investigation',
+  status: 'investigating',
   known_error: true,
   workaround: '<p>Restart the mail relay.</p>',
   target_at: '2026-12-01T09:00:00Z',

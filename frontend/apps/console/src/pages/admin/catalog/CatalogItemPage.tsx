@@ -1305,7 +1305,7 @@ function AssignmentTab({ draft, set }: TabProps) {
             onChange={(default_priority: string) => {
               set({ default_priority });
             }}
-            options={PRIORITIES.map((p) => ({ value: p, label: t(`work_item_priority.${p}`) }))}
+            options={PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}`) }))}
             aria-label={t('catalog_admin.priority')}
           />
         </Form.Item>

@@ -62,7 +62,7 @@ function api(
     routes: {
       'GET /api/v1/identity/security-overview': { body: overview },
       'GET /api/v1/identity/sign-in-addresses': { body: { ...signIn, last_run_at: null } },
-      'GET /api/v1/identity/settings': { body: {} },
+      'GET /api/v1/identity/settings': { body: { password_policy_state: 'default' } },
       'GET /api/v1/identity/sso': { body: { items: [] } },
       'GET /api/v1/identity/invitations': { body: { items: [] } },
     },

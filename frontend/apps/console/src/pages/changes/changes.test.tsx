@@ -570,7 +570,10 @@ describe('console: changes', () => {
         [`GET /api/v1/changes/${CHG_ID}/stages`]: { body: unblocked },
         [`POST /api/v1/changes/${CHG_ID}/moves`]: {
           status: 409,
-          body: problem(409, 'outcome_required'),
+          // The server refuses a move as stage_move_refused, naming the guard's reason.
+          body: problem(409, 'stage_move_refused', {
+            params: { reason: 'outcome_required', reasons: 'outcome_required', count: 1 },
+          }),
         },
       });
       render(<App />);

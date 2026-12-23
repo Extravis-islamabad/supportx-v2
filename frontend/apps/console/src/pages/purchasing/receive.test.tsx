@@ -469,7 +469,9 @@ describe('phone receiving: one order', () => {
     let reads = 0;
     api({ status: 409, body: problem(409, 'purchase_order_not_receivable') }, keeper(), () => {
       reads += 1;
-      return reads === 1 ? { body: receivable } : { status: 403, body: problem(403, 'forbidden') };
+      return reads === 1
+        ? { body: receivable }
+        : { status: 403, body: problem(403, 'permission_denied') };
     });
     await openOrder();
     fireEvent.click(screen.getByTestId('receive-submit'));

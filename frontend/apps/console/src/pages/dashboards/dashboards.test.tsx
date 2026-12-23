@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerEnglish } from '@supportx/labels';
 
 import { fakeIncidentCatalogue } from '@supportx/api-client/testing';
 
@@ -276,6 +277,8 @@ describe('dashboards on screen', () => {
 
   it('QA 2026-11-12 F-04: a ready-made dashboard without a description shows none', async () => {
     window.history.pushState({}, '', '/dashboards');
+    // A ready-made dashboard named but not yet described (its name is a label, as every one's is).
+    registerEnglish({ 'dashboard.no_text_yet': 'No text yet' });
     const bare = { ...MY_WORK, ref: 'builtin:no_text_yet', builtin: 'no_text_yet' };
     api({
       me: fakeSession(),
