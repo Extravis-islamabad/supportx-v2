@@ -16,6 +16,7 @@ is exact. Agreed with lane C on 2026-12-24:
 import random
 import time
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any  # JSON bodies
 
@@ -234,3 +235,33 @@ async def test_visible_incidents_takes_a_bounded_list(world: World) -> None:
     with pytest.raises(visible_service.TooManyIds):
         await _visible(world, a, a.admin, too_many)
     assert await _visible(world, a, a.admin, []) == {}
+
+
+async def test_visible_incidents_leaves_out_what_a_technicians_scope_does_not_reach(
+    world: World,
+) -> None:
+    """Lane C's #1057 review: the technician's group scope (D-052), as the detail route's."""
+    a = world.a
+    theirs = await world.create(a, a.admin, group_id=str(a.gb), requester_id=str(a.requester2))
+    ours = await world.create(a, a.admin, group_id=str(a.ga), requester_id=str(a.requester2))
+    ids = [uuid.UUID(theirs["id"]), uuid.UUID(ours["id"])]
+    assert set(await _visible(world, a, a.admin, ids)) == set(ids)
+    assert set(await _visible(world, a, a.tech_a, ids)) == {uuid.UUID(ours["id"])}  # GA only
+    assert (await world.get(a, a.tech_a, theirs)).status_code == 404  # the detail route agrees
+
+
+async def test_visible_incidents_withholds_a_subject_field_access_hides(world: World) -> None:
+    """Lane C's #1057 review: a hidden or masked subject is None, the display ID still given.
+
+    The field-access catalogue does not offer `subject` to role rules today (test_field_access_api),
+    so the person's compiled rules are set directly: the port must hold if that ever changes.
+    """
+    a = world.a
+    item = await _item(world, a)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant, user_id=a.admin)) as s:
+        admin = await subject_for(s, a.tenant, a.admin)
+        for mode in ("hidden", "masked"):
+            limited = replace(admin, field_access={"incident": {"subject": mode}})
+            [(display_id, subject)] = (await visible_incidents(s, limited, [item])).values()
+            assert display_id.startswith("INC-")
+            assert subject is None

@@ -179,7 +179,7 @@ from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISS
 from app.modules.work_items.service.task_reminders import WHEN_READ_ONLY as TASK_REMINDERS_READ_ONLY
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.view_audit import WHEN_READ_ONLY as VIEW_AUDIT_READ_ONLY
-from app.modules.work_items.service.visible_incidents import visible_incidents
+from app.modules.work_items.service.visible_incidents import TooManyIds, visible_incidents
 from app.modules.work_items.service.work_items import labels_of
 from app.modules.work_items.service.worklog_minutes import MinutesRefused, worklog_minutes
 from app.shared import tenant_defaults
@@ -535,6 +535,7 @@ __all__ = [
     "StageSpec",
     "SubjectOutcome",
     "SubjectPolicy",
+    "TooManyIds",
     "add_requester_reply",
     "approval_approvers_of",
     "approval_rows_of",
