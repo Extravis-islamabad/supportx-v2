@@ -81,7 +81,11 @@ describe('keys the first load relies on live in its namespaces', () => {
   // Error toasts can name any module's problem code; the shell's notices are on every page.
   const HOME: [RegExp, string][] = [
     [/^errors\./, 'errors'],
-    [/^(auth|reauth|role|licence|entitlement_reason|limit|read_only_paused)\./, 'shared'],
+    // The invitation and dev sign-in pages render outside the router, before any route loads.
+    [
+      /^(auth|reauth|role|licence|entitlement_reason|limit|read_only_paused|invite_page|dev_persona)\./,
+      'shared',
+    ],
     [/^account\.mfa\.(reminder|reminder_close|reminder_short|set_up|set_up_short)$/, 'shared'],
     [/^my_assets\.title$/, 'shared'],
   ];

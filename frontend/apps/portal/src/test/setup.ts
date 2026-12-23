@@ -1,5 +1,3 @@
-// WP-066: tests render with every English label, as before (the apps register their own sets).
-import '@supportx/labels/full';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
@@ -60,6 +58,30 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
 afterEach(() => {
   window.localStorage.removeItem('supportx.locale');
 });
+
+// WP-066 S2a: the portal's tests run twice (package.json `test`). Normally with every English
+// label; with SX_LABELS=first with only the portal's first-load set, as the real app starts, so
+// every screen these tests render proves it needs no label beyond what its app loads (routes
+// behind withLabels load theirs). There, any missing label fails the test that showed it.
+const FIRST_LOAD = process.env.SX_LABELS === 'first';
+if (FIRST_LOAD) await import('@supportx/labels/first/portal');
+else await import('@supportx/labels/full');
+
+const missingLabels: string[] = [];
+if (FIRST_LOAD) {
+  const warn = console.warn.bind(console);
+  console.warn = (...args: unknown[]) => {
+    const found = /\[labels\] missing label for "([^"]+)"/.exec(String(args[0]));
+    if (found?.[1] !== undefined) missingLabels.push(found[1]);
+    warn(...args);
+  };
+  afterEach(() => {
+    const keys = missingLabels.splice(0);
+    if (keys.length > 0) {
+      throw new Error(`labels missing from the portal's first load: ${JSON.stringify(keys)}`);
+    }
+  });
+}
 
 // Arabic and Urdu load on demand in the app (REQ-PRT-023); tests render any language at once.
 await loadAllLocales();
