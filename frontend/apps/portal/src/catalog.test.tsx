@@ -467,14 +467,24 @@ describe('portal catalog', () => {
     expect(screen.getByTestId('portal-cat-delivery').textContent).toBe(
       'Usually delivered within 4 working hours',
     );
+    // R-13: what to expect sits in its own panel beside the form, ending with what happens next.
+    const context = screen.getByTestId('portal-cat-context');
+    expect(within(context).getByTestId('portal-cat-delivery')).toBeDefined();
+    expect(within(context).getByTestId('portal-cat-next').textContent).toContain(
+      'What happens next',
+    );
     const footer = screen.getByTestId('portal-cat-footer');
-    const buttons = [...footer.querySelectorAll('button')].map((b) =>
-      b.getAttribute('data-testid'),
-    );
+    const buttons = [...footer.querySelectorAll('button')]
+      .map((b) => b.getAttribute('data-testid'))
+      .filter((id) => !id?.startsWith('portal-cat-missing-'));
     expect(buttons).toEqual(['portal-cat-cancel', 'portal-cat-send']);
-    expect(screen.getByTestId('portal-cat-why').textContent).toBe(
-      'Answer the questions marked as required.',
-    );
+    // R-14 (Haider 12-17): the notice names what is missing, and each name goes to its field.
+    const why = screen.getByTestId('portal-cat-why');
+    expect(why.textContent).toContain('Still needed:');
+    const missing = within(why).getByTestId('portal-cat-missing-account');
+    expect(missing.textContent).toBe('Which account');
+    fireEvent.click(missing);
+    expect(document.activeElement?.id).toBe('sr-q-account');
   });
 
   it('G7: an item card shows its summary on up to two lines, the whole text kept for readers', async () => {
