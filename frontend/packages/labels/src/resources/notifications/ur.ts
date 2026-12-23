@@ -152,6 +152,8 @@ export const ur: LabelResource = {
   'notification_event.cmdb_ci.state_changed': 'کسی کنفیگریشن آئٹم کی حالت بدل گئی',
   'notification_event.connector.failing': 'کنیکٹر نے کام کرنا چھوڑ دیا',
   'notification_event.connector.recovered': 'کنیکٹر دوبارہ کام کر رہا ہے',
+  'notification_event.contract.entitlement_low':
+    'آپ کے یا آپ کے زیر نگرانی معاہدے کی ایک سطر انتباہ کی حد تک پہنچ گئی',
   'notification_event.contract.renewal_due': 'آپ کے یا آپ کے زیرِ نظر معاہدے کی تجدید کا وقت ہے',
   'notification_event.contract.renewed': 'آپ کا یا آپ کے زیرِ نظر معاہدہ تجدید ہو گیا',
   'notification_event.custom_field.seal_paused': 'حساس فیلڈ کی قدروں کی مہر بندی رک گئی ہے',
@@ -579,6 +581,12 @@ export const ur: LabelResource = {
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} دوبارہ کام کر رہا ہے۔ مزید کچھ کرنے کی ضرورت نہیں۔',
   'notification_template.connector.recovered.in_app': '{{ record.title }} دوبارہ کام کر رہا ہے',
   'notification_template.connector.recovered.subject': '{{ record.title }} دوبارہ کام کر رہا ہے',
+  'notification_template.contract.entitlement_low.body':
+    'السلام علیکم {{ recipient.name }}،\n\nاس مدت میں معاہدہ {{ record.display_id }} "{{ record.title }}" ({{ contract.vendor }}) کی سطر "{{ contract_line.description }}" کا {{ contract_line.percent }}% استعمال ہو چکا ہے۔',
+  'notification_template.contract.entitlement_low.in_app':
+    '{{ contract_line.description }}: {{ contract_line.percent }}% استعمال',
+  'notification_template.contract.entitlement_low.subject':
+    '{{ contract_line.percent }}% استعمال: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ {{ record.display_id }} "{{ record.title }}" {{ contract.ends_on }} کو، {{ contract.days_left }} دن میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
   'notification_template.contract.renewal_due.in_app':
@@ -1136,6 +1144,8 @@ export const ur: LabelResource = {
   'notification_variable.contract.days_left': 'معاہدہ › باقی دن',
   'notification_variable.contract.ends_on': 'معاہدہ › اختتام',
   'notification_variable.contract.vendor': 'معاہدہ › فروش کنندہ',
+  'notification_variable.contract_line.description': 'معاہدے کی سطر › تفصیل',
+  'notification_variable.contract_line.percent': 'معاہدے کی سطر › استعمال شدہ فیصد',
   'notification_variable.conversation.author': 'جواب یا نوٹ › مصنف',
   'notification_variable.conversation.excerpt': 'جواب یا نوٹ › متن',
   'notification_variable.custom_field.direction': 'اپنی مرضی کا خانہ › کیا چل رہا تھا',

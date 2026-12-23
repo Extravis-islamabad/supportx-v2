@@ -887,7 +887,13 @@ Lane B, demo slice first:
   - [ ] telling free e-mail addresses besides people (REQ-CON-006).
   Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
 - [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
-- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
+- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0286). Built
+  2026-12-24 (PR after 0285 and work_items' worklog port): lines (description, quantity, unit cost
+  under contracts.view_costs, a period: the term, each year or each month), each optionally with
+  an entitlement in hours or call-outs; use fed from linked incidents, never typed (a call-out is
+  one linked incident; hours are its worklog minutes through work_items' `worklog_minutes`); the
+  owner told at 80 % once per line and period. The incident-side contract link is DIBPL item 35,
+  built with B9.
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
   Built 2026-12-15 (PR in review):
   - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);

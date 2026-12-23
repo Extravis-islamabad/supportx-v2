@@ -275,6 +275,8 @@ export const ar: LabelResource = {
   'errors.contract_cannot_renew': 'لا يُجدَّد إلا عقد محدد المدة نشط أو منتهٍ.',
   'errors.contract_closed': 'هذا العقد {{status}} ولا يمكن تغييره.',
   'errors.contract_has_children': 'توجد عقود أخرى هذا العقد أصل لها ({{children}}). غيّرها أولًا.',
+  'errors.contract_line_not_found': 'لم يعد هذا البند موجودًا.',
+  'errors.contract_line_work_not_found': 'لم يعد هذا العمل على هذا البند.',
   'errors.contract_not_found': 'هذا العقد غير موجود أو تم حذفه.',
   'errors.contract_type_built_in': 'لا يمكن إزالة نوع عقد مدمج؛ أوقفه بدلًا من ذلك.',
   'errors.contract_type_exists': 'يوجد نوع عقد بهذا الرمز بالفعل.',
@@ -290,6 +292,7 @@ export const ar: LabelResource = {
     'يستخدم عقدان هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
   'errors.contract_type_in_use_zero': 'لا يستخدم أي عقد هذا النوع.',
   'errors.contract_type_not_found': 'نوع العقد هذا غير موجود أو أُزيل.',
+  'errors.contract_work_unavailable': 'لا يمكن احتساب استخدام العقد الآن. حاول بعد قليل.',
   'errors.conversation_entry_not_found': 'لم يعد هذا الرد أو الملاحظة موجودًا.',
   'errors.copy_reference': 'نسخ المرجع',
   'errors.cost_centre_in_use_few':
@@ -560,6 +563,11 @@ export const ar: LabelResource = {
   'errors.field.contract_auto_renew_fixed_only': 'لا يُجدَّد تلقائيًا إلا عقد محدد المدة.',
   'errors.field.contract_end_before_start': 'يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.',
   'errors.field.contract_end_required': 'يحتاج العقد محدد المدة إلى تاريخ انتهاء.',
+  'errors.field.contract_line_call_outs_whole': 'الزيارات أعداد صحيحة.',
+  'errors.field.contract_line_entitlement_without_unit':
+    'اختر ما يحتسبه الاستحقاق، أو اترك الكمية فارغة.',
+  'errors.field.contract_line_work_linked': 'هذه الحادثة موجودة على هذا البند بالفعل.',
+  'errors.field.contract_line_work_not_found': 'اختر حادثة يمكنك فتحها.',
   'errors.field.contract_open_term_has_end': 'العقد مفتوح المدة ليس له تاريخ انتهاء.',
   'errors.field.contract_parent_loop': 'لا يمكن أن يكون العقد أصلًا لنفسه، مباشرة أو عبر عقود أخرى.',
   'errors.field.contract_reminder_days_range': 'كل تذكير عدد صحيح من الأيام، من 1 إلى 3650.',

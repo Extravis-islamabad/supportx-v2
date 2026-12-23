@@ -271,6 +271,90 @@ class ContractItem(TenantKeyed, Base):
     added_by: Mapped[uuid.UUID | None]
 
 
+CONTRACT_LINE_PERIODS = ("term", "per_year", "per_month")  # domain LinePeriod
+ENTITLEMENT_UNITS = ("none", "hours", "call_outs")  # domain EntitlementUnit
+
+
+class ContractLine(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
+    """What a contract covers, line by line, with an optional entitlement (WP-065 B6, 0286).
+
+    REQ-CON-018: a description, quantity, unit cost (money: contracts.view_costs, D-164) and the
+    period its entitlement counts over. A child of its contract, as a purchase order's lines:
+    changed under the CONTRACT's version (rule g), so no version of its own. Use is never stored:
+    it is worked out from the linked work (ContractLineUse) on read (REQ-CON-009).
+    """
+
+    __tablename__ = "contract_lines"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "contract_id"],
+            ["contracts.tenant_id", "contracts.id"],
+            name="fk_contract_lines_contract",
+        ),
+        UniqueConstraint("tenant_id", "id", name="uq_contract_lines_tenant_id_id"),
+        CheckConstraint("length(btrim(description)) BETWEEN 1 AND 300", name="description_length"),
+        CheckConstraint("quantity BETWEEN 1 AND 1000000", name="quantity_range"),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="unit_cost_not_negative"),
+        CheckConstraint(_codes("period", CONTRACT_LINE_PERIODS), name="period_code"),
+        CheckConstraint(
+            _codes("entitlement_unit", ENTITLEMENT_UNITS), name="entitlement_unit_code"
+        ),
+        CheckConstraint(
+            "(entitlement_unit = 'none') = (entitlement IS NULL)"
+            " AND (entitlement IS NULL OR entitlement > 0)",
+            name="entitlement_with_unit",
+        ),
+        CheckConstraint("alert_percent BETWEEN 1 AND 100", name="alert_percent_range"),
+        Index("ix_contract_lines_contract", "tenant_id", "contract_id", "position"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    contract_id: Mapped[uuid.UUID]
+    position: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(String(300))
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    period: Mapped[str] = mapped_column(String(16), server_default="term")
+    entitlement_unit: Mapped[str] = mapped_column(String(16), server_default="none")
+    entitlement: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    alert_percent: Mapped[int] = mapped_column(Integer, server_default="80")
+    # The start of the period whose alert went (REQ-CON-009 AC2): once a period, never twice.
+    alerted_period_start: Mapped[date | None] = mapped_column(Date)
+
+
+class ContractLineUse(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
+    """A work item handled under a contract line (B6): what feeds the line's use (REQ-CON-009).
+
+    The work item by ID only (work_items' record; rule e: never a foreign key). A call-out is one
+    linked work item, in the period it was logged against the line (`created_at`: "three
+    call-outs logged against it", REQ-CON-018 AC1); hours are its worklog minutes in the period,
+    read through work_items' `worklog_minutes`.
+    """
+
+    __tablename__ = "contract_line_uses"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "line_id"],
+            ["contract_lines.tenant_id", "contract_lines.id"],
+            name="fk_contract_line_uses_line",
+        ),
+        # One live link per line and work item.
+        Index(
+            "uq_contract_line_uses_live",
+            "tenant_id",
+            "line_id",
+            "work_item_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_contract_line_uses_work_item", "tenant_id", "work_item_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    line_id: Mapped[uuid.UUID]
+    work_item_id: Mapped[uuid.UUID]
+
+
 PO_STATUSES = (
     "draft",
     "pending_approval",

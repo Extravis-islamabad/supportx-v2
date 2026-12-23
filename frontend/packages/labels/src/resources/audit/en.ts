@@ -1428,6 +1428,7 @@ export const en = {
   'event_type.organization.tenant_settings.changed': 'Instance settings changed',
   'event_type.procurement.approval_limit.changed': 'Approval limit changed',
   'event_type.procurement.contract.changed': 'Contract changed',
+  'event_type.procurement.contract.entitlement_low': 'Contract entitlement running low',
   'event_type.procurement.contract.renewal_due': 'Contract renewal due',
   'event_type.procurement.contract_type.changed': 'Contract type changed',
   'event_type.procurement.purchase_order.changed': 'Purchase order changed',

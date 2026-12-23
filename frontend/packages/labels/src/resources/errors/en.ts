@@ -302,6 +302,8 @@ export const en = {
   'errors.contract_closed': "This contract is {{status}} and can't be changed.",
   'errors.contract_has_children':
     'Other contracts have this one as their parent ({{children}}). Change them first.',
+  'errors.contract_line_not_found': "This line isn't there any more.",
+  'errors.contract_line_work_not_found': "That work isn't on this line any more.",
   'errors.contract_not_found': "This contract doesn't exist or was deleted.",
   'errors.contract_type_built_in': "A built-in contract type can't be removed; retire it instead.",
   'errors.contract_type_exists': 'A contract type with this code exists already.',
@@ -310,6 +312,8 @@ export const en = {
   'errors.contract_type_in_use_other':
     "{{count}} contracts use this type, so it can't be removed. Retire it to keep it off new contracts.",
   'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
+  'errors.contract_work_unavailable':
+    "Contract usage can't be worked out right now. Try again shortly.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
   'errors.cost_centre_in_use_one':
@@ -602,6 +606,11 @@ export const en = {
   'errors.field.contract_auto_renew_fixed_only': 'Only a fixed-term contract renews itself.',
   'errors.field.contract_end_before_start': 'The end date must be after the start date.',
   'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
+  'errors.field.contract_line_call_outs_whole': 'Call-outs are whole numbers.',
+  'errors.field.contract_line_entitlement_without_unit':
+    'Choose what the entitlement counts, or leave the amount empty.',
+  'errors.field.contract_line_work_linked': 'That incident is already on this line.',
+  'errors.field.contract_line_work_not_found': 'Choose an incident you can open.',
   'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
   'errors.field.contract_parent_loop':
     "A contract can't be its own parent, directly or through others.",

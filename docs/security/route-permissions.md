@@ -1266,6 +1266,12 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}/lines` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/lines` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| PUT | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}/work` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}/work/{use_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/renew` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/renewals` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/restore` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |

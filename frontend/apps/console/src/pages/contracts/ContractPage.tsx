@@ -43,6 +43,7 @@ import {
   RichTextView,
 } from '@supportx/ui';
 
+import { ContractLines } from './ContractLines';
 import { ContractFormDrawer } from './ContractForm';
 import { CoveredItems } from './CoveredItems';
 import { RenewDrawer, RenewalsTab } from './Renewals';
@@ -417,6 +418,7 @@ function ContractRecord({ contract }: { contract: Contract }) {
                   html={contract.clauses}
                   testId="contract-clauses"
                 />
+                <ContractLines contract={contract} />
               </Flex>
             ),
           },
