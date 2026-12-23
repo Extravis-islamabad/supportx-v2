@@ -388,7 +388,8 @@ async function moreMenuAccessible(page: Page, where: string): Promise<void> {
   expect(await more.evaluate((el) => el.closest('[role="tablist"]') === null)).toBe(true);
   await more.focus();
   await page.keyboard.press('Enter');
-  const menu = page.getByRole('menu');
+  // The open dropdown's menu: the side navigation is a menu too.
+  const menu = page.locator('.ant-dropdown:not(.ant-dropdown-hidden)').getByRole('menu');
   await expect(menu).toBeVisible();
   await expectAccessible(page, `incident tabs "More" menu (${where})`);
   const first = menu.getByRole('menuitem').first();
