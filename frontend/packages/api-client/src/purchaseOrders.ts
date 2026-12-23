@@ -205,6 +205,30 @@ export function useDeletePurchaseOrder(id: string) {
   });
 }
 
+// An order's approval round (WP-065 B2-UI): its stages, who approves each, and the viewer's own
+// decidable row. Live on the order's record channel (procurement.purchase_order.approval_changed).
+export type PurchaseOrderApproval = components['schemas']['OrderApprovalOut'];
+
+/** The cache key of an order's approval round (the panel; refetched by its live message). */
+export function purchaseOrderApprovalKey(orderId: string) {
+  return [...queryKeys.purchaseOrders.all, 'approval', orderId] as const;
+}
+
+/** An order's latest approval round (purchase_orders.view); round 0: never sent into stages. */
+export function usePurchaseOrderApproval(orderId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: purchaseOrderApprovalKey(orderId ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/purchase-orders/{order_id}/approval', {
+          params: { path: { order_id: orderId ?? '' } },
+        }),
+      ),
+    enabled: enabled && orderId !== undefined,
+    retry: false,
+  });
+}
+
 // Goods receipts (WP-065 B3): take a delivery in against an ordered order, list what came.
 export type GoodsReceiptInput = components['schemas']['ReceiptIn'];
 export type GoodsReceived = components['schemas']['ReceivedOut'];

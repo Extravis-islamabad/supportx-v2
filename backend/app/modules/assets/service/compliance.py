@@ -8,6 +8,12 @@ software channel, and these queries sit under the software root, which that refe
 single aggregate statement whatever the number of titles, with a timed test at ~1,000 titles
 and 10,000 installations.
 
+**No join for the planner to get wrong**: each table contributes rows per title to one
+UNION ALL, grouped once by title. An earlier shape joined whole-tenant aggregates to the
+titles; right after a bulk import (before autovacuum's ANALYZE) PostgreSQL took each aggregate
+for 1 row and re-ran it per title, which is quadratic (503 request_too_slow in CI at 1,000
+titles). A grouped union is one pass over each table, with or without statistics.
+
 For each title:
 - installed: its live installations (imported or by hand; L4's unallocated ones count);
 - allowed: the uses of its own licences in force (an upgrade 0; unlimited makes it unlimited),
@@ -26,17 +32,21 @@ from typing import Any
 from sqlalchemy import (
     ColumnElement,
     Integer,
+    String,
     and_,
     case,
     cast,
     false,
     func,
     literal,
+    null,
     or_,
     select,
     true,
+    union_all,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import QueryableAttribute
 
 from app.modules.assets.domain.compliance import Standing, Status, standing
 from app.modules.assets.infra.models import (
@@ -86,39 +96,63 @@ def _uses(on: date) -> ColumnElement[Any]:
     )
 
 
-def _live_installations(site_id: uuid.UUID | None) -> Any:  # noqa: ANN401 - a select
-    query = (
-        select(SoftwareInstallation.title_id, func.count().label("installed"))
-        .where(
-            SoftwareInstallation.uninstalled_at.is_(None),
-            SoftwareInstallation.deleted_at.is_(None),
-        )
-        .group_by(SoftwareInstallation.title_id)
+def _row(  # noqa: PLR0913 - one column per contribution
+    title: QueryableAttribute[uuid.UUID],
+    *,
+    is_title: bool = False,
+    installed: int = 0,
+    licences: int = 0,
+    uses: ColumnElement[Any] | None = None,
+    unlimited: ColumnElement[bool] | None = None,
+    given: int = 0,
+    received: int = 0,
+) -> list[ColumnElement[Any]]:
+    """One branch's columns of the union, in its fixed order (nulls typed for PostgreSQL)."""
+    return [
+        title.label("title_id"),
+        (SoftwareTitle.name if is_title else cast(null(), String)).label("name"),
+        (SoftwareTitle.version_label if is_title else cast(null(), String)).label("version_label"),
+        (true() if is_title else false()).label("is_title"),
+        literal(installed).label("installed"),
+        literal(licences).label("licences"),
+        (literal(0) if uses is None else uses).label("uses"),
+        (false() if unlimited is None else unlimited).label("unlimited"),
+        literal(given).label("given"),
+        literal(received).label("received"),
+    ]
+
+
+def _installations(site_id: uuid.UUID | None) -> Any:  # noqa: ANN401 - a select
+    query = select(*_row(SoftwareInstallation.title_id, installed=1)).where(
+        SoftwareInstallation.uninstalled_at.is_(None),
+        SoftwareInstallation.deleted_at.is_(None),
     )
     if site_id is not None:
         query = query.join(Asset, Asset.id == SoftwareInstallation.asset_id).where(
             Asset.site_id == site_id
         )
-    return query.cte("installed")
+    return query
 
 
-def _own_uses(on: date, site_id: uuid.UUID | None) -> Any:  # noqa: ANN401 - a select
+def _licences(on: date, site_id: uuid.UUID | None) -> Any:  # noqa: ANN401 - a select
     uses = _uses(on)
     query = (
         select(
-            SoftwareLicence.title_id,
-            func.sum(case((uses == UNLIMITED, 0), else_=uses)).label("uses"),
-            func.bool_or(uses == UNLIMITED).label("unlimited"),
+            *_row(
+                SoftwareLicence.title_id,
+                licences=1,
+                uses=case((uses == UNLIMITED, 0), else_=uses),
+                unlimited=uses == UNLIMITED,
+            )
         )
         .join(SoftwareLicenceType, SoftwareLicenceType.id == SoftwareLicence.licence_type_id)
         .where(SoftwareLicence.deleted_at.is_(None))
-        .group_by(SoftwareLicence.title_id)
     )
     if site_id is not None:  # AC3: the site's own licences and the organisation's
         query = query.where(
             or_(SoftwareLicence.org_wide.is_(true()), SoftwareLicence.site_id == site_id)
         )
-    return query.cte("own_uses")
+    return query
 
 
 def _in_force(on: date) -> ColumnElement[bool]:
@@ -131,47 +165,43 @@ def _in_force(on: date) -> ColumnElement[bool]:
 
 
 def _downgrade_seats(on: date, site_id: uuid.UUID | None) -> tuple[Any, Any]:
-    """Seats given away through rights (per giving title) and received (per receiving title).
+    """One row per seat given away through rights (to the giver) and received (to the receiver).
 
     Only licences in force cross seats (an expired or upgrade licence has no uses of its own to
     give, so counting its seats would push `allowed` below 0: lane B's #1049 review). Per site
     (AC3), a crossing counts when the installation is on that site and the giving licence is in
-    the site's pool (its own or the organisation's), the same pool `_own_uses` counts.
+    the site's pool (its own or the organisation's), the same pool `_licences` counts.
     """
-    query = (
-        select(
-            SoftwareLicence.title_id.label("giver"),
-            SoftwareInstallation.title_id.label("receiver"),
+
+    def crossing(title: QueryableAttribute[uuid.UUID], *, given: int = 0, received: int = 0) -> Any:  # noqa: ANN401 - a select
+        query = (
+            select(*_row(title, given=given, received=received))
+            .select_from(SoftwareAllocation)
+            .join(SoftwareLicence, SoftwareLicence.id == SoftwareAllocation.licence_id)
+            .join(
+                SoftwareInstallation,
+                SoftwareInstallation.id == SoftwareAllocation.installation_id,
+            )
+            .where(
+                SoftwareAllocation.released_at.is_(None),
+                SoftwareAllocation.deleted_at.is_(None),
+                SoftwareInstallation.uninstalled_at.is_(None),
+                SoftwareInstallation.deleted_at.is_(None),
+                SoftwareInstallation.title_id != SoftwareLicence.title_id,
+                _in_force(on),
+            )
         )
-        .select_from(SoftwareAllocation)
-        .join(SoftwareLicence, SoftwareLicence.id == SoftwareAllocation.licence_id)
-        .join(SoftwareInstallation, SoftwareInstallation.id == SoftwareAllocation.installation_id)
-        .where(
-            SoftwareAllocation.released_at.is_(None),
-            SoftwareAllocation.deleted_at.is_(None),
-            SoftwareInstallation.uninstalled_at.is_(None),
-            SoftwareInstallation.deleted_at.is_(None),
-            SoftwareInstallation.title_id != SoftwareLicence.title_id,
-            _in_force(on),
-        )
+        if site_id is not None:
+            query = query.join(Asset, Asset.id == SoftwareInstallation.asset_id).where(
+                Asset.site_id == site_id,
+                or_(SoftwareLicence.org_wide.is_(true()), SoftwareLicence.site_id == site_id),
+            )
+        return query
+
+    return (
+        crossing(SoftwareLicence.title_id, given=1),
+        crossing(SoftwareInstallation.title_id, received=1),
     )
-    if site_id is not None:
-        query = query.join(Asset, Asset.id == SoftwareInstallation.asset_id).where(
-            Asset.site_id == site_id,
-            or_(SoftwareLicence.org_wide.is_(true()), SoftwareLicence.site_id == site_id),
-        )
-    crossing = query.cte("crossing")
-    given = (
-        select(crossing.c.giver.label("title_id"), func.count().label("seats"))
-        .group_by(crossing.c.giver)
-        .cte("given")
-    )
-    received = (
-        select(crossing.c.receiver.label("title_id"), func.count().label("seats"))
-        .group_by(crossing.c.receiver)
-        .cte("received")
-    )
-    return given, received
 
 
 def _rows(  # noqa: PLR0913 - the screen's filters
@@ -183,39 +213,49 @@ def _rows(  # noqa: PLR0913 - the screen's filters
     limit: int,
     on: date,
 ) -> Any:  # noqa: ANN401 - a select
-    installed = _live_installations(site_id)
-    own = _own_uses(on, site_id)
     given, received = _downgrade_seats(on, site_id)
-    count = func.coalesce(installed.c.installed, 0)
-    unlimited = func.coalesce(own.c.unlimited, false())
-    # Clamped in SQL, so the status filters agree with the standing shown (never below 0).
-    allowed = func.greatest(
-        func.coalesce(own.c.uses, 0)
-        - func.coalesce(given.c.seats, 0)
-        + func.coalesce(received.c.seats, 0),
-        0,
-    )
-    query = (
+    branches = [
+        select(*_row(SoftwareTitle.id, is_title=True)).where(SoftwareTitle.deleted_at.is_(None)),
+        _installations(site_id),
+        _licences(on, site_id),
+        given,
+        received,
+    ]
+    if title_id is not None:  # one title: each branch reads only its rows (its title index)
+        branches = [b.where(b.selected_columns.title_id == title_id) for b in branches]
+    part = union_all(*branches).subquery("part")
+    grouped = (
         select(
-            SoftwareTitle.id,
-            SoftwareTitle.name,
-            SoftwareTitle.version_label,
-            cast(count, Integer).label("installed"),
-            cast(allowed, Integer).label("allowed"),
-            unlimited.label("unlimited"),
+            part.c.title_id,
+            func.max(part.c.name).label("name"),
+            func.max(part.c.version_label).label("version_label"),
+            func.sum(part.c.installed).label("installed"),
+            func.sum(part.c.licences).label("licences"),
+            func.sum(part.c.uses).label("uses"),
+            func.bool_or(part.c.unlimited).label("unlimited"),
+            func.sum(part.c.given).label("given"),
+            func.sum(part.c.received).label("received"),
         )
-        .outerjoin(installed, installed.c.title_id == SoftwareTitle.id)
-        .outerjoin(own, own.c.title_id == SoftwareTitle.id)
-        .outerjoin(given, given.c.title_id == SoftwareTitle.id)
-        .outerjoin(received, received.c.title_id == SoftwareTitle.id)
-        .where(
-            SoftwareTitle.deleted_at.is_(None),
-            # managed: something installed or licensed (a bare catalogue entry has no standing)
-            or_(installed.c.installed.is_not(None), own.c.title_id.is_not(None)),
-        )
+        .group_by(part.c.title_id)
+        # a live title (a trashed one has no row of its own, so its installations drop out)
+        .having(func.bool_or(part.c.is_title))
+        .subquery("standing")
     )
-    if title_id is not None:
-        query = query.where(SoftwareTitle.id == title_id)
+    count = grouped.c.installed
+    unlimited = grouped.c.unlimited
+    # Clamped in SQL, so the status filters agree with the standing shown (never below 0).
+    allowed = func.greatest(grouped.c.uses - grouped.c.given + grouped.c.received, 0)
+    query = select(
+        grouped.c.title_id.label("id"),
+        grouped.c.name,
+        grouped.c.version_label,
+        cast(count, Integer).label("installed"),
+        cast(allowed, Integer).label("allowed"),
+        unlimited.label("unlimited"),
+    ).where(
+        # managed: something installed or licensed (a bare catalogue entry has no standing)
+        or_(count > 0, grouped.c.licences > 0),
+    )
     if status is Status.COMPLIANT:
         query = query.where(or_(unlimited.is_(true()), count == allowed))
     elif status is Status.UNDER:
@@ -226,11 +266,11 @@ def _rows(  # noqa: PLR0913 - the screen's filters
         name, _, last = after.rpartition("|")
         query = query.where(
             or_(
-                SoftwareTitle.name > name,
-                and_(SoftwareTitle.name == name, SoftwareTitle.id > uuid.UUID(last)),
+                grouped.c.name > name,
+                and_(grouped.c.name == name, grouped.c.title_id > uuid.UUID(last)),
             )
         )
-    return query.order_by(SoftwareTitle.name, SoftwareTitle.id).limit(limit)
+    return query.order_by(grouped.c.name, grouped.c.title_id).limit(limit)
 
 
 def _of(row: Any) -> TitleCompliance:  # noqa: ANN401 - a result row

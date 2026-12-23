@@ -53,6 +53,9 @@ export const ar: LabelResource = {
   'notice.sign_in_secret.expired': 'انتهت',
   'notice.sign_in_secret.item_certificate': 'شهادة التوقيع',
   'notice.sign_in_secret.item_client_secret': 'سر العميل',
+  'notice.software_licence.days_30': '30 يومًا',
+  'notice.software_licence.days_60': '60 يومًا',
+  'notice.software_licence.days_7': '7 أيام',
   'notification.answers.answer': 'الإجابة',
   'notification.answers.question': 'السؤال',
   'notification.answers.someone': 'شخص ما',
@@ -96,6 +99,7 @@ export const ar: LabelResource = {
   'notification_area.service_account': 'حسابات الخدمة',
   'notification_area.service_request': 'طلبات الخدمة',
   'notification_area.sign_in_secret': 'شهادات وأسرار تسجيل الدخول',
+  'notification_area.software_licence': 'تراخيص البرامج',
   'notification_area.support_grant': 'وصول دعم المورّد',
   'notification_area.task': 'المهام',
   'notification_area.verified_domain': 'النطاقات الموثّقة',
@@ -239,6 +243,7 @@ export const ar: LabelResource = {
   'notification_event.service_request.withdrawn': 'سحب الطلب',
   'notification_event.service_request.workflow_waiting': 'سير عمل الطلب بالانتظار',
   'notification_event.sign_in_secret.expiring': 'شهادة أو سر لتسجيل الدخول على وشك الانتهاء',
+  'notification_event.software_licence.expiry_due': 'ترخيص برنامج تملكه ينتهي قريبًا',
   'notification_event.support_grant.ended': 'انتهى وصول دعم المورّد',
   'notification_event.support_grant.extended': 'مُدّد وصول دعم المورّد',
   'notification_event.support_grant.first_used': 'سجّل مهندس دعم الدخول لأول مرة',
@@ -290,6 +295,7 @@ export const ar: LabelResource = {
   'notification_recipient.holder': 'الشخص الذي يحمله',
   'notification_recipient.implementer': 'المنفِّذ',
   'notification_recipient.licence_admins': 'من يديرون الترخيص',
+  'notification_recipient.licence_owner': 'مالك الترخيص (وإلا مديرو البرامج)',
   'notification_recipient.line_manager': 'المدير المباشر',
   'notification_recipient.linked_incident_technicians': 'فنيو الحوادث المرتبطة',
   'notification_recipient.loan_creator': 'من أنشأ الإعارة',
@@ -1046,6 +1052,12 @@ export const ar: LabelResource = {
     '{{ record.title }}: صلاحية {{ notice.item }} {{ notice.left }} ({{ notice.expires }})',
   'notification_template.sign_in_secret.expiring.subject':
     'تسجيل الدخول الموحّد {{ record.title }}: صلاحية {{ notice.item }} {{ notice.left }}',
+  'notification_template.software_licence.expiry_due.body':
+    'مرحبًا {{ recipient.name }}،\n\nينتهي ترخيص البرنامج {{ record.display_id }} لـ {{ record.title }} في {{ software_licence.expires_on }}، بعد {{ software_licence.days_left }}. جدّده أو اتركه ينتهي.',
+  'notification_template.software_licence.expiry_due.in_app':
+    'ينتهي الترخيص بعد {{ software_licence.days_left }}: {{ record.title }}',
+  'notification_template.software_licence.expiry_due.subject':
+    'ينتهي الترخيص بعد {{ software_licence.days_left }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'مرحبًا {{ recipient.name }}،\n\nانتهى وصول دعم Extravis لـ {{ record.title }} ويجري حذف حسابه. اطّلع على ما أُنجز خلاله: {{ record.link }}',
   'notification_template.support_grant.ended.in_app': 'انتهى وصول الدعم لـ {{ record.title }}',
@@ -1171,6 +1183,8 @@ export const ar: LabelResource = {
   'notification_variable.sign_in_secret.provider': 'تسجيل الدخول الموحّد › الاسم',
   'notification_variable.site.name': 'الموقع',
   'notification_variable.sla.target': 'اتفاقية مستوى الخدمة › الهدف',
+  'notification_variable.software_licence.days_left': 'الترخيص › الأيام المتبقية',
+  'notification_variable.software_licence.expires_on': 'الترخيص › ينتهي',
   'notification_variable.stock.minimum': 'المخزون › الحد الأدنى',
   'notification_variable.stock.quantity': 'المخزون › الكمية',
   'notification_variable.support_grant.engineer': 'دعم المورّد › المهندس',

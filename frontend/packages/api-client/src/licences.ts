@@ -13,6 +13,7 @@ export type SoftwareLicenceInput = components['schemas']['SoftwareLicenceIn'];
 export type SoftwareLicencePatch = components['schemas']['SoftwareLicencePatch'];
 export type SoftwareLicenceType = components['schemas']['SoftwareLicenceTypeOut'];
 export type SoftwareLicenceTypeInput = components['schemas']['SoftwareLicenceTypeIn'];
+export type SoftwareLicenceReminder = components['schemas']['SoftwareLicenceReminderOut'];
 
 export interface SoftwareLicencesQuery {
   titleId?: string;
@@ -26,6 +27,7 @@ export const licenceKeys = {
   all: [...softwareKeys.all, 'licences'] as const,
   list: (q: SoftwareLicencesQuery) => [...softwareKeys.all, 'licences', 'list', q] as const,
   detail: (id: string) => [...softwareKeys.all, 'licences', 'detail', id] as const,
+  reminders: (id: string) => [...softwareKeys.all, 'licences', 'reminders', id] as const,
   types: [...softwareKeys.all, 'licence-types'] as const,
 };
 
@@ -70,6 +72,20 @@ export function useSoftwareLicence(id: string | undefined) {
   });
 }
 
+/** The expiry reminders recorded for the licence's current date (WP-065 L6; REQ-SAM-019). */
+export function useSoftwareLicenceReminders(id: string | undefined) {
+  return useQuery({
+    queryKey: licenceKeys.reminders(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/software/licences/{licence_id}/reminders', {
+          params: { path: { licence_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined && id !== '',
+  });
+}
+
 /** The 11 built-in licence types and the admins' own. */
 export function useSoftwareLicenceTypes(enabled = true) {
   return useQuery({
@@ -83,6 +99,8 @@ export type SoftwareLicenceChange =
   | { kind: 'create'; key: string; body: SoftwareLicenceInput }
   | { kind: 'update'; id: string; version: number; body: SoftwareLicencePatch }
   | { kind: 'delete'; id: string; version: number }
+  // L6 (REQ-SAM-019 AC2): no date moves it one renewal period on.
+  | { kind: 'renew'; id: string; version: number; expiresOn: string | null }
   | { kind: 'create_type'; key: string; body: SoftwareLicenceTypeInput }
   | { kind: 'delete_type'; id: string; version: number };
 
@@ -106,6 +124,13 @@ async function send(change: SoftwareLicenceChange): Promise<unknown> {
       return call(
         api.DELETE('/api/v1/software/licences/{licence_id}', {
           params: { header: ifMatch(change.version), path: { licence_id: change.id } },
+        }),
+      );
+    case 'renew':
+      return call(
+        api.POST('/api/v1/software/licences/{licence_id}/renew', {
+          params: { header: ifMatch(change.version), path: { licence_id: change.id } },
+          body: { expires_on: change.expiresOn },
         }),
       );
     case 'create_type':

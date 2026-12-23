@@ -705,6 +705,15 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/identity/vendor-support/grants/{grant_id}/revoke` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/vendor-support/setting` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/vendor-support/setting` | `identity.manage` | identity.manage: all | - |
+| POST | `/api/v1/imports/preview` | signed_in | - | - |
+| GET | `/api/v1/imports/runs` | signed_in | - | - |
+| POST | `/api/v1/imports/runs` | signed_in | - | - |
+| GET | `/api/v1/imports/runs/{run_id}` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/cancel` | signed_in | - | - |
+| GET | `/api/v1/imports/runs/{run_id}/rows` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/rows/{row_id}/decision` | signed_in | - | - |
+| POST | `/api/v1/imports/runs/{run_id}/start` | signed_in | - | - |
+| GET | `/api/v1/imports/targets` | signed_in | - | - |
 | GET | `/api/v1/incidents` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents` | `incidents.create` | incidents.create: all | `incident` (module, permission) |
 | GET | `/api/v1/incidents/alias/{value}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
@@ -1711,6 +1720,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/software/licences/{licence_id}/allocations` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/allocations` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}/reminders` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/renew` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/licences/{licence_id}/rights` | `software.view` | software.view: all | `assets` (module, permission) |
 | PUT | `/api/v1/software/licences/{licence_id}/rights` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |

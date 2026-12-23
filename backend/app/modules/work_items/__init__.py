@@ -158,6 +158,12 @@ from app.modules.work_items.service.external_problems import (
     update_from_external_problem,
 )
 from app.modules.work_items.service.file_access import FILE_ACCESS
+from app.modules.work_items.service.incident_counts import (
+    CountsRefused,
+    IncidentCount,
+    incident_counts,
+    incident_counts_by_group,
+)
 from app.modules.work_items.service.kept_informed import KEPT_INFORMED
 from app.modules.work_items.service.person_records import records_requested_by
 from app.modules.work_items.service.realtime import CHANNELS, ROUTES
@@ -521,10 +527,13 @@ __all__ = [
     "ApprovalSubject",
     "ApprovalSubjectRound",
     "ApprovalSummary",
+    # D-229 (WP-065 B8): incidents on linked assets and CIs, for lane B's vendor scorecards.
+    "CountsRefused",
     # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
     "ExternalProblemRefused",
     "ExternalRecordRef",
     "ExternalSource",
+    "IncidentCount",
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
@@ -539,6 +548,8 @@ __all__ = [
     "clear_problem_kind_labels",
     "create_from_external_problem",
     "external_problem_recovered",
+    "incident_counts",
+    "incident_counts_by_group",
     # Display IDs and subjects of records another module already checked (lane B's asset history,
     # WP-049b S4a; the workflow overview).
     "labels_of",

@@ -748,6 +748,10 @@ export const en = {
     'This claim names the person, not their groups. Use the claim that lists their groups, such as groups.',
   'errors.field.idp_groups_saml_unsupported':
     'Following groups works with OpenID Connect set-ups only for now.',
+  'errors.field.import_duplicate_in_file': 'The same value is on an earlier row (row {{row}}).',
+  'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
+  'errors.field.import_not_mapped': 'Choose a column for this field.',
+  'errors.field.import_person_needed': 'Only a person can run this import.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
@@ -903,6 +907,7 @@ export const en = {
     'The list changed while you were reordering. Reload and try again.',
   'errors.field.order_must_list_every_value': 'The list changed meanwhile. Reload and try again.',
   'errors.field.out_of_range': 'This number is outside the allowed range.',
+  'errors.field.out_of_scope': 'This record is outside what this import may change.',
   'errors.field.owner_not_allowed': 'This person may not manage announcements, so cannot own one.',
   'errors.field.parent_is_a_child': 'This incident is itself a child, so it cannot have children.',
   'errors.field.parent_loop': 'This would make it its own parent.',
@@ -1030,6 +1035,9 @@ export const en = {
   'errors.field.software_licence_line_other_title':
     'This purchase order line is for a different software title.',
   'errors.field.software_licence_other_title': 'This licence is for different software.',
+  'errors.field.software_licence_renew_date_required':
+    'This licence has no renewal period: choose the new expiry date.',
+  'errors.field.software_licence_renew_not_later': 'Choose a date after the current expiry date.',
   'errors.field.software_licence_title_gone':
     'This software title was removed, so the licence cannot be received against it.',
   'errors.field.software_licence_wrong_target':
@@ -1265,6 +1273,27 @@ export const en = {
     'Sign-in is temporarily unavailable. Please try again shortly.',
   'errors.idp_groups_unavailable':
     'Your sign-in groups could not be read just now. Try signing in again in a moment.',
+  'errors.import_cell_too_long': 'A cell in the file is too long.',
+  'errors.import_file_empty': 'The file has no rows.',
+  'errors.import_file_not_readable':
+    "The file can't be read. Save it as CSV or Excel (.xlsx) and try again.",
+  'errors.import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
+  'errors.import_file_too_large': 'The file is larger than {{max_mb}} MB.',
+  'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
+  'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
+  'errors.import_row_decided': 'Someone has already decided this row.',
+  'errors.import_row_not_found': 'This row does not exist.',
+  'errors.import_run_finished': 'This import has already finished.',
+  'errors.import_run_not_checked': 'Run a check of this file first.',
+  'errors.import_run_not_found': 'This import does not exist or is not yours to see.',
+  'errors.import_run_not_yours': 'Only the person who started this import can run it for real.',
+  'errors.import_run_stalled': 'This import stopped making progress and was ended.',
+  'errors.import_source_busy':
+    "This source's last import is still running, so this one was skipped.",
+  'errors.import_target_not_found': "You can't import into this here.",
+  'errors.import_target_unavailable': 'This kind of import is no longer available.',
+  'errors.import_too_many_columns': 'The file has too many columns.',
+  'errors.import_too_many_rows': 'The file has too many rows.',
   'errors.incident_has_problem':
     'This incident is already linked to {{display_id}}. Move it to confirm.',
   'errors.insert_too_large':
@@ -1474,7 +1503,7 @@ export const en = {
   'errors.not_a_member': 'You are not a member of that organisation.',
   'errors.not_a_person': 'This is a service identity, not a person: it has no cost per hour.',
   'errors.not_acceptable': 'The requested format is not supported.',
-  'errors.not_an_approver': 'You are not an approver of this request.',
+  'errors.not_an_approver': 'You are not one of the approvers here, so you can’t decide this.',
   'errors.not_cancelable_from_here': 'It cannot be cancelled from where it is now.',
   'errors.not_closable_from_here': 'It cannot be closed from where it is now. Move it on first.',
   'errors.not_convertible': 'This kind of record cannot be converted.',

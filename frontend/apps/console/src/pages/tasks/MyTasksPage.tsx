@@ -6,6 +6,8 @@ import { myTasksKey, useAllMyTasks } from '@supportx/api-client';
 import { usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, ToneTag, useDateTime, useLabel } from '@supportx/ui';
 
+import { MyApprovalsSection } from './MyApprovalsSection';
+
 // The console path of each work item type's record.
 const RECORD_PATH: Record<string, string> = {
   incident: 'incidents',
@@ -40,6 +42,7 @@ export function MyTasksPage() {
       <Typography.Title level={1} style={{ margin: 0 }}>
         {t('my_tasks.title')}
       </Typography.Title>
+      <MyApprovalsSection />
       <Card>
         <List
           loading={found.isLoading}

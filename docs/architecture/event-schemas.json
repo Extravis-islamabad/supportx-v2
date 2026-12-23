@@ -2102,6 +2102,28 @@
         "type": "object"
       }
     },
+    "assets.software_licence.expiry_due": {
+      "1": {
+        "description": "A licence's expiry lead time was reached (WP-065 L6; REQ-SAM-019): 60, 30 or 7 days.\n\nOnce per lead time and expiry date. IDs and the lead time only (rule 5c): never a key or cost.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "licence_id": {
+            "format": "uuid",
+            "title": "Licence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_id",
+          "days"
+        ],
+        "title": "SoftwareLicenceExpiryDue",
+        "type": "object"
+      }
+    },
     "assets.software_licence_type.changed": {
       "1": {
         "description": "A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).\n\nIts own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum\nwould break its consumers (the event-schema check, #993).",
@@ -7761,6 +7783,100 @@
           "version"
         ],
         "title": "FileSettingsUpdated",
+        "type": "object"
+      }
+    },
+    "system.import_row.decided": {
+      "1": {
+        "description": "A person decided a reviewed row (accept, merge, reject): the review queue moves on.",
+        "properties": {
+          "decided_by": {
+            "format": "uuid",
+            "title": "Decided By",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "row_id": {
+            "format": "uuid",
+            "title": "Row Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "row_id",
+          "decision",
+          "decided_by"
+        ],
+        "title": "ImportRowDecided",
+        "type": "object"
+      }
+    },
+    "system.import_run.changed": {
+      "1": {
+        "description": "A run moved on: queued, a batch done, checked, done, failed or cancelled.\n\nIts actor's own channel and the run's channel hear it (the run screen moves live); the\ncounts are numbers only.",
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "awaiting_review": {
+            "title": "Awaiting Review",
+            "type": "integer"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "target",
+          "actor_id",
+          "status",
+          "processed",
+          "total",
+          "awaiting_review",
+          "version"
+        ],
+        "title": "ImportRunChanged",
         "type": "object"
       }
     },
