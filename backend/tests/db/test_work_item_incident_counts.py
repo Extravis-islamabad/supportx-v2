@@ -10,7 +10,8 @@ is exact. Agreed with lanes B and C on 2026-12-23:
 - once per group, whichever of its items an incident is linked to; only live links count;
 - `with_sla` = the resolution SLA met or breached; `resolved_within_sla` = resolved and met;
 - every key answered; another tenant's incidents never counted;
-- one statement, linear with no planner statistics (#1053), and a bounded input.
+- linear with no planner statistics (#1053), a bounded input, and one big group chunked
+  inside the port without counting an incident twice.
 """
 
 import random
@@ -29,6 +30,7 @@ from app.modules.work_items import (
     incident_counts,
     incident_counts_by_group,
 )
+from app.modules.work_items.service import incident_counts as counts_service
 from app.modules.work_items.service.incident_counts import MAX_ITEMS, ItemRef
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import Org, World
@@ -41,7 +43,8 @@ __all__ = ["module_world", "shared_world"]  # the fixtures, used by name
 SINCE = datetime(2026, 1, 1, tzinfo=UTC)
 UNTIL = datetime(2026, 4, 1, tzinfo=UTC)
 INSIDE = datetime(2026, 2, 15, tzinfo=UTC)
-COUNTS_SECONDS = 0.5  # one scorecard's call at 1,000 assets x 5,000 linked incidents
+VOLUME = 12_000  # above 2 x CHUNK: three link chunks and three record chunks
+COUNTS_SECONDS = 1.0  # one scorecard's call at 12,000 assets x 12,000 linked incidents
 
 
 async def _incident(
@@ -105,6 +108,20 @@ async def test_a_group_counts_an_incident_once_whichever_items_it_is_on(world: W
         world, a, {"vendor": [("asset", laptop), ("asset", server), ("ci", router)]}
     )
     assert found["vendor"].total == 3  # not 5: each incident once for the vendor
+
+
+async def test_an_incident_on_items_in_different_chunks_still_counts_once(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane B: a warranty contract over >10,000 laptops is one group, chunked inside the port."""
+    monkeypatch.setattr(counts_service, "CHUNK", 2)  # links and records in chunks of 2
+    a = world.a
+    items = [uuid.uuid4() for _ in range(5)]
+    await _incident(world, a, assets=[items[0], items[4]])  # first and last chunk: once
+    await _incident(world, a, assets=[items[1], items[2]])  # across a chunk edge: once
+    await _incident(world, a, assets=[items[3]], status=("resolved", "resolved"), sla="met")
+    found = await _by_group(world, a, {"vendor": [("asset", x) for x in items]})
+    assert found["vendor"] == IncidentCount(total=3, resolved=1, with_sla=1, resolved_within_sla=1)
 
 
 async def test_every_key_is_answered_and_the_same_incident_counts_in_each_group(
@@ -220,10 +237,11 @@ async def test_a_bounded_input_and_a_real_window(world: World) -> None:
 
 @pytest.mark.timing
 async def test_one_scorecard_stays_fast_without_planner_statistics(world: World) -> None:
-    """1,000 covered assets, 5,000 linked incidents, queried before any ANALYZE (#1053)."""
+    """12,000 covered assets and 12,000 linked incidents (3 link and 3 record chunks), queried
+    before any ANALYZE (#1053; the coordinator: chunking must stay fast at volume)."""
     a = world.a
     sample = await world.create(a, a.admin)
-    assets = [uuid.uuid4() for _ in range(1000)]
+    assets = [uuid.uuid4() for _ in range(VOLUME)]
     stamp = uuid.uuid4().hex[:6]
     # Copies of a real incident (every NOT NULL column as the API filled it), each linked to one
     # of the assets, in one statement (the links' foreign key is checked at its end).
@@ -241,19 +259,19 @@ async def test_one_scorecard_stays_fast_without_planner_statistics(world: World)
     # Column names come from the catalogue and every value is bound.
     copy = (
         "WITH made AS MATERIALIZED (SELECT gen_random_uuid() AS id, g"  # noqa: S608
-        " FROM generate_series(1, 5000) g),"
+        " FROM generate_series(1, $6) g),"
         f" copied AS (INSERT INTO work_items (id, display_id, display_number, created_at, {listed})"
         f" SELECT m.id, 'BULK-{stamp}-' || m.g, $4 + m.g, $2, {listed}"
         " FROM made m, work_items s WHERE s.id = $1)"
         " INSERT INTO work_item_assets (id, tenant_id, work_item_id, asset_id)"
-        " SELECT gen_random_uuid(), $3, m.id, ($5::uuid[])[1 + m.g % 1000] FROM made m"
+        " SELECT gen_random_uuid(), $3, m.id, ($5::uuid[])[m.g] FROM made m"
     )
-    await world.sql(copy, uuid.UUID(sample["id"]), INSIDE, a.tenant, base, assets)
+    await world.sql(copy, uuid.UUID(sample["id"]), INSIDE, a.tenant, base, assets, VOLUME)
     groups = {"vendor": [("asset", x) for x in assets]}
     await _by_group(world, a, groups)  # warm the connection, not the statistics
     started = time.perf_counter()
     found = await _by_group(world, a, groups)
     took = time.perf_counter() - started
-    assert found["vendor"].total == 5000
-    timing.record("work_items_incident_counts_1k", {"seconds": round(took, 3)})
+    assert found["vendor"].total == VOLUME
+    timing.record("work_items_incident_counts_12k", {"seconds": round(took, 3)})
     assert took < timing.limit(COUNTS_SECONDS), f"the counts took {took:.2f}s"

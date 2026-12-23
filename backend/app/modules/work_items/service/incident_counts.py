@@ -44,7 +44,11 @@ from app.modules.work_items.infra.models import WorkItem, WorkItemAsset, WorkIte
 ItemKind = Literal["asset", "ci"]
 ItemRef = tuple[ItemKind, uuid.UUID]
 
-MAX_ITEMS = 10_000  # item references in one call (lane C): one scorecard never sends more
+# Item references in one call (lane C's bound). One group must fit in one call, or an incident
+# on items in two calls would count twice (lane B: a warranty contract can cover >10,000
+# laptops), so the bound is generous and the work is chunked inside.
+MAX_ITEMS = 100_000
+CHUNK = 5_000  # items per link statement, and records per `id = ANY(...)` statement
 _LEFT_OUT = (DefaultStatus.MERGED.value, DefaultStatus.CONVERTED.value)
 _RESOLVED = (StatusCategory.RESOLVED.value, StatusCategory.CLOSED.value)
 _DECIDED = ("met", "breached")
@@ -72,6 +76,10 @@ class _Wanted:
     numbers: list[int]
     kinds: list[str]
     refs: list[uuid.UUID]
+
+    def slice(self, start: int, stop: int) -> "_Wanted":
+        """Items `start` to `stop` (one chunk)."""
+        return _Wanted(self.numbers[start:stop], self.kinds[start:stop], self.refs[start:stop])
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,10 +198,17 @@ async def incident_counts_by_group(
     keys = list(groups)
     wanted = _flatten(keys, groups)
     found: dict[K, IncidentCount] = {key: IncidentCount() for key in keys}
-    pairs = await _pairs(session, wanted) if wanted.refs else []
+    # Chunked so no statement carries an unbounded array (lanes B and C); the pairs are a set,
+    # so an incident reached through items in two chunks still counts once for its group.
+    pairs: set[tuple[int, uuid.UUID]] = set()
+    for start in range(0, len(wanted.refs), CHUNK):
+        pairs.update(await _pairs(session, wanted.slice(start, start + CHUNK)))
     if not pairs:
         return found
-    counted = await _counted(session, list({w for _, w in pairs}), since, until)
+    ids = list({w for _, w in pairs})
+    counted: dict[uuid.UUID, tuple[bool, bool, bool]] = {}
+    for start in range(0, len(ids), CHUNK):
+        counted |= await _counted(session, ids[start : start + CHUNK], since, until)
     tally: dict[int, list[int]] = {}
     for number, item in pairs:
         if (flags := counted.get(item)) is not None:
@@ -215,6 +230,7 @@ async def incident_counts(
 
 
 __all__ = [
+    "CHUNK",
     "MAX_ITEMS",
     "CountsRefused",
     "IncidentCount",
