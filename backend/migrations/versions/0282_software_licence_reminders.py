@@ -9,7 +9,7 @@ Tenant-scoped with RLS forced, through migrations/helpers.py only; every index s
 tenant_id. The downgrade refuses while any tenant has a reminder (rule 5h).
 
 Revision ID: 0282
-Revises: 0281 (L5; re-pointed onto main's head at its queue turn)
+Revises: 0269 (main's head at its queue turn, after #988)
 Created: 2026-12-21
 """
 
@@ -21,7 +21,7 @@ from alembic import op
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0282"
-down_revision: str | None = "0281"  # L5's; re-pointed onto main's head at its queue turn
+down_revision: str | None = "0269"  # main's head at its queue turn (12-23, after #988)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

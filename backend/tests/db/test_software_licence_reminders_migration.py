@@ -1,7 +1,8 @@
 """Migration 0282 (WP-065 L6): software licence expiry reminders.
 
 Up, down and up again; the table forces RLS and the app may only add rows; refused while a
-tenant has a reminder (rule 5h).
+tenant has a reminder (rule 5h); the shared file CHECKs main's head defines (0269) survive every
+step unchanged.
 """
 
 import asyncio
@@ -14,7 +15,26 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0281"  # 0282's down revision (re-pointed with it at its queue turn)
+BEFORE = "0269"  # 0282's down revision (main's head at its queue turn, after #988)
+
+
+# Shared CHECKs other migrations rewrite (0269 added the owner 'import_run' and the source
+# 'import'; the owner 'software_licence' is L5's):
+# 0282 must leave them exactly as main's head has them (the coordinator, 12-23).
+SHARED_CHECKS = ("ck_file_links_owner_type", "ck_files_source")
+
+
+async def _checks(url: str) -> dict[str, str]:
+    conn = await asyncpg.connect(url)
+    try:
+        rows = await conn.fetch(
+            "SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint"
+            " WHERE conname = ANY($1::text[])",
+            list(SHARED_CHECKS),
+        )
+        return {r["conname"]: r["definition"] for r in rows}
+    finally:
+        await conn.close()
 
 
 async def _app_grants(url: str) -> set[str]:
@@ -87,12 +107,20 @@ def test_0282_up_down_up_forced_rls_append_only_and_refused_while_held(
 ) -> None:
     database = db_testing.create(db_config, migrate_to=BEFORE)
     try:
+        earlier = asyncio.run(_checks(database.admin_url))
+        assert set(earlier) == set(SHARED_CHECKS)
+        assert "'software_licence'" in earlier["ck_file_links_owner_type"]
+        assert "'import_run'" in earlier["ck_file_links_owner_type"]
+        assert "'import'" in earlier["ck_files_source"]
         db_testing.migrate(database.migrator_url, "0282")
+        assert asyncio.run(_checks(database.admin_url)) == earlier
         assert asyncio.run(_forced(database.admin_url)) is True
         assert asyncio.run(_app_grants(database.admin_url)) == {"SELECT", "INSERT"}
         db_testing.downgrade(database.migrator_url, BEFORE)
         assert asyncio.run(_forced(database.admin_url)) is None
+        assert asyncio.run(_checks(database.admin_url)) == earlier
         db_testing.migrate(database.migrator_url, "0282")
+        assert asyncio.run(_checks(database.admin_url)) == earlier
         asyncio.run(_a_reminder(database.admin_url))
         with pytest.raises(Exception, match="downgrade refused"):
             db_testing.downgrade(database.migrator_url, BEFORE)
