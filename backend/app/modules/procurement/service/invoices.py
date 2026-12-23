@@ -3,8 +3,9 @@
 Rights (the coordinator 12-23, interim until Haider's 24 Dec answer): an invoice is money, so
 reading the order's invoices needs `purchase_orders.view_costs` (D-164; without it they don't
 exist: 404); adding, changing and removing one needs `purchase_orders.edit` as well; accepting
-or disputing a flagged one needs `purchase_orders.match_invoices`. The person who entered an
-invoice never accepts it (no self-approval on money, Haider 12-15); they may dispute it.
+or disputing a flagged one needs `purchase_orders.match_invoices`. Neither the person who
+entered an invoice nor the one who last changed it accepts it (no self-approval on money,
+Haider 12-15); either may dispute it.
 
 An invoice is a child of its order, as the lines are: each change is made under the ORDER's
 version (If-Match), bumps it, goes in its history (never an amount: that it changed, not what
@@ -128,6 +129,11 @@ async def _live(session: AsyncSession, order_id: uuid.UUID) -> list[PoInvoice]:
             .order_by(PoInvoice.received_on, PoInvoice.created_at, PoInvoice.id)
         )
     )
+
+
+async def live_invoice_count(session: AsyncSession, order_id: uuid.UUID) -> int:
+    """How many live invoices the order has (receiving asks, PUR-011 AC1)."""
+    return len(await _live(session, order_id))
 
 
 async def _lines_of(
@@ -467,6 +473,7 @@ async def decide(  # noqa: PLR0913 - the order, the invoice, the decision, the I
         MatchState(invoice.match_state),
         accept=accept,
         entered_by=invoice.created_by,
+        changed_by=invoice.updated_by,
         actor=subject.user_id,
     )
     if "invoice_self_accept" in refused:

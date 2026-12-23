@@ -255,7 +255,8 @@ export const ar: LabelResource = {
   'purchase_order.invoice.remove_confirm': 'هل تريد إزالة الفاتورة {{number}}؟',
   'purchase_order.invoice.remove_ok': 'إزالة',
   'purchase_order.invoice.save': 'حفظ الفاتورة',
-  'purchase_order.invoice.self_accept_hint': 'أنت من أدخل هذه الفاتورة، لذا يجب أن يقبلها شخص آخر.',
+  'purchase_order.invoice.self_accept_hint':
+    'أنت من أدخل هذه الفاتورة أو عدّلها آخر مرة، لذا يجب أن يقبلها شخص آخر.',
   'purchase_order.invoiced': 'المفوتَر',
   'purchase_order.limits.add': 'إضافة حد',
   'purchase_order.limits.add_approver': 'إضافة موافِق',

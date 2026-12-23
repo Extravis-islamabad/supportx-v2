@@ -10,8 +10,9 @@
 
 Rights (interim, the coordinator 12-23; Haider decides in the 24 Dec report): reading needs
 purchase_orders.view and .view_costs (an invoice is money, D-164: without it, 404); entering,
-changing and removing need .edit as well; accepting and disputing need .match_invoices, and the
-person who entered an invoice may not accept it (403 invoice_self_accept).
+changing and removing need .edit as well; accepting and disputing need .match_invoices, and neither
+the person who entered an invoice nor the one who last changed it may accept it (403
+invoice_self_accept).
 """
 
 import uuid
@@ -156,7 +157,7 @@ class InvoiceOut(BaseModel):
     lines: list[InvoiceLineOut]
     may_accept: bool = Field(
         description="Whether the reader may accept it now: flagged, holds match_invoices, and "
-        "did not enter it."
+        "neither entered nor last changed it."
     )
     may_dispute: bool
 
@@ -198,7 +199,11 @@ class InvoiceOut(BaseModel):
             ],
             may_accept=deciding
             and not rules.decide_problems(
-                state, accept=True, entered_by=row.created_by, actor=subject.user_id
+                state,
+                accept=True,
+                entered_by=row.created_by,
+                changed_by=row.updated_by,
+                actor=subject.user_id,
             ),
             may_dispute=deciding and state is MatchState.FLAGGED,
         )

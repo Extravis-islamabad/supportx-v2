@@ -215,12 +215,21 @@ def state_after_save(reasons: Sequence[MatchReason]) -> MatchState:
 
 
 def decide_problems(
-    state: MatchState, *, accept: bool, entered_by: uuid.UUID | None, actor: uuid.UUID
+    state: MatchState,
+    *,
+    accept: bool,
+    entered_by: uuid.UUID | None,
+    changed_by: uuid.UUID | None,
+    actor: uuid.UUID,
 ) -> list[str]:
-    """Why this person can't accept or dispute the invoice now (empty when they can)."""
+    """Why this person can't accept or dispute the invoice now (empty when they can).
+
+    No self-approval on money (Haider 12-15): neither the person who entered the invoice nor
+    the one who last changed it (who may have set what it bills) accepts it. Either may dispute.
+    """
     if state != MatchState.FLAGGED:
         return ["invoice_not_flagged"]
-    if accept and entered_by is not None and entered_by == actor:
+    if accept and actor in {entered_by, changed_by}:
         return ["invoice_self_accept"]
     return []
 

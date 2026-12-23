@@ -114,18 +114,26 @@ def test_input_problems_refuse_a_line_from_elsewhere_twice_or_out_of_range() -> 
     assert [code for _, code, _ in none] == ["invoice_no_lines"]
 
 
-def test_nobody_accepts_an_invoice_they_entered_but_may_dispute_it() -> None:
-    clerk, finance = uuid.uuid4(), uuid.uuid4()
+def test_nobody_accepts_an_invoice_they_entered_or_last_changed_but_may_dispute_it() -> None:
+    clerk, editor, finance = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    def refused(
+        state: MatchState, actor: uuid.UUID, *, accept: bool = True, changed: uuid.UUID = clerk
+    ) -> list[str]:
+        return inv.decide_problems(
+            state, accept=accept, entered_by=clerk, changed_by=changed, actor=actor
+        )
+
     flagged = MatchState.FLAGGED
-    assert inv.decide_problems(flagged, accept=True, entered_by=clerk, actor=clerk) == [
-        "invoice_self_accept"
-    ]
-    assert inv.decide_problems(flagged, accept=False, entered_by=clerk, actor=clerk) == []
-    assert inv.decide_problems(flagged, accept=True, entered_by=clerk, actor=finance) == []
+    assert refused(flagged, clerk) == ["invoice_self_accept"]
+    assert refused(flagged, clerk, accept=False) == []
+    assert refused(flagged, finance) == []
+    # The editor changed what it bills after the clerk entered it: no accepting it either.
+    assert refused(flagged, editor, changed=editor) == ["invoice_self_accept"]
+    assert refused(flagged, clerk, changed=editor) == ["invoice_self_accept"]
+    assert refused(flagged, editor, accept=False, changed=editor) == []
     for state in (MatchState.MATCHED, MatchState.ACCEPTED, MatchState.DISPUTED):
-        assert inv.decide_problems(state, accept=True, entered_by=clerk, actor=finance) == [
-            "invoice_not_flagged"
-        ]
+        assert refused(state, finance) == ["invoice_not_flagged"]
 
 
 def test_a_received_order_moves_to_invoice_received_and_back() -> None:  # PUR-011 AC1

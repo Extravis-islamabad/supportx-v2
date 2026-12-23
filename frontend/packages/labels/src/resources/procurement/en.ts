@@ -244,7 +244,7 @@ export const en = {
   'purchase_order.invoice.remove_ok': 'Remove',
   'purchase_order.invoice.save': 'Save invoice',
   'purchase_order.invoice.self_accept_hint':
-    'You entered this invoice, so someone else must accept it.',
+    'You entered or last changed this invoice, so someone else must accept it.',
   'purchase_order.invoiced': 'Invoiced',
   'purchase_order.limits.add': 'Add limit',
   'purchase_order.limits.add_approver': 'Add approver',

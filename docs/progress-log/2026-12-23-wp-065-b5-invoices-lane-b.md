@@ -19,10 +19,15 @@ Built:
   reason, files, invoiced and not yet invoiced), the Invoice matching card on the purchasing
   settings page.
 
-Tests: 17 domain, 13 DB API, 3 migration (the parent's checks, up/down/up, the refused
+Tests: 11 domain, 14 DB API, 3 migration (the parent's checks, up/down/up, the refused
 downgrade), 3 vitest; the label, route and permission suites; the route map regenerated.
 
 Cut: payments (PUR-013, LATER), currency conversion, invoice import/OCR.
+
+Lane A's review (#1064): receiving now applies the invoice status rule, so an order invoiced
+while partly received reaches invoice_received on its last delivery. Neither the person who
+entered an invoice nor the one who last changed it may accept it. Both have DB tests. Follow-up
+(polish bundle): re-match flagged over_invoiced invoices when the missing goods arrive.
 
 Correction to #997 (PLAT-flake-2, the air-gapped install's Temporal timeout): its title says
 "cause not yet proven", but the cause was proven on 12-21 (run 50778991929). In the air gap, a

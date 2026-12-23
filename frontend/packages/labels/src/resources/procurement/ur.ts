@@ -246,7 +246,7 @@ export const ur: LabelResource = {
   'purchase_order.invoice.remove_ok': 'ہٹائیں',
   'purchase_order.invoice.save': 'انوائس محفوظ کریں',
   'purchase_order.invoice.self_accept_hint':
-    'یہ انوائس آپ نے درج کی ہے، اس لیے اسے کوئی اور قبول کرے گا۔',
+    'یہ انوائس آپ نے درج کی ہے یا آخری بار تبدیل کی ہے، اس لیے اسے کوئی اور قبول کرے گا۔',
   'purchase_order.invoiced': 'بل شدہ',
   'purchase_order.limits.add': 'حد شامل کریں',
   'purchase_order.limits.add_approver': 'منظور کنندہ شامل کریں',

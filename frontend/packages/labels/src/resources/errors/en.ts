@@ -1350,7 +1350,8 @@ export const en = {
   'errors.invite_link_mail_configured':
     'Outgoing mail is set up, so the invitation goes by e-mail. Send it again instead of copying a link.',
   'errors.invoice_not_flagged': 'Only a flagged invoice can be accepted or disputed.',
-  'errors.invoice_self_accept': 'You entered this invoice, so someone else must accept it.',
+  'errors.invoice_self_accept':
+    'You entered or last changed this invoice, so someone else must accept it.',
   'errors.ip_not_allowed':
     'Your organisation does not allow sign-in from this network. Connect from an allowed network, or ask your administrator.',
   'errors.job_kind_not_available': 'This kind of job is not available yet.',

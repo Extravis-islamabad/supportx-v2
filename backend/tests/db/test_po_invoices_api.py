@@ -127,6 +127,25 @@ async def test_three_billed_where_two_were_received_is_flagged(world: World) -> 
     assert (await _order(world, a, order["id"])).json()["status"] == "partly_received"
 
 
+async def test_invoiced_while_partly_received_reaches_invoice_received_on_the_last_delivery(
+    world: World,
+) -> None:  # AC1 (lane A's review): receiving applies the invoice rule too
+    a = world.a
+    order = await _received(world, a, received=2)
+    assert order["status"] == "partly_received"
+    made = await _add(world, a, order, _invoice(order, 2))
+    assert made.status_code == 201, made.text
+    assert (await _order(world, a, order["id"])).json()["status"] == "partly_received"
+    rest = await _receive(
+        world,
+        a,
+        (await _order(world, a, order["id"])).json(),
+        [{"line_id": order["lines"][0]["id"], "quantity": 3}],
+    )
+    assert rest.status_code == 201, rest.text
+    assert rest.json()["order"]["status"] == "invoice_received"
+
+
 async def test_a_matching_invoice_moves_a_received_order_and_back(world: World) -> None:
     a = world.a
     order = await _received(world, a)
@@ -195,6 +214,42 @@ async def test_accepting_keeps_who_when_and_why_and_never_by_who_entered_it(  # 
     assert accepted["decided_at"] is not None
     late = await _decide(world, a, order["id"], flagged["id"], "dispute", "No", a.tech_a)
     assert problem(late) == (409, "invoice_not_flagged")
+
+
+async def test_whoever_last_changed_what_it_bills_never_accepts_it(world: World) -> None:
+    a = world.a  # lane A's review: the entrant rule alone let an editor accept their own change
+    order = await _received(world, a)
+    [entered] = (await _add(world, a, order, _invoice(order, 5))).json()["invoices"]
+    assert entered["match_state"] == "matched"
+    await _grant(
+        world,
+        a.tech_a,
+        [
+            "purchase_orders.view",
+            "purchase_orders.view_costs",
+            "purchase_orders.edit",
+            "purchase_orders.match_invoices",
+        ],
+    )
+    version = (await _order(world, a, order["id"])).json()["version"]
+    body = _invoice(order, 5, "110")
+    changed = await world.call(
+        "PUT",
+        f"{BASE}/{order['id']}/invoices/{entered['id']}",
+        a,
+        a.tech_a,
+        json={**body, "number": entered["number"]},
+        headers=_match(version),
+    )
+    assert changed.status_code == 200, changed.text
+    [flagged] = changed.json()["invoices"]
+    assert (flagged["match_state"], flagged["may_accept"]) == ("flagged", False)
+    own = await _decide(world, a, order["id"], flagged["id"], "accept", "Fine", a.tech_a)
+    assert problem(own) == (403, "invoice_self_accept")
+    entrant = await _decide(world, a, order["id"], flagged["id"], "accept", "Fine", a.admin)
+    assert problem(entrant) == (403, "invoice_self_accept")  # the admin entered it
+    disputed = await _decide(world, a, order["id"], flagged["id"], "dispute", "Why?", a.tech_a)
+    assert disputed.status_code == 200, disputed.text
 
 
 async def test_the_entrant_may_dispute_their_own_flagged_invoice(world: World) -> None:
