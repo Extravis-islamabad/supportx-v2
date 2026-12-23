@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible, signInAs } from './helpers';
 
@@ -12,6 +12,20 @@ import { expectAccessible, signInAs } from './helpers';
 
 const LIVE = { timeout: 5_000 };
 const WORKER = { timeout: 60_000 }; // the core's worker picks a queued run up within its tick
+
+/**
+ * The open dropdown's option, by its exact label. antd also renders a hidden accessibility
+ * listbox whose `option` nodes are never visible, and `getByRole('option')` resolves to one
+ * (#1069's Stack smoke timed out on it; erasures.spec.ts has the same note). The last match:
+ * a dropdown still closing keeps its option for a moment, and the newest one is appended last.
+ */
+function option(page: Page, label: string) {
+  return page
+    .locator(
+      `.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${label}"]`,
+    )
+    .last();
+}
 
 test('an import source: added, its credential kept write-only, a run labelled live', async ({
   page,
@@ -28,13 +42,13 @@ test('an import source: added, its credential kept write-only, a run labelled li
   await expect(dialog).toBeVisible(LIVE);
   await dialog.getByTestId('import-source-name').fill(name);
   await dialog.getByTestId('import-source-target').click();
-  await page.getByRole('option', { name: 'Assets' }).click();
+  await option(page, 'Assets').click();
   await dialog.getByTestId('import-source-column-0').click();
-  await page.getByRole('option', { name: 'Serial number' }).click();
+  await option(page, 'Serial number').click();
   await dialog.getByTestId('import-source-match').click();
-  await page.getByRole('option', { name: 'Serial number' }).last().click();
+  await option(page, 'Serial number').click();
   await dialog.getByTestId('import-source-schedule').click();
-  await page.getByRole('option', { name: 'Every hour' }).click();
+  await option(page, 'Every hour').click();
   await expectAccessible(page, 'import source dialog');
   await dialog.getByRole('button', { name: 'Save' }).click();
   const row = page.getByRole('row').filter({ hasText: name });
