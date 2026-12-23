@@ -75,6 +75,9 @@ function useFavicon(brand: Branding): void {
 // A table wider than the screen scrolls inside its own box, never the page (QA BUG-03, 390 px).
 const PAGE_CSS =
   'html { scrollbar-gutter: stable; } body { margin: 0; } ' +
+  // A record's ID that opens it reads as a link: underlined on hover and keyboard focus
+  // (QA-1223-4: "I can't click any problem"). Its colour is the theme's link colour, set inline.
+  '.sx-record-link:hover, .sx-record-link:focus-visible { text-decoration: underline; } ' +
   // Messages hold text only: clicks pass through to the page header under them, and resting
   // the pointer there no longer keeps them open (QA10-P4-19). Notifications keep their close.
   '.ant-message .ant-message-notice-content { pointer-events: none; } ' +
