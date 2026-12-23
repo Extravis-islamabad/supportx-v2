@@ -184,8 +184,7 @@ export const en = {
   'layout.restricted_masked': 'Masked',
   'layout.saved': 'Saved.',
   'layout.star': 'Add to favourites',
-  'layout.tabs_earlier': 'Earlier tabs',
-  'layout.tabs_later': 'Later tabs',
+  'layout.tabs_more': 'More',
   'layout.unstar': 'Remove from favourites',
   'layout.view': 'View',
   'live.changed_by':

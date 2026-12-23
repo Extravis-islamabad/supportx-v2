@@ -62,6 +62,17 @@ const shortLabel = (value: string | number) => middleEllipsis(String(value));
 /** Above this many points a line or area chart samples (LTTB) so the page never freezes. */
 export const LARGE_SERIES = 2_000;
 
+// A-03 (Haider 12-17): when bars run across, read together. More than ACROSS_COUNT names, or any
+// name longer than ACROSS_NAME characters, turn the bars sideways (unless LARGE_SERIES, which
+// stays upright and samples). A name longer than ACROSS_LABEL_MAX is shortened in the middle
+// (BUG-06: names that differ only at the end stay apart) and wraps; the tooltip and table keep
+// it whole. Above ACROSS_VISIBLE names the bars scroll (dataZoom), so a tile of 20 technicians
+// never overlaps its labels.
+export const ACROSS_COUNT = 4;
+export const ACROSS_NAME = 12;
+export const ACROSS_LABEL_MAX = 40;
+export const ACROSS_VISIBLE = 10;
+
 function valueTooltip(format: KitInput['format']) {
   return format === undefined
     ? undefined
@@ -127,6 +138,82 @@ export function kitOption(input: KitInput): EChartsCoreOption {
   const line = input.type === 'line' || input.type === 'area';
   const large = input.categories.length > LARGE_SERIES;
   const single = input.series.length === 1;
+  // A-03 (Haider 12-17): bars of names that would crowd ("Business appli…" slanted and cut) run
+  // across instead, each name whole beside its bar, wrapped if long. Mirrored in RTL by
+  // mirrorForRtl: the value axis runs from the right and the names sit on the right.
+  const across =
+    !line &&
+    !large &&
+    (input.categories.length > ACROSS_COUNT ||
+      input.categories.some((name) => name.length > ACROSS_NAME));
+  const scrolls = input.categories.length > ACROSS_VISIBLE;
+  if (across) {
+    return {
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: format },
+      legend: single ? undefined : { type: 'scroll', bottom: 0 },
+      grid: {
+        left: 8,
+        right: scrolls ? 32 : 16,
+        top: 8,
+        bottom: single ? 8 : 40,
+        containLabel: true,
+      },
+      yAxis: {
+        type: 'category',
+        data: input.categories,
+        // The first category on top, as a list reads.
+        inverse: true,
+        axisLabel: {
+          interval: 0,
+          width: 140,
+          overflow: 'break',
+          formatter: (value: string | number) => middleEllipsis(String(value), ACROSS_LABEL_MAX),
+        },
+      },
+      // Many names: the first ACROSS_VISIBLE show and the rest scroll (wheel or the slider).
+      dataZoom: scrolls
+        ? [
+            {
+              type: 'inside',
+              yAxisIndex: 0,
+              startValue: 0,
+              endValue: ACROSS_VISIBLE - 1,
+              zoomLock: true,
+            },
+            {
+              type: 'slider',
+              yAxisIndex: 0,
+              startValue: 0,
+              endValue: ACROSS_VISIBLE - 1,
+              zoomLock: true,
+              width: 12,
+              showDetail: false,
+              brushSelect: false,
+            },
+          ]
+        : undefined,
+      xAxis: {
+        type: 'value',
+        axisLabel: format ? { formatter: format } : undefined,
+        minInterval: integral(input.series) ? 1 : undefined,
+      },
+      series: input.series.map((s) => ({
+        name: s.name,
+        type: 'bar',
+        color: s.color,
+        stack: input.type === 'stacked_bar' ? 'total' : undefined,
+        data:
+          single && input.categoryColors
+            ? s.values.map((value, i) => ({
+                value,
+                itemStyle: input.categoryColors?.[i]
+                  ? { color: input.categoryColors[i] }
+                  : undefined,
+              }))
+            : s.values,
+      })),
+    };
+  }
   return {
     tooltip: { trigger: 'axis', valueFormatter: format },
     legend: single ? undefined : { type: 'scroll', bottom: 0 },

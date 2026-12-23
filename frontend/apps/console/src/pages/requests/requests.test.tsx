@@ -232,8 +232,14 @@ describe('console: service requests', () => {
     const row = (await screen.findByTestId('sr-row-SR-1')).closest('tr');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText('New laptop')).toBeDefined();
-    // Said once while it waits (QA-2026-11-11 V-16): the status chip, not the approval column too
+    // A-15 (Haider 12-17): the status chip says "Awaiting approval" and the approval column
+    // "Pending", so the column is never blank while it waits.
     expect(within(row as HTMLElement).getAllByText('Awaiting approval')).toHaveLength(1);
+    expect(within(row as HTMLElement).getByText('Pending')).toBeDefined();
+    // A-05: no technician yet reads "Unassigned", never a blank cell.
+    expect(within(row as HTMLElement).getByTestId('list-unassigned').textContent).toBe(
+      'Unassigned',
+    );
   });
 
   it('Haider 2026-11-10: the list is the list template; a resized column is kept under its own settings', async () => {
@@ -564,8 +570,30 @@ describe('console: service requests', () => {
     });
     render(<App />);
     expect((await screen.findByTestId('sr-ready-to-fulfil')).textContent).toContain(
-      'Ready to fulfil',
+      'Every task is done, but nobody has taken it yet',
     );
+    expect(screen.queryByTestId('sr-ready-to-start')).toBeNull();
+  });
+
+  it('A-13: approved, nobody on it, work still to do: it says to take it, never "every task is done"', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    api({
+      [`GET /api/v1/service-requests/${SR_ID}`]: {
+        body: {
+          ...request,
+          status: 'in_progress',
+          status_category: 'open',
+          technician_id: null,
+          approval_status: 'approved',
+        },
+      },
+      [`GET /api/v1/service-requests/${SR_ID}/tasks`]: { body: { items: [], done: 0, total: 0 } },
+    });
+    render(<App />);
+    expect((await screen.findByTestId('sr-ready-to-start')).textContent).toBe(
+      'Approved. Take this request to start fulfilment.',
+    );
+    expect(screen.queryByTestId('sr-ready-to-fulfil')).toBeNull();
   });
 
   it('Haider E3: the panel shows the service level and who decided each approval', async () => {

@@ -881,6 +881,47 @@ describe('Reports', () => {
       expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
     });
 
+    it('A-02: by group, the bucket with no group reads "Unassigned", never "Not set"', async () => {
+      const GROUP = {
+        ...PRIORITY_GROUP,
+        field: 'group_id',
+        kind: 'reference',
+        label_prefix: null,
+        reference: 'group',
+      };
+      api({
+        routes: {
+          ...withFilter(OPEN),
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              groups: [GROUP],
+              rows: [
+                {
+                  keys: [null],
+                  values: [7],
+                  drill: { and: [OPEN, { field: 'group_id', op: 'is_empty' }] },
+                },
+                {
+                  keys: [GROUP_A],
+                  values: [3],
+                  drill: { and: [OPEN, { field: 'group_id', op: 'eq', value: GROUP_A }] },
+                },
+              ],
+              totals: [10],
+            },
+          },
+        },
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      await waitFor(() => {
+        expect(table.textContent).toContain('Network');
+      });
+      expect(table.textContent).toContain('Unassigned');
+      expect(table.textContent).not.toContain('Not set');
+    });
+
     it('D-199: says when anonymous survey groups or the totals are withheld, never otherwise', async () => {
       const withheld = {
         ...RESULT,

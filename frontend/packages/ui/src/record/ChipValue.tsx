@@ -10,10 +10,16 @@ export function ChipValue({
   icon,
   children,
   testId,
+  oneLine = false,
 }: {
   icon: ReactNode;
   children: ReactNode;
   testId?: string;
+  /**
+   * One line, ending in "…" with the whole value on hover (A-12, Haider 12-17: a site's name
+   * such as "Islamabad / headquarters" never wraps); a long path (a category) may still wrap.
+   */
+  oneLine?: boolean;
 }) {
   const { token } = theme.useToken();
   return (
@@ -31,7 +37,16 @@ export function ChipValue({
       >
         {icon}
       </span>
-      <bdi style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{children}</bdi>
+      <bdi
+        title={oneLine && typeof children === 'string' ? children : undefined}
+        style={
+          oneLine
+            ? { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+            : { minWidth: 0, overflowWrap: 'anywhere' }
+        }
+      >
+        {children}
+      </bdi>
     </Flex>
   );
 }
