@@ -2,15 +2,9 @@ import { Button, Flex, List, Typography } from 'antd';
 import { useState } from 'react';
 
 import { usePortalRequestConversation, usePortalRequestReply } from '@supportx/api-client';
-import {
-  EmptyText,
-  reportError,
-  RichTextField,
-  RichTextView,
-  useDateTime,
-  useLabel,
-} from '@supportx/ui';
+import { EmptyText, reportError, RichTextField, useLabel } from '@supportx/ui';
 import { PreviewLocked } from '../../preview/PreviewLocked';
+import { MessageCard } from '../requests/MessageCard';
 
 /**
  * A request's public conversation in the portal, with a reply box on one's own open request
@@ -26,7 +20,6 @@ export function RequestConversation({
   canReply: boolean;
 }) {
   const t = useLabel();
-  const { format, relative } = useDateTime();
   const conversation = usePortalRequestConversation(id);
   const reply = usePortalRequestReply(id);
   const [draft, setDraft] = useState('');
@@ -43,17 +36,7 @@ export function RequestConversation({
         data-testid="portal-request-conversation"
         renderItem={(entry) => (
           <List.Item key={entry.id} style={{ display: 'block', paddingInline: 0 }}>
-            <Typography.Text strong>
-              {entry.by_you
-                ? t('portal.conversation.you')
-                : (entry.author_name ?? t('portal.conversation.service_desk'))}
-            </Typography.Text>{' '}
-            <Typography.Text type="secondary">
-              <time dateTime={entry.created_at} title={format(entry.created_at)}>
-                {relative(entry.created_at)}
-              </time>
-            </Typography.Text>
-            <RichTextView html={entry.body} />
+            <MessageCard entry={entry} />
           </List.Item>
         )}
       />

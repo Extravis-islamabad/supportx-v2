@@ -2054,6 +2054,8 @@ export const en = {
   'portal.home.request_hint': 'Order a service, access or equipment from the catalogue.',
   'portal.home.summary': 'Your requests at a glance',
   'portal.home.tasks': 'Your open tasks',
+  'portal.list.request': 'Request',
+  'portal.list.updated': 'Last updated',
   'portal.my_requests.changes': 'Changes',
   'portal.my_requests.issues': 'Issues',
   'portal.my_requests.service_requests': 'Service requests',

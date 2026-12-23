@@ -47,6 +47,7 @@ function made(): PortalIncident {
     subject: 'Connect to the VPN',
     portal_status: 'received',
     reach: 'own',
+    late: false,
     requester_id: '01a1a2b3-0000-7000-8000-0000000000aa',
     created_at: '2026-12-02T09:00:00Z',
     updated_at: '2026-12-02T09:00:00Z',

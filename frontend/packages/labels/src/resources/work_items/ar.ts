@@ -2273,6 +2273,8 @@ export const ar: LabelResource = {
   'portal.home.request_hint': 'اطلب خدمة أو صلاحية أو جهازًا من الكتالوج.',
   'portal.home.summary': 'طلباتك في لمحة',
   'portal.home.tasks': 'مهامك المفتوحة',
+  'portal.list.request': 'الطلب',
+  'portal.list.updated': 'آخر تحديث',
   'portal.my_requests.changes': 'التغييرات',
   'portal.my_requests.issues': 'المشكلات',
   'portal.my_requests.service_requests': 'طلبات الخدمة',
