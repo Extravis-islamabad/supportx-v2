@@ -8,6 +8,7 @@ export const en = {
   'file_owner_type.asset': 'Asset',
   'file_owner_type.asset_disposal': 'Disposal certificate',
   'file_owner_type.branding': 'Branding',
+  'file_owner_type.contract': 'Contract',
   'file_owner_type.conversation_entry': 'Reply or note',
   'file_owner_type.draft': 'Draft',
   'file_owner_type.import_run': 'Data import',

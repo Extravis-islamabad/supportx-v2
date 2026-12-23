@@ -30,6 +30,8 @@ export const ar: LabelResource = {
   'contract.days_before_zero': '{{count}} يوم',
   'contract.delete_confirm': 'نقل {{id}} إلى سلة المحذوفات؟',
   'contract.deleted': 'نُقل {{id}} إلى سلة المحذوفات',
+  'contract.documents_help':
+    'الاتفاقية ونسخها الموقّعة. تُظهر السعر، لذا لا يراها إلا من يحق له رؤية تكاليف العقود.',
   'contract.done.activate': '{{id}} نشط',
   'contract.done.cancel': 'أُلغي {{id}}',
   'contract.empty': 'لا عقود في هذا العرض.',
@@ -93,6 +95,7 @@ export const ar: LabelResource = {
   'contract.renews_in_two': 'يُجدَّد بعد يومين',
   'contract.renews_in_zero': 'يُجدَّد اليوم',
   'contract.saved': 'حُفظ العقد',
+  'contract.section.documents': 'المستندات',
   'contract.section.properties': 'الخصائص',
   'contract.section.reminders': 'تذكيرات التجديد',
   'contract.tab.details': 'التفاصيل',
