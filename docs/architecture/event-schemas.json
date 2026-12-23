@@ -3662,6 +3662,48 @@
         "type": "object"
       }
     },
+    "discovery.import_source.changed": {
+      "1": {
+        "description": "An import source was added, changed, removed or restored (never its credential).\n\n`fields` names what an edit changed (never a value); empty for the other changes.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed",
+              "restored",
+              "credential_set",
+              "run_as_changed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "change",
+          "version"
+        ],
+        "title": "ImportSourceChanged",
+        "type": "object"
+      }
+    },
     "identity_access.access_settings.changed": {
       "1": {
         "description": "The tenant's access defaults changed (WP-021, D-073): compiled permissions refresh.",

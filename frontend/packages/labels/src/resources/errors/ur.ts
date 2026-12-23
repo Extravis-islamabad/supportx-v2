@@ -848,6 +848,13 @@ export const ur: LabelResource = {
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
+  'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
+  'errors.field.import_source_schedule_range':
+    'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
+  'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
+  'errors.field.import_source_settings_not_allowed':
+    'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
+  'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',
@@ -1388,12 +1395,15 @@ export const ur: LabelResource = {
   'errors.idp_groups_unavailable':
     'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
   'errors.import_cell_too_long': 'فائل کا ایک خانہ بہت لمبا ہے۔',
+  'errors.import_connector_unavailable':
+    'اس سورس کا کنکشن ابھی پڑھ نہیں سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
   'errors.import_file_empty': 'فائل میں کوئی قطار نہیں۔',
   'errors.import_file_not_readable':
     'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel (.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
   'errors.import_reader_missing':
     'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
@@ -1404,6 +1414,11 @@ export const ur: LabelResource = {
   'errors.import_run_not_yours': 'اس درآمد کو صرف وہی شخص اصل میں چلا سکتا ہے جس نے اسے شروع کیا۔',
   'errors.import_run_stalled': 'یہ درآمد آگے نہیں بڑھ رہی تھی اس لیے ختم کر دی گئی۔',
   'errors.import_source_busy': 'اس ماخذ کی پچھلی درآمد ابھی جاری ہے، اس لیے یہ درآمد چھوڑ دی گئی۔',
+  'errors.import_source_gone': 'یہ امپورٹ سورس ہٹا دیا گیا، اس لیے اس کا رن رک گیا۔',
+  'errors.import_source_name_taken': 'اس نام کا ایک اور امپورٹ سورس پہلے سے موجود ہے۔',
+  'errors.import_source_no_credential': 'اس سورس کے لیے ابھی کوئی اسناد مقرر نہیں ہیں۔',
+  'errors.import_source_not_found': 'یہ امپورٹ سورس اب موجود نہیں ہے۔',
+  'errors.import_source_paused': 'یہ سورس بند ہے۔ اسے چلانے کے لیے آن کریں۔',
   'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
   'errors.import_target_unavailable': 'اس قسم کی درآمد اب دستیاب نہیں۔',
   'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',

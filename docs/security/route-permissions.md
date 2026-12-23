@@ -612,6 +612,19 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PUT | `/api/v1/dashboards/{ref}/shares` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
+| GET | `/api/v1/discovery/sources` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| POST | `/api/v1/discovery/sources` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| DELETE | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| PUT | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| PUT | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| POST | `/api/v1/discovery/sources/{source_id}/restore` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/run-as` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| DELETE | `/api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| PUT | `/api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/runs` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| POST | `/api/v1/discovery/sources/{source_id}/runs` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
@@ -2373,6 +2386,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `dashboards.share` | all | all |
 | tenant_admin | `departments.manage` | all | all |
 | tenant_admin | `departments.view` | all | all |
+| tenant_admin | `discovery.manage` | all | all |
+| tenant_admin | `discovery.view` | all | all |
 | tenant_admin | `files.manage` | all | all |
 | tenant_admin | `groups.manage` | all | all |
 | tenant_admin | `groups.manage_own` | all | all |

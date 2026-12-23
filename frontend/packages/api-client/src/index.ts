@@ -2190,6 +2190,27 @@ export {
   type GoodsReceivedLine,
 } from './purchaseOrders';
 export {
+  discoveryKeys,
+  targetFields,
+  useImportSourceChange,
+  useImportSourceCredential,
+  useImportSourceRunAs,
+  useImportSourceRuns,
+  useImportSources,
+  useImportTargets,
+  useRunImportSourceNow,
+  useSetImportSourceCredential,
+  useSetImportSourceRunAsRole,
+  type ImportSource,
+  type ImportSourceChange,
+  type ImportSourceCredential,
+  type ImportSourceCredentialInput,
+  type ImportSourceInput,
+  type ImportSourceRun,
+  type ImportTarget,
+  type ImportTargetField,
+} from './discovery';
+export {
   invoicesKey,
   usePurchaseInvoice,
   usePurchaseInvoices,
