@@ -954,7 +954,10 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   Allowed and Gap per title, so the licences list keeps no Installed column), the licence
   dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
 - [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
-- [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
+- [ ] I1 Import sources: the `discovery` module (ADR-059 on ADR-061's import core; 0283), built
+  2026-12-23 (draft until its migration turn): sources with a schedule, run now and dry run, one
+  active run per source, a run-as service identity, a write-only credential and run history; the
+  connectors read nothing yet (I2 file drop, I3 REST: "connector unavailable").
 - [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
 - [ ] I3 Generic REST pull through `app/shared/egress`.
 - [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
