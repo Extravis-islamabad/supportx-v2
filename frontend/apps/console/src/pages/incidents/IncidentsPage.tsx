@@ -131,6 +131,8 @@ const STICKY = new Set(['display_id', 'subject']);
 const SELECT_WIDTH = 40;
 // A-04 (Haider 12-17): the subject keeps at least about 40 characters at 1440.
 const SUBJECT_MIN = 280;
+// The trash's Restore column, counted in the table's least width.
+const RESTORE_WIDTH = 130;
 // A problem from at most this many chosen incidents (their IDs go in the new form's address).
 const PROBLEM_FROM_MAX = 100;
 const VIEWS_CHANGED = 'work_items.views_changed';
@@ -254,8 +256,11 @@ export function IncidentsPage() {
   // The table's least width: every column at its width, but the subject at its minimum, since it
   // takes whatever room is left (D-147 template C). The table fits its card at 1280 and 1440, and
   // scrolls sideways only below that, or when someone chooses many or wide columns.
+  // The trash has no selection column but a Restore column pinned to the end: both count, or
+  // the table outgrows its scrolling box and Restore leaves the screen at 1280 (QA BUG-16; the
+  // coordinator's 12-23 measurement: the subject got 90 px there).
   const tableWidth =
-    SELECT_WIDTH +
+    (trash ? RESTORE_WIDTH : SELECT_WIDTH) +
     columns.reduce(
       (sum, c) =>
         sum +
@@ -1163,7 +1168,7 @@ export function IncidentsPage() {
                     key: 'restore',
                     title: t('incidents.restore'),
                     fixed: 'right' as const, // always in view, however wide the table (QA BUG-16)
-                    width: 130,
+                    width: RESTORE_WIDTH,
                     render: (_: unknown, row: IncidentListItem) => <RestoreButton row={row} />,
                   },
                 ]

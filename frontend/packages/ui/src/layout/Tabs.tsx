@@ -56,7 +56,9 @@ function MoreMenu() {
       }
     }
     setHidden((before) =>
-      before.length === out.length && before.every((h, i) => h.key === out[i]?.key) ? before : out,
+      // The labels count too: a language switch keeps the same tabs hidden, with new names
+      // (#1061's e2e: "Workflows" stayed in the Arabic menu).
+      JSON.stringify(before) === JSON.stringify(out) ? before : out,
     );
     const outer = wrap.closest('.ant-tabs')?.getBoundingClientRect();
     if (outer !== undefined) {

@@ -95,6 +95,28 @@ describe('Tabs', () => {
     expect(scrolled).toHaveBeenCalled();
   });
 
+  it('a language switch renames the hidden tabs in "More" (#1061 e2e)', async () => {
+    overflowing();
+    const view = render(
+      <AppearanceProvider initialMode="light">
+        <Tabs items={items} />
+      </AppearanceProvider>,
+    );
+    await painted();
+    const arabic = items.map((item, i) => ({ ...item, label: `تبويب ${String(i)}` }));
+    view.rerender(
+      <AppearanceProvider initialMode="light">
+        <Tabs items={arabic} />
+      </AppearanceProvider>,
+    );
+    act(() => {
+      document.querySelector('.ant-tabs-nav-wrap')?.dispatchEvent(new Event('scroll'));
+    });
+    fireEvent.click(screen.getByTestId('tabs-more'));
+    const listed = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
+    expect(listed[0]).toBe('تبويب 3');
+  });
+
   it('a row that fits has no "More"', async () => {
     render(<Tabs items={items.slice(0, 2)} />);
     await painted();
