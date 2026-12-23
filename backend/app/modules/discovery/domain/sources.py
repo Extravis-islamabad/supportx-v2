@@ -1,0 +1,85 @@
+"""Import sources' pure rules (WP-065 I1; ADR-059 on ADR-061; DSC-013). No I/O.
+
+A source says where rows come from (a connector), where they go (a target registered with the
+shared import core), how they are matched and mapped, and how often it runs. Its runs are the
+core's runs (ADR-061 §2): nothing here keeps a second run, row or problem model.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
+
+NAME_MAX = 100  # identity_access's service identity name length: the two stay in step
+IDENTITY_PREFIX = "Import: "  # the run-as identity's name (lane B's condition a)
+MIN_SCHEDULE_MINUTES = 60  # never more often than hourly (the coordinator, 12-21)
+MAX_SCHEDULE_MINUTES = 7 * 24 * 60  # at least weekly when scheduled at all
+
+NAME_REQUIRED = "import_source_name_required"
+SCHEDULE_RANGE = "import_source_schedule_range"
+CONNECTOR_UNAVAILABLE = "import_connector_unavailable"
+IDENTITY_INACTIVE = "import_identity_inactive"
+
+
+class ConnectorKind(StrEnum):
+    """Where a source's rows come from: the core's `source_kind` codes (ADR-061 §2)."""
+
+    FILE_DROP = "file_drop"  # a scheduled CSV/XLSX from an HTTPS URL or SFTP (I2)
+    REST = "rest"  # a JSON API pulled through app/shared/egress (I3)
+
+
+# What an admin changes that steers what a run can touch (lane B's I1 condition 2): every
+# change to one of these is audited by field name, never by value.
+STEERING_FIELDS = (
+    "connector",
+    "target",
+    "mode",
+    "match_key",
+    "mapping",
+    "scope",
+    "schedule_minutes",
+    "settings",
+    "enabled",
+)
+
+
+@dataclass(frozen=True)
+class FieldProblem:
+    """A field and the labelled reason it is refused."""
+
+    field: str
+    code: str
+
+
+def identity_name(name: str) -> str:
+    """The run-as identity's name, shown in history: "Import: <source name>"."""
+    return f"{IDENTITY_PREFIX}{name.strip()}"[:NAME_MAX]
+
+
+def problems(name: str, schedule_minutes: int | None) -> list[FieldProblem]:
+    """What is wrong with a source's own fields (the target and mapping are the core's to check)."""
+    found: list[FieldProblem] = []
+    if not name.strip():
+        found.append(FieldProblem("name", NAME_REQUIRED))
+    if schedule_minutes is not None and not (
+        MIN_SCHEDULE_MINUTES <= schedule_minutes <= MAX_SCHEDULE_MINUTES
+    ):
+        found.append(FieldProblem("schedule_minutes", SCHEDULE_RANGE))
+    return found
+
+
+def next_run_at(after: datetime, schedule_minutes: int | None, *, enabled: bool) -> datetime | None:
+    """When a source runs next: never when manual-only or paused."""
+    if schedule_minutes is None or not enabled:
+        return None
+    return after + timedelta(minutes=schedule_minutes)
+
+
+def is_due(next_run: datetime | None, now: datetime) -> bool:
+    """A scheduled source whose time has come."""
+    return next_run is not None and next_run <= now
+
+
+def steering_changes(before: Mapping[str, object], after: Mapping[str, object]) -> Sequence[str]:
+    """The steering fields an edit changed, by name only (audited without values)."""
+    return [name for name in STEERING_FIELDS if before.get(name) != after.get(name)]

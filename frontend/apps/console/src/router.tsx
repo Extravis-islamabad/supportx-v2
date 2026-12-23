@@ -701,6 +701,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'import-sources',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/discovery/ImportSourcesPage'))
+                .ImportSourcesPage,
+            }),
+          },
+          {
             path: 'integrations/monitoring',
             lazy: async () => ({
               Component: (await import('./pages/admin/integrations/MonitoringPage')).MonitoringPage,

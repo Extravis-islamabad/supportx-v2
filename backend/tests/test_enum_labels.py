@@ -248,6 +248,10 @@ ENUM_PREFIXES: dict[str, str] = {
     "ConnectorCategory": "connector_category",
     "ConnectorStatus": "connector_status",
     "SecretType": "secret_type",
+    # WP-065 I1: an import source's connector, mode and credential type.
+    "ImportSourceIn.connector": "import_source_connector",
+    "ImportSourceIn.mode": "import_mode",
+    "ImportSourceCredentialIn.secret_type": "secret_type",
     # Notifications (WP-023)
     "NotificationCategory": "notification_category",
     # Tasks, worklogs and links (WP-020e)
