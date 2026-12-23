@@ -6,7 +6,7 @@ files tables already force RLS. The downgrade is refused while any tenant has a 
 contract (rule 5h), else the check goes back.
 
 Revision ID: 0284
-Revises: 0281 (main's head; re-pointed to main's head at its queue turn)
+Revises: 0282 (main's head; re-pointed to main's head at its queue turn)
 Created: 2026-12-23
 """
 
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0284"
-down_revision: str | None = "0281"  # main's head; re-pointed at its queue turn
+down_revision: str | None = "0282"  # main's head at its queue turn (12-24, after #988 and L6)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -24,11 +24,11 @@ TABLE = "file_links"
 CHECK = "ck_file_links_owner_type"
 OWNER_TYPES_BEFORE = (
     "owner_type IN ('work_item', 'conversation_entry', 'draft', 'branding', 'kb_article',"
-    " 'asset_disposal', 'asset', 'kb_import', 'software_licence')"
+    " 'asset_disposal', 'asset', 'kb_import', 'software_licence', 'import_run')"
 )
 OWNER_TYPES_AFTER = (
     "owner_type IN ('work_item', 'conversation_entry', 'draft', 'branding', 'kb_article',"
-    " 'asset_disposal', 'asset', 'kb_import', 'software_licence', 'contract')"
+    " 'asset_disposal', 'asset', 'kb_import', 'software_licence', 'import_run', 'contract')"
 )
 
 
