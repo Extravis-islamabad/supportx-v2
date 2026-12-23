@@ -1,4 +1,3 @@
-import { CheckOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -8,9 +7,8 @@ import {
   Descriptions,
   Flex,
   Input,
-  List,
   Modal,
-  Progress,
+  Steps,
   Result,
   Row,
   Skeleton,
@@ -53,6 +51,7 @@ import {
 
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 import { StatusPanel } from '../requests/StatusPanel';
+import { ApprovalsCard } from './ApprovalsCard';
 import { RequestConversation } from './RequestConversation';
 import { DecisionDialog } from '../approvals/DecisionDialog';
 import { currencyOf, moneyText, periodText } from '../catalog/price';
@@ -133,7 +132,6 @@ export function ServiceRequestPage() {
     pending === undefined ? undefined : { ...pending, type: 'service-requests' as const };
   const total = steps.data?.total ?? 0;
   const done = steps.data?.done ?? 0;
-  const decided = (approvals.data?.items ?? []).filter((a) => a.state !== 'pending');
   const waitingOn = (approvals.data?.items ?? [])
     .filter((a) => a.state === 'pending')
     .map((a) => {
@@ -382,41 +380,45 @@ export function ServiceRequestPage() {
                 ))}
               </Descriptions>
             </Card>
-            {decided.length > 0 && (
-              <List
-                header={<Typography.Text strong>{t('requests.approvals')}</Typography.Text>}
-                bordered
-                dataSource={decided}
-                data-testid="portal-service-request-approvals"
-                renderItem={(a) => (
-                  <List.Item key={a.id}>
-                    <Flex vertical gap={4}>
-                      <Typography.Text>{t(`approval_state.${a.state}`)}</Typography.Text>
-                      {a.comment != null && <bdi>{a.comment}</bdi>}
-                    </Flex>
-                  </List.Item>
-                )}
-              />
-            )}
+            {/* R-09: who decided, when and why; and who it still waits for. */}
+            {approvals.data !== undefined && <ApprovalsCard approvals={approvals.data} />}
             {total > 0 && (
+              // R-10 (Haider 12-17): the steps as a list of done, the one being worked on, and
+              // what comes next. While it waits for approval no step is being worked on yet.
               <Card title={t('requests.tasks')} data-testid="portal-service-request-steps">
-                <Progress percent={Math.round((done / total) * 100)} />
-                <List
+                <Steps
+                  direction="vertical"
                   size="small"
-                  dataSource={steps.data?.items ?? []}
-                  renderItem={(s) => (
-                    <List.Item key={s.position}>
-                      {s.title === null ? (
-                        t('portal.service_requests.step', { n: s.position, total })
-                      ) : (
-                        <bdi>{s.title}</bdi>
-                      )}{' '}
-                      {s.done && (
-                        <CheckOutlined aria-label={t('portal.service_requests.step_done')} />
-                      )}
-                    </List.Item>
-                  )}
+                  current={-1}
+                  items={(steps.data?.items ?? []).map((s, n, all) => {
+                    const firstOpen = all.findIndex((x) => !x.done);
+                    const working = !s.done && n === firstOpen && r.portal_status === 'in_progress';
+                    const state = s.done ? 'finish' : working ? 'process' : 'wait';
+                    return {
+                      status: state,
+                      title:
+                        s.title === null ? (
+                          t('portal.service_requests.step', { n: s.position, total })
+                        ) : (
+                          <bdi dir="auto">{s.title}</bdi>
+                        ),
+                      description: (
+                        <span data-testid={`portal-step-${String(s.position)}-${state}`}>
+                          {t(
+                            s.done
+                              ? 'portal.service_requests.step_done'
+                              : working
+                                ? 'portal.service_requests.step_now'
+                                : 'portal.service_requests.step_next',
+                          )}
+                        </span>
+                      ),
+                    };
+                  })}
                 />
+                <Typography.Text type="secondary">
+                  {t('portal.service_requests.steps_done', { done, total })}
+                </Typography.Text>
               </Card>
             )}
             {/* WP-047a S3a (REQ-SR-037): an approver's question arrives here; a reply answers it. */}

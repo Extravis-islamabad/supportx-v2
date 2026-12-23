@@ -59,7 +59,10 @@ export function RequestConversation({
       />
       {canReply && (
         <Flex vertical gap={8} style={{ marginTop: 12 }}>
+          {/* R-12 (Haider 12-17): a requester's light toolbar (bold, lists, link), as the report
+              form's; the server's sanitiser is unchanged. */}
           <RichTextField
+            toolbar="basic"
             value={draft}
             onChange={setDraft}
             label={t('portal.conversation.reply')}

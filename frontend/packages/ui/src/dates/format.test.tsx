@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { AppearanceProvider } from '../AppearanceProvider';
-import { useDateTime } from './format';
+import { useDateTime, useDayFormat } from './format';
 
 // REQ-RPT-008 AC1: a widget's "as of" is the time alone today, never cut from a formatted text.
 
@@ -50,5 +50,22 @@ describe('the day and time joiner', () => {
     expect(arabic).not.toContain(', ');
     expect(formatterIn('ur').format(iso)).toContain('\u060C ');
     expect(formatterIn('en').format(iso)).toContain(', ');
+  });
+});
+
+describe('useDayFormat (no session)', () => {
+  it('writes a day exactly as useDateTime().formatDay does, in English and Arabic', () => {
+    for (const locale of ['en', 'ar'] as const) {
+      const client = new QueryClient();
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>
+          <AppearanceProvider initialLocale={locale}>{children}</AppearanceProvider>
+        </QueryClientProvider>
+      );
+      const both = renderHook(() => ({ day: useDayFormat(), dates: useDateTime() }), { wrapper })
+        .result.current;
+      expect(both.day('2026-12-18')).toBe(both.dates.formatDay('2026-12-18'));
+      expect(both.day(null)).toBe('');
+    }
   });
 });
