@@ -179,7 +179,9 @@ from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISS
 from app.modules.work_items.service.task_reminders import WHEN_READ_ONLY as TASK_REMINDERS_READ_ONLY
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.view_audit import WHEN_READ_ONLY as VIEW_AUDIT_READ_ONLY
+from app.modules.work_items.service.visible_incidents import visible_incidents
 from app.modules.work_items.service.work_items import labels_of
+from app.modules.work_items.service.worklog_minutes import MinutesRefused, worklog_minutes
 from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
@@ -525,6 +527,8 @@ __all__ = [
     "ExternalProblemRefused",
     "ExternalRecordRef",
     "ExternalSource",
+    # WP-065 B6 (lane B, lane C reviews): worklog minutes for contract entitlements.
+    "MinutesRefused",
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
@@ -555,4 +559,7 @@ __all__ = [
     "unregister_requester_channel",
     "unregister_subject_kind",
     "update_from_external_problem",
+    # WP-065 B6: the incidents a person may see among some IDs, named (contract line uses).
+    "visible_incidents",
+    "worklog_minutes",
 ]
