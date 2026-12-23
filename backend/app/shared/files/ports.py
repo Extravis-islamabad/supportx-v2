@@ -43,8 +43,11 @@ class OwnerType(StrEnum):
     ASSET_DISPOSAL = "asset_disposal"  # a disposal certificate (WP-049a s3, REQ-AST-017; 0108)
     ASSET = "asset"  # an asset's attachments: invoices, photos (WP-049b s2, REQ-AST-050; 0131)
     KB_IMPORT = "kb_import"  # a knowledge import's uploaded file, kept for its history (0220)
+    IMPORT_RUN = "import_run"  # a shared import's uploaded file (ADR-061; 0269), private (B2)
     # A software licence's agreement and terms (WP-065, DIBPL Annexure B item 24; 0279).
     SOFTWARE_LICENCE = "software_licence"
+    # A contract's agreement and its signed copies (WP-065, DIBPL Annexure B item 44; 0284).
+    CONTRACT = "contract"
     # A purchase order's invoice: the vendor's PDF or scan (WP-065 B5, PUR-011; 0285).
     PURCHASE_INVOICE = "purchase_invoice"
 

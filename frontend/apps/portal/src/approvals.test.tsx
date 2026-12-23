@@ -207,6 +207,10 @@ describe('portal: approvals', () => {
     const steps = await screen.findByTestId('portal-service-request-steps');
     expect(within(steps).getByText('Order the laptop')).toBeDefined();
     expect(within(steps).getByText('Step 2 of 2')).toBeDefined();
+    // R-10: done, then next; nothing is being worked on while it waits for approval.
+    expect(within(steps).getByTestId('portal-step-1-finish')).toBeDefined();
+    expect(within(steps).getByTestId('portal-step-2-wait').textContent).toBe('Next');
+    expect(steps.textContent).toContain('1 of 2 steps done');
     fireEvent.click(screen.getByTestId('portal-withdraw'));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Withdraw request' }));
@@ -382,6 +386,38 @@ describe('portal: approvals', () => {
       tenant: 'acme',
       body: { decision: 'approve', comment: null, private: false },
     });
+  });
+
+  it("a purchase order's link shows its summary lines, the date as the reader writes it (lane B)", async () => {
+    window.history.pushState({}, '', `/approve?t=acme#${TOKEN}`);
+    const fake = fakeApi({
+      'POST /api/v1/public/action-links/peek': {
+        body: {
+          action: 'service_request.approval',
+          object_type: 'work_item_approval',
+          object_id: APPROVAL,
+          expires_at: '2026-11-07T08:00:00Z',
+          summary: {
+            subject_kind: 'purchase_order',
+            display_id: 'PO-2027-0007',
+            subject: 'Branch laptops',
+            comments_required: false,
+            can_decide: true,
+            lines: [
+              { key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell' } },
+              { key: 'procurement.approval_summary.needed_by', params: { date: '2026-12-18' } },
+            ],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const summary = await screen.findByTestId('public-approval-summary');
+    const lines = within(summary)
+      .getAllByTestId('public-approval-line')
+      .map((line) => line.textContent);
+    expect(lines).toEqual(['Vendor: Dell', 'Needed by 18 Dec 2026']); // the day, never shifted
   });
 
   it('deployed under /portal/ too: the page loads with no session (D-132, Cluster nightly)', async () => {

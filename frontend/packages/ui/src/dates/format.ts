@@ -155,6 +155,35 @@ export function useDateTime(): DateTimeFormatter {
   };
 }
 
+/**
+ * A calendar day ("2026-12-18") as the reader writes dates, with no time zone and no session: a
+ * day is not an instant. The same words as `useDateTime().formatDay`, for pages without sign-in
+ * (an approval link), where asking for the session is wrong.
+ */
+export function useDayFormat(): (value: string | null | undefined) => string {
+  const { intlLocale: locale, dates } = useAppearance();
+  const mediumLocale = locale.startsWith('en-') ? locale.replace(/^en-/, 'en-GB-') : locale;
+  const medium = new Intl.DateTimeFormat(mediumLocale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const numeric = new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'UTC',
+  });
+  return (value) => {
+    if (value == null || value === '') return '';
+    const date = new Date(`${value}T00:00:00Z`);
+    return dates.dateFormat === 'medium'
+      ? medium.format(date)
+      : ordered(numeric.formatToParts(date), dates.dateFormat);
+  };
+}
+
 /** A date's day, month and year (in their digits) put in the chosen order with its separator. */
 function ordered(parts: Intl.DateTimeFormatPart[], pattern: DateFormat): string {
   const part = (type: 'day' | 'month' | 'year') => parts.find((p) => p.type === type)?.value ?? '';

@@ -696,6 +696,10 @@ export const ar: LabelResource = {
     'هذه المطالبة تحدد الشخص لا مجموعاته. استخدم المطالبة التي تسرد مجموعاته، مثل groups.',
   'errors.field.idp_groups_saml_unsupported':
     'متابعة المجموعات تعمل مع إعدادات OpenID Connect فقط حاليًا.',
+  'errors.field.import_duplicate_in_file': 'القيمة نفسها موجودة في صف سابق (الصف {{row}}).',
+  'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
+  'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
+  'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
@@ -848,6 +852,7 @@ export const ar: LabelResource = {
   'errors.field.order_must_list_every_value':
     'تغيّرت القائمة في الأثناء. أعد التحميل وحاول مرة أخرى.',
   'errors.field.out_of_range': 'هذا الرقم خارج النطاق المسموح به.',
+  'errors.field.out_of_scope': 'هذا السجل خارج ما يُسمح لهذا الاستيراد بتغييره.',
   'errors.field.owner_not_allowed':
     'لا يملك هذا الشخص صلاحية إدارة الإعلانات، لذا لا يمكن أن يكون مالكًا.',
   'errors.field.parent_is_a_child': 'هذا الحادث فرعي بنفسه، فلا يمكن أن تكون له حوادث فرعية.',
@@ -963,6 +968,9 @@ export const ar: LabelResource = {
   'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
   'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
   'errors.field.software_licence_other_title': 'هذا الترخيص لبرنامج آخر.',
+  'errors.field.software_licence_renew_date_required':
+    'ليس لهذا الترخيص فترة تجديد: اختر تاريخ الانتهاء الجديد.',
+  'errors.field.software_licence_renew_not_later': 'اختر تاريخًا بعد تاريخ الانتهاء الحالي.',
   'errors.field.software_licence_title_gone': 'أُزيل هذا البرنامج، لذا لا يمكن استلام الترخيص له.',
   'errors.field.software_licence_wrong_target':
     'يُحتسب نوع هذا الترخيص بالطريقة الأخرى: أجهزة أو أشخاص.',
@@ -1180,6 +1188,27 @@ export const ar: LabelResource = {
   'errors.identity_provider_unavailable': 'تسجيل الدخول غير متاح مؤقتًا. يرجى المحاولة بعد قليل.',
   'errors.idp_groups_unavailable':
     'تعذرت قراءة مجموعات تسجيل الدخول الآن. حاول تسجيل الدخول مرة أخرى بعد قليل.',
+  'errors.import_cell_too_long': 'إحدى خلايا الملف طويلة جدًا.',
+  'errors.import_file_empty': 'لا يحتوي الملف على صفوف.',
+  'errors.import_file_not_readable':
+    'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel (.xlsx) وحاول مرة أخرى.',
+  'errors.import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
+  'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
+  'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
+  'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
+  'errors.import_row_not_found': 'هذا الصف غير موجود.',
+  'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
+  'errors.import_run_not_checked': 'افحص هذا الملف أولًا.',
+  'errors.import_run_not_found': 'عملية الاستيراد هذه غير موجودة أو لا يحق لك رؤيتها.',
+  'errors.import_run_not_yours': 'لا يمكن تشغيل هذا الاستيراد فعليًا إلا لمن بدأه.',
+  'errors.import_run_stalled': 'توقف هذا الاستيراد عن التقدم فأُنهي.',
+  'errors.import_source_busy':
+    'لا يزال آخر استيراد من هذا المصدر قيد التشغيل، لذا تم تخطي هذا الاستيراد.',
+  'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
+  'errors.import_target_unavailable': 'لم يعد هذا النوع من الاستيراد متاحاً.',
+  'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
+  'errors.import_too_many_rows': 'يحتوي الملف على صفوف كثيرة جدًا.',
   'errors.incident_has_problem': 'هذه الحادثة مرتبطة بالفعل بـ {{display_id}}. انقلها للتأكيد.',
   'errors.insert_too_large': 'صور المقالة أكبر من أن تُدرج معًا: {{limit_mb}} ميغابايت على الأكثر.',
   'errors.instance_not_failed': 'لا يمكن إعادة محاولة سير عمل إلا إذا فشل.',

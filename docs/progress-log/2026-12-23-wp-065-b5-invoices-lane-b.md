@@ -23,3 +23,10 @@ Tests: 17 domain, 13 DB API, 3 migration (the parent's checks, up/down/up, the r
 downgrade), 3 vitest; the label, route and permission suites; the route map regenerated.
 
 Cut: payments (PUR-013, LATER), currency conversion, invoice import/OCR.
+
+Correction to #997 (PLAT-flake-2, the air-gapped install's Temporal timeout): its title says
+"cause not yet proven", but the cause was proven on 12-21 (run 50778991929). In the air gap, a
+short Service name went through the ndots:5 search list to an upstream DNS server that can't be
+reached. The fix is ea88a3c10, which reaches Temporal by its fully qualified name with a trailing
+dot. It went 10/10 green on the PR, and the air-gap job is green on main in nightly 51033345238
+(12-22). The merged PR is left as it is.

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Input, List, Segmented, Typography } from 'antd';
+import { Button, Card, Flex, Grid, Input, List, Segmented, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -17,6 +17,7 @@ import { CatalogIcon, EmptyText, reportError, useDateTime, useLabel } from '@sup
 import { useDebounced } from '../../useDebounced';
 import { MyRequestsHeader } from '../requests/MyRequestsHeader';
 import { PortalStatusTag } from '../requests/PortalStatusTag';
+import { RequestTable } from '../requests/RequestTable';
 
 const STATES: (PortalState | 'all')[] = ['open', 'closed', 'all'];
 
@@ -33,6 +34,8 @@ export function ServiceRequestsPage() {
   const navigate = useNavigate();
   const { relative, format } = useDateTime();
   const queryClient = useQueryClient();
+  // R-07: the console's table on a wide screen, the cards on a phone.
+  const wide = Grid.useBreakpoint().md === true;
   const [state, setState] = useState<PortalState | 'all'>('open');
   // Searched as the Issues tab is (Haider, 12-15): words of the subject, or the ID.
   const [search, setSearch] = useState('');
@@ -122,41 +125,73 @@ export function ServiceRequestsPage() {
           data-testid="portal-service-requests-search"
         />
       </Flex>
-      <List
-        loading={list.isLoading}
-        dataSource={items}
-        locale={{ emptyText: <EmptyText>{t('portal.requests.empty')}</EmptyText> }}
-        renderItem={(r) => (
-          <List.Item key={r.id}>
-            <Card style={{ width: '100%' }} data-testid={`portal-service-request-${r.display_id}`}>
-              <Flex justify="space-between" align="center" gap={12} wrap>
-                <Flex gap={8} align="center">
-                  {/* Haider 12-16: the item's icon, as its catalogue card shows it. */}
-                  {r.item_icon != null && <CatalogIcon code={r.item_icon} />}
-                  <Link to={`/service-requests/${r.id}`}>
-                    <span dir="ltr">{r.display_id}</span> · <bdi>{r.subject}</bdi>
-                  </Link>
+      {wide ? (
+        <RequestTable
+          rows={items}
+          loading={list.isLoading}
+          linkTo={(r) => `/service-requests/${r.id}`}
+          lead={(r) =>
+            r.item_icon != null && (
+              <span style={{ marginInlineEnd: 8 }}>
+                <CatalogIcon code={r.item_icon} />
+              </span>
+            )
+          }
+          below={(r) =>
+            r.waiting_on != null && (
+              <Typography.Text
+                type="secondary"
+                style={{ display: 'block' }}
+                data-testid="portal-service-request-waiting"
+              >
+                {waitingText(r.waiting_on)}
+              </Typography.Text>
+            )
+          }
+          empty={<EmptyText>{t('portal.requests.empty')}</EmptyText>}
+          testId="portal-service-requests"
+          rowTestId={(r) => `portal-service-request-${r.display_id}`}
+        />
+      ) : (
+        <List
+          loading={list.isLoading}
+          dataSource={items}
+          locale={{ emptyText: <EmptyText>{t('portal.requests.empty')}</EmptyText> }}
+          renderItem={(r) => (
+            <List.Item key={r.id}>
+              <Card
+                style={{ width: '100%' }}
+                data-testid={`portal-service-request-${r.display_id}`}
+              >
+                <Flex justify="space-between" align="center" gap={12} wrap>
+                  <Flex gap={8} align="center">
+                    {/* Haider 12-16: the item's icon, as its catalogue card shows it. */}
+                    {r.item_icon != null && <CatalogIcon code={r.item_icon} />}
+                    <Link to={`/service-requests/${r.id}`}>
+                      <span dir="ltr">{r.display_id}</span> · <bdi>{r.subject}</bdi>
+                    </Link>
+                  </Flex>
+                  <PortalStatusTag status={r.portal_status} />
                 </Flex>
-                <PortalStatusTag status={r.portal_status} />
-              </Flex>
-              {/* Haider's portal pass, fix 4: what it waits on, and when it was raised. */}
-              {r.waiting_on != null && (
-                <Typography.Text data-testid="portal-service-request-waiting">
-                  {waitingText(r.waiting_on)}
-                </Typography.Text>
-              )}
-              <Flex gap={12} wrap>
-                <Typography.Text type="secondary" title={format(r.created_at)}>
-                  {t('portal.requests.raised', { when: relative(r.created_at) })}
-                </Typography.Text>
-                <Typography.Text type="secondary" title={format(r.updated_at)}>
-                  {t('portal.requests.updated', { when: relative(r.updated_at) })}
-                </Typography.Text>
-              </Flex>
-            </Card>
-          </List.Item>
-        )}
-      />
+                {/* Haider's portal pass, fix 4: what it waits on, and when it was raised. */}
+                {r.waiting_on != null && (
+                  <Typography.Text data-testid="portal-service-request-waiting">
+                    {waitingText(r.waiting_on)}
+                  </Typography.Text>
+                )}
+                <Flex gap={12} wrap>
+                  <Typography.Text type="secondary" title={format(r.created_at)}>
+                    {t('portal.requests.raised', { when: relative(r.created_at) })}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" title={format(r.updated_at)}>
+                    {t('portal.requests.updated', { when: relative(r.updated_at) })}
+                  </Typography.Text>
+                </Flex>
+              </Card>
+            </List.Item>
+          )}
+        />
+      )}
     </Flex>
   );
 }

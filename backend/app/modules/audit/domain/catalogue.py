@@ -606,6 +606,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("file.uploaded", AuditCategory.RECORDS, "system"),
     ("file.deleted", AuditCategory.RECORDS, "system"),
     ("file.downloaded", AuditCategory.DATA, "system"),
+    # the shared import core (ADR-061): a person starts, confirms or cancels an import
+    ("import.run_started", AuditCategory.DATA, "system"),
+    ("import.run_confirmed", AuditCategory.DATA, "system"),
+    ("import.run_cancelled", AuditCategory.DATA, "system"),
+    ("import.row_decided", AuditCategory.DATA, "system"),
     ("file.archive_downloaded", AuditCategory.DATA, "system"),  # WP-046a S2: a bulk export
     ("file.copied", AuditCategory.RECORDS, "system"),  # WP-046a S5c: onto a copied record
     ("file.blocked", AuditCategory.SECURITY, "system"),
@@ -767,6 +772,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
     # WP-065 L2: licences and their types; every reveal of a licence's keys (REQ-SAM-011 AC2).
     ("software.licence_saved", AuditCategory.RECORDS, "assets"),
+    ("software.licence_renewed", AuditCategory.RECORDS, "assets"),
     ("software.licence_deleted", AuditCategory.RECORDS, "assets"),
     ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
     ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),

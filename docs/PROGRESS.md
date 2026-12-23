@@ -910,6 +910,12 @@ Lane B, demo slice first:
   year); one continuous counter by default, a counter per year when restarting; switching
   mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
   numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
+- [ ] Item 44 Contract documents (DIBPL Annexure B item 44; 0284), built 2026-12-23 (draft PR):
+  a contract holds its agreement and signed copies through the shared files service (scanned,
+  previews and short-lived links once clean), on its Details tab. An agreement shows the price,
+  so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
+  (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
+  `contracts.delete` holders. Live through the contract's channel.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
@@ -958,7 +964,14 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   first). Screens: the Software page's Compliance tab (status and site filters; Installed,
   Allowed and Gap per title, so the licences list keeps no Installed column), the licence
   dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
-- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
+- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282 on 0269, after #988), built 2026-12-21:
+  reminders 60, 30 and 7 days before expiry, once each per expiry date, through the one
+  notification engine to the licence's owner, or with none its software managers (the
+  coordinator); the lead-time rule shared with contract renewals (app/shared/reminders.py, #1023).
+  Renewal moves the date on (by the renewal period, or to a chosen date), the history keeps the
+  previous one and reminders start afresh; compliance counts a renewed licence again at once.
+  Screens: "Ending within" on the licences list, the licence dialog's renewal, next date,
+  reminders sent and Renew. Not in R1: a renewal request raised from a licence.
 - [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
 - [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
 - [ ] I3 Generic REST pull through `app/shared/egress`.
@@ -4368,6 +4381,10 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   followers are not told; it needs a timer (Temporal or a sweep) to raise "ended" at
   `publish_until`.
 - **Release import (REQ-REL-010)**, from WP-058a S2.
+- [ ] **ADR-061 S2 (lane C): retire the old asset import run loop.** S1 adds the assets Target
+  on the shared import core (target-first, ADR-061 §9) while `/assets/imports` keeps its own job
+  and screen. S2's Admin › Data import replaces that screen; the old loop then goes, and a later
+  migration contracts `asset_imports`. Two run loops must not outlive S2 (lane A's condition).
 
 ### [~] WP-058b — Releases: changes, calendar, guard, stage work, closure, lists, notices, DevOps (lane C; plan approved 2026-11-11; 7 sessions)
 - [x] Session 1 (2026-11-11): changes in a release and the shared calendar. Migration 0138.

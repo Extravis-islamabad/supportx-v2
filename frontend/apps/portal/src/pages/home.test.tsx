@@ -89,6 +89,7 @@ function api(routes: Record<string, unknown> = {}) {
         ],
         approvals: 1,
         tasks: 0,
+        due_soon: 2,
         open_by_type: [
           { type: 'incident', status: 'in_progress', count: 2 },
           { type: 'service_request', status: 'awaiting_approval', count: 1 },
@@ -128,6 +129,10 @@ describe('portal home and search (WP-032)', () => {
     expect(within(requests).getByText('Waiting for approval: 1, In progress: 2')).toBeDefined();
     expect(requests.getAttribute('href')).toBe('/service-requests');
     expect(within(screen.getByTestId('portal-summary-approvals')).getByText('1')).toBeDefined();
+    // R-04: the console's KPI cards, with what is due in the next 7 days.
+    const dueSoon = screen.getByTestId('portal-summary-due-soon');
+    expect(within(dueSoon).getByText('Due in the next 7 days')).toBeDefined();
+    expect(within(dueSoon).getByText('2')).toBeDefined();
     const featured = await screen.findByTestId('portal-featured');
     expect(within(featured).getByText('New laptop')).toBeDefined();
     // Haider, 12-15: a card says how long it usually takes, not "Needs approval".

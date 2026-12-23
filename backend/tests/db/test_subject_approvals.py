@@ -34,6 +34,7 @@ from app.modules.work_items.domain.approvals import LevelRule
 from app.modules.work_items.service import approval_mail
 from app.modules.work_items.service import approvals as engine
 from app.modules.work_items.service.realtime import ROUTES
+from app.modules.work_items.service.subject_approvals import SummaryLine
 from app.shared import action_links
 from app.shared.events import EventEnvelope
 from app.shared.realtime.channels import personal
@@ -56,7 +57,16 @@ def kinds() -> Iterator[None]:
         del session, viewer
         return {
             i: ApprovalSummary(
-                title="Laptops", icon="cart", console_link=f"/x/{i}", amount="10.00", currency="PKR"
+                title="Laptops",
+                icon="cart",
+                console_link=f"/x/{i}",
+                amount="10.00",
+                currency="PKR",
+                lines=(
+                    SummaryLine("test.needed_by", {"date": "2026-12-18"}),
+                    SummaryLine("test.vendor", {"vendor": "Dell"}),
+                    SummaryLine("test.items", {"count": "4"}),
+                ),
             )
             for i in ids
         }
@@ -267,6 +277,7 @@ async def test_the_approval_link_gets_the_same_policy_check(world: World) -> Non
         admin = await subject_for(session, a.tenant, a.admin)
         summary = await handler.summary(session, admin, row["id"])
         assert (summary["display_id"], summary["can_decide"]) == ("PO-7", False)
+        assert summary["lines"] == []  # lines only for someone who may decide it
         with pytest.raises(PermissionDenied) as refused:
             await handler.act(session, admin, row["id"], {"decision": "approve"})
         assert refused.value.instance_code == "approval_own_side"
@@ -275,6 +286,16 @@ async def test_the_approval_link_gets_the_same_policy_check(world: World) -> Non
     [lead_row] = await _rows(world, a, other)
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
         lead = await subject_for(session, a.tenant, a.lead)
+        # The link's approver decides on the kind's summary lines (they may not open the record).
+        shown = await handler.summary(session, lead, lead_row["id"])
+        # Every line the port gives: the link page is all a no-sign-in approver has (lane B).
+        lines = shown["lines"]
+        assert isinstance(lines, list)
+        assert [line["key"] for line in lines] == [
+            "test.needed_by",
+            "test.vendor",
+            "test.items",
+        ]
         done = await handler.act(session, lead, lead_row["id"], {"decision": "approve"})
     assert done["state"] == "approved"
 

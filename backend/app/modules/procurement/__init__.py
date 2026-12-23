@@ -52,6 +52,7 @@ from app.modules.procurement.service.approvals_port import (
     SummaryLineOut,
     register_approval_engine,
 )
+from app.modules.procurement.service.contract_files import CONTRACT_DOCUMENTS
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
 from app.modules.procurement.service.contracts import (
     CoveredItem,
@@ -158,6 +159,9 @@ person_data.register()
 # WP-065 B4: renewal reminders and renewals through the notification engine (at import, for the
 # workers too).
 contract_notifications.register()
+# WP-065 item 44: a contract's documents, through the files service. At import, for the workers
+# too; startup registers again after a shutdown (tests start and stop the app), as assets does.
+register_owner_access(CONTRACT_DOCUMENTS)
 # WP-065 B5: payment reminders through the same engine (never a second sender).
 invoice_notifications.register()
 # WP-065 B5: an invoice's files through the shared files service (at import, for the workers;
@@ -167,11 +171,13 @@ register_owner_access(INVOICE_FILES)
 
 async def _startup(app: FastAPI) -> None:
     del app
+    register_owner_access(CONTRACT_DOCUMENTS)
     register_owner_access(INVOICE_FILES)
 
 
 async def _shutdown(app: FastAPI) -> None:
     del app
+    unregister_owner_access(CONTRACT_DOCUMENTS.owner_types)
     unregister_owner_access(INVOICE_FILES.owner_types)
 
 
