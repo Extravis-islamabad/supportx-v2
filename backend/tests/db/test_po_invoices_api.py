@@ -15,6 +15,7 @@ service line (nothing to make on receiving), raised, approved at once, ordered a
 """
 
 import json
+import re
 import uuid
 from datetime import date, timedelta
 from typing import Any
@@ -334,6 +335,12 @@ async def test_the_payment_reminder_is_sent_once_never_twice(world: World) -> No
     assert listed.json()["invoices"][0]["reminded_on"] == TODAY.isoformat()
 
 
+_ID_OR_TIME = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})?"
+)
+
+
 async def test_events_and_the_audit_carry_no_amount(world: World) -> None:
     a = world.a
     order = await _received(world, a)
@@ -354,9 +361,9 @@ async def test_events_and_the_audit_carry_no_amount(world: World) -> None:
         == {"invoice_id", "purchase_order_id", "action", "match_state", "match_reasons"}
         for e in invoice_events
     )
-    flat = json.dumps([json.loads(r["envelope"]) for r in rows])
-    assert "600" not in flat
-    assert "120" not in flat
+    # IDs and times can hold any digits: take them out, then look for the amounts as numbers.
+    flat = _ID_OR_TIME.sub("", json.dumps([json.loads(r["envelope"]) for r in rows]))
+    assert not re.search(r"(?<![\w.])(600|120)(\.0+)?(?![\w.])", flat), flat
     audit = await world.sql(
         "SELECT action FROM audit_entries WHERE tenant_id = $1 AND outcome = 'done'"
         " AND action LIKE 'purchase_order.invoice_%'",
