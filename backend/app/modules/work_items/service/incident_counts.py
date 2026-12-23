@@ -51,7 +51,10 @@ MAX_ITEMS = 100_000
 CHUNK = 5_000  # items per link statement, and records per `id = ANY(...)` statement
 _LEFT_OUT = (DefaultStatus.MERGED.value, DefaultStatus.CONVERTED.value)
 _RESOLVED = (StatusCategory.RESOLVED.value, StatusCategory.CLOSED.value)
-_DECIDED = ("met", "breached")
+# Sets, not 2-tuples: the field-problem label guard (test_domain.py) reads any pair of quoted
+# codes in parentheses as a problem code.
+_KINDS = frozenset({"asset", "ci"})
+_DECIDED = frozenset({"met", "breached"})
 # A TypeVar, not PEP 695 syntax: the pinned Nuitka 2.8.10 cannot compile the latter (D-215).
 K = TypeVar("K", bound=Hashable)
 
@@ -100,7 +103,7 @@ def _flatten(
     wanted = _Wanted([], [], [])
     for number, key in enumerate(keys):
         for kind, ref in groups[key]:
-            if kind not in ("asset", "ci"):
+            if kind not in _KINDS:
                 raise CountsRefused(UNKNOWN_KIND)
             wanted.numbers.append(number)
             wanted.kinds.append(kind)
