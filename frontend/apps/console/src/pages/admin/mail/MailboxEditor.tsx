@@ -362,7 +362,9 @@ export function MailboxEditor({
   const certificate = graph && form.credential_kind === 'certificate';
   const oauthFields = (
     <>
-      <Typography.Text type="secondary">{t(`mail.oauth.intro_${form.protocol}`)}</Typography.Text>
+      {!imap && (
+        <Typography.Text type="secondary">{t(`mail.oauth.intro_${form.protocol}`)}</Typography.Text>
+      )}
       {graph && field('directory_id', 'mail.field.directory_id', text('directory_id', 64))}
       {field('client_id', 'mail.field.client_id', text('client_id'))}
       {graph &&
