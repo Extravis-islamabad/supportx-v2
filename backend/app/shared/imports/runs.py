@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
@@ -200,14 +200,22 @@ async def process(
 async def _read_again(session: AsyncSession, run: ImportRun) -> bool:
     """A non-replayable run that died: ready to read from row 1 again, or failed (no match key).
 
-    The first attempt's kept rows go in the same transaction as its counts, so the second read
-    keeps each row once; the match key is what stops a record being made twice (ADR-061 §3).
+    The first attempt's undecided kept rows (failed, skipped, open reviews) go in the same
+    transaction as its counts, so the second read keeps each once. A review a person already
+    decided stays, with its decision, decider and record (lane A's #1075 review): it is history,
+    and a person's decision is never undone by a worker. It is never matched to a re-read row by
+    its number (a live source's numbers move); the match key is what finds its record again, so
+    the re-read updates it rather than making it twice (ADR-061 §3).
     """
     if not context_of(run).match_key:
         await _fail(session, run, RESTART_NEEDS_MATCH_KEY)
         return False
     await session.execute(
-        delete(ImportRow).where(ImportRow.tenant_id == run.tenant_id, ImportRow.run_id == run.id)
+        delete(ImportRow).where(
+            ImportRow.tenant_id == run.tenant_id,
+            ImportRow.run_id == run.id,
+            or_(ImportRow.state.is_(None), ImportRow.state == ImportRowState.OPEN.value),
+        )
     )
     return True
 
