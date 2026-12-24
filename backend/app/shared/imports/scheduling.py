@@ -163,9 +163,41 @@ async def runs_of_source(
     return page, (page[-1].id if len(found) > size else None)
 
 
+async def cancel_source_runs(
+    session: AsyncSession, source_id: uuid.UUID, *, tenant_id: uuid.UUID | None = None
+) -> int:
+    """Ask every active run of a source to stop at its next batch; how many were newly asked.
+
+    The I2 rule "a source removed mid-run stops between batches" (lane B's condition, WP-065):
+    a running run stops before its next batch (nothing after the last committed batch is
+    applied), a queued one at its first. One run at a time, exactly as a person's cancel
+    (version bumped, the live update sent), so If-Match and realtime keep one path; a run
+    already asked is left alone. Under RLS, and filtered by `tenant_id` too when the caller has
+    it. Locks each run FOR UPDATE, so it waits for a running batch (which holds its run) to
+    commit: up to one batch.
+    """
+    query = select(ImportRun).where(
+        ImportRun.source_id == source_id,
+        ImportRun.status.in_([s.value for s in domain.ACTIVE]),
+        ImportRun.deleted_at.is_(None),
+        ImportRun.cancel_requested.is_not(True),
+    )
+    if tenant_id is not None:
+        query = query.where(ImportRun.tenant_id == tenant_id)
+    asked = 0
+    for run in await session.scalars(query.order_by(ImportRun.id).with_for_update()):
+        run.cancel_requested = True
+        run.version += 1
+        await session.flush()
+        await changed(session, run)
+        asked += 1
+    return asked
+
+
 __all__ = [
     "UPLOAD",
     "ImportSourceBusy",
+    "cancel_source_runs",
     "reader_of",
     "register_reader",
     "runs_of_source",
