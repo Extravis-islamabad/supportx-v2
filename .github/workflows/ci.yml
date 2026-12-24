@@ -1132,4 +1132,8 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: All pre-commit hooks on all files
         if: ${{ steps.changes.outputs.run == 'true' }}
+        # ESLint is the frontend job's (`make frontend-lint`, the whole tree). Here, given every
+        # file by name, it could split into several full type-checked runs past this job's limit.
+        env:
+          SKIP: eslint
         run: make precommit
