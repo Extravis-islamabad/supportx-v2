@@ -69,7 +69,7 @@ Other rules:
 - It never signs in, takes no seat, and is never in people lists (WP-040).
 - It holds only the roles an admin gives it, through `assign_service_identity_role` alone. That path's guards apply: the granter's own rights, and never tenant administration or a role that manages identities or roles.
 - A run resolves the identity's **current** status and roles at run start. If the identity is disabled or missing, the run applies nothing and fails with `import_identity_inactive`.
-- Each row is checked again by the target's services, as for a person.
+- Each row is checked again by the target's services, as for a person. The target compiles the identity's subject (the same `subject_for` and import right a person's import uses) at run start and again for every batch, so a role taken away mid-run stops the next batch (I3, lane B's review).
 
 ### 4. The credential
 
@@ -124,9 +124,33 @@ Other rules:
 Agreed with lane B (I2 conditions 1 to 8) and lane C (`cancel_source_runs`, the `prepare()` follow-up):
 
 - **HTTPS only.** SFTP waits for the product owner: it needs an SSH library outside CLAUDE.md §3.
-- **Settings per connector are a closed list with bounded values.** A file drop takes `url`, `format`, `header_row` and `encoding`; REST takes none until I3. No query string (a signed URL's token is a secret) and no user name or password in the address. The credential is the only place for a secret.
+- **Settings per connector are a closed list with bounded values.** A file drop takes `url`, `format`, `header_row` and `encoding`; REST has its own list (I3). No query string (a signed URL's token is a secret) and no user name or password in the address. The credential is the only place for a secret.
 - **The credential is bound to the address's origin.** A new scheme, host or port, or a new connector, forgets it in the same transaction.
 - **Fetches go only through `app/shared/egress`.** Internal hosts need the installation's allow-list (`egress_allow`), never a source-level exception. A download asks explicitly for more than egress's defaults (ceilings 25 MiB and 120 s; a file drop asks for the import's own 5 MiB and 60 s). No content coding is accepted.
 - **The file is untrusted.** It is scanned first (fail closed), its kind sniffed, its text decoded strictly, and it is parsed only by `app/shared/sheets`. Failures are labelled codes only.
 - **One run per source.** A removed source's runs stop between batches through the core's `cancel_source_runs`.
 - **Known cost, with a follow-up:** the download happens inside the reader call, while the core holds the run's row lock (at most 60 s). A core `prepare()` step before the lock removes that (lane C).
+
+## I3: the REST pull (2026-12-24)
+
+**Built on a documented shape, not a recording (D-243).** The bank has not named its endpoint-management product (D-233), so the pull is built and contract-tested on Microsoft Graph's publicly documented Intune device list. The fixtures are our own data written to that shape. The contract is `app/modules/discovery/infra/contracts/rest_pull_graph_devices.md`. REQ-INT-074 and REQ-DSC-013 stay partly done until real, scrubbed samples pass the same contract test.
+
+Agreed with lane B (Q1, Q2, conditions 1 to 9) and lane C (#1075, the restart):
+
+- **Settings, a closed list:**
+  - `url`, `auth` (`api_key` with `api_key_header`, or `oauth_client_credentials` with `token_url`, `client_id`, `scope`);
+  - `items_path` and `next_link_path`, as lists of field names;
+  - `paging` (`next_link` or `none`).
+  - The address's query takes only `$select`, `$filter`, `$top` (1 to 1000), `$orderby` and `$count`. That is a list of what is allowed, never a list of names to refuse: a secret's parameter name is anyone's guess.
+- **The credential:** an API key, or the OAuth client secret, through the write-only credential only. It is forgotten when the address's origin, the token address's origin, the sign-in kind or the client ID changes. A value with a line break or NUL is refused when saved; egress refuses it when sending, too.
+- **Every call through `app/shared/egress`:**
+  - Limits: 4 MiB a page, 25 MiB a run counted before each page is parsed, 200 pages, and 10 minutes for the whole pull, waits included.
+  - A next link must pass the address rules and keep the configured origin, and is never followed twice. Its query is the server's paging state and is never stored or shown.
+  - A 401 asks for a new token once, for OAuth only, with at most two token requests a run. An API key's 401 fails at once.
+  - A 429 or 503 waits for its `Retry-After` (seconds or a date; a missing or bad value counts as 30 s, never more than 30 s), at most 3 times a page. A wait stops when the run is stopped.
+  - JSON is parsed with `RecursionError` caught, then its depth is checked (32).
+  - Failures are labelled codes only.
+- **Columns:** the first page's records, flattened. Nested objects become `a.b`, lists become JSON text. At most 200 columns of up to 200 characters each.
+- **Not replayable:** a run that dies reads again from the first page. A REST source therefore needs a match key, checked when it is saved and again at run start. Lane C's #1075 clears the first attempt's undecided rows and refuses a restart with no match key.
+- **A source applies as its identity.** Before I3, the assets target refused every row whose actor was not a person (`import_person_needed`), so no source, file drop or REST, could make an asset. Now it compiles the run's actor, a person or the source's identity, with the same rules, again for every batch. Writes go through the same services, so money (D-157) and field rules hold, and history and `created_by` name the identity. API keys for such identities: lane B's own fix.
+

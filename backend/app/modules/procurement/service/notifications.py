@@ -5,6 +5,8 @@ tenant's rules, personal preferences and the delivery log (`app.shared.notificat
 
 - `contract.renewal_due`: a reminder's lead time was reached (90, 60, 30, 7 days by default);
 - `contract.renewed`: a contract was renewed (by a person, or automatically at its end).
+- `contract.entitlement_low`: a line's entitlement reached its alert percent (WP-065 B6;
+  REQ-CON-009 AC2), once per line and period.
 
 Recipients: the contract's owner and the people it names. Each is checked at send time: only a
 person who may read contracts now hears anything (contracts.view); the cost is never in it.
@@ -17,8 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.modules.identity_access import subject_for
-from app.modules.procurement.events import ContractChanged, ContractRenewalDue
-from app.modules.procurement.infra.models import Contract, Vendor
+from app.modules.procurement.events import (
+    ContractChanged,
+    ContractEntitlementLow,
+    ContractRenewalDue,
+)
+from app.modules.procurement.infra.models import Contract, ContractLine, Vendor
 from app.modules.procurement.service import contracts as service
 from app.modules.procurement.service.realtime import CONTRACT_KIND
 from app.shared.events import EventEnvelope
@@ -35,6 +41,7 @@ from app.shared.notifications.ports import (
 
 RENEWAL_DUE = "contract.renewal_due"
 RENEWED = "contract.renewed"
+ENTITLEMENT_LOW = "contract.entitlement_low"
 OWNER = "contract_owner"
 NAMED = "notified"  # the people the contract names to be told
 
@@ -49,6 +56,17 @@ EVENTS: tuple[NotificationEvent, ...] = (
         RENEWED,
         NotificationCategory.FOLLOWING,
         EventDefault(enabled=True, recipients=(OWNER, NAMED)),
+    ),
+    NotificationEvent(
+        ENTITLEMENT_LOW,
+        NotificationCategory.FOLLOWING,
+        EventDefault(enabled=True, recipients=(OWNER, NAMED)),
+        variables=(
+            Variable(
+                "contract_line.description", "notification_variable.contract_line.description"
+            ),
+            Variable("contract_line.percent", "notification_variable.contract_line.percent"),
+        ),
     ),
 )
 VARIABLES = (
@@ -70,12 +88,18 @@ class ContractNotifications:
     recipient_kinds = (OWNER, NAMED)
     variables = VARIABLES
     conditions = ("auto_renew",)
-    event_types = (ContractRenewalDue.event_type, ContractChanged.event_type)
+    event_types = (
+        ContractRenewalDue.event_type,
+        ContractChanged.event_type,
+        ContractEntitlementLow.event_type,
+    )
 
     def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:
         """A reminder reached, or a renewal."""
         if envelope.event_type == ContractRenewalDue.event_type:
             return (RENEWAL_DUE,)
+        if envelope.event_type == ContractEntitlementLow.event_type:
+            return (ENTITLEMENT_LOW,)
         payload = envelope.payload  # a renewal: the old period's move to `renewed`
         renewed = payload.get("action") == "status_changed" and payload.get("status") == "renewed"
         return (RENEWED,) if renewed else ()
@@ -106,6 +130,12 @@ class ContractNotifications:
         }
         if event_code == RENEWAL_DUE:
             variables["contract.days_left"] = str(envelope.payload.get("days", ""))
+        if event_code == ENTITLEMENT_LOW:
+            line = await session.get(ContractLine, uuid.UUID(str(envelope.payload["line_id"])))
+            if line is None or line.deleted_at is not None:
+                return None
+            variables["contract_line.description"] = line.description
+            variables["contract_line.percent"] = str(envelope.payload.get("percent", ""))
         # Never the cost, for anyone (D-164): public and full variables are the same safe set.
         return RecordContext(
             record_id=record.id,
@@ -138,4 +168,4 @@ def register() -> None:
     register_record_source(SOURCE)
 
 
-__all__ = ["RENEWAL_DUE", "RENEWED", "register"]
+__all__ = ["ENTITLEMENT_LOW", "RENEWAL_DUE", "RENEWED", "register"]

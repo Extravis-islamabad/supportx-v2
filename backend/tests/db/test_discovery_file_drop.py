@@ -30,9 +30,11 @@ from app.shared.imports import runs as core_runs
 from app.shared.imports import scheduling
 from app.shared.imports.models import ImportRun
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
+from tests.db.test_assets_api import _product
 from tests.db.test_discovery_sources_api import (
     BASE,
     SECRET,
+    _asset_rights,
     _run_now,
     _set_secret,
     _source,
@@ -399,3 +401,50 @@ async def test_a_source_paused_mid_run_stops_between_batches(
         uuid.UUID(again),
     )
     assert asked[0]["cancel_requested"] is False
+
+
+async def test_a_drop_applied_for_real_makes_its_records_and_counts_its_failures(
+    world: World, served: dict[str, Any], scanner: FakeScanner
+) -> None:
+    """Lane B's I3 review, 6: the apply path, not only the dry run (I2 tested only that, and
+    missed that no source could make an asset). Made and failed counted, as the identity."""
+    del scanner
+    a = world.a
+    prefix = uuid.uuid4().hex[:6]
+    await _product(world, a, "laptop", prefix)
+    served["body"] = (
+        "serial_number,name,product\n"
+        f"FD-{prefix}-1,Laptop 1,{prefix}\n"
+        f"FD-{prefix}-2,Laptop 2,{prefix}\n"
+        f"FD-{prefix}-3,Laptop 3,no such product {prefix}\n"
+    ).encode()
+    row = await _source(
+        world, a, connector="file_drop", settings=DROP,
+        mapping=["serial_number", "name", "product"],
+    )  # fmt: skip
+    await _asset_rights(world, a, row)
+    started = await world.call("POST", f"{BASE}/{row['id']}/runs?dry_run=false", a, a.admin)
+    assert started.status_code == 202, started.text
+    await _process(world, a, str(started.json()["id"]))
+    run = await world.sql(
+        "SELECT status, created_count, updated_count, failed_count FROM import_runs"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(started.json()["id"]),
+    )
+    assert dict(run[0]) == {
+        "status": "done",
+        "created_count": 2,
+        "updated_count": 0,
+        "failed_count": 1,
+    }
+    made = await world.sql(
+        "SELECT serial_number, created_by FROM assets WHERE tenant_id = $1"
+        " AND serial_number LIKE $2 ORDER BY serial_number",
+        a.tenant,
+        f"FD-{prefix}-%",
+    )
+    assert [(m["serial_number"], str(m["created_by"])) for m in made] == [
+        (f"FD-{prefix}-1", row["service_identity_id"]),
+        (f"FD-{prefix}-2", row["service_identity_id"]),
+    ]

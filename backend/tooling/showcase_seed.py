@@ -632,6 +632,9 @@ _NOT_MOVED: dict[str, str] = {
     # Logs and append-only records: what happened when, never rewritten.
     "ai_calls": "the AI usage log (append-only)",
     "import_rows": "an import's row log: what came in when (ADR-061)",
+    # WP-065 B6: when the incident was linked is the call-out's period (REQ-CON-009), never the
+    # incident's own time; the showcase seed makes no links.
+    "contract_line_uses": "a contract line's link: its time is when the work was linked",
     "automation_runs": "the automation log (append-only)",
     "field_change_redactions": "erasure redactions (append-only)",
     "mail_fetched": "the mailbox fetch log (append-only)",

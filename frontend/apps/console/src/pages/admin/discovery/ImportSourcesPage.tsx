@@ -82,6 +82,69 @@ function fileDropOf(settings: Record<string, unknown> | undefined): FileDrop {
     encoding: pick(value.encoding, ENCODINGS, 'utf-8'),
   };
 }
+// A REST pull's settings (WP-065 I3): the backend's closed list (domain/rest_pull.py). Paths are
+// lists of field names, typed here with "/" between them.
+const REST_AUTH = ['api_key', 'oauth_client_credentials'] as const;
+const API_KEY_HEADERS = ['authorization_bearer', 'x_api_key'] as const;
+const PAGING = ['next_link', 'none'] as const;
+
+interface RestPull {
+  url: string;
+  auth: (typeof REST_AUTH)[number];
+  api_key_header: (typeof API_KEY_HEADERS)[number];
+  token_url: string;
+  client_id: string;
+  scope: string;
+  items_path: string;
+  paging: (typeof PAGING)[number];
+  next_link_path: string;
+}
+
+function restPullOf(settings: Record<string, unknown> | undefined): RestPull {
+  const value = settings ?? {};
+  const pick = <T extends string>(found: unknown, allowed: readonly T[], fallback: T): T =>
+    allowed.find((code) => code === found) ?? fallback;
+  const text = (found: unknown) => (typeof found === 'string' ? found : '');
+  const path = (found: unknown, fallback: string) =>
+    Array.isArray(found) ? found.map(String).join('/') : fallback;
+  return {
+    url: text(value.url),
+    auth: pick(value.auth, REST_AUTH, 'api_key'),
+    api_key_header: pick(value.api_key_header, API_KEY_HEADERS, 'authorization_bearer'),
+    token_url: text(value.token_url),
+    client_id: text(value.client_id),
+    scope: text(value.scope),
+    items_path: path(value.items_path, 'value'),
+    paging: pick(value.paging, PAGING, 'next_link'),
+    next_link_path: path(value.next_link_path, '@odata.nextLink'),
+  };
+}
+
+/** The settings the server stores: only the keys the chosen sign-in method uses. */
+function restSettings(rest: RestPull): Record<string, unknown> {
+  const parts = (path: string) =>
+    path
+      .split('/')
+      .map((part) => part.trim())
+      .filter((part) => part !== '');
+  const common = {
+    url: rest.url.trim(),
+    auth: rest.auth,
+    items_path: parts(rest.items_path),
+    paging: rest.paging,
+    ...(rest.paging === 'next_link' ? { next_link_path: parts(rest.next_link_path) } : {}),
+  };
+  if (rest.auth === 'api_key') {
+    return { ...common, api_key_header: rest.api_key_header };
+  }
+  return {
+    ...common,
+    token_url: rest.token_url.trim(),
+    client_id: rest.client_id.trim(),
+    ...(rest.scope.trim() === '' ? {} : { scope: rest.scope.trim() }),
+  };
+}
+
 const CREDENTIAL_TYPES = ['api_token', 'client_secret', 'password'] as const;
 const STATUS_TONE: Record<string, Tone> = {
   queued: 'default',
@@ -125,6 +188,7 @@ interface Draft {
   schedule_minutes: number | null;
   enabled: boolean;
   drop: FileDrop;
+  rest: RestPull;
 }
 
 function draftOf(row: ImportSource | null): Draft {
@@ -138,6 +202,7 @@ function draftOf(row: ImportSource | null): Draft {
     schedule_minutes: row?.schedule_minutes ?? null,
     enabled: row?.enabled ?? true,
     drop: fileDropOf(row?.settings),
+    rest: restPullOf(row?.settings),
   };
 }
 
@@ -317,7 +382,9 @@ function SourceDialog({
       enabled: draft.enabled,
       scope: row?.scope ?? {},
       settings:
-        draft.connector === 'file_drop' ? { ...draft.drop, url: draft.drop.url.trim() } : {},
+        draft.connector === 'file_drop'
+          ? { ...draft.drop, url: draft.drop.url.trim() }
+          : restSettings(draft.rest),
     };
     const done = {
       onSuccess: () => {
@@ -443,6 +510,14 @@ function SourceDialog({
             />
           </Form.Item>
         </Flex>
+        {draft.connector === 'rest' && (
+          <RestFields
+            rest={draft.rest}
+            onChange={(rest) => {
+              set({ rest: { ...draft.rest, ...rest } });
+            }}
+          />
+        )}
         {draft.connector === 'file_drop' && (
           <FileDropFields
             drop={draft.drop}
@@ -523,6 +598,120 @@ function SourceDialog({
         </Flex>
       </Form>
     </Modal>
+  );
+}
+
+function RestFields({
+  rest,
+  onChange,
+}: {
+  rest: RestPull;
+  onChange: (rest: Partial<RestPull>) => void;
+}) {
+  const t = useLabel();
+  const text = (
+    key: 'url' | 'token_url' | 'client_id' | 'scope' | 'items_path' | 'next_link_path',
+    label: string,
+    max: number,
+    extra?: string,
+  ) => (
+    <Form.Item
+      label={t(label)}
+      htmlFor={`import-source-${key}`}
+      extra={extra === undefined ? undefined : t(extra)}
+      required={key === 'url' || key === 'token_url' || key === 'client_id'}
+      style={{ flex: '1 1 240px' }}
+    >
+      <Input
+        id={`import-source-${key}`}
+        dir="ltr"
+        inputMode={key.endsWith('url') ? 'url' : undefined}
+        count={lengthLimit(max)}
+        value={rest[key]}
+        onChange={(event) => {
+          onChange({ [key]: event.target.value });
+        }}
+        data-testid={`import-source-${key.replaceAll('_', '-')}`}
+      />
+    </Form.Item>
+  );
+  return (
+    <Flex vertical data-testid="import-source-rest">
+      {text('url', 'discovery.field.api_url', 2048, 'discovery.field.api_url_help')}
+      <Flex gap={12} wrap>
+        <Form.Item
+          label={t('discovery.field.auth')}
+          htmlFor="import-source-auth"
+          style={{ flex: '1 1 220px' }}
+        >
+          <Select
+            id="import-source-auth"
+            value={rest.auth}
+            options={REST_AUTH.map((code) => ({
+              value: code,
+              label: t(`import_rest_auth.${code}`),
+            }))}
+            onChange={(auth: RestPull['auth']) => {
+              onChange({ auth });
+            }}
+            data-testid="import-source-auth"
+          />
+        </Form.Item>
+        {rest.auth === 'api_key' && (
+          <Form.Item
+            label={t('discovery.field.api_key_header')}
+            htmlFor="import-source-api-key-header"
+            style={{ flex: '1 1 220px' }}
+          >
+            <Select
+              id="import-source-api-key-header"
+              value={rest.api_key_header}
+              options={API_KEY_HEADERS.map((code) => ({
+                value: code,
+                label: t(`import_rest_api_key_header.${code}`),
+              }))}
+              onChange={(api_key_header: RestPull['api_key_header']) => {
+                onChange({ api_key_header });
+              }}
+              data-testid="import-source-api-key-header"
+            />
+          </Form.Item>
+        )}
+      </Flex>
+      {rest.auth === 'oauth_client_credentials' && (
+        <Flex gap={12} wrap>
+          {text('token_url', 'discovery.field.token_url', 2048)}
+          {text('client_id', 'discovery.field.client_id', 256)}
+          {text('scope', 'discovery.field.scope', 512)}
+        </Flex>
+      )}
+      <Flex gap={12} wrap>
+        {text('items_path', 'discovery.field.items_path', 256, 'discovery.field.path_help')}
+        <Form.Item
+          label={t('discovery.field.paging')}
+          htmlFor="import-source-paging"
+          style={{ flex: '1 1 220px' }}
+        >
+          <Select
+            id="import-source-paging"
+            value={rest.paging}
+            options={PAGING.map((code) => ({
+              value: code,
+              label: t(`import_rest_paging.${code}`),
+            }))}
+            onChange={(paging: RestPull['paging']) => {
+              onChange({ paging });
+            }}
+            data-testid="import-source-paging"
+          />
+        </Form.Item>
+        {rest.paging === 'next_link' &&
+          text('next_link_path', 'discovery.field.next_link_path', 256)}
+      </Flex>
+      <Typography.Text type="secondary" style={{ marginBlockEnd: 16 }}>
+        {t('discovery.field.rest_help')}
+      </Typography.Text>
+    </Flex>
   );
 }
 
