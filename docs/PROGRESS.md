@@ -899,6 +899,9 @@ Lane B, demo slice first:
   (a call-out is one linked incident; hours are its worklog minutes through work_items'
   `worklog_minutes`); the owner told at 80 % once per line and period. The incident-side contract
   link is DIBPL item 35, built with B9.
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the usage bar live when a linked incident's worklog changes (today it refreshes on the
+    contract's own events and on reload; lane A's #1073 review).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
   Built 2026-12-15 (PR in review):
   - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);

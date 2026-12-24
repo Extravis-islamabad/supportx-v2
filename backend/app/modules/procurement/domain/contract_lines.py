@@ -5,8 +5,10 @@ Pure domain code, no I/O.
 * A line is what the contract covers: a description, a quantity, a unit cost (money: D-164) and
   a period. A line may hold an **entitlement**: a number of hours or call-outs per period.
 * **Use is fed from linked work, never typed** (REQ-CON-009 "BETTER"): a call-out is a work item
-  linked to the line and raised in the period; hours are the linked work items' worklog minutes
-  in the period. Used and remaining are worked out on read, so nothing can drift.
+  linked to the line in the period (counted when it was linked, not when it was raised:
+  procurement sees only the link, and a late link never rewrites a closed period); hours are the
+  linked work items' worklog minutes in the period. Used and remaining are worked out on read, so
+  nothing can drift.
 * The **period** is the contract's whole term, or the current year or month of it, counted from
   the contract's start (anniversaries, not calendar years). Outside the term there is none.
 * At `alert_percent` of the entitlement (80 by default) the owner is told, once per period.

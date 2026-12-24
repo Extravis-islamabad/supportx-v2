@@ -367,11 +367,14 @@ async def update_line(  # noqa: PLR0913 - the contract, the line, the If-Match a
         else:
             changes.append(Change(f"line.{name}", _history(before), _history(value)))
         setattr(line, name, value)
-    if changes_entitlement(changes):
+    rearm = changes_entitlement(changes)
+    if rearm:
         line.alerted_period_start = None  # a new entitlement starts its alert afresh
     if changes:
         line.updated_by = subject.user_id
         await _done(session, subject, row, changes, source=source)
+    if rearm:  # a lowered entitlement can already be past its alert line (lane A's review)
+        await check_alerts(session, [line.id])
     return row
 
 
@@ -427,6 +430,17 @@ async def link_work(  # noqa: PLR0913 - the contract, the line, the work item, I
     )
     if already is not None:
         raise ValidationFailed(errors=[_error("work_item_id", "contract_line_work_linked")])
+    # Usage reads at most USES_PER_LINE links (a bounded read), so one more would go uncounted
+    # and could hide the 80 % notice: refused instead (lane A's #1073 review).
+    linked = await session.scalar(
+        select(func.count())
+        .select_from(ContractLineUse)
+        .where(ContractLineUse.line_id == line.id, ContractLineUse.deleted_at.is_(None))
+    )
+    if (linked or 0) >= USES_PER_LINE:
+        raise ValidationFailed(
+            errors=[_error("work_item_id", "contract_line_work_full", max=USES_PER_LINE)]
+        )
     session.add(
         ContractLineUse(
             id=new_id(),

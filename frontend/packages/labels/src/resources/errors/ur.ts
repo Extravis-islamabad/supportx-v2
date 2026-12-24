@@ -699,6 +699,8 @@ export const ur: LabelResource = {
   'errors.field.contract_line_call_outs_whole': 'کال آؤٹس پورے اعداد ہوتے ہیں۔',
   'errors.field.contract_line_entitlement_without_unit':
     'منتخب کریں کہ استحقاق کیا شمار کرتا ہے، یا مقدار خالی چھوڑیں۔',
+  'errors.field.contract_line_work_full':
+    'اس سطر پر پہلے ہی {{max}} واقعات ہیں، جو ایک سطر کی زیادہ سے زیادہ گنتی ہے۔ مزید کے لیے ایک اور سطر شامل کریں۔',
   'errors.field.contract_line_work_linked': 'یہ واقعہ پہلے سے اس سطر پر ہے۔',
   'errors.field.contract_line_work_not_found': 'ایسا واقعہ منتخب کریں جسے آپ کھول سکیں۔',
   'errors.field.contract_open_term_has_end':

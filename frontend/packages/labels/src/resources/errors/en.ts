@@ -706,6 +706,8 @@ export const en = {
   'errors.field.contract_line_call_outs_whole': 'Call-outs are whole numbers.',
   'errors.field.contract_line_entitlement_without_unit':
     'Choose what the entitlement counts, or leave the amount empty.',
+  'errors.field.contract_line_work_full':
+    'This line already has {{max}} incidents, the most one line counts. Add another line for more.',
   'errors.field.contract_line_work_linked': 'That incident is already on this line.',
   'errors.field.contract_line_work_not_found': 'Choose an incident you can open.',
   'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',

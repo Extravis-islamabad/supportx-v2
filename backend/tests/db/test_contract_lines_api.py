@@ -194,6 +194,54 @@ async def test_a_worklog_change_brings_an_hours_line_to_its_alert(world: World) 
     assert rows[0]["n"] == 1
 
 
+async def test_lowering_an_entitlement_below_its_use_tells_the_owner(world: World) -> None:
+    """A changed entitlement re-arms the alert and checks it at once (lane A's #1073 review)."""
+    a = world.a
+    contract = await _contract(world, a)
+    [line] = (
+        await _line(world, a, contract["id"], entitlement_unit="call_outs", entitlement=10)
+    ).json()["lines"]
+    for _ in range(3):  # 30 %: no notice yet
+        await _link(world, a, contract["id"], line["id"], await _incident(world, a))
+    count = (
+        "SELECT count(*) AS n FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'procurement.contract.entitlement_low'"
+    )
+    assert (await world.sql(count, a.tenant))[0]["n"] == 0
+    changed = await world.call(
+        "PUT",
+        f"{BASE}/{contract['id']}/lines/{line['id']}",
+        a,
+        a.admin,
+        json={
+            "description": "On-site call-outs",
+            "entitlement_unit": "call_outs",
+            "entitlement": 3,  # 3 of 3 used: past 80 % now, with no new link
+        },
+        headers=_match(await _version(world, a, contract["id"])),
+    )
+    assert changed.status_code == 200, changed.text
+    assert (await world.sql(count, a.tenant))[0]["n"] == 1
+
+
+async def test_a_line_takes_no_link_past_what_its_usage_counts(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Usage reads at most USES_PER_LINE links, so one more is refused, never left uncounted."""
+    monkeypatch.setattr(line_service, "USES_PER_LINE", 2)
+    a = world.a
+    contract = await _contract(world, a)
+    [line] = (
+        await _line(world, a, contract["id"], entitlement_unit="call_outs", entitlement=5)
+    ).json()["lines"]
+    for _ in range(2):
+        ok = await _link(world, a, contract["id"], line["id"], await _incident(world, a))
+        assert ok.status_code == 200, ok.text
+    full = await _link(world, a, contract["id"], line["id"], await _incident(world, a))
+    assert field_codes(full) == {"work_item_id": "contract_line_work_full"}
+    assert full.json()["errors"][0]["params"] == {"max": 2}
+
+
 async def test_costs_need_the_cost_right(world: World) -> None:  # 018 AC2
     a = world.a
     contract = await _contract(world, a)

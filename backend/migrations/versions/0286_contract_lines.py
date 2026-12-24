@@ -11,7 +11,7 @@
 - **Downgrade:** refused while any tenant has a contract line (rule 5h); else both tables go.
 
 Revision ID: 0286
-Revises: 0285 (B5 invoices; re-pointed onto main's head at its queue turn)
+Revises: 0283 (import sources, #1069; main's head at its queue turn)
 Created: 2026-12-24
 """
 

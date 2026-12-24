@@ -656,6 +656,8 @@ export const ar: LabelResource = {
   'errors.field.contract_line_call_outs_whole': 'الزيارات أعداد صحيحة.',
   'errors.field.contract_line_entitlement_without_unit':
     'اختر ما يحتسبه الاستحقاق، أو اترك الكمية فارغة.',
+  'errors.field.contract_line_work_full':
+    'يضم هذا البند {{max}} حادثة بالفعل، وهو أقصى ما يحسبه البند الواحد. أضف بندًا آخر للمزيد.',
   'errors.field.contract_line_work_linked': 'هذه الحادثة موجودة على هذا البند بالفعل.',
   'errors.field.contract_line_work_not_found': 'اختر حادثة يمكنك فتحها.',
   'errors.field.contract_open_term_has_end': 'العقد مفتوح المدة ليس له تاريخ انتهاء.',

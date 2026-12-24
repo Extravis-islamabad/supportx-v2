@@ -51,7 +51,7 @@ WRITE: Responses = {
         "model": ProblemDetail,
         "description": "required, out_of_range, too_long, too_many,"
         " contract_line_entitlement_without_unit, contract_line_call_outs_whole,"
-        " contract_line_work_not_found, contract_line_work_linked",
+        " contract_line_work_not_found, contract_line_work_linked, contract_line_work_full",
     },
 }
 _AUDIT = "contract.items_changed"
