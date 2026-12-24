@@ -263,6 +263,15 @@ async def update_source(
             fields.get("schedule_minutes", current.schedule_minutes),
             enabled=bool(fields.get("enabled", current.enabled)),
         )
+    forget = current.credential_ref is not None and rules.credential_cleared(
+        before, {**before, **{k: v for k, v in fields.items() if k in ("connector", "settings")}}
+    )
+    if forget:
+        # Same transaction as the edit: the old token never meets the new address (I2 cond. 1).
+        await integrations.forget_connector_secrets(
+            session, owner_kind=OWNER_KIND, owner_id=current.id
+        )
+        fields["credential_ref"] = None
     row = await repository.update(source_id, expected_version=expected_version, changes=fields)
     after = _steering(row) | {"name": row.name}
     changes = [
@@ -270,6 +279,8 @@ async def update_source(
         for name in ("name", *rules.STEERING_FIELDS)
         if before[name] != after[name]
     ]
+    if forget:
+        changes.append(Change("credential", "set", None))  # by state only, never a value
     if before["name"] != after["name"]:
         await rename_service_identity(
             session, row.service_identity_id, name=rules.identity_name(row.name), source="import"
@@ -290,7 +301,7 @@ async def update_source(
 
 
 def _json(value: object) -> Any:  # noqa: ANN401 - a JSON value for history
-    """A steering value as history keeps it (settings stay empty until I2/I3; scope is bounded)."""
+    """A steering value as history keeps it (settings hold no secret, by their closed lists)."""
     return value
 
 

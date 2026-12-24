@@ -130,3 +130,14 @@ def test_shape_problems_routes_by_connector_with_dotted_fields() -> None:
     assert rules.shape_problems({}, GOOD, "rest") == [
         rules.FieldProblem("settings", rules.SETTINGS_NOT_ALLOWED)
     ]
+
+
+def test_a_source_edit_clears_the_credential_on_a_new_connector_or_origin() -> None:
+    drop = {"connector": "file_drop", "settings": GOOD}
+    moved = {**GOOD, "url": "https://attacker.example.net/a.csv"}
+    assert not rules.credential_cleared(drop, drop)
+    assert not rules.credential_cleared(drop, {**drop, "settings": {**GOOD, "format": "xlsx"}})
+    assert rules.credential_cleared(drop, {**drop, "settings": moved})
+    assert rules.credential_cleared(drop, {"connector": "rest", "settings": {}})
+    rest = {"connector": "rest", "settings": {}}
+    assert not rules.credential_cleared(rest, rest)

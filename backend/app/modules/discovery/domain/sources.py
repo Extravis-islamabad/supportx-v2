@@ -110,6 +110,26 @@ def shape_problems(
     return found
 
 
+def credential_cleared(before: Mapping[str, object], after: Mapping[str, object]) -> bool:
+    """Whether an edit clears the stored credential (lane B's I2 condition 1).
+
+    A credential is bound to where it is sent: a new connector, or a file drop's address moved to
+    another scheme, host or port, forgets it, so a re-pointed source never sends the old token.
+    `before` and `after` hold "connector" and "settings".
+    """
+    if before.get("connector") != after.get("connector"):
+        return True
+    if after.get("connector") == ConnectorKind.FILE_DROP:
+        return file_drop.credential_cleared(
+            _mapping(before.get("settings")), _mapping(after.get("settings"))
+        )
+    return False
+
+
+def _mapping(value: object) -> Mapping[str, object]:
+    return value if isinstance(value, Mapping) else {}
+
+
 def next_run_at(after: datetime, schedule_minutes: int | None, *, enabled: bool) -> datetime | None:
     """When a source runs next: never when manual-only or paused."""
     if schedule_minutes is None or not enabled:
