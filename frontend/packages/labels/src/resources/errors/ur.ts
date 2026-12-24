@@ -53,6 +53,8 @@ export const ur: LabelResource = {
   'errors.api_key_not_allowed': 'یہاں API کلیدیں استعمال نہیں ہو سکتیں: براؤزر سے سائن اِن کریں۔',
   'errors.api_key_not_found': 'یہ API کلید موجود نہیں یا آپ کی نہیں ہے۔',
   'errors.api_key_owner_inactive': 'اس API کلید کا مالک اب فعال نہیں ہے۔',
+  'errors.api_key_owner_managed':
+    'یہ کلید کسی کنیکٹر، ورک فلو یا امپورٹ سورس کی شناخت کی ہے، جو API کلیدیں نہیں رکھ سکتی۔ اس کی بجائے سروس اکاؤنٹ کے لیے کلید بنائیں۔',
   'errors.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.api_key_revoked': 'یہ API کلید منسوخ کر دی گئی ہے۔',
   'errors.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
@@ -531,6 +533,8 @@ export const ur: LabelResource = {
   'errors.field.api_key_ip_range_required':
     'یہ ادارہ ہر نئی کلید سے وہ پتے درج کرنے کو کہتا ہے جہاں سے اسے استعمال کیا جا سکے۔',
   'errors.field.api_key_name_invalid': 'زیادہ سے زیادہ 100 حروف کا نام درج کریں۔',
+  'errors.field.api_key_owner_managed':
+    'یہ شناخت کسی کنیکٹر، ورک فلو یا امپورٹ سورس کی ہے اور API کلید نہیں رکھ سکتی۔ سروس اکاؤنٹ استعمال کریں۔',
   'errors.field.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.field.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
   'errors.field.approval_limit_no_approvers': 'ہر مرحلے میں 1 سے 20 منظور کنندگان ہونے چاہییں۔',

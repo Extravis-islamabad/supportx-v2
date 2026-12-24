@@ -18,7 +18,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Literal, NoReturn
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -146,7 +146,14 @@ async def service_owners(session: AsyncSession, subject: Subject) -> list[User]:
         raise PermissionDenied(params={"permission": MANAGE, "reason": "no_permission"})
     rows = await session.scalars(
         select(User)
-        .where(User.deleted_at.is_(None), User.user_type == SERVICE, User.status == "active")
+        .where(
+            User.deleted_at.is_(None),
+            User.user_type == SERVICE,
+            User.status == "active",
+            # A connector's, workflow's or import source's own identity has no owner and is
+            # managed on its own screen: it never holds a key (lane A's I3 finding, 12-24).
+            User.service_owner_id.is_not(None),
+        )
         .order_by(User.display_name, User.id)
         .limit(OWNERS_MAX)
     )
@@ -177,6 +184,10 @@ async def _check_owner(
     # Keys for others: service identities only, never another person (they act as their owner).
     if person is None or person.deleted_at is not None or person.user_type != SERVICE:
         raise _problem(field="owner_id", code="api_key_owner_not_service")
+    if person.service_owner_id is None:
+        # Ownerless: a connector's, workflow's or import source's identity. A key would let an
+        # API client act with that identity's roles for good; only service accounts hold keys.
+        raise _problem(field="owner_id", code="api_key_owner_managed")
 
 
 async def create_key(  # noqa: PLR0913 - the key's parts, explicit
@@ -400,6 +411,39 @@ async def _check_secret(
     )
 
 
+def _why_refused(*, managed: bool, key_allowed: bool) -> str:
+    """The audited reason for a refused key use."""
+    if managed:
+        return "owner_managed"
+    return "address_not_allowed" if not key_allowed else "tenant_ip_not_allowed"
+
+
+async def _refused(  # noqa: PLR0913 - the refusal's facts, explicit
+    database: Database,
+    context: TenantContext,
+    facts: RequestFacts,
+    key_id: uuid.UUID,
+    name: str,
+    *,
+    reason: str,
+) -> NoReturn:
+    """Write the refusal down (which key, from where, why; REQ-INT-019 AC3), then refuse."""
+    await record_alone(
+        database,
+        context,
+        action_code="api_key.refused",
+        facts=facts,
+        object_type="api_key",
+        object_id=key_id,
+        details={"name": name, "reason": reason},
+    )
+    if reason == "owner_managed":
+        raise Unauthenticated(code="api_key_owner_managed")
+    raise PermissionDenied(
+        code="api_key_ip_refused" if reason == "address_not_allowed" else "ip_not_allowed"
+    )
+
+
 async def authenticate(
     database: Database, settings: Settings, text: str, facts: RequestFacts, now: datetime
 ) -> TenantContext:
@@ -426,12 +470,15 @@ async def authenticate(
             raise Unauthenticated(code="api_key_owner_inactive")
         if owner.user_type == SUPPORT_USER_TYPE:  # never made; refused anyway (lane B (5))
             raise Unauthenticated(code=VENDOR_SUPPORT_NO_KEYS)
+        # A key made for an ownerless identity before keys were refused for them: refused at
+        # its use, and audited below (lane A's I3 finding, 12-24).
+        managed = owner.user_type == SERVICE and owner.service_owner_id is None
         # The key's own list, then the tenant's API list (REQ-SEC-034): both must admit it.
         key_allowed = rules.address_allowed(facts.ip, row.ip_allowlist)
         tenant_allowed = admitted(
             await get_network_rules(session), NetworkApp.API, address_of(facts.ip)
         )
-        allowed = key_allowed and tenant_allowed
+        allowed = key_allowed and tenant_allowed and not managed
         if allowed and (
             row.last_used_at is None or now - row.last_used_at >= rules.LAST_USED_EVERY
         ):
@@ -443,20 +490,14 @@ async def authenticate(
         key_id, owner_id, scopes, name = row.id, row.owner_id, frozenset(row.scopes), row.name
         service_identity = owner.user_type == "service"
     if not allowed:
-        # Refused and written down: which key, from where (REQ-INT-019 AC3).
-        await record_alone(
+        await _refused(
             database,
             TenantContext(parsed.tenant_id, owner_id),
-            action_code="api_key.refused",
-            facts=facts,
-            object_type="api_key",
-            object_id=key_id,
-            details={
-                "name": name,
-                "reason": "address_not_allowed" if not key_allowed else "tenant_ip_not_allowed",
-            },
+            facts,
+            key_id,
+            name,
+            reason=_why_refused(managed=managed, key_allowed=key_allowed),
         )
-        raise PermissionDenied(code="api_key_ip_refused" if not key_allowed else "ip_not_allowed")
     return TenantContext(
         parsed.tenant_id,
         owner_id,
