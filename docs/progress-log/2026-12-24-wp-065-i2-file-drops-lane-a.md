@@ -13,5 +13,7 @@
 - Units: the settings rules, the origin rule, the fetch against httpcore's mock backend (identity coding, the bomb, a refused status never shown, the cap, the allow-list), the scan, strict decoding (Arabic in windows-1256, an invalid byte), the kind sniffed, the header row; egress's ceilings and total time; `cancel_source_runs`.
 - DB (`tests/db/test_discovery_file_drop.py`): the settings over the API, a query string never stored, the credential forgotten on a new origin and kept on a new path, a dry run read as the source, infected or unscannable or mis-encoded files failing labelled, two starts making one run, removal mid-run stopping after the first batch, a queued run never fetched, tenant B never asked.
 - Vitest: the file fields, and a REST source sending no settings.
+- Results (Mac, own throwaways, `SUPPORTX_REQUIRE_DB_TESTS=1`): discovery DB tests 32/32; `tests/test_*.py` 1,387 passed, 86 skipped (Helm chart tests); discovery, imports and egress units 137/137; labels Vitest 77/77; the discovery console tests 5/5.
+- The DB tests found a fail-open, fixed here: a stored credential the reader could not decrypt was dropped and the file fetched without auth. It now fails the run (`import_file_drop_credential_unreadable`), tested.
 
 **Follow-up.** The file is downloaded inside the reader call, while the core holds the run's row lock (60 s at most). Lane C asks for a reader `prepare()` step before that lock (to a temp file under the files limits); recorded in PROGRESS.
