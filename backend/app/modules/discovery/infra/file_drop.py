@@ -182,7 +182,8 @@ def read(content: bytes, *, file_format: str, header_row: int, encoding: str) ->
     try:
         rows = list(sheets.raw_rows(file_format, body, limits))
     except sheets.SheetRefused as refused:
-        raise FileDropRefused(refused.code) from None
+        code = f"import_{refused.code}"  # the import core's own labels (import_file_*)
+        raise FileDropRefused(code) from None
     if len(rows) < header_row:
         raise FileDropRefused(EMPTY)
     data = [
