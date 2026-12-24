@@ -17,7 +17,7 @@ import {
   Typography,
 } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
 import {
@@ -423,6 +423,18 @@ function initial(kind: StructureKind, row: Row | undefined): Record<string, unkn
   return values;
 }
 
+/**
+ * A unit's form values with every field named: the record's, else empty. The form's store
+ * outlives the drawer's content, and antd merges a remounted form's `initialValues` UNDER what the
+ * store still holds, so a field left out would keep the last record's value (VMQA-45).
+ */
+function formValues(kind: StructureKind, row: Row | undefined): Record<string, unknown> {
+  const empty: Record<string, unknown> = { disabled: false };
+  for (const field of FIELDS[kind]) empty[field.name] = null;
+  if (kind === 'desks') Object.assign(empty, { label_en: '', label_ar: '', label_ur: '' });
+  return { ...empty, ...initial(kind, row) };
+}
+
 /** What a person edits of a unit, by the form's field names, for the conflict dialog. */
 function unitView(kind: StructureKind, row: Row | undefined): object | undefined {
   if (row === undefined) return undefined;
@@ -494,6 +506,12 @@ function UnitEditor({
     setProblems({});
     problem.clear();
   }
+  // Each opening shows its own record (VMQA-45): set before paint, so the last one never shows.
+  useLayoutEffect(() => {
+    if (open)
+      form.setFieldsValue(formValues(kind, row) as Parameters<typeof form.setFieldsValue>[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening of a record, not on every live update of it (the stale banner covers those)
+  }, [open, row?.id, kind, form]);
   const stale = latest !== undefined && version !== undefined && latest.version !== version;
 
   const body = (values: Record<string, unknown>) => {

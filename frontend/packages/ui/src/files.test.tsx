@@ -229,7 +229,12 @@ describe('attachments on a phone (QA-1222-8)', () => {
       expect(actions).not.toBeNull();
       // Below the name, size and state, not beside them.
       expect(meta?.compareDocumentPosition(actions as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(screen.getByText(name).style.overflowWrap).toBe('anywhere');
+      // The name is isolated in its own direction (jsdom lays nothing out, so the browser's
+      // bidi algorithm is trusted for where ".pdf" lands; this pins the markup that drives it).
+      const shown = screen.getByText(name);
+      expect(shown.tagName).toBe('BDI');
+      expect(shown.getAttribute('dir')).toBe('auto');
+      expect(shown.parentElement?.style.overflowWrap).toBe('anywhere');
       if (locale === 'ar') expect(container.querySelector('.ant-list-rtl')).not.toBeNull();
     },
   );

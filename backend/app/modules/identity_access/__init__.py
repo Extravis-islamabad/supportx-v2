@@ -292,6 +292,7 @@ from app.modules.identity_access.service.service_identities import (
     assign_service_identity_role,
     create_service_identity,
     remove_service_identity_role,
+    rename_service_identity,
     service_identity,
     set_service_identity_active,
 )
@@ -915,6 +916,7 @@ __all__ = [
     "remove_ldap_federation",
     "remove_service_identity_role",
     "rename_group_mapping",
+    "rename_service_identity",
     "require",
     "restricted_fields",
     "role_member_ids",

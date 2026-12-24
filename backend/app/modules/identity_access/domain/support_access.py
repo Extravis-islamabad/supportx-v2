@@ -285,6 +285,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "software.configure",
             "software.reveal_keys",
         ),
+        # WP-065 I1 (lane B's review, 12-21): import sources steer what a run's identity writes
+        # and hold a credential, so vendor support never reads or changes one.
+        **_never("not_desk", "discovery.view", "discovery.manage"),
     }
 )
 

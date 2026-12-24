@@ -2190,6 +2190,38 @@ export {
   type GoodsReceivedLine,
 } from './purchaseOrders';
 export {
+  contractLinesKey,
+  useContractLine,
+  useContractLines,
+  type ContractEntitlementUnit,
+  type ContractLine,
+  type ContractLineChange,
+  type ContractLineInput,
+  type ContractLinePeriod,
+  type ContractLines,
+} from './contractLines';
+export {
+  discoveryKeys,
+  targetFields,
+  useImportSourceChange,
+  useImportSourceCredential,
+  useImportSourceRunAs,
+  useImportSourceRuns,
+  useImportSources,
+  useImportTargets,
+  useRunImportSourceNow,
+  useSetImportSourceCredential,
+  useSetImportSourceRunAsRole,
+  type ImportSource,
+  type ImportSourceChange,
+  type ImportSourceCredential,
+  type ImportSourceCredentialInput,
+  type ImportSourceInput,
+  type ImportSourceRun,
+  type ImportTarget,
+  type ImportTargetField,
+} from './discovery';
+export {
   invoicesKey,
   usePurchaseInvoice,
   usePurchaseInvoices,

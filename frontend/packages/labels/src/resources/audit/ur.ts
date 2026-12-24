@@ -1429,6 +1429,7 @@ export const ur: LabelResource = {
   'event_type.organization.tenant_settings.changed': 'تنصیب کی ترتیبات بدلیں',
   'event_type.procurement.approval_limit.changed': 'منظوری کی حد بدلی',
   'event_type.procurement.contract.changed': 'معاہدہ تبدیل ہوا',
+  'event_type.procurement.contract.entitlement_low': 'معاہدے کا استحقاق ختم ہونے کے قریب',
   'event_type.procurement.contract.renewal_due': 'معاہدے کی تجدید کا وقت',
   'event_type.procurement.contract_type.changed': 'معاہدے کی قسم بدلی',
   'event_type.procurement.invoice.changed': 'پرچیز آرڈر کی انوائس بدلی',

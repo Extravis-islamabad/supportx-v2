@@ -53,6 +53,8 @@ export const ur: LabelResource = {
   'errors.api_key_not_allowed': 'یہاں API کلیدیں استعمال نہیں ہو سکتیں: براؤزر سے سائن اِن کریں۔',
   'errors.api_key_not_found': 'یہ API کلید موجود نہیں یا آپ کی نہیں ہے۔',
   'errors.api_key_owner_inactive': 'اس API کلید کا مالک اب فعال نہیں ہے۔',
+  'errors.api_key_owner_managed':
+    'یہ کلید کسی کنیکٹر، ورک فلو یا امپورٹ سورس کی شناخت کی ہے، جو API کلیدیں نہیں رکھ سکتی۔ اس کی بجائے سروس اکاؤنٹ کے لیے کلید بنائیں۔',
   'errors.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.api_key_revoked': 'یہ API کلید منسوخ کر دی گئی ہے۔',
   'errors.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
@@ -368,6 +370,8 @@ export const ur: LabelResource = {
   'errors.contract_closed': 'یہ معاہدہ {{status}} ہے اور تبدیل نہیں ہو سکتا۔',
   'errors.contract_has_children':
     'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
+  'errors.contract_line_not_found': 'یہ سطر اب موجود نہیں۔',
+  'errors.contract_line_work_not_found': 'یہ کام اب اس سطر پر نہیں۔',
   'errors.contract_not_found': 'یہ معاہدہ موجود نہیں یا حذف ہو چکا ہے۔',
   'errors.contract_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی؛ اسے ریٹائر کریں۔',
   'errors.contract_type_exists': 'اس کوڈ کی معاہدے کی قسم پہلے سے موجود ہے۔',
@@ -376,6 +380,8 @@ export const ur: LabelResource = {
   'errors.contract_type_in_use_other':
     '{{count}} معاہدے یہ قسم استعمال کرتے ہیں، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
   'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
+  'errors.contract_work_unavailable':
+    'معاہدے کا استعمال ابھی شمار نہیں ہو سکتا۔ تھوڑی دیر بعد کوشش کریں۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
   'errors.cost_centre_in_use_one':
@@ -531,6 +537,8 @@ export const ur: LabelResource = {
   'errors.field.api_key_ip_range_required':
     'یہ ادارہ ہر نئی کلید سے وہ پتے درج کرنے کو کہتا ہے جہاں سے اسے استعمال کیا جا سکے۔',
   'errors.field.api_key_name_invalid': 'زیادہ سے زیادہ 100 حروف کا نام درج کریں۔',
+  'errors.field.api_key_owner_managed':
+    'یہ شناخت کسی کنیکٹر، ورک فلو یا امپورٹ سورس کی ہے اور API کلید نہیں رکھ سکتی۔ سروس اکاؤنٹ استعمال کریں۔',
   'errors.field.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.field.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
   'errors.field.approval_limit_no_approvers': 'ہر مرحلے میں 1 سے 20 منظور کنندگان ہونے چاہییں۔',
@@ -692,6 +700,13 @@ export const ur: LabelResource = {
   'errors.field.contract_auto_renew_fixed_only': 'صرف مقررہ مدت کا معاہدہ خود بخود تجدید ہوتا ہے۔',
   'errors.field.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ کے بعد ہونی چاہیے۔',
   'errors.field.contract_end_required': 'مقررہ مدت کے معاہدے کو اختتامی تاریخ درکار ہے۔',
+  'errors.field.contract_line_call_outs_whole': 'کال آؤٹس پورے اعداد ہوتے ہیں۔',
+  'errors.field.contract_line_entitlement_without_unit':
+    'منتخب کریں کہ استحقاق کیا شمار کرتا ہے، یا مقدار خالی چھوڑیں۔',
+  'errors.field.contract_line_work_full':
+    'اس سطر پر پہلے ہی {{max}} واقعات ہیں، جو ایک سطر کی زیادہ سے زیادہ گنتی ہے۔ مزید کے لیے ایک اور سطر شامل کریں۔',
+  'errors.field.contract_line_work_linked': 'یہ واقعہ پہلے سے اس سطر پر ہے۔',
+  'errors.field.contract_line_work_not_found': 'ایسا واقعہ منتخب کریں جسے آپ کھول سکیں۔',
   'errors.field.contract_open_term_has_end':
     'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
   'errors.field.contract_parent_loop':
@@ -848,6 +863,19 @@ export const ur: LabelResource = {
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
+  'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
+  'errors.field.import_source_schedule_range':
+    'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
+  'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
+  'errors.field.import_source_setting_invalid': 'یہ قدر اجازت شدہ انتخاب میں سے نہیں ہے۔',
+  'errors.field.import_source_setting_required': 'شیڈول شدہ فائل کے لیے یہ بھریں۔',
+  'errors.field.import_source_settings_not_allowed':
+    'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
+  'errors.field.import_source_url_invalid':
+    'https:// سے شروع ہونے والا پتہ درج کریں، بغیر صارف نام، پاس ورڈ یا # والے حصے کے۔',
+  'errors.field.import_source_url_query_not_allowed':
+    '? کے بعد والا حصہ ہٹائیں۔ کسی بھی ٹوکن کے لیے اسناد استعمال کریں۔',
+  'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',
@@ -1388,12 +1416,40 @@ export const ur: LabelResource = {
   'errors.idp_groups_unavailable':
     'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
   'errors.import_cell_too_long': 'فائل کا ایک خانہ بہت لمبا ہے۔',
+  'errors.import_connector_unavailable':
+    'اس سورس کا کنکشن ابھی پڑھ نہیں سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
+  'errors.import_file_drop_blocked':
+    'یہ پتہ یہاں سے اجازت شدہ نہیں ہے۔ انسٹالیشن کے منتظم سے اس کے میزبان کی اجازت مانگیں۔',
+  'errors.import_file_drop_credential_type':
+    'شیڈول شدہ فائل صرف API ٹوکن استعمال کر سکتی ہے۔ اسناد کو دوبارہ API ٹوکن کے طور پر سیٹ کریں۔',
+  'errors.import_file_drop_credential_unreadable':
+    'محفوظ اسناد یہاں پڑھی نہیں جا سکیں، اس لیے فائل حاصل نہیں کی گئی۔ اسناد دوبارہ سیٹ کریں۔',
+  'errors.import_file_drop_empty': 'فائل میں ہیڈر والی قطار کے نیچے کوئی قطار نہیں تھی۔',
+  'errors.import_file_drop_encoded':
+    'سرور نے فائل کمپریس کر کے بھیجی۔ اسے بغیر کمپریشن کے بھیجنے کا کہیں۔',
+  'errors.import_file_drop_encoding': 'فائل اس ماخذ کے لیے منتخب کردہ ٹیکسٹ انکوڈنگ میں نہیں ہے۔',
+  'errors.import_file_drop_fetch_failed': 'فائل حاصل نہیں ہو سکی۔',
+  'errors.import_file_drop_format_mismatch':
+    'فائل اس ماخذ کے لیے منتخب کردہ قسم (CSV یا Excel) کی نہیں ہے۔',
+  'errors.import_file_drop_http_status': 'سرور نے فائل بھیجنے سے انکار کر دیا۔',
+  'errors.import_file_drop_infected': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_file_drop_insecure': 'فائل محفوظ (https) کنکشن کے ذریعے آنی چاہیے۔',
+  'errors.import_file_drop_invalid': 'فائل کا پتہ استعمال نہیں ہو سکتا۔',
+  'errors.import_file_drop_redirect':
+    'سرور نے فائل کسی اور جگہ بھیج دی۔ فائل کا حتمی پتہ استعمال کریں۔',
+  'errors.import_file_drop_scanner_unavailable':
+    'وائرس اسکینر فائل کی جانچ نہیں کر سکا، اس لیے اسے پڑھا نہیں گیا۔ اگلی بار چلنے پر دوبارہ کوشش ہو گی۔',
+  'errors.import_file_drop_timeout': 'سرور نے فائل بھیجنے میں بہت دیر لگائی۔',
+  'errors.import_file_drop_tls': 'سرور کے سرٹیفکیٹ پر بھروسا نہیں کیا جا سکا۔',
+  'errors.import_file_drop_too_large': 'فائل درآمد کی اجازت سے بڑی ہے۔',
+  'errors.import_file_drop_unreachable': 'سرور تک رسائی نہیں ہو سکی۔',
   'errors.import_file_empty': 'فائل میں کوئی قطار نہیں۔',
   'errors.import_file_not_readable':
     'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel (.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
   'errors.import_reader_missing':
     'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
@@ -1404,6 +1460,13 @@ export const ur: LabelResource = {
   'errors.import_run_not_yours': 'اس درآمد کو صرف وہی شخص اصل میں چلا سکتا ہے جس نے اسے شروع کیا۔',
   'errors.import_run_stalled': 'یہ درآمد آگے نہیں بڑھ رہی تھی اس لیے ختم کر دی گئی۔',
   'errors.import_source_busy': 'اس ماخذ کی پچھلی درآمد ابھی جاری ہے، اس لیے یہ درآمد چھوڑ دی گئی۔',
+  'errors.import_source_gone': 'یہ امپورٹ سورس ہٹا دیا گیا، اس لیے اس کا رن رک گیا۔',
+  'errors.import_source_name_taken': 'اس نام کا ایک اور امپورٹ سورس پہلے سے موجود ہے۔',
+  'errors.import_source_no_credential': 'اس سورس کے لیے ابھی کوئی اسناد مقرر نہیں ہیں۔',
+  'errors.import_source_not_found': 'یہ امپورٹ سورس اب موجود نہیں ہے۔',
+  'errors.import_source_paused': 'یہ سورس بند ہے۔ اسے چلانے کے لیے آن کریں۔',
+  'errors.import_source_setting_invalid':
+    'اس ماخذ کی فائل کی ترتیبات اب درست نہیں ہیں۔ ماخذ میں ترمیم کر کے دوبارہ محفوظ کریں۔',
   'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
   'errors.import_target_unavailable': 'اس قسم کی درآمد اب دستیاب نہیں۔',
   'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',

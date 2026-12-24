@@ -51,6 +51,8 @@ export const en = {
   'errors.api_key_not_allowed': 'API keys cannot be used here: sign in through the browser.',
   'errors.api_key_not_found': 'This API key does not exist or is not yours.',
   'errors.api_key_owner_inactive': 'The owner of this API key is no longer active.',
+  'errors.api_key_owner_managed':
+    "This key belongs to a connector's, workflow's or import source's identity, which can't hold API keys. Make a key for a service account instead.",
   'errors.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.api_key_revoked': 'This API key has been revoked.',
@@ -372,6 +374,8 @@ export const en = {
   'errors.contract_closed': "This contract is {{status}} and can't be changed.",
   'errors.contract_has_children':
     'Other contracts have this one as their parent ({{children}}). Change them first.',
+  'errors.contract_line_not_found': "This line isn't there any more.",
+  'errors.contract_line_work_not_found': "That work isn't on this line any more.",
   'errors.contract_not_found': "This contract doesn't exist or was deleted.",
   'errors.contract_type_built_in': "A built-in contract type can't be removed; retire it instead.",
   'errors.contract_type_exists': 'A contract type with this code exists already.',
@@ -380,6 +384,8 @@ export const en = {
   'errors.contract_type_in_use_other':
     "{{count}} contracts use this type, so it can't be removed. Retire it to keep it off new contracts.",
   'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
+  'errors.contract_work_unavailable':
+    "Contract usage can't be worked out right now. Try again shortly.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
   'errors.cost_centre_in_use_one':
@@ -537,6 +543,8 @@ export const en = {
   'errors.field.api_key_ip_range_required':
     'This organisation asks every new key to name the addresses it may be used from.',
   'errors.field.api_key_name_invalid': 'Enter a name of up to 100 characters.',
+  'errors.field.api_key_owner_managed':
+    "This identity belongs to a connector, workflow or import source and can't hold an API key. Use a service account.",
   'errors.field.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.field.api_key_scope_unknown': 'Choose at least one of the scopes offered.',
@@ -699,6 +707,13 @@ export const en = {
   'errors.field.contract_auto_renew_fixed_only': 'Only a fixed-term contract renews itself.',
   'errors.field.contract_end_before_start': 'The end date must be after the start date.',
   'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
+  'errors.field.contract_line_call_outs_whole': 'Call-outs are whole numbers.',
+  'errors.field.contract_line_entitlement_without_unit':
+    'Choose what the entitlement counts, or leave the amount empty.',
+  'errors.field.contract_line_work_full':
+    'This line already has {{max}} incidents, the most one line counts. Add another line for more.',
+  'errors.field.contract_line_work_linked': 'That incident is already on this line.',
+  'errors.field.contract_line_work_not_found': 'Choose an incident you can open.',
   'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
   'errors.field.contract_parent_loop':
     "A contract can't be its own parent, directly or through others.",
@@ -850,6 +865,19 @@ export const en = {
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.import_person_needed': 'Only a person can run this import.',
+  'errors.field.import_source_name_required': 'Give the source a name.',
+  'errors.field.import_source_schedule_range':
+    'Choose a schedule between once an hour and once a week.',
+  'errors.field.import_source_scope_too_large': 'The scope is too large. Keep it short and simple.',
+  'errors.field.import_source_setting_invalid': "This value isn't one of the allowed choices.",
+  'errors.field.import_source_setting_required': 'Fill this in for a scheduled file.',
+  'errors.field.import_source_settings_not_allowed':
+    "This source takes no settings yet. Put a secret in the source's credential instead.",
+  'errors.field.import_source_url_invalid':
+    'Enter an https:// address with no user name, password or # part.',
+  'errors.field.import_source_url_query_not_allowed':
+    'Remove the part after ?. Use the credential for any token.',
+  'errors.field.import_target_unknown': "This kind of record can't be imported here.",
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
@@ -1381,12 +1409,41 @@ export const en = {
   'errors.idp_groups_unavailable':
     'Your sign-in groups could not be read just now. Try signing in again in a moment.',
   'errors.import_cell_too_long': 'A cell in the file is too long.',
+  'errors.import_connector_unavailable':
+    "This source's connection can't read yet. Ask an administrator.",
+  'errors.import_file_drop_blocked':
+    "This address isn't allowed from here. Ask the installation's administrator to allow its host.",
+  'errors.import_file_drop_credential_type':
+    'A scheduled file can only use an API token. Set the credential again as an API token.',
+  'errors.import_file_drop_credential_unreadable':
+    "The saved credential couldn't be read here, so the file was not fetched. Set the credential again.",
+  'errors.import_file_drop_empty': 'The file had no rows below its header row.',
+  'errors.import_file_drop_encoded':
+    'The server sent the file compressed. Ask for it to be served uncompressed.',
+  'errors.import_file_drop_encoding': "The file isn't in the text encoding chosen for this source.",
+  'errors.import_file_drop_fetch_failed': 'The file could not be fetched.',
+  'errors.import_file_drop_format_mismatch':
+    "The file isn't the kind chosen for this source (CSV or Excel).",
+  'errors.import_file_drop_http_status': 'The server refused to send the file.',
+  'errors.import_file_drop_infected': 'The file looks unsafe and was not read.',
+  'errors.import_file_drop_insecure': 'The file must come over a secure (https) connection.',
+  'errors.import_file_drop_invalid': "The file's address can't be used.",
+  'errors.import_file_drop_redirect':
+    "The server sent the file somewhere else. Use the file's final address.",
+  'errors.import_file_drop_scanner_unavailable':
+    "The virus scanner couldn't check the file, so it was not read. It will be tried on the next run.",
+  'errors.import_file_drop_timeout': 'The server took too long to send the file.',
+  'errors.import_file_drop_tls': "The server's certificate couldn't be trusted.",
+  'errors.import_file_drop_too_large': 'The file is larger than an import allows.',
+  'errors.import_file_drop_unreachable': "The server couldn't be reached.",
   'errors.import_file_empty': 'The file has no rows.',
   'errors.import_file_not_readable':
     "The file can't be read. Save it as CSV or Excel (.xlsx) and try again.",
   'errors.import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
+  'errors.import_identity_inactive':
+    "This source's run-as identity is switched off, so nothing was imported.",
   'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
@@ -1397,6 +1454,13 @@ export const en = {
   'errors.import_run_stalled': 'This import stopped making progress and was ended.',
   'errors.import_source_busy':
     "This source's last import is still running, so this one was skipped.",
+  'errors.import_source_gone': 'This import source was removed, so its run stopped.',
+  'errors.import_source_name_taken': 'Another import source already has this name.',
+  'errors.import_source_no_credential': 'No credential is set for this source yet.',
+  'errors.import_source_not_found': 'This import source no longer exists.',
+  'errors.import_source_paused': 'This source is switched off. Switch it on to run it.',
+  'errors.import_source_setting_invalid':
+    "This source's file settings are no longer valid. Edit the source and save it again.",
   'errors.import_target_not_found': "You can't import into this here.",
   'errors.import_target_unavailable': 'This kind of import is no longer available.',
   'errors.import_too_many_columns': 'The file has too many columns.',

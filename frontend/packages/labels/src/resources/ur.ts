@@ -6,6 +6,7 @@ import { ur as assets } from './assets/ur.ts';
 import { ur as audit } from './audit/ur.ts';
 import { ur as automation } from './automation/ur.ts';
 import { ur as cmdb } from './cmdb/ur.ts';
+import { ur as discovery } from './discovery/ur.ts';
 import { ur as errors } from './errors/ur.ts';
 import { ur as files } from './files/ur.ts';
 import { ur as identityAccess } from './identity_access/ur.ts';
@@ -31,6 +32,7 @@ export const ur: LabelResource = {
   ...audit,
   ...automation,
   ...cmdb,
+  ...discovery,
   ...errors,
   ...files,
   ...identityAccess,
@@ -54,6 +56,7 @@ export const urByModule = {
   audit,
   automation,
   cmdb,
+  discovery,
   errors,
   files,
   identity_access: identityAccess,

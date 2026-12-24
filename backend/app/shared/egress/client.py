@@ -46,7 +46,11 @@ log = structlog.get_logger("app.egress")
 TOTAL_SECONDS = 10.0
 CONNECT_SECONDS = 5.0
 READ_SECONDS = 8.0
-MAX_RESPONSE_BYTES = 1 << 20
+MAX_RESPONSE_BYTES = 1 << 20  # what a call gets unless it asks for more
+# A download's ceiling (a file drop, WP-065 I2): reached only by passing max_bytes explicitly, and
+# sized by the caller from its own import limit. Held in worker memory while it arrives.
+MAX_DOWNLOAD_BYTES = 25 << 20
+MAX_TOTAL_SECONDS = 120.0
 MAX_BODY_BYTES = 1 << 20
 MAX_HEADERS = 50
 MAX_HEADER_BYTES = 8 << 10
@@ -247,12 +251,24 @@ async def send(  # noqa: PLR0913 - the call and everything that bounds it, expli
     resolver: Resolver = system_resolver,
     backend: httpcore.AsyncNetworkBackend | None = None,
     accept_statuses: frozenset[int] = frozenset(),
+    total_seconds: float = TOTAL_SECONDS,
 ) -> OutboundResponse:
     """Make one guarded call; any 2xx is the response, anything else an `EgressError`.
 
     `accept_statuses` are other statuses the caller reads the body of (a token endpoint's 401
     says whether a client was refused); a redirect is never one of them.
+
+    `max_bytes` defaults to MAX_RESPONSE_BYTES; a download asks for more explicitly, up to
+    MAX_DOWNLOAD_BYTES, and `total_seconds` (default TOTAL_SECONDS) up to MAX_TOTAL_SECONDS.
+    Asking past either ceiling is a bug in the caller and raises ValueError, never a silent clamp
+    (lane B's I2 review). Connect and per-read timeouts stay the same for every call.
     """
+    if not 0 < max_bytes <= MAX_DOWNLOAD_BYTES:
+        msg = f"max_bytes must be within 1..{MAX_DOWNLOAD_BYTES}"
+        raise ValueError(msg)
+    if not 0 < total_seconds <= MAX_TOTAL_SECONDS:
+        msg = f"total_seconds must be within (0, {MAX_TOTAL_SECONDS}]"
+        raise ValueError(msg)
     started = time.monotonic()
     where = urlsplit(request.url)
     host = where.hostname or ""
@@ -260,12 +276,12 @@ async def send(  # noqa: PLR0913 - the call and everything that bounds it, expli
         request,
         allowance,
         destination,
-        min(max_bytes, MAX_RESPONSE_BYTES),
+        max_bytes,
         backend,
         accept_statuses - frozenset(range(300, 400)),
     )
     try:
-        response = await asyncio.wait_for(call.run(resolver), timeout=TOTAL_SECONDS)
+        response = await asyncio.wait_for(call.run(resolver), timeout=total_seconds)
     except EgressError as error:
         _record(tenant_id, module, host, call.port, started, status=error.status, code=error.code)
         raise
