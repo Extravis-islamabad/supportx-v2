@@ -33,6 +33,7 @@ from typing import Any
 from tooling import showcase_lane_a as lane_a
 from tooling.showcase_lane_a import Api, Rules
 
+CHANGES = "/api/v1/changes"
 MONTHS_DEFAULT = 12
 MONTHS_MAX = 24
 INCIDENTS_PER_MONTH = 90  # the newest month; older months taper to 60% of it (~880 a year)
@@ -470,17 +471,97 @@ async def resolve_requests(
             )
 
 
+# The moves a standard change makes after it is accepted (REQ-CHG-006: approved at creation),
+# by its implementation's outcome (REQ-CHG-032): failed and backed-out ones go to the review.
+CHANGE_MOVES: Mapping[str, tuple[str, ...]] = {
+    "successful": ("implementation_in_progress", "implementation_implemented", "closure_closed"),
+    "successful_with_issues": (
+        "implementation_in_progress",
+        "implementation_implemented",
+        "closure_closed",
+    ),
+    "failed": (
+        "implementation_in_progress",
+        "implementation_failed",
+        "review_in_review",
+        "review_complete",
+        "closure_closed",
+    ),
+    "backed_out": (
+        "implementation_in_progress",
+        "implementation_backed_out",
+        "review_in_review",
+        "review_complete",
+        "closure_closed",
+    ),
+}
+REASONED = frozenset({"implementation_failed", "implementation_backed_out"})
+
+
+async def _change(
+    api: Api, *, cast: Cast, rules: Rules, planned: Planned, key: str
+) -> uuid.UUID | None:
+    """A standard change, implemented to its planned outcome and closed; None if replayed."""
+    made_before = len(api.made)  # type: ignore[attr-defined]  # the seed's Api keeps its list
+    record = await api.call(
+        "POST",
+        CHANGES,
+        json={
+            "subject": planned.subject,
+            "requester_id": cast.approver,
+            "change_type": "standard",
+            "description": f"<p>{planned.subject}.</p>",
+        },
+        idempotency=key,
+    )
+    if len(api.made) == made_before:  # type: ignore[attr-defined]  # a replay
+        return None
+    record_id = str(record["id"])
+    for target in CHANGE_MOVES[planned.outcome]:
+        fresh = await api.call("GET", f"{CHANGES}/{record_id}")
+        if fresh["status"] == target:
+            continue  # a completing status already moved on to here
+        if target == "implementation_implemented" or target in REASONED:
+            fresh = await api.call(
+                "PATCH",
+                f"{CHANGES}/{record_id}/schedule/implementation",
+                json={"outcome": planned.outcome},
+                version=fresh["version"],
+            )
+            fresh = await api.call("GET", f"{CHANGES}/{record_id}")
+        await api.call(
+            "POST",
+            f"{CHANGES}/{record_id}/moves",
+            json={
+                "to_status": target,
+                **(
+                    {"reason_text": "Rolled back after the checks failed."}
+                    if target in REASONED
+                    else {}
+                ),
+                **(
+                    {"closure_code": rules.closure_codes[0]}
+                    if target == "closure_closed" and rules.closure_codes
+                    else {}
+                ),
+            },
+            version=fresh["version"],
+        )
+    return uuid.UUID(record_id)
+
+
 async def ensure_history(  # noqa: PLR0913 - the step's inputs, explicit
     api: Api,
     *,
     approver: Api,
     rules: Rules,
     request_rules: Rules,
+    change_rules: Rules,
     cast: Cast,
     plans: Sequence[Planned],
     key: Any,  # noqa: ANN401 - the profile's key function (str parts -> Idempotency-Key)
 ) -> HistoryMade:
-    """Make every planned incident and request not made before (changes: `changes.py` path)."""
+    """Make every planned record not made before: incidents and requests worked, changes done."""
     made = HistoryMade()
     categories = await _categories(api)
     # Every site the tenant has, whoever raises it (the coordinator: across all sites).
@@ -516,4 +597,10 @@ async def ensure_history(  # noqa: PLR0913 - the step's inputs, explicit
             )
             if found is not None:
                 made.requests.append((found, planned))
+        elif planned.kind == "change":
+            found = await _change(
+                api, cast=cast, rules=change_rules, planned=planned, key=key(*planned.key)
+            )
+            if found is not None:
+                made.changes.append((found, planned))
     return made

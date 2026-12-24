@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import dataclasses
 import json
 import uuid
 from collections import Counter
@@ -174,7 +175,18 @@ async def _without_a_manager(url: str) -> int:
     return found
 
 
-async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -> seed.Report:
+# The history step has its own test (test_showcase_history_seed.py): this file checks the rest
+# of the seed as it was, unchanged and quick.
+WITHOUT_HISTORY = dataclasses.replace(
+    seed.SHOWCASE, steps=seed.SHOWCASE.steps - {seed.Step.HISTORY}
+)
+
+
+async def _run(
+    database: db_testing.ThrowawayDatabase,
+    keycloak: FakeKeycloak,
+    profile: seed.Profile = WITHOUT_HISTORY,
+) -> seed.Report:
     settings = make_settings(
         database_url=database.app_url, migration_database_url=database.migrator_url
     )
@@ -185,7 +197,7 @@ async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -
     async with httpx.AsyncClient(base_url="http://kc", transport=transport) as client:
         found = await seed.ensure_keycloak(client, target)
     report.keycloak = found.made
-    await seed.fill(settings, found.subjects, report)
+    await seed.fill(settings, found.subjects, report, profile=profile)
     report.backdated = await seed.backdate(database.migrator_url, report.made)  # step 5
     report.sla_from_creation = await seed.sla_from_creation(  # step 6
         settings, seed.TENANT_ID, report.admin_id, report.without_sla

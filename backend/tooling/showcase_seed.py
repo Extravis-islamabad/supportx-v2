@@ -1121,7 +1121,8 @@ async def console_api(
 
 
 # The creates whose records step 5 may move (releases never: their stage history keeps its dates).
-BACKDATED_CREATES = frozenset({"/api/v1/incidents", lane_a.SR, "/api/v1/problems"})
+# The history step's changes are noted too (on its own helper's list; the base seed makes none).
+BACKDATED_CREATES = frozenset({"/api/v1/incidents", lane_a.SR, "/api/v1/problems", history.CHANGES})
 
 
 class Api:
@@ -2174,11 +2175,13 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
     )
     incident_rules = await catalogue(api)
     request_rules = await catalogue(api, lane_a.SR)
+    change_rules = await catalogue(api, history.CHANGES)
     made = await history.ensure_history(
         api,
         approver=api.as_user(signed_in[profile.technician.email]),
         rules=incident_rules,
         request_rules=request_rules,
+        change_rules=change_rules,
         cast=cast,
         plans=history.plan(moment, months),
         key=profile.key,
