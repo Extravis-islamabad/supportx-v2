@@ -61,19 +61,6 @@ import { useAccessCheck } from '../access/AccessCheck';
 const NO_TYPING: Typing = {};
 
 const CANCELED = 'closure_canceled';
-const TABS = [
-  'details',
-  'conversation',
-  'risk',
-  'approvals',
-  'roles',
-  'plan',
-  'tasks',
-  'schedule',
-  'children',
-  'workflows',
-  'history',
-] as const;
 // The statuses that raise a stage's approval (acceptance, the plan, the CAB): their move shows
 // who would approve and who is left out first (REQ-CHG-039).
 const RAISING = new Set([
@@ -82,7 +69,6 @@ const RAISING = new Set([
   'cab_awaiting',
 ]);
 const OVERRIDE = 'emergency_override';
-type Tab = (typeof TABS)[number];
 
 /**
  * One change on template A (D-147; WP-045a/b): the header with its risk, window and what needs
@@ -100,7 +86,9 @@ export function ChangePage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
-  const tab: Tab = TABS.includes(asked as Tab) ? (asked as Tab) : 'details';
+  // Checked against the tabs this person sees (`shown`), never a second hand-kept list: one
+  // missing 'cis' sent the Configuration items tab back to Details (VMQA-49).
+  const tab = asked ?? 'details';
   const queryClient = useQueryClient();
   const record = useChange(id);
   usePageCrumbs([
