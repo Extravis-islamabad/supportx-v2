@@ -144,7 +144,9 @@ async def _checked(
     ]
     problems += [
         _problem(p.field, p.code)
-        for p in rules.shape_problems(merged.get("scope") or {}, merged.get("settings") or {})
+        for p in rules.shape_problems(
+            merged.get("scope") or {}, merged.get("settings") or {}, merged.get("connector")
+        )
     ]
     if merged.get("connector") not in {k.value for k in rules.ConnectorKind}:
         problems.append(_problem("connector", core.UNKNOWN_VALUE))
