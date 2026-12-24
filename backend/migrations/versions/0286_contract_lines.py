@@ -119,7 +119,6 @@ def upgrade() -> None:
             name="fk_contract_lines_contract",
         ),
         sa.PrimaryKeyConstraint("tenant_id", "id", name=op.f("pk_contract_lines")),
-        sa.UniqueConstraint("tenant_id", "id", name="uq_contract_lines_tenant_id_id"),
     )
     op.create_index("ix_contract_lines_contract", LINES, ["tenant_id", "contract_id", "position"])
     enable_tenant_rls(LINES)

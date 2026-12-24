@@ -291,7 +291,6 @@ class ContractLine(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
             ["contracts.tenant_id", "contracts.id"],
             name="fk_contract_lines_contract",
         ),
-        UniqueConstraint("tenant_id", "id", name="uq_contract_lines_tenant_id_id"),
         CheckConstraint("length(btrim(description)) BETWEEN 1 AND 300", name="description_length"),
         CheckConstraint("quantity BETWEEN 1 AND 1000000", name="quantity_range"),
         CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="unit_cost_not_negative"),
