@@ -75,6 +75,7 @@ TOKEN_REFUSED = "import_rest_token_refused"  # noqa: S105 - a label code
 TOKEN_INVALID = "import_rest_token_invalid"  # noqa: S105 - a label code
 CREDENTIAL_MISSING = "import_rest_credential_missing"
 CREDENTIAL_TYPE = "import_rest_credential_type"
+CREDENTIAL_UNREADABLE = "import_rest_credential_unreadable"
 # Egress's stable codes, each with its own label (never the status line or body).
 FETCH = {
     code: f"import_rest_{code}"
