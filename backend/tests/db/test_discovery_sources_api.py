@@ -92,6 +92,25 @@ async def _set_secret(world: World, org: Org, row: dict[str, Any], value: str) -
     )  # fmt: skip
 
 
+async def _asset_rights(world: World, org: Org, row: dict[str, Any]) -> str:
+    """The admin gives the source's identity a role that may manage assets, never see money."""
+    made = await world.call(
+        "POST", "/roles", org, org.admin,
+        json={
+            "name": f"EPM import {uuid.uuid4().hex[:6]}",
+            "permissions": [
+                {"permission": "assets.view", "scope": "all"},
+                {"permission": "assets.manage", "scope": "all"},
+            ],
+        },
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    role = str(made.json()["id"])
+    given = await world.call("PUT", f"{BASE}/{row['id']}/run-as/roles/{role}", org, org.admin)
+    assert given.status_code in {200, 204}, given.text
+    return role
+
+
 async def _identity(world: World, org: Org, row: dict[str, Any]) -> dict[str, Any]:
     found = await world.sql(
         "SELECT id, display_name, user_type, status, can_sign_in FROM users"

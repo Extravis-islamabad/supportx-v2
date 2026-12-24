@@ -28,7 +28,15 @@ from app.shared.imports.models import ImportRun
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_assets_api import _product
 from tests.db.test_discovery_file_drop import _put
-from tests.db.test_discovery_sources_api import BASE, REST, SECRET, _add, _source, key_ring
+from tests.db.test_discovery_sources_api import (
+    BASE,
+    REST,
+    SECRET,
+    _add,
+    _asset_rights,
+    _source,
+    key_ring,
+)
 from tests.db.test_incidents_api import Org, World, field_codes
 
 __all__ = ["key_ring", "module_world", "shared_world"]  # the fixtures, re-used
@@ -125,7 +133,8 @@ async def _process(
 ) -> dict[str, Any]:
     await core_runs.process(world.app.state.db, org.tenant, uuid.UUID(run_id), reader)
     found = await world.sql(
-        "SELECT status, failure, processed, created_count, updated_count, cancel_requested"
+        "SELECT status, failure, processed, created_count, updated_count, failed_count,"
+        " cancel_requested"
         " FROM import_runs WHERE tenant_id = $1 AND id = $2",
         org.tenant,
         uuid.UUID(run_id),
@@ -274,6 +283,7 @@ async def test_a_run_killed_after_page_one_reads_again_and_makes_nothing_twice(
     await _product(world, a, "laptop", prefix)
     row = await _pull_source(world, a)
     assert (await _key(world, a, row)).status_code == 200
+    await _asset_rights(world, a, row)
     total = core.BATCH + 20
     pages = [
         _page(_devices(prefix, range(core.BATCH + 10)), f"{URL}?$skiptoken=p2"),
@@ -302,12 +312,119 @@ async def test_a_run_killed_after_page_one_reads_again_and_makes_nothing_twice(
 
     with pytest.raises(RuntimeError, match="worker died"):
         await _process(world, a, run_id, dying)
+
     assert len(await _assets(world, a, prefix)) == core.BATCH
-    api.queue += [list(p) for p in pages]  # the live system answers again from page 1
+    assert len(api.queue) == 1  # it died before asking for page 2
+    api.queue[:] = [list(p) for p in pages]  # the live system answers again from page 1
     done = await _process(world, a, run_id)
     assert (done["status"], done["failure"]) == ("done", None)
     made = await _assets(world, a, prefix)
     assert len(made) == len(set(made)) == total  # every device once, none twice
+
+
+async def test_a_source_applies_as_its_identity_and_only_with_its_rights(
+    world: World, api: _Pages
+) -> None:
+    """A run acts as the source's identity (ADR-059): without the asset rights its roles give,
+    every row is refused; with them, the records are made, by that identity."""
+    a = world.a
+    prefix = uuid.uuid4().hex[:6]
+    await _product(world, a, "laptop", prefix)
+    row = await _pull_source(world, a)
+    assert (await _key(world, a, row)).status_code == 200
+    api.queue.append(_page(_devices(prefix, range(2))))
+    refused = await _process(world, a, await _start(world, a, row, dry_run=False))
+    assert (refused["status"], refused["created_count"]) == ("done", 0)
+    kept = await world.sql(
+        "SELECT problems::text AS p FROM import_rows WHERE tenant_id = $1 AND run_id IN"
+        " (SELECT id FROM import_runs WHERE tenant_id = $1 AND source_id = $2)",
+        a.tenant,
+        uuid.UUID(row["id"]),
+    )
+    assert kept
+    assert all('"permission_denied"' in str(k["p"]) for k in kept), kept
+    assert await _assets(world, a, prefix) == []
+    await _asset_rights(world, a, row)
+    api.queue.append(_page(_devices(prefix, range(2))))
+    done = await _process(world, a, await _start(world, a, row, dry_run=False))
+    assert (done["status"], done["created_count"]) == ("done", 2)
+    assert len(await _assets(world, a, prefix)) == 2
+    made_by = await world.sql(
+        "SELECT DISTINCT created_by FROM assets WHERE tenant_id = $1 AND serial_number LIKE $2",
+        a.tenant,
+        f"RP-{prefix}-%",
+    )
+    assert [str(m["created_by"]) for m in made_by] == [row["service_identity_id"]]
+    # History names the source's identity (shown as "Import: <source>"), never the admin.
+    history = await world.sql(
+        "SELECT DISTINCT f.actor_id, f.source FROM field_changes f JOIN assets a"
+        " ON a.tenant_id = f.tenant_id AND a.id = f.record_id"
+        " WHERE a.tenant_id = $1 AND a.serial_number LIKE $2",
+        a.tenant,
+        f"RP-{prefix}-%",
+    )
+    assert [(h["actor_id"], h["source"]) for h in history] == [
+        (row["service_identity_id"], "import")
+    ]
+    shown = await world.sql(
+        "SELECT display_name FROM users WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(row["service_identity_id"]),
+    )
+    assert row["name"] in shown[0]["display_name"]
+
+
+async def test_money_fields_need_the_identitys_own_money_right(world: World, api: _Pages) -> None:
+    """Lane B's I3 review, 3: D-157 holds for a source exactly as for a person."""
+    a = world.a
+    prefix = uuid.uuid4().hex[:6]
+    await _product(world, a, "laptop", prefix)
+    row = await _pull_source(world, a, mapping=[*MAPPING, "purchase_price"])
+    assert (await _key(world, a, row)).status_code == 200
+    await _asset_rights(world, a, row)  # assets.manage, but not view_financials
+    priced = [d | {"price": "1200.00"} for d in _devices(prefix, range(2))]
+    api.queue.append(_page(priced))
+    done = await _process(world, a, await _start(world, a, row, dry_run=False))
+    assert (done["status"], done["created_count"]) == ("done", 0)
+    assert await _assets(world, a, prefix) == []
+
+
+async def test_a_role_taken_away_mid_run_stops_the_next_batch(world: World, api: _Pages) -> None:
+    """Lane B's I3 review, 4: the identity's subject is compiled again for every batch."""
+    a = world.a
+    prefix = uuid.uuid4().hex[:6]
+    await _product(world, a, "laptop", prefix)
+    row = await _pull_source(world, a)
+    assert (await _key(world, a, row)).status_code == 200
+    role = await _asset_rights(world, a, row)
+    total = core.BATCH + 20
+    api.queue.append(_page(_devices(prefix, range(total))))
+    run_id = await _start(world, a, row, dry_run=False)
+
+    async def revoking(session: Any, run: ImportRun) -> core.RowReader:  # noqa: ANN401 - the core's session
+        reader = await runs.read_source(session, run)
+
+        class _Revoking:
+            replayable = reader.replayable
+
+            def header(self) -> Any:  # noqa: ANN401 - the reader's own
+                return reader.header()
+
+            async def rows(self) -> AsyncIterator[core.SourceRow]:
+                async for found in reader.rows():
+                    if found.number == core.BATCH + 2:  # the first batch is committed
+                        taken = await world.call(
+                            "DELETE", f"{BASE}/{row['id']}/run-as/roles/{role}", a, a.admin
+                        )
+                        assert taken.status_code in {200, 204}, taken.text
+                    yield found
+
+        return _Revoking()
+
+    done = await _process(world, a, run_id, revoking)
+    assert done["status"] == "done"
+    assert (done["created_count"], done["failed_count"]) == (core.BATCH, total - core.BATCH)
+    assert len(await _assets(world, a, prefix)) == core.BATCH
 
 
 async def test_a_run_cancelled_during_a_retry_after_wait_stops_in_the_wait(
