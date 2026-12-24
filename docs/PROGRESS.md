@@ -982,7 +982,13 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   batches (`cancel_source_runs`). SFTP waits for the product owner (an SSH library outside §3).
   Follow-up (lane C): a reader `prepare()` step the core calls before it locks the run, so the
   download no longer holds the run's row lock.
-- [ ] I3 Generic REST pull through `app/shared/egress`.
+- [ ] I3 Generic REST pull, built 2026-12-24 on Graph's documented device-list shape (D-243:
+  not a recording; REQ-INT-074 and REQ-DSC-013 stay partly done until the bank's samples pass the
+  contract test): a closed settings list (the address with only the allowed OData options, an API
+  key or OAuth client credentials, records and next-page paths), the pull through
+  `app/shared/egress` with lane B's bounds, a match key required (a restart reads from page 1).
+  It also lets a source apply as its identity: before I3 no source (file drop or REST) could create
+  an asset (`import_person_needed`).
 - [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
