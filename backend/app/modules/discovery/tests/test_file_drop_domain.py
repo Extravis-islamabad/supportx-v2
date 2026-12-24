@@ -10,14 +10,9 @@ GOOD = {"url": "https://epm.example.com/export/assets.csv", "format": "csv"}
 
 def test_a_good_drop_passes_and_reads_with_defaults() -> None:
     assert fd.problems(GOOD) == []
-    full = {**GOOD, "format": "xlsx", "sheet": "الأصول", "header_row": 3, "encoding": "utf-8-sig"}
+    full = {**GOOD, "format": "xlsx", "header_row": 3, "encoding": "windows-1256"}
     assert fd.problems(full) == []
-    assert fd.with_defaults(GOOD) == {
-        **GOOD,
-        "header_row": 1,
-        "delimiter": ",",
-        "encoding": "utf-8",
-    }
+    assert fd.with_defaults(GOOD) == {**GOOD, "header_row": 1, "encoding": "utf-8"}
 
 
 def test_url_and_format_are_required() -> None:
@@ -30,6 +25,11 @@ def test_url_and_format_are_required() -> None:
 def test_an_unknown_key_is_refused_once() -> None:
     sneaky = {**GOOD, "headers": {"Authorization": "Bearer abc"}, "token": "x"}
     assert fd.problems(sneaky) == [fd.SettingProblem("settings", fd.SETTINGS_NOT_ALLOWED)]
+    # The shared reader reads the first sheet and detects the delimiter: no keys for them.
+    for key, value in (("sheet", "Assets"), ("delimiter", ";")):
+        assert fd.problems({**GOOD, key: value}) == [
+            fd.SettingProblem("settings", fd.SETTINGS_NOT_ALLOWED)
+        ]
 
 
 @pytest.mark.parametrize(
@@ -68,37 +68,24 @@ def test_a_query_string_is_refused_not_stored(url: str) -> None:
     [
         ("format", "json"),
         ("format", "CSV"),
-        ("sheet", ""),
-        ("sheet", "   "),
-        ("sheet", "s" * (fd.SHEET_MAX + 1)),
         ("header_row", 0),
         ("header_row", fd.HEADER_ROW_MAX + 1),
         ("header_row", True),
         ("header_row", "1"),
-        ("delimiter", ":"),
-        ("delimiter", ",,"),
         ("encoding", "utf-16"),
         ("encoding", "UTF-8"),
     ],
 )
 def test_values_are_bounded(key: str, value: object) -> None:
     """Condition 3: every value from a closed list or a range, not only the keys."""
-    base = {**GOOD, "format": "xlsx"} if key == "sheet" else GOOD
-    assert fd.SettingProblem(key, fd.SETTING_INVALID) in fd.problems({**base, key: value})
+    assert fd.SettingProblem(key, fd.SETTING_INVALID) in fd.problems({**GOOD, key: value})
 
 
 def test_bounds_are_inclusive() -> None:
-    ok = {**GOOD, "format": "xlsx", "sheet": "s" * fd.SHEET_MAX}
     for row in (fd.HEADER_ROW_MIN, fd.HEADER_ROW_MAX):
-        assert fd.problems({**ok, "header_row": row}) == []
-    for delimiter in fd.DELIMITERS:
-        assert fd.problems({**GOOD, "delimiter": delimiter}) == []
-
-
-def test_a_sheet_belongs_to_excel_only() -> None:
-    assert fd.problems({**GOOD, "sheet": "Assets"}) == [
-        fd.SettingProblem("sheet", fd.SETTING_INVALID)
-    ]
+        assert fd.problems({**GOOD, "header_row": row}) == []
+    for encoding in fd.ENCODINGS:
+        assert fd.problems({**GOOD, "encoding": encoding}) == []
 
 
 def test_a_new_origin_clears_the_credential() -> None:

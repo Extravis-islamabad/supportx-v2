@@ -7,6 +7,10 @@ in the address and no query string (a signed URL's token is a secret too; lane B
 that credential is bound to the address's origin: a new scheme, host or port clears it, so a
 re-pointed address never receives the old token (lane B's I2 condition 1).
 
+The file is read by the shared sheet reader (app/shared/sheets), never a second parser: its
+first sheet, and a CSV's delimiter detected (comma, semicolon or tab). So there is no sheet or
+delimiter setting; the header row and the text encoding are the drop's own (lane B, 12-24).
+
 SFTP is not offered: it needs an SSH library outside the approved stack (CLAUDE.md §3), which
 waits for the product owner (coordinator, 12-24).
 """
@@ -16,18 +20,16 @@ from dataclasses import dataclass
 from urllib.parse import SplitResult, urlsplit
 
 URL_MAX = 2048
-SHEET_MAX = 100
 HEADER_ROW_MIN = 1
 HEADER_ROW_MAX = 1000
 
 FORMATS = ("csv", "xlsx")
-DELIMITERS = (",", ";", "|", "\t")
 # The encodings an export from a Windows or Arabic-locale tool arrives in; Python codec names.
 ENCODINGS = ("utf-8", "utf-8-sig", "windows-1256", "iso-8859-1")
 
-KEYS = ("url", "format", "sheet", "header_row", "delimiter", "encoding")
+KEYS = ("url", "format", "header_row", "encoding")
 REQUIRED = ("url", "format")
-DEFAULTS: Mapping[str, object] = {"header_row": 1, "delimiter": ",", "encoding": "utf-8"}
+DEFAULTS: Mapping[str, object] = {"header_row": 1, "encoding": "utf-8"}
 
 SETTING_INVALID = "import_source_setting_invalid"
 SETTING_REQUIRED = "import_source_setting_required"
@@ -98,16 +100,12 @@ def credential_cleared(before: Mapping[str, object], after: Mapping[str, object]
 def _value_ok(key: str, value: object) -> bool:
     if key == "format":
         return value in FORMATS
-    if key == "sheet":
-        return isinstance(value, str) and 0 < len(value.strip()) <= SHEET_MAX
     if key == "header_row":
         return (
             isinstance(value, int)
             and not isinstance(value, bool)
             and HEADER_ROW_MIN <= value <= HEADER_ROW_MAX
         )
-    if key == "delimiter":
-        return value in DELIMITERS
     if key == "encoding":
         return value in ENCODINGS
     return False
@@ -126,8 +124,6 @@ def problems(settings: Mapping[str, object]) -> list[SettingProblem]:
         for key in KEYS
         if key != "url" and key in settings and not _value_ok(key, settings[key])
     ]
-    if settings.get("format") == "csv" and "sheet" in settings:
-        found.append(SettingProblem("sheet", SETTING_INVALID))  # a sheet names an Excel tab
     return found
 
 
