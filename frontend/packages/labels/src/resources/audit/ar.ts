@@ -1410,6 +1410,7 @@ export const ar: LabelResource = {
   'event_type.organization.tenant_settings.changed': 'تغيّرت إعدادات المنشأة',
   'event_type.procurement.approval_limit.changed': 'تغيّر حد الموافقة',
   'event_type.procurement.contract.changed': 'تغيّر عقد',
+  'event_type.procurement.contract.entitlement_low': 'اقتراب نفاد استحقاق عقد',
   'event_type.procurement.contract.renewal_due': 'حان تجديد عقد',
   'event_type.procurement.contract_type.changed': 'تغيّر نوع عقد',
   'event_type.procurement.invoice.changed': 'تغيّرت فاتورة أمر شراء',

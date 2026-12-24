@@ -892,7 +892,16 @@ Lane B, demo slice first:
   invoice_received; the three-way match flags over-invoiced lines, prices and amounts outside the
   tenant's tolerance (0 by default); a flagged invoice is accepted or disputed with a reason, never
   by who entered it (`purchase_orders.match_invoices`, interim: Haider, 24 Dec). Payments LATER.
-- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
+- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0286). Built 2026-12-24
+  (PR on 0283, main's head after #1069; work_items' worklog port): lines (description, quantity,
+  unit cost under contracts.view_costs, a period: the term, each year or each month), each
+  optionally with an entitlement in hours or call-outs; use fed from linked incidents, never typed
+  (a call-out is one linked incident; hours are its worklog minutes through work_items'
+  `worklog_minutes`); the owner told at 80 % once per line and period. The incident-side contract
+  link is DIBPL item 35, built with B9.
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the usage bar live when a linked incident's worklog changes (today it refreshes on the
+    contract's own events and on reload; lane A's #1073 review).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
   Built 2026-12-15 (PR in review):
   - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
