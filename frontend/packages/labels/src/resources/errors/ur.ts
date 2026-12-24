@@ -857,6 +857,13 @@ export const ur: LabelResource = {
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
+  'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
+  'errors.field.import_source_schedule_range':
+    'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
+  'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
+  'errors.field.import_source_settings_not_allowed':
+    'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
+  'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',
@@ -886,6 +893,13 @@ export const ur: LabelResource = {
   'errors.field.invalid_value': 'یہ قدر درست نہیں۔',
   'errors.field.invalid_website': 'http:// یا https:// سے شروع ہونے والا ویب پتہ درج کریں۔',
   'errors.field.invitation_days_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
+  'errors.field.invoice_due_before_received':
+    'ادائیگی کی تاریخ وصولی کی تاریخ سے پہلے نہیں ہو سکتی۔',
+  'errors.field.invoice_line_not_on_order': 'اس پرچیز آرڈر کی کوئی سطر منتخب کریں۔',
+  'errors.field.invoice_line_twice': 'ہر سطر کا بل ایک انوائس میں ایک بار ہو سکتا ہے۔',
+  'errors.field.invoice_no_lines': 'کم از کم ایک سطر کا بل بنائیں۔',
+  'errors.field.invoice_number_taken': 'اس آرڈر پر اس نمبر کی انوائس پہلے سے موجود ہے۔',
+  'errors.field.invoice_reminder_needs_due_date': 'یاد دہانی کے لیے ادائیگی کی تاریخ مقرر کریں۔',
   'errors.field.ip_allow_everything':
     '“{{entry}}” ہر پتے کی اجازت دے دے گا۔ سب کو اجازت دینے کے لیے فہرست خالی چھوڑیں۔',
   'errors.field.ip_allow_invalid':
@@ -1390,12 +1404,15 @@ export const ur: LabelResource = {
   'errors.idp_groups_unavailable':
     'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
   'errors.import_cell_too_long': 'فائل کا ایک خانہ بہت لمبا ہے۔',
+  'errors.import_connector_unavailable':
+    'اس سورس کا کنکشن ابھی پڑھ نہیں سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
   'errors.import_file_empty': 'فائل میں کوئی قطار نہیں۔',
   'errors.import_file_not_readable':
     'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel (.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
   'errors.import_reader_missing':
     'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
@@ -1406,6 +1423,11 @@ export const ur: LabelResource = {
   'errors.import_run_not_yours': 'اس درآمد کو صرف وہی شخص اصل میں چلا سکتا ہے جس نے اسے شروع کیا۔',
   'errors.import_run_stalled': 'یہ درآمد آگے نہیں بڑھ رہی تھی اس لیے ختم کر دی گئی۔',
   'errors.import_source_busy': 'اس ماخذ کی پچھلی درآمد ابھی جاری ہے، اس لیے یہ درآمد چھوڑ دی گئی۔',
+  'errors.import_source_gone': 'یہ امپورٹ سورس ہٹا دیا گیا، اس لیے اس کا رن رک گیا۔',
+  'errors.import_source_name_taken': 'اس نام کا ایک اور امپورٹ سورس پہلے سے موجود ہے۔',
+  'errors.import_source_no_credential': 'اس سورس کے لیے ابھی کوئی اسناد مقرر نہیں ہیں۔',
+  'errors.import_source_not_found': 'یہ امپورٹ سورس اب موجود نہیں ہے۔',
+  'errors.import_source_paused': 'یہ سورس بند ہے۔ اسے چلانے کے لیے آن کریں۔',
   'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
   'errors.import_target_unavailable': 'اس قسم کی درآمد اب دستیاب نہیں۔',
   'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
@@ -1455,6 +1477,9 @@ export const ur: LabelResource = {
     'یہ دعوتی لنک کام نہیں کرتا۔ ہو سکتا ہے یہ استعمال ہو چکا ہو، نئے لنک سے بدل گیا ہو یا اس کی مدت ختم ہو گئی ہو۔ جس نے آپ کو مدعو کیا اس سے نیا لنک مانگیں۔',
   'errors.invite_link_mail_configured':
     'باہر جانے والی میل ترتیب دی گئی ہے، اس لیے دعوت نامہ ای میل سے جاتا ہے۔ لنک نقل کرنے کے بجائے اسے دوبارہ بھیجیں۔',
+  'errors.invoice_not_flagged': 'صرف نشان زد انوائس قبول یا اس پر اعتراض کیا جا سکتا ہے۔',
+  'errors.invoice_self_accept':
+    'یہ انوائس آپ نے درج کی ہے یا آخری بار تبدیل کی ہے، اس لیے اسے کوئی اور قبول کرے گا۔',
   'errors.ip_not_allowed':
     'آپ کی تنظیم اس نیٹ ورک سے سائن اِن کی اجازت نہیں دیتی۔ کسی اجازت یافتہ نیٹ ورک سے جڑیں، یا اپنے منتظم سے کہیں۔',
   'errors.job_kind_not_available': 'اس قسم کی جاب ابھی دستیاب نہیں۔',
@@ -1707,11 +1732,13 @@ export const ur: LabelResource = {
   'errors.problem_closed': '{{display_id}} بند ہے، اس لیے ضم نہیں ہو سکتا۔',
   'errors.purchase_order_action_not_allowed': 'اس حیثیت کے خریداری آرڈر پر یہ نہیں ہو سکتا۔',
   'errors.purchase_order_action_refused': 'یہ خریداری آرڈر ابھی اس کے لیے تیار نہیں۔',
+  'errors.purchase_order_invoice_not_found': 'یہ انوائس اب موجود نہیں۔',
   'errors.purchase_order_line_not_found': 'یہ سطر موجود نہیں یا ہٹا دی گئی۔',
   'errors.purchase_order_not_deletable':
     'صرف مسودہ یا منسوخ خریداری آرڈر ردی کی ٹوکری میں جا سکتا ہے۔',
   'errors.purchase_order_not_editable': 'صرف مسودہ خریداری آرڈر بدلا جا سکتا ہے۔',
   'errors.purchase_order_not_found': 'یہ خریداری آرڈر موجود نہیں یا حذف کر دیا گیا۔',
+  'errors.purchase_order_not_invoiceable': 'انوائس صرف سامان وصول ہونے کے بعد درج کی جا سکتی ہے۔',
   'errors.purchase_order_not_receivable':
     'سامان صرف آرڈر شدہ خریداری آرڈر کے مقابل وصول کیا جا سکتا ہے۔',
   'errors.quick_sign_in_not_configured':

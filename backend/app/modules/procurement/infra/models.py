@@ -363,6 +363,7 @@ PO_STATUSES = (
     "ordered",
     "partly_received",
     "received",
+    "invoice_received",  # B5 (0285)
     "closed",
     "canceled",
 )
@@ -577,6 +578,115 @@ class PoReceiptLine(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
     )
 
 
+INVOICE_MATCH_STATES = ("matched", "flagged", "accepted", "disputed")  # domain MatchState
+INVOICE_MATCH_REASONS = ("over_invoiced", "price_off", "amount_off")  # domain MatchReason
+
+
+class PoInvoice(TenantKeyed, Timestamps, Actors, SoftDeleted, Base):
+    """A vendor's invoice against an order (WP-065 B5, 0285; PUR-011, PUR-012).
+
+    Money in the order's currency, never converted. `match_state` is the three-way match's
+    answer, worked out again on every save of any of the order's invoices; a flagged one is
+    accepted or disputed by a person, with a reason (`decided_*`).
+
+    A child of its order, as the lines are: every change is made under the ORDER's version
+    (If-Match), bumps it and goes in its history, as one invoice's change can flip another's
+    match. So no version of its own (rule g is met by the order's).
+    """
+
+    __tablename__ = "po_invoices"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "purchase_order_id"],
+            ["purchase_orders.tenant_id", "purchase_orders.id"],
+            name="fk_po_invoices_order",
+        ),
+        CheckConstraint("length(btrim(number)) BETWEEN 1 AND 100", name="number_length"),
+        CheckConstraint("amount >= 0", name="amount_not_negative"),
+        CheckConstraint("due_on IS NULL OR due_on >= received_on", name="due_after_received"),
+        CheckConstraint("comments IS NULL OR length(comments) <= 2000", name="comments_length"),
+        CheckConstraint(_codes("match_state", INVOICE_MATCH_STATES), name="match_state_code"),
+        CheckConstraint(
+            "match_reasons <@ ARRAY["
+            + ", ".join(f"'{r}'" for r in INVOICE_MATCH_REASONS)
+            + "]::varchar[]",
+            name="match_reasons_codes",
+        ),
+        CheckConstraint(
+            "(match_state IN ('accepted', 'disputed')) = (decided_by IS NOT NULL)",
+            name="decided_when_decided",
+        ),
+        CheckConstraint(
+            "decision_reason IS NULL OR length(btrim(decision_reason)) BETWEEN 1 AND 500",
+            name="decision_reason_length",
+        ),
+        # One vendor number once per order among the live invoices (case aside).
+        Index(
+            "uq_po_invoices_number",
+            "tenant_id",
+            "purchase_order_id",
+            text("lower(btrim(number))"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_po_invoices_order", "tenant_id", "purchase_order_id", "received_on"),
+        # The payment reminder's daily pass (B5): live, reminder on, not yet sent.
+        Index(
+            "ix_po_invoices_remind",
+            "tenant_id",
+            "due_on",
+            postgresql_where=text("remind AND reminded_on IS NULL AND deleted_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    purchase_order_id: Mapped[uuid.UUID]
+    number: Mapped[str] = mapped_column(String(100))
+    received_on: Mapped[date] = mapped_column(Date)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(16, 2))
+    comments: Mapped[str | None] = mapped_column(Text)
+    remind: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    reminded_on: Mapped[date | None] = mapped_column(Date)
+    match_state: Mapped[str] = mapped_column(String(16))
+    match_reasons: Mapped[list[str]] = mapped_column(
+        ARRAY(String(32)), server_default=text("'{}'::varchar[]")
+    )
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    decided_at: Mapped[datetime | None]
+    decision_reason: Mapped[str | None] = mapped_column(String(500))
+
+
+class PoInvoiceLine(TenantKeyed, Base):
+    """What an invoice bills for one order line: changed with its invoice (its version)."""
+
+    __tablename__ = "po_invoice_lines"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "invoice_id"],
+            ["po_invoices.tenant_id", "po_invoices.id"],
+            name="fk_po_invoice_lines_invoice",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "purchase_order_line_id"],
+            ["purchase_order_lines.tenant_id", "purchase_order_lines.id"],
+            name="fk_po_invoice_lines_order_line",
+        ),
+        CheckConstraint("quantity BETWEEN 1 AND 1000000", name="quantity_range"),
+        CheckConstraint("unit_cost >= 0", name="unit_cost_not_negative"),
+        UniqueConstraint(
+            "tenant_id", "invoice_id", "purchase_order_line_id", name="uq_po_invoice_lines_line"
+        ),
+        Index("ix_po_invoice_lines_order_line", "tenant_id", "purchase_order_line_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    invoice_id: Mapped[uuid.UUID]
+    purchase_order_line_id: Mapped[uuid.UUID]
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
 class ProcurementSettings(TenantKeyed, Base):
     """The tenant's procurement settings, created on first use (D-234: purchase order numbers).
 
@@ -589,6 +699,10 @@ class ProcurementSettings(TenantKeyed, Base):
         CheckConstraint("po_prefix ~ '^[A-Z]{2,6}$'", name="po_prefix_format"),
         CheckConstraint("po_padding BETWEEN 0 AND 8", name="po_padding_range"),
         CheckConstraint("po_with_year OR NOT po_restart_yearly", name="po_restart_needs_year"),
+        CheckConstraint(
+            "invoice_tolerance_percent BETWEEN 0 AND 100", name="invoice_tolerance_percent_range"
+        ),
+        CheckConstraint("invoice_tolerance_amount >= 0", name="invoice_tolerance_amount_range"),
     )
 
     po_prefix: Mapped[str] = mapped_column(String(6), server_default="PO")
@@ -597,6 +711,10 @@ class ProcurementSettings(TenantKeyed, Base):
     po_restart_yearly: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # B3 (0276; Haider: no self-approval on money): who approved an order may not receive it.
     receive_separation: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    # B5 (0285): how far an invoice may be from its order and still match; either bound passes.
+    # Both 0 by default: any difference is flagged for a person.
+    invoice_tolerance_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
+    invoice_tolerance_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default="0")
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid)

@@ -799,6 +799,12 @@ export const ar: LabelResource = {
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
+  'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
+  'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
+  'errors.field.import_source_scope_too_large': 'النطاق كبير جدًا. اجعله قصيرًا وبسيطًا.',
+  'errors.field.import_source_settings_not_allowed':
+    'لا يقبل هذا المصدر إعدادات بعد. ضع أي سرّ في بيانات اعتماد المصدر بدلًا من ذلك.',
+  'errors.field.import_target_unknown': 'لا يمكن استيراد هذا النوع من السجلات هنا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
@@ -827,6 +833,12 @@ export const ar: LabelResource = {
   'errors.field.invalid_value': 'هذه القيمة غير صالحة لهذا الحقل.',
   'errors.field.invalid_website': 'أدخل عنوان ويب يبدأ بـ http:// أو https://.',
   'errors.field.invitation_days_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
+  'errors.field.invoice_due_before_received': 'لا يمكن أن يسبق تاريخ الاستحقاق تاريخ الاستلام.',
+  'errors.field.invoice_line_not_on_order': 'اختر بندًا من أمر الشراء هذا.',
+  'errors.field.invoice_line_twice': 'يمكن فوترة كل بند مرة واحدة في الفاتورة.',
+  'errors.field.invoice_no_lines': 'قم بفوترة بند واحد على الأقل.',
+  'errors.field.invoice_number_taken': 'يوجد لهذا الأمر فاتورة بهذا الرقم بالفعل.',
+  'errors.field.invoice_reminder_needs_due_date': 'حدّد تاريخ استحقاق لتلقي تذكير.',
   'errors.field.ip_allow_everything':
     '«{{entry}}» يسمح بكل العناوين. اترك القائمة فارغة للسماح للجميع.',
   'errors.field.ip_allow_invalid':
@@ -1283,12 +1295,14 @@ export const ar: LabelResource = {
   'errors.idp_groups_unavailable':
     'تعذرت قراءة مجموعات تسجيل الدخول الآن. حاول تسجيل الدخول مرة أخرى بعد قليل.',
   'errors.import_cell_too_long': 'إحدى خلايا الملف طويلة جدًا.',
+  'errors.import_connector_unavailable': 'لا يمكن لاتصال هذا المصدر القراءة بعد. اطلب من المسؤول.',
   'errors.import_file_empty': 'لا يحتوي الملف على صفوف.',
   'errors.import_file_not_readable':
     'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel (.xlsx) وحاول مرة أخرى.',
   'errors.import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
   'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_identity_inactive': 'هوية التشغيل لهذا المصدر معطلة، لذا لم يُستورد شيء.',
   'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
@@ -1299,6 +1313,11 @@ export const ar: LabelResource = {
   'errors.import_run_stalled': 'توقف هذا الاستيراد عن التقدم فأُنهي.',
   'errors.import_source_busy':
     'لا يزال آخر استيراد من هذا المصدر قيد التشغيل، لذا تم تخطي هذا الاستيراد.',
+  'errors.import_source_gone': 'أُزيل مصدر الاستيراد هذا، لذا توقف تشغيله.',
+  'errors.import_source_name_taken': 'يوجد مصدر استيراد آخر بهذا الاسم.',
+  'errors.import_source_no_credential': 'لم تُعيَّن بيانات اعتماد لهذا المصدر بعد.',
+  'errors.import_source_not_found': 'لم يعد مصدر الاستيراد هذا موجودًا.',
+  'errors.import_source_paused': 'هذا المصدر متوقف. شغّله لتتمكن من تشغيله.',
   'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
   'errors.import_target_unavailable': 'لم يعد هذا النوع من الاستيراد متاحاً.',
   'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
@@ -1344,6 +1363,10 @@ export const ar: LabelResource = {
     'رابط الدعوة هذا لا يعمل. ربما استُخدم أو استُبدل برابط أحدث أو انتهت صلاحيته. اطلب رابطًا جديدًا ممن دعاك.',
   'errors.invite_link_mail_configured':
     'البريد الصادر مُعدّ، لذا تُرسل الدعوة بالبريد الإلكتروني. أعد إرسالها بدلًا من نسخ رابط.',
+  'errors.invoice_not_flagged':
+    'لا يمكن قبول فاتورة أو الاعتراض عليها إلا إذا كانت مُعلَّمة للمراجعة.',
+  'errors.invoice_self_accept':
+    'أنت من أدخل هذه الفاتورة أو عدّلها آخر مرة، لذا يجب أن يقبلها شخص آخر.',
   'errors.ip_not_allowed':
     'لا تسمح مؤسستك بتسجيل الدخول من هذه الشبكة. اتصل من شبكة مسموح بها، أو اطلب ذلك من المسؤول.',
   'errors.job_kind_not_available': 'هذا النوع من المهام غير متاح بعد.',
@@ -1576,10 +1599,12 @@ export const ar: LabelResource = {
   'errors.problem_closed': '{{display_id}} مغلقة، لذا لا يمكن دمجها.',
   'errors.purchase_order_action_not_allowed': 'لا يمكن تنفيذ ذلك على أمر شراء في هذه الحالة.',
   'errors.purchase_order_action_refused': 'أمر الشراء هذا غير جاهز لذلك بعد.',
+  'errors.purchase_order_invoice_not_found': 'لم تعد هذه الفاتورة موجودة.',
   'errors.purchase_order_line_not_found': 'هذا البند غير موجود أو أُزيل.',
   'errors.purchase_order_not_deletable': 'لا يُنقل إلى سلة المهملات إلا أمر شراء مسودة أو ملغى.',
   'errors.purchase_order_not_editable': 'لا يمكن تغيير إلا أمر شراء مسودة.',
   'errors.purchase_order_not_found': 'أمر الشراء هذا غير موجود أو حُذف.',
+  'errors.purchase_order_not_invoiceable': 'لا يمكن إدخال الفواتير إلا بعد استلام البضائع.',
   'errors.purchase_order_not_receivable': 'لا يمكن استلام البضائع إلا مقابل أمر شراء تم طلبه.',
   'errors.quick_sign_in_not_configured':
     'تسجيل الدخول السريع غير مُعدّ على هذه البيئة: شغّل make dev-quick-sign-in.',

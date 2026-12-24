@@ -70,6 +70,8 @@ export function LicenceRights({
           count: rights.data.allocated_to_downgrades,
         })}
         htmlFor="licence-rights-titles"
+        // Outside the dialog's vertical Form, so it would sit beside its label (QA-1222-8, 390 px).
+        layout="vertical"
         style={{ marginBottom: 0 }}
       >
         {manage ? (

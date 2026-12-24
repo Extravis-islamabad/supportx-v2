@@ -81,11 +81,15 @@ describe('keys the first load relies on live in its namespaces', () => {
   // Error toasts can name any module's problem code; the shell's notices are on every page.
   const HOME: [RegExp, string][] = [
     [/^errors\./, 'errors'],
-    // The invitation and dev sign-in pages render outside the router, before any route loads.
+    // The invitation and dev sign-in pages render outside the router, before any route loads; the
+    // idle warning, the header's role and layout picker, and a feature's name in a refusal show on
+    // any page (QA-1223-5: the idle warning appears only after inactivity, so no screen test saw it).
     [
-      /^(auth|reauth|role|licence|entitlement_reason|limit|read_only_paused|invite_page|dev_persona)\./,
+      /^(auth|reauth|role|licence|entitlement_reason|limit|read_only_paused|invite_page|dev_persona|session|nav_layout|user_type|dev_sign_in|feature)\./,
       'shared',
     ],
+    // A refused action's reason, in any toast or disabled button (errors/describe.ts).
+    [/^action_reason\./, 'work_items'],
     [/^account\.mfa\.(reminder|reminder_close|reminder_short|set_up|set_up_short)$/, 'shared'],
     [/^my_assets\.title$/, 'shared'],
   ];

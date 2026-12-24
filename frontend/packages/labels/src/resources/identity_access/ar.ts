@@ -219,27 +219,6 @@ export const ar: LabelResource = {
   'availability.no_members': 'لا يوجد فنيون في هذه المجموعة.',
   'availability.set_available_by': 'عيّنه {{name}} متاحًا في {{time}}',
   'availability.set_away_by': 'عيّنه {{name}} غير متاح في {{time}}',
-  'dev_sign_in.app_console': 'وحدة التحكم',
-  'dev_sign_in.app_portal': 'البوابة',
-  'dev_sign_in.as': 'تسجيل الدخول باسم {{persona}}',
-  'dev_sign_in.reason.account_locked': 'أقفل Keycloak هذا الحساب لبضع دقائق بعد محاولات فاشلة.',
-  'dev_sign_in.reason.credentials_refused':
-    'كلمة المرور أو مفتاح المصادقة في ملف .env للتطوير لا يطابق البيانات المزروعة: شغّل make showcase-seed.',
-  'dev_sign_in.reason.grant_not_allowed':
-    'لا يسمح Keycloak بهذا النوع من تسجيل الدخول هنا: النطاق ليس نطاق التطوير.',
-  'dev_sign_in.reason.keycloak_refused': 'رفض Keycloak لسبب آخر: راجع سجله.',
-  'dev_sign_in.reason.mfa_setup_required':
-    'يجب على هذه الشخصية إعداد تسجيل الدخول بخطوتين أولًا: شغّل make showcase-seed لتسجيلها مسبقًا.',
-  'dev_sign_in.reason.not_bank': 'هذه الشخصية ليست عضوًا في Northwind Islamic Bank.',
-  'dev_sign_in.reason.not_showcase': 'هذه الشخصية ليست عضوًا في Showcase Company.',
-  'dev_sign_in.sets_up_mfa': 'يُعدّ تسجيل الدخول بخطوتين',
-  'dev_sign_in.setup_link_sent':
-    'أرسلنا إلى {{email}} رابطًا لإعداد تسجيل الدخول بخطوتين. افتحه في صندوق البريد المحلي (Mailpit) خلال 15 دقيقة.',
-  'dev_sign_in.title': 'تسجيل الدخول السريع (للتطوير فقط)',
-  'dev_sign_in.unavailable':
-    'تسجيل الدخول السريع هذا غير متاح هنا. يعمل فقط على بيئة التطوير المحلية مع make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'لبيئة التطوير المحلية فقط، بشخصية من مستأجر تجريبي. لا يُستخدم أبدًا على تثبيت حقيقي.',
   'domain_check.dns_check_unavailable':
     'لا يوجد خادم DNS مُهيّأ في هذا التثبيت، لذا لا يمكن التحقق من النطاق تلقائيًا.',
   'domain_check.dns_unreachable':
@@ -353,9 +332,6 @@ export const ar: LabelResource = {
   'mfa_mode.off': 'معطّلة',
   'mfa_mode.optional': 'اختيارية',
   'mfa_mode.required': 'مطلوبة',
-  'nav_layout.side': 'شريط جانبي',
-  'nav_layout.side_compact': 'شريط جانبي مضغوط',
-  'nav_layout.top': 'شريط علوي',
   'password_policy_error.password_policy_keycloak_unavailable':
     'تعذّر الوصول إلى خدمة تسجيل الدخول. طبّق مجددًا بعد قليل.',
   'password_policy_error.password_policy_not_configured':
@@ -1089,6 +1065,9 @@ export const ar: LabelResource = {
   'permission.purchase_orders.edit': 'تعديل أوامر الشراء',
   'permission.purchase_orders.edit.description':
     'تغيير المسودة وبنودها وإرسالها وتعليمها كمطلوبة وإغلاقها.',
+  'permission.purchase_orders.match_invoices': 'قبول الفواتير أو الاعتراض عليها',
+  'permission.purchase_orders.match_invoices.description':
+    'البتّ في الفواتير التي لا تطابق أمر الشراء: قبول الفروق أو إعادتها إلى المورّد، مع ذكر السبب دائمًا. ولا يشمل ذلك فاتورة أدخلتها بنفسك.',
   'permission.purchase_orders.receive': 'استلام البضائع مقابل أوامر الشراء',
   'permission.purchase_orders.receive.description':
     'تسجيل التسليمات مقابل أوامر الشراء المطلوبة: الكميات والأرقام التسلسلية والموقع. تصبح بنود البرمجيات تراخيص.',
@@ -1896,11 +1875,6 @@ export const ar: LabelResource = {
   'service_accounts.owner_help': 'فني نشط مسؤول عن هذا الحساب.',
   'service_accounts.saved': 'تم الحفظ.',
   'service_accounts.title': 'حسابات الخدمة',
-  'session.idle.body':
-    'سيتم تسجيل خروجك خلال {{time}} لعدم وجود نشاط منذ مدة. يُحفظ كل ما كتبته ويعود عند تسجيل الدخول مجددًا.',
-  'session.idle.sign_out': 'تسجيل الخروج الآن',
-  'session.idle.stay': 'البقاء مسجّلًا',
-  'session.idle.title': 'هل ما زلت هنا؟',
   'session_client.console': 'وحدة التحكم في متصفح',
   'session_client.mobile': 'تطبيق SupportX',
   'session_client.portal': 'البوابة في متصفح',
@@ -2018,10 +1992,6 @@ export const ar: LabelResource = {
     'سجلات مجموعاتهم، والسجلات المسندة إليهم، والسجلات الجديدة غير المسندة في مواقعهم.',
   'user_status.active': 'نشط',
   'user_status.disabled': 'معطّل',
-  'user_type.requester': 'مقدّم طلب',
-  'user_type.service': 'تكامل',
-  'user_type.technician': 'فني',
-  'user_type.vendor_support': 'دعم Extravis',
   'users.any': 'الكل',
   'users.col.email': 'البريد الإلكتروني',
   'users.col.last_login': 'آخر تسجيل دخول',

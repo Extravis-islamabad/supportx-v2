@@ -17,6 +17,7 @@ export const NAMESPACES = [
   'audit',
   'automation',
   'cmdb',
+  'discovery',
   'errors',
   'files',
   'identity_access',
@@ -72,6 +73,11 @@ export const NAMESPACE_LOADERS: Record<Namespace, Record<Locale, () => Promise<D
     en: () => import('./resources/cmdb/en.ts').then((m) => m.en),
     ar: () => import('./resources/cmdb/ar.ts').then((m) => m.ar),
     ur: () => import('./resources/cmdb/ur.ts').then((m) => m.ur),
+  },
+  discovery: {
+    en: () => import('./resources/discovery/en.ts').then((m) => m.en),
+    ar: () => import('./resources/discovery/ar.ts').then((m) => m.ar),
+    ur: () => import('./resources/discovery/ur.ts').then((m) => m.ur),
   },
   errors: {
     en: () => import('./resources/errors/en.ts').then((m) => m.en),

@@ -213,28 +213,6 @@ export const ur: LabelResource = {
   'availability.no_members': 'اس گروپ میں کوئی ٹیکنیشن نہیں۔',
   'availability.set_available_by': '{{name}} نے {{time}} پر دستیاب کیا',
   'availability.set_away_by': '{{name}} نے {{time}} پر غیر حاضر کیا',
-  'dev_sign_in.app_console': 'کنسول',
-  'dev_sign_in.app_portal': 'پورٹل',
-  'dev_sign_in.as': '{{persona}} کے طور پر سائن اِن کریں',
-  'dev_sign_in.reason.account_locked':
-    'ناکام کوششوں کے بعد Keycloak نے یہ اکاؤنٹ چند منٹ کے لیے مقفل کر دیا ہے۔',
-  'dev_sign_in.reason.credentials_refused':
-    'ڈیولپمنٹ .env میں پاس ورڈ یا تصدیقی کلید سیڈ سے میل نہیں کھاتی: make showcase-seed چلائیں۔',
-  'dev_sign_in.reason.grant_not_allowed':
-    'Keycloak یہاں یہ سائن اِن نہیں ہونے دیتا: یہ ڈیولپمنٹ ریلم نہیں۔',
-  'dev_sign_in.reason.keycloak_refused': 'Keycloak نے کسی اور وجہ سے انکار کیا: اس کا لاگ دیکھیں۔',
-  'dev_sign_in.reason.mfa_setup_required':
-    'اس کردار کو پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہوگا: پہلے سے اندراج کے لیے make showcase-seed چلائیں۔',
-  'dev_sign_in.reason.not_bank': 'یہ کردار Northwind Islamic Bank کا رکن نہیں۔',
-  'dev_sign_in.reason.not_showcase': 'یہ کردار Showcase Company کا رکن نہیں۔',
-  'dev_sign_in.sets_up_mfa': 'دو مرحلہ سائن اِن سیٹ اپ کرتا ہے',
-  'dev_sign_in.setup_link_sent':
-    'ہم نے {{email}} کو دو مرحلہ سائن اِن سیٹ اپ کرنے کا لنک ای میل کیا ہے۔ اسے 15 منٹ کے اندر مقامی میل کیچر (Mailpit) میں کھولیں۔',
-  'dev_sign_in.title': 'فوری سائن اِن (صرف ڈیولپمنٹ)',
-  'dev_sign_in.unavailable':
-    'یہ فوری سائن اِن یہاں دستیاب نہیں۔ یہ صرف مقامی ڈیولپمنٹ اسٹیک پر make dev-quick-sign-in کے ساتھ کام کرتا ہے۔',
-  'dev_sign_in.warning':
-    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، کسی ڈیمو ٹیننٹ کے کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
   'domain_check.dns_check_unavailable':
     'اس انسٹالیشن پر کوئی DNS سرور ترتیب نہیں دیا گیا، اس لیے ڈومین کی خودکار جانچ نہیں ہو سکتی۔',
   'domain_check.dns_unreachable':
@@ -349,9 +327,6 @@ export const ur: LabelResource = {
   'mfa_mode.off': 'بند',
   'mfa_mode.optional': 'اختیاری',
   'mfa_mode.required': 'لازمی',
-  'nav_layout.side': 'سائیڈ بار',
-  'nav_layout.side_compact': 'مختصر سائیڈ بار',
-  'nav_layout.top': 'اوپری بار',
   'password_policy_error.password_policy_keycloak_unavailable':
     'سائن اِن سروس تک رسائی نہ ہو سکی۔ کچھ دیر بعد دوبارہ لاگو کریں۔',
   'password_policy_error.password_policy_not_configured':
@@ -1103,6 +1078,9 @@ export const ur: LabelResource = {
   'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
   'permission.purchase_orders.edit.description':
     'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.match_invoices': 'انوائس قبول کریں یا اعتراض کریں',
+  'permission.purchase_orders.match_invoices.description':
+    'ان انوائسز کا فیصلہ کریں جو پرچیز آرڈر سے مطابقت نہیں رکھتیں: فرق قبول کریں یا وینڈر کو واپس بھیجیں، ہمیشہ وجہ کے ساتھ۔ اپنی درج کردہ انوائس کبھی نہیں۔',
   'permission.purchase_orders.receive': 'خریداری آرڈرز کے مقابل سامان وصول کریں',
   'permission.purchase_orders.receive.description':
     'آرڈر کیے گئے خریداری آرڈرز کے مقابل ترسیلات درج کریں: مقداریں، سیریل نمبر اور سائٹ۔ سافٹ ویئر کی سطریں لائسنس بن جاتی ہیں۔',
@@ -1880,11 +1858,6 @@ export const ur: LabelResource = {
   'service_accounts.owner_help': 'ایک فعال ٹیکنیشن جو اس اکاؤنٹ کا ذمہ دار ہو۔',
   'service_accounts.saved': 'محفوظ ہو گیا۔',
   'service_accounts.title': 'سروس اکاؤنٹس',
-  'session.idle.body':
-    'کچھ دیر سے کوئی سرگرمی نہیں ہوئی، اس لیے آپ {{time}} میں سائن آؤٹ ہو جائیں گے۔ جو کچھ آپ نے لکھا وہ محفوظ رہے گا اور دوبارہ سائن اِن کرنے پر واپس آ جائے گا۔',
-  'session.idle.sign_out': 'ابھی سائن آؤٹ کریں',
-  'session.idle.stay': 'سائن اِن رہیں',
-  'session.idle.title': 'کیا آپ ابھی موجود ہیں؟',
   'session_client.console': 'براؤزر میں کنسول',
   'session_client.mobile': 'SupportX ایپ',
   'session_client.portal': 'براؤزر میں پورٹل',
@@ -2004,10 +1977,6 @@ export const ur: LabelResource = {
     'ان کے گروپوں کے ریکارڈ، انہیں تفویض ریکارڈ، اور ان کی سائٹس کے نئے غیر تفویض ریکارڈ۔',
   'user_status.active': 'فعال',
   'user_status.disabled': 'غیر فعال',
-  'user_type.requester': 'درخواست گزار',
-  'user_type.service': 'انٹیگریشن',
-  'user_type.technician': 'ٹیکنیشن',
-  'user_type.vendor_support': 'Extravis سپورٹ',
   'users.any': 'کوئی بھی',
   'users.col.email': 'ای میل',
   'users.col.last_login': 'آخری سائن اِن',

@@ -6,6 +6,7 @@ import { en as assets } from './assets/en.ts';
 import { en as audit } from './audit/en.ts';
 import { en as automation } from './automation/en.ts';
 import { en as cmdb } from './cmdb/en.ts';
+import { en as discovery } from './discovery/en.ts';
 import { en as errors } from './errors/en.ts';
 import { en as files } from './files/en.ts';
 import { en as identityAccess } from './identity_access/en.ts';
@@ -30,6 +31,7 @@ export const en = {
   ...audit,
   ...automation,
   ...cmdb,
+  ...discovery,
   ...errors,
   ...files,
   ...identityAccess,
@@ -54,6 +56,7 @@ export const enByModule = {
   audit,
   automation,
   cmdb,
+  discovery,
   errors,
   files,
   identity_access: identityAccess,

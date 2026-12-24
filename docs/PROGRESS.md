@@ -886,14 +886,19 @@ Lane B, demo slice first:
   - [ ] the renewal request from a template at its lead time (REQ-CON-006 AC2; a work-items port);
   - [ ] telling free e-mail addresses besides people (REQ-CON-006).
   Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
-- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
-- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0286). Built
-  2026-12-24 (PR after 0285 and work_items' worklog port): lines (description, quantity, unit cost
-  under contracts.view_costs, a period: the term, each year or each month), each optionally with
-  an entitlement in hours or call-outs; use fed from linked incidents, never typed (a call-out is
-  one linked incident; hours are its worklog minutes through work_items' `worklog_minutes`); the
-  owner told at 80 % once per line and period. The incident-side contract link is DIBPL item 35,
-  built with B9.
+- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0285). Built 2026-12-23 (PR waits for 0284):
+  invoices on an order (number once per order, dates, amount in the order's currency, comments,
+  files, a payment reminder 3 days before due, sent once); a received order moves to
+  invoice_received; the three-way match flags over-invoiced lines, prices and amounts outside the
+  tenant's tolerance (0 by default); a flagged invoice is accepted or disputed with a reason, never
+  by who entered it (`purchase_orders.match_invoices`, interim: Haider, 24 Dec). Payments LATER.
+- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0286). Built 2026-12-24
+  (PR on 0283, main's head after #1069; work_items' worklog port): lines (description, quantity,
+  unit cost under contracts.view_costs, a period: the term, each year or each month), each
+  optionally with an entitlement in hours or call-outs; use fed from linked incidents, never typed
+  (a call-out is one linked incident; hours are its worklog minutes through work_items'
+  `worklog_minutes`); the owner told at 80 % once per line and period. The incident-side contract
+  link is DIBPL item 35, built with B9.
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
   Built 2026-12-15 (PR in review):
   - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
@@ -973,7 +978,10 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   previous one and reminders start afresh; compliance counts a renewed licence again at once.
   Screens: "Ending within" on the licences list, the licence dialog's renewal, next date,
   reminders sent and Renew. Not in R1: a renewal request raised from a licence.
-- [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
+- [ ] I1 Import sources: the `discovery` module (ADR-059 on ADR-061's import core; 0283), built
+  2026-12-23 (draft until its migration turn): sources with a schedule, run now and dry run, one
+  active run per source, a run-as service identity, a write-only credential and run history; the
+  connectors read nothing yet (I2 file drop, I3 REST: "connector unavailable").
 - [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
 - [ ] I3 Generic REST pull through `app/shared/egress`.
 - [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).

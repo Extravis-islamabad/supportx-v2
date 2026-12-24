@@ -81,6 +81,7 @@ export const en = {
   'notification_area.outgoing_mail': 'Outgoing mail',
   'notification_area.problem': 'Problems',
   'notification_area.problem_repeat': 'Problems',
+  'notification_area.purchase_order': 'Purchase orders',
   'notification_area.release': 'Releases',
   'notification_area.reminder': 'Reminders',
   'notification_area.report_schedule': 'Scheduled reports',
@@ -208,6 +209,8 @@ export const en = {
   'notification_event.problem.target_warning': 'Problem target date close',
   'notification_event.problem.updated_in_group': 'Problem in a group updated',
   'notification_event.problem_repeat.detected': 'Repeated incidents found',
+  'notification_event.purchase_order.invoice_due':
+    'An invoice on a purchase order you requested is due soon',
   'notification_event.release.public_reply': 'Reply to the requester',
   'notification_event.reminder.due': 'Your reminder',
   'notification_event.report_schedule.recipients_skipped': 'A scheduled report left people out',
@@ -305,6 +308,7 @@ export const en = {
   'notification_recipient.owner': 'Article owner',
   'notification_recipient.owner_group': 'Owner group',
   'notification_recipient.previous_assignee': 'Previous technician',
+  'notification_recipient.purchase_order_requester': "The order's requester",
   'notification_recipient.requester': 'Requester',
   'notification_recipient.reviewer': 'Reviewer',
   'notification_recipient.rule_fixers': 'People who may delete and configure assets',
@@ -905,6 +909,12 @@ export const en = {
     '{{ incident.count }} similar incidents: {{ rule.name }}',
   'notification_template.problem_repeat.detected.subject':
     '{{ incident.count }} similar incidents: {{ rule.name }}',
+  'notification_template.purchase_order.invoice_due.body':
+    'Hello {{ recipient.name }},\n\nInvoice {{ invoice.number }} on purchase order {{ record.display_id }} "{{ record.title }}" is due on {{ invoice.due_on }}.',
+  'notification_template.purchase_order.invoice_due.in_app':
+    'Invoice {{ invoice.number }} due in {{ invoice.days_left }} days',
+  'notification_template.purchase_order.invoice_due.subject':
+    'Invoice due: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
     'Hello {{ recipient.name }},\n\n{{ conversation.author }} replied on {{ record.display_id }} "{{ record.title }}":\n\n{{ conversation.excerpt }}',
   'notification_template.release.public_reply.in_app':
@@ -1154,6 +1164,9 @@ export const en = {
   'notification_variable.holdings.assets': 'Holdings › Assets',
   'notification_variable.holdings.count': 'Holdings › Count',
   'notification_variable.incident.count': 'Number of incidents',
+  'notification_variable.invoice.days_left': 'Invoice › Days left',
+  'notification_variable.invoice.due_on': 'Invoice › Due',
+  'notification_variable.invoice.number': 'Invoice › Number',
   'notification_variable.licence.days_left': 'Licence › Days left',
   'notification_variable.licence.expires_at': 'Licence › Ends',
   'notification_variable.licence.limit': 'Licence › Limit',

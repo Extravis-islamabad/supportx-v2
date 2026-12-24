@@ -263,6 +263,10 @@ ENUM_PREFIXES: dict[str, str] = {
     "ConnectorCategory": "connector_category",
     "ConnectorStatus": "connector_status",
     "SecretType": "secret_type",
+    # WP-065 I1: an import source's connector, mode and credential type.
+    "ImportSourceIn.connector": "import_source_connector",
+    "ImportSourceIn.mode": "import_mode",
+    "ImportSourceCredentialIn.secret_type": "secret_type",
     # Notifications (WP-023)
     "NotificationCategory": "notification_category",
     # Tasks, worklogs and links (WP-020e)
@@ -368,6 +372,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "PoLineKind": "purchase_order_line_kind",
     "LinePeriod": "contract_line_period",  # WP-065 B6
     "EntitlementUnit": "contract_entitlement_unit",
+    "MatchState": "invoice_match_state",  # WP-065 B5
+    "MatchReason": "invoice_match_reason",
     "PoAction": "purchase_order_action",
     "PoView": "purchase_order_view",
     "AnnouncementVisibility": "announcement_visibility",

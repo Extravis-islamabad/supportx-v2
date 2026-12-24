@@ -410,6 +410,15 @@ ACTIONS: dict[str, Action] = _actions(
     ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    # Discovery import sources (WP-065 I1; ADR-059): the credential and run-as are never values.
+    ("discovery.source_created", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_changed", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_removed", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_restored", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_run_requested", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_credential_set", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_run_as_role_added", AuditCategory.ACCESS, "discovery"),
+    ("discovery.source_run_as_role_removed", AuditCategory.ACCESS, "discovery"),
     # MonetX problems into incidents (WP-053 S7a).
     ("monitoring.policy_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.policy_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
@@ -750,6 +759,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    # WP-065 B5: invoices and the three-way match (accept/dispute are money decisions).
+    ("purchase_order.invoice_added", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_removed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_accepted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_disputed", AuditCategory.RECORDS, "procurement"),
     ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5

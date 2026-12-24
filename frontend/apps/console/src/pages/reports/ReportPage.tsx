@@ -729,10 +729,15 @@ function Header({
   const star = useStarReport();
   const library = useReportLibrary();
   const starred = library.data?.favourites.includes(base.ref) ?? false;
-  const fields = useReportEntity(definition.entity).data?.fields ?? [];
+  const entity = useReportEntity(definition.entity);
   const list = useListFormat();
   const joinParts = useJoinParts();
-  const summary = filterInWords(definition.filter, words, fields, t, list, joinParts);
+  // In words once the entity's fields are known: before, a group or person filter was read as a
+  // code and looked up as a label (`group_id.<id>`), a raw key for a moment (rule d).
+  const summary =
+    entity.data === undefined
+      ? ''
+      : filterInWords(definition.filter, words, entity.data.fields, t, list, joinParts);
   return (
     <>
       <PageHeader

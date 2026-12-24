@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Flex, Input, Select, Space, Table } from 'antd';
+import { Button, Flex, Input, Select, Space, Table, theme } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -46,6 +46,7 @@ export function ProblemsPage() {
   const { format } = useDateTime();
   const { can } = useAccess();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const queryClient = useQueryClient();
   const [view, setView] = useState<string | undefined>();
   const [search, setSearch] = useState('');
@@ -190,6 +191,15 @@ export function ProblemsPage() {
         pagination={false}
         data-testid="prb-list"
         components={widths.components}
+        // QA-1223-4 (Haider): the whole row opens the problem, as on incidents and changes. The
+        // ID stays a real link: the keyboard's way in, and a new tab on Ctrl/Cmd-click.
+        onRow={(row) =>
+          ({
+            onClick: () => void navigate(`/problems/${row.id}`),
+            style: { cursor: 'pointer' },
+            'data-testid': `prb-tr-${row.display_id}`,
+          }) as React.HTMLAttributes<HTMLElement>
+        }
         locale={{
           // The same plain empty text as incidents and releases (QA6-PRB-04), never while the
           // first load runs (lane C's loadedEmpty, #345).
@@ -208,10 +218,14 @@ export function ProblemsPage() {
             onHeaderCell: () => widths.header('id'),
             fixed: 'left' as const,
             render: (_, row) => (
-              // The ID reads as on every other list: bold in the text colour (QA 12-12 #10).
               <Link
                 to={`/problems/${row.id}`}
-                style={{ color: 'inherit' }}
+                // QA-1223-4: the ID looks like the link it is (the row opens it too).
+                className="sx-record-link"
+                style={{ color: token.colorLink }}
+                onClick={(event) => {
+                  event.stopPropagation(); // the row's own click would navigate again
+                }}
                 data-testid={`prb-row-${row.display_id}`}
               >
                 <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>

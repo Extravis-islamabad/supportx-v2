@@ -20,6 +20,9 @@ export const ar: LabelResource = {
   'action_reason.children_open': 'أغلق أو ألغِ التغييرات والإصدارات التابعة له أولًا.',
   'action_reason.condition_not_met': 'دورك يشمل بعض السجلات من هذا النوع فقط.',
   'action_reason.content_missing': 'أضف عنوانًا ورسالة أولًا.',
+  'action_reason.contract_end_before_start': 'تاريخ الانتهاء قبل تاريخ البدء.',
+  'action_reason.contract_end_required': 'أضف تاريخ انتهاء أولًا: إنه عقد محدد المدة.',
+  'action_reason.contract_open_term_has_end': 'لا يمكن أن يكون للعقد مفتوح المدة تاريخ انتهاء.',
   'action_reason.delegation_self_appointed': 'لا يمكنك تعيين نفسك مفوَّضًا إليه عن شخص آخر.',
   'action_reason.four_eyes': 'يجب أن ينشره شخص غير الكاتب أو المالك.',
   'action_reason.freeze_needs_emergency_cab':
@@ -37,6 +40,9 @@ export const ar: LabelResource = {
   'action_reason.own_request_approval': 'لا يمكنك اعتماد سجل طلبته بنفسك.',
   'action_reason.own_worklogs_only': 'يمكنك تغيير الوقت الذي سجلته بنفسك وإزالته فقط.',
   'action_reason.pir_required': 'المراجعة بعد التنفيذ مطلوبة قبل الإغلاق.',
+  'action_reason.purchase_order_line_cost_missing': 'يحتاج كل بند إلى سعر الوحدة أولًا.',
+  'action_reason.purchase_order_no_lines': 'أضف بندًا أولًا.',
+  'action_reason.purchase_order_partly_received': 'وصلت بعض الأصناف بالفعل.',
   'action_reason.record_closed': 'لا يمكن تغيير السجلات المغلقة أو الملغاة.',
   'action_reason.relative.assignee': 'الفني المسند إليه',
   'action_reason.relative.department_head': 'رئيس القسم',
@@ -63,6 +69,9 @@ export const ar: LabelResource = {
   'action_reason.sub_releases_not_tested_others':
     'إصدارات فرعية لم تجتز الاختبار بعد: {{releases}}، وأخرى لا يمكنك فتحها.',
   'action_reason.system_calendar': 'تحتفظ كل مؤسسة بهذا التقويم.',
+  'action_reason.trash_rule_needs_tenant_wide_delete':
+    'تحتاج القاعدة التي تنقل الأصول إلى سلة المهملات إلى صلاحية حذف الأصول في كل المواقع.',
+  'action_reason.vendor_inactive': 'مورده غير نشط.',
   'action_reason.window_already_ended': 'لقد مضى وقت «يظهر حتى» بالفعل.',
   'action_reason.window_end_before_start': 'يجب أن يكون «يظهر حتى» بعد «يظهر من».',
   'approval_auto_reason.approved_earlier':

@@ -111,6 +111,9 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "POST /api/v1/monitoring/connections/{connection_id}/webhook-secret",  # S7a: the signing secret
     "PUT /api/v1/monitoring/connections/{connection_id}",
     "DELETE /api/v1/monitoring/connections/{connection_id}",
+    # Import sources (WP-065 I1): their credential and what their run-as identity may do.
+    "PUT /api/v1/discovery/sources/{source_id}/credential",
+    "PUT /api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}",
     "POST /api/v1/integrations/ldap-directories",
     "PUT /api/v1/integrations/ldap-directories/{directory_id}",
     "DELETE /api/v1/integrations/ldap-directories/{directory_id}",

@@ -151,6 +151,44 @@ class PoReceiptRecorded(DomainEvent):
     units: int
 
 
+InvoiceChange = Literal["added", "updated", "removed", "accepted", "disputed"]
+
+
+class PoInvoiceChanged(DomainEvent):
+    """A purchase order's invoice was entered, changed, removed, accepted or disputed (B5).
+
+    IDs, the match state and its reason codes only: never an amount, a number or a vendor's
+    contact (D-164; the coordinator's B5 condition 4). The order itself also sends
+    `purchase_order.changed`, which screens follow; this one is for consumers of the match
+    (a flagged invoice to look at; B8's spend reads invoices through the service).
+    """
+
+    event_type: ClassVar[str] = "procurement.invoice.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "po_invoice"
+
+    invoice_id: uuid.UUID
+    purchase_order_id: uuid.UUID
+    action: InvoiceChange
+    match_state: str
+    match_reasons: list[str]
+
+
+class PoInvoicePaymentDue(DomainEvent):
+    """An invoice with its reminder on is due within 3 days (B5; PUR-011 AC2). Sent once.
+
+    The order's requester is told through the notification engine. IDs and the days left only.
+    """
+
+    event_type: ClassVar[str] = "procurement.invoice.payment_due"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "po_invoice"
+
+    invoice_id: uuid.UUID
+    purchase_order_id: uuid.UUID
+    days: int
+
+
 class ApprovalLimitsChanged(DomainEvent):
     """An approval band was added, changed or removed (WP-065 B2). IDs and field names only."""
 
@@ -172,4 +210,6 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ProcurementSettingsChanged,
     PoReceiptRecorded,
     ApprovalLimitsChanged,
+    PoInvoiceChanged,
+    PoInvoicePaymentDue,
 )

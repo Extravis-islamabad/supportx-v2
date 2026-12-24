@@ -206,28 +206,6 @@ export const en = {
   'availability.no_members': 'No technicians in this group.',
   'availability.set_available_by': 'Set Available by {{name}} at {{time}}',
   'availability.set_away_by': 'Set Away by {{name}} at {{time}}',
-  'dev_sign_in.app_console': 'Console',
-  'dev_sign_in.app_portal': 'Portal',
-  'dev_sign_in.as': 'Sign in as {{persona}}',
-  'dev_sign_in.reason.account_locked':
-    'Keycloak has locked this account for a few minutes after failed attempts.',
-  'dev_sign_in.reason.credentials_refused':
-    'The password or authenticator key in the dev .env doesn’t match the seed: run make showcase-seed.',
-  'dev_sign_in.reason.grant_not_allowed':
-    'Keycloak doesn’t allow this sign-in here: the realm isn’t the dev realm.',
-  'dev_sign_in.reason.keycloak_refused': 'Keycloak refused for another reason: see its log.',
-  'dev_sign_in.reason.mfa_setup_required':
-    'This persona must set up two-step sign-in first: run make showcase-seed to pre-enrol it.',
-  'dev_sign_in.reason.not_bank': 'This persona isn’t a member of Northwind Islamic Bank.',
-  'dev_sign_in.reason.not_showcase': 'This persona isn’t a member of Showcase Company.',
-  'dev_sign_in.sets_up_mfa': 'sets up two-step sign-in',
-  'dev_sign_in.setup_link_sent':
-    'We e-mailed {{email}} a link to set up two-step sign-in. Open it in the local mail catcher (Mailpit) within 15 minutes.',
-  'dev_sign_in.title': 'Quick sign-in (dev only)',
-  'dev_sign_in.unavailable':
-    'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'For the local dev stack only, as a demo tenant’s persona. Never on a real installation.',
   'domain_check.dns_check_unavailable':
     "This installation has no DNS server configured, so the domain can't be checked automatically.",
   'domain_check.dns_unreachable':
@@ -343,9 +321,6 @@ export const en = {
   'mfa_mode.off': 'Off',
   'mfa_mode.optional': 'Optional',
   'mfa_mode.required': 'Required',
-  'nav_layout.side': 'Side bar',
-  'nav_layout.side_compact': 'Compact side bar',
-  'nav_layout.top': 'Top bar',
   'password_policy_error.password_policy_keycloak_unavailable':
     'The sign-in service could not be reached. Apply again in a moment.',
   'password_policy_error.password_policy_not_configured':
@@ -1107,6 +1082,9 @@ export const en = {
   'permission.purchase_orders.edit': 'Edit purchase orders',
   'permission.purchase_orders.edit.description':
     'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.match_invoices': 'Accept or dispute invoices',
+  'permission.purchase_orders.match_invoices.description':
+    "Decide invoices that don't match their purchase order: accept the differences or send them back to the vendor, always with a reason. Never an invoice you entered yourself.",
   'permission.purchase_orders.receive': 'Receive goods against purchase orders',
   'permission.purchase_orders.receive.description':
     'Record deliveries against ordered purchase orders: quantities, serial numbers and the site. Software lines become licences.',
@@ -1883,11 +1861,6 @@ export const en = {
   'service_accounts.owner_help': 'An active technician who answers for this account.',
   'service_accounts.saved': 'Saved.',
   'service_accounts.title': 'Service accounts',
-  'session.idle.body':
-    'You will be signed out in {{time}} because nothing happened for a while. Anything you typed is kept and comes back when you sign in again.',
-  'session.idle.sign_out': 'Sign out now',
-  'session.idle.stay': 'Stay signed in',
-  'session.idle.title': 'Are you still there?',
   'session_client.console': 'Console in a browser',
   'session_client.mobile': 'SupportX app',
   'session_client.portal': 'Portal in a browser',
@@ -2007,10 +1980,6 @@ export const en = {
     'Records of their own groups, records assigned to them, and new unassigned records at their sites.',
   'user_status.active': 'Active',
   'user_status.disabled': 'Disabled',
-  'user_type.requester': 'Requester',
-  'user_type.service': 'Integration',
-  'user_type.technician': 'Technician',
-  'user_type.vendor_support': 'Extravis support',
   'users.any': 'Any',
   'users.col.email': 'Email',
   'users.col.last_login': 'Last sign-in',

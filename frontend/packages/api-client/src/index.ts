@@ -2201,6 +2201,38 @@ export {
   type ContractLines,
 } from './contractLines';
 export {
+  discoveryKeys,
+  targetFields,
+  useImportSourceChange,
+  useImportSourceCredential,
+  useImportSourceRunAs,
+  useImportSourceRuns,
+  useImportSources,
+  useImportTargets,
+  useRunImportSourceNow,
+  useSetImportSourceCredential,
+  useSetImportSourceRunAsRole,
+  type ImportSource,
+  type ImportSourceChange,
+  type ImportSourceCredential,
+  type ImportSourceCredentialInput,
+  type ImportSourceInput,
+  type ImportSourceRun,
+  type ImportTarget,
+  type ImportTargetField,
+} from './discovery';
+export {
+  invoicesKey,
+  usePurchaseInvoice,
+  usePurchaseInvoices,
+  type InvoiceChange,
+  type InvoiceMatchReason,
+  type InvoiceMatchState,
+  type OrderInvoices,
+  type PurchaseInvoice,
+  type PurchaseInvoiceInput,
+} from './purchaseInvoices';
+export {
   mySubjectApprovalsKey,
   useDecideSubjectApproval,
   useMySubjectApprovals,

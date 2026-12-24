@@ -25,6 +25,7 @@ from app.modules.organization import register_cost_centre_usage
 from app.modules.procurement.api.approval_limit_routes import router as approval_limit_router
 from app.modules.procurement.api.contract_line_routes import router as contract_line_router
 from app.modules.procurement.api.contract_routes import router as contract_router
+from app.modules.procurement.api.invoice_routes import router as invoice_router
 from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.receipt_routes import router as receipt_router
 from app.modules.procurement.api.routes import router
@@ -32,8 +33,14 @@ from app.modules.procurement.api.settings_routes import router as settings_route
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contract_lines as contract_line_service
 from app.modules.procurement.service import contracts as contract_service
+from app.modules.procurement.service import (
+    invoice_notifications,
+    person_data,
+    po_approvals,
+    po_settings,
+)
+from app.modules.procurement.service import invoices as invoice_service
 from app.modules.procurement.service import notifications as contract_notifications
-from app.modules.procurement.service import person_data, po_approvals, po_settings
 from app.modules.procurement.service import purchase_orders as po_service
 from app.modules.procurement.service import receiving as receiving_service
 from app.modules.procurement.service.approvals_port import (
@@ -56,6 +63,7 @@ from app.modules.procurement.service.contracts import (
     register_item_resolver,
     unregister_item_resolver,
 )
+from app.modules.procurement.service.invoice_files import INVOICE_FILES
 from app.modules.procurement.service.purchase_orders import (
     ContractRef,
     PoLineRef,
@@ -134,6 +142,9 @@ PERMISSIONS = (
     # WP-065 B3: receiving goods, apart from buying (a store-keeper may hold it alone). Admins
     # and the roles they make; who approved an order may not receive it (receive_separation).
     PermissionSpec(receiving_service.RECEIVE, FEATURE),
+    # WP-065 B5: accepting or disputing a flagged invoice (finance; interim until Haider's 24 Dec
+    # answer). Admins and the roles they make; never the one who entered the invoice.
+    PermissionSpec(invoice_service.MATCH, FEATURE),
 )
 
 # B2: purchase orders are a money kind of the approvals engine (never self-approved), with their
@@ -154,27 +165,35 @@ contract_notifications.register()
 # WP-065 item 44: a contract's documents, through the files service. At import, for the workers
 # too; startup registers again after a shutdown (tests start and stop the app), as assets does.
 register_owner_access(CONTRACT_DOCUMENTS)
+# WP-065 B5: payment reminders through the same engine (never a second sender).
+invoice_notifications.register()
+# WP-065 B5: an invoice's files through the shared files service (at import, for the workers;
+# again at startup, after any test that unregistered it).
+register_owner_access(INVOICE_FILES)
 
 
 async def _startup(app: FastAPI) -> None:
     del app
     register_owner_access(CONTRACT_DOCUMENTS)
+    register_owner_access(INVOICE_FILES)
 
 
 async def _shutdown(app: FastAPI) -> None:
     del app
     unregister_owner_access(CONTRACT_DOCUMENTS.owner_types)
+    unregister_owner_access(INVOICE_FILES.owner_types)
 
 
 module = ModuleSpec(
     name="procurement",
-    # receipt_router before po_router: its fixed path ".../receipts" must win over the
-    # orders' generic POST ".../{action}" (first match wins).
+    # receipt_router and invoice_router before po_router: their fixed paths (".../receipts",
+    # ".../invoices") must win over the orders' generic POST ".../{action}" (first match wins).
     routers=[
         router,
         contract_line_router,  # before contract_router: ".../lines" over its POST ".../{action}"
         contract_router,
         receipt_router,
+        invoice_router,
         po_router,
         settings_router,
         approval_limit_router,
@@ -202,14 +221,21 @@ module = ModuleSpec(
             when_read_only=Keep("D-201: consistency, the order follows an approver's decision"),
         ),
     ],
+    on_startup=[_startup],
+    on_shutdown=[_shutdown],
     schedules=[
         # REQ-CON-003 AC1: hourly, so each tenant's midnight is caught in its own time zone.
         ScheduleSpec(
             "procurement__contract_expiry", 3600, expiry_sweep, when_read_only=EXPIRY_READ_ONLY
         ),
+        # WP-065 B5 (PUR-011 AC2): payment reminders, hourly so each tenant's day is caught.
+        ScheduleSpec(
+            "procurement__invoice_reminders",
+            3600,
+            invoice_service.reminder_sweep,
+            when_read_only=invoice_service.WHEN_READ_ONLY,
+        ),
     ],
-    on_startup=[_startup],
-    on_shutdown=[_shutdown],
 )
 
 VENDORS_CREATE = CREATE

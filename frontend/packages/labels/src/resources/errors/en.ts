@@ -859,6 +859,13 @@ export const en = {
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.import_person_needed': 'Only a person can run this import.',
+  'errors.field.import_source_name_required': 'Give the source a name.',
+  'errors.field.import_source_schedule_range':
+    'Choose a schedule between once an hour and once a week.',
+  'errors.field.import_source_scope_too_large': 'The scope is too large. Keep it short and simple.',
+  'errors.field.import_source_settings_not_allowed':
+    "This source takes no settings yet. Put a secret in the source's credential instead.",
+  'errors.field.import_target_unknown': "This kind of record can't be imported here.",
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
@@ -888,6 +895,13 @@ export const en = {
   'errors.field.invalid_value': 'This value is not valid for the field.',
   'errors.field.invalid_website': 'Enter a web address starting with http:// or https://.',
   'errors.field.invitation_days_out_of_range': 'Use between {{min}} and {{max}} days.',
+  'errors.field.invoice_due_before_received':
+    "The due date can't be before the date it was received.",
+  'errors.field.invoice_line_not_on_order': 'Choose a line of this purchase order.',
+  'errors.field.invoice_line_twice': 'Each order line can be billed once per invoice.',
+  'errors.field.invoice_no_lines': 'Bill at least one line.',
+  'errors.field.invoice_number_taken': 'This order already has an invoice with this number.',
+  'errors.field.invoice_reminder_needs_due_date': 'Set a due date to get a reminder.',
   'errors.field.ip_allow_everything':
     '“{{entry}}” would allow every address. Leave the list empty to allow everyone.',
   'errors.field.ip_allow_invalid':
@@ -1383,12 +1397,16 @@ export const en = {
   'errors.idp_groups_unavailable':
     'Your sign-in groups could not be read just now. Try signing in again in a moment.',
   'errors.import_cell_too_long': 'A cell in the file is too long.',
+  'errors.import_connector_unavailable':
+    "This source's connection can't read yet. Ask an administrator.",
   'errors.import_file_empty': 'The file has no rows.',
   'errors.import_file_not_readable':
     "The file can't be read. Save it as CSV or Excel (.xlsx) and try again.",
   'errors.import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
+  'errors.import_identity_inactive':
+    "This source's run-as identity is switched off, so nothing was imported.",
   'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
@@ -1399,6 +1417,11 @@ export const en = {
   'errors.import_run_stalled': 'This import stopped making progress and was ended.',
   'errors.import_source_busy':
     "This source's last import is still running, so this one was skipped.",
+  'errors.import_source_gone': 'This import source was removed, so its run stopped.',
+  'errors.import_source_name_taken': 'Another import source already has this name.',
+  'errors.import_source_no_credential': 'No credential is set for this source yet.',
+  'errors.import_source_not_found': 'This import source no longer exists.',
+  'errors.import_source_paused': 'This source is switched off. Switch it on to run it.',
   'errors.import_target_not_found': "You can't import into this here.",
   'errors.import_target_unavailable': 'This kind of import is no longer available.',
   'errors.import_too_many_columns': 'The file has too many columns.',
@@ -1451,6 +1474,9 @@ export const en = {
     'This invitation link does not work. It may have been used, replaced by a newer one, or run out. Ask whoever invited you for a new link.',
   'errors.invite_link_mail_configured':
     'Outgoing mail is set up, so the invitation goes by e-mail. Send it again instead of copying a link.',
+  'errors.invoice_not_flagged': 'Only a flagged invoice can be accepted or disputed.',
+  'errors.invoice_self_accept':
+    'You entered or last changed this invoice, so someone else must accept it.',
   'errors.ip_not_allowed':
     'Your organisation does not allow sign-in from this network. Connect from an allowed network, or ask your administrator.',
   'errors.job_kind_not_available': 'This kind of job is not available yet.',
@@ -1704,11 +1730,14 @@ export const en = {
   'errors.purchase_order_action_not_allowed':
     "That can't be done to a purchase order in this status.",
   'errors.purchase_order_action_refused': "This purchase order isn't ready for that yet.",
+  'errors.purchase_order_invoice_not_found': "This invoice isn't there any more.",
   'errors.purchase_order_line_not_found': "This line doesn't exist or was removed.",
   'errors.purchase_order_not_deletable':
     'Only a draft or cancelled purchase order can go to the trash.',
   'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
   'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
+  'errors.purchase_order_not_invoiceable':
+    'Invoices can be entered only once goods have been received.',
   'errors.purchase_order_not_receivable':
     'Goods can be received only against an ordered purchase order.',
   'errors.quick_sign_in_not_configured':
