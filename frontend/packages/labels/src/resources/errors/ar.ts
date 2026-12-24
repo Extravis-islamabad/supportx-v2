@@ -50,6 +50,8 @@ export const ar: LabelResource = {
   'errors.api_key_not_allowed': 'لا يمكن استخدام مفاتيح API هنا: سجّل الدخول عبر المتصفح.',
   'errors.api_key_not_found': 'مفتاح API هذا غير موجود أو ليس لك.',
   'errors.api_key_owner_inactive': 'مالك مفتاح API هذا لم يعد نشطًا.',
+  'errors.api_key_owner_managed':
+    'هذا المفتاح يخص هوية موصل أو سير عمل أو مصدر استيراد، ولا يمكنها حمل مفاتيح API. أنشئ مفتاحًا لحساب خدمة بدلًا من ذلك.',
   'errors.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.api_key_revoked': 'تم إبطال مفتاح API هذا.',
   'errors.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
@@ -505,6 +507,8 @@ export const ar: LabelResource = {
   'errors.field.api_key_ip_range_required':
     'تطلب هذه المؤسسة أن تحدد كل مفتاح جديد العناوين التي يمكن استخدامه منها.',
   'errors.field.api_key_name_invalid': 'أدخل اسمًا لا يتجاوز 100 حرف.',
+  'errors.field.api_key_owner_managed':
+    'هذه الهوية تخص موصلًا أو سير عمل أو مصدر استيراد ولا يمكنها حمل مفتاح API. استخدم حساب خدمة.',
   'errors.field.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.field.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
   'errors.field.approval_limit_no_approvers': 'تحتاج كل مرحلة من 1 إلى 20 موافِقًا.',

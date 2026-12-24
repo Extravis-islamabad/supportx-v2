@@ -51,6 +51,8 @@ export const en = {
   'errors.api_key_not_allowed': 'API keys cannot be used here: sign in through the browser.',
   'errors.api_key_not_found': 'This API key does not exist or is not yours.',
   'errors.api_key_owner_inactive': 'The owner of this API key is no longer active.',
+  'errors.api_key_owner_managed':
+    "This key belongs to a connector's, workflow's or import source's identity, which can't hold API keys. Make a key for a service account instead.",
   'errors.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.api_key_revoked': 'This API key has been revoked.',
@@ -541,6 +543,8 @@ export const en = {
   'errors.field.api_key_ip_range_required':
     'This organisation asks every new key to name the addresses it may be used from.',
   'errors.field.api_key_name_invalid': 'Enter a name of up to 100 characters.',
+  'errors.field.api_key_owner_managed':
+    "This identity belongs to a connector, workflow or import source and can't hold an API key. Use a service account.",
   'errors.field.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.field.api_key_scope_unknown': 'Choose at least one of the scopes offered.',
