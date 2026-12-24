@@ -258,6 +258,7 @@ async def update_source(
     if "name" in fields and await _name_taken(session, fields["name"], source_id):
         raise Conflict(code=NAME_TAKEN)
     before = _steering(current) | {"name": current.name}
+    current_enabled = bool(current.enabled)  # read before the update refreshes the row
     if "schedule_minutes" in fields or "enabled" in fields:
         fields["next_run_at"] = rules.next_run_at(
             datetime.now(UTC),
@@ -274,6 +275,10 @@ async def update_source(
         )
         fields["credential_ref"] = None
     row = await repository.update(source_id, expected_version=expected_version, changes=fields)
+    if current_enabled and not row.enabled:
+        # Paused: a run already going stops at its next batch, a queued one at once (lane B's
+        # I2 condition, "removed or paused"), in this same transaction.
+        await scheduling.cancel_source_runs(session, row.id, tenant_id=row.tenant_id)
     after = _steering(row) | {"name": row.name}
     changes = [
         Change(name, _json(before[name]), _json(after[name]))

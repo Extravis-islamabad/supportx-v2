@@ -351,3 +351,51 @@ async def test_a_credential_that_cannot_be_read_fails_the_run_never_fetches_with
     done = await _process(world, a, await _dry_run(world, a, row))
     assert (done["status"], done["failure"]) == ("failed", file_drop.CREDENTIAL_UNREADABLE)
     assert served["asked"] == []
+
+
+async def test_a_source_paused_mid_run_stops_between_batches(
+    world: World, served: dict[str, Any], scanner: FakeScanner
+) -> None:
+    """Lane B's I2 condition: "removed or paused" stops a running run at its next batch."""
+    del scanner
+    a = world.a
+    served["body"] = _csv(core.BATCH * 2 + 50)
+    row = await _drop(world, a)
+    run_id = await _dry_run(world, a, row)
+    first_batch_last_row = core.BATCH + 1
+
+    async def pausing(session: Any, run: ImportRun) -> core.RowReader:  # noqa: ANN401 - the core's session
+        reader = await runs.read_source(session, run)
+
+        class _Pausing:
+            replayable = reader.replayable
+
+            def header(self) -> Any:  # noqa: ANN401 - the reader's own
+                return reader.header()
+
+            async def rows(self) -> AsyncIterator[core.SourceRow]:
+                async for found in reader.rows():
+                    if found.number == first_batch_last_row + 2:  # the first batch committed
+                        paused = await _put(world, a, row, enabled=False)
+                        assert paused.status_code == 200, paused.text
+                    yield found
+
+        return _Pausing()
+
+    done = await _process(world, a, run_id, pausing)
+    assert done["status"] == "cancelled"
+    assert done["processed"] == core.BATCH
+    assert done["resume_after"] == first_batch_last_row
+    # Switched on again: it runs as before; an edit that keeps it on asks nothing.
+    fresh = (await world.call("GET", f"{BASE}/{row['id']}", a, a.admin)).json()
+    on = await _put(world, a, fresh, enabled=True)
+    assert on.status_code == 200, on.text
+    again = await _dry_run(world, a, on.json())
+    renamed = await _put(world, a, on.json(), name=f"Drop {uuid.uuid4().hex[:6]}")
+    assert renamed.status_code == 200, renamed.text
+    asked = await world.sql(
+        "SELECT cancel_requested FROM import_runs WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(again),
+    )
+    assert asked[0]["cancel_requested"] is False

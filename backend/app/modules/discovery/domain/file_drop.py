@@ -68,7 +68,14 @@ def _split(url: str) -> SplitResult | None:
 
 def url_problem(url: object) -> str | None:
     """Why an address is refused, or None: https, a host, no user info, query or fragment."""
-    if not isinstance(url, str) or not url or len(url) > URL_MAX or url != url.strip():
+    # urlsplit drops tab, CR and LF silently: whitespace and control characters are refused,
+    # never cleaned, so the address checked is the address stored.
+    if (
+        not isinstance(url, str)
+        or not url
+        or len(url) > URL_MAX
+        or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url)  # noqa: PLR2004 - C0 and DEL
+    ):
         return URL_INVALID
     parts = _split(url)
     if parts is None or parts.scheme != "https" or not parts.hostname:

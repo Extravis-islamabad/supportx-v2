@@ -45,6 +45,11 @@ def test_an_unknown_key_is_refused_once() -> None:
         "https:///a.csv",  # no host
         "https://epm.example.com:99999/a.csv",  # port out of range
         " https://epm.example.com/a.csv",
+        "https://epm.exa\tmple.com/a.csv",  # urlsplit would drop the tab
+        "https://epm.example.com/a\r\n.csv",
+        "https://epm.example.com/a b.csv",
+        "https://epm.example.com/a\x00.csv",
+        "https://epm.example.com/a\x7f.csv",
         "https://epm.example.com/" + "a" * fd.URL_MAX,
         "",
         42,
