@@ -15,4 +15,6 @@ Lane A's I3 work found the gap. `api_keys.service_owners` and `_check_owner` let
 
 A key for an ownerless identity could only have come from an admin picking it in the key dialog. An install with such a key sees it refused, and audited, at its next use. An admin then makes a service account and a key for it.
 
-**Tests.** `tests/db/test_service_accounts_and_key_policy.py::test_an_ownerless_identity_never_holds_a_key`: an owned account's key works; once the identity is ownerless, it isn't offered, a new key is refused, and the old key is refused at use and audited with the reason and without the key.
+**Tests.** `tests/db/test_service_accounts_and_key_policy.py::test_an_ownerless_identity_never_holds_a_key`: an owned account's key works; once the identity is ownerless, it isn't offered, a new key is refused, and the old key is refused at use and audited with the reason and without the key. Two existing tests change:
+- **`test_peo_14_key_managers_choose_owners_from_the_service_accounts`** (renamed). It asserted the old behaviour, that every active service identity is offered. Now an ownerless connector identity is not offered and its key is refused, while an owned service account is offered and accepted.
+- **`test_req_int_019_ac3_…`.** Its audit query is scoped to its own tenant. The session shares one database, and the new test's refused key is written down there too.
