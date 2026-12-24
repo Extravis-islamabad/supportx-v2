@@ -27,26 +27,26 @@ const site = (id: string, name: string, region: string | null) => ({
   version: 1,
 });
 
-const group = (id: string, name: string, email: string | null) => ({
+const group = (id: string, name: string, email: string | null, lead: string | null = null) => ({
   id,
   name,
   description: null,
   desk_id: null,
   disabled: false,
   email,
-  lead_id: null,
+  lead_id: lead,
   member_ids: [],
   sender_name: null,
   site_ids: [],
   version: 1,
 });
 
-const department = (id: string, name: string, code: string | null) => ({
+const department = (id: string, name: string, code: string | null, head: string | null = null) => ({
   id,
   name,
   code,
   site_id: null,
-  head_id: null,
+  head_id: head,
   parent_id: null,
   description: null,
   disabled: false,
@@ -75,6 +75,12 @@ function input(editor: HTMLElement, label: string): HTMLInputElement {
   return found;
 }
 
+/** The person a person select shows, or null when it shows nobody (the field VMQA-45 saw). */
+function chosenPerson(editor: HTMLElement, name: string): string | null {
+  const select = within(editor).getByTestId(`unit-${name}`).closest('.ant-select');
+  return select?.querySelector('.ant-select-selection-item')?.textContent ?? null;
+}
+
 async function closeEditor(kind: string) {
   const editor = screen.getByTestId(`${kind}-editor`);
   const x = (editor.closest('.ant-drawer') ?? editor).querySelector<HTMLButtonElement>(
@@ -96,15 +102,20 @@ describe('Admin › Organisation › opening one unit after another (VMQA-45)', 
   it('a group shows its own name and email, never the one opened before', async () => {
     start('/admin/organization/groups', {
       'GET /api/v1/organization/groups': {
-        body: [group('g-1', 'Network desk', 'net@x.test'), group('g-2', 'Server and cloud', null)],
+        body: [
+          group('g-1', 'Network desk', 'net@x.test', 'u-lead'),
+          group('g-2', 'Server and cloud', null),
+        ],
       },
     });
     let editor = await open('groups', 'Network desk');
     expect(input(editor, 'Name').value).toBe('Network desk');
+    expect(chosenPerson(editor, 'lead_id')).not.toBeNull();
     await closeEditor('groups');
     editor = await open('groups', 'Server and cloud');
     expect(input(editor, 'Name').value).toBe('Server and cloud');
     expect(input(editor, 'Email address').value).toBe('');
+    expect(chosenPerson(editor, 'lead_id')).toBeNull(); // no lead carried over from A
   });
 
   it('a site, then another site, then Add: each its own values, Add empty', async () => {
@@ -142,13 +153,15 @@ describe('Admin › Organisation › opening one unit after another (VMQA-45)', 
   it('a department shows its own code after another one', async () => {
     start('/admin/organization/departments', {
       'GET /api/v1/organization/departments': {
-        body: [department('d-1', 'Finance', 'FIN'), department('d-2', 'Legal', null)],
+        body: [department('d-1', 'Finance', 'FIN', 'u-head'), department('d-2', 'Legal', null)],
       },
     });
-    await open('departments', 'Finance');
+    let editor = await open('departments', 'Finance');
+    expect(chosenPerson(editor, 'head_id')).not.toBeNull();
     await closeEditor('departments');
-    const editor = await open('departments', 'Legal');
+    editor = await open('departments', 'Legal');
     expect(input(editor, 'Name').value).toBe('Legal');
     expect(input(editor, 'Code').value).toBe('');
+    expect(chosenPerson(editor, 'head_id')).toBeNull(); // no head carried over from Finance
   });
 });
