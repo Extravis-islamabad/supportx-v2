@@ -9,6 +9,7 @@ import {
   Flex,
   Form,
   Input,
+  InputNumber,
   Modal,
   Select,
   Switch,
@@ -58,6 +59,29 @@ const CONNECTORS = ['rest', 'file_drop'] as const;
 const MODES = ['add_update', 'add', 'update'] as const;
 // Minutes between runs (60 to 10 080 on the server); null runs only when asked.
 const SCHEDULES = [null, 60, 360, 1440, 10080] as const;
+// A file drop's settings (WP-065 I2): the backend's closed list (domain/file_drop.py). The
+// shared sheet reader takes the first sheet and finds a CSV's separator, so neither is asked.
+const FILE_FORMATS = ['csv', 'xlsx'] as const;
+const ENCODINGS = ['utf-8', 'utf-8-sig', 'windows-1256', 'iso-8859-1'] as const;
+
+interface FileDrop {
+  url: string;
+  format: (typeof FILE_FORMATS)[number];
+  header_row: number;
+  encoding: (typeof ENCODINGS)[number];
+}
+
+function fileDropOf(settings: Record<string, unknown> | undefined): FileDrop {
+  const value = settings ?? {};
+  const pick = <T extends string>(found: unknown, allowed: readonly T[], fallback: T): T =>
+    allowed.find((code) => code === found) ?? fallback;
+  return {
+    url: typeof value.url === 'string' ? value.url : '',
+    format: pick(value.format, FILE_FORMATS, 'csv'),
+    header_row: typeof value.header_row === 'number' ? value.header_row : 1,
+    encoding: pick(value.encoding, ENCODINGS, 'utf-8'),
+  };
+}
 const CREDENTIAL_TYPES = ['api_token', 'client_secret', 'password'] as const;
 const STATUS_TONE: Record<string, Tone> = {
   queued: 'default',
@@ -100,6 +124,7 @@ interface Draft {
   mapping: string[];
   schedule_minutes: number | null;
   enabled: boolean;
+  drop: FileDrop;
 }
 
 function draftOf(row: ImportSource | null): Draft {
@@ -112,6 +137,7 @@ function draftOf(row: ImportSource | null): Draft {
     mapping: row?.mapping ?? [''],
     schedule_minutes: row?.schedule_minutes ?? null,
     enabled: row?.enabled ?? true,
+    drop: fileDropOf(row?.settings),
   };
 }
 
@@ -290,7 +316,8 @@ function SourceDialog({
       schedule_minutes: draft.schedule_minutes,
       enabled: draft.enabled,
       scope: row?.scope ?? {},
-      settings: row?.settings ?? {},
+      settings:
+        draft.connector === 'file_drop' ? { ...draft.drop, url: draft.drop.url.trim() } : {},
     };
     const done = {
       onSuccess: () => {
@@ -416,6 +443,14 @@ function SourceDialog({
             />
           </Form.Item>
         </Flex>
+        {draft.connector === 'file_drop' && (
+          <FileDropFields
+            drop={draft.drop}
+            onChange={(drop) => {
+              set({ drop: { ...draft.drop, ...drop } });
+            }}
+          />
+        )}
         <Form.Item label={t('discovery.field.mapping')} extra={t('discovery.mapping.help')}>
           <Flex vertical gap={6} data-testid="import-source-mapping">
             {draft.mapping.map((key, index) => (
@@ -488,6 +523,98 @@ function SourceDialog({
         </Flex>
       </Form>
     </Modal>
+  );
+}
+
+function FileDropFields({
+  drop,
+  onChange,
+}: {
+  drop: FileDrop;
+  onChange: (drop: Partial<FileDrop>) => void;
+}) {
+  const t = useLabel();
+  return (
+    <Flex vertical data-testid="import-source-file-drop">
+      <Form.Item
+        label={t('discovery.field.url')}
+        htmlFor="import-source-url"
+        extra={t('discovery.field.url_help')}
+        required
+      >
+        <Input
+          id="import-source-url"
+          dir="ltr"
+          inputMode="url"
+          count={lengthLimit(2048)}
+          value={drop.url}
+          onChange={(event) => {
+            onChange({ url: event.target.value });
+          }}
+          data-testid="import-source-url"
+        />
+      </Form.Item>
+      <Flex gap={12} wrap>
+        <Form.Item
+          label={t('discovery.field.format')}
+          htmlFor="import-source-format"
+          style={{ flex: '1 1 160px' }}
+        >
+          <Select
+            id="import-source-format"
+            value={drop.format}
+            options={FILE_FORMATS.map((code) => ({
+              value: code,
+              label: t(`import_file_format.${code}`),
+            }))}
+            onChange={(format: FileDrop['format']) => {
+              onChange({ format });
+            }}
+            data-testid="import-source-format"
+          />
+        </Form.Item>
+        <Form.Item
+          label={t('discovery.field.header_row')}
+          htmlFor="import-source-header-row"
+          style={{ flex: '0 1 140px' }}
+        >
+          <InputNumber
+            id="import-source-header-row"
+            min={1}
+            max={1000}
+            precision={0}
+            value={drop.header_row}
+            onChange={(value) => {
+              onChange({ header_row: value ?? 1 });
+            }}
+            style={{ width: '100%' }}
+            data-testid="import-source-header-row"
+          />
+        </Form.Item>
+        <Form.Item
+          label={t('discovery.field.encoding')}
+          htmlFor="import-source-encoding"
+          style={{ flex: '1 1 200px' }}
+        >
+          <Select
+            id="import-source-encoding"
+            value={drop.encoding}
+            disabled={drop.format === 'xlsx'}
+            options={ENCODINGS.map((code) => ({
+              value: code,
+              label: t(`import_file_encoding.${code}`),
+            }))}
+            onChange={(encoding: FileDrop['encoding']) => {
+              onChange({ encoding });
+            }}
+            data-testid="import-source-encoding"
+          />
+        </Form.Item>
+      </Flex>
+      <Typography.Text type="secondary" style={{ marginBlockEnd: 16 }}>
+        {t('discovery.field.file_help')}
+      </Typography.Text>
+    </Flex>
   );
 }
 

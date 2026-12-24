@@ -852,8 +852,14 @@ export const ur: LabelResource = {
   'errors.field.import_source_schedule_range':
     'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
   'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
+  'errors.field.import_source_setting_invalid': 'یہ قدر اجازت شدہ انتخاب میں سے نہیں ہے۔',
+  'errors.field.import_source_setting_required': 'شیڈول شدہ فائل کے لیے یہ بھریں۔',
   'errors.field.import_source_settings_not_allowed':
     'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
+  'errors.field.import_source_url_invalid':
+    'https:// سے شروع ہونے والا پتہ درج کریں، بغیر صارف نام، پاس ورڈ یا # والے حصے کے۔',
+  'errors.field.import_source_url_query_not_allowed':
+    '? کے بعد والا حصہ ہٹائیں۔ کسی بھی ٹوکن کے لیے اسناد استعمال کریں۔',
   'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
@@ -1397,6 +1403,29 @@ export const ur: LabelResource = {
   'errors.import_cell_too_long': 'فائل کا ایک خانہ بہت لمبا ہے۔',
   'errors.import_connector_unavailable':
     'اس سورس کا کنکشن ابھی پڑھ نہیں سکتا۔ ایڈمنسٹریٹر سے کہیں۔',
+  'errors.import_file_drop_blocked':
+    'یہ پتہ یہاں سے اجازت شدہ نہیں ہے۔ انسٹالیشن کے منتظم سے اس کے میزبان کی اجازت مانگیں۔',
+  'errors.import_file_drop_credential_type':
+    'شیڈول شدہ فائل صرف API ٹوکن استعمال کر سکتی ہے۔ اسناد کو دوبارہ API ٹوکن کے طور پر سیٹ کریں۔',
+  'errors.import_file_drop_empty': 'فائل میں ہیڈر والی قطار کے نیچے کوئی قطار نہیں تھی۔',
+  'errors.import_file_drop_encoded':
+    'سرور نے فائل کمپریس کر کے بھیجی۔ اسے بغیر کمپریشن کے بھیجنے کا کہیں۔',
+  'errors.import_file_drop_encoding': 'فائل اس ماخذ کے لیے منتخب کردہ ٹیکسٹ انکوڈنگ میں نہیں ہے۔',
+  'errors.import_file_drop_fetch_failed': 'فائل حاصل نہیں ہو سکی۔',
+  'errors.import_file_drop_format_mismatch':
+    'فائل اس ماخذ کے لیے منتخب کردہ قسم (CSV یا Excel) کی نہیں ہے۔',
+  'errors.import_file_drop_http_status': 'سرور نے فائل بھیجنے سے انکار کر دیا۔',
+  'errors.import_file_drop_infected': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_file_drop_insecure': 'فائل محفوظ (https) کنکشن کے ذریعے آنی چاہیے۔',
+  'errors.import_file_drop_invalid': 'فائل کا پتہ استعمال نہیں ہو سکتا۔',
+  'errors.import_file_drop_redirect':
+    'سرور نے فائل کسی اور جگہ بھیج دی۔ فائل کا حتمی پتہ استعمال کریں۔',
+  'errors.import_file_drop_scanner_unavailable':
+    'وائرس اسکینر فائل کی جانچ نہیں کر سکا، اس لیے اسے پڑھا نہیں گیا۔ اگلی بار چلنے پر دوبارہ کوشش ہو گی۔',
+  'errors.import_file_drop_timeout': 'سرور نے فائل بھیجنے میں بہت دیر لگائی۔',
+  'errors.import_file_drop_tls': 'سرور کے سرٹیفکیٹ پر بھروسا نہیں کیا جا سکا۔',
+  'errors.import_file_drop_too_large': 'فائل درآمد کی اجازت سے بڑی ہے۔',
+  'errors.import_file_drop_unreachable': 'سرور تک رسائی نہیں ہو سکی۔',
   'errors.import_file_empty': 'فائل میں کوئی قطار نہیں۔',
   'errors.import_file_not_readable':
     'فائل پڑھی نہیں جا سکی۔ اسے CSV یا Excel (.xlsx) میں محفوظ کر کے دوبارہ کوشش کریں۔',
@@ -1419,6 +1448,8 @@ export const ur: LabelResource = {
   'errors.import_source_no_credential': 'اس سورس کے لیے ابھی کوئی اسناد مقرر نہیں ہیں۔',
   'errors.import_source_not_found': 'یہ امپورٹ سورس اب موجود نہیں ہے۔',
   'errors.import_source_paused': 'یہ سورس بند ہے۔ اسے چلانے کے لیے آن کریں۔',
+  'errors.import_source_setting_invalid':
+    'اس ماخذ کی فائل کی ترتیبات اب درست نہیں ہیں۔ ماخذ میں ترمیم کر کے دوبارہ محفوظ کریں۔',
   'errors.import_target_not_found': 'آپ یہاں درآمد نہیں کر سکتے۔',
   'errors.import_target_unavailable': 'اس قسم کی درآمد اب دستیاب نہیں۔',
   'errors.import_too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
