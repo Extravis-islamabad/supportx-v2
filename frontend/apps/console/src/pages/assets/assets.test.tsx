@@ -448,6 +448,76 @@ describe('console: assets', () => {
     expect(call?.headers.get('If-Match')).toBe('"3"');
   });
 
+  it('VMQA-34: moving an asset no one holds to in use warns first, and still moves', async () => {
+    const inUse: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a004',
+      code: 'in_use',
+      names: { en: 'In use' },
+      category: 'in_use',
+      reason_required: false,
+    };
+    const repair: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a002',
+      code: 'in_repair',
+      names: { en: 'In repair' },
+      category: 'in_repair',
+      reason_required: false,
+    };
+    const open = async (record: AssetRecord) => {
+      window.history.pushState({}, '', `/assets/${record.id}`);
+      const fake = assetsApi({
+        [`GET /api/v1/assets/${record.id}`]: {
+          body: record,
+          headers: { ETag: `"${String(record.version)}"` },
+        },
+        'GET /api/v1/assets/states': { body: [state, inUse, repair] },
+        [`GET /api/v1/assets/${record.id}/moves`]: {
+          body: [
+            { to_state_id: inUse.id, reason_required: false, required_fields: [], allowed: true },
+            { to_state_id: repair.id, reason_required: false, required_fields: [], allowed: true },
+          ],
+        },
+        [`POST /api/v1/assets/${record.id}/move`]: {
+          body: { ...record, state_id: inUse.id, version: record.version + 1 },
+        },
+      });
+      restore = fake.restore;
+      const view = render(<App />);
+      fireEvent.click(await screen.findByTestId('asset-move-open'));
+      const dialog = await screen.findByTestId('asset-move-dialog');
+      return { fake, view, dialog };
+    };
+    const pick = async (dialog: HTMLElement, name: string) => {
+      fireEvent.mouseDown(within(dialog).getByRole('combobox'));
+      const options = await screen.findAllByText(name);
+      const last = options.at(-1);
+      if (last !== undefined) fireEvent.click(last);
+    };
+
+    const unheld = { ...asset, owner_user_id: null, department_id: null };
+    const first = await open(unheld);
+    await pick(first.dialog, 'In repair');
+    expect(within(first.dialog).queryByTestId('asset-move-no-holder')).toBeNull();
+    await pick(first.dialog, 'In use');
+    expect(await within(first.dialog).findByTestId('asset-move-no-holder')).toBeTruthy();
+    fireEvent.click(within(first.dialog).getByRole('button', { name: 'Change state' }));
+    await waitFor(() => {
+      expect(first.fake.find('POST', `/api/v1/assets/${asset.id}/move`)).toHaveLength(1);
+    });
+    first.view.unmount();
+    restore();
+
+    const held = { ...asset, owner_user_id: '01900000-0000-7000-8000-0000000000b1' };
+    const second = await open(held);
+    await pick(second.dialog, 'In use');
+    await waitFor(() => {
+      expect(within(second.dialog).getByTestId('asset-move-to').textContent).toContain('In use');
+    });
+    expect(within(second.dialog).queryByTestId('asset-move-no-holder')).toBeNull();
+  });
+
   it('copies an asset with an Idempotency-Key, up to the copy limit', async () => {
     const narrow = wideScreen();
     onTestFinished(narrow);
