@@ -850,12 +850,19 @@ export const en = {
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.import_person_needed': 'Only a person can run this import.',
+  'errors.field.import_rest_match_key_required':
+    'Choose how to match existing records: a REST source needs it so a repeated run never adds a record twice.',
+  'errors.field.import_rest_query_not_allowed':
+    'Only $select, $filter, $top (1 to 1000), $orderby and $count may be in the address. Anything else, such as a key or signature, goes in the credential.',
+  'errors.field.import_rest_setting_not_for_auth':
+    "This setting doesn't apply to the chosen sign-in method.",
+  'errors.field.import_source_credential_invalid': "The secret can't contain a line break.",
   'errors.field.import_source_name_required': 'Give the source a name.',
   'errors.field.import_source_schedule_range':
     'Choose a schedule between once an hour and once a week.',
   'errors.field.import_source_scope_too_large': 'The scope is too large. Keep it short and simple.',
   'errors.field.import_source_setting_invalid': "This value isn't one of the allowed choices.",
-  'errors.field.import_source_setting_required': 'Fill this in for a scheduled file.',
+  'errors.field.import_source_setting_required': 'Fill this in.',
   'errors.field.import_source_settings_not_allowed':
     "This source takes no settings yet. Put a secret in the source's credential instead.",
   'errors.field.import_source_url_invalid':
@@ -1430,6 +1437,39 @@ export const en = {
   'errors.import_identity_inactive':
     "This source's run-as identity is switched off, so nothing was imported.",
   'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
+  'errors.import_rest_blocked': "The API's address is on a network imports may not reach.",
+  'errors.import_rest_credential_missing': "Set the source's secret before it runs.",
+  'errors.import_rest_credential_type':
+    'The saved secret is the wrong kind for this sign-in method.',
+  'errors.import_rest_credential_unreadable':
+    "The saved secret can't be read here, so nothing was asked. Set it again.",
+  'errors.import_rest_deadline': 'The run took longer than 10 minutes and stopped.',
+  'errors.import_rest_encoded': 'The API sent its answer compressed. Ask for it uncompressed.',
+  'errors.import_rest_fetch_failed': "The API couldn't be read.",
+  'errors.import_rest_http_status': 'The API refused the request.',
+  'errors.import_rest_insecure': 'The API must be reached over a secure (https) connection.',
+  'errors.import_rest_invalid': "The API's address can't be used.",
+  'errors.import_rest_items_missing':
+    'No list of records was found where the source says they are.',
+  'errors.import_rest_next_link_invalid': "The API's next page address can't be used.",
+  'errors.import_rest_next_link_loop':
+    'The API sent a page address it had already sent, so the run stopped.',
+  'errors.import_rest_next_link_origin':
+    'The API pointed the next page at another server, so the run stopped without sending the credential there.',
+  'errors.import_rest_not_json': "The API's answer wasn't JSON.",
+  'errors.import_rest_rate_limited':
+    'The API kept asking to slow down, so the run stopped. It runs again at its next time.',
+  'errors.import_rest_redirect': 'The API tried to send the run elsewhere. Use the final address.',
+  'errors.import_rest_timeout': 'The API took too long to answer.',
+  'errors.import_rest_tls': "The API's certificate couldn't be trusted.",
+  'errors.import_rest_token_invalid': "The sign-in server's answer couldn't be used.",
+  'errors.import_rest_token_refused': 'The sign-in server refused the client ID or secret.',
+  'errors.import_rest_too_deep': "The API's answer is nested too deeply to read.",
+  'errors.import_rest_too_large': 'The API sent more data than one run allows.',
+  'errors.import_rest_too_many_columns': 'The records have more fields than an import allows.',
+  'errors.import_rest_too_many_pages': 'The API sent more pages than one run allows.',
+  'errors.import_rest_unauthorized': 'The API refused the credential.',
+  'errors.import_rest_unreachable': "The API couldn't be reached.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
   'errors.import_run_finished': 'This import has already finished.',

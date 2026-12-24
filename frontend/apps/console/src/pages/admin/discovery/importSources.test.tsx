@@ -251,18 +251,74 @@ describe('console: import sources', () => {
     });
   });
 
-  it('a REST source sends no settings and shows no file fields', async () => {
+  it('a REST source asks its address, sign-in and paths, and sends only its own keys (WP-065 I3)', async () => {
     setDefaultClientFactory(inertClientFactory);
-    const fake = api();
+    const rest = {
+      url: 'https://graph.example.test/v1.0/deviceManagement/managedDevices?$top=100',
+      auth: 'oauth_client_credentials',
+      token_url: 'https://login.example.test/t/oauth2/v2.0/token',
+      client_id: 'client-for-tests',
+      scope: 'https://graph.example.test/.default',
+      items_path: ['value'],
+      paging: 'next_link',
+      next_link_path: ['@odata.nextLink'],
+    };
+    const fake = api(MANAGER, source({ connector: 'rest', settings: rest }));
     window.history.pushState({}, '', PAGE);
     render(<Shown />);
     fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
     fireEvent.click(await screen.findByTestId('import-source-edit'));
-    await screen.findByTestId('import-source-dialog');
+    const fields = await screen.findByTestId('import-source-rest');
     expect(screen.queryByTestId('import-source-file-drop')).toBeNull();
+    expect(fields.textContent).toContain('$select, $filter, $top, $orderby and $count');
+    expect(fields.textContent).toContain('never shown again');
+    // No secret field here: the client secret goes in through the credential, write-only.
+    expect(within(fields).queryByText(/client secret$/i)).toBeNull();
+    const url = within(fields).getByTestId<HTMLInputElement>('import-source-url');
+    expect(url.value).toBe(rest.url);
+    expect(url.getAttribute('dir')).toBe('ltr');
+    expect(within(fields).getByTestId<HTMLInputElement>('import-source-items-path').value).toBe(
+      'value',
+    );
+    expect(within(fields).queryByTestId('import-source-api-key-header')).toBeNull();
+    fireEvent.change(within(fields).getByTestId('import-source-client-id'), {
+      target: { value: ' another-client ' },
+    });
+    fireEvent.change(within(fields).getByTestId('import-source-items-path'), {
+      target: { value: 'data / items' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(fake.find('PUT', `${SOURCES}/${ID}`)[0]?.body).toMatchObject({ settings: {} });
+      const sent = fake.find('PUT', `${SOURCES}/${ID}`)[0];
+      expect((sent?.body as { settings?: unknown } | undefined)?.settings).toEqual({
+        ...rest,
+        client_id: 'another-client',
+        items_path: ['data', 'items'],
+      });
+    });
+  });
+
+  it('an API-key REST source on one page sends no OAuth keys and no next-page path', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const rest = {
+      url: 'https://epm.example.test/api/devices',
+      auth: 'api_key',
+      api_key_header: 'x_api_key',
+      items_path: ['devices'],
+      paging: 'none',
+    };
+    const fake = api(MANAGER, source({ connector: 'rest', settings: rest }));
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    fireEvent.click(await screen.findByTestId('import-source-edit'));
+    const fields = await screen.findByTestId('import-source-rest');
+    expect(within(fields).queryByTestId('import-source-token-url')).toBeNull();
+    expect(within(fields).queryByTestId('import-source-next-link-path')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      const sent = fake.find('PUT', `${SOURCES}/${ID}`)[0];
+      expect((sent?.body as { settings?: unknown } | undefined)?.settings).toEqual(rest);
     });
   });
 
