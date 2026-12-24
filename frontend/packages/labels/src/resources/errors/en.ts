@@ -1400,6 +1400,8 @@ export const en = {
     "This address isn't allowed from here. Ask the installation's administrator to allow its host.",
   'errors.import_file_drop_credential_type':
     'A scheduled file can only use an API token. Set the credential again as an API token.',
+  'errors.import_file_drop_credential_unreadable':
+    "The saved credential couldn't be read here, so the file was not fetched. Set the credential again.",
   'errors.import_file_drop_empty': 'The file had no rows below its header row.',
   'errors.import_file_drop_encoded':
     'The server sent the file compressed. Ask for it to be served uncompressed.',

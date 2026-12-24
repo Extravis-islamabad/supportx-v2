@@ -38,6 +38,7 @@ ENCODING = "import_file_drop_encoding"
 INFECTED = "import_file_drop_infected"
 SCANNER_UNAVAILABLE = "import_file_drop_scanner_unavailable"
 CREDENTIAL_TYPE = "import_file_drop_credential_type"
+CREDENTIAL_UNREADABLE = "import_file_drop_credential_unreadable"
 EMPTY = "import_file_drop_empty"
 # Egress's stable codes, each with its own label (never the status line or body).
 FETCH = {

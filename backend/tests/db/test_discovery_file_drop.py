@@ -61,6 +61,12 @@ def scanner() -> Iterator[FakeScanner]:
     runs.use_scanner(None)
 
 
+@pytest.fixture(autouse=True)
+def worker_settings(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reader reads the worker's settings: here, the app's (with the test key ring)."""
+    monkeypatch.setattr(runs, "get_settings", lambda: world.app.state.settings)
+
+
 @pytest.fixture
 def served(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """What the "server" answers; records what the reader asked for."""
@@ -78,9 +84,17 @@ async def _drop(world: World, org: Org, **settings: Any) -> dict[str, Any]:  # n
     return await _source(world, org, connector="file_drop", settings=DROP | settings)
 
 
+_EDITABLE = (
+    "name", "connector", "target", "mode", "match_key", "mapping", "scope", "settings",
+    "schedule_minutes", "enabled",
+)  # fmt: skip
+
+
 async def _put(world: World, org: Org, row: dict[str, Any], **body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
+    """A full replace (the API's PUT): the row as read, with `body` over it."""
+    whole = {k: row[k] for k in _EDITABLE if k in row} | body
     return await world.call(
-        "PUT", f"{BASE}/{row['id']}", org, org.admin, json=body,
+        "PUT", f"{BASE}/{row['id']}", org, org.admin, json=whole,
         headers={"If-Match": f'"{row["version"]}"'},
     )  # fmt: skip
 
@@ -171,7 +185,8 @@ async def test_a_new_origin_forgets_the_credential_and_a_new_path_keeps_it(world
         a.tenant,
         uuid.UUID(row["id"]),
     )
-    cleared = [h for h in history if h["field"] == "credential" and h["n"] is None]
+    # A JSONB null reads back as the text 'null' (history keeps JSON values).
+    cleared = [h for h in history if h["field"] == "credential" and h["n"] in (None, "null")]
     assert cleared, history  # recorded by state only
     assert not any(SECRET in f"{h['o']} {h['n']}" for h in history)
 
@@ -318,3 +333,20 @@ async def test_tenant_b_runs_are_never_asked(world: World) -> None:
         uuid.UUID(run_id),
     )
     assert found[0]["cancel_requested"] is False
+
+
+async def test_a_credential_that_cannot_be_read_fails_the_run_never_fetches_without_it(
+    world: World, served: dict[str, Any], scanner: FakeScanner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del scanner
+    a = world.a
+    row = await _drop(world, a)
+    assert (await _set_secret(world, a, row, SECRET)).status_code == 200
+
+    async def unreadable(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401 - the service's own
+        del args, kwargs
+
+    monkeypatch.setattr(runs, "credential_for_run", unreadable)
+    done = await _process(world, a, await _dry_run(world, a, row))
+    assert (done["status"], done["failure"]) == ("failed", file_drop.CREDENTIAL_UNREADABLE)
+    assert served["asked"] == []

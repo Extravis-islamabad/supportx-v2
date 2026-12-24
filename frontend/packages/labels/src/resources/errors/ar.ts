@@ -1298,6 +1298,8 @@ export const ar: LabelResource = {
     'هذا العنوان غير مسموح به من هنا. اطلب من مسؤول التثبيت السماح بمضيفه.',
   'errors.import_file_drop_credential_type':
     'لا يستخدم الملف المجدول إلا رمز API. اضبط بيانات الاعتماد مرة أخرى كرمز API.',
+  'errors.import_file_drop_credential_unreadable':
+    'تعذّرت قراءة بيانات الاعتماد المحفوظة هنا، لذا لم يُجلب الملف. اضبط بيانات الاعتماد مرة أخرى.',
   'errors.import_file_drop_empty': 'لا توجد صفوف في الملف تحت صف العناوين.',
   'errors.import_file_drop_encoded': 'أرسل الخادم الملف مضغوطًا. اطلب تقديمه دون ضغط.',
   'errors.import_file_drop_encoding': 'الملف ليس بترميز النص المختار لهذا المصدر.',

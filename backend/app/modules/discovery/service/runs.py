@@ -209,8 +209,9 @@ async def _read_drop(session: AsyncSession, row: ImportSource) -> file_drop.Drop
     info = await credential_info(session, row.id)
     if info is not None:
         value = await credential_for_run(session, settings, row.id)
-        if value is not None:
-            credential = file_drop.Credential(str(info.secret_type), value)
+        if value is None:  # set but unreadable here: never fetch without it (fail closed)
+            raise file_drop.FileDropRefused(file_drop.CREDENTIAL_UNREADABLE)
+        credential = file_drop.Credential(str(info.secret_type), value)
     content = await file_drop.fetch(
         str(values["url"]),
         credential=credential,
