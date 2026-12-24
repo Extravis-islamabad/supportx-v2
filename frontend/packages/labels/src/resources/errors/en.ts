@@ -1399,6 +1399,8 @@ export const en = {
   'errors.import_identity_inactive':
     "This source's run-as identity is switched off, so nothing was imported.",
   'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
+  'errors.import_restart_needs_match_key':
+    "This import can't start again safely without a match key. Choose a match key and run it again.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
   'errors.import_run_finished': 'This import has already finished.',

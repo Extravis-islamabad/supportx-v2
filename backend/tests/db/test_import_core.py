@@ -702,3 +702,54 @@ async def test_recent_filters_in_sql_and_pages_by_cursor(world: World, widget: A
             assert set(theirs) | set(others) <= {r.id for r in page}  # scope `all`: everyone's
     finally:
         await database.dispose()
+
+
+async def test_a_non_replayable_run_that_dies_reads_again_from_row_one(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """A REST pull can't resume after a row (ADR-061 §3): it reads again from row 1, its counts
+    and its kept rows start again with it (kept once, never twice), and its match key is what
+    stops a record being made twice (the target's upsert; lane A's I3 test with the REST reader)."""
+    a = world.a
+    before = await _counter(world, a)
+    total = domain.BATCH + 30
+    data = [["K0", "bad"]] + [[f"K{i}", f"n{i}"] for i in range(1, total)]
+    widget.crash_after = domain.BATCH - 1  # the second batch's first row kills the worker
+    run_id = await _new_run(world, a, dry_run=False)
+    reader = ListReader(["Key", "Name"], data, replayable=False)
+    with pytest.raises(RuntimeError, match="worker died"):
+        await _process(world, a, run_id, reader)
+    mid = await _run(world, a, run_id)
+    assert (mid["resume_after"], mid["failed_count"]) == (domain.BATCH + 1, 1)
+    assert [k["row_number"] for k in await _kept(world, run_id)] == [2]
+    await _process(world, a, run_id, reader)  # the worker again: the read starts at row 1
+    run = await _run(world, a, run_id)
+    assert (run["status"], run["created_count"], run["failed_count"]) == ("done", total - 1, 1)
+    assert [k["row_number"] for k in await _kept(world, run_id)] == [2]  # once, not twice
+    # Row 1 onward again (this stand-in target has no upsert, so the first batch counts twice).
+    assert await _counter(world, a) == before + (domain.BATCH - 1) + (total - 1)
+
+
+async def test_a_non_replayable_restart_with_no_match_key_applies_nothing(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """With no match key a second read would make every committed row again: the run fails
+    with a labelled code instead, and nothing more is made."""
+    a = world.a
+    before = await _counter(world, a)
+    widget.crash_after = domain.BATCH
+    run_id = await _new_run(world, a, dry_run=False, match_key=None)
+    reader = ListReader(
+        ["Key", "Name"],
+        [[f"K{i}", f"n{i}"] for i in range(domain.BATCH + 30)],
+        replayable=False,
+    )
+    with pytest.raises(RuntimeError, match="worker died"):
+        await _process(world, a, run_id, reader)
+    await _process(world, a, run_id, reader)
+    run = await _run(world, a, run_id)
+    assert (run["status"], run["failure"]) == ("failed", runs.RESTART_NEEDS_MATCH_KEY)
+    assert run["finished_at"] is not None
+    assert await _counter(world, a) == before + domain.BATCH  # the first batch only

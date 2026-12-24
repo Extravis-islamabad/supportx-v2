@@ -1296,6 +1296,8 @@ export const ar: LabelResource = {
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
   'errors.import_identity_inactive': 'هوية التشغيل لهذا المصدر معطلة، لذا لم يُستورد شيء.',
   'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
+  'errors.import_restart_needs_match_key':
+    'لا يمكن إعادة تشغيل هذا الاستيراد بأمان دون مفتاح مطابقة. اختر مفتاح مطابقة ثم شغّله مرة أخرى.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
