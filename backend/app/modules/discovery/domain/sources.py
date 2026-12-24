@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from app.modules.discovery.domain import file_drop
+from app.modules.discovery.domain import file_drop, rest_pull
 
 NAME_MAX = 100  # identity_access's service identity name length: the two stay in step
 IDENTITY_PREFIX = "Import: "  # the run-as identity's name (lane B's condition a)
@@ -92,15 +92,18 @@ def shape_problems(
     """What is wrong with a source's opaque parts (lane B's #1069 and I2 reviews).
 
     Settings are a closed list of keys with bounded values per connector (a file drop's in
-    `file_drop`); a connector without its own list yet (REST until I3) takes none. A value here
+    `file_drop`, a REST pull's in `rest_pull`). A value here
     is stored, answered and kept in field history for good, so a pasted token must never land
     in it: a secret goes through the credential, write-only. Scope is bounded in size and depth.
     """
     found: list[FieldProblem] = []
-    if connector == ConnectorKind.FILE_DROP:
+    rules = {ConnectorKind.FILE_DROP: file_drop.problems, ConnectorKind.REST: rest_pull.problems}
+    known = {kind.value for kind in ConnectorKind}
+    check = rules.get(ConnectorKind(connector)) if connector in known else None
+    if check is not None:
         found += [
             FieldProblem("settings" if p.key == "settings" else f"settings.{p.key}", p.code)
-            for p in file_drop.problems(settings)
+            for p in check(settings)
         ]
     elif settings:
         found.append(FieldProblem("settings", SETTINGS_NOT_ALLOWED))
@@ -119,10 +122,11 @@ def credential_cleared(before: Mapping[str, object], after: Mapping[str, object]
     """
     if before.get("connector") != after.get("connector"):
         return True
+    old, new = _mapping(before.get("settings")), _mapping(after.get("settings"))
     if after.get("connector") == ConnectorKind.FILE_DROP:
-        return file_drop.credential_cleared(
-            _mapping(before.get("settings")), _mapping(after.get("settings"))
-        )
+        return file_drop.credential_cleared(old, new)
+    if after.get("connector") == ConnectorKind.REST:
+        return rest_pull.credential_cleared(old, new)
     return False
 
 

@@ -863,12 +863,19 @@ export const ur: LabelResource = {
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
+  'errors.field.import_rest_match_key_required':
+    'موجودہ ریکارڈز سے ملانے کا طریقہ منتخب کریں: REST سورس کو اس کی ضرورت ہے تاکہ دہرایا گیا رن کوئی ریکارڈ دو بار نہ بنائے۔',
+  'errors.field.import_rest_query_not_allowed':
+    'پتے میں صرف $select، $filter، $top (1 سے 1000)، $orderby اور $count ہو سکتے ہیں۔ باقی کچھ بھی، جیسے کلید یا دستخط، اسناد میں جاتا ہے۔',
+  'errors.field.import_rest_setting_not_for_auth':
+    'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
+  'errors.field.import_source_credential_invalid': 'راز میں نئی سطر نہیں ہو سکتی۔',
   'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
   'errors.field.import_source_schedule_range':
     'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
   'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
   'errors.field.import_source_setting_invalid': 'یہ قدر اجازت شدہ انتخاب میں سے نہیں ہے۔',
-  'errors.field.import_source_setting_required': 'شیڈول شدہ فائل کے لیے یہ بھریں۔',
+  'errors.field.import_source_setting_required': 'یہ بھریں۔',
   'errors.field.import_source_settings_not_allowed':
     'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
   'errors.field.import_source_url_invalid':
@@ -1452,6 +1459,37 @@ export const ur: LabelResource = {
   'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
   'errors.import_reader_missing':
     'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
+  'errors.import_rest_blocked': 'API کا پتا ایسے نیٹ ورک پر ہے جہاں درآمد نہیں پہنچ سکتی۔',
+  'errors.import_rest_credential_missing': 'چلانے سے پہلے سورس کا راز سیٹ کریں۔',
+  'errors.import_rest_credential_type': 'محفوظ کردہ راز اس سائن ان طریقے کے لیے غلط قسم کا ہے۔',
+  'errors.import_rest_credential_unreadable':
+    'محفوظ کردہ راز یہاں پڑھا نہیں جا سکا، اس لیے کچھ نہیں مانگا گیا۔ اسے دوبارہ سیٹ کریں۔',
+  'errors.import_rest_deadline': 'رن میں 10 منٹ سے زیادہ لگے اور یہ رک گیا۔',
+  'errors.import_rest_encoded': 'API نے جواب کمپریس کر کے بھیجا۔ اسے بغیر کمپریشن کے مانگیں۔',
+  'errors.import_rest_fetch_failed': 'API پڑھا نہیں جا سکا۔',
+  'errors.import_rest_http_status': 'API نے درخواست مسترد کر دی۔',
+  'errors.import_rest_insecure': 'API تک محفوظ (https) کنکشن سے پہنچنا ضروری ہے۔',
+  'errors.import_rest_invalid': 'API کا پتا استعمال نہیں ہو سکتا۔',
+  'errors.import_rest_items_missing': 'سورس نے جہاں بتایا وہاں ریکارڈز کی کوئی فہرست نہیں ملی۔',
+  'errors.import_rest_next_link_invalid': 'API کے اگلے صفحے کا پتا استعمال نہیں ہو سکتا۔',
+  'errors.import_rest_next_link_loop':
+    'API نے ایسا صفحہ پتا بھیجا جو پہلے بھیج چکا تھا، اس لیے رن رک گیا۔',
+  'errors.import_rest_next_link_origin':
+    'API نے اگلا صفحہ کسی دوسرے سرور کی طرف بھیجا، اس لیے رن اسناد وہاں بھیجے بغیر رک گیا۔',
+  'errors.import_rest_not_json': 'API کا جواب JSON میں نہیں تھا۔',
+  'errors.import_rest_rate_limited':
+    'API بار بار رفتار کم کرنے کو کہتا رہا، اس لیے رن رک گیا۔ یہ اپنے اگلے وقت پر دوبارہ چلے گا۔',
+  'errors.import_rest_redirect': 'API نے رن کو کہیں اور بھیجنے کی کوشش کی۔ آخری پتا استعمال کریں۔',
+  'errors.import_rest_timeout': 'API نے جواب دینے میں بہت دیر لگائی۔',
+  'errors.import_rest_tls': 'API کے سرٹیفکیٹ پر بھروسا نہیں کیا جا سکا۔',
+  'errors.import_rest_token_invalid': 'سائن ان سرور کا جواب استعمال نہیں ہو سکا۔',
+  'errors.import_rest_token_refused': 'سائن ان سرور نے کلائنٹ آئی ڈی یا راز مسترد کر دیا۔',
+  'errors.import_rest_too_deep': 'API کا جواب پڑھنے کے لیے بہت گہرائی تک جڑا ہوا ہے۔',
+  'errors.import_rest_too_large': 'API نے ایک رن کی حد سے زیادہ ڈیٹا بھیجا۔',
+  'errors.import_rest_too_many_columns': 'ریکارڈز میں درآمد کی حد سے زیادہ فیلڈز ہیں۔',
+  'errors.import_rest_too_many_pages': 'API نے ایک رن کی حد سے زیادہ صفحات بھیجے۔',
+  'errors.import_rest_unauthorized': 'API نے اسناد مسترد کر دیں۔',
+  'errors.import_rest_unreachable': 'API تک پہنچا نہیں جا سکا۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
   'errors.import_row_not_found': 'یہ قطار موجود نہیں۔',
   'errors.import_run_finished': 'یہ درآمد پہلے ہی مکمل ہو چکی ہے۔',

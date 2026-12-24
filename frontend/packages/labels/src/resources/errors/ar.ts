@@ -805,11 +805,18 @@ export const ar: LabelResource = {
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
+  'errors.field.import_rest_match_key_required':
+    'اختر طريقة مطابقة السجلات الموجودة: يحتاجها مصدر REST حتى لا يضيف التشغيل المكرر سجلًا مرتين.',
+  'errors.field.import_rest_query_not_allowed':
+    'لا يُسمح في العنوان إلا بـ $select و$filter و$top (من 1 إلى 1000) و$orderby و$count. أي شيء آخر، مثل مفتاح أو توقيع، يوضع في بيانات الاعتماد.',
+  'errors.field.import_rest_setting_not_for_auth':
+    'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
+  'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
   'errors.field.import_source_scope_too_large': 'النطاق كبير جدًا. اجعله قصيرًا وبسيطًا.',
   'errors.field.import_source_setting_invalid': 'هذه القيمة ليست من الخيارات المسموح بها.',
-  'errors.field.import_source_setting_required': 'املأ هذا الحقل للملف المجدول.',
+  'errors.field.import_source_setting_required': 'املأ هذا الحقل.',
   'errors.field.import_source_settings_not_allowed':
     'لا يقبل هذا المصدر إعدادات بعد. ضع أي سرّ في بيانات اعتماد المصدر بدلًا من ذلك.',
   'errors.field.import_source_url_invalid':
@@ -1340,6 +1347,38 @@ export const ar: LabelResource = {
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
   'errors.import_identity_inactive': 'هوية التشغيل لهذا المصدر معطلة، لذا لم يُستورد شيء.',
   'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
+  'errors.import_rest_blocked': 'عنوان واجهة API على شبكة لا يُسمح للاستيراد بالوصول إليها.',
+  'errors.import_rest_credential_missing': 'عيّن سر المصدر قبل تشغيله.',
+  'errors.import_rest_credential_type':
+    'السر المحفوظ ليس من النوع المناسب لطريقة تسجيل الدخول هذه.',
+  'errors.import_rest_credential_unreadable':
+    'تعذّرت قراءة السر المحفوظ هنا، فلم يُطلب شيء. عيّنه مرة أخرى.',
+  'errors.import_rest_deadline': 'استغرق التشغيل أكثر من 10 دقائق وتوقف.',
+  'errors.import_rest_encoded': 'أرسلت واجهة API إجابتها مضغوطة. اطلبها دون ضغط.',
+  'errors.import_rest_fetch_failed': 'تعذّرت قراءة واجهة API.',
+  'errors.import_rest_http_status': 'رفضت واجهة API الطلب.',
+  'errors.import_rest_insecure': 'يجب الوصول إلى واجهة API عبر اتصال آمن (https).',
+  'errors.import_rest_invalid': 'لا يمكن استخدام عنوان واجهة API.',
+  'errors.import_rest_items_missing': 'لم يُعثر على قائمة سجلات في الموضع الذي يحدده المصدر.',
+  'errors.import_rest_next_link_invalid': 'لا يمكن استخدام عنوان الصفحة التالية من واجهة API.',
+  'errors.import_rest_next_link_loop': 'أرسلت واجهة API عنوان صفحة سبق أن أرسلته، فتوقف التشغيل.',
+  'errors.import_rest_next_link_origin':
+    'وجّهت واجهة API الصفحة التالية إلى خادم آخر، فتوقف التشغيل دون إرسال بيانات الاعتماد إليه.',
+  'errors.import_rest_not_json': 'لم تكن إجابة واجهة API بصيغة JSON.',
+  'errors.import_rest_rate_limited':
+    'طلبت واجهة API الإبطاء مرارًا، فتوقف التشغيل. سيعمل مجددًا في موعده التالي.',
+  'errors.import_rest_redirect':
+    'حاولت واجهة API توجيه التشغيل إلى مكان آخر. استخدم العنوان النهائي.',
+  'errors.import_rest_timeout': 'استغرقت واجهة API وقتًا طويلًا للإجابة.',
+  'errors.import_rest_tls': 'تعذّر الوثوق بشهادة واجهة API.',
+  'errors.import_rest_token_invalid': 'تعذّر استخدام إجابة خادم تسجيل الدخول.',
+  'errors.import_rest_token_refused': 'رفض خادم تسجيل الدخول معرّف العميل أو السر.',
+  'errors.import_rest_too_deep': 'إجابة واجهة API متداخلة بعمق يمنع قراءتها.',
+  'errors.import_rest_too_large': 'أرسلت واجهة API بيانات أكثر مما يسمح به تشغيل واحد.',
+  'errors.import_rest_too_many_columns': 'تحتوي السجلات على حقول أكثر مما يسمح به الاستيراد.',
+  'errors.import_rest_too_many_pages': 'أرسلت واجهة API صفحات أكثر مما يسمح به تشغيل واحد.',
+  'errors.import_rest_unauthorized': 'رفضت واجهة API بيانات الاعتماد.',
+  'errors.import_rest_unreachable': 'تعذّر الوصول إلى واجهة API.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
