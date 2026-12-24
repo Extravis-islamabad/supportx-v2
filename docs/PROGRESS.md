@@ -975,7 +975,7 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
 - [x] I1 Import sources: the `discovery` module (ADR-059 on ADR-061's import core; 0283), merged
   2026-12-23 (#1069): sources with a schedule, run now and dry run, one active run per source, a
   run-as service identity, a write-only credential and run history.
-- [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS), built 2026-12-24: a closed settings list
+- [x] I2 Scheduled file drops (CSV/XLSX over HTTPS), merged 2026-12-24 (#1074): a closed settings list
   (address, type, header row, encoding), the credential bound to the address's origin, the fetch
   through `app/shared/egress` (a download's explicit 25 MiB / 120 s ceilings), scanned before it
   is read, decoded strictly, parsed by `app/shared/sheets`; a removed source's runs stop between
