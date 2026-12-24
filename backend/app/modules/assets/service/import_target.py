@@ -9,11 +9,14 @@ While both paths exist (until S2 retires the old loop), each writes through the 
 services with their version checks, so a run on each never overwrites the other unseen; the
 two share no lock (lane A's condition 4).
 
+A run acts as its actor: a person with their own rights, or a discovery source's service
+identity (ADR-059, WP-065 I3) with the roles an admin gave it. Either way the actor's compiled
+subject is checked for the import right (`require_import`), and every write goes through the
+same services with that subject, so a source changes only what its identity's roles allow.
+
 Not yet (each named in ADR-061's slices):
 - custom fields: the core's `fields()` holds the fixed fields only (S2's screen adds the
   tenant's custom fields);
-- a source's system identity (discovery I1): a run acts as a person; a system actor's rows are
-  refused with `import_person_needed` until I1 gives assets a system Subject;
 - a duplicate key in one file: the core refuses the later row (`duplicate_in_file`, §4), where
   the old job applied it after the first row.
 """
@@ -51,7 +54,6 @@ from app.modules.identity_access import Subject, subject_for
 from app.shared.imports.domain import (
     NOT_MAPPED,
     FieldSpec,
-    ImportActorType,
     ImportDecision,
     ImportOutcome,
     Limits,
@@ -122,14 +124,27 @@ class AssetsTarget:
         self, session: AsyncSession, actor: ImportActor, context: RunContext
     ) -> Prepared:
         """The importer and the run's own lookups; refused rows when the run can't apply."""
-        if actor.actor_type is not ImportActorType.USER:
-            return Prepared(None, None, Problem("row", PERSON_NEEDED))
+        subject = await self._importer(session, actor, context)
+        if isinstance(subject, Problem):
+            return Prepared(None, None, subject)
+        return Prepared(subject, Lookups(tenant=actor.tenant_id, requester=actor.actor_id))
+
+    async def _importer(
+        self, session: AsyncSession, actor: ImportActor, context: RunContext
+    ) -> Subject | Problem:
+        """The actor's subject as it stands now, or the problem every row then has.
+
+        A person, or a source's identity (a user row of type service): its subject is compiled
+        from the roles given to it now, and one switched off gets the subject that may do
+        nothing. Compiled again for every batch (lane B's I3 review, 4): a role taken away
+        mid-run stops the next batch, not the next run.
+        """
         subject = await subject_for(session, actor.tenant_id, actor.actor_id)
         try:
             require_import(subject, self.kind, ImportMode(context.mode.value))
         except PermissionDenied as refused:
-            return Prepared(None, None, Problem("row", refused.instance_code))
-        return Prepared(subject, Lookups(tenant=actor.tenant_id, requester=actor.actor_id))
+            return Problem("row", refused.instance_code)
+        return subject
 
     async def check(
         self,
@@ -151,9 +166,12 @@ class AssetsTarget:
         rows: Sequence[RowInput],
     ) -> Sequence[RowResult]:
         """The rows through `apply_rows`, the old job's own path; those left over go next batch."""
-        del actor
         if prepared.refused is not None or prepared.subject is None or prepared.lookups is None:
             return _failed(rows, prepared.refused or Problem("row", PERSON_NEEDED))
+        subject = await self._importer(session, actor, context)
+        if isinstance(subject, Problem):
+            return _failed(rows, subject)
+        lookups = prepared.lookups
         mode, match = ImportMode(context.mode.value), self._match(context)
         needed = required_fields(self.kind, match, mode)
         results: dict[int, RowResult] = {}
@@ -169,12 +187,12 @@ class AssetsTarget:
                 batch.append((row.number, dict(row.values)))
         if batch:
             how = RowRules(
-                subject=prepared.subject,
+                subject=subject,
                 kind=self.kind,
                 mode=mode,
                 match_on=match,
                 dry_run=context.dry_run,
-                lookups=prepared.lookups,
+                lookups=lookups,
                 deadline=time.monotonic() + BATCH_SECONDS,
             )
             tally = Tally(problems=[])
