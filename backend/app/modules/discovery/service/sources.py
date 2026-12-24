@@ -47,6 +47,7 @@ from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Change, record_changes
 from app.shared.imports import domain as core
+from app.shared.imports import scheduling
 from app.shared.imports.ports import target as registered_target
 
 VIEW = "discovery.view"
@@ -314,6 +315,8 @@ async def remove_source(
     credential outlive it. Its past runs stay with the core (their own retention, ADR-061 §10).
     """
     row = await SourceRepository(session).soft_delete(source_id, expected_version=expected_version)
+    # A run already going stops at its next batch, a queued one at its first (lane B's I2 rule).
+    await scheduling.cancel_source_runs(session, row.id, tenant_id=row.tenant_id)
     await set_service_identity_active(
         session, row.service_identity_id, active=False, source="import"
     )
