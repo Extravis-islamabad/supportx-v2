@@ -185,9 +185,42 @@ describe('console: assets', () => {
       expect(fake.find('POST', '/api/v1/assets')).toHaveLength(1);
     });
     const [sent] = fake.find('POST', '/api/v1/assets');
-    expect(sent?.body).toEqual({ name: 'Finance laptop', product_id: asset.product_id });
+    // VMQA-35: priced in the tenant's base currency (USD in the fake settings) unless changed.
+    expect(sent?.body).toEqual({
+      name: 'Finance laptop',
+      product_id: asset.product_id,
+      currency: 'USD',
+    });
     expect(sent?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByTestId('asset-tabs')).toBeTruthy();
+  });
+
+  it('VMQA-35: a new asset starts in the base currency; another one or none can be chosen', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({
+      'GET /api/v1/assets/products': {
+        body: page([{ id: asset.product_id, product_type_id: type.id, name: 'XPS 13' }]),
+      },
+      'POST /api/v1/assets': { status: 201, body: asset },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-add'));
+    const currency = await screen.findByLabelText<HTMLInputElement>('Currency');
+    await waitFor(() => {
+      expect(currency.value).toBe('USD');
+    });
+    fireEvent.change(currency, { target: { value: '' } });
+    fireEvent.change(screen.getByTestId('asset-name'), { target: { value: 'Loaner' } });
+    expect(screen.getByLabelText<HTMLInputElement>('Currency').value).toBe('');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Product' }));
+    fireEvent.click(await screen.findByTitle('XPS 13'));
+    fireEvent.click(screen.getByTestId('asset-add-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/assets')).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', '/api/v1/assets');
+    expect(sent?.body).toEqual({ name: 'Loaner', product_id: asset.product_id });
   });
 
   it('the product picker searches the server by name, manufacturer or part number', async () => {
