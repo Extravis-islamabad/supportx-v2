@@ -118,3 +118,15 @@ Other rules:
 - Discovery depends on #988's `start_scheduled`, `runs_of_source`, `register_reader` and `ReaderRefused`. I1's PR opens after #988 is on main.
 - A new connector is a reader registered for a new `source_kind` code, plus its settings check. The core is untouched.
 - The identity's roles bound what any run of that source can change. An admin with `discovery.manage` steers a run through its mapping, which is why that right defaults to tenant admins only.
+
+## I2: the file drop (2026-12-24)
+
+Agreed with lane B (I2 conditions 1 to 8) and lane C (`cancel_source_runs`, the `prepare()` follow-up):
+
+- **HTTPS only.** SFTP waits for the product owner: it needs an SSH library outside CLAUDE.md §3.
+- **Settings per connector are a closed list with bounded values.** A file drop takes `url`, `format`, `header_row` and `encoding`; REST takes none until I3. No query string (a signed URL's token is a secret) and no user name or password in the address. The credential is the only place for a secret.
+- **The credential is bound to the address's origin.** A new scheme, host or port, or a new connector, forgets it in the same transaction.
+- **Fetches go only through `app/shared/egress`.** Internal hosts need the installation's allow-list (`egress_allow`), never a source-level exception. A download asks explicitly for more than egress's defaults (ceilings 25 MiB and 120 s; a file drop asks for the import's own 5 MiB and 60 s). No content coding is accepted.
+- **The file is untrusted.** It is scanned first (fail closed), its kind sniffed, its text decoded strictly, and it is parsed only by `app/shared/sheets`. Failures are labelled codes only.
+- **One run per source.** A removed source's runs stop between batches through the core's `cancel_source_runs`.
+- **Known cost, with a follow-up:** the download happens inside the reader call, while the core holds the run's row lock (at most 60 s). A core `prepare()` step before the lock removes that (lane C).

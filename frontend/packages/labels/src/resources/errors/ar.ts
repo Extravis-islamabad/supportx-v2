@@ -794,8 +794,14 @@ export const ar: LabelResource = {
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
   'errors.field.import_source_scope_too_large': 'النطاق كبير جدًا. اجعله قصيرًا وبسيطًا.',
+  'errors.field.import_source_setting_invalid': 'هذه القيمة ليست من الخيارات المسموح بها.',
+  'errors.field.import_source_setting_required': 'املأ هذا الحقل للملف المجدول.',
   'errors.field.import_source_settings_not_allowed':
     'لا يقبل هذا المصدر إعدادات بعد. ضع أي سرّ في بيانات اعتماد المصدر بدلًا من ذلك.',
+  'errors.field.import_source_url_invalid':
+    'أدخل عنوانًا يبدأ بـ https:// دون اسم مستخدم أو كلمة مرور أو جزء بعد #.',
+  'errors.field.import_source_url_query_not_allowed':
+    'احذف الجزء الذي بعد ?. استخدم بيانات الاعتماد لأي رمز.',
   'errors.field.import_target_unknown': 'لا يمكن استيراد هذا النوع من السجلات هنا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
@@ -1288,6 +1294,30 @@ export const ar: LabelResource = {
     'تعذرت قراءة مجموعات تسجيل الدخول الآن. حاول تسجيل الدخول مرة أخرى بعد قليل.',
   'errors.import_cell_too_long': 'إحدى خلايا الملف طويلة جدًا.',
   'errors.import_connector_unavailable': 'لا يمكن لاتصال هذا المصدر القراءة بعد. اطلب من المسؤول.',
+  'errors.import_file_drop_blocked':
+    'هذا العنوان غير مسموح به من هنا. اطلب من مسؤول التثبيت السماح بمضيفه.',
+  'errors.import_file_drop_credential_type':
+    'لا يستخدم الملف المجدول إلا رمز API. اضبط بيانات الاعتماد مرة أخرى كرمز API.',
+  'errors.import_file_drop_credential_unreadable':
+    'تعذّرت قراءة بيانات الاعتماد المحفوظة هنا، لذا لم يُجلب الملف. اضبط بيانات الاعتماد مرة أخرى.',
+  'errors.import_file_drop_empty': 'لا توجد صفوف في الملف تحت صف العناوين.',
+  'errors.import_file_drop_encoded': 'أرسل الخادم الملف مضغوطًا. اطلب تقديمه دون ضغط.',
+  'errors.import_file_drop_encoding': 'الملف ليس بترميز النص المختار لهذا المصدر.',
+  'errors.import_file_drop_fetch_failed': 'تعذّر جلب الملف.',
+  'errors.import_file_drop_format_mismatch':
+    'الملف ليس من النوع المختار لهذا المصدر (CSV أو Excel).',
+  'errors.import_file_drop_http_status': 'رفض الخادم إرسال الملف.',
+  'errors.import_file_drop_infected': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_file_drop_insecure': 'يجب أن يصل الملف عبر اتصال آمن (https).',
+  'errors.import_file_drop_invalid': 'لا يمكن استخدام عنوان الملف.',
+  'errors.import_file_drop_redirect':
+    'أرسل الخادم الملف إلى مكان آخر. استخدم العنوان النهائي للملف.',
+  'errors.import_file_drop_scanner_unavailable':
+    'تعذّر على فاحص الفيروسات فحص الملف، لذا لم تتم قراءته. ستتم المحاولة في التشغيل التالي.',
+  'errors.import_file_drop_timeout': 'استغرق الخادم وقتًا طويلًا لإرسال الملف.',
+  'errors.import_file_drop_tls': 'تعذّر الوثوق بشهادة الخادم.',
+  'errors.import_file_drop_too_large': 'الملف أكبر مما يسمح به الاستيراد.',
+  'errors.import_file_drop_unreachable': 'تعذّر الوصول إلى الخادم.',
   'errors.import_file_empty': 'لا يحتوي الملف على صفوف.',
   'errors.import_file_not_readable':
     'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel (.xlsx) وحاول مرة أخرى.',
@@ -1310,6 +1340,8 @@ export const ar: LabelResource = {
   'errors.import_source_no_credential': 'لم تُعيَّن بيانات اعتماد لهذا المصدر بعد.',
   'errors.import_source_not_found': 'لم يعد مصدر الاستيراد هذا موجودًا.',
   'errors.import_source_paused': 'هذا المصدر متوقف. شغّله لتتمكن من تشغيله.',
+  'errors.import_source_setting_invalid':
+    'لم تعد إعدادات ملف هذا المصدر صالحة. عدّل المصدر واحفظه مرة أخرى.',
   'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
   'errors.import_target_unavailable': 'لم يعد هذا النوع من الاستيراد متاحاً.',
   'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',

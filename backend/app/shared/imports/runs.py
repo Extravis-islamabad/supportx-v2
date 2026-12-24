@@ -153,6 +153,9 @@ async def process(
         run = await session.get(ImportRun, run_id, with_for_update=True)
         if run is None or ImportRunStatus(run.status) not in domain.ACTIVE:
             return
+        if run.cancel_requested:  # asked before it started (a removed source): nothing read
+            await _cancelled(session, run)
+            return
         found = target(run.target)
         if found is None:
             await _fail(session, run, TARGET_GONE)

@@ -854,8 +854,14 @@ export const en = {
   'errors.field.import_source_schedule_range':
     'Choose a schedule between once an hour and once a week.',
   'errors.field.import_source_scope_too_large': 'The scope is too large. Keep it short and simple.',
+  'errors.field.import_source_setting_invalid': "This value isn't one of the allowed choices.",
+  'errors.field.import_source_setting_required': 'Fill this in for a scheduled file.',
   'errors.field.import_source_settings_not_allowed':
     "This source takes no settings yet. Put a secret in the source's credential instead.",
+  'errors.field.import_source_url_invalid':
+    'Enter an https:// address with no user name, password or # part.',
+  'errors.field.import_source_url_query_not_allowed':
+    'Remove the part after ?. Use the credential for any token.',
   'errors.field.import_target_unknown': "This kind of record can't be imported here.",
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
@@ -1390,6 +1396,31 @@ export const en = {
   'errors.import_cell_too_long': 'A cell in the file is too long.',
   'errors.import_connector_unavailable':
     "This source's connection can't read yet. Ask an administrator.",
+  'errors.import_file_drop_blocked':
+    "This address isn't allowed from here. Ask the installation's administrator to allow its host.",
+  'errors.import_file_drop_credential_type':
+    'A scheduled file can only use an API token. Set the credential again as an API token.',
+  'errors.import_file_drop_credential_unreadable':
+    "The saved credential couldn't be read here, so the file was not fetched. Set the credential again.",
+  'errors.import_file_drop_empty': 'The file had no rows below its header row.',
+  'errors.import_file_drop_encoded':
+    'The server sent the file compressed. Ask for it to be served uncompressed.',
+  'errors.import_file_drop_encoding': "The file isn't in the text encoding chosen for this source.",
+  'errors.import_file_drop_fetch_failed': 'The file could not be fetched.',
+  'errors.import_file_drop_format_mismatch':
+    "The file isn't the kind chosen for this source (CSV or Excel).",
+  'errors.import_file_drop_http_status': 'The server refused to send the file.',
+  'errors.import_file_drop_infected': 'The file looks unsafe and was not read.',
+  'errors.import_file_drop_insecure': 'The file must come over a secure (https) connection.',
+  'errors.import_file_drop_invalid': "The file's address can't be used.",
+  'errors.import_file_drop_redirect':
+    "The server sent the file somewhere else. Use the file's final address.",
+  'errors.import_file_drop_scanner_unavailable':
+    "The virus scanner couldn't check the file, so it was not read. It will be tried on the next run.",
+  'errors.import_file_drop_timeout': 'The server took too long to send the file.',
+  'errors.import_file_drop_tls': "The server's certificate couldn't be trusted.",
+  'errors.import_file_drop_too_large': 'The file is larger than an import allows.',
+  'errors.import_file_drop_unreachable': "The server couldn't be reached.",
   'errors.import_file_empty': 'The file has no rows.',
   'errors.import_file_not_readable':
     "The file can't be read. Save it as CSV or Excel (.xlsx) and try again.",
@@ -1413,6 +1444,8 @@ export const en = {
   'errors.import_source_no_credential': 'No credential is set for this source yet.',
   'errors.import_source_not_found': 'This import source no longer exists.',
   'errors.import_source_paused': 'This source is switched off. Switch it on to run it.',
+  'errors.import_source_setting_invalid':
+    "This source's file settings are no longer valid. Edit the source and save it again.",
   'errors.import_target_not_found': "You can't import into this here.",
   'errors.import_target_unavailable': 'This kind of import is no longer available.',
   'errors.import_too_many_columns': 'The file has too many columns.',

@@ -97,6 +97,7 @@ function api(me = MANAGER, row = source()) {
         status: 404,
         body: { code: 'import_source_no_credential' },
       },
+      [`PUT ${SOURCES}/${ID}`]: { body: { ...row, version: row.version + 1 } },
       [`PUT ${SOURCES}/${ID}/credential`]: {
         body: source({ ...row, has_credential: true, version: 4 }),
       },
@@ -211,6 +212,57 @@ describe('console: import sources', () => {
     await waitFor(() => {
       const asked = fake.find('POST', `${SOURCES}/${ID}/runs`)[0];
       expect(asked?.url.searchParams.get('dry_run')).toBe('true');
+    });
+  });
+
+  it('a scheduled file asks only its address, type, header row and encoding (WP-065 I2)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const drop = {
+      url: 'https://epm.example.com/export/assets.csv',
+      format: 'csv',
+      header_row: 1,
+      encoding: 'utf-8',
+    };
+    const fake = api(MANAGER, source({ connector: 'file_drop', settings: drop }));
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    fireEvent.click(await screen.findByTestId('import-source-edit'));
+    const fields = await screen.findByTestId('import-source-file-drop');
+    // The shared reader takes the first sheet and finds a CSV's separator: neither is asked.
+    expect(fields.textContent).toContain('The first sheet of an Excel file is read');
+    expect(within(fields).queryByText(/sheet name|delimiter/i)).toBeNull();
+    expect(fields.textContent).toContain('forgets the saved credential');
+    const url = within(fields).getByTestId<HTMLInputElement>('import-source-url');
+    expect(url.value).toBe(drop.url);
+    expect(url.getAttribute('dir')).toBe('ltr');
+    fireEvent.change(url, { target: { value: ' https://epm.example.com/export/all.csv ' } });
+    fireEvent.change(within(fields).getByTestId('import-source-header-row'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      const sent = fake.find('PUT', `${SOURCES}/${ID}`)[0];
+      expect(sent?.body).toMatchObject({
+        connector: 'file_drop',
+        settings: { ...drop, url: 'https://epm.example.com/export/all.csv', header_row: 3 },
+      });
+      expect(sent?.headers.get('If-Match')).toBe('"3"');
+    });
+  });
+
+  it('a REST source sends no settings and shows no file fields', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api();
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    fireEvent.click(await screen.findByTestId('import-source-edit'));
+    await screen.findByTestId('import-source-dialog');
+    expect(screen.queryByTestId('import-source-file-drop')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(fake.find('PUT', `${SOURCES}/${ID}`)[0]?.body).toMatchObject({ settings: {} });
     });
   });
 
