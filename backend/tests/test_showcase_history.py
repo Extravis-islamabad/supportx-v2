@@ -1,0 +1,82 @@
+"""The showcase history's plan (coordinator, 2026-12-24): its spread, its keys. Pure, no I/O."""
+
+from collections import Counter
+from datetime import UTC, datetime
+
+import pytest
+
+from tooling import showcase_history as history
+from tooling import showcase_lane_a as lane_a
+from tooling import showcase_seed as seed
+
+NOW = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+
+
+def test_twelve_months_before_this_one_oldest_first() -> None:
+    plans = history.plan(NOW)
+    months = sorted({p.month for p in plans})
+    assert months == [f"2025-{m:02d}" for m in range(12, 13)] + [
+        f"2026-{m:02d}" for m in range(1, 12)
+    ]
+    assert all(p.start < datetime(2026, 12, 1, tzinfo=UTC) for p in plans)
+    assert all(p.start.strftime("%Y-%m") == p.month for p in plans)
+
+
+def test_the_volumes_the_coordinator_asked_for() -> None:
+    kinds = Counter(p.kind for p in history.plan(NOW))
+    assert 800 <= kinds["incident"] <= 950  # ~900 over a year
+    assert 280 <= kinds["request"] <= 380  # ~30 a month
+    assert kinds["change"] == 96  # ~100
+    newest = Counter(p.kind for p in history.plan(NOW) if p.month == "2026-11")
+    oldest = Counter(p.kind for p in history.plan(NOW) if p.month == "2025-12")
+    assert newest["incident"] > oldest["incident"]  # a trend, not a flat line
+
+
+def test_priorities_breaches_and_majors_are_spread_as_asked() -> None:
+    incidents = [p for p in history.plan(NOW) if p.kind == "incident"]
+    share = Counter(p.priority for p in incidents)
+    total = len(incidents)
+    assert 0.03 <= share["p1"] / total <= 0.08
+    assert 0.11 <= share["p2"] / total <= 0.19
+    breaches = sum(p.breach for p in incidents) / total
+    assert 0.05 <= breaches <= 0.10
+    majors = [p for p in incidents if p.major]
+    assert 2 <= len(majors) <= 4  # a handful
+    assert all(p.priority == "p1" for p in majors)
+    for p in incidents:  # urgency and impact give the planned priority by the matrix
+        assert (p.urgency, p.impact) in history.PRIORITY_INPUTS[p.priority]
+        low, high = history.PAST_HOURS if p.breach else history.WITHIN_HOURS[p.priority]
+        assert low <= p.hours <= high
+
+
+def test_changes_include_a_few_failed_or_backed_out() -> None:
+    outcomes = Counter(p.outcome for p in history.plan(NOW) if p.kind == "change")
+    assert 1 <= outcomes["failed"] + outcomes["backed_out"] <= 10
+    assert outcomes["successful"] > 70
+
+
+def test_the_plan_is_stable_so_a_rerun_makes_nothing() -> None:
+    later_same_month = datetime(2026, 12, 30, 23, 0, tzinfo=UTC)
+    assert history.plan(NOW) == history.plan(later_same_month)
+    keys = [p.key for p in history.plan(NOW)]
+    assert len(keys) == len(set(keys))
+
+
+def test_work_happens_on_the_banks_working_days_and_hours() -> None:
+    for p in history.plan(NOW, months=2):
+        assert p.start.weekday() not in (4, 5)
+        assert 8 <= p.start.hour < 16
+
+
+def test_no_history_subject_is_one_step_seven_picks_as_the_base_seeds() -> None:
+    """Freshen picks the base seed's records by subject: a history record is never one."""
+    base = {s for s, *_ in seed.SUBJECTS} | set(lane_a.BOARD_SUBJECTS)
+    base |= {s for s, *_ in (*lane_a.REQUESTS, *lane_a.LOCAL_REQUESTS)} | lane_a.FIRST_SUBJECTS
+    ours = {s for s, _ in history.INCIDENT_SUBJECTS} | set(history.REQUEST_SUBJECTS)
+    assert not ours & base
+
+
+@pytest.mark.parametrize("months", [0, history.MONTHS_MAX + 1])
+def test_months_are_bounded(months: int) -> None:
+    with pytest.raises(ValueError, match="history months"):
+        history.plan(NOW, months)
