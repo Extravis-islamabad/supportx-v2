@@ -80,3 +80,17 @@ def test_no_history_subject_is_one_step_seven_picks_as_the_base_seeds() -> None:
 def test_months_are_bounded(months: int) -> None:
     with pytest.raises(ValueError, match="history months"):
         history.plan(NOW, months)
+
+
+def test_the_months_setting_defaults_to_twelve_and_is_bounded() -> None:
+    assert seed.history_months({}) == history.MONTHS_DEFAULT
+    assert seed.history_months({seed.HISTORY_MONTHS_ENV: " 6 "}) == 6
+    for bad in ("0", "25", "six", "-3", "1.5"):
+        with pytest.raises(seed.SeedError, match=seed.HISTORY_MONTHS_ENV):
+            seed.history_months({seed.HISTORY_MONTHS_ENV: bad})
+
+
+def test_the_bank_tenant_never_runs_the_history_step() -> None:
+    """Coordinator, 12-24: the showcase only."""
+    assert seed.Step.HISTORY in seed.SHOWCASE.steps
+    assert seed.Step.HISTORY not in seed.BANK.steps

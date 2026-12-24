@@ -87,6 +87,7 @@ from app.shared.api.idempotency import REPLAYED_HEADER
 from tooling import showcase_assets as assets
 from tooling import showcase_bank as bank
 from tooling import showcase_cmdb as cmdb
+from tooling import showcase_history as history
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_procurement as procurement
 from tooling.keycloak_theme import admin_token
@@ -309,6 +310,7 @@ class Step(StrEnum):
     PURCHASING = "purchasing"
     # D-242: Northwind's own data (PKR, its roles, cost centres, products, Dell contract).
     BANK = "bank"
+    HISTORY = "history"  # a year of past work for the dashboards (showcase_history)
     BACKDATE = "backdate"  # step 5
     SLA_FROM_CREATION = "sla_from_creation"  # step 6
     FRESHEN = "freshen"  # step 7
@@ -1759,6 +1761,7 @@ class Report:
     cmdb: int = 0  # CI types, CIs, relationships, views, subscribers, a rule (showcase_cmdb)
     po_numbering: bool = False  # D-234: PO-YYYY-NNNN saved now
     purchasing: list[str] = field(default_factory=list)  # roles, vendors, contracts (WP-065)
+    history: list[str] = field(default_factory=list)  # what the history step made and moved
     backdated: int = 0
     freshened: int = 0  # step 7: seed records moved to read as of today
     # Between the steps only: step 6's candidates and who acts.
@@ -1906,6 +1909,17 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 vendor_names=procurement.VENDORS,
                 contracts=bank.CONTRACTS,
             )
+        if Step.HISTORY in steps:
+            await fill_history(
+                settings,
+                client,
+                people=people,
+                groups=groups,
+                signed_in=signed_in,
+                report=report,
+                profile=profile,
+                months=history_months(os.environ),
+            )
         report.admin_id = signed_in[profile.admin.email]
         if Step.SLA_FROM_CREATION in steps:
             # Only the seed's own incidents (lane C's shared definition), never others; step 6
@@ -2017,6 +2031,185 @@ async def sla_from_creation(
     finally:
         await database.dispose()
     return changed
+
+
+async def _rebase_and_stamp(
+    session: Any,  # noqa: ANN401 - a tenant AsyncSession
+    code: str,
+    record_id: uuid.UUID,
+    *,
+    now: datetime,
+    tenant_id: uuid.UUID,
+) -> None:
+    """Set a moved record's open clocks right (`sla.rebase`) and stamp them on the record."""
+    stamp = await sla.rebase(session, code, record_id, now=now)
+    await session.execute(
+        text(
+            "UPDATE work_items SET first_response_due_at = :frd,"
+            " resolution_due_at = :rd, first_response_sla_state = :frs,"
+            " resolution_sla_state = :rs, first_response_breached = :frb,"
+            " resolution_breached = :rb, updated_at = :now, version = version + 1"
+            " WHERE tenant_id = :t AND id = :id"
+            " AND (first_response_due_at, resolution_due_at, first_response_sla_state,"
+            "      resolution_sla_state, first_response_breached, resolution_breached)"
+            "     IS DISTINCT FROM (:frd, :rd, :frs, :rs, :frb, :rb)"
+        ),
+        {
+            "frd": stamp.first_response_due_at,
+            "rd": stamp.resolution_due_at,
+            "frs": stamp.first_response_sla_state,
+            "rs": stamp.resolution_sla_state,
+            "frb": stamp.first_response_breached,
+            "rb": stamp.resolution_breached,
+            "now": now,  # stamped again now (QA WP-029 BUG-05: every write)
+            "t": tenant_id,
+            "id": record_id,
+        },
+    )
+
+
+# --- 4b. History (coordinator, 2026-12-24) -----------------------------------------------------
+
+HISTORY_MONTHS_ENV = "SUPPORTX_SHOWCASE_HISTORY_MONTHS"
+
+
+def history_months(env: Mapping[str, str]) -> int:
+    """How many months of history to make: the environment's number, else the default."""
+    raw = env.get(HISTORY_MONTHS_ENV, "").strip()
+    if not raw:
+        return history.MONTHS_DEFAULT
+    if not raw.isdigit() or not 1 <= int(raw) <= history.MONTHS_MAX:
+        msg = f"{HISTORY_MONTHS_ENV} must be a whole number within 1..{history.MONTHS_MAX}"
+        raise SeedError(msg)
+    return int(raw)
+
+
+async def _move_each(
+    migrator_url: str, deltas: Mapping[uuid.UUID, timedelta], profile: Profile
+) -> int:
+    """Move each record by its own delta (step 5's shift: every timestamp of it and its rows).
+
+    Only the ids given, which the caller made in this run; the profile's tenant only.
+    """
+    if not deltas:
+        return 0
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            await conn.execute(
+                "CREATE TEMP TABLE showcase_shift (id uuid PRIMARY KEY, delta interval)"
+                " ON COMMIT DROP"
+            )
+            await conn.executemany(
+                "INSERT INTO showcase_shift (id, delta) VALUES ($1, $2)", list(deltas.items())
+            )
+            return await _shift(conn, tenant_id=profile.tenant_id)
+    finally:
+        await conn.close()
+
+
+async def _created_at(
+    migrator_url: str, ids: Sequence[uuid.UUID], profile: Profile
+) -> dict[uuid.UUID, datetime]:
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            rows = await conn.fetch(
+                "SELECT id, created_at FROM work_items"
+                " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+                profile.tenant_id,
+                list(ids),
+            )
+        return {r["id"]: r["created_at"] for r in rows}
+    finally:
+        await conn.close()
+
+
+async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
+    settings: Settings,
+    client: httpx.AsyncClient,
+    *,
+    people: Mapping[str, str],
+    groups: Mapping[str, str],
+    signed_in: Mapping[str, uuid.UUID],
+    report: "Report",
+    profile: Profile = SHOWCASE,
+    months: int = history.MONTHS_DEFAULT,
+    now: datetime | None = None,
+) -> history.HistoryMade:
+    """The history step: make and work each planned record, age it, resolve it, place it.
+
+    Its own API helper (its own list of what it made now), so step 5 never moves a history
+    record; only the ids made in this run are aged and placed.
+    """
+    migrator = settings.migration_database_url
+    database = Database.from_settings(settings)
+    if migrator is None or database is None:
+        msg = "SUPPORTX_MIGRATION_DATABASE_URL and SUPPORTX_DATABASE_URL must be set"
+        raise SeedError(msg)
+    moment = now or datetime.now(UTC)
+    admin_id = signed_in[profile.admin.email]
+    api = Api(client, admin_id, [])
+    technicians: dict[str, list[str]] = {name: [] for name in groups}
+    for person in profile.people:
+        for group in person.groups:
+            technicians[group].append(people[person.email])
+    for email, gs in profile.sign_in_groups.items():
+        for group in gs:
+            technicians[group].append(str(signed_in[email]))
+    personas = [str(signed_in[p.email]) for p in (profile.requester, profile.new_starter)]
+    cast = history.Cast(
+        requesters=[people[p.email] for p in profile.people if p.user_type == "requester"],
+        personas=personas,
+        technicians={name: pool for name, pool in technicians.items() if pool},
+        groups=groups,
+        signed_in=frozenset(str(u) for u in signed_in.values()),
+        approver=str(signed_in[profile.technician.email]),
+    )
+    incident_rules = await catalogue(api)
+    request_rules = await catalogue(api, lane_a.SR)
+    made = await history.ensure_history(
+        api,
+        approver=api.as_user(signed_in[profile.technician.email]),
+        rules=incident_rules,
+        request_rules=request_rules,
+        cast=cast,
+        plans=history.plan(moment, months),
+        key=profile.key,
+    )
+    worked = [*made.incidents, *made.requests]
+    url = migrator.get_secret_value()
+    # Aged by their planned time, so resolving now takes that long; clocks set from their start.
+    await _move_each(url, {i: -timedelta(hours=p.hours) for i, p in worked}, profile)
+    try:
+        for record_id, planned in worked:
+            code = "incident" if planned.kind == "incident" else "service_request"
+            async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
+                await _rebase_and_stamp(
+                    session, code, record_id, now=moment, tenant_id=profile.tenant_id
+                )
+    finally:
+        await database.dispose()
+    await history.resolve_incidents(api, incident_rules, made.incidents)
+    await history.resolve_requests(api, request_rules, made.requests)
+    # Placed in their months: each creation lands on its planned start, its life with it.
+    created = await _created_at(url, [i for i, _ in made.all], profile)
+    placed = await _move_each(
+        url, {i: p.start - created[i] for i, p in made.all if i in created}, profile
+    )
+    report.history = [
+        f"{len(made.incidents)} incidents ({made.majors} major)",
+        f"{len(made.requests)} service requests",
+        f"{len(made.changes)} changes",
+        f"{placed} placed in their months",
+    ]
+    return made
 
 
 # --- 7. Fresh dates (Haider, 2026-11-10) ------------------------------------------------------
@@ -2159,29 +2352,8 @@ async def freshen(
             # an earlier move is finished by the next run; on clocks already right it changes
             # nothing.
             for record_id, code in owned:
-                stamp = await sla.rebase(session, code, record_id, now=now)
-                await session.execute(
-                    text(
-                        "UPDATE work_items SET first_response_due_at = :frd,"
-                        " resolution_due_at = :rd, first_response_sla_state = :frs,"
-                        " resolution_sla_state = :rs, first_response_breached = :frb,"
-                        " resolution_breached = :rb, updated_at = :now, version = version + 1"
-                        " WHERE tenant_id = :t AND id = :id"
-                        " AND (first_response_due_at, resolution_due_at, first_response_sla_state,"
-                        "      resolution_sla_state, first_response_breached, resolution_breached)"
-                        "     IS DISTINCT FROM (:frd, :rd, :frs, :rs, :frb, :rb)"
-                    ),
-                    {
-                        "frd": stamp.first_response_due_at,
-                        "rd": stamp.resolution_due_at,
-                        "frs": stamp.first_response_sla_state,
-                        "rs": stamp.resolution_sla_state,
-                        "frb": stamp.first_response_breached,
-                        "rb": stamp.resolution_breached,
-                        "now": now,  # stamped again now (QA WP-029 BUG-05: every write)
-                        "t": profile.tenant_id,
-                        "id": record_id,
-                    },
+                await _rebase_and_stamp(
+                    session, code, record_id, now=now, tenant_id=profile.tenant_id
                 )
     finally:
         await database.dispose()
@@ -2240,6 +2412,7 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f" {report.problems}; rules made now: {report.rules}; managers set now:"
         f" {report.managers}; catalog items featured now: {report.featured}\n"
         f"  incidents moved into the past 30 days now: {report.backdated}\n"
+        f"  history made now: {'; '.join(report.history) or 'nothing (all present)'}\n"
         f"  sign in as {profile.admin.email} or {profile.technician.email}"
         f" with ${profile.password_env}\n"
     )
