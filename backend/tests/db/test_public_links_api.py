@@ -1,10 +1,14 @@
-"""E-mailed approval links without sign-in (D-132; lane B's conditions and review points).
+"""E-mailed approval links without sign-in (D-132, D-244; lane B's conditions and review points).
 
 Real PostgreSQL with RLS. Anonymous calls on the tenant's own address: the token stands for its
-recipient. Opening never acts; one use; 72 hours; a rejection needs a reason; the tenant's
-"require sign-in for approvals" takes effect at once, also for links already sent; another
-tenant's address finds nothing; a link the step no longer needs is spent; refused uses are
-capped; no token in any log line.
+recipient. Opening never acts; one use; 72 hours; a rejection needs a reason; another tenant's
+address finds nothing; a link the step no longer needs is spent; refused uses are capped; no
+token in any log line.
+
+D-244 (Haider 12-24): sign-in is the default for every approval link, and link-only is allowed
+only for a low-risk catalogue item under a tenant setting, whose definition is still to come.
+So these tests of the no-sign-in path stand that exception in (`link_only_stand_in`), except the
+one that proves the real rule: every link asks for sign-in today.
 """
 
 import uuid
@@ -17,6 +21,7 @@ from sqlalchemy import select
 
 from app.core.tenancy import TenantContext
 from app.modules.work_items.infra.models import WorkItemApproval
+from app.modules.work_items.service import approvals as approval_engine
 from app.modules.work_items.service.approvals import issue_links
 from app.shared.action_links.domain import MAX_FAILED_USES
 from tests.app_state import set_state
@@ -31,6 +36,22 @@ __all__ = ["module_world", "shared_world"]  # the fixture, re-used
 
 PUBLIC = "/api/v1/public/action-links"
 BASE = "links.test"
+
+
+REAL_RULE = {"test_every_approval_link_asks_for_sign_in_today"}
+
+
+@pytest.fixture(autouse=True)
+def link_only_stand_in(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-244's one link-only exception, stood in until its definition lands (see the docstring)."""
+    if request.node.name in REAL_RULE:
+        return
+
+    async def link_only(self: object, session: object, object_id: uuid.UUID) -> bool:
+        del self, session, object_id
+        return False
+
+    monkeypatch.setattr(approval_engine.ApprovalLinkHandler, "sign_in_required", link_only)
 
 
 @pytest.fixture
@@ -128,26 +149,28 @@ async def test_a_rejection_needs_a_reason_and_a_link_lasts_72_hours(addressed: W
     assert problem(late) == (409, "action_link_expired")
 
 
-async def test_the_sign_in_setting_forces_the_signed_in_path_at_once(addressed: World) -> None:
-    """Also for links already sent (lane B point 8); the signed-in route still works."""
+async def test_every_approval_link_asks_for_sign_in_today(addressed: World) -> None:
+    """D-244: sign-in by default, whatever D-132's old setting says; signed in, the link works."""
     world = addressed
     a = world.a
     await manager_of(world, a.requester, a.tech_a)
     record = await waiting(world, a)
     token = await token_for(world, a, record)
-    settings = await world.call("GET", "/service-requests/settings", a, a.admin)
-    on = await world.call(
-        "PATCH",
-        "/service-requests/settings",
-        a,
-        a.admin,
-        json={"approvals_require_sign_in": True},
-        headers={"If-Match": settings.headers["ETag"], **CONSOLE},
-    )
-    assert on.status_code == 200, on.text
-    for path in ("peek", "use"):
-        refused = await anonymous(world, a, path, token=token, body={"decision": "approve"})
-        assert problem(refused) == (403, "action_link_sign_in_required"), path
+    for old in (False, True):  # D-132's setting is no longer read: on or off, sign-in
+        settings = await world.call("GET", "/service-requests/settings", a, a.admin)
+        changed = await world.call(
+            "PATCH",
+            "/service-requests/settings",
+            a,
+            a.admin,
+            json={"approvals_require_sign_in": old},
+            headers={"If-Match": settings.headers["ETag"], **CONSOLE},
+        )
+        assert changed.status_code == 200, changed.text
+        for path in ("peek", "use"):
+            refused = await anonymous(world, a, path, token=token, body={"decision": "approve"})
+            assert problem(refused) == (403, "action_link_sign_in_required"), (old, path)
+    assert (await fresh(world, a, record))["approval_status"] == "pending"  # nothing decided
     signed = await world.call(
         "POST",
         "/action-links/use",

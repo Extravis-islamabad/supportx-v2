@@ -1028,10 +1028,18 @@ class ApprovalLinkHandler:
 
     feature = SERVICE_REQUEST.feature
 
-    async def sign_in_required(self, session: AsyncSession) -> bool:
-        """The tenant's "require sign-in for approvals" (D-132; off by default), read now."""
-        cat = await config.load(session, TYPES[WorkItemTypeCode.SERVICE_REQUEST])
-        return cat.approvals_require_sign_in
+    async def sign_in_required(self, session: AsyncSession, object_id: uuid.UUID) -> bool:
+        """Always, for now (D-244, Haider 12-24, replacing D-132's per-tenant switch).
+
+        A link never decides a purchase order, a disposal or a change on its own, and sign-in is
+        the default for every other approval. The one allowed exception (a low-risk catalogue
+        item, under a tenant setting off by default) waits for Haider's definition of low-risk;
+        until it lands no approval is decided from a link without signing in. D-132's
+        `approvals_require_sign_in` is no longer read: a tenant that had it on keeps sign-in, and
+        one that had it off now gets sign-in too.
+        """
+        del session, object_id  # the per-row rule comes with the low-risk exception
+        return True
 
     async def version_of(self, session: AsyncSession, object_id: uuid.UUID) -> int | None:
         """The approval's version; None once it is no longer pending or is gone."""

@@ -300,6 +300,20 @@ async def test_the_approval_link_gets_the_same_policy_check(world: World) -> Non
     assert done["state"] == "approved"
 
 
+async def test_a_purchase_order_or_disposal_link_always_asks_for_sign_in(world: World) -> None:
+    """D-244: link-only is never allowed for another kind's approval (a PO, a disposal), nor for an
+    approval the handler can't find: it fails closed to sign-in."""
+    a = world.a
+    for kind in (MONEY, PLAIN):
+        subject = _subject(a, kind)
+        await _request(world, a, subject, StageSpec((a.lead,)))
+        [row] = await _rows(world, a, subject)
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+            assert await engine.ApprovalLinkHandler().sign_in_required(session, row["id"]), kind
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await engine.ApprovalLinkHandler().sign_in_required(session, uuid.uuid4())
+
+
 async def test_cancel_a_new_round_and_a_leavers_row_goes_to_the_administrators(
     world: World,
 ) -> None:

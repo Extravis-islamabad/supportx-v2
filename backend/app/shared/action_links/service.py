@@ -51,8 +51,12 @@ class ActionHandler(Protocol):
         """The object's version now; None when it is gone or no longer waits."""
         ...
 
-    async def sign_in_required(self, session: AsyncSession) -> bool:
-        """Whether the tenant wants the recipient signed in to use this action (D-132)."""
+    async def sign_in_required(self, session: AsyncSession, object_id: uuid.UUID) -> bool:
+        """Whether this link's recipient must sign in to use it (D-244: decided per link).
+
+        Sign-in is the default; a handler answers False only for an object its rules allow to be
+        decided from the link alone. An object it can't read or doesn't know must answer True.
+        """
         ...
 
     async def summary(
@@ -185,13 +189,13 @@ async def _checked(
 async def recipient_of(
     session: AsyncSession, secret: str, *, clock: Clock = system_clock
 ) -> tuple[uuid.UUID, str]:
-    """Who a link is for and its action's feature, for the no-sign-in session (D-132).
+    """Who a link is for and its action's feature, for the no-sign-in session (D-132, D-244).
 
-    Changes nothing. With the tenant asking for a signed-in approver, 403
-    `action_link_sign_in_required`: the page sends the person to sign in instead.
+    Changes nothing. Unless the handler allows this link's object to be decided from the link
+    alone, 403 `action_link_sign_in_required`: the page sends the person to sign in instead.
     """
     link, handler = await _checked(session, await _find(session, secret), None, clock=clock)
-    if await handler.sign_in_required(session):
+    if await handler.sign_in_required(session, link.object_id):
         raise _refuse(rules.Refusal.SIGN_IN_REQUIRED)
     return link.recipient_id, handler.feature
 
