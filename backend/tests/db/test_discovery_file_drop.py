@@ -311,7 +311,8 @@ async def test_a_queued_run_of_a_removed_source_never_reads(
         again = await scheduling.cancel_source_runs(session, uuid.UUID(row["id"]))
     assert again == 0  # already asked: not bumped again
     done = await _process(world, a, run_id)
-    assert done["status"] in {"failed", "cancelled"}
+    # Cancelled, not failed: the core checks the request before it opens the reader (lane C).
+    assert (done["status"], done["failure"]) == ("cancelled", None)
     assert done["processed"] == 0
     assert served["asked"] == []  # never fetched
 
