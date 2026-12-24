@@ -67,7 +67,7 @@ MATCH_KEY_REQUIRED = "import_rest_match_key_required"
 CREDENTIAL_INVALID = "import_source_credential_invalid"
 
 
-def _clean(text: str) -> bool:
+def clean(text: str) -> bool:
     """No C0 control character, DEL or line break anywhere."""
     return not any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)  # noqa: PLR2004 - C0, DEL
 
@@ -82,7 +82,7 @@ def _query_ok(query: str) -> bool:
     if len(set(keys)) != len(keys) or any(key not in QUERY_KEYS for key in keys):
         return False
     for key, value in pairs:
-        if len(value) > QUERY_VALUE_MAX or not _clean(value):
+        if len(value) > QUERY_VALUE_MAX or not clean(value):
             return False
         if key == "$top" and not (
             value.isascii() and value.isdigit() and TOP_MIN <= int(value) <= TOP_MAX
@@ -104,7 +104,7 @@ def url_problem(url: object) -> str | None:
         return None
     # The whole address is checked as stored: whitespace, control characters or a fragment in
     # the query refuse the address (urlsplit would drop some of them silently).
-    if len(url) > URL_MAX or "#" in query or not _clean(query) or any(c.isspace() for c in query):
+    if len(url) > URL_MAX or "#" in query or not clean(query) or any(c.isspace() for c in query):
         return URL_INVALID
     return None if query and _query_ok(query) else QUERY_NOT_ALLOWED
 
@@ -120,7 +120,7 @@ def next_link_problem(link: object) -> str | None:
     base, _, query = link.partition("?")
     if len(link) > URL_MAX or file_drop.url_problem(base) is not None:
         return URL_INVALID
-    if "#" in query or not _clean(query) or any(ch.isspace() for ch in query):
+    if "#" in query or not clean(query) or any(ch.isspace() for ch in query):
         return URL_INVALID
     return None
 
@@ -143,14 +143,14 @@ def _path_ok(value: object) -> bool:
         isinstance(value, list)
         and 1 <= len(value) <= PATH_PARTS_MAX
         and all(
-            isinstance(part, str) and 1 <= len(part) <= PATH_PART_MAX and _clean(part)
+            isinstance(part, str) and 1 <= len(part) <= PATH_PART_MAX and clean(part)
             for part in value
         )
     )
 
 
 def _text_ok(value: object, limit: int) -> bool:
-    return isinstance(value, str) and 1 <= len(value) <= limit and _clean(value)
+    return isinstance(value, str) and 1 <= len(value) <= limit and clean(value)
 
 
 def _value_problem(key: str, value: object) -> str | None:  # noqa: PLR0911 - one rule per key
