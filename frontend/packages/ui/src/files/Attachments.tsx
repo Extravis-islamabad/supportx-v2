@@ -222,7 +222,9 @@ export function Attachments({
                 avatar={<Icon file={file} />}
                 title={
                   <Typography.Text style={{ overflowWrap: 'anywhere' }}>
-                    {file.name}
+                    {/* The name keeps its own direction: a Latin name in an Arabic list (or the
+                        reverse) keeps its extension at its end, not flipped to the front. */}
+                    <bdi dir="auto">{file.name}</bdi>
                   </Typography.Text>
                 }
                 description={
@@ -247,7 +249,7 @@ export function Attachments({
           aria-live="polite"
         >
           <Typography.Text style={{ flex: 1, minWidth: 0 }} ellipsis>
-            {item.name}
+            <bdi dir="auto">{item.name}</bdi>
           </Typography.Text>
           {item.error === null ? (
             <Progress
