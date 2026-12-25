@@ -545,9 +545,11 @@ export const en = {
   'errors.field.approval_limit_range': 'The maximum must be more than the minimum.',
   'errors.field.approver_already_named': 'This person is already an approver of this stage.',
   'errors.field.approver_is_requester': 'You cannot approve your own request; name someone else.',
+  'errors.field.approver_is_you':
+    "You can't name yourself: whoever changes an approval can't also approve it.",
   'errors.field.approver_not_active': 'Choose an active person.',
   'errors.field.approver_not_eligible':
-    'Someone named cannot approve this problem (inactive, or without the right).',
+    "A person named can't approve it: they're inactive or don't hold the approving right.",
   'errors.field.asset_api_name_taken': 'Another product type has this API name.',
   'errors.field.asset_batch_expires_before_made': 'The expiry date is before the date it was made.',
   'errors.field.asset_batch_required': 'This consumable is tracked in batches: name the batch.',

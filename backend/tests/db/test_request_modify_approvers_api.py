@@ -132,7 +132,7 @@ async def test_who_may_never_be_named(world: World) -> None:
     sdm = await _manager(world, a)
     record = await _raised(world, a, [_person(a.tech_a), _person(a.tech_c)])
     cases = {
-        sdm: "approver_not_eligible",  # L1: whoever changes it never names themself
+        sdm: "approver_is_you",  # L1: whoever changes it never names themself (VMQA-13)
         a.requester: "approver_is_requester",
         a.tech_a: "approver_already_named",
         uuid.uuid4(): "approver_not_eligible",  # nobody here; the ID is never echoed

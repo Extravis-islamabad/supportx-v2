@@ -58,3 +58,54 @@ async def test_req_wf_022_the_engine_sends_the_node_s_words_to_its_audience(worl
     assert barred == {("suppressed", "no_access")}
     texts = {r["text_body"] for r in rows if r["user_id"] == a.tech_a}
     assert any(t and "Collect it from the service desk." in t for t in texts)
+
+
+async def test_vmqa_44_group_lead_and_department_head_reach_the_head_without_a_group(
+    world: World,
+) -> None:
+    """VMQA-44: "Group lead and department head" on an incident with a department but no group
+    reached nobody (the head was looked up only when there was a group). It reaches the incident's
+    department head now; the department is the incident's own (the requester's at creation)."""
+    a = world.a
+    made = await world.call(
+        "POST",
+        "/organization/departments",
+        a,
+        a.admin,
+        json={"name": "Finance VMQA-44", "head_id": str(a.lead)},
+    )
+    assert made.status_code == 201, made.text
+    item = await world.create(a, a.admin)
+    await world.sql(
+        "UPDATE work_items SET group_id = NULL, department_id = $1"
+        " WHERE tenant_id = $2 AND id = $3",
+        uuid.UUID(made.json()["id"]),
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+    flow = {
+        "format": 1,
+        "nodes": [
+            _node("s", "start"),
+            _node(
+                "tell",
+                "notify",
+                audience={"relatives": ["group_head"], "user_ids": []},
+                subject={"en": "Heads up"},
+                body={"en": "A finance incident."},
+            ),
+            _node("e", "end"),
+        ],
+        "links": [
+            {"from": "s", "port": "next", "to": "tell"},
+            {"from": "tell", "port": "next", "to": "e"},
+        ],
+        "variables": [],
+    }
+    instance = await _start(world, await _workflow(world, flow), item["id"])
+    assert await _status(world, instance) == "finished"
+    await run_engine(world, a)
+    rows = [
+        r for r in await deliveries(world, a, item) if r["event_code"].endswith("workflow_notice")
+    ]
+    assert (a.lead, "in_app", "sent") in {(r["user_id"], r["channel"], r["state"]) for r in rows}

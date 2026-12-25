@@ -509,9 +509,11 @@ export const ar: LabelResource = {
   'errors.field.approval_limit_range': 'يجب أن يكون الحد الأقصى أكبر من الحد الأدنى.',
   'errors.field.approver_already_named': 'هذا الشخص موافق في هذه المرحلة بالفعل.',
   'errors.field.approver_is_requester': 'لا يمكنك الموافقة على طلبك؛ سمِّ شخصًا آخر.',
+  'errors.field.approver_is_you':
+    'لا يمكنك تسمية نفسك: من يغيّر الموافقة لا يمكنه الموافقة عليها أيضًا.',
   'errors.field.approver_not_active': 'اختر شخصًا نشطًا.',
   'errors.field.approver_not_eligible':
-    'أحد المسمَّين لا يمكنه الموافقة على هذه المشكلة (غير نشط، أو بلا صلاحية).',
+    'لا يمكن لأحد الأشخاص المسمَّين الموافقة: إما أنه غير نشط أو لا يملك صلاحية الموافقة.',
   'errors.field.asset_api_name_taken': 'نوع منتج آخر يستخدم اسم الواجهة هذا.',
   'errors.field.asset_batch_expires_before_made': 'تاريخ الانتهاء قبل تاريخ الصنع.',
   'errors.field.asset_batch_required': 'هذا المستهلك يُتتبَّع بالدفعات: حدد الدفعة.',

@@ -62,6 +62,8 @@ export const ar: LabelResource = {
   'automation.field_name': 'الاسم',
   'automation.field_state': 'الحالة',
   'automation.field_state.help': 'تُحفظ المسودات لكنها لا تعمل أبدًا.',
+  'automation.field_state.help_disabled': 'متوقف: محفوظ لكنه لا يعمل.',
+  'automation.field_state.help_enabled': 'مُفعّل: يعمل عند وقوع أحداثه.',
   'automation.field_stop_after': 'التوقف بعد هذه القاعدة',
   'automation.field_stop_after.help': 'عندما تتحقق هذه القاعدة لا تعمل القواعد التي تليها.',
   'automation.group_gone': 'مجموعة محذوفة',

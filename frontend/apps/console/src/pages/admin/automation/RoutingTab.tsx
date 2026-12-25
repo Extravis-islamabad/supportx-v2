@@ -53,6 +53,7 @@ import { ProblemList } from './ProblemList';
 import { TableRegion } from '../../../TableRegion';
 import { useAutomationAccess, useAutomationType } from './automationTypes';
 import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
+import { stateHelp } from './stateHelp';
 
 const STATE_TONE: Record<RoutingOut['state'], Tone> = {
   enabled: 'success',
@@ -643,7 +644,7 @@ function RoutingEditor({
             <Form.Item
               label={t('automation.field_state')}
               validateStatus={issues.status('state')}
-              extra={t('automation.field_state.help')}
+              extra={t(stateHelp(draft.state))}
             >
               <Select
                 value={draft.state}
