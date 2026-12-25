@@ -181,16 +181,26 @@ class AssetsTarget:
         needed = required_fields(self.kind, match, mode)
         results: dict[int, RowResult] = {}
         batch: list[tuple[int, dict[str, str]]] = []
+        by_serial = self.kind is ImportKind.ASSETS and match is ImportMatch.SERIAL_NUMBER
         for row in rows:
             missing = [key for key in needed if key not in row.values]
-            if missing:  # the old job refuses such a file at its mapping check
+            if by_serial and missing == ["serial_number"]:
+                # The column is mapped but this row's cell is empty (the core leaves empty cells
+                # out): no serial reported, a person's call (D-246), not a mapping error.
+                results[row.number] = _review(
+                    row.number,
+                    dict(row.values),
+                    Problem("serial_number", REVIEW_NO_SERIAL),
+                    [],
+                )
+            elif missing:  # the old job refuses such a file at its mapping check
                 problem = Problem(missing[0], NOT_MAPPED)
                 results[row.number] = RowResult(
                     row.number, ImportOutcome.FAILED, problems=(problem,)
                 )
             else:
                 batch.append((row.number, dict(row.values)))
-        if batch and self.kind is ImportKind.ASSETS and match is ImportMatch.SERIAL_NUMBER:
+        if batch and by_serial:
             held = await _reviews(session, batch)
             results.update(held)
             batch = [(number, values) for number, values in batch if number not in held]
@@ -266,9 +276,21 @@ class AssetsTarget:
             )
             raise ValidationFailed(errors=[_field_error(field, code)])
         result = _result(row.number, outcome)
-        if result.record_id is None and decision is ImportDecision.MERGE:
+        if decision is ImportDecision.MERGE:
             return RowResult(row.number, result.outcome, record_id=merge_into)
-        return result
+        # The row path reports outcomes, not ids: the asset this person just made, in this
+        # transaction, under the row's name (ids are UUIDv7, so the newest is the last made).
+        made = await session.scalar(
+            select(Asset.id)
+            .where(
+                Asset.created_by == actor.actor_id,
+                Asset.name == values.get("name"),
+                Asset.deleted_at.is_(None),
+            )
+            .order_by(Asset.id.desc())
+            .limit(1)
+        )
+        return RowResult(row.number, result.outcome, record_id=made)
 
     async def visible(
         self, session: AsyncSession, actor: ImportActor, record_ids: Sequence[uuid.UUID | None]

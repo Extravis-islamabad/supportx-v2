@@ -78,17 +78,24 @@ async def test_d246_held_rows_say_why_and_change_nothing_until_a_person_decides(
         world,
         a,
         [
+            # One row per serial: the core refuses a second row with the same key in one file.
             [f"New {p}", product, f"RV-{p}-N"],  # created
-            [f"Alpha {p}", product, f"RV-{p}-A"],  # its own serial and name: updated
+            [f"Beta {p}", product, f"RV-{p}-B"],  # its own serial and name: updated
             [f"Beta {p}", product, f"RV-{p}-A"],  # serial is Alpha's, name is Beta's: review
             [f"Nameless {p}", product, ""],  # no serial: review
-            [f"Beta {p}", product, f"RV-{p}-B2"],  # new serial, Beta's name: created, not held
+            [f"Gamma {p}", product, f"RV-{p}-G"],  # new serial, new name: created
         ],
     )
     run = (await world.sql("SELECT * FROM import_runs WHERE id = $1", run_id))[0]
     assert run["status"] == "done", dict(run)
     assert (run["created_count"], run["updated_count"]) == (2, 1)
-    assert (run["needs_review_count"], run["awaiting_review_count"]) == (2, 2)
+    kept = await world.sql(
+        "SELECT row_number, outcome, problems FROM import_rows WHERE run_id = $1", run_id
+    )
+    assert (run["needs_review_count"], run["awaiting_review_count"]) == (2, 2), (
+        dict(run),
+        [dict(k) for k in kept],
+    )
     alpha = await _asset_row(world, a, f"RV-{p}-A")
     beta = await _asset_row(world, a, f"RV-{p}-B")
     assert alpha["name"] == f"Alpha {p}"  # nothing moved for the held row
