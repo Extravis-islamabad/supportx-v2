@@ -146,8 +146,9 @@ def test_breaches_and_majors_follow_the_plan(ran: Run) -> None:
     ]
     breached = sum(bool(r["resolution_breached"]) for r in rows)
     planned = sum(p.breach for p in history.plan(ran.started, MONTHS) if p.kind == "incident")
-    # The calendar can move a planned duration across a weekend: within a few of the plan.
-    assert abs(breached - planned) <= max(3, planned // 2), (breached, planned)
+    # Each breach is planned past its target in working time on either week (the 12-month dry
+    # run breached 39 of 79 before that): the product's own clocks agree with the plan.
+    assert abs(breached - planned) <= max(2, planned // 5), (breached, planned)
     assert 0 < breached < len(rows) // 4
     majors = sum(r["major_declared_at"] is not None for r in rows)
     assert majors == sum(p.major for p in history.plan(ran.started, MONTHS))
