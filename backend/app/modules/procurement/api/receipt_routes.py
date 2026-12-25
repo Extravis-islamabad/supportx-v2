@@ -279,6 +279,10 @@ class ReceivableLineOut(BaseModel):
     quantity: int
     received_quantity: int
     open: int
+    makes_records: bool = Field(
+        description="Receiving makes assets, stock or licences (a catalogue product); false: "
+        "counted only, its serials kept on the receipt (VMQA-62)."
+    )
 
 
 class ReceivableOrderOut(BaseModel):
@@ -383,6 +387,7 @@ async def get_receivable_order(
                     "quantity": line.quantity,
                     "received_quantity": line.received_quantity,
                     "open": line.open,
+                    "makes_records": line.makes_records,
                 }
                 for line in order.lines
             ],

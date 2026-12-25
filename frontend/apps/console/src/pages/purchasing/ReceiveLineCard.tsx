@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { QuantityStepper, ScanField, useLabel } from '@supportx/ui';
 
+import { NoRecordsNote } from './NoRecordsNote';
 import {
   openQuantity,
   placeSerial,
@@ -46,6 +47,7 @@ export function ReceiveLineCard({
             {t('purchase_order.receive.open', { open, ordered: line.quantity })}
           </Typography.Text>
         </Flex>
+        <NoRecordsNote line={line} />
         <Flex align="center" gap={8}>
           <Switch
             checked={state.included}

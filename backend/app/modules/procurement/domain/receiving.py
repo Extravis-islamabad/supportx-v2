@@ -8,6 +8,8 @@
   twice in one receipt (case aside).
 - A software line needs its title (the line's product), as licences are made for a title
   (`software_licence_line_no_title`; lane A refuses the same on its side).
+- Receiving makes records (assets, stock, licences) only for a line naming a catalogue product;
+  a free-text line is counted, its serials kept on the receipt (`makes_records`, VMQA-62).
 
 Problems are (field, code, params) so the API answers RFC 9457 field errors (rule d).
 """
@@ -20,6 +22,16 @@ from typing import Any
 from app.modules.procurement.domain.purchase_orders import RECEIVABLE, PoLineKind, PoStatus
 
 SERIAL_MAX = 100
+
+
+def makes_records(kind: PoLineKind, product_id: uuid.UUID | None) -> bool:
+    """Whether receiving this line makes records: a product line, never a service (VMQA-62).
+
+    The screens say so before Receive: a free-text Asset line makes no asset.
+    """
+    return kind is not PoLineKind.SERVICE and product_id is not None
+
+
 NOTE_MAX = 2000
 
 

@@ -1,5 +1,17 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Flex, Form, Input, InputNumber, Modal, Select, Table } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Progress,
+  Select,
+  Table,
+} from 'antd';
 import { useState } from 'react';
 
 import {
@@ -10,6 +22,7 @@ import {
   type PurchaseOrderLineKind,
 } from '@supportx/api-client';
 import {
+  ToneTag,
   WriteButton,
   lengthLimit,
   loadedEmpty,
@@ -19,7 +32,8 @@ import {
   useLabel,
 } from '@supportx/ui';
 
-import { formatMoney } from './look';
+import { LineProductPicker } from './LineProductPicker';
+import { formatMoney, lineKindTone, PICKER_RIGHT } from './look';
 
 const KINDS: readonly PurchaseOrderLineKind[] = ['asset', 'consumable', 'software', 'service'];
 
@@ -28,6 +42,7 @@ interface LineDraft {
   item_text: string;
   quantity: number;
   unit_cost?: number | null;
+  product_id?: string | null; // VMQA-62 (A): the catalogue product, so receiving makes records
 }
 
 /**
@@ -74,7 +89,15 @@ export function PurchaseOrderLines({
             {
               key: 'kind',
               title: t('purchase_order.column.type'),
-              render: (_, line) => t(`purchase_order_line_kind.${line.kind}`),
+              // VMQA-61 (4): the type as a chip, as on the other record lists.
+              render: (_, line) => (
+                <ToneTag
+                  tone={lineKindTone(line.kind)}
+                  testId={`purchase-order-line-kind-${line.id}`}
+                >
+                  {t(`purchase_order_line_kind.${line.kind}`)}
+                </ToneTag>
+              ),
             },
             {
               key: 'quantity',
@@ -110,14 +133,35 @@ export function PurchaseOrderLines({
               key: 'received',
               title: t('purchase_order.column.received'),
               align: 'end',
-              render: (_, line) => (
-                <span style={{ whiteSpace: 'nowrap' }} data-testid="purchase-order-line-received">
-                  {t('purchase_order.received_of', {
-                    received: new Intl.NumberFormat(locale).format(line.received_quantity),
-                    quantity: new Intl.NumberFormat(locale).format(line.quantity),
-                  })}
-                </span>
-              ),
+              // VMQA-61 (4): "2 of 6" with a small bar under it, green once all are in.
+              render: (_, line) => {
+                const share =
+                  line.quantity > 0
+                    ? Math.round((100 * line.received_quantity) / line.quantity)
+                    : 0;
+                return (
+                  <Flex vertical align="end" gap={2}>
+                    <span
+                      style={{ whiteSpace: 'nowrap' }}
+                      data-testid="purchase-order-line-received"
+                    >
+                      {t('purchase_order.received_of', {
+                        received: new Intl.NumberFormat(locale).format(line.received_quantity),
+                        quantity: new Intl.NumberFormat(locale).format(line.quantity),
+                      })}
+                    </span>
+                    <Progress
+                      aria-hidden // the words above say it; the bar only shows it
+                      percent={Math.min(share, 100)}
+                      showInfo={false}
+                      size="small"
+                      status={share >= 100 ? 'success' : 'normal'}
+                      style={{ width: 72, margin: 0, lineHeight: 1 }}
+                      data-testid="purchase-order-line-received-bar"
+                    />
+                  </Flex>
+                );
+              },
             },
             ...(editable
               ? [
@@ -207,16 +251,24 @@ function LineDialog({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const { can } = useAccess();
   const [form] = Form.useForm<LineDraft>();
   const change = usePurchaseOrderLine(order.id);
+  // Undefined until the form mounts (the watch's own type says otherwise).
+  const watched = Form.useWatch('kind', form) as PurchaseOrderLineKind | undefined;
+  const kind = watched ?? line?.kind ?? 'asset';
+  const product = Form.useWatch('product_id', form);
+  const right = PICKER_RIGHT[kind];
+  const picking = right !== undefined && can(right);
   const initial: LineDraft =
     line === undefined
-      ? { kind: 'asset', item_text: '', quantity: 1, unit_cost: null }
+      ? { kind: 'asset', item_text: '', quantity: 1, unit_cost: null, product_id: null }
       : {
           kind: line.kind,
           item_text: line.item_text,
           quantity: line.quantity,
           unit_cost: line.unit_cost == null ? null : Number(line.unit_cost),
+          product_id: line.product_id,
         };
   const save = (draft: LineDraft) => {
     // A price is sent only by someone who may set prices (D-164: else the server refuses it).
@@ -224,6 +276,8 @@ function LineDialog({
       kind: draft.kind,
       item_text: draft.item_text.trim(),
       quantity: draft.quantity,
+      // Sent as chosen, or null: a service line names no product (the type was changed).
+      product_id: PICKER_RIGHT[draft.kind] === undefined ? null : (draft.product_id ?? null),
       ...(prices ? { unit_cost: draft.unit_cost == null ? null : String(draft.unit_cost) } : {}),
     };
     const sent =
@@ -275,6 +329,9 @@ function LineDialog({
             <Select
               data-testid="purchase-order-line-kind"
               options={KINDS.map((k) => ({ value: k, label: t(`purchase_order_line_kind.${k}`) }))}
+              onChange={() => {
+                form.setFieldValue('product_id', null); // another type's product never stays
+              }}
             />
           </Form.Item>
           <Form.Item
@@ -307,6 +364,42 @@ function LineDialog({
             </Form.Item>
           )}
         </Flex>
+        {picking && (
+          <Form.Item
+            name="product_id"
+            label={t('purchase_order.line.product')}
+            extra={t('purchase_order.line.product_help')}
+          >
+            <LineProductPicker
+              kind={kind}
+              value={product}
+              current={
+                line?.product_id != null && line.kind === kind
+                  ? { id: line.product_id, name: line.item_text }
+                  : undefined
+              }
+              onChange={(picked) => {
+                form.setFieldValue('product_id', picked?.id ?? null);
+                // The product's name fills an empty item; a typed one is kept.
+                if (
+                  picked !== null &&
+                  String(form.getFieldValue('item_text') ?? '').trim() === ''
+                ) {
+                  form.setFieldValue('item_text', picked.name);
+                }
+              }}
+            />
+          </Form.Item>
+        )}
+        {picking && (product === null || product === undefined) && (
+          <Alert
+            type="warning"
+            showIcon
+            message={t(`purchase_order.line.no_product.${kind}`)}
+            style={{ marginBottom: 16 }}
+            data-testid="purchase-order-line-no-product"
+          />
+        )}
       </Form>
     </Modal>
   );

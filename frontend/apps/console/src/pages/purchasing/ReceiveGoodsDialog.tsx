@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { useUnits, type GoodsReceived, type PurchaseOrder } from '@supportx/api-client';
 import { lengthLimit, reportError, useLabel } from '@supportx/ui';
 
+import { NoRecordsNote } from './NoRecordsNote';
 import { ReceivedLines } from './ReceivedLines';
 import {
   buildReceipt,
@@ -171,6 +172,7 @@ export function ReceiveGoodsDialog({
                 })}
               </Typography.Text>
             </Flex>
+            <NoRecordsNote line={line} />
             <Flex gap={12} wrap>
               <Form.Item
                 name={['lines', line.id, 'quantity']}

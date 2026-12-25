@@ -1,11 +1,13 @@
 import {
   CalendarOutlined,
   DeleteOutlined,
+  DollarOutlined,
   EditOutlined,
   EnvironmentOutlined,
   FileProtectOutlined,
   InboxOutlined,
   ShopOutlined,
+  SendOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -33,6 +35,7 @@ import {
   PropertyList,
   RecordHeader,
   RecordPage,
+  SPACE,
   ToneTag,
   WriteButton,
   lengthLimit,
@@ -45,13 +48,14 @@ import {
   usePageCrumbs,
 } from '@supportx/ui';
 
-import { formatMoney, refName, statusTone } from './look';
+import { currencyName, formatMoney, refName, statusTone } from './look';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderForm';
 import { InvoicesSection } from './InvoicesSection';
 import { PurchaseOrderLines } from './PurchaseOrderLines';
 import { ReceiveGoodsDialog } from './ReceiveGoodsDialog';
 import { OrderApprovalSection } from './OrderApprovalSection';
 import { ReceivedCard } from './ReceivedCard';
+import { SectionTitle } from './SectionTitle';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Shown in the menu, in this order; submit is the primary button when allowed.
@@ -154,6 +158,16 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
   const draft = order.status === 'draft';
   // WP-065 B3: deliveries are taken in while the order is ordered or partly received.
   const receivable = order.status === 'ordered' || order.status === 'partly_received';
+  // VMQA-61 (3): the next step is the primary button: Receive, Submit, or Mark as ordered.
+  const markOrdered = state('mark_ordered');
+  const primaryAction: PurchaseOrderAction | 'receive' | undefined =
+    receivable && can('purchase_orders.receive')
+      ? 'receive'
+      : submit?.allowed
+        ? 'submit'
+        : markOrdered?.allowed
+          ? 'mark_ordered'
+          : undefined;
   const site = name(order.deliver_site_id);
   const deliverTo = join(
     [site, order.deliver_note].filter((x): x is string => Boolean(x)),
@@ -165,6 +179,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
       header={
         <RecordHeader
           icon={<ShoppingCartOutlined />}
+          kind="purchase_order" // VMQA-61 (2): the type's tinted tile, as every record
           typeLabel={t('purchase_order.type')}
           displayId={order.display_id}
           title={order.title}
@@ -206,6 +221,18 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
               >
                 {t('purchase_order_action.submit')}
               </WriteButton>
+            ) : markOrdered?.allowed ? (
+              <WriteButton
+                type="primary"
+                icon={<SendOutlined />}
+                loading={act.isPending}
+                onClick={() => {
+                  run('mark_ordered');
+                }}
+                data-testid="purchase-order-mark_ordered"
+              >
+                {t('purchase_order_action.mark_ordered')}
+              </WriteButton>
             ) : undefined
           }
           buttons={
@@ -229,7 +256,8 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
               : []
           }
           more={[
-            ...MENU.filter((key) => state(key)?.allowed).map((key) => ({
+            // The primary button's action is not repeated in "More".
+            ...MENU.filter((key) => state(key)?.allowed && key !== primaryAction).map((key) => ({
               key,
               label: t(`purchase_order_action.${key}`),
               danger: key === 'cancel',
@@ -336,7 +364,18 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
                     {
                       key: 'currency',
                       label: t('purchase_order.field.currency'),
-                      content: <bdi dir="ltr">{order.currency}</bdi>,
+                      // VMQA-61 (6): the code with its name, as a value, not plain text.
+                      content: (
+                        <ChipValue icon={<DollarOutlined />} testId="purchase-order-currency">
+                          <bdi dir="ltr">{order.currency}</bdi>
+                          {currencyName(locale, order.currency) && (
+                            <Typography.Text type="secondary">
+                              {' · '}
+                              {currencyName(locale, order.currency)}
+                            </Typography.Text>
+                          )}
+                        </ChipValue>
+                      ),
                       filled: true,
                     },
                   ]}
@@ -393,9 +432,10 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
     >
       {/* RecordPage's main column is itself the card: titled sections inside it, never a card
           in a card (QA-1222-3; the record pattern, as ContractPage). */}
-      <Flex vertical gap={16}>
+      {/* VMQA-61 (1): clear of the card's top edge, titled like the panel's cards. */}
+      <Flex vertical gap={20} style={{ paddingTop: SPACE.md }}>
         <Flex vertical gap={8} data-testid="purchase-order-items">
-          <Typography.Text strong>{t('purchase_order.section.items')}</Typography.Text>
+          <SectionTitle>{t('purchase_order.section.items')}</SectionTitle>
           <PurchaseOrderLines order={order} editable={draft && can('purchase_orders.edit')} />
         </Flex>
         <OrderApprovalSection order={order} />

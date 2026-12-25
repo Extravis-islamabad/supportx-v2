@@ -17,7 +17,8 @@ export type RecordKind =
   | 'release'
   | 'asset'
   | 'announcement'
-  | 'article';
+  | 'article'
+  | 'purchase_order';
 
 // Each type's tint: icon colour and its pale tile, at least 4.5:1 for the icon on its tile in
 // both themes (the same measure as the channel looks).
@@ -31,6 +32,8 @@ const KIND_TINTS: Record<RecordKind, { fg: string; bg: string; dark: { fg: strin
     asset: { fg: '#0E7090', bg: '#ECFDFF', dark: { fg: '#67E3F9', bg: '#0D2D3A' } },
     announcement: { fg: '#C11574', bg: '#FDF2FA', dark: { fg: '#FAA7E0', bg: '#4E0D30' } },
     article: { fg: '#3538CD', bg: '#EEF4FF', dark: { fg: '#A4BCFD', bg: '#1F235B' } },
+    // VMQA-61: purchasing's slate (9.45:1 light, 8.79:1 dark).
+    purchase_order: { fg: '#363F72', bg: '#F8F9FC', dark: { fg: '#B3B8DB', bg: '#161B2D' } },
   };
 
 export interface RecordHeaderProps {

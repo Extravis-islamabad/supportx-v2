@@ -28,6 +28,7 @@ from app.core.tenancy import TenantContext
 from app.modules.audit import audited
 from app.modules.identity_access import Subject, get_policy
 from app.modules.procurement.domain import purchase_orders as rules
+from app.modules.procurement.domain import receiving
 from app.modules.procurement.domain.purchase_orders import PoAction, PoLineKind, PoStatus
 from app.modules.procurement.infra.models import PurchaseOrder, PurchaseOrderLine
 from app.modules.procurement.service import po_approvals
@@ -141,6 +142,10 @@ class PoLineOut(_Withholding):
     received_quantity: int
     unit_cost: Decimal | None = Field(default=None, description=_MONEY_NOTE + " null: not set.")
     line_total: Decimal | None = Field(default=None, description=_MONEY_NOTE)
+    makes_records: bool = Field(
+        description="Receiving makes assets, stock or licences (a catalogue product); false: "
+        "counted only (VMQA-62: the form and the receive dialog say so first)."
+    )
 
     @classmethod
     def of(cls, line: PurchaseOrderLine, *, cost: bool) -> "PoLineOut":
@@ -156,6 +161,7 @@ class PoLineOut(_Withholding):
             received_quantity=line.received_quantity,
             unit_cost=line.unit_cost if cost else None,
             line_total=total if cost else None,
+            makes_records=receiving.makes_records(PoLineKind(line.kind), line.product_id),
         )
         out.withholding(frozenset() if cost else LINE_MONEY)
         return out
