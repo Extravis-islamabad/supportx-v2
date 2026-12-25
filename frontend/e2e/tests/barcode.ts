@@ -91,3 +91,24 @@ export function writeBarcodeY4m(path: string, text: string, frames = 15): void {
   const frame = Buffer.concat([Buffer.from('FRAME\n'), barcodeFrame(text)]);
   writeFileSync(path, Buffer.concat([header, ...Array.from({ length: frames }, () => frame)]));
 }
+
+/**
+ * Write `frames` frames of an image as a Y4M video at `path`: `luma` is WIDTH x HEIGHT bytes of
+ * grey (0 black .. 255 white), e.g. the receiving sheet's own QR code drawn in a browser canvas
+ * (item 22, 4a). Mapped to the studio range a camera gives.
+ */
+export function writeLumaY4m(path: string, luma: Uint8Array, frames = 15): void {
+  if (luma.length !== WIDTH * HEIGHT) {
+    throw new Error(`a frame is ${String(WIDTH)}x${String(HEIGHT)} bytes of luma`);
+  }
+  const studio = Buffer.from(luma.map((v) => Math.round(BLACK + (v / 255) * (WHITE - BLACK))));
+  const chroma = Buffer.alloc((WIDTH / 2) * (HEIGHT / 2), 128);
+  const header = Buffer.from(
+    `YUV4MPEG2 W${String(WIDTH)} H${String(HEIGHT)} F30:1 Ip A1:1 C420jpeg\n`,
+  );
+  const frame = Buffer.concat([Buffer.from('FRAME\n'), studio, chroma, chroma]);
+  writeFileSync(path, Buffer.concat([header, ...Array.from({ length: frames }, () => frame)]));
+}
+
+/** The video frame size, for code that draws a frame elsewhere. */
+export const FRAME = { width: WIDTH, height: HEIGHT } as const;

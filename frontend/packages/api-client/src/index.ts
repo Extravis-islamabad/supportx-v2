@@ -2178,6 +2178,8 @@ export {
   useGoodsReceipts,
   usePurchaseOrderApproval,
   useReceivableOrder,
+  useReceivingCodes,
+  type ReceivingCodes,
   useReceivableOrders,
   type PurchaseOrderApproval,
   useReceiveGoods,

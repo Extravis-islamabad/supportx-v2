@@ -118,6 +118,13 @@ export const routes: RouteObject[] = [
               Component: (await import('./pages/purchasing/ReceivePage')).ReceivePage,
             }),
           },
+          {
+            // Item 22 (4b): the order's receiving sheet, printed and scanned on the phone page.
+            path: 'receive/:id/sheet',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/ReceivingSheet')).ReceivingSheet,
+            }),
+          },
         ],
       },
       {

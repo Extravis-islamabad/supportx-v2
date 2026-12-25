@@ -178,6 +178,7 @@ export const queryKeys = {
     all: ['receivable-orders'] as const,
     list: (q: string) => ['receivable-orders', 'list', q] as const,
     detail: (id: string) => ['receivable-orders', 'detail', id] as const,
+    codes: (id: string) => ['receivable-orders', 'detail', id, 'codes'] as const,
   },
   cmdb: {
     all: ['cmdb'] as const,

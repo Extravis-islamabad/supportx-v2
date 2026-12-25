@@ -11,10 +11,9 @@ Arabic and Urdu names are laid out right to left (the page's direction follows t
 and each name is isolated, so a Latin tag keeps its order beside Arabic text.
 """
 
-import re
 from collections.abc import Callable, Sequence
 from html import escape
-from typing import Any, Protocol
+from typing import Any
 
 from app.modules.assets.domain.labels import (
     BYTES_MAX,
@@ -25,60 +24,14 @@ from app.modules.assets.domain.labels import (
     Symbology,
 )
 from app.shared import pdf
+from app.shared.codes import (
+    CodeRenderer,
+    DefaultCodes,
+)
 from app.shared.labels import RTL_LANGUAGES
 
-_PROLOG = re.compile(r"^.*?(?=<svg\b)", re.DOTALL)
-_ROOT = re.compile(r"<svg\b[^>]*>")
-BAR_MODULE_MM = 0.33  # a Code 128 module at its usual size
-BAR_MODULE_MIN_MM = 0.19  # the narrowest a label printer still prints cleanly
-QUIET_MODULES = 10
-
-
-class CodeRenderer(Protocol):
-    """Draws codes as inline SVG (no XML prolog, no fixed size: the label's CSS sizes it)."""
-
-    def qr(self, content: str) -> str:  # noqa: D102 - see the class
-        ...
-
-    def code128(self, content: str, *, width_mm: float, height_mm: float) -> str:  # noqa: D102
-        ...
-
-
-class DefaultCodes:
-    """segno for QR codes, python-barcode for Code 128; both pure Python, offline."""
-
-    def qr(self, content: str) -> str:
-        """A QR code (error correction M) with a viewBox only."""
-        import segno  # noqa: PLC0415 - loaded with the first label
-
-        code = segno.make(content, error="m", micro=False)
-        svg: str = code.svg_inline(scale=1, border=2, omitsize=True)
-        return svg
-
-    def code128(self, content: str, *, width_mm: float, height_mm: float) -> str:
-        """A Code 128 barcode that fits `width_mm`, without its text (printed beside it)."""
-        from barcode import Code128  # noqa: PLC0415 - loaded with the first label
-        from barcode.writer import SVGWriter  # noqa: PLC0415
-
-        barcode = Code128(content, writer=SVGWriter())
-        modules = len(barcode.build()[0]) + 2 * QUIET_MODULES
-        module = max(BAR_MODULE_MIN_MM, min(BAR_MODULE_MM, width_mm / modules))
-        raw = barcode.render(
-            {
-                "module_width": module,
-                "module_height": height_mm,
-                "quiet_zone": QUIET_MODULES * module,
-                "write_text": False,
-                "compress": False,
-            }
-        )
-        svg = _PROLOG.sub("", raw.decode("utf-8"), count=1)
-        width = modules * module
-        height = height_mm + 2  # python-barcode keeps 1 mm above and below the bars
-        # The root's fixed mm size goes; a viewBox in mm keeps the bars' proportions in the
-        # label's box. Inside, the bars' lengths are in mm too: plain numbers in that viewBox.
-        root = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.3f} {height:.3f}">'
-        return _ROOT.sub(root, svg, count=1).replace("mm", "")
+# The renderer is shared (app/shared/codes.py); re-exported here for the label code and tests.
+__all__ = ["CodeRenderer", "DefaultCodes", "labels_html", "render_labels"]
 
 
 def _css(layout: LabelLayout) -> str:

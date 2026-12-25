@@ -498,3 +498,47 @@ describe('phone receiving: one order', () => {
     expect(screen.getByTestId('receive-submit').textContent).toBe('استلام 66 عنصرًا');
   });
 });
+
+describe('the receiving sheet (item 22, 4b)', () => {
+  const QR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+  const BAR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIC8+';
+
+  it('prints the number as a QR code and a barcode, with the open lines and no money', async () => {
+    const withCodes = consoleApi({
+      me: keeper(),
+      routes: {
+        [`GET ${DETAIL}`]: { body: receivable },
+        [`GET ${DETAIL}/codes`]: { body: { number: 'PO-142', qr: QR, code128: BAR } },
+      },
+    });
+    restore = withCodes.restore;
+    window.history.pushState({}, '', `/purchasing/receive/${ORDER}/sheet`);
+    render(<Shown />);
+    const sheet = await screen.findByTestId('receiving-sheet');
+    // Images, never markup (lane B's condition): the SVG is an <img> source.
+    expect(within(sheet).getByTestId('receiving-sheet-qr').getAttribute('src')).toBe(QR);
+    expect(within(sheet).getByTestId('receiving-sheet-barcode').getAttribute('src')).toBe(BAR);
+    expect(sheet.querySelector('svg[xmlns]')).toBeNull();
+    expect(within(sheet).getByTestId('receiving-sheet-number').textContent).toBe('PO-142');
+    expect(sheet.textContent).toContain('Dell Technologies');
+    expect(sheet.textContent).toContain('Lahore store');
+    // Open lines only, with what is still to come.
+    const rows = within(within(sheet).getByTestId('receiving-sheet-lines')).getAllByRole('row');
+    const open = receivable.lines.filter((l) => l.open > 0);
+    expect(rows).toHaveLength(open.length + 1); // + the header row
+    // Print never shows more than the screen: no price or cost in the receive-only read.
+    expect(sheet.textContent).not.toMatch(/350000|unit cost|total/i);
+  });
+
+  it('is not offered without the receive right', async () => {
+    const fake = consoleApi({
+      me: fakeSession({ roles: ['technician'] }, { permissions: fakePermissions('technician') }),
+      routes: {},
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/receive/${ORDER}/sheet`);
+    render(<Shown />);
+    expect(await screen.findByText(/permission/i, { exact: false })).toBeDefined();
+    expect(fake.find('GET', `${DETAIL}/codes`)).toHaveLength(0);
+  });
+});

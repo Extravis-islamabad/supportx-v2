@@ -203,3 +203,45 @@ async def test_an_order_that_leaves_receiving_answers_404_and_leaves_the_list(
     listed = await world.call("GET", BASE, a, a.tech_c, params={"q": stamp})
     assert listed.status_code == 200, listed.text
     assert [i["id"] for i in listed.json()["items"]] == [waiting["id"]]  # only the one left
+
+
+async def test_item_22_the_receiving_sheet_codes_carry_the_number_behind_the_same_gate(
+    world: World,
+) -> None:
+    """Annexure B item 22 (4b): a QR code and a Code 128 barcode of the order's number for its
+    receiving sheet, as SVG images (data: URIs, never markup). Lane B's conditions: the receive-only
+    read's own gate (receive right, receivable, visible): 403 without the right, 404 for a draft,
+    for another tenant and for an order that left receiving."""
+    import base64  # noqa: PLC0415 - this test only
+
+    a, b = world.a, world.b
+    await _grant(world, a.tech_c, ["purchase_orders.receive"])  # receive only, no view
+    stamp = uuid.uuid4().hex[:6]
+    order = await _ordered(world, a, f"Sheet {stamp}")
+    codes = await world.call("GET", f"{BASE}/{order['id']}/codes", a, a.tech_c)
+    assert codes.status_code == 200, codes.text
+    body = codes.json()
+    assert set(body) == {"number", "qr", "code128"}
+    assert body["number"] == order["display_id"]
+    for key in ("qr", "code128"):
+        prefix = "data:image/svg+xml;base64,"
+        assert body[key].startswith(prefix)
+        svg = base64.b64decode(body[key][len(prefix) :]).decode("utf-8")
+        assert svg.startswith("<svg")
+        assert "<script" not in svg
+        assert "viewBox" in svg  # sized by the sheet, not fixed
+    # The same gate as the read.
+    assert (
+        await world.call("GET", f"{BASE}/{order['id']}/codes", a, a.requester)
+    ).status_code == 403
+    draft = (
+        await _raise(world, a, vendor=await _vendor(world, a, f"V {stamp}"), lines=[LAPTOPS])
+    ).json()
+    assert problem(await world.call("GET", f"{BASE}/{draft['id']}/codes", a, a.tech_c)) == (
+        404,
+        "purchase_order_not_found",
+    )
+    assert problem(await world.call("GET", f"{BASE}/{order['id']}/codes", b, b.admin)) == (
+        404,
+        "purchase_order_not_found",
+    )

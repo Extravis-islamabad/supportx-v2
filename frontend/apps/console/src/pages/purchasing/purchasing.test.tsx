@@ -6,6 +6,7 @@ import { fakePermissions, fakeSession } from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 
 import { App } from '../../App';
+import { openMoreActions } from '../../test/actions';
 import { consoleApi } from '../../test/api';
 import { formatMoney, statusTone } from './look';
 
@@ -272,6 +273,29 @@ describe('Receiving goods (WP-065 B3-2)', () => {
       permissions: [...fakePermissions('tenant_admin'), ...grants(['view', 'receive'])],
     },
   );
+
+  it('item 22 (4b): "Print for receiving" opens the order\'s receiving sheet', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = consoleApi({
+      me: RECEIVER,
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    await screen.findByTestId('purchase-order-receive');
+    const menu = await openMoreActions('purchase-order-actions');
+    fireEvent.click(within(menu).getByTestId('purchase-order-receiving-sheet'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/purchasing/receive/${ORDER}/sheet`);
+    });
+  });
 
   it('takes a delivery in once, then says per line what was made and what was only counted', async () => {
     setDefaultClientFactory(inertClientFactory);
