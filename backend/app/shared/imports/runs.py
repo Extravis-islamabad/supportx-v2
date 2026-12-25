@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
@@ -53,6 +54,9 @@ ReaderFor = Callable[[AsyncSession, ImportRun], Awaitable[domain.RowReader]]
 MAX_KEPT_PROBLEMS = 20  # per row: what a person can act on; the rest are counted, not kept
 UNEXPECTED = "unexpected"
 TARGET_GONE = "import_target_unavailable"
+# A non-replayable reader (a REST pull) restarts its read from row 1 and relies on the match key
+# not to make a record twice; with no match key it can't restart safely, so it applies nothing.
+RESTART_NEEDS_MATCH_KEY = "import_restart_needs_match_key"
 
 
 def actor_of(run: ImportRun) -> ImportActor:
@@ -156,18 +160,10 @@ async def process(
         if run.cancel_requested:  # asked before it started (a removed source): nothing read
             await _cancelled(session, run)
             return
-        found = target(run.target)
-        if found is None:
-            await _fail(session, run, TARGET_GONE)
+        opened = await _open(session, run, reader_for)
+        if opened is None:
             return
-        try:
-            reader = await reader_for(session, run)
-        except domain.ReaderNotReady:
-            return  # still queued: the next tick tries again (an upload's scan)
-        except domain.ReaderRefused as refused:
-            await _fail(session, run, refused.code)  # nothing read, nothing applied
-            return
-        resuming = run.resume_after is not None and reader.replayable
+        found, reader, resuming = opened
         if not resuming:  # a fresh run, or a non-replayable one starting its read again
             _store_counts(run, Counts())
             run.resume_after = None
@@ -192,6 +188,55 @@ async def process(
         return
     if finished:
         await _finish(job)
+
+
+async def _open(
+    session: AsyncSession, run: ImportRun, reader_for: ReaderFor
+) -> tuple[Target, domain.RowReader, bool] | None:
+    """The run's target and reader, and whether it resumes; None when it can't start now.
+
+    None leaves the run queued (a reader not ready yet) or failed (its target gone, its reader
+    refused, or a non-replayable restart with no match key). The cancel check stays before this,
+    so a cancelled run never opens its reader.
+    """
+    found = target(run.target)
+    if found is None:
+        await _fail(session, run, TARGET_GONE)
+        return None
+    try:
+        reader = await reader_for(session, run)
+    except domain.ReaderNotReady:
+        return None  # still queued: the next tick tries again (an upload's scan)
+    except domain.ReaderRefused as refused:
+        await _fail(session, run, refused.code)  # nothing read, nothing applied
+        return None
+    resuming = run.resume_after is not None and reader.replayable
+    if run.resume_after is not None and not resuming and not await _read_again(session, run):
+        return None
+    return found, reader, resuming
+
+
+async def _read_again(session: AsyncSession, run: ImportRun) -> bool:
+    """A non-replayable run that died: ready to read from row 1 again, or failed (no match key).
+
+    The first attempt's undecided kept rows (failed, skipped, open reviews) go in the same
+    transaction as its counts, so the second read keeps each once. A review a person already
+    decided stays, with its decision, decider and record (lane A's #1075 review): it is history,
+    and a person's decision is never undone by a worker. It is never matched to a re-read row by
+    its number (a live source's numbers move); the match key is what finds its record again, so
+    the re-read updates it rather than making it twice (ADR-061 §3).
+    """
+    if not context_of(run).match_key:
+        await _fail(session, run, RESTART_NEEDS_MATCH_KEY)
+        return False
+    await session.execute(
+        delete(ImportRow).where(
+            ImportRow.tenant_id == run.tenant_id,
+            ImportRow.run_id == run.id,
+            or_(ImportRow.state.is_(None), ImportRow.state == ImportRowState.OPEN.value),
+        )
+    )
+    return True
 
 
 async def _batches(job: _Job, rows: AsyncIterator[SourceRow], after: int) -> bool:

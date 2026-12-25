@@ -1379,6 +1379,8 @@ export const ar: LabelResource = {
   'errors.import_rest_too_many_pages': 'أرسلت واجهة API صفحات أكثر مما يسمح به تشغيل واحد.',
   'errors.import_rest_unauthorized': 'رفضت واجهة API بيانات الاعتماد.',
   'errors.import_rest_unreachable': 'تعذّر الوصول إلى واجهة API.',
+  'errors.import_restart_needs_match_key':
+    'لا يمكن إعادة تشغيل هذا الاستيراد بأمان دون مفتاح مطابقة. اختر مفتاح مطابقة ثم شغّله مرة أخرى.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
