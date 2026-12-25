@@ -33,7 +33,6 @@ from app.modules.integrations.service import (
     person_mentions,
     runs,
 )
-from app.modules.integrations.service import trusted_certificates as _trust
 from app.modules.integrations.service import trusted_certificates as trusted_certificate_store
 from app.modules.integrations.service.catalogue import register_set_up_permission
 from app.modules.integrations.service.directory_sync import sync_schedule
@@ -85,7 +84,7 @@ def register_trust(database: Database) -> None:
     The API calls it at start (below); each worker that makes outbound calls calls it too
     (tests/test_trust_registered.py checks they do).
     """
-    _trust.register_loader(database)
+    trusted_certificate_store.register_loader(database)
 
 
 async def _register_trust(app: FastAPI) -> None:
@@ -114,7 +113,7 @@ module = ModuleSpec(
         # Directory sync (WP-040 session 2). A category gets its key when its first kind comes.
         PermissionSpec(catalogue.manage_permission(ConnectorCategory.IDENTITY)),
         # D-250: the installation's trusted CA certificates (installation admins only).
-        PermissionSpec(_trust.MANAGE_TRUST),
+        PermissionSpec(trusted_certificate_store.MANAGE_TRUST),
         # Technicians see the catalogue read-only (REQ-INT-013 AC1); set-up is per category.
         PermissionSpec(
             catalogue.VIEW, defaults=(("technician", "all"), ("service_desk_manager", "all"))

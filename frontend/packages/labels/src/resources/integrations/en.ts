@@ -678,15 +678,19 @@ export const en = {
   'sign_in_address_state.registered': 'Ready',
   'sync_scope.all_users': 'Everyone in the directory',
   'sync_scope.groups': 'Members of chosen groups',
-  'trusted_certificates.added': 'Certificates now trusted: {{count}}.',
+  'trusted_certificates.added': 'Certificates added: {{count}}.',
   'trusted_certificates.column.actions': 'Actions',
   'trusted_certificates.column.fingerprint': 'SHA-256 fingerprint',
   'trusted_certificates.column.subject': 'Certificate',
   'trusted_certificates.column.until': 'Valid until',
+  'trusted_certificates.expired': 'Expired',
   'trusted_certificates.expiring': 'Ends within 30 days',
+  'trusted_certificates.full': 'The list is full (20 certificates). Remove one to upload another.',
   'trusted_certificates.intro':
     "Your organisation's own certificate authorities. Every connection SupportX makes to your servers (mail, directories, imports, webhooks, monitoring) trusts them as well as the public ones. Certificate checks are never turned off.",
-  'trusted_certificates.issued_by': 'Issued by {{issuer}}',
+  'trusted_certificates.issued_by': 'Issued by',
+  'trusted_certificates.load_failed':
+    "The trusted certificates couldn't be loaded, so this page can't show what is trusted. Try again.",
   'trusted_certificates.none':
     'No certificates of your own yet. Only the public certificate authorities are trusted.',
   'trusted_certificates.remove.body':

@@ -21,6 +21,7 @@ from app.shared.db.rls import (
     drop_tenant_rls_statements,
     function_grant_statements,
     internal_function_statements,
+    platform_downgrade_refusal_statements,
     platform_rls_statements,
     replace_function_body_statements,
     report_column_grant_statements,
@@ -111,6 +112,12 @@ def enable_platform_rls(table: str, privileges: tuple[str, ...]) -> None:
     List it in tooling/rls_guard.py PLATFORM_TABLES with the same rights; never DELETE.
     """
     for statement in platform_rls_statements(table, privileges):
+        op.execute(statement)
+
+
+def refuse_platform_downgrade_while(table: str, condition: str, message: str) -> None:
+    """Rule 5h for a platform table: refuse its downgrade while rows match `condition` (D-250)."""
+    for statement in platform_downgrade_refusal_statements(table, condition, message):
         op.execute(statement)
 
 

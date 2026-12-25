@@ -7,6 +7,11 @@ operator's `supportx-install trust add` only. Adding and removing ask for a rece
 audited twice: the installation's platform chain (by the service) and the admin's own tenant log
 (here). The upload is the file's bytes, base64 in JSON (PEM or DER, 64 KB at most). Certificates
 are public: nothing here is secret. No business logic here.
+
+One transaction per change (rule b; the coordinator, 12-25): the list is a platform table whose
+policies don't depend on the tenant, so the request's tenant session writes the rows, the platform
+audit entry (through 0291's definer), the admin's audit entry, the outbox event and the
+idempotency record together; a retry with the same key replays the answer.
 """
 
 import base64
@@ -85,7 +90,8 @@ class TrustedCertificateOut(BaseModel):
     fingerprint: str = Field(description="SHA-256, colon-separated, as browsers show it.")
     not_before: datetime
     not_after: datetime
-    expiring: bool = Field(description="Within 30 days of its end: the page warns.")
+    expiring: bool = Field(description="Still valid, within 30 days of its end: the page warns.")
+    expired: bool = Field(description="Past its end: the page says so.")
     added_at: datetime
 
     @classmethod
@@ -99,6 +105,7 @@ class TrustedCertificateOut(BaseModel):
             not_before=shown.not_before,
             not_after=shown.not_after,
             expiring=shown.expiring,
+            expired=shown.expired,
             added_at=shown.added_at,
         )
 
@@ -141,12 +148,11 @@ def _decoded(body: TrustedCertificateIn) -> bytes:
 
 @router.get("", summary="Trusted CA certificates")
 async def list_trusted_certificates(
-    request: Request, subject: InstallationAdmin
+    session: TenantSession, subject: InstallationAdmin
 ) -> TrustedCertificatesOut:
     """The installation's list: who each certificate names, its fingerprint and its end."""
     del subject
-    async with request.app.state.db.platform_session() as platform:
-        shown = await service.listed(platform)
+    shown = await service.listed(session)  # a platform table: the same rows for every tenant
     return TrustedCertificatesOut(
         certificates=[TrustedCertificateOut.of(s) for s in shown], limit=rules.MAX_CERTIFICATES
     )
@@ -165,9 +171,8 @@ async def list_trusted_certificates(
         }
     },
 )
-async def add_trusted_certificate(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+async def add_trusted_certificate(
     body: TrustedCertificateIn,
-    request: Request,
     session: TenantSession,
     subject: InstallationAdmin,
     idempotency: Idempotency,
@@ -183,8 +188,7 @@ async def add_trusted_certificate(  # noqa: PLR0913, PLR0917 - FastAPI dependenc
     data = _decoded(body)
 
     async def run() -> Created:
-        async with request.app.state.db.platform_session() as platform:
-            added, details = await service.add(platform, data, subject.user_id, source="console")
+        added, details = await service.add(session, data, subject.user_id, source="console")
         note.object_id = str(added[0].id)
         note.details = details
         await service.announce(session, [a.id for a in added], "added")
@@ -208,7 +212,6 @@ async def add_trusted_certificate(  # noqa: PLR0913, PLR0917 - FastAPI dependenc
 )
 async def remove_trusted_certificate(
     certificate_id: uuid.UUID,
-    request: Request,
     session: TenantSession,
     subject: InstallationAdmin,
     note: Annotated[
@@ -221,9 +224,6 @@ async def remove_trusted_certificate(
     ],
 ) -> Response:
     """Never refused for use: connections that relied on it fail their certificate check after."""
-    async with request.app.state.db.platform_session() as platform:
-        note.details = await service.remove(
-            platform, certificate_id, subject.user_id, source="console"
-        )
+    note.details = await service.remove(session, certificate_id, subject.user_id, source="console")
     await service.announce(session, [certificate_id], "removed")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

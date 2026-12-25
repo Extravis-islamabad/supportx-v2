@@ -42,7 +42,7 @@ class Parsed:
     """One accepted CA certificate, as the console shows it and the store keeps it."""
 
     pem: str
-    fingerprint: str  # SHA-256, lower-case hex pairs joined by ":" (as browsers show it)
+    fingerprint: str  # SHA-256, upper-case hex pairs joined by ":" (as browsers show it)
     subject: str
     issuer: str
     not_before: datetime
@@ -138,9 +138,14 @@ def parse(data: bytes, *, now: datetime | None = None) -> list[Parsed] | Refused
     return accepted
 
 
+def expired(not_after: datetime, now: datetime) -> bool:
+    """Past its end: trusted no more by any connection's check (lane C's #1103 review)."""
+    return not_after <= now
+
+
 def expiring(not_after: datetime, now: datetime) -> bool:
-    """Within the warning window (30 days) of its end: the console and the alerts say so."""
-    return not_after - now <= EXPIRY_WARNING
+    """Still valid, but within the warning window (30 days) of its end; never once expired."""
+    return not expired(not_after, now) and not_after - now <= EXPIRY_WARNING
 
 
 def bundle(pems: list[str]) -> str | None:

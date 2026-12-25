@@ -35,6 +35,7 @@ const CERT = {
   not_before: '2026-01-01T00:00:00Z',
   not_after: '2027-01-10T00:00:00Z',
   expiring: true,
+  expired: false,
   added_at: '2026-12-25T10:00:00Z',
 };
 
@@ -59,6 +60,38 @@ describe('Admin › Integrations › trusted certificates', () => {
     expect(screen.getByTestId('trusted-certificates-sign-in-note').textContent).toContain(
       'no new sign-ins',
     );
+  });
+
+  it('an expired certificate says Expired, never "ends within 30 days"', async () => {
+    window.history.pushState({}, '', '/admin/integrations');
+    const old = { ...CERT, not_after: '2026-01-01T00:00:00Z', expiring: false, expired: true };
+    api({
+      me: ADMIN,
+      routes: {
+        [`GET ${CATALOGUE}`]: { body: [] },
+        [`GET ${LIST}`]: { body: { certificates: [old], limit: 20 } },
+      },
+    });
+    render(<App />);
+    expect((await screen.findByTestId(`trusted-certificate-expired-${CERT.id}`)).textContent).toBe(
+      'Expired',
+    );
+    expect(screen.queryByTestId(`trusted-certificate-expiring-${CERT.id}`)).toBeNull();
+  });
+
+  it('a failed load says so with a retry, never "only the public CAs"', async () => {
+    window.history.pushState({}, '', '/admin/integrations');
+    api({
+      me: ADMIN,
+      routes: {
+        [`GET ${CATALOGUE}`]: { body: [] },
+        [`GET ${LIST}`]: { status: 500, body: problem(500, 'internal_error') },
+      },
+    });
+    render(<App />);
+    expect(await screen.findByTestId('trusted-certificates-load-failed')).toBeTruthy();
+    expect(screen.getByTestId('trusted-certificates-retry')).toBeTruthy();
+    expect(screen.queryByText(/Only the public certificate authorities/)).toBeNull();
   });
 
   it('uploads the file as base64 with an Idempotency-Key, and explains a refusal', async () => {

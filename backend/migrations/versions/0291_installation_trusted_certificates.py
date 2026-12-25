@@ -28,7 +28,12 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from migrations.helpers import create_definer_function, drop_definer_function, enable_platform_rls
+from migrations.helpers import (
+    create_definer_function,
+    drop_definer_function,
+    enable_platform_rls,
+    refuse_platform_downgrade_while,
+)
 
 revision: str = "0291"
 down_revision: str | None = "0288"  # main's head (D-245 part 1); re-pointed again at its turn
@@ -109,7 +114,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Drop it and its audit definer: installation configuration, no business data (the platform
-    chain's entries stay)."""
+    """Drop it and its audit definer, only while no certificate is trusted; otherwise refuse.
+
+    The platform chain's entries stay.
+    """
+    # Rule 5h (lane A's #1103 review): never drop CA certificates an admin uploaded.
+    refuse_platform_downgrade_while(
+        TABLE, "deleted_at IS NULL", "trusted CA certificates exist (rule 5h)"
+    )
     drop_definer_function(f"platform_audit_integrations_append({APPEND_ARGS})")
     op.drop_table(TABLE)

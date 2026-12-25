@@ -680,15 +680,20 @@ export const ur: LabelResource = {
   'sign_in_address_state.registered': 'تیار',
   'sync_scope.all_users': 'ڈائریکٹری میں سب',
   'sync_scope.groups': 'منتخب گروپس کے ارکان',
-  'trusted_certificates.added': 'اب قابلِ بھروسا سرٹیفکیٹ: {{count}}۔',
+  'trusted_certificates.added': 'شامل کیے گئے سرٹیفکیٹ: {{count}}۔',
   'trusted_certificates.column.actions': 'کارروائیاں',
   'trusted_certificates.column.fingerprint': 'SHA-256 فنگر پرنٹ',
   'trusted_certificates.column.subject': 'سرٹیفکیٹ',
   'trusted_certificates.column.until': 'کارآمد تا',
+  'trusted_certificates.expired': 'مدت ختم',
   'trusted_certificates.expiring': '30 دن میں ختم',
+  'trusted_certificates.full':
+    'فہرست بھری ہوئی ہے (20 سرٹیفکیٹ)۔ دوسرا اپ لوڈ کرنے کے لیے ایک ہٹائیں۔',
   'trusted_certificates.intro':
     'آپ کی تنظیم کی اپنی سرٹیفکیٹ اتھارٹیز۔ SupportX آپ کے سرورز سے جو بھی کنکشن بناتا ہے (میل، ڈائریکٹریز، امپورٹ، ویب ہُک، مانیٹرنگ) وہ عوامی اتھارٹیز کے ساتھ ان پر بھی بھروسا کرتا ہے۔ سرٹیفکیٹ کی جانچ کبھی بند نہیں ہوتی۔',
-  'trusted_certificates.issued_by': 'جاری کنندہ {{issuer}}',
+  'trusted_certificates.issued_by': 'جاری کنندہ:',
+  'trusted_certificates.load_failed':
+    'قابلِ بھروسا سرٹیفکیٹ لوڈ نہیں ہو سکے، اس لیے یہ صفحہ نہیں دکھا سکتا کہ کس پر بھروسا ہے۔ دوبارہ کوشش کریں۔',
   'trusted_certificates.none':
     'ابھی آپ کا کوئی سرٹیفکیٹ نہیں۔ صرف عوامی سرٹیفکیٹ اتھارٹیز پر بھروسا ہے۔',
   'trusted_certificates.remove.body':

@@ -112,6 +112,14 @@ def test_the_expiry_warning_starts_thirty_days_before_the_end() -> None:
     assert not tc.expiring(NOW + timedelta(days=31), NOW)
 
 
+def test_an_expired_certificate_is_expired_not_expiring() -> None:
+    """Lane C's #1103 review: past its end it says Expired, never "ends within 30 days"."""
+    assert tc.expired(NOW, NOW)
+    assert tc.expired(NOW - timedelta(days=1), NOW)
+    assert not tc.expiring(NOW - timedelta(days=1), NOW)
+    assert not tc.expired(NOW + timedelta(seconds=1), NOW)
+
+
 def test_the_bundle_joins_each_certificate_on_its_own_lines() -> None:
     assert tc.bundle([]) is None
     assert tc.bundle(["A", "B\n"]) == "A\nB\n"

@@ -114,3 +114,15 @@ def test_apply_with_an_empty_list_writes_an_empty_trust_store() -> None:
     assert answer.ok
     applied = next(i for i, c in enumerate(run.commands) if c[-3:] == ["apply", "-f", "-"])
     assert json.loads(run.stdin[applied] or b"{}")["data"] == {}
+
+
+def test_the_secret_and_file_are_the_ones_the_chart_mounts() -> None:
+    """Lane A's #1103 review: `trust apply` writes the Secret the chart's Keycloak mounts."""
+    chart = Path(__file__).resolve().parents[2] / "helm" / "supportx" / "templates"
+    template = (chart / "keycloak.yaml").read_text(encoding="utf-8")
+    # The chart names it after the keycloak component: <release>-keycloak-trusted-cas.
+    assert '{{- $c := dict "root" . "component" "keycloak" -}}' in template
+    assert 'secretName: {{ include "supportx.name" $c }}-trusted-cas' in template
+    assert f"{st.RELEASE}-keycloak-trusted-cas" == it.TRUST_SECRET
+    assert "KC_TRUSTSTORE_PATHS" in template
+    assert it.TRUST_FILE.endswith(".pem")  # Keycloak reads .pem files from the folder

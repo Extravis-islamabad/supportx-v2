@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Flex, Table, Typography, Upload } from 'antd';
+import { Alert, App, Button, Card, Flex, Table, Tooltip, Typography, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -20,6 +20,9 @@ import { EmptyText, markHandled, reportError, ToneTag, useDateTime, useLabel } f
 // (integrations.trusted_certificates_changed).
 
 const MAX_FILE = 64 * 1024; // the server's limit too (rules.MAX_UPLOAD_BYTES)
+
+/** A name from a certificate inside a translated sentence: kept in its own direction (bidi). */
+const isolated = (text: string) => `\u2068${text}\u2069`;
 
 /** The file's bytes, base64 (PEM or DER both travel as bytes). */
 async function base64Of(file: File): Promise<string> {
@@ -85,6 +88,31 @@ export function TrustedCertificatesCard() {
       </Card>
     );
   }
+  // Any other failure: say so and offer a retry, never the empty list's "only the public CAs"
+  // (lane C's #1103 review: that would be a false statement about what is trusted).
+  if (list.isError) {
+    return (
+      <Card title={t('trusted_certificates.title')} data-testid="trusted-certificates-card">
+        <Alert
+          type="error"
+          showIcon
+          message={t('trusted_certificates.load_failed')}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                void list.refetch();
+              }}
+              data-testid="trusted-certificates-retry"
+            >
+              {t('actions.retry')}
+            </Button>
+          }
+          data-testid="trusted-certificates-load-failed"
+        />
+      </Card>
+    );
+  }
   const rows = list.data?.certificates ?? [];
   const full = list.data !== undefined && rows.length >= list.data.limit;
 
@@ -101,25 +129,27 @@ export function TrustedCertificatesCard() {
           data-testid="trusted-certificates-sign-in-note"
         />
         <Flex gap={8} wrap align="center">
-          <Upload
-            accept=".pem,.crt,.cer,.der"
-            showUploadList={false}
-            maxCount={1}
-            beforeUpload={(file) => {
-              void upload(file);
-              return false; // the file goes in the API call, never Upload's own request
-            }}
-          >
-            <Button
-              type="primary"
-              icon={<UploadOutlined />}
-              loading={add.isPending}
-              disabled={full}
-              data-testid="trusted-certificates-upload"
+          <Tooltip title={full ? t('trusted_certificates.full') : undefined}>
+            <Upload
+              accept=".pem,.crt,.cer,.der"
+              showUploadList={false}
+              maxCount={1}
+              beforeUpload={(file) => {
+                void upload(file);
+                return false; // the file goes in the API call, never Upload's own request
+              }}
             >
-              {t('trusted_certificates.upload')}
-            </Button>
-          </Upload>
+              <Button
+                type="primary"
+                icon={<UploadOutlined />}
+                loading={add.isPending}
+                disabled={full}
+                data-testid="trusted-certificates-upload"
+              >
+                {t('trusted_certificates.upload')}
+              </Button>
+            </Upload>
+          </Tooltip>
           <Typography.Text type="secondary">
             {t('trusted_certificates.upload_hint', { limit: list.data?.limit ?? 20 })}
           </Typography.Text>
@@ -153,8 +183,8 @@ export function TrustedCertificatesCard() {
                 <Flex vertical>
                   <span dir="ltr">{row.subject}</span>
                   {row.issuer !== row.subject && (
-                    <Typography.Text type="secondary" dir="ltr">
-                      {t('trusted_certificates.issued_by', { issuer: row.issuer })}
+                    <Typography.Text type="secondary">
+                      {t('trusted_certificates.issued_by')} <bdi dir="ltr">{row.issuer}</bdi>
                     </Typography.Text>
                   )}
                 </Flex>
@@ -166,6 +196,11 @@ export function TrustedCertificatesCard() {
               render: (_, row) => (
                 <Flex gap={8} wrap align="center">
                   <span>{format(row.not_after)}</span>
+                  {row.expired && (
+                    <ToneTag tone="error" testId={`trusted-certificate-expired-${row.id}`}>
+                      {t('trusted_certificates.expired')}
+                    </ToneTag>
+                  )}
                   {row.expiring && (
                     <ToneTag tone="warning" testId={`trusted-certificate-expiring-${row.id}`}>
                       {t('trusted_certificates.expiring')}
@@ -197,7 +232,9 @@ export function TrustedCertificatesCard() {
                   danger
                   onClick={() => {
                     void modal.confirm({
-                      title: t('trusted_certificates.remove.title', { subject: row.subject }),
+                      title: t('trusted_certificates.remove.title', {
+                        subject: isolated(row.subject),
+                      }),
                       content: t('trusted_certificates.remove.body'),
                       okText: t('trusted_certificates.remove.confirm'),
                       okButtonProps: { danger: true },

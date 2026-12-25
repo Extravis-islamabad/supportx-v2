@@ -18,6 +18,8 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 
+import structlog
+
 # The trusted CA certificates for a tenant's connections (None: the installation's own, such as
 # its mail sender) as one PEM bundle, or None when there are none.
 Loader = Callable[[uuid.UUID | None], Awaitable[str | None]]
@@ -27,12 +29,15 @@ TTL_SECONDS = 60.0
 _loader: Loader | None = None
 _cache: dict[uuid.UUID | None, tuple[float, str | None]] = {}
 _lock = asyncio.Lock()
+_failing = False  # the loader failed last time: warn once per failure, never once per call
+log = structlog.get_logger(__name__)
 
 
 def set_loader(loader: Loader | None) -> None:
     """The owning module's reader of a tenant's bundle (None: no tenant trusts anything extra)."""
-    global _loader  # noqa: PLW0603 - one process-wide registration, set at start
+    global _loader, _failing  # noqa: PLW0603 - one process-wide registration, set at start
     _loader = loader
+    _failing = False
     _cache.clear()
 
 
@@ -59,9 +64,33 @@ async def bundle(
         cached = _cache.get(tenant_id)
         if cached is not None and now - cached[0] < TTL_SECONDS:
             return cached[1]
-        found = await _loader(tenant_id)
+        try:
+            found = await _loader(tenant_id)
+        except Exception as exc:  # noqa: BLE001 - any loader failure (the database, mostly)
+            # Never fail every outbound connection and mail send because the list can't be read
+            # (lane A's #1103 review): keep the last good bundle, else the system CAs only, and
+            # try again after the TTL.
+            kept = cached[1] if cached is not None else None
+            _cache[tenant_id] = (now, kept)
+            _warn_once(exc, kept is not None)
+            return kept
+        _recovered()
         _cache[tenant_id] = (now, found or None)
         return found or None
+
+
+def _warn_once(exc: Exception, kept: bool) -> None:  # noqa: FBT001 - one fact, logged
+    global _failing  # noqa: PLW0603 - the process's one failure flag
+    if not _failing:
+        log.warning("trusted_certificates_unreadable", error=type(exc).__name__, kept_last=kept)
+    _failing = True
+
+
+def _recovered() -> None:
+    global _failing  # noqa: PLW0603 - the process's one failure flag
+    if _failing:
+        log.info("trusted_certificates_readable_again")
+    _failing = False
 
 
 def context(extra_pem: str | None = None) -> ssl.SSLContext:

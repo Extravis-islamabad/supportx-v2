@@ -77,3 +77,43 @@ async def test_the_bundle_is_cached_forgotten_and_refreshed_after_its_time() -> 
         assert await trust.bundle(None, clock=lambda: clock[0]) is not None  # the installation's
     finally:
         trust.set_loader(None)
+
+
+async def test_an_unreadable_list_keeps_the_last_bundle_and_warns_once() -> None:
+    """Lane A's #1103 review: a database outage never fails every connection and mail send."""
+    failing = [False]
+    warnings: list[str] = []
+
+    async def loader(tenant: uuid.UUID | None) -> str | None:
+        del tenant
+        if failing[0]:
+            raise ConnectionError
+        return "GOOD"
+
+    trust.set_loader(loader)
+    original = trust.log
+    trust.log = type(  # a recorder in place of structlog: the warning is counted, not printed
+        "Recorder",
+        (),
+        {
+            "warning": staticmethod(lambda event, **_: warnings.append(event)),
+            "info": staticmethod(lambda event, **_: warnings.append(event)),
+        },
+    )()
+    try:
+        clock = [0.0]
+        tenant = uuid.uuid4()
+        assert await trust.bundle(tenant, clock=lambda: clock[0]) == "GOOD"
+        failing[0] = True
+        for step in range(1, 4):  # three refreshes while the database is down
+            clock[0] = step * (trust.TTL_SECONDS + 1)
+            assert await trust.bundle(tenant, clock=lambda: clock[0]) == "GOOD"  # the last good
+        assert await trust.bundle(uuid.uuid4(), clock=lambda: clock[0]) is None  # never loaded
+        assert warnings == ["trusted_certificates_unreadable"]  # once, not per call
+        failing[0] = False
+        clock[0] += trust.TTL_SECONDS + 1
+        assert await trust.bundle(tenant, clock=lambda: clock[0]) == "GOOD"
+        assert warnings[-1] == "trusted_certificates_readable_again"
+    finally:
+        trust.log = original
+        trust.set_loader(None)

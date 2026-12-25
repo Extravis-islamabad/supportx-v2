@@ -94,6 +94,26 @@ def platform_rls_statements(table: str, privileges: tuple[str, ...]) -> list[str
     ]
 
 
+def platform_downgrade_refusal_statements(table: str, condition: str, message: str) -> list[str]:
+    """Rule 5h for a platform table's downgrade: refuse while rows match `condition`.
+
+    Its policies name the app role only and RLS is forced, so the migrator (its owner) would see
+    no rows and drop data silently: FORCE is lifted first (the downgrade drops the table next; a
+    refusal rolls this back with the rest). `condition` and `message` are fixed text, never input.
+    """
+    t = _check(table)
+    if "'" in message or ";" in condition:
+        msg = "fixed text only: no quote in the message, no ';' in the condition"
+        raise ValueError(msg)
+    return [
+        f"ALTER TABLE {t} NO FORCE ROW LEVEL SECURITY",
+        (
+            f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM {t} WHERE {condition}) THEN "  # noqa: S608 - fixed
+            f"RAISE EXCEPTION 'downgrade refused: {message}'; END IF; END $$"
+        ),
+    ]
+
+
 def drop_tenant_rls_statements(table: str) -> list[str]:
     """Reverse of `tenant_rls_statements` (for downgrades that keep the table)."""
     t = _check(table)

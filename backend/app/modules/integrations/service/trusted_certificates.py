@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import event, func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
@@ -46,6 +47,7 @@ class Shown:
     not_before: datetime
     not_after: datetime
     expiring: bool  # within 30 days of its end: the console warns
+    expired: bool  # past its end: the console says so (no connection trusts it any more)
     added_at: datetime
 
 
@@ -58,6 +60,7 @@ def _shown(row: Row, now: datetime) -> Shown:
         not_before=row.not_before,
         not_after=row.not_after,
         expiring=rules.expiring(row.not_after, now),
+        expired=rules.expired(row.not_after, now),
         added_at=row.created_at,
     )
 
@@ -87,6 +90,14 @@ async def _audit(session: AsyncSession, code: str, row: Row, source: Source) -> 
         text("SELECT platform_audit_integrations_append(:code, CAST(:details AS jsonb))"),
         {"code": code, "details": json.dumps(details)},
     )
+
+
+def _forget_after_commit(session: AsyncSession) -> None:
+    """Trust the new list in this process once committed, never before (lane A's review).
+
+    Dropped before the commit, another request could reload the old list and keep it for the TTL.
+    """
+    event.listen(session.sync_session, "after_commit", lambda _: trust.forget(), once=True)
 
 
 def _refused(code: str, index: int | None = None) -> ValidationFailed:
@@ -153,10 +164,15 @@ async def add(
         for p in parsed
     ]
     session.add_all(rows)
-    await session.flush()
+    try:
+        await session.flush()
+    except IntegrityError:
+        # Another admin added the same certificate at the same moment (the live-fingerprint
+        # index): the same answer as the check above, never a 500.
+        raise _refused(ALREADY) from None
     for row in rows:
         await _audit(session, ADDED, row, source)
-    trust.forget()  # this process trusts them at once; the others within trust.TTL_SECONDS
+    _forget_after_commit(session)  # this process at once; the others within trust.TTL_SECONDS
     details: dict[str, object] = {
         "certificates": [
             {
@@ -187,7 +203,7 @@ async def remove(
     row.updated_by = actor
     await session.flush()
     await _audit(session, REMOVED, row, source)
-    trust.forget()
+    _forget_after_commit(session)
     return {"fingerprint": row.fingerprint, "subject": row.subject}
 
 
