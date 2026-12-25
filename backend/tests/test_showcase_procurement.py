@@ -4,6 +4,8 @@ The personas keep separation of duties, every right the roles name exists, and t
 show what the 8 Jan demo needs.
 """
 
+from decimal import Decimal
+
 from app.core.modules import ModuleRegistry, discover_modules
 from app.modules.identity_access import build_catalogue
 from tooling import showcase_procurement as procurement
@@ -41,8 +43,6 @@ def test_the_contracts_show_a_renewal_soon_an_auto_renewal_and_dell() -> None:
 def test_vmqa_65_showcase_contract_costs_are_in_its_base_currency_usd() -> None:
     """A contract's cost is in the tenant's base currency: USD on the showcase, so a support
     contract reads 16,000, never 4,500,000 rupees shown as dollars (VMQA-65, option A)."""
-    from decimal import Decimal  # noqa: PLC0415 - this test only
-
     costs = [Decimal(c.cost) for c in procurement.CONTRACTS]
     assert costs == [Decimal("16000.00"), Decimal("67000.00"), Decimal("8000.00")]
     assert all(cost < Decimal(100_000) for cost in costs)  # sized in USD, not PKR
