@@ -271,8 +271,11 @@ class AssetsTarget:
         )
         # The newest asset this person had made before, so the one made now is found exactly
         # (lane B's #1089 note: never a same-name asset that just appeared elsewhere).
-        before = await session.scalar(
-            select(func.max(Asset.id)).where(Asset.created_by == actor.actor_id)
+        before = await session.scalar(  # PostgreSQL has no max(uuid): the newest by order
+            select(Asset.id)
+            .where(Asset.created_by == actor.actor_id)
+            .order_by(Asset.id.desc())
+            .limit(1)
         )
         tally = Tally(problems=[])
         await apply_rows(session, how, [(row.number, values)], tally)
