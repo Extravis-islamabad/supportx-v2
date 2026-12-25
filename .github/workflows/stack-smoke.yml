@@ -266,15 +266,26 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
-          path: frontend/e2e/playwright-report
-          retention-days: 7
+          # Never a trace, video or network log: the repo is public (12-25).
+          path: |
+            frontend/e2e/playwright-report
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
+          retention-days: 3
       - name: Upload UI screenshots
         # UI pass 2's views (e2e/tests/ui-pass-2.spec.ts): the PR's before and after images.
         if: ${{ always() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-screens-${{ matrix.shard }}
-          path: frontend/e2e/ui-screens
+          path: |
+            frontend/e2e/ui-screens
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
           if-no-files-found: ignore
           retention-days: 7
       - name: Tear down
@@ -421,18 +432,22 @@ jobs:
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
           docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
-      # Always, not only on failure: the report shows each journey's time, so the suite's size
-      # stays visible.
+      # Failure only, 3 days, never a trace, video or network log (the repo is public, 12-25). Each
+      # journey's time stays visible in the job summary (the step above).
       - name: Upload Playwright report
-        if: ${{ always() }}
+        if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-smoke
           path: |
             frontend/e2e/playwright-report
             frontend/e2e/smoke-results.json
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Tear down
         if: ${{ always() }}
         run: |
