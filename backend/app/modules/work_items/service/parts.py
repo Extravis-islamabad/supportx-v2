@@ -1590,6 +1590,12 @@ async def links(
                 # The release's own links show on the record it caused or started; the release
                 # page lists those itself (lane C's follow-ups), so only from this side.
                 and_(WorkItemLink.source_id == record_id, WorkItemLink.kind.in_(_TO_RELEASE)),
+                # A change raised from this record (VMQA-50; REQ-CHG-002 AC1 "on both"): listed
+                # on the record it came from; the change names its source itself.
+                and_(
+                    WorkItemLink.target_id == record_id,
+                    WorkItemLink.kind == LinkKind.CHANGE_FOR.value,
+                ),
             ),
             WorkItemLink.deleted_at.is_(None),
         )
@@ -1652,11 +1658,12 @@ Relation = Literal[
     "parent_of",
     "converted_to",
     "converted_from",
+    "change_raised",  # VMQA-50: a change raised from this record
 ]
 
 
 # How each listed kind reads from its source's side and from its target's (None: not listed there).
-_SIDES: dict[LinkKind, tuple[Relation, Relation | None]] = {
+_SIDES: dict[LinkKind, tuple[Relation | None, Relation | None]] = {
     LinkKind.RELATED: ("related", "related"),
     LinkKind.FOLLOWS: ("follows", "followed_by"),
     LinkKind.CAUSED_BY: ("caused_by", "causes"),
@@ -1665,6 +1672,7 @@ _SIDES: dict[LinkKind, tuple[Relation, Relation | None]] = {
     LinkKind.STARTED_RELEASE: ("started_release", None),
     LinkKind.CHILD_OF: ("child_of", "parent_of"),  # WP-046b S2
     LinkKind.CONVERTED_TO: ("converted_to", "converted_from"),
+    LinkKind.CHANGE_FOR: (None, "change_raised"),  # VMQA-50: listed on its source only
 }
 
 
@@ -1750,6 +1758,7 @@ _OWN_ROUTE = frozenset(
         LinkKind.MERGED_INTO.value,
         LinkKind.CHILD_OF.value,  # WP-046b S2: edit on both records (incident_children)
         LinkKind.CONVERTED_TO.value,  # never removed: the conversion's record
+        LinkKind.CHANGE_FOR.value,  # VMQA-50: the change's own link, not removed from here
     }
 )
 

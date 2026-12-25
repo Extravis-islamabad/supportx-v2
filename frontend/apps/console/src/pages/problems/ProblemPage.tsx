@@ -51,6 +51,7 @@ import {
   CausedIncidents,
   MergeDialog,
   MergedBanner,
+  ProblemChanges,
   ProblemReleases,
   RelatedProblems,
 } from './ProblemLinks';
@@ -246,9 +247,9 @@ function ProblemView({
   const copy = useCopyProblem();
   const canEdit = item.operations.find((o) => o.action === 'edit')?.allowed === true;
   const me = useSession().data?.user.id ?? '';
-  const hasReleases = (useProblemLinks(item.id).data ?? []).some((l) =>
-    RELEASE_RELATIONS.has(l.relation),
-  );
+  const problemLinks = useProblemLinks(item.id).data ?? [];
+  const hasReleases = problemLinks.some((l) => RELEASE_RELATIONS.has(l.relation));
+  const hasChanges = problemLinks.some((l) => l.relation === 'change_raised');
   const knownError = useKnownErrorAction(item);
   const reasonText = useActionReason();
   // The group and owner, the incident's dialog with the problems' rules (WP-044c S1).
@@ -309,6 +310,17 @@ function ProblemView({
       setNotifying(true);
     },
   };
+  // VMQA-50 (REQ-CHG-002): a change prefilled from this problem (its fix), linked both ways.
+  const raiseChangeAction: RecordAction | null =
+    has('change') && can('changes.create')
+      ? {
+          key: 'raise_change',
+          label: t('changes.raise_from_record'),
+          allowed: true,
+          testId: 'prb-op-raise-change',
+          onClick: () => void navigate(`/changes/new?from=${item.id}`),
+        }
+      : null;
   const [merging, setMerging] = useState(false);
   const mergeAction: RecordAction = {
     key: 'merge',
@@ -389,6 +401,7 @@ function ProblemView({
               messageAction,
               notifyAction,
               followUpAction,
+              ...(raiseChangeAction === null ? [] : [raiseChangeAction]),
               copyAction,
               printAction,
               mergeAction,
@@ -468,6 +481,16 @@ function ProblemView({
                 title: t('problems.related.title'),
                 children: <RelatedProblems id={item.id} canEdit={canEdit} />,
               },
+              // Only when a change was raised from it (VMQA-50): no empty section.
+              ...(hasChanges
+                ? [
+                    {
+                      key: 'changes',
+                      title: t('problems.changes.title'),
+                      children: <ProblemChanges id={item.id} />,
+                    },
+                  ]
+                : []),
               // Only when a release caused or started it (lane C's WP-058b): no empty section.
               ...(hasReleases
                 ? [

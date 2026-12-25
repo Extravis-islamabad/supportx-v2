@@ -650,6 +650,22 @@ async def test_a_change_made_from_a_problem_is_prefilled_and_linked(
     for record, path in ((change.json(), CHG), (problem_, "/problems")):  # on both records (AC1)
         history = (await world.call("GET", f"{path}/{record['id']}/history", a, a.admin)).json()
         assert any(c["field"] == "link" for e in history["items"] for c in e["changes"])
+    # VMQA-50: the problem lists the change raised from it; it is the change's own link, so
+    # it is not removed from the problem's side.
+    listed = (await world.call("GET", f"/problems/{problem_['id']}/links", a, a.admin)).json()
+    raised = [r for r in listed if r["relation"] == "change_raised"]
+    assert [(r["other_id"], r["other_display_id"]) for r in raised] == [
+        (change.json()["id"], change.json()["display_id"])
+    ]
+    removed = await world.call(
+        "DELETE",
+        f"/problems/{problem_['id']}/links/{raised[0]['id']}",
+        a,
+        a.admin,
+        headers={"If-Match": f'"{raised[0]["version"]}"'},
+    )
+    assert removed.status_code == 409, removed.text
+    assert removed.json()["code"] == "link_has_own_route"
     # Another tenant's record is not found, and only changes take from_record_id.
     assert (
         await world.call("GET", f"{CHG}/prefill?record_id={problem_['id']}", b, b.admin)
