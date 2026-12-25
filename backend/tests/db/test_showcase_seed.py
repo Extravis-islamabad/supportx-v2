@@ -255,6 +255,7 @@ class SeedAssets:
 
 # The seed's assets: fixed serial -> the seed's ref.
 REFS = {a.serial: a.ref for a in assets.ASSETS}
+SERIALS = {ref: serial for serial, ref in REFS.items()}
 
 
 async def _seed_assets(url: str) -> SeedAssets:
@@ -364,7 +365,7 @@ class SeedStock:
     lots: dict[str, tuple[str, int, date]]
     movements: dict[tuple[str, str], int]  # (product, kind) -> how many
     rules: dict[str, tuple[str, str]]  # product -> (site, minimum)
-    bookings: dict[str, tuple[str, str, datetime]]  # asset tag -> (borrower, status, starts at)
+    bookings: dict[str, tuple[str, str, datetime]]  # asset ref -> (borrower, status, starts at)
 
 
 def _qty(value: Any) -> str:  # noqa: ANN401 - asyncpg's Decimal
@@ -414,7 +415,7 @@ async def _seed_stock(url: str) -> SeedStock:
                 seed.TENANT_ID,
             )
             bookings = await conn.fetch(
-                "SELECT a.tag, u.email, b.status,"
+                "SELECT a.serial_number AS serial, u.email, b.status,"
                 # The stored start itself, not "days from now": the seed books 09:00 UTC on a
                 # day ahead, so a count from now() changed as the clock passed 09:00 between
                 # the reads before and after a re-run (flake, 2026-11-12, lane A's review).
@@ -431,7 +432,10 @@ async def _seed_stock(url: str) -> SeedStock:
         lots={r["name"]: (r["lot_number"], r["days"], r["expires_on"]) for r in lots},
         movements={(r["name"], r["kind"]): r["n"] for r in movements},
         rules={r["name"]: (r["site"], _qty(r["min_quantity"])) for r in rules},
-        bookings={r["tag"]: (r["email"], r["status"], r["starts_at"]) for r in bookings},
+        bookings={
+            REFS.get(r["serial"], r["serial"]): (r["email"], r["status"], r["starts_at"])
+            for r in bookings
+        },
     )
 
 
@@ -451,8 +455,8 @@ async def _seed_audit(url: str) -> tuple[str, int, list[str], int]:
             )
             scans = await conn.fetchval(
                 "SELECT count(*) FROM asset_scans s JOIN assets a ON a.id = s.asset_id"
-                " WHERE a.tag = $1",
-                assets.SCANNED,
+                " WHERE a.serial_number = $1",
+                SERIALS[assets.SCANNED],
             )
     finally:
         await conn.close()

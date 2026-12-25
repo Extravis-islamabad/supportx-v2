@@ -18,6 +18,7 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import asyncpg
 import httpx
@@ -25,6 +26,7 @@ import pytest
 
 from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
+from app.modules import licensing
 from app.modules.work_items.service import survey_sending
 from app.shared.events import Actor, EventEnvelope, claim
 from conftest import make_settings
@@ -201,7 +203,7 @@ async def _send_invites(url: str) -> int:
                 actor=Actor.system("tests"),
                 occurred_at=datetime.now(UTC),
                 aggregate_type="work_item",
-                aggregate_id=row["id"],
+                aggregate_id=str(row["id"]),
                 payload={
                     "work_item_id": str(row["id"]),
                     "type": row["type"],
@@ -238,9 +240,16 @@ async def _answers(url: str) -> list[asyncpg.Record]:
 
 
 def test_satisfaction_fills_on_the_second_run_dated_by_each_record(
-    db_config: db_testing.DbTestConfig, ran: Run
+    db_config: db_testing.DbTestConfig, ran: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Coordinator, 12-25: run 1 publishes, the consumer sends, run 2 answers and places."""
+
+    # The consumer asks the licence first (D-201); this process holds no licence service, and
+    # the licence is not what is under test (the survey tests stub it the same way).
+    async def writable(_tenant: uuid.UUID) -> SimpleNamespace:
+        return SimpleNamespace(allows_writes=True)
+
+    monkeypatch.setattr(licensing, "current_state", writable)
     assert any(line == "satisfaction survey published now: 1" for line in ran.first.history)
     copy_db = db_testing.clone(db_config, ran.database)
     try:
