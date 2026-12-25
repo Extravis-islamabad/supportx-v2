@@ -75,6 +75,7 @@ def test_showcase_profile_holds_the_values_the_constants_had() -> None:
         "po_numbering",
         "purchasing",
         "bank",
+        "history",
         "backdate",
         "sla_from_creation",
         "freshen",
