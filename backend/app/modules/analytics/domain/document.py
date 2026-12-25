@@ -28,6 +28,7 @@ class Tile:
     label: str
     value: str
     colour: str | None = None
+    note: str | None = None  # a smaller second line: a duration's remainder ("4 hours")
 
 
 @dataclass(frozen=True, slots=True)

@@ -16,7 +16,7 @@ from app.modules.analytics.domain.compose import Inputs, Measure, Row, Words, co
 from app.modules.analytics.domain.document import Brand, Footer
 from app.modules.analytics.domain.tables import CellKind
 from app.modules.analytics.infra.template import render_report
-from app.modules.analytics.service.report_page import app_duration, list_comma, spelled_duration
+from app.modules.analytics.service.report_page import app_duration, list_comma, spelled_parts
 from app.shared.labels import plain_label as label
 from app.shared.labels.tokens import priority_token
 from app.shared.pdf import supportx_mark
@@ -54,7 +54,7 @@ def _words(language: str) -> Words:
         total=label("reports.total", language),
         share=label("reports.pdf.share", language),
         duration=lambda seconds: app_duration(seconds, language),
-        spelled=lambda seconds: spelled_duration(seconds, language),
+        spelled=lambda seconds: spelled_parts(seconds, language),
     )
 
 

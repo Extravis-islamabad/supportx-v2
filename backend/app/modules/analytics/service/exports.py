@@ -61,7 +61,7 @@ from app.modules.analytics.service.report_page import (
     app_duration,
     app_moment,
     describe_filter,
-    spelled_duration,
+    spelled_parts,
 )
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
@@ -607,7 +607,7 @@ def _words(language: str) -> Words:
         total=plain_label("reports.total", language),
         share=plain_label("reports.pdf.share", language),
         duration=lambda seconds: app_duration(seconds, language),
-        spelled=lambda seconds: spelled_duration(seconds, language),
+        spelled=lambda seconds: spelled_parts(seconds, language),
     )
 
 

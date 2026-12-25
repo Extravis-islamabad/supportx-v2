@@ -229,7 +229,8 @@ body {{ font-family: "SupportX Sans", "SupportX Naskh"; font-size: 9pt; color: {
 .tiles {{ display: flex; gap: 8pt; margin: 0 0 10pt; }}
 .tile {{ flex: 1 1 0; border: 0.75pt solid {RULE}; border-radius: 4pt; padding: 6pt 8pt; }}
 .tile .label {{ color: {MUTED}; font-size: 7.5pt; }}
-.tile .value {{ font-size: 16pt; font-weight: bold; margin-top: 2pt; }}
+.tile .value {{ font-size: 16pt; font-weight: bold; margin-top: 2pt; white-space: nowrap; }}
+.tile .note {{ color: {MUTED}; font-size: 8pt; margin-top: 1pt; }}
 h2 {{ font-size: 10pt; margin: 4pt 0 6pt; }}
 .chart {{ margin: 0 0 10pt; break-inside: avoid; }}
 .bar-row {{ display: flex; align-items: center; gap: 6pt; margin: 0 0 6pt; }}
@@ -285,7 +286,8 @@ def report_html(doc: ReportDocument) -> str:
     tiles = "".join(
         f'<div class="tile"><div class="label"><bdi>{escape(t.label)}</bdi></div>'
         f'<div class="value"{f' style="color:{t.colour}"' if t.colour else ""}>'
-        f"<bdi>{escape(t.value)}</bdi></div></div>"
+        f"<bdi>{escape(t.value)}</bdi></div>"
+        f"{f'<div class=note><bdi>{escape(t.note)}</bdi></div>' if t.note else ''}</div>"
         for t in doc.tiles
     )
     chart = chart_block(doc.chart, rtl=doc.rtl) if doc.chart is not None else ""

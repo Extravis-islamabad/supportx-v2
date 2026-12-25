@@ -173,21 +173,27 @@ def app_duration(seconds: float, language: str) -> str:
     return plain_label("reports.duration_minutes", language, minutes=rest)
 
 
-def spelled_duration(seconds: float, language: str) -> str:
-    """A tile's duration in words, from the same parts as `app_duration`.
+def spelled_parts(seconds: float, language: str) -> tuple[str, str | None]:
+    """A tile's duration in words, from the same parts as `app_duration`: (main, rest).
 
-    Haider 12-25: the card and the table agree, "15 days 12 hours" beside "15 d 12 h".
+    Haider 12-25: the card and the table agree ("23 days" over "4 hours" beside "23 d 4 h"); the
+    tile shows the main part big and the rest on its smaller second line, never wrapped.
     """
     minutes = round(seconds / 60)
     days, hours, rest = minutes // 1440, (minutes % 1440) // 60, minutes % 60
     if days > 0:
-        parts = [("days", days), ("hours", hours)]
+        first, second = ("days", days), ("hours", hours)
     elif hours > 0:
-        parts = [("hours", hours), ("minutes", rest)]
+        first, second = ("hours", hours), ("minutes", rest)
     else:
-        parts = [("minutes", rest)]
-    return " ".join(
-        plain_label(f"reports.pdf.duration_{unit}", language, count=count)
-        for unit, count in parts
-        if count > 0 or len(parts) == 1
-    )
+        return plain_label("reports.pdf.duration_minutes", language, count=rest), None
+    main = plain_label(f"reports.pdf.duration_{first[0]}", language, count=first[1])
+    if second[1] == 0:
+        return main, None
+    return main, plain_label(f"reports.pdf.duration_{second[0]}", language, count=second[1])
+
+
+def spelled_duration(seconds: float, language: str) -> str:
+    """Both parts of `spelled_parts` on one line ("15 days 12 hours")."""
+    main, rest = spelled_parts(seconds, language)
+    return main if rest is None else f"{main} {rest}"

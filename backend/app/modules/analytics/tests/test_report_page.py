@@ -25,6 +25,7 @@ from app.modules.analytics.service.report_page import (
     app_moment,
     list_comma,
     spelled_duration,
+    spelled_parts,
 )
 from app.shared.pdf import inline_image
 from app.shared.reporting import ValueStyle
@@ -40,7 +41,7 @@ WORDS = Words(
     total="Total",
     share="% of total",
     duration=lambda seconds: app_duration(seconds, "en"),
-    spelled=lambda seconds: spelled_duration(seconds, "en"),
+    spelled=lambda seconds: spelled_parts(seconds, "en"),
 )
 
 
@@ -121,7 +122,7 @@ def test_tiles_total_the_top_priority_in_its_colour_and_the_next_measures() -> N
         ("Total", "48", None),
         ("P1 - Critical", "5", "#cf1322"),
         ("Overdue", "8", None),
-        ("Oldest open", "12 days", None),  # spelled from the same "12 d"
+        ("Oldest open", "12 days", None),  # spelled from the same "12 d"; no second line
     ]
 
 
@@ -219,6 +220,7 @@ def test_a_tile_spells_out_the_same_parts_the_table_writes() -> None:
     assert spelled_duration(3 * DAY, "en") == "3 days"
     assert spelled_duration(90 * 60, "en") == "1 hour 30 minutes"
     assert spelled_duration(60, "en") == "1 minute"
+    assert spelled_parts(23 * DAY + 4 * 3600, "en") == ("23 days", "4 hours")  # tile: two lines
 
 
 def test_the_header_row_text_is_white_or_black_by_contrast() -> None:
