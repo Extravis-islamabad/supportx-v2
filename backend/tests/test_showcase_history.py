@@ -130,3 +130,9 @@ def test_ratings_are_fixed_per_record_and_lower_when_it_breached() -> None:
 
     assert history.rating_for(ids[3], breached=False) == history.rating_for(ids[3], breached=False)
     assert mean(breached=False) < 1.0 < mean(breached=True)  # 0 = very satisfied
+
+
+def test_every_outcome_but_a_clean_success_says_what_went_wrong() -> None:
+    """REQ-REL-028 AC1: a failed outcome is refused without its issues (the 12-month dry run)."""
+    outcomes = {p.outcome for p in history.plan(NOW) if p.kind == "change"}
+    assert outcomes - {"successful"} <= set(history.ISSUES)

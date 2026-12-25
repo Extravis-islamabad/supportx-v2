@@ -509,6 +509,12 @@ CHANGE_MOVES: Mapping[str, tuple[str, ...]] = {
     ),
 }
 REASONED = frozenset({"implementation_failed", "implementation_backed_out"})
+# What went wrong, for every outcome but a clean success (a failed one must say).
+ISSUES: Mapping[str, str] = {
+    "successful_with_issues": "Two branch printers needed their drivers reinstalled afterwards.",
+    "failed": "The post-change checks failed: the service did not start on the new version.",
+    "backed_out": "Backed out within the window after the payment gateway timed out.",
+}
 
 
 async def _change(
@@ -559,7 +565,13 @@ async def _change(
                 await api.call(
                     "PATCH",
                     f"{CHANGES}/{record_id}/schedule/implementation",
-                    json={"outcome": planned.outcome},
+                    json={
+                        "outcome": planned.outcome,
+                        # REQ-REL-028 AC1: a failed outcome says what went wrong.
+                        **(
+                            {"issues": ISSUES[planned.outcome]} if planned.outcome in ISSUES else {}
+                        ),
+                    },
                     version=stage["version"],
                 )
             fresh = await api.call("GET", f"{CHANGES}/{record_id}")
