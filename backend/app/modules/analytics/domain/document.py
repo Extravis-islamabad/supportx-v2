@@ -96,6 +96,7 @@ class ReportDocument:
     chart: Chart | None
     table: Table
     footer: Footer
+    product_logo: str | None = None  # the SupportX mark (a data: URI); `product_mark` is its alt
     records_title: str | None = None
     records: Table | None = None
     records_note: str | None = None

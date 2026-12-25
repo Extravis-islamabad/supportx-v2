@@ -106,6 +106,15 @@ def _sane_canvas(body: bytes) -> bool:
     return 0 < width * height <= INLINE_IMAGE_MAX_PIXELS
 
 
+SUPPORTX_MARK = Path(__file__).with_name("brand") / "supportx-mark.png"
+
+
+@cache
+def supportx_mark() -> str:
+    """The small SupportX logo for a page's header (VMQA-55), as an inlined PNG data: URI."""
+    return "data:image/png;base64," + base64.b64encode(SUPPORTX_MARK.read_bytes()).decode()
+
+
 @cache
 def _fetcher_class() -> type:
     from weasyprint.urls import URLFetcher, URLFetcherResponse  # noqa: PLC0415 - worker image only

@@ -72,6 +72,7 @@ from app.shared.export_dates import wall_clock, zoned_header
 from app.shared.ids import new_id
 from app.shared.labels import RTL_LANGUAGES, has_label, plain_label
 from app.shared.labels.tokens import priority_token
+from app.shared.pdf import supportx_mark
 from app.shared.reporting import Dimension, DimensionKind, ReportingSource, styles_resolver
 from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnavailable
 
@@ -510,6 +511,7 @@ class _Job:
                 rtl=language in RTL_LANGUAGES,
                 brand=await self._brand(),
                 product_mark=plain_label("reports.pdf.mark", language),
+                product_logo=supportx_mark(),
                 title=self.row.title,
                 description=_builtin_description(self.row.title, language),
                 details=await self._details(),

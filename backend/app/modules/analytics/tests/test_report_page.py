@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from app.modules.analytics.domain.compose import Inputs, Measure, Row, Words, compose, written
 from app.modules.analytics.domain.document import Brand, Footer
 from app.modules.analytics.domain.tables import CellKind
-from app.modules.analytics.infra.template import report_html
+from app.modules.analytics.infra.template import header_colours, report_html
 from app.modules.analytics.service.report_page import (
     app_duration,
     app_moment,
@@ -121,7 +121,7 @@ def test_tiles_total_the_top_priority_in_its_colour_and_the_next_measures() -> N
         ("Total", "48", None),
         ("P1 - Critical", "5", "#cf1322"),
         ("Overdue", "8", None),
-        ("Oldest open", "12 days", None),
+        ("Oldest open", "12 days", None),  # spelled from the same "12 d"
     ]
 
 
@@ -210,6 +210,21 @@ def test_control_characters_never_end_the_footer_s_css_string() -> None:
     style = html.split("<style>", 1)[1].split("</style>", 1)[0]
     assert not any(c in style for c in "\r\f\x01\x7f")
     assert '@top-left { content: \\"owned\\"' in style  # still inside the one CSS string
+
+
+def test_a_tile_spells_out_the_same_parts_the_table_writes() -> None:
+    # Haider 12-25: "16 days" on the card beside "15 d 12 h" in the table may never happen.
+    assert app_duration(15.5 * DAY, "en") == "15 d 12 h"
+    assert spelled_duration(15.5 * DAY, "en") == "15 days 12 hours"
+    assert spelled_duration(3 * DAY, "en") == "3 days"
+    assert spelled_duration(90 * 60, "en") == "1 hour 30 minutes"
+    assert spelled_duration(60, "en") == "1 minute"
+
+
+def test_the_header_row_text_is_white_or_black_by_contrast() -> None:
+    assert header_colours("#123f6e") == ("#123f6e", "#fff")  # dark brand: white text
+    assert header_colours("#ffd666") == ("#ffd666", "#000")  # light brand: black text
+    assert header_colours(None)[1] == "#fff"
 
 
 def test_the_run_time_reads_as_the_app_writes_it() -> None:

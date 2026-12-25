@@ -35,7 +35,6 @@ NAMED_OPS = frozenset({"eq", "ne", "in", "not_in"})
 PLAIN_OPS = frozenset({"gt", "gte", "lt", "lte", "contains", "starts_with"})
 NO_VALUE_OPS = frozenset({"is_null", "is_not_null", *DATE_OPS - {"between", "last_n_days"}})
 RTL_JOIN = frozenset({"ar", "ur"})
-DAY, HOUR = 86_400, 3_600
 
 
 def app_moment(moment: datetime, zone: tzinfo, language: str) -> str:
@@ -117,20 +116,38 @@ async def _worded(  # noqa: PLR0913 - one condition and its words, explicit
     verb: str,
     language: str,
 ) -> str | None:
-    if op in NO_VALUE_OPS:
-        return f"{what} {verb}"
+    if op in NO_VALUE_OPS:  # "Assignee: none", "Created: today"
+        empty = op in {"is_null", "is_not_null"}
+        return f"{what}: {plain_label(f'reports.pdf.{op}', language) if empty else verb}"
     if op == "last_n_days" and isinstance(value, int):
-        return f"{what} {plain_label('reports.pdf.last_n_days', language, count=value)}"
+        return f"{what}: {plain_label('reports.pdf.last_n_days', language, count=value)}"
     if op in NAMED_OPS:
-        values: Sequence[Any] = value if isinstance(value, list) else [value]
-        await namer.prepare(name, dimension, values)
-        names = [namer.name(name, dimension, v, None) for v in values]
-        return f"{what} {verb} {list_comma(language).join(names)}"
+        return await _named(namer, name, dimension, op, value, what, language)
     if op in PLAIN_OPS:
         return f"{what} {verb} {value}"
     if op == "between" and isinstance(value, list) and len(value) == 2:  # noqa: PLR2004 - a pair
-        return f"{what} {verb} {value[0]} \u2013 {value[1]}"
+        return f"{what}: {value[0]} \u2013 {value[1]}"
     return None
+
+
+async def _named(  # noqa: PLR0913, PLR0917 - one condition and its words, explicit
+    namer: Namer,
+    name: str,
+    dimension: Any,  # noqa: ANN401 - the shared reporting Dimension
+    op: str,
+    value: Any,  # noqa: ANN401 - a filter DSL value
+    what: str,
+    language: str,
+) -> str:
+    """Haider 12-25: "State: Open or Waiting", the field's label and its values joined by "or"."""
+    values: Sequence[Any] = value if isinstance(value, list) else [value]
+    await namer.prepare(name, dimension, values)
+    names = plain_label("reports.pdf.or", language).join(
+        namer.name(name, dimension, v, None) for v in values
+    )
+    if op in {"ne", "not_in"}:
+        return f"{what}: {plain_label('reports.pdf.not', language, values=names)}"
+    return f"{what}: {names}"
 
 
 def list_comma(language: str) -> str:
@@ -157,9 +174,20 @@ def app_duration(seconds: float, language: str) -> str:
 
 
 def spelled_duration(seconds: float, language: str) -> str:
-    """A tile's duration in words ("12 days", "5 hours"), rounded to its largest unit."""
-    if seconds >= DAY:
-        return plain_label("reports.pdf.duration_days", language, count=round(seconds / DAY))
-    if seconds >= HOUR:
-        return plain_label("reports.pdf.duration_hours", language, count=round(seconds / HOUR))
-    return plain_label("reports.duration_minutes", language, minutes=round(seconds / 60))
+    """A tile's duration in words, from the same parts as `app_duration`.
+
+    Haider 12-25: the card and the table agree, "15 days 12 hours" beside "15 d 12 h".
+    """
+    minutes = round(seconds / 60)
+    days, hours, rest = minutes // 1440, (minutes % 1440) // 60, minutes % 60
+    if days > 0:
+        parts = [("days", days), ("hours", hours)]
+    elif hours > 0:
+        parts = [("hours", hours), ("minutes", rest)]
+    else:
+        parts = [("minutes", rest)]
+    return " ".join(
+        plain_label(f"reports.pdf.duration_{unit}", language, count=count)
+        for unit, count in parts
+        if count > 0 or len(parts) == 1
+    )

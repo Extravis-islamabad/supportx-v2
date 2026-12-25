@@ -19,6 +19,7 @@ from app.modules.analytics.infra.template import render_report
 from app.modules.analytics.service.report_page import app_duration, list_comma, spelled_duration
 from app.shared.labels import plain_label as label
 from app.shared.labels.tokens import priority_token
+from app.shared.pdf import supportx_mark
 from app.shared.reporting import ValueStyle
 
 DAY = 86_400
@@ -104,6 +105,7 @@ def priority_inputs(language: str) -> Inputs:
         rtl=language in {"ar", "ur"},
         brand=Brand("Demo Bank" if language == "en" else "البنك التجريبي", LOGO, "#123f6e"),
         product_mark=label("reports.pdf.mark", language),
+        product_logo=supportx_mark(),
         title=label("report.incidents_open_by_priority", language),
         description=label("report.incidents_open_by_priority.description", language),
         details=_details(language, filters),
@@ -145,6 +147,7 @@ def long_inputs(language: str) -> Inputs:
         rtl=language in {"ar", "ur"},
         brand=Brand("Demo Bank" if language == "en" else "البنك التجريبي", LOGO, "#123f6e"),
         product_mark=label("reports.pdf.mark", language),
+        product_logo=supportx_mark(),
         title=label("report.incidents_open_by_technician", language),
         description=label("report.incidents_open_by_technician.description", language),
         details=_details(language, label("reports.pdf.no_filters", language)),

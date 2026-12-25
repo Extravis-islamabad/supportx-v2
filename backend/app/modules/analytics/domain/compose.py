@@ -79,6 +79,7 @@ class Inputs:
     tokens: Callable[[str], tuple[str, str] | None]  # a built-in code's (colour, pattern)
     words: Words
     footer: Footer
+    product_logo: str | None = None  # the SupportX mark (a data: URI)
 
 
 def written(value: float | None, kind: CellKind, words: Words) -> str:
@@ -234,6 +235,7 @@ def compose(inputs: Inputs) -> ReportDocument:
         landscape=len(table.headers) > LANDSCAPE_COLUMNS,
         brand=inputs.brand,
         product_mark=inputs.product_mark,
+        product_logo=inputs.product_logo,
         title=inputs.title,
         description=inputs.description,
         details=inputs.details,

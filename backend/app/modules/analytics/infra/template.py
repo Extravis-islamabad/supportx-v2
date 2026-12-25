@@ -24,9 +24,6 @@ INK, MUTED, RULE, ZEBRA = inks()
 HALF = 0.5  # a slice past half the ring takes the long arc
 
 
-MIN_CONTRAST = 4.5  # WCAG AA for the header row's white text
-
-
 def _luminance(hex_colour: str) -> float | None:
     value = hex_colour.lstrip("#")
     if len(value) != 6:  # noqa: PLR2004 - #rrggbb only; anything else falls back to ink
@@ -39,12 +36,21 @@ def _luminance(hex_colour: str) -> float | None:
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
-def header_colour(brand: str | None) -> str:
-    """The table's header row: the tenant's brand colour when white text reads on it, else ink."""
+def _contrast(a: float, b: float) -> float:
+    light, dark = max(a, b), min(a, b)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def header_colours(brand: str | None) -> tuple[str, str]:
+    """The header row's (background, text): the brand colour, with the text that reads better.
+
+    White or black by contrast (Haider 12-25); ink with white when the colour isn't #rrggbb.
+    """
     luminance = _luminance(brand) if brand else None
-    if luminance is None or 1.05 / (luminance + 0.05) < MIN_CONTRAST:
-        return INK
-    return brand  # type: ignore[return-value]  # checked above: a #rrggbb that reads
+    if brand is None or luminance is None:
+        return INK, "#fff"
+    white, black = _contrast(1.0, luminance), _contrast(luminance, 0.0)
+    return brand, "#fff" if white >= black else "#000"
 
 
 def _css_string(text: str) -> str:
@@ -185,7 +191,7 @@ def _css(doc: ReportDocument) -> str:
     start, end = ("right", "left") if doc.rtl else ("left", "right")
     size = "A4 landscape" if doc.landscape else "A4 portrait"
     f = doc.footer
-    head = header_colour(doc.brand.colour)
+    head, head_ink = header_colours(doc.brand.colour)
     return f"""
 {renderer.font_faces()}
 @page {{
@@ -217,6 +223,7 @@ body {{ font-family: "SupportX Sans", "SupportX Naskh"; font-size: 9pt; color: {
 .title {{ font-size: 13pt; font-weight: bold; }}
 .description {{ color: {MUTED}; font-size: 8pt; }}
 .mark {{ width: 15%; text-align: end; color: #8c8c8c; font-size: 7pt; letter-spacing: .3pt; }}
+.mark img {{ height: 11pt; width: auto; }}
 .details {{ display: flex; flex-wrap: wrap; gap: 2pt 18pt; margin: 0 0 8pt; color: {MUTED}; }}
 .details b {{ color: {INK}; font-weight: 600; }}
 .tiles {{ display: flex; gap: 8pt; margin: 0 0 10pt; }}
@@ -239,7 +246,7 @@ h2 {{ font-size: 10pt; margin: 4pt 0 6pt; }}
   padding: 0.5pt 4pt; background: #fff; }}
 table {{ border-collapse: collapse; width: 100%; margin: 0 0 10pt; }}
 thead {{ display: table-header-group; }}
-th {{ background: {head}; color: #fff; font-weight: 600; text-align: start;
+th {{ background: {head}; color: {head_ink}; font-weight: 600; text-align: start;
   padding: 4pt 5pt; }}
 td {{ padding: 3pt 5pt; border-bottom: 0.5pt solid {RULE}; text-align: start; }}
 tbody tr:nth-child(even) td {{ background: {ZEBRA}; }}
@@ -260,12 +267,17 @@ def report_html(doc: ReportDocument) -> str:
         if doc.description
         else ""
     )
+    mark = (
+        f'<img src="{escape(doc.product_logo)}" alt="{escape(doc.product_mark)}">'
+        if doc.product_logo is not None
+        else f"<bdi>{escape(doc.product_mark)}</bdi>"
+    )
     head = (
         f'<table class="head"><tr><td class="brand">{logo}'
         f'<span class="brand-name"><bdi>{escape(doc.brand.name)}</bdi></span></td>'
         f'<td class="titles"><div class="title"><bdi>{escape(doc.title)}</bdi></div>'
         f"{description}</td>"
-        f'<td class="mark"><bdi>{escape(doc.product_mark)}</bdi></td></tr></table>'
+        f'<td class="mark">{mark}</td></tr></table>'
     )
     details = "".join(
         f"<span>{escape(k)}: <b><bdi>{escape(v)}</bdi></b></span>" for k, v in doc.details
