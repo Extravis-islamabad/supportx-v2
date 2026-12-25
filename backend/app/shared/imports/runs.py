@@ -157,20 +157,13 @@ async def process(
         run = await session.get(ImportRun, run_id, with_for_update=True)
         if run is None or ImportRunStatus(run.status) not in domain.ACTIVE:
             return
-        found = target(run.target)
-        if found is None:
-            await _fail(session, run, TARGET_GONE)
+        if run.cancel_requested:  # asked before it started (a removed source): nothing read
+            await _cancelled(session, run)
             return
-        try:
-            reader = await reader_for(session, run)
-        except domain.ReaderNotReady:
-            return  # still queued: the next tick tries again (an upload's scan)
-        except domain.ReaderRefused as refused:
-            await _fail(session, run, refused.code)  # nothing read, nothing applied
+        opened = await _open(session, run, reader_for)
+        if opened is None:
             return
-        resuming = run.resume_after is not None and reader.replayable
-        if run.resume_after is not None and not resuming and not await _read_again(session, run):
-            return
+        found, reader, resuming = opened
         if not resuming:  # a fresh run, or a non-replayable one starting its read again
             _store_counts(run, Counts())
             run.resume_after = None
@@ -195,6 +188,32 @@ async def process(
         return
     if finished:
         await _finish(job)
+
+
+async def _open(
+    session: AsyncSession, run: ImportRun, reader_for: ReaderFor
+) -> tuple[Target, domain.RowReader, bool] | None:
+    """The run's target and reader, and whether it resumes; None when it can't start now.
+
+    None leaves the run queued (a reader not ready yet) or failed (its target gone, its reader
+    refused, or a non-replayable restart with no match key). The cancel check stays before this,
+    so a cancelled run never opens its reader.
+    """
+    found = target(run.target)
+    if found is None:
+        await _fail(session, run, TARGET_GONE)
+        return None
+    try:
+        reader = await reader_for(session, run)
+    except domain.ReaderNotReady:
+        return None  # still queued: the next tick tries again (an upload's scan)
+    except domain.ReaderRefused as refused:
+        await _fail(session, run, refused.code)  # nothing read, nothing applied
+        return None
+    resuming = run.resume_after is not None and reader.replayable
+    if run.resume_after is not None and not resuming and not await _read_again(session, run):
+        return None
+    return found, reader, resuming
 
 
 async def _read_again(session: AsyncSession, run: ImportRun) -> bool:

@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
+from app.modules.discovery.domain import file_drop
+
 NAME_MAX = 100  # identity_access's service identity name length: the two stay in step
 IDENTITY_PREFIX = "Import: "  # the run-as identity's name (lane B's condition a)
 MIN_SCHEDULE_MINUTES = 60  # never more often than hourly (the coordinator, 12-21)
@@ -32,7 +34,7 @@ SCOPE_MAX_DEPTH = 4  # {"a": {"b": [..]}} is depth 3
 class ConnectorKind(StrEnum):
     """Where a source's rows come from: the core's `source_kind` codes (ADR-061 §2)."""
 
-    FILE_DROP = "file_drop"  # a scheduled CSV/XLSX from an HTTPS URL or SFTP (I2)
+    FILE_DROP = "file_drop"  # a scheduled CSV/XLSX from an HTTPS address (I2; SFTP waits, 12-24)
     REST = "rest"  # a JSON API pulled through app/shared/egress (I3)
 
 
@@ -85,21 +87,47 @@ def _depth(value: object) -> int:
 
 
 def shape_problems(
-    scope: Mapping[str, object], settings: Mapping[str, object]
+    scope: Mapping[str, object], settings: Mapping[str, object], connector: object
 ) -> list[FieldProblem]:
-    """What is wrong with a source's opaque parts (lane B's #1069 review).
+    """What is wrong with a source's opaque parts (lane B's #1069 and I2 reviews).
 
-    Settings stay empty until I2/I3 name each connector's allowed keys: a value here is stored,
-    answered and kept in field history for good, so a pasted token must never land in it (a
-    secret goes through the credential, write-only). Scope is bounded in size and depth.
+    Settings are a closed list of keys with bounded values per connector (a file drop's in
+    `file_drop`); a connector without its own list yet (REST until I3) takes none. A value here
+    is stored, answered and kept in field history for good, so a pasted token must never land
+    in it: a secret goes through the credential, write-only. Scope is bounded in size and depth.
     """
     found: list[FieldProblem] = []
-    if settings:
+    if connector == ConnectorKind.FILE_DROP:
+        found += [
+            FieldProblem("settings" if p.key == "settings" else f"settings.{p.key}", p.code)
+            for p in file_drop.problems(settings)
+        ]
+    elif settings:
         found.append(FieldProblem("settings", SETTINGS_NOT_ALLOWED))
     compact = json.dumps(scope, separators=(",", ":"), ensure_ascii=False, default=str)
     if len(compact) > SCOPE_MAX_CHARS or _depth(scope) > SCOPE_MAX_DEPTH:
         found.append(FieldProblem("scope", SCOPE_TOO_LARGE))
     return found
+
+
+def credential_cleared(before: Mapping[str, object], after: Mapping[str, object]) -> bool:
+    """Whether an edit clears the stored credential (lane B's I2 condition 1).
+
+    A credential is bound to where it is sent: a new connector, or a file drop's address moved to
+    another scheme, host or port, forgets it, so a re-pointed source never sends the old token.
+    `before` and `after` hold "connector" and "settings".
+    """
+    if before.get("connector") != after.get("connector"):
+        return True
+    if after.get("connector") == ConnectorKind.FILE_DROP:
+        return file_drop.credential_cleared(
+            _mapping(before.get("settings")), _mapping(after.get("settings"))
+        )
+    return False
+
+
+def _mapping(value: object) -> Mapping[str, object]:
+    return value if isinstance(value, Mapping) else {}
 
 
 def next_run_at(after: datetime, schedule_minutes: int | None, *, enabled: bool) -> datetime | None:

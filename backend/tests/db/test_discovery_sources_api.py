@@ -529,7 +529,8 @@ async def test_a_removed_sources_queued_run_stops_at_start(world: World) -> None
     )
     assert gone.status_code == 204, gone.text
     done = await _process(world, a, run_id)
-    assert (done["status"], done["failure"]) == ("failed", runs.SOURCE_GONE)
+    # Removal asks the queued run to stop (WP-065 I2): it ends cancelled before reading anything.
+    assert (done["status"], done["failure"]) == ("cancelled", None)
 
 
 async def test_the_schedule_queues_due_sources_once_and_moves_them_on(world: World) -> None:
