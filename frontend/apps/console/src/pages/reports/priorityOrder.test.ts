@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { PRIORITY_COLOURS } from '../incidents/priorityColours';
-import { byPriority, priorityColour, type ScaleValue } from './priorityOrder';
+import {
+  byPriority,
+  byStatus,
+  priorityColour,
+  statusColour,
+  type ScaleValue,
+} from './priorityOrder';
 
 // QA 12-13 C-06 and lane C's R3-1: priority charts read by count (P3, P4, P1, P2) and, as the
 // second grouping, in the chart palette (P1 green). They follow the priority order and colours.
@@ -34,5 +40,33 @@ describe('priority order and colour in charts', () => {
     expect(priorityColour('p1', [scale('p1', 1, null)])).toBe(PRIORITY_COLOURS.p1);
     expect(priorityColour('p2', [])).toBe(PRIORITY_COLOURS.p2);
     expect(priorityColour(null, [])).toBeUndefined();
+  });
+});
+
+describe('statuses (VMQA-55)', () => {
+  const statuses = [
+    { code: 'new', colour: '#1677ff' },
+    { code: 'in_progress', colour: '#faad14' },
+    { code: 'resolved', colour: '#52c41a' },
+  ];
+
+  it('read in the life cycle order, never by count; an unknown one last', () => {
+    const rows = [
+      { code: 'resolved', n: 9 },
+      { code: 'mystery', n: 8 },
+      { code: 'new', n: 2 },
+      { code: 'in_progress', n: 5 },
+    ];
+    expect(byStatus(rows, (r) => r.code, statuses).map((r) => r.code)).toEqual([
+      'new',
+      'in_progress',
+      'resolved',
+      'mystery',
+    ]);
+  });
+
+  it('take their own colour, the design system grey for one with none', () => {
+    expect(statusColour('resolved', statuses)).toBe('#52c41a');
+    expect(statusColour('mystery', statuses)).toBe('#8c8c8c');
   });
 });

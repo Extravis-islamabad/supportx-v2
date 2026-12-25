@@ -16,6 +16,8 @@ D-100 D8 conditions, the same for every caller:
 - Worker image only: nothing in a request renders a PDF.
 """
 
+import base64
+import binascii
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -64,6 +66,23 @@ def available() -> bool:
     return True
 
 
+INLINE_IMAGE_TYPES = ("image/png", "image/jpeg")  # never SVG: it can point elsewhere
+INLINE_IMAGE_MAX = 2 * 1024 * 1024
+
+
+def inline_image(url: str) -> tuple[str, bytes] | None:
+    """A base64 PNG or JPEG data: URI's (type, bytes), or None (anything else stays refused)."""
+    for kind in INLINE_IMAGE_TYPES:
+        prefix = f"data:{kind};base64,"
+        if url.startswith(prefix):
+            try:
+                body = base64.b64decode(url[len(prefix) :], validate=True)
+            except (binascii.Error, ValueError):
+                return None
+            return (kind, body) if len(body) <= INLINE_IMAGE_MAX else None
+    return None
+
+
 @cache
 def _fetcher_class() -> type:
     from weasyprint.urls import URLFetcher, URLFetcherResponse  # noqa: PLC0415 - worker image only
@@ -83,6 +102,9 @@ def _fetcher_class() -> type:
                 return URLFetcherResponse(
                     url, body=font.read_bytes(), headers={"Content-Type": "font/ttf"}
                 )
+            image = inline_image(url)
+            if image is not None:  # VMQA-55: the tenant's logo, inlined; nothing is fetched
+                return URLFetcherResponse(url, body=image[1], headers={"Content-Type": image[0]})
             self.refused.append(url)
             msg = "resource refused"
             raise RefusedURL(msg)

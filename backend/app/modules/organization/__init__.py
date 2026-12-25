@@ -68,8 +68,10 @@ from app.modules.organization.service.cost_centres import (
 from app.modules.organization.service.domains import TenantAddresses, domain_host, tenant_addresses
 from app.modules.organization.service.email_branding import (
     EmailBranding,
+    ReportBrand,
     email_branding,
     header_html,
+    report_brand,
 )
 from app.modules.organization.service.erasure import erase_person_units
 from app.modules.organization.service.file_access import FILE_ACCESS
@@ -225,6 +227,7 @@ __all__ = [
     "Memberships",
     "NamedUse",
     "RegionalDefaults",
+    "ReportBrand",
     "SiteDefaults",
     "TenantAddresses",
     "TenantStatus",
@@ -277,6 +280,7 @@ __all__ = [
     "register_site_people_counter",
     "register_usage",
     "remove_member",
+    "report_brand",
     "require_group_manager",
     "site_defaults",
     "site_names",

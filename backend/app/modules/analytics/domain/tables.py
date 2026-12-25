@@ -80,30 +80,3 @@ class ExportDocument:
             sheet.columns = [Column(safe_text(c.header), c.kind) for c in sheet.columns]
             if sheet.totals is not None:
                 sheet.totals = [safe_text(v) if isinstance(v, str) else v for v in sheet.totals]
-
-
-@dataclass(frozen=True)
-class PdfInput:
-    """Everything a PDF shows, already in words."""
-
-    title: str
-    language: str
-    rtl: bool
-    header_lines: list[str]
-    columns: list[Column]
-    rows: list[list[Value]]
-    totals: list[Value] | None
-    chart: "ChartData | None"
-    records_columns: list[Column]
-    records: list[list[Value]]
-    records_cut: bool
-
-
-@dataclass(frozen=True)
-class ChartData:
-    """A chart of the summary: categories and the first measure, in words."""
-
-    kind: str
-    categories: list[str]
-    values: list[float | None]
-    series_name: str

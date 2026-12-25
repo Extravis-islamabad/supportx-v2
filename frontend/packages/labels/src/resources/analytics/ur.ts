@@ -365,6 +365,9 @@ export const ur: LabelResource = {
   'measure.cmdb_relationship.count': 'تعلقات',
   'measure.cmdb_relationship.count.help':
     'ہر وہ تعلق جو فلٹرز سے ملتا ہو اور جس کے دونوں کنفیگریشن آئٹمز آپ دیکھ سکتے ہوں۔',
+  'measure.incident.average_open_age': 'اوسط عمر',
+  'measure.incident.average_open_age.help':
+    'کھلے اور منتظر واقعات اب تک اوسطاً کتنی دیر سے کھلے ہیں۔',
   'measure.incident.average_reassignments': 'دوبارہ تفویض کی اوسط تعداد',
   'measure.incident.average_reassignments.help':
     'کسی واقعے کے دوسرے گروپ یا ٹیکنیشن کو منتقل ہونے کی اوسط تعداد۔',
@@ -394,6 +397,9 @@ export const ur: LabelResource = {
   'measure.incident.mean_time_to_respond': 'جواب کا اوسط وقت',
   'measure.incident.mean_time_to_respond.help':
     'بنانے سے پہلے جواب تک کا اوسط کیلنڈر وقت، انتظار کا وقت نکال کر، صرف جواب والے واقعات پر۔',
+  'measure.incident.oldest_open_age': 'سب سے پرانا کھلا',
+  'measure.incident.oldest_open_age.help':
+    'سب سے پرانا کھلا یا منتظر واقعہ اب تک کتنی دیر سے کھلا ہے۔',
   'measure.incident.open_count': 'کھلے واقعات',
   'measure.incident.open_count.help':
     'کھلے یا انتظار والے واقعات: جو ابھی حل، بند یا منسوخ نہیں ہوئے۔',
@@ -1047,6 +1053,33 @@ export const ur: LabelResource = {
   'reports.page_next': 'اگلا صفحہ',
   'reports.page_previous': 'پچھلا صفحہ',
   'reports.pause': 'روکیں',
+  'reports.pdf.all_dates': 'تمام تاریخیں',
+  'reports.pdf.confidential': 'خفیہ – صرف اندرونی استعمال کے لیے',
+  'reports.pdf.date_range': 'مدت',
+  'reports.pdf.filtered': 'فلٹر شدہ',
+  'reports.pdf.filters': 'فلٹر',
+  'reports.pdf.generated_by': 'SupportX سے تیار کردہ',
+  'reports.pdf.last_n_days_one': 'پچھلے ایک دن میں',
+  'reports.pdf.last_n_days_other': 'پچھلے {{count}} دنوں میں',
+  'reports.pdf.mark': 'SupportX',
+  'reports.pdf.month.1': 'جنوری',
+  'reports.pdf.month.10': 'اکتوبر',
+  'reports.pdf.month.11': 'نومبر',
+  'reports.pdf.month.12': 'دسمبر',
+  'reports.pdf.month.2': 'فروری',
+  'reports.pdf.month.3': 'مارچ',
+  'reports.pdf.month.4': 'اپریل',
+  'reports.pdf.month.5': 'مئی',
+  'reports.pdf.month.6': 'جون',
+  'reports.pdf.month.7': 'جولائی',
+  'reports.pdf.month.8': 'اگست',
+  'reports.pdf.month.9': 'ستمبر',
+  'reports.pdf.no_filters': 'کوئی فلٹر نہیں',
+  'reports.pdf.page_of': 'صفحہ {{page}} از {{pages}}',
+  'reports.pdf.prepared_by': 'تیار کنندہ',
+  'reports.pdf.run_at': 'چلانے کا وقت',
+  'reports.pdf.scope': 'گنتی میں صرف وہ ریکارڈ شامل ہیں جو رپورٹ چلانے والا دیکھ سکتا ہے۔',
+  'reports.pdf.share': 'کل کا %',
   'reports.pdf_records_cut':
     'صرف پہلے 1,000 ریکارڈز درج ہیں۔ سب کے لیے Excel یا CSV میں ایکسپورٹ کریں۔',
   'reports.periods_capped':

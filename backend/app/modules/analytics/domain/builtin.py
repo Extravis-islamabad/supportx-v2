@@ -106,11 +106,17 @@ def _starter_set(entity: str, folder: str, prefix: str) -> tuple[BuiltinReport, 
     )
 
 
+# VMQA-55 (Haider 12-25): what the open queue looks like, by each grouping: how many, how many
+# overdue, the oldest and the average age (the PDF adds "% of total" after the count).
+OPEN_MEASURES = ["count", "overdue_count", "oldest_open_age", "average_open_age"]
+
+
 def _open_by(field: str, chart: str = "bar") -> BuiltinReport:
     return _report(
         f"incidents_open_by_{field.removesuffix('_id')}",
         filter=_OPEN,
         group_by=[{"field": field}],
+        measures=OPEN_MEASURES,
         order="value_desc",
         chart=chart,
     )

@@ -92,7 +92,7 @@ import { MatrixTable } from './matrix';
 import { DataTableToggle } from './dataTable';
 import { gaugeSeries } from './gauge';
 import { sameDefinition } from './sameDefinition';
-import { byPriority, priorityColour } from './priorityOrder';
+import { byPriority, byStatus, priorityColour, statusColour } from './priorityOrder';
 import { type ShownRow, withSubtotals } from './withSubtotals';
 import {
   drillable,
@@ -1010,7 +1010,15 @@ export function Results({
   const scales = catalogue.data?.scales ?? [];
   const firstIsPriority = first.field === 'priority';
   const secondIsPriority = second?.field === 'priority';
-  const rows = firstIsPriority ? byPriority(result.rows, (r) => r.keys[0], scales) : result.rows;
+  // VMQA-55: an incident status reads in the life cycle's order and its status colour, as the
+  // status tags show it and as the PDF does (the server reads the same catalogue).
+  const statuses = result.entity === 'incident' ? (catalogue.data?.statuses ?? []) : [];
+  const firstIsStatus = first.field === 'status' && statuses.length > 0;
+  const rows = firstIsPriority
+    ? byPriority(result.rows, (r) => r.keys[0], scales)
+    : firstIsStatus
+      ? byStatus(result.rows, (r) => r.keys[0], statuses)
+      : result.rows;
   let categories: string[];
   let series: { name: string; values: (number | null)[]; color?: string }[];
   let rowsByCategory: ReportRow[][];
@@ -1056,8 +1064,13 @@ export function Results({
             measures[0] ? words.measure(result.entity, measures[0].code).name : '',
           )
         : series,
-    categoryColors:
-      second || !firstIsPriority ? undefined : rows.map((r) => priorityColour(r.keys[0], scales)),
+    categoryColors: second
+      ? undefined
+      : firstIsPriority
+        ? rows.map((r) => priorityColour(r.keys[0], scales))
+        : firstIsStatus
+          ? rows.map((r) => statusColour(r.keys[0], statuses))
+          : undefined,
     format: (value) => words.value({ unit }, value),
     max: unit === 'percent' ? 100 : undefined,
     compact,
