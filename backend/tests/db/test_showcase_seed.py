@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import dataclasses
 import json
 import uuid
 from collections import Counter
@@ -174,7 +175,18 @@ async def _without_a_manager(url: str) -> int:
     return found
 
 
-async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -> seed.Report:
+# The history step has its own test (test_showcase_history_seed.py): this file checks the rest
+# of the seed as it was, unchanged and quick.
+WITHOUT_HISTORY = dataclasses.replace(
+    seed.SHOWCASE, steps=seed.SHOWCASE.steps - {seed.Step.HISTORY}
+)
+
+
+async def _run(
+    database: db_testing.ThrowawayDatabase,
+    keycloak: FakeKeycloak,
+    profile: seed.Profile = WITHOUT_HISTORY,
+) -> seed.Report:
     settings = make_settings(
         database_url=database.app_url, migration_database_url=database.migrator_url
     )
@@ -185,7 +197,7 @@ async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -
     async with httpx.AsyncClient(base_url="http://kc", transport=transport) as client:
         found = await seed.ensure_keycloak(client, target)
     report.keycloak = found.made
-    await seed.fill(settings, found.subjects, report)
+    await seed.fill(settings, found.subjects, report, profile=profile)
     report.backdated = await seed.backdate(database.migrator_url, report.made)  # step 5
     report.sla_from_creation = await seed.sla_from_creation(  # step 6
         settings, seed.TENANT_ID, report.admin_id, report.without_sla
@@ -227,14 +239,23 @@ async def _by_hand(database: db_testing.ThrowawayDatabase) -> str:
 
 @dataclass(frozen=True)
 class SeedAssets:
-    """The seed's assets as the database has them (lane B's section, tooling/showcase_assets)."""
+    """The seed's assets as the database has them (lane B's section, tooling/showcase_assets).
 
-    holders: dict[str, str | None]  # tag -> "user <email>", "department <name>", "asset <tag>"
+    Keyed by the seed's ref ("SX-LAP-001"), found by serial: the tags are the server's (VMQA-33).
+    """
+
+    holders: dict[str, str | None]  # ref -> "user <email>", "department <name>", "asset <ref>"
     versions: dict[str, int]
     trashed: set[str]
-    loans: dict[str, str]  # tag of an asset out on an open loan -> the borrower's e-mail
-    groups: dict[str, set[str]]  # static group name -> its members' tags
+    loans: dict[str, str]  # ref of an asset out on an open loan -> the borrower's e-mail
+    groups: dict[str, set[str]]  # static group name -> its members' refs
     products: set[str]
+    tags: dict[str, str]  # ref -> the tag the server gave it
+
+
+# The seed's assets: fixed serial -> the seed's ref.
+REFS = {a.serial: a.ref for a in assets.ASSETS}
+SERIALS = {ref: serial for serial, ref in REFS.items()}
 
 
 async def _seed_assets(url: str) -> SeedAssets:
@@ -242,22 +263,26 @@ async def _seed_assets(url: str) -> SeedAssets:
     try:
         async with conn.transaction():
             await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(seed.TENANT_ID))
+            # VMQA-33: the seed's assets by their fixed serial, named by the seed's ref.
             rows = await conn.fetch(
-                "SELECT a.tag, a.version, a.deleted_at IS NOT NULL AS trashed, u.email,"
-                " d.name AS department, p.tag AS parent FROM assets a"
+                "SELECT a.serial_number AS serial, a.tag, a.version,"
+                " a.deleted_at IS NOT NULL AS trashed, u.email,"
+                " d.name AS department, p.serial_number AS parent FROM assets a"
                 " LEFT JOIN users u ON u.id = a.owner_user_id"
                 " LEFT JOIN departments d ON d.id = a.department_id"
                 " LEFT JOIN assets p ON p.id = a.parent_asset_id"
-                " WHERE a.tag LIKE 'SX-%'"
+                " WHERE a.serial_number = ANY($1::text[])",
+                list(REFS),
             )
             loans = await conn.fetch(
-                "SELECT a.tag, u.email FROM asset_loans l"
+                "SELECT a.serial_number AS serial, u.email FROM asset_loans l"
                 " JOIN asset_loan_items i ON i.loan_id = l.id AND i.returned_at IS NULL"
                 " JOIN assets a ON a.id = i.asset_id JOIN users u ON u.id = l.borrower_id"
-                " WHERE l.closed_at IS NULL"
+                " WHERE l.closed_at IS NULL AND a.serial_number = ANY($1::text[])",
+                list(REFS),
             )
             members = await conn.fetch(
-                "SELECT g.name, a.tag FROM asset_groups g"
+                "SELECT g.name, a.serial_number AS serial FROM asset_groups g"
                 " JOIN asset_group_members m ON m.group_id = g.id"
                 " JOIN assets a ON a.id = m.asset_id"
                 " WHERE g.kind = 'static' AND g.deleted_at IS NULL"
@@ -271,26 +296,31 @@ async def _seed_assets(url: str) -> SeedAssets:
             return f"user {r['email']}"
         if r["department"]:
             return f"department {r['department']}"
-        return f"asset {r['parent']}" if r["parent"] else None
+        return f"asset {REFS.get(r['parent'], r['parent'])}" if r["parent"] else None
 
     groups: dict[str, set[str]] = {}
     for m in members:
-        groups.setdefault(m["name"], set()).add(m["tag"])
+        groups.setdefault(m["name"], set()).add(REFS.get(m["serial"], m["serial"]))
     return SeedAssets(
-        holders={r["tag"]: holder(r) for r in rows if not r["trashed"]},
-        versions={r["tag"]: r["version"] for r in rows},
-        trashed={r["tag"] for r in rows if r["trashed"]},
-        loans={r["tag"]: r["email"] for r in loans},
+        holders={REFS[r["serial"]]: holder(r) for r in rows if not r["trashed"]},
+        versions={REFS[r["serial"]]: r["version"] for r in rows},
+        trashed={REFS[r["serial"]] for r in rows if r["trashed"]},
+        loans={REFS[r["serial"]]: r["email"] for r in loans},
         groups=groups,
         products={r["name"] for r in products},
+        tags={REFS[r["serial"]]: r["tag"] for r in rows},
     )
 
 
 async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     """Lane B: assets to show (the visual matrix's asset screen), as the first run made them."""
-    # The products, the assets, three holders (a person, a department, the monitor's desktop),
-    # the loanable mark, the loan, the group and its three members.
-    assert first.assets == len(assets.PRODUCTS) + len(assets.ASSETS) + 3 + 1 + 1 + 1 + 3 == 22
+    # The types' tag patterns (VMQA-33), the products, the assets, three holders (a person, a
+    # department, the monitor's desktop), the loanable mark, the loan, the group and its members.
+    assert (
+        first.assets
+        == len(assets.TAG_PATTERNS) + len(assets.PRODUCTS) + len(assets.ASSETS) + 3 + 1 + 1 + 1 + 3
+        == 27
+    )
     found = await _seed_assets(url)
     assert found.products == {p.name for p in assets.PRODUCTS} | {
         c.product.name for c in assets.CONSUMABLES
@@ -309,6 +339,18 @@ async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     assert found.groups == {assets.GROUP: set(assets.GROUP_MEMBERS)}
     assert found.trashed == set()
     assert found.versions["SX-PRN-001"] == assets.CREATED  # the seed's own, never saved again
+    # VMQA-33: the server numbered them by each type's own pattern, in the order they were made.
+    assert found.tags == {
+        "SX-LAP-001": "SX-LAP-1",
+        "SX-DSK-001": "SX-DSK-1",
+        "SX-MON-001": "SX-MON-1",
+        "SX-LAP-002": "SX-LAP-2",
+        "SX-LAP-003": "SX-LAP-3",
+        "SX-PHN-001": "SX-PHN-1",
+        "SX-PRN-001": "SX-PRN-1",
+        "SX-MON-002": "SX-MON-2",
+    }
+    assert first.asset_clashes == []
     return found
 
 
@@ -323,7 +365,7 @@ class SeedStock:
     lots: dict[str, tuple[str, int, date]]
     movements: dict[tuple[str, str], int]  # (product, kind) -> how many
     rules: dict[str, tuple[str, str]]  # product -> (site, minimum)
-    bookings: dict[str, tuple[str, str, datetime]]  # asset tag -> (borrower, status, starts at)
+    bookings: dict[str, tuple[str, str, datetime]]  # asset ref -> (borrower, status, starts at)
 
 
 def _qty(value: Any) -> str:  # noqa: ANN401 - asyncpg's Decimal
@@ -373,7 +415,7 @@ async def _seed_stock(url: str) -> SeedStock:
                 seed.TENANT_ID,
             )
             bookings = await conn.fetch(
-                "SELECT a.tag, u.email, b.status,"
+                "SELECT a.serial_number AS serial, u.email, b.status,"
                 # The stored start itself, not "days from now": the seed books 09:00 UTC on a
                 # day ahead, so a count from now() changed as the clock passed 09:00 between
                 # the reads before and after a re-run (flake, 2026-11-12, lane A's review).
@@ -390,7 +432,10 @@ async def _seed_stock(url: str) -> SeedStock:
         lots={r["name"]: (r["lot_number"], r["days"], r["expires_on"]) for r in lots},
         movements={(r["name"], r["kind"]): r["n"] for r in movements},
         rules={r["name"]: (r["site"], _qty(r["min_quantity"])) for r in rules},
-        bookings={r["tag"]: (r["email"], r["status"], r["starts_at"]) for r in bookings},
+        bookings={
+            REFS.get(r["serial"], r["serial"]): (r["email"], r["status"], r["starts_at"])
+            for r in bookings
+        },
     )
 
 
@@ -410,8 +455,8 @@ async def _seed_audit(url: str) -> tuple[str, int, list[str], int]:
             )
             scans = await conn.fetchval(
                 "SELECT count(*) FROM asset_scans s JOIN assets a ON a.id = s.asset_id"
-                " WHERE a.tag = $1",
-                assets.SCANNED,
+                " WHERE a.serial_number = $1",
+                SERIALS[assets.SCANNED],
             )
     finally:
         await conn.close()
@@ -505,7 +550,11 @@ async def _assets_by_hand(database: db_testing.ThrowawayDatabase) -> None:
     contexts = {admin: TenantContext(seed.TENANT_ID, admin, roles=frozenset(seed.ADMIN.roles))}
     async with seed.console_api(settings, contexts) as client:
         person = seed.Api(client, admin)  # its own helper: nothing it does is the seed's
-        tags = {a["tag"]: a for a in await person.all_pages("/api/v1/assets")}
+        tags = {
+            REFS[a["serial_number"]]: a
+            for a in await person.all_pages("/api/v1/assets")
+            if a.get("serial_number") in REFS
+        }
         laptop = tags["SX-LAP-001"]
         await person.call(
             "DELETE", f"/api/v1/assets/{laptop['id']}/holder", version=laptop["version"]
@@ -523,6 +572,21 @@ async def _assets_by_hand(database: db_testing.ThrowawayDatabase) -> None:
         )
         printer = tags["SX-PRN-001"]
         await person.call("DELETE", f"/api/v1/assets/{printer['id']}", version=printer["version"])
+        # VMQA-33: a laptop added by hand follows on from the seed's three (SX-LAP-4), never
+        # the tenant's AST-{n}, and the next run never takes it for one of its own.
+        laptops = await person.all_pages("/api/v1/assets/products")
+        product = next(p for p in laptops if p["name"] == assets.PRODUCTS[0].name)
+        added = await person.call(
+            "POST",
+            "/api/v1/assets",
+            json={
+                "name": "Hand-added laptop",
+                "product_id": product["id"],
+                "serial_number": "HAND-1",
+            },
+            idempotency=str(uuid.uuid4()),
+        )
+        assert added["tag"] == "SX-LAP-4"
 
 
 async def _times_of(url: str, record_id: str) -> tuple[Any, ...]:

@@ -11,6 +11,7 @@ import { MfaPolicyCard } from './MfaPolicyCard';
 import { NetworkRulesCard } from './NetworkRulesCard';
 import { SiteNetworksCard } from './SiteNetworksCard';
 import { PasswordPolicyCard } from './PasswordPolicyCard';
+import { QuickSignInCard } from './QuickSignInCard';
 import { SecurityOverview } from './SecurityOverview';
 import { MobileAppCard } from './MobileAppCard';
 import { SessionsCard } from './SessionsCard';
@@ -69,6 +70,7 @@ export function SecurityPage() {
       <InvitationsCard />
       <SessionsCard />
       <MobileAppCard />
+      <QuickSignInCard />
       <NetworkRulesCard />
       <SiteNetworksCard />
       <VendorSupportCard />

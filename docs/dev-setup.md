@@ -190,8 +190,26 @@ button per Showcase Company persona, so a browser-driving QA run signs in with o
    `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` in `deploy/compose/.env` (only if it has none; never
    shown), switches the quick sign-in on in `backend/.env` with that client secret, and runs
    `make keycloak-dev-sync` (below).
-3. `make showcase-seed`: adds the personas and enrols their authenticators.
-4. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
+3. `make showcase-seed`: adds the personas and enrols their authenticators. (`make
+   dev-quick-sign-in` runs it, and then `make qa-tenants`.)
+4. `make qa-tenants` (D-245): the showcase and the bank, when seeded, become **QA tenants** by ID
+   (`SUPPORTX_QA_TENANT_IDS` in `backend/.env`, a JSON list) and each one's own quick sign-in
+   switch is turned on, audited. `make qa-tenants TENANTS=showcase` names just one.
+5. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
+
+**Moving an existing stack past D-245 (a stack-move step):** after pulling main with D-245 part 1,
+the stack's quick sign-in is **off for every tenant** (no tenant is on the QA list yet, and every
+switch starts off). Run `make qa-tenants` once (it needs the tenants seeded), then restart the API
+(`make backend-dev`); `/dev/sign-in` offers the personas again. On the shared stack and the test
+VM, the coordinator runs it.
+
+**D-245 (Haider 12-25):** only a tenant on the QA list may have the quick sign-in, and only while
+its own switch is on (off by default). An admin switches it on the tenant's **Sign-in and
+security** page ("Quick sign-in (QA only)"), shown on the dev stack only; every switch is in the
+audit log. Switched off, `/dev/sign-in` shows no persona for that tenant at all: that is how the
+live 8 Jan demo hides the bank's. A quick sign-in session shows a **Demo session** tag in the
+header. Until D-245's second part, the personas' passwords and keys still sit in `.env` files on
+dev stacks; they move into the encrypted store next.
 
 How it works:
 - Each button signs the persona in through Keycloak (the password grant) and then the normal
