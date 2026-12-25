@@ -198,3 +198,16 @@ def test_known_id_sends_only_what_the_tenant_has() -> None:
     }
     assert history.known_id("group_id", {"Service desk": "g1"}, "Elsewhere") == {}
     assert history.known_id("category_id", {"vpn": "c1"}, None) == {}
+
+
+def test_a_month_plans_the_same_records_whichever_day_the_seed_runs() -> None:
+    """Lane B's #1086 review: pass 2 finds the last run's records by their planned starts."""
+    december = history.plan(datetime(2026, 12, 24, 10, 0, tzinfo=UTC))
+    february = history.plan(datetime(2027, 2, 3, 9, 0, tzinfo=UTC))
+    shared = {"2026-02", "2026-06", "2026-11"}  # in both windows, at different places
+
+    def by_month(plans: list[history.Planned]) -> set[tuple[object, ...]]:
+        return {(p.key, p.subject, p.start) for p in plans if p.month in shared}
+
+    assert by_month(december) == by_month(february)
+    assert by_month(december)  # the months are there at all

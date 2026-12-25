@@ -179,6 +179,16 @@ def _weighted(rng: random.Random, choices: Sequence[tuple[str, float]]) -> str:
     return choices[-1][0]
 
 
+# The trend: the busiest month is TAPER_FULL and each month before it a twelfth quieter, down to
+# 60% (a fixed calendar, so the same month always plans the same records).
+TAPER_FULL = (2026, 11)
+
+
+def _taper(month_start: datetime) -> float:
+    behind = (TAPER_FULL[0] - month_start.year) * 12 + TAPER_FULL[1] - month_start.month
+    return 0.6 + 0.4 * min(1.0, max(0.0, (12 - behind) / 12))
+
+
 def _working_moment(rng: random.Random, month_start: datetime) -> datetime:
     """A weekday in the month (Sunday to Thursday, the bank's week) between 08:00 and 16:00."""
     while True:
@@ -197,11 +207,15 @@ def plan(now: datetime, months: int = MONTHS_DEFAULT) -> list[Planned]:
         raise ValueError(msg)
     starts = _months(now, months)
     out: list[Planned] = []
-    for index, month_start in enumerate(starts):
+    for month_start in starts:
         tag = month_start.strftime("%Y-%m")
-        rng = random.Random(f"showcase-history-{tag}")  # noqa: S311 - demo data, not security
-        taper = 0.6 + 0.4 * (index + 1) / len(starts)
-        major_month = (len(starts) - index) % MAJOR_EVERY == 0
+        # Stable across runs on different days (lane B's #1086 review): pass 2 finds the last
+        # run's records by their planned starts, so a month's plan never depends on where the
+        # month sits in the window. One stream per kind (a month's incident count never moves its
+        # requests), and the trend fixed by the calendar month, not by the window.
+        rng = random.Random(f"showcase-history-{tag}-incident")  # noqa: S311 - demo data
+        taper = _taper(month_start)
+        major_month = (month_start.year * 12 + month_start.month) % MAJOR_EVERY == 0
         major_given = False
         for n in range(round(INCIDENTS_PER_MONTH * taper)):
             subject, group = INCIDENT_SUBJECTS[rng.randrange(len(INCIDENT_SUBJECTS))]
@@ -234,6 +248,7 @@ def plan(now: datetime, months: int = MONTHS_DEFAULT) -> list[Planned]:
                     pick=rng.randrange(1 << 30),
                 )
             )
+        rng = random.Random(f"showcase-history-{tag}-request")  # noqa: S311 - demo data
         for n in range(round(REQUESTS_PER_MONTH * taper)):
             out.append(  # noqa: PERF401 - draws from one generator in order
                 Planned(
@@ -247,6 +262,7 @@ def plan(now: datetime, months: int = MONTHS_DEFAULT) -> list[Planned]:
                     pick=rng.randrange(1 << 30),
                 )
             )
+        rng = random.Random(f"showcase-history-{tag}-change")  # noqa: S311 - demo data
         for n in range(CHANGES_PER_MONTH):
             out.append(  # noqa: PERF401 - draws from one generator in order
                 Planned(
