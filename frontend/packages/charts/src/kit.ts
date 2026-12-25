@@ -184,7 +184,8 @@ export function kitOption(input: KitInput): EChartsCoreOption {
       // Each series says its value in its own unit (a percentage, a count).
       tooltip: s.format ? { valueFormatter: valueTooltip(s.format) } : undefined,
       color: s.color,
-      stack: input.type === 'stacked_bar' ? 'total' : undefined,
+      // A second-axis series never stacks onto the first axis's bars (lane C's #1091 note).
+      stack: input.type === 'stacked_bar' && s.secondary !== true ? 'total' : undefined,
       areaStyle: input.type === 'area' ? {} : undefined,
       showSymbol: line && !large,
       sampling: line && large ? 'lttb' : undefined,

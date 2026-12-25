@@ -29,4 +29,11 @@ describe('mirrorForRtl', () => {
     };
     expect(bars.xAxis.axisLabel).toEqual({ interval: 0 });
   });
+
+  it('VMQA-56: with two value axes, the first sits right and the second left', () => {
+    const mirrored = mirrorForRtl({ yAxis: [{ type: 'value' }, { type: 'value' }] }, true) as {
+      yAxis: { position: string }[];
+    };
+    expect(mirrored.yAxis.map((axis) => axis.position)).toEqual(['right', 'left']);
+  });
 });

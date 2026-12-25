@@ -118,4 +118,17 @@ describe('chart kit (REQ-RPT-044)', () => {
     expect(Array.isArray(option.yAxis)).toBe(false);
     expect(option.xAxis.axisLabel.overflow).toBe('break');
   });
+
+  it("VMQA-56: a second axis's bars never stack onto the first axis's", () => {
+    const option = kitOption({
+      type: 'stacked_bar',
+      categories: ['A'],
+      series: [
+        { name: 'Met', values: [80] },
+        { name: 'Missed', values: [20] },
+        { name: 'Incidents', values: [10], secondary: true },
+      ],
+    }) as { series: { stack?: string }[] };
+    expect(option.series.map((s) => s.stack)).toEqual(['total', 'total', undefined]);
+  });
 });

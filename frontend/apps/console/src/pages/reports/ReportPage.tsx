@@ -1048,13 +1048,22 @@ export function Results({
     rowsByCategory = rows.map((r) => [r]);
     // VMQA-56: a measure in another unit than the first (a count beside a percentage) goes on
     // a second axis with its own format, never on the first's 0–100% scale.
+    // Two axes at most: a measure in a third unit stays in the table, never drawn on an axis in
+    // another unit's format (lane C's #1091 note).
     const firstUnit = measures[0]?.unit ?? 'count';
-    series = measures.map((m, mi) => ({
-      name: words.measure(result.entity, m.code).name,
-      values: rows.map((r) => r.values[mi] as number | null),
-      format: (value: number) => words.value({ unit: m.unit }, value),
-      secondary: m.unit !== firstUnit,
-    }));
+    const secondUnit = measures.find((m) => m.unit !== firstUnit)?.unit;
+    series = measures.flatMap((m, mi) =>
+      m.unit === firstUnit || m.unit === secondUnit
+        ? [
+            {
+              name: words.measure(result.entity, m.code).name,
+              values: rows.map((r) => r.values[mi] as number | null),
+              format: (value: number) => words.value({ unit: m.unit }, value),
+              secondary: m.unit !== firstUnit,
+            },
+          ]
+        : [],
+    );
   }
   const unit = measures[0]?.unit ?? 'count';
   const option = kitOption({
