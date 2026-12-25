@@ -106,6 +106,12 @@ def test_the_planned_history_is_made_worked_and_placed_in_its_months(ran: Run) -
     assert len(incidents) == sum(p.kind == "incident" for p in plans)
     assert len(requests) == sum(p.kind == "request" for p in plans)
     assert any("incidents" in line for line in ran.first.history)
+    # Haider, 12-25: every record made is logged with its display ID and seed key.
+    planned_all = history.plan(ran.started, MONTHS)
+    logged = [line.split("\t") for line in ran.first.history_records]
+    assert len(logged) == len(planned_all)
+    assert all(display != "?" and key for display, _, _, key, _ in logged)
+    assert {record_id for *_, record_id in logged} >= {str(r["id"]) for r in rows}
     months = {p.month for p in plans}
     first_day = min(datetime.strptime(m, "%Y-%m").replace(tzinfo=UTC) for m in months)
     this_month = ran.started.replace(day=1, hour=0, minute=0, second=0, microsecond=0)

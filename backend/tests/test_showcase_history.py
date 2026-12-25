@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -94,3 +95,19 @@ def test_the_bank_tenant_never_runs_the_history_step() -> None:
     """Coordinator, 12-24: the showcase only."""
     assert seed.Step.HISTORY in seed.SHOWCASE.steps
     assert seed.Step.HISTORY not in seed.BANK.steps
+
+
+def test_the_run_notes_are_appended_never_rewritten(tmp_path: Path) -> None:
+    """Haider, 12-25: every record the history makes is logged, so it can be found later."""
+    notes = tmp_path / "records.tsv"
+    first = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
+    seed.write_run_notes(notes, ["INC-1\tincident\t2026-11\tkey-1\tid-1"], first)
+    seed.write_run_notes(notes, ["SR-2\trequest\t2026-11\tkey-2\tid-2"], first.replace(hour=10))
+    lines = notes.read_text(encoding="utf-8").splitlines()
+    assert lines == [
+        seed.RUN_NOTES_HEADER,
+        "# run 2026-12-25T09:00:00+00:00",
+        "INC-1\tincident\t2026-11\tkey-1\tid-1",
+        "# run 2026-12-25T10:00:00+00:00",
+        "SR-2\trequest\t2026-11\tkey-2\tid-2",
+    ]

@@ -57,6 +57,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 import asyncpg
@@ -1768,6 +1769,8 @@ class Report:
     po_numbering: bool = False  # D-234: PO-YYYY-NNNN saved now
     purchasing: list[str] = field(default_factory=list)  # roles, vendors, contracts (WP-065)
     history: list[str] = field(default_factory=list)  # what the history step made and moved
+    # One line per record the history made now (RUN_NOTES_HEADER's columns), for the run notes.
+    history_records: list[str] = field(default_factory=list, repr=False)
     backdated: int = 0
     freshened: int = 0  # step 7: seed records moved to read as of today
     # Between the steps only: step 6's candidates and who acts.
@@ -2150,6 +2153,33 @@ async def _created_at(
         await conn.close()
 
 
+async def _display_ids(
+    migrator_url: str, ids: Sequence[uuid.UUID], profile: Profile
+) -> dict[uuid.UUID, str]:
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            rows = await conn.fetch(
+                "SELECT id, display_id FROM work_items"
+                " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+                profile.tenant_id,
+                list(ids),
+            )
+        return {r["id"]: r["display_id"] for r in rows}
+    finally:
+        await conn.close()
+
+
+# Haider, 12-25: every record the history makes is logged (display ID, seed key, id), so it can
+# be found later. One tab-separated line each, appended to this file by the CLI (add-only).
+RUN_NOTES_ENV = "SUPPORTX_SHOWCASE_RUN_NOTES"
+RUN_NOTES_DEFAULT = "showcase-history-records.tsv"
+RUN_NOTES_HEADER = "display_id\tkind\tmonth\tseed_key\tid"
+
+
 async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
     settings: Settings,
     client: httpx.AsyncClient,
@@ -2224,6 +2254,10 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
     placed = await _move_each(
         url, {i: p.start - created[i] for i, p in made.all if i in created}, profile
     )
+    shown = await _display_ids(url, [i for i, _ in made.all], profile)
+    report.history_records = [
+        f"{shown.get(i, '?')}\t{p.kind}\t{p.month}\t{profile.key(*p.key)}\t{i}" for i, p in made.all
+    ]
     report.history = [
         f"{len(made.incidents)} incidents ({made.majors} major)",
         f"{len(made.requests)} service requests",
@@ -2441,7 +2475,23 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
     )
     for line in report.enrolment:
         sys.stdout.write(f"  quick sign-in authenticator: {line}\n")
+    if report.history_records:
+        notes = Path(os.environ.get(RUN_NOTES_ENV) or RUN_NOTES_DEFAULT)
+        write_run_notes(notes, report.history_records, datetime.now(UTC))
+        sys.stdout.write(
+            f"  history records logged ({len(report.history_records)}): {notes.resolve()}\n"
+        )
     return 0
+
+
+def write_run_notes(path: Path, records: Sequence[str], at: datetime) -> None:
+    """Append this run's history records to the run notes (never rewritten: add-only)."""
+    fresh = not path.exists()
+    with path.open("a", encoding="utf-8") as notes:
+        if fresh:
+            notes.write(RUN_NOTES_HEADER + "\n")
+        notes.write(f"# run {at.isoformat(timespec='seconds')}\n")
+        notes.writelines(line + "\n" for line in records)
 
 
 if __name__ == "__main__":  # pragma: no cover - CLI entry point
