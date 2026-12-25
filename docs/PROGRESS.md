@@ -925,6 +925,12 @@ Lane B, demo slice first:
   so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
   (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
   `contracts.delete` holders. Live through the contract's channel.
+- [ ] D-245 Quick sign-in for QA tenants only (Haider 12-24/25). PR 1 built 2026-12-25 (0288):
+  the QA list by tenant ID (dev only, the chart refuses it), a per-tenant switch off by default
+  and refused outside the list, every switch and each start audited, no persona button unless all
+  four gates hold, a "Demo session" tag, `make qa-tenants`. PR 2 (after lane A's SEED-HIST, before
+  30 Jan): the personas' credentials sealed with the ADR-048 key ring, not env; CI seals them in
+  one step and the visual matrix signs in through the quick sign-in.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import

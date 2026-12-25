@@ -1087,6 +1087,8 @@ export const en = {
   'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    "Only a QA tenant may turn the quick sign-in on. This tenant isn't on the installation's list of non-production tenants.",
   'errors.field.range_end_before_start': 'The end must be after the start.',
   'errors.field.read_category_unknown': 'This kind of read cannot be logged.',
   'errors.field.read_only': 'This field cannot be changed here.',

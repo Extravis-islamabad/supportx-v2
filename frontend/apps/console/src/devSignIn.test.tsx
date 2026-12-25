@@ -18,10 +18,14 @@ const PERSONAS = [
 
 describe('dev quick sign-in page', () => {
   it('says it is not available where the API does not answer', async () => {
+    // Also a tenant switched off or off the QA list (D-245): the API answers 404 the same way.
     window.history.pushState({}, '', '/dev/sign-in');
     restore = fakeApi({ 'GET /api/v1/auth/dev/personas': { status: 404, body: {} } }).restore;
     render(<App />);
     expect(await screen.findByTestId('dev-sign-in-unavailable')).toBeTruthy();
+    // No persona button at all, so "hidden at the demo" is what the screen shows (D-245, a).
+    expect(document.querySelectorAll('[data-testid^="dev-sign-in-"] button')).toHaveLength(0);
+    expect(screen.queryByTestId('dev-sign-in-admin')).toBeNull();
   });
 
   it('one button per persona; a refusal is said in words', async () => {

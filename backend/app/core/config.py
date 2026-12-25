@@ -502,6 +502,10 @@ class Settings(BaseSettings):
     # dev .env's (make dev-init), never committed. Refused outside the dev profile.
     dev_quick_sign_in_client_id: str = DEV_QUICK_SIGN_IN_CLIENT_ID
     dev_quick_sign_in_client_secret: SecretStr | None = None
+    # D-245 (Haider 12-25): the QA tenants, an explicit list of non-production tenant IDs, never
+    # matched by name. Only these may turn the quick sign-in on (each its own audited switch).
+    # Dev profile only, like the quick sign-in itself; the chart refuses to render it.
+    qa_tenant_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _signature_ages_in_order(self) -> Self:
@@ -541,6 +545,12 @@ class Settings(BaseSettings):
             msg = (
                 "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID and SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET "
                 f"are for the local dev stack only: not with the {self.profile} profile (D-200)"
+            )
+            raise ValueError(msg)
+        if self.profile != "dev" and self.qa_tenant_ids:
+            msg = (
+                "SUPPORTX_QA_TENANT_IDS is for the local dev stack only: not with the "
+                f"{self.profile} profile (D-245)"
             )
             raise ValueError(msg)
         if self.dev_quick_sign_in_client_id in {

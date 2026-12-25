@@ -609,6 +609,12 @@ export const en = {
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
   'product.short_name': 'SX',
+  'quick_sign_in.explain':
+    'For QA on the local dev stack only. Off, the quick sign-in page shows no persona for this tenant. Every switch is recorded in the audit log.',
+  'quick_sign_in.label': "Offer the demo personas' quick sign-in on this tenant",
+  'quick_sign_in.not_qa_tenant':
+    "Only a QA tenant may turn it on, and this tenant isn't on the installation's list of non-production tenants.",
+  'quick_sign_in.title': 'Quick sign-in (QA only)',
   'raise.item': 'Catalogue item',
   'raise.none': 'Nothing you can use.',
   'raise.open_form': 'Open the form',
@@ -1230,6 +1236,7 @@ export const en = {
   'setup.title': 'Setup',
   'shell.breadcrumbs': 'You are here',
   'shell.coming_soon': 'This area is being built and will be available in a coming release.',
+  'shell.demo_session': 'Demo session',
   'shell.go_home': 'Go to home',
   'shell.loading': 'Loading…',
   'shell.locale_unavailable':

@@ -7,7 +7,9 @@
   own `showcase.localhost` / `bank.localhost`, F5 and D-242), and nothing forwarded from
   elsewhere;
 - the host's tenant (a fixed allow-list: localhost and showcase.localhost are the showcase's,
-  bank.localhost the bank's) has its own persona password and TOTP key set, and exists.
+  bank.localhost the bank's) has its own persona password and TOTP key set, and exists;
+- D-245: that tenant is on the configured QA list (`SUPPORTX_QA_TENANT_IDS`, by ID) and its own
+  audited switch is on (off by default). So a tenant switched off shows no persona button.
 A host offers and signs in only its own tenant's personas: another tenant's persona is a 404.
 A sign-in goes through Keycloak and the normal session path (AuthService.quick_sign_in) and is
 audited (`session.quick_sign_in`: who, which persona, the client address). Hidden from OpenAPI.
@@ -22,6 +24,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from app.core.authorization import public_route
+from app.core.config import Settings
 from app.core.database import Database
 from app.core.entitlements import entitlement_exempt
 from app.core.errors import NotFound, ServiceUnavailable
@@ -31,6 +34,7 @@ from app.modules.audit import RequestFacts, record_alone
 from app.modules.identity_access.bff.cookies import set_session_cookie
 from app.modules.identity_access.bff.routes import Auth
 from app.modules.identity_access.domain import quick_sign_in as quick
+from app.modules.identity_access.service import quick_sign_in_settings as quick_settings
 from app.modules.identity_access.service.auth import quick_sign_in_secrets
 from app.modules.organization import tenant_for_slug
 
@@ -69,9 +73,18 @@ async def _tenant(request: Request, auth: Auth) -> QuickTenant:
         raise NotFound
     database = getattr(request.app.state, "db", None)
     found = None if database is None else await tenant_for_slug(database, slug)
-    if found is None:
+    if found is None or database is None:
+        raise NotFound
+    # D-245: only a tenant on the QA list whose own switch is on; else the page shows nothing.
+    if not await switched_on(database, settings, found.tenant_id):
         raise NotFound
     return QuickTenant(slug, found.tenant_id)
+
+
+async def switched_on(database: Database, settings: Settings, tenant_id: uuid.UUID) -> bool:
+    """On the QA list and the tenant's own switch on (D-245), read in that tenant's session."""
+    async with database.tenant_session(TenantContext(tenant_id)) as session:
+        return await quick_settings.enabled_for(session, settings, tenant_id)
 
 
 Tenant = Annotated[QuickTenant, Depends(_tenant)]

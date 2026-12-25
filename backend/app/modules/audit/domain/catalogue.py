@@ -269,6 +269,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("desk.changed", AuditCategory.CONFIGURATION, "organization"),
     # branding and addresses (WP-017)
     ("identity.settings_changed", AuditCategory.SECURITY, "identity_access"),
+    # D-245: a QA tenant's dev-only quick sign-in switched, and offered at a process start
+    ("identity.quick_sign_in_changed", AuditCategory.SECURITY, "identity_access"),
+    ("identity.quick_sign_in_available", AuditCategory.SECURITY, "identity_access"),
     ("identity.network_rules_changed", AuditCategory.SECURITY, "identity_access"),
     ("identity.site_networks_changed", AuditCategory.SECURITY, "identity_access"),
     ("identity.sign_ins_viewed", AuditCategory.SECURITY, "identity_access"),
