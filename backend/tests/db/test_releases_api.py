@@ -370,10 +370,18 @@ async def test_req_rel_002_ac2_end_before_start_and_rel_004_risk_needs_a_reason(
     assert {(e["field"], e["code"]) for e in backwards.json()["errors"]} == {
         ("body.scheduled_end", "end_before_start")
     } or {e["code"] for e in backwards.json()["errors"]} == {"end_before_start"}
-    no_reason = await details(world, a, item, risk="high")
+    shown = (await world.call("GET", f"{REL}/{item['id']}/details", a, a.admin)).json()
+    version = item["version"]
+    if shown.get("risk") is None:
+        # VMQA-59: the first risk (from none) is set without a reason.
+        first = await details(world, a, item, risk="low")
+        assert first.status_code == 200, first.text
+        version = first.json()["version"]
+    # Changing a risk the release already has says why (REQ-REL-004).
+    no_reason = await details(world, a, item, version, risk="high")
     assert no_reason.status_code == 422, no_reason.text
     assert {e["code"] for e in no_reason.json()["errors"]} == {"reason_required"}
-    risky = await details(world, a, item, risk="high", risk_reason="Touches payroll")
+    risky = await details(world, a, item, version, risk="high", risk_reason="Touches payroll")
     assert risky.status_code == 200, risky.text
     history = await world.call("GET", f"{REL}/{item['id']}/history", a, a.admin)
     assert history.json()["items"][0]["reason"] == "Touches payroll"  # REQ-REL-004 AC3

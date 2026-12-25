@@ -793,6 +793,49 @@ describe('console: releases', () => {
     });
   });
 
+  it('VMQA-59: the first risk (from none) asks no reason, and Save sends it', async () => {
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    const fake = api({
+      [`PATCH /api/v1/releases/${REL_ID}/details`]: {
+        body: {
+          work_item_id: REL_ID,
+          version: 8,
+          release_type: null,
+          risk: 'low',
+          release_version: null,
+          build_ref: null,
+          release_reason: null,
+          release_notes: null,
+          scheduled_start: null,
+          scheduled_end: null,
+          actual_start: null,
+          actual_end: null,
+          release_manager_id: null,
+          release_engineer_id: null,
+        },
+        headers: { ETag: '"8"' },
+      },
+    });
+    render(<App />);
+    const details = await screen.findByTestId('release-details');
+    const risk = within(details).getByTestId('release-risk');
+    fireEvent.mouseDown(risk.closest('.ant-select')?.querySelector('.ant-select-selector') ?? risk);
+    const low = (await screen.findAllByTitle('Low')).at(-1);
+    if (low === undefined) throw new Error('no Low option');
+    fireEvent.click(low);
+    const footer = await screen.findByTestId('release-details-footer');
+    // No "Why the risk changed": the release had no risk yet.
+    expect(screen.queryByTestId('release-risk-reason')).toBeNull();
+    const save = within(footer).getByTestId('release-details-save');
+    expect(save.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/releases/${REL_ID}/details`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/releases/${REL_ID}/details`);
+    expect(sent?.body).toEqual({ risk: 'low' });
+  });
+
   it('D-155: downtime on one baseline, the zone said once, and Add says what is missing', async () => {
     window.history.pushState({}, '', `/releases/${REL_ID}`);
     api({ [`GET /api/v1/releases/${REL_ID}/downtimes`]: { body: [] } });

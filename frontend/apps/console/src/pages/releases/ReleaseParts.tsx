@@ -90,7 +90,8 @@ export function DetailsPart({ id }: { id: string }) {
   const set = (k: keyof ReleaseDetailsInput, v: unknown) => {
     setDraft((now) => ({ ...now, [k]: v }));
   };
-  const riskChanged = 'risk' in draft && draft.risk !== d.risk;
+  // VMQA-59: setting the first risk (from none) asks no reason; changing one does (REQ-REL-004).
+  const riskChanged = 'risk' in draft && draft.risk !== d.risk && d.risk != null;
   // The editor reports its empty document on mount: only a value that differs is a change.
   const dirty = Object.entries(draft).some(
     ([k, v]) => !same(v, (d as unknown as Record<string, unknown>)[k]),
