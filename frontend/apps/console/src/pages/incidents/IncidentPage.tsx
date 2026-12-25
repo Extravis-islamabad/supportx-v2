@@ -738,6 +738,7 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
             renderTitle={(shown) =>
               canEditSubject ? (
                 <InlineEdit
+                  quiet
                   item={item}
                   field="subject"
                   label={t('work_item.field.subject')}
@@ -882,11 +883,117 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                   </div>
                 ),
               },
+              // A-11 (Haider 12-17): one Properties card as the service request's: who has it
+              // (group, technician) first, then the record's own fields.
               {
                 key: 'properties',
                 title: t('incidents.properties'),
+                testId: 'inc-panel-properties',
                 children: (
-                  <Details item={item} reload={reload} onEditing={onEditing} part="properties" />
+                  <>
+                    <div data-testid="inc-panel-assignment">
+                      <PropertyRow label={t('work_item.field.group_id')}>
+                        {/* R5-UX-13: a group move needs a reason and may hand the record over
+                          (D-053), so the value opens the assign dialog, preset to it. */}
+                        {mayAssign ? (
+                          <EditableValue
+                            label={t('work_item.field.group_id')}
+                            testId="inc-edit-group_id"
+                            onEdit={() => {
+                              setAssignPreset({ groupId: item.group_id });
+                              setAssigning(true);
+                            }}
+                          >
+                            {groupValue}
+                          </EditableValue>
+                        ) : (
+                          groupValue
+                        )}
+                      </PropertyRow>
+                      <PropertyRow label={t('work_item.field.technician_id')}>
+                        <InlineField<string | null>
+                          field="technician_id"
+                          label={t('work_item.field.technician_id')}
+                          value={item.technician_id}
+                          version={item.version}
+                          testIdPrefix="inc-panel"
+                          // R5-UX-13: within the group, inline (the assign action, so D-154,
+                          // history and notices follow); a hand-over out of reach asks in the
+                          // assign dialog, preset to the choice.
+                          save={
+                            mayAssign
+                              ? (_changes, version) =>
+                                  assignInline
+                                    .mutateAsync({
+                                      version,
+                                      groupId: item.group_id,
+                                      technicianId:
+                                        (_changes.technician_id as string | null) ?? null,
+                                    })
+                                    .catch((failure: unknown) => {
+                                      if (
+                                        failure instanceof ApiError &&
+                                        failure.code === 'would_lose_access'
+                                      ) {
+                                        markHandled(failure);
+                                        setAssignPreset({
+                                          groupId: item.group_id,
+                                          technicianId:
+                                            (_changes.technician_id as string | null) ?? null,
+                                        });
+                                        setAssigning(true);
+                                        // The dialog asks now: the inline editor closes quietly,
+                                        // never saying "Saved" (lane B's #942 review).
+                                        throw new HandedOff();
+                                      }
+                                      throw failure;
+                                    })
+                              : undefined
+                          }
+                          reload={() =>
+                            reload().then((fresh) => (isIncident(fresh) ? fresh.version : null))
+                          }
+                          conflictLabel={(name) => t(`work_item.field.${name}`)}
+                          onEditing={onEditing}
+                          control={({ value, set, id }) => (
+                            <TechnicianPicker
+                              id={id}
+                              groupId={item.group_id}
+                              value={value}
+                              onChange={set}
+                              current={
+                                item.technician_id === null
+                                  ? null
+                                  : {
+                                      id: item.technician_id,
+                                      name: personName(item.people, item.technician_id, hidden),
+                                      email: item.people[item.technician_id]?.email ?? null,
+                                    }
+                              }
+                              testId="inc-panel-technician-picker"
+                              ariaLabel={t('work_item.field.technician_id')}
+                            />
+                          )}
+                        >
+                          <TechnicianValue
+                            name={
+                              item.technician_id === null
+                                ? null
+                                : personName(item.people, item.technician_id, hidden)
+                            }
+                            email={
+                              item.technician_id === null
+                                ? null
+                                : item.people[item.technician_id]?.email
+                            }
+                            take={take.action}
+                            testId="inc-panel-technician"
+                          />
+                        </InlineField>
+                      </PropertyRow>
+                    </div>
+                    <Details item={item} reload={reload} onEditing={onEditing} part="properties" />
+                  </>
                 ),
               },
               // The causing problem, narrowly, for every technician (WP-044c D14).
@@ -900,113 +1007,6 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                     },
                   ]
                 : []),
-              {
-                key: 'assignment',
-                title: t('incidents.panel.assignment'),
-                testId: 'inc-panel-assignment',
-                children: (
-                  <>
-                    <PropertyRow label={t('work_item.field.group_id')}>
-                      {/* R5-UX-13: a group move needs a reason and may hand the record over
-                          (D-053), so the value opens the assign dialog, preset to it. */}
-                      {mayAssign ? (
-                        <EditableValue
-                          label={t('work_item.field.group_id')}
-                          testId="inc-edit-group_id"
-                          onEdit={() => {
-                            setAssignPreset({ groupId: item.group_id });
-                            setAssigning(true);
-                          }}
-                        >
-                          {groupValue}
-                        </EditableValue>
-                      ) : (
-                        groupValue
-                      )}
-                    </PropertyRow>
-                    <PropertyRow label={t('work_item.field.technician_id')}>
-                      <InlineField<string | null>
-                        field="technician_id"
-                        label={t('work_item.field.technician_id')}
-                        value={item.technician_id}
-                        version={item.version}
-                        testIdPrefix="inc-panel"
-                        // R5-UX-13: within the group, inline (the assign action, so D-154,
-                        // history and notices follow); a hand-over out of reach asks in the
-                        // assign dialog, preset to the choice.
-                        save={
-                          mayAssign
-                            ? (_changes, version) =>
-                                assignInline
-                                  .mutateAsync({
-                                    version,
-                                    groupId: item.group_id,
-                                    technicianId: (_changes.technician_id as string | null) ?? null,
-                                  })
-                                  .catch((failure: unknown) => {
-                                    if (
-                                      failure instanceof ApiError &&
-                                      failure.code === 'would_lose_access'
-                                    ) {
-                                      markHandled(failure);
-                                      setAssignPreset({
-                                        groupId: item.group_id,
-                                        technicianId:
-                                          (_changes.technician_id as string | null) ?? null,
-                                      });
-                                      setAssigning(true);
-                                      // The dialog asks now: the inline editor closes quietly,
-                                      // never saying "Saved" (lane B's #942 review).
-                                      throw new HandedOff();
-                                    }
-                                    throw failure;
-                                  })
-                            : undefined
-                        }
-                        reload={() =>
-                          reload().then((fresh) => (isIncident(fresh) ? fresh.version : null))
-                        }
-                        conflictLabel={(name) => t(`work_item.field.${name}`)}
-                        onEditing={onEditing}
-                        control={({ value, set, id }) => (
-                          <TechnicianPicker
-                            id={id}
-                            groupId={item.group_id}
-                            value={value}
-                            onChange={set}
-                            current={
-                              item.technician_id === null
-                                ? null
-                                : {
-                                    id: item.technician_id,
-                                    name: personName(item.people, item.technician_id, hidden),
-                                    email: item.people[item.technician_id]?.email ?? null,
-                                  }
-                            }
-                            testId="inc-panel-technician-picker"
-                            ariaLabel={t('work_item.field.technician_id')}
-                          />
-                        )}
-                      >
-                        <TechnicianValue
-                          name={
-                            item.technician_id === null
-                              ? null
-                              : personName(item.people, item.technician_id, hidden)
-                          }
-                          email={
-                            item.technician_id === null
-                              ? null
-                              : item.people[item.technician_id]?.email
-                          }
-                          take={take.action}
-                          testId="inc-panel-technician"
-                        />
-                      </InlineField>
-                    </PropertyRow>
-                  </>
-                ),
-              },
               // REQ-AST-025: the assets this incident is about (the assets feature).
               ...(has('assets')
                 ? [
@@ -1358,6 +1358,8 @@ function Details({
     view: ReactNode;
     edit?: EditorSpec;
     filled: boolean;
+    /** A-11: shown even when empty ("Not set"), never behind "Add details". */
+    always?: boolean;
   }[] = [
     {
       key: 'requester_id',
@@ -1381,13 +1383,17 @@ function Details({
     {
       key: 'site_id',
       label: t('work_item.field.site_id'),
-      view: (
-        <ChipValue icon={<EnvironmentOutlined />}>
-          {sites.data?.find((s) => s.id === item.site_id)?.name ?? ''}
-        </ChipValue>
-      ),
+      view:
+        item.site_id === null ? (
+          <NotSet />
+        ) : (
+          <ChipValue icon={<EnvironmentOutlined />} oneLine>
+            {sites.data?.find((s) => s.id === item.site_id)?.name ?? ''}
+          </ChipValue>
+        ),
       edit: { kind: 'site', value: item.site_id },
       filled: item.site_id !== null,
+      always: true,
     },
     {
       key: 'department_id',
@@ -1403,16 +1409,20 @@ function Details({
     {
       key: 'category_id',
       label: t('work_item.field.category_id'),
-      view: (
-        <ChipValue icon={<FolderOutlined />}>
-          {retiredMark(
-            categoryPath(t, categories.data ?? [], item.category_id, locale),
-            categories.data?.find((n) => n.id === item.category_id)?.disabled === true,
-          )}
-        </ChipValue>
-      ),
+      view:
+        item.category_id === null ? (
+          <NotSet />
+        ) : (
+          <ChipValue icon={<FolderOutlined />}>
+            {retiredMark(
+              categoryPath(t, categories.data ?? [], item.category_id, locale),
+              categories.data?.find((n) => n.id === item.category_id)?.disabled === true,
+            )}
+          </ChipValue>
+        ),
       edit: { kind: 'category', value: item.category_id },
       filled: item.category_id !== null,
+      always: true,
     },
     {
       key: 'level',
@@ -1593,6 +1603,13 @@ function Details({
             filled: true,
           },
         ]),
+    // A-11: when it last changed, always (never empty), as on the service request.
+    {
+      key: 'updated_at',
+      label: t('incidents.col.updated'),
+      view: <span title={dates.formatExact(item.updated_at)}>{dates.format(item.updated_at)}</span>,
+      filled: true,
+    },
   ];
   if (part === 'properties') {
     // Filled fields first; the empty ones you may fill wait behind "Add details" (D-147).
@@ -1610,12 +1627,16 @@ function Details({
           // A withheld field still shows its row, saying so (ADR-047 §4; never editable).
           .filter(
             (row) =>
-              row.filled || row.restricted !== undefined || (row.edit !== undefined && canEdit),
+              row.filled ||
+              row.always === true ||
+              row.restricted !== undefined ||
+              (row.edit !== undefined && canEdit),
           )
           .map((row) => ({
             key: row.key,
             label: row.label,
             filled: row.filled,
+            always: row.always,
             restricted: row.restricted,
             content:
               row.edit !== undefined && canEdit ? (
@@ -1708,6 +1729,7 @@ function InlineEdit({
   reload,
   onEditing,
   empty = false,
+  quiet = false,
   children,
 }: {
   item: Incident;
@@ -1718,6 +1740,8 @@ function InlineEdit({
   onEditing: (delta: number) => void;
   /** Nothing saved yet: reads "Add". */
   empty?: boolean;
+  /** No edge at rest (the title, A-07). */
+  quiet?: boolean;
   children: ReactNode;
 }) {
   const t = useLabel();
@@ -1800,6 +1824,7 @@ function InlineEdit({
     // The value itself is the control (D-147 template A): a click edits, no pencil per row.
     return (
       <EditableValue
+        quiet={quiet}
         label={label}
         empty={empty}
         testId={`inc-edit-${field}`}
@@ -2169,4 +2194,14 @@ function IncidentCrumbs({ item }: { item: Incident }) {
     { label: item.display_id },
   ]);
   return null;
+}
+
+/** A-11: an always-shown field with no value yet. */
+function NotSet() {
+  const t = useLabel();
+  return (
+    <Typography.Text type="secondary" data-testid="inc-prop-not-set">
+      {t('work_item.not_set')}
+    </Typography.Text>
+  );
 }

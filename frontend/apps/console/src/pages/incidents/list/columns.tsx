@@ -20,7 +20,7 @@ import {
 import type { ReportWords } from '../../reports/names';
 import { closureCodeLabel, personName } from '../labels';
 import { MajorTag } from '../MajorIncident';
-import { PriorityTag, SlaTag, StatusTag } from '../tags';
+import { PriorityTag, SlaTag, StatusTag, TechnicianCell } from '../tags';
 
 // The columns the incident list can show (REQ-INC-104): its own columns, more built-in fields and
 // the tenant's custom fields (`custom.<key>`), each named, sortable when the API sorts by it, in
@@ -88,7 +88,8 @@ const OWN: ColumnSpec[] = [
     sortField: 'subject',
     // The least it gets; it takes the room left over, with an ellipsis and the whole subject as
     // the tooltip (D-124; QA 2026-11-05 V1: the defaults fit 1440 px in the side layout).
-    width: 240,
+    // A-04 (Haider 12-17): about 40 characters, the list's SUBJECT_MIN.
+    width: 280,
     title: field('subject'),
     // The whole subject is the tooltip, and it reads in its own direction (QA BUG-12, BUG-16).
     // A major incident's marker before the subject (REQ-INC-141), live with the list.
@@ -118,11 +119,13 @@ const OWN: ColumnSpec[] = [
     sortField: 'priority',
     width: 110,
     title: field('priority'),
-    render: (row) => <PriorityTag priority={row.priority} source={row.priority_source} />,
+    render: (row) => (
+      <PriorityTag priority={row.priority} source={row.priority_source} defaultMarker={false} />
+    ),
   },
   {
     key: 'group_id',
-    width: 124, // about 16 characters of a group's name
+    width: 170, // A-04: about 22 characters, "Network and Infrastructure" barely cut
     title: field('group_id'),
     render: (row, c) => (
       <CellText>{row.group_id === null ? '' : (c.groupNames.get(row.group_id) ?? '')}</CellText>
@@ -132,8 +135,9 @@ const OWN: ColumnSpec[] = [
     key: 'technician_id',
     width: 124, // about 16 characters of a name
     title: field('technician_id'),
+    // A-05: an empty cell reads "Unassigned", in grey, never blank.
     render: (row, c) => (
-      <CellText>{personName(c.people, row.technician_id, c.hiddenPerson)}</CellText>
+      <TechnicianCell name={personName(c.people, row.technician_id, c.hiddenPerson)} />
     ),
   },
   {

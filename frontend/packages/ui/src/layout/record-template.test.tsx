@@ -162,3 +162,37 @@ describe('a foldable panel section', () => {
     expect(screen.getByTestId('props').textContent).toBe('Fields');
   });
 });
+
+/** The editable value's box around `text`. */
+function boxOf(text: string): HTMLElement {
+  const box = screen.getByText(text).closest<HTMLElement>('.sx-editable');
+  if (box === null) throw new Error(`no editable box around ${text}`);
+  return box;
+}
+
+describe('EditableValue quiet (A-07)', () => {
+  it('has no edge at rest, one on hover, and still edits on a click', () => {
+    const onEdit = vi.fn();
+    renderUi(
+      <EditableValue quiet label="Subject" onEdit={onEdit} testId="title">
+        <span>Printer jams</span>
+      </EditableValue>,
+    );
+    const box = boxOf('Printer jams');
+    expect(box.style.boxShadow).toBe('');
+    fireEvent.mouseEnter(box);
+    expect(box.style.boxShadow).not.toBe('');
+    fireEvent.click(screen.getByText('Printer jams'));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a normal value keeps its light edge at rest (R5-UX-13)', () => {
+    renderUi(
+      <EditableValue label="Urgency" onEdit={() => undefined}>
+        <span>High</span>
+      </EditableValue>,
+    );
+    const box = boxOf('High');
+    expect(box.style.boxShadow).not.toBe('');
+  });
+});

@@ -266,11 +266,15 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   // by itself; the record says so until someone takes it.
   const tasks = useRequestTasks(r.id);
   const required = (tasks.data?.items ?? []).filter((task) => task.from_plan && task.required);
+  const unclaimed = r.status_category === 'open' && r.technician_id === null;
   const readyToFulfil =
-    r.status_category === 'open' &&
-    r.technician_id === null &&
-    required.length > 0 &&
-    required.every((task) => task.status === 'done');
+    unclaimed && required.length > 0 && required.every((task) => task.status === 'done');
+  // A-13 (Haider 12-17): approved (or needing none) and nobody on it yet, with work still to do:
+  // say what comes next, never that every task is done.
+  const readyToStart =
+    unclaimed &&
+    !readyToFulfil &&
+    (r.approval_status === 'approved' || r.approval_status === 'not_needed');
   return (
     <>
       {accessCheck.drawer}
@@ -286,6 +290,15 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                 role="status"
                 message={t('requests.ready_to_fulfil')}
                 data-testid="sr-ready-to-fulfil"
+              />
+            )}
+            {readyToStart && (
+              <Alert
+                type="info"
+                showIcon
+                role="status"
+                message={t('requests.ready_to_start')}
+                data-testid="sr-ready-to-start"
               />
             )}
             <MovedBanner item={r} kind="service-requests" />
@@ -466,7 +479,9 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                             />
                           )}
                         >
-                          <ChipValue icon={<EnvironmentOutlined />}>{siteName ?? ''}</ChipValue>
+                          <ChipValue icon={<EnvironmentOutlined />} oneLine>
+                            {siteName ?? ''}
+                          </ChipValue>
                         </InlineField>
                       </PropertyRow>
                     )}

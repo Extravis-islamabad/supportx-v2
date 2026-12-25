@@ -332,6 +332,7 @@ test('incident screens are labelled and accessible in light, dark, high contrast
         if (name === 'form') await expect(page.getByTestId('inc-description-editor')).toBeVisible();
         if (name === 'list') await expect(page.getByTestId('inc-table')).toBeVisible();
         await expectAccessible(page, `incident ${name} (${theme})`);
+        if (name === 'record') await moreMenuAccessible(page, theme);
       }
     }
     await page.evaluate(() => {
@@ -350,6 +351,15 @@ test('incident screens are labelled and accessible in light, dark, high contrast
       /not_from_status|no_permission|work_item_|\bnew\b|\bp1\b|organisation/,
     );
     await expectAccessible(page, 'incident record (Arabic, RTL)');
+    // A-10: in Arabic the "More" button sits at the row's end, its left side.
+    const more = page.getByTestId('tabs-more');
+    await expect(more).toBeVisible();
+    const moreBox = await more.boundingBox();
+    const listBox = await page.getByTestId('inc-tabs').getByRole('tablist').first().boundingBox();
+    expect(moreBox !== null && listBox !== null && moreBox.x < listBox.x + listBox.width / 2).toBe(
+      true,
+    );
+    await moreMenuAccessible(page, 'Arabic');
     // The language is stored with the user (QA BUG-04): a full page load keeps it.
     await page.goto('/incidents');
     await expect(page.getByTestId('inc-table')).toBeVisible();
@@ -366,3 +376,26 @@ test('incident screens are labelled and accessible in light, dark, high contrast
     await admin.context.close();
   }
 });
+
+/**
+ * A-10 (Haider 12-17): the record's tabs do not fit beside the panel, so "More" lists the hidden
+ * ones; it sits outside the tab list, opens by keyboard, and the page stays axe clean with the
+ * menu open. Choosing one opens that tab.
+ */
+async function moreMenuAccessible(page: Page, where: string): Promise<void> {
+  const more = page.getByTestId('tabs-more');
+  await expect(more).toBeVisible();
+  expect(await more.evaluate((el) => el.closest('[role="tablist"]') === null)).toBe(true);
+  await more.focus();
+  await page.keyboard.press('Enter');
+  // The open dropdown's menu: the side navigation is a menu too.
+  const menu = page.locator('.ant-dropdown:not(.ant-dropdown-hidden)').getByRole('menu');
+  await expect(menu).toBeVisible();
+  await expectAccessible(page, `incident tabs "More" menu (${where})`);
+  const first = menu.getByRole('menuitem').first();
+  const name = ((await first.textContent()) ?? '').trim();
+  await first.click();
+  // The chosen tab is the active one now (a tab's accessible name carries its icons' labels and
+  // counts, so its text is compared rather than its name).
+  await expect(page.locator('[data-testid="inc-tabs"] .ant-tabs-tab-active')).toContainText(name);
+}

@@ -107,7 +107,18 @@ import { searchOf } from './searchOf';
 import { restoredStanding } from './slaWords';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 
-const SORTS = ['-updated_at', '-created_at', 'priority', 'display_number', 'subject'] as const;
+// A-06 (Haider 12-17): the due time ascending puts the overdue first, then the soonest due; a
+// record with no due time comes last (the server sorts NULLs last ascending). It is the default
+// until the person picks another order.
+const SORTS = [
+  'resolution_due_at',
+  '-updated_at',
+  '-created_at',
+  'priority',
+  'display_number',
+  'subject',
+] as const;
+const DEFAULT_SORT = 'resolution_due_at';
 const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
 const DEFAULT_VIEW = 'open';
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -118,7 +129,8 @@ const LISTS_CHANGED = 'work_items.lists_changed';
 const ELLIPSIS = new Set(['subject', 'requester_id', 'technician_id', 'group_id']);
 const STICKY = new Set(['display_id', 'subject']);
 const SELECT_WIDTH = 40;
-const SUBJECT_MIN = 180;
+// A-04 (Haider 12-17): the subject keeps at least about 40 characters at 1440.
+const SUBJECT_MIN = 280;
 // A problem from at most this many chosen incidents (their IDs go in the new form's address).
 const PROBLEM_FROM_MAX = 100;
 const VIEWS_CHANGED = 'work_items.views_changed';
@@ -255,7 +267,7 @@ export function IncidentsPage() {
     );
   // A column being dragged shows its new width at once; the save follows on release.
   const [dragged, setDragged] = useState<{ key: string; width: number } | null>(null);
-  const sort = stored?.sort ?? saved?.sort ?? '-updated_at';
+  const sort = stored?.sort ?? saved?.sort ?? DEFAULT_SORT;
   const pageSize = stored?.page_size ?? 50;
   const saveSettings = (change: {
     columns?: ListColumn[];
@@ -1045,7 +1057,7 @@ export function IncidentsPage() {
                 ? spec.sortField
                 : one?.order === 'descend'
                   ? `-${spec.sortField}`
-                  : '-updated_at';
+                  : DEFAULT_SORT;
             saveSettings({ sort: next });
           }}
           onRow={(row) =>

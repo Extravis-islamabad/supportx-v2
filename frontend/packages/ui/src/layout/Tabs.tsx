@@ -1,70 +1,88 @@
-import { LeftOutlined, RightOutlined } from '@ant-design/icons';
-import { Tabs as AntTabs, theme, type TabsProps } from 'antd';
+import { DownOutlined } from '@ant-design/icons';
+import { Tabs as AntTabs, Dropdown, theme, type TabsProps } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLabel } from '../appearance';
 
 /**
- * Buttons that scroll a tab row that does not fit (QA 2026-11-11 F-06/V-04). Ant Design's own
- * overflow menu puts its button inside the tab list, which may hold only tabs (axe
- * aria-required-children), so it stays hidden (AppearanceProvider) and the row scrolls
- * instead. A row that scrolls with no visible control could not be reached by a mouse
- * (the designer's Test and Versions tabs), so these sit beside the list, outside it. While the
- * row overflows, its scrolling part is narrowed by a button's width on each side and the
- * buttons sit in that room: they never cover a tab, so a click on a tab is never taken by a
- * button (the #402 smoke run: Test could not be clicked under "Later tabs"). Each is disabled
- * when there is nothing more that way. The keyboard moves through the tabs with the arrow
- * keys; the focused tab is scrolled into view.
+ * A "More" menu for a tab row that does not fit (A-10, Haider 12-17: "all fit or a More menu";
+ * before, QA 2026-11-11 F-06/V-04's scroll arrows). Ant Design's own overflow menu puts its
+ * button inside the tab list, which may hold only tabs (axe aria-required-children), so it stays
+ * hidden (AppearanceProvider); this one sits beside the list, outside it, at the row's end (the
+ * left in RTL). It lists only the tabs not wholly in view, and choosing one opens it and brings
+ * it into view. While the row overflows, its scrolling part is narrowed by the button's width on
+ * the end side, so the button never covers a tab (the #402 smoke run: a click on a tab must never
+ * be taken by a button). The keyboard moves through the tabs with the arrow keys; the focused tab
+ * is scrolled into view, and the menu is reached by Tab.
  */
-const WIDTH = 32;
+const WIDTH = 88;
 
-function ScrollButtons() {
+interface Hidden {
+  key: string;
+  label: string;
+}
+
+function MoreMenu() {
   const t = useLabel();
   const { token } = theme.useToken();
   const anchor = useRef<HTMLSpanElement>(null);
-  const [wrap, setWrap] = useState<HTMLElement | null>(null);
-  const [can, setCan] = useState({ over: false, back: false, on: false });
-  // Where the row's scrolling part is, inside the tabs box: the buttons sit on its two ends,
-  // never over the content beside the row (tabBarExtraContent).
+  // The row's scrolling part, found once mounted; a ref, as its style is set from here.
+  const wrapRef = useRef<HTMLElement | null>(null);
+  const [over, setOver] = useState(false);
+  const [rtl, setRtl] = useState(false);
+  const [hidden, setHidden] = useState<Hidden[]>([]);
+  // Where the row's scrolling part is, inside the tabs box: the button sits at its end, never
+  // over the content beside the row (tabBarExtraContent).
   const [box, setBox] = useState({ top: 0, height: 0, left: 0, right: 0 });
+
+  const measure = useCallback(() => {
+    const wrap = wrapRef.current;
+    if (wrap === null) return;
+    const room = wrap.scrollWidth - wrap.clientWidth;
+    // The room the button takes counts back in, so the row stops overflowing (and the button
+    // goes) only once it fits without it.
+    const narrowed = wrap.style.marginInlineEnd !== '' ? WIDTH : 0;
+    const now = room - narrowed > 1 || (narrowed === 0 && room > 1);
+    wrap.style.marginInlineEnd = now ? `${String(WIDTH)}px` : '';
+    setOver(now);
+    setRtl(getComputedStyle(wrap).direction === 'rtl');
+    const seen = wrap.getBoundingClientRect();
+    const out: Hidden[] = [];
+    for (const tab of wrap.querySelectorAll<HTMLElement>('.ant-tabs-tab')) {
+      const at = tab.getBoundingClientRect();
+      if (at.left < seen.left - 1 || at.right > seen.right + 1) {
+        const key = tab.getAttribute('data-node-key');
+        if (key !== null) out.push({ key, label: tab.textContent });
+      }
+    }
+    setHidden((before) =>
+      before.length === out.length && before.every((h, i) => h.key === out[i]?.key) ? before : out,
+    );
+    const outer = wrap.closest('.ant-tabs')?.getBoundingClientRect();
+    if (outer !== undefined) {
+      setBox({
+        top: seen.top - outer.top,
+        height: seen.height,
+        left: seen.left - outer.left,
+        right: seen.right - outer.left,
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const tabs = anchor.current?.closest('.ant-tabs');
-    const found = tabs?.querySelector<HTMLElement>(':scope > .ant-tabs-nav .ant-tabs-nav-wrap');
-    // Only a row of tabs scrolls sideways; tabs down the side keep Ant Design's own layout.
+    // Only a row of tabs overflows sideways; tabs down the side keep Ant Design's own layout.
     const row =
       tabs !== null &&
       tabs !== undefined &&
       (tabs.classList.contains('ant-tabs-top') || tabs.classList.contains('ant-tabs-bottom'));
-    setWrap(row ? (found ?? null) : null);
-  }, []);
-
-  const measure = useCallback(() => {
-    if (wrap === null) return;
-    // In RTL scrollLeft runs from 0 to negative: the distance from the start is its size.
-    const from = Math.abs(wrap.scrollLeft);
-    const room = wrap.scrollWidth - wrap.clientWidth;
-    // The room the buttons take counts back in, so the row stops overflowing (and the buttons
-    // go) only once it fits without them.
-    const narrowed = wrap.style.marginInline !== '' ? 2 * WIDTH : 0;
-    const over = room - narrowed > 1 || (narrowed === 0 && room > 1);
-    wrap.style.marginInline = over ? `${String(WIDTH)}px` : '';
-    setCan({ over, back: over && from > 1, on: over && room - from > 1 });
-    const outer = wrap.closest('.ant-tabs')?.getBoundingClientRect();
-    const inner = wrap.getBoundingClientRect();
-    if (outer !== undefined) {
-      setBox({
-        top: inner.top - outer.top,
-        height: inner.height,
-        left: inner.left - outer.left,
-        right: inner.right - outer.left,
-      });
-    }
-  }, [wrap]);
-
-  useEffect(() => {
+    const wrap = row
+      ? (tabs.querySelector<HTMLElement>(':scope > .ant-tabs-nav .ant-tabs-nav-wrap') ?? null)
+      : null;
+    wrapRef.current = wrap;
     if (wrap === null) return undefined;
-    measure();
+    // The first measure after the paint, then on every scroll and size change.
+    const first = requestAnimationFrame(measure);
     // A focused tab keeps the row where it is. Ant Design's tab list resets the row's scroll
     // to the start on every tab focus (it scrolls by transform, which is off here), so a tab
     // pressed in a scrolled row slid away before the press ended and the click never landed
@@ -107,68 +125,74 @@ function ScrollButtons() {
     const list = wrap.querySelector('.ant-tabs-nav-list');
     if (list !== null) watch?.observe(list);
     return () => {
-      wrap.style.marginInline = '';
+      cancelAnimationFrame(first);
+      wrap.style.marginInlineEnd = '';
       wrap.removeEventListener('scroll', measure);
       wrap.removeEventListener('focusin', onFocus);
       wrap.removeEventListener('mousedown', onPress, { capture: true });
       watch?.disconnect();
     };
-  }, [wrap, measure]);
+  }, [measure]);
 
-  const rtl = wrap !== null && getComputedStyle(wrap).direction === 'rtl';
-  const go = (towardsEnd: boolean) => {
-    if (wrap === null) return;
-    const step = Math.max(80, wrap.clientWidth * 0.7) * (towardsEnd ? 1 : -1);
-    wrap.scrollBy({ left: rtl ? -step : step, behavior: 'smooth' });
+  const open = (key: string) => {
+    const row = anchor.current?.closest('.ant-tabs');
+    const tab = row?.querySelector<HTMLElement>(
+      `.ant-tabs-tab[data-node-key="${CSS.escape(key)}"]`,
+    );
+    // The tab's own click chooses it, controlled or not, as a press on it would.
+    tab?.querySelector<HTMLElement>('[role="tab"]')?.click();
+    tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  const button = (towardsEnd: boolean) => (
-    <button
-      type="button"
-      className="sx-tabs-scroll"
-      aria-label={t(towardsEnd ? 'layout.tabs_later' : 'layout.tabs_earlier')}
-      title={t(towardsEnd ? 'layout.tabs_later' : 'layout.tabs_earlier')}
-      disabled={towardsEnd ? !can.on : !can.back}
-      onClick={() => {
-        go(towardsEnd);
-      }}
-      data-testid={towardsEnd ? 'tabs-scroll-later' : 'tabs-scroll-earlier'}
-      style={{
-        position: 'absolute',
-        top: box.top,
-        height: box.height,
-        // In the room beside the scrolling part, never over it. Physical places: the box was
-        // measured on screen, and the end is on the left in RTL.
-        left: towardsEnd !== rtl ? box.right : box.left - WIDTH,
-        zIndex: 2,
-        width: WIDTH,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        border: 'none',
-        cursor: (towardsEnd ? can.on : can.back) ? 'pointer' : 'default',
-        color: (towardsEnd ? can.on : can.back) ? token.colorText : token.colorTextDisabled,
-        background: token.colorBgContainer,
-      }}
-    >
-      {/* Each arrow points away from the tabs, to where the hidden ones are: "later" to the
-          end and "earlier" to the start. The end is on the left in RTL, and Ant Design's icons
-          do not mirror themselves (QA 12-12: in Arabic both pointed inward). The 11-12 reading
-          ("flipped twice") no longer holds: measured in Arabic on 12-13, neither button nor
-          icon has any transform, and the 3x captures show the glyph as drawn. */}
-      {towardsEnd !== rtl ? <RightOutlined /> : <LeftOutlined />}
-    </button>
-  );
   return (
     <span ref={anchor} style={{ display: 'contents' }}>
-      {can.over && button(false)}
-      {can.over && button(true)}
+      {over && (
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: hidden.map((h) => ({ key: h.key, label: h.label })),
+            onClick: ({ key }) => {
+              open(key);
+            },
+          }}
+          disabled={hidden.length === 0}
+        >
+          <button
+            type="button"
+            className="sx-tabs-more"
+            aria-label={t('layout.tabs_more')}
+            aria-haspopup="menu"
+            data-testid="tabs-more"
+            style={{
+              position: 'absolute',
+              top: box.top,
+              height: box.height,
+              // In the room at the row's end, never over it: physical places (measured on
+              // screen), and the end is on the left in RTL.
+              left: rtl ? box.left - WIDTH : box.right,
+              zIndex: 2,
+              width: WIDTH,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              border: 'none',
+              cursor: hidden.length > 0 ? 'pointer' : 'default',
+              color: hidden.length > 0 ? token.colorText : token.colorTextDisabled,
+              background: token.colorBgContainer,
+            }}
+          >
+            {t('layout.tabs_more')}
+            <DownOutlined style={{ fontSize: 10 }} />
+          </button>
+        </Dropdown>
+      )}
     </span>
   );
 }
 
 /**
- * Ant Design's tabs with a row that scrolls by buttons when it does not fit (F-06/V-04).
- * Use it for every tab row: the overflow menu is turned off app-wide.
+ * Ant Design's tabs with a "More" menu for the tabs a row that does not fit hides (A-10).
+ * Use it for every tab row: Ant Design's own overflow menu is turned off app-wide.
  */
 export function Tabs(props: TabsProps) {
   const { renderTabBar, style } = props;
@@ -183,7 +207,7 @@ export function Tabs(props: TabsProps) {
           ) : (
             renderTabBar(barProps, DefaultTabBar)
           )}
-          <ScrollButtons />
+          <MoreMenu />
         </>
       )}
     />

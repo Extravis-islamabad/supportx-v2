@@ -21,8 +21,12 @@ afterEach(() => {
   restore();
 });
 
-async function assignment(groupId: string | null, groups: unknown[]) {
-  const item = { ...fakeIncident(), group_id: groupId };
+async function assignment(
+  groupId: string | null,
+  groups: unknown[],
+  extra: Record<string, unknown> = {},
+) {
+  const item = { ...fakeIncident(), group_id: groupId, ...extra };
   const path = `/api/v1/incidents/${item.id}`;
   const fake = consoleApi({
     routes: {
@@ -59,5 +63,29 @@ describe('the incident group row (#914 review)', () => {
     const tag = await within(card).findByTestId('inc-panel-group-restricted');
     expect(tag.textContent).toBe('Restricted group');
     expect(within(card).queryByTestId('inc-panel-group-loading')).toBeNull();
+  });
+});
+
+describe('the incident Properties card (A-11, Haider 12-17)', () => {
+  it('holds who has it and the always-shown fields: Site, Category (empty but in view), Updated', async () => {
+    const card = await assignment(GROUP, GROUPS);
+    const properties = screen.getByTestId('inc-panel-properties');
+    // Group and technician sit inside Properties, as on a service request.
+    expect(properties.contains(card)).toBe(true);
+    const list = within(properties).getByTestId('inc-properties');
+    expect(list.textContent).toContain('Requester');
+    expect(list.textContent).toContain('Site');
+    expect(list.textContent).toContain('Category');
+    expect(list.textContent).toContain('Updated');
+    // Empty, they stay in view: an editor gets "Add" right there, never behind "Add details".
+    expect(list.textContent).toMatch(/SiteAdd/);
+    expect(list.textContent).toMatch(/CategoryAdd/);
+  });
+
+  it('a field the reader may not edit (ADR-047 read only) says "Not set", never "Add"', async () => {
+    await assignment(GROUP, GROUPS, { read_only_fields: ['site_id', 'category_id'] });
+    const list = within(screen.getByTestId('inc-panel-properties')).getByTestId('inc-properties');
+    expect(within(list).getAllByTestId('inc-prop-not-set')).toHaveLength(2);
+    expect(list.textContent).not.toMatch(/SiteAdd|CategoryAdd/);
   });
 });

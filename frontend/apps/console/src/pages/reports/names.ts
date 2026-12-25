@@ -26,6 +26,9 @@ import {
   statusLabel,
 } from '../incidents/labels';
 
+/** Who has a record: an empty bucket of these is "Unassigned" (A-02). */
+const UNASSIGNED_FIELDS = new Set(['technician_id', 'group_id']);
+
 // Words for everything a report shows (rule d): grouping values (codes, admin values, records
 // by name, date buckets), field names and measure values. Report results carry codes and ids;
 // the names come from the lists the console already has, so no code ever reaches the screen.
@@ -287,7 +290,11 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
   };
 
   const key = (group: ReportGroup, value: unknown): string => {
-    if (value === null || value === undefined || value === '') return t('reports.not_set');
+    // A-02 (Haider 12-17): nobody on it reads "Unassigned" (the empty technician or group
+    // bucket), never "Not set"; only the words change, the bucket's own value (null) still
+    // drives its drill-down (lane A).
+    if (value === null || value === undefined || value === '')
+      return UNASSIGNED_FIELDS.has(group.field) ? t('work_item.unassigned') : t('reports.not_set');
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     if (group.kind === 'datetime') return bucket(group, text);
     if (group.kind === 'code') return t(`${group.label_prefix ?? group.field}.${text}`);

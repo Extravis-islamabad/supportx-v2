@@ -5,8 +5,8 @@ import { AppearanceProvider } from '../AppearanceProvider';
 
 import { Tabs } from './Tabs';
 
-// QA 2026-11-11 F-06/V-04: a tab row that does not fit scrolls by buttons that sit outside the
-// tab list (axe aria-required-children), so every tab is reachable by mouse.
+// A-10 (Haider 12-17): a tab row that does not fit offers a "More" menu of the tabs out of view.
+// Its button sits outside the tab list (axe aria-required-children), at the row's end.
 
 const items = Array.from({ length: 9 }, (_, i) => ({
   key: `t${String(i)}`,
@@ -18,56 +18,91 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function overflowing(scrollLeft: number) {
+/** A row 300 px wide holding nine 90 px tabs: the first three are in view. */
+function overflowing() {
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
-  vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockReturnValue(scrollLeft);
+  vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockReturnValue(0);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const key = this.getAttribute('data-node-key');
+    const left = key === null ? 0 : Number(key.slice(1)) * 100;
+    const width = key === null ? 300 : 90;
+    return {
+      left,
+      right: left + width,
+      top: 0,
+      bottom: 40,
+      width,
+      height: 40,
+      x: left,
+      y: 0,
+    } as DOMRect;
+  });
+}
+
+async function painted() {
+  await act(async () => {
+    await new Promise<void>((done) => {
+      requestAnimationFrame(() => {
+        done();
+      });
+    });
+  });
 }
 
 describe('Tabs', () => {
-  it('shows its buttons beside the row, outside the tab list, and scrolls on a click', () => {
-    overflowing(0);
-    const scrollBy = vi.fn();
-    HTMLElement.prototype.scrollBy = scrollBy;
+  it('offers "More" outside the tab list, listing only the tabs out of view', async () => {
+    overflowing();
     render(
       <AppearanceProvider initialMode="light">
         <Tabs items={items} />
       </AppearanceProvider>,
     );
-    const later = screen.getByTestId('tabs-scroll-later');
-    // Both show while the row overflows; the way with nothing more is disabled.
-    expect(screen.getByTestId('tabs-scroll-earlier').hasAttribute('disabled')).toBe(true);
-    expect(later.hasAttribute('disabled')).toBe(false);
-    expect(later.closest('[role="tablist"]')).toBeNull();
-    // The scrolling part is narrowed so the buttons sit beside it, never over a tab.
+    await painted();
+    const more = screen.getByTestId('tabs-more');
+    expect(more.closest('[role="tablist"]')).toBeNull();
+    expect(more.getAttribute('aria-label')).toBe('More');
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    // The scrolling part is narrowed at its end so the button never covers a tab.
     const wrap = document.querySelector<HTMLElement>('.ant-tabs-nav-wrap');
-    expect(wrap?.style.marginInline).toBe('32px');
-    expect(later.getAttribute('aria-label')).toBe('Later tabs');
-    fireEvent.click(later);
-    expect(scrollBy).toHaveBeenCalledWith({ left: 210, behavior: 'smooth' });
+    expect(wrap?.style.marginInlineEnd).toBe('88px');
+    fireEvent.click(more);
+    const listed = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
+    expect(listed).toEqual(['Tab 3', 'Tab 4', 'Tab 5', 'Tab 6', 'Tab 7', 'Tab 8']);
   });
 
-  it('at the end of the row only the way back can be used', () => {
-    overflowing(600);
+  it('choosing a tab in "More" opens it', async () => {
+    overflowing();
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    let selected = 't0';
     render(
       <AppearanceProvider initialMode="light">
-        <Tabs items={items} />
+        <Tabs
+          items={items}
+          onChange={(key) => {
+            selected = key;
+          }}
+        />
       </AppearanceProvider>,
     );
-    act(() => {
-      document.querySelector('.ant-tabs-nav-wrap')?.dispatchEvent(new Event('scroll'));
-    });
-    expect(screen.getByTestId('tabs-scroll-earlier').hasAttribute('disabled')).toBe(false);
-    expect(screen.getByTestId('tabs-scroll-later').hasAttribute('disabled')).toBe(true);
+    await painted();
+    fireEvent.click(screen.getByTestId('tabs-more'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Tab 7' }));
+    expect(selected).toBe('t7');
+    expect(scrolled).toHaveBeenCalled();
   });
 
-  it('a row that fits has no buttons', () => {
+  it('a row that fits has no "More"', async () => {
     render(<Tabs items={items.slice(0, 2)} />);
-    expect(screen.queryByTestId('tabs-scroll-later')).toBeNull();
-    expect(screen.queryByTestId('tabs-scroll-earlier')).toBeNull();
+    await painted();
+    expect(screen.queryByTestId('tabs-more')).toBeNull();
   });
+
   it('a pressed tab is chosen by its click without taking focus first', () => {
-    overflowing(300);
+    overflowing();
     let selected = 't0';
     const view = render(
       <AppearanceProvider initialMode="light">

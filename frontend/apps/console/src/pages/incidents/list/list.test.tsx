@@ -326,7 +326,22 @@ describe('Incident list (WP-020d)', () => {
     await screen.findByTestId('inc-row-INC-7');
     const [subject] = screen.getAllByRole('separator', { name: /Subject/ });
     if (subject === undefined) throw new Error('no resize handle on the subject');
-    for (let i = 0; i < 4; i += 1) fireEvent.keyDown(subject, { key: 'ArrowLeft', shiftKey: true });
+    // Wider first (it starts at its minimum, A-04), then narrower than the minimum allows.
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.keyDown(subject, { key: 'ArrowRight', shiftKey: true });
+    }
+    await waitFor(() => {
+      expect(fake.find('PUT', '/api/v1/incidents/list-settings/open').length).toBeGreaterThan(0);
+    });
+    // The header re-renders after the save: press the handle that is there now.
+    const handle = (): HTMLElement => {
+      const [now] = screen.getAllByRole('separator', { name: /Subject/ });
+      if (now === undefined) throw new Error('no resize handle on the subject');
+      return now;
+    };
+    for (let i = 0; i < 6; i += 1) {
+      fireEvent.keyDown(handle(), { key: 'ArrowLeft', shiftKey: true });
+    }
     await waitFor(() => {
       expect(fake.find('PUT', '/api/v1/incidents/list-settings/open').length).toBeGreaterThan(0);
     });
@@ -336,7 +351,7 @@ describe('Incident list (WP-020d)', () => {
       return new Map(last.columns.map((c) => [c.key, c.width]));
     };
     await waitFor(() => {
-      expect(widths().get('subject')).toBe(180); // never narrower than the subject's minimum
+      expect(widths().get('subject')).toBe(280); // never narrower than the subject's minimum (A-04)
     });
     fireEvent.click(screen.getByTestId('inc-columns'));
     fireEvent.click(await screen.findByTestId('inc-columns-reset-widths'));
@@ -471,7 +486,10 @@ describe('Incident list (WP-020d)', () => {
       value: ['open', 'paused'],
     });
     expect(body.definition.columns[0]).toBe('display_id');
-    expect(body.definition.sort).toEqual([{ field: 'updated_at', desc: true }]);
+    // A-06: the default order is the due time, the overdue first, on screen and in the file.
+    expect(body.definition.sort).toEqual([{ field: 'resolution_due_at', desc: false }]);
+    const listed = fake.find('POST', '/api/v1/incidents/list')[0]?.body as { sort?: string };
+    expect(listed.sort).toBe('resolution_due_at');
   });
 
   it('REQ-INC-108: "this week" on created adds one named condition', async () => {
