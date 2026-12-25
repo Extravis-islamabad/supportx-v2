@@ -306,6 +306,18 @@ export const ur: LabelResource = {
   'purchase_order.line.add': 'شے شامل کریں',
   'purchase_order.line.edit': '{{item}} میں ترمیم',
   'purchase_order.line.edit_title': 'شے میں ترمیم',
+  'purchase_order.line.no_product.asset': 'وصولی پر اثاثے بنوانے کے لیے پروڈکٹ چنیں۔',
+  'purchase_order.line.no_product.consumable': 'وصولی پر اسٹاک بڑھانے کے لیے استعمال کی شے چنیں۔',
+  'purchase_order.line.no_product.software':
+    'سافٹ ویئر ٹائٹل چنیں: وصولی پر لائسنس ٹائٹل کے لیے بنتے ہیں۔',
+  'purchase_order.line.product': 'کیٹلاگ پروڈکٹ',
+  'purchase_order.line.product_help':
+    'اختیاری۔ پروڈکٹ کے ساتھ وصولی ریکارڈ بناتی ہے؛ فری ٹیکسٹ لائن صرف گنی جاتی ہے، اور سافٹ ویئر لائن کو اپنا ٹائٹل چاہیے۔',
+  'purchase_order.line.product_none':
+    'کوئی نتیجہ نہیں۔ پہلے اسے کیٹلاگ میں شامل کریں، یا لائن کو فری ٹیکسٹ رکھیں۔',
+  'purchase_order.line.product_placeholder.asset': 'اثاثہ پروڈکٹس تلاش کریں',
+  'purchase_order.line.product_placeholder.consumable': 'استعمال کی اشیاء تلاش کریں',
+  'purchase_order.line.product_placeholder.software': 'سافٹ ویئر ٹائٹل تلاش کریں',
   'purchase_order.line.remove': '{{item}} ہٹائیں',
   'purchase_order.line.remove_confirm': '{{item}} اس آرڈر سے ہٹائیں؟',
   'purchase_order.line.remove_ok': 'ہٹائیں',
@@ -340,6 +352,10 @@ export const ur: LabelResource = {
   'purchase_order.reason_required': 'وجہ بتائیں۔',
   'purchase_order.receive.button': 'سامان وصول کریں',
   'purchase_order.receive.done_title': '{{receipt}} کے طور پر وصول ہوا',
+  'purchase_order.receive.no_records.asset':
+    'اس لائن پر کوئی پروڈکٹ نہیں: کوئی اثاثہ ریکارڈ نہیں بنے گا۔ سیریل نمبر رسید پر محفوظ رہیں گے۔',
+  'purchase_order.receive.no_records.consumable':
+    'اس لائن پر کوئی پروڈکٹ نہیں: اسٹاک میں کچھ شامل نہیں ہوگا۔',
   'purchase_order.receive.note': 'نوٹ',
   'purchase_order.receive.ok': 'وصول کریں',
   'purchase_order.receive.open': '{{ordered}} میں سے {{open}} ابھی باقی ہیں',

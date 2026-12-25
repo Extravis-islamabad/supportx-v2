@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ConfigProvider } from 'antd';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { fakePermissions, fakeSession } from '@supportx/api-client/testing';
+import { fakePermissions, fakeSession, type FakeRoute } from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 
 import { App } from '../../App';
@@ -36,6 +36,7 @@ const line = {
   received_quantity: 0,
   unit_cost: '350000.00',
   line_total: '7000000.00',
+  makes_records: false, // free text: counted only (VMQA-62)
 };
 
 const order = {
@@ -111,7 +112,7 @@ const NO_PRICES = fakeSession(
   { permissions: [...fakePermissions('technician'), ...grants(['view', 'edit'])] },
 );
 
-function api(me = BUYER, shown: object = order) {
+function api(me = BUYER, shown: object = order, extra: Record<string, FakeRoute> = {}) {
   const fake = consoleApi({
     me,
     routes: {
@@ -132,6 +133,7 @@ function api(me = BUYER, shown: object = order) {
         body: { ...shown, version: 5 },
       },
       'GET /api/v1/organization/cost-centres': { body: [] },
+      ...extra,
     },
   });
   restore = fake.restore;
@@ -220,7 +222,12 @@ describe('Purchase orders (WP-065 B1)', () => {
       );
     });
     const sent = fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)[0];
-    expect(sent?.body).toEqual({ kind: 'asset', item_text: 'Toner', quantity: 1 });
+    expect(sent?.body).toEqual({
+      kind: 'asset',
+      item_text: 'Toner',
+      quantity: 1,
+      product_id: null, // free text
+    });
     expect(sent?.headers.get('If-Match')).toBe('"4"');
   });
 
@@ -262,6 +269,7 @@ describe('Receiving goods (WP-065 B3-2)', () => {
         item_text: 'Microsoft 365 E3',
         product_id: TITLE,
         quantity: 50,
+        makes_records: true,
       },
     ],
     actions: order.actions.map((a) => ({ ...a, allowed: false })),
@@ -499,5 +507,128 @@ describe('Receiving goods (WP-065 B3-2)', () => {
     render(<Shown />);
     await screen.findByTestId('purchase-order-header-status');
     expect(screen.queryByTestId('purchase-order-receive')).toBeNull();
+  });
+});
+
+describe('The order page looks finished (VMQA-61) and warns before receiving (VMQA-62)', () => {
+  const approved = {
+    ...order,
+    status: 'approved',
+    actions: order.actions.map((a) => ({
+      ...a,
+      allowed: a.action === 'mark_ordered' || a.action === 'cancel',
+    })),
+  };
+
+  it('the type tile, the next step as the primary button, the type chip and the received bar', async () => {
+    api(BUYER, approved);
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    await screen.findByTestId('purchase-order-record');
+    const tile = screen.getByTestId('record-kind-tile');
+    expect(tile.getAttribute('data-kind')).toBe('purchase_order');
+    // Mark as ordered is the primary step, and only there (not again under More).
+    const [primary, ...again] = screen.getAllByTestId('purchase-order-mark_ordered');
+    expect(again).toHaveLength(0);
+    expect(primary?.closest('button')?.className).toContain('ant-btn-primary');
+    expect(screen.getByTestId(`purchase-order-line-kind-${LINE}`).textContent).toBe('Asset');
+    expect(screen.getByTestId('purchase-order-line-received-bar')).toBeTruthy();
+    expect(screen.getByTestId('purchase-order-currency').textContent).toContain('PKR');
+    expect(screen.getByTestId('purchase-order-currency').textContent).toMatch(/Pakistani rupee/i);
+  });
+
+  it('the receive dialog says a free-text Asset line makes no asset, before Receive', async () => {
+    const ordered = {
+      ...order,
+      status: 'ordered',
+      lines: [
+        line, // free text
+        {
+          ...line,
+          id: 'a0000000-0000-7000-8000-0000000000d7',
+          product_id: LINE,
+          makes_records: true,
+        },
+      ],
+      actions: order.actions.map((a) => ({ ...a, allowed: false })),
+    };
+    const fake = consoleApi({
+      me: fakeSession(
+        { roles: ['tenant_admin'] },
+        { permissions: [...fakePermissions('tenant_admin'), ...grants(['view', 'receive'])] },
+      ),
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    const dialog = await screen.findByTestId('purchase-order-receive-dialog');
+    const notes = within(dialog).getAllByTestId('purchase-order-receive-no-records');
+    expect(notes).toHaveLength(1); // the product line makes assets: no note on it
+    expect(notes[0]?.textContent).toContain('no asset records will be made');
+  });
+
+  it('the line dialog picks a catalogue product (option A) and warns until one is picked', async () => {
+    const PRODUCT = 'a0000000-0000-7000-8000-0000000000f1';
+    const products = {
+      items: [
+        { id: PRODUCT, name: 'Latitude 5450 laptop', hide_from_purchase_orders: false },
+        {
+          id: 'a0000000-0000-7000-8000-0000000000f2',
+          name: 'Not for POs',
+          hide_from_purchase_orders: true,
+        },
+      ],
+      next_cursor: null,
+      has_more: false,
+      estimated_total: 2,
+    };
+    const fake = api(BUYER, order, { 'GET /api/v1/assets/products': { body: products } });
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-line-add'));
+    const dialog = await screen.findByTestId('purchase-order-line-dialog');
+    // An Asset line with no product: warned, never blocked.
+    expect(within(dialog).getByTestId('purchase-order-line-no-product').textContent).toContain(
+      'Pick a product to have assets made when received',
+    );
+    const select = within(dialog).getByTestId('purchase-order-line-product');
+    const selector = select.closest('.ant-select')?.querySelector('.ant-select-selector');
+    if (!selector) throw new Error('not an Ant Design Select');
+    fireEvent.mouseDown(selector);
+    const option = await waitFor(() => {
+      const found = [...document.querySelectorAll('.ant-select-item-option-content')];
+      expect(found.map((o) => o.textContent)).toEqual(['Latitude 5450 laptop']); // hidden one left out
+      return found[0];
+    });
+    if (!option) throw new Error('no option');
+    fireEvent.click(option);
+    await waitFor(() => {
+      expect(within(dialog).queryByTestId('purchase-order-line-no-product')).toBeNull();
+    });
+    // The product's name filled the empty item.
+    expect(within(dialog).getByTestId<HTMLInputElement>('purchase-order-line-item').value).toBe(
+      'Latitude 5450 laptop',
+    );
+    fireEvent.click(screen.getByTestId('purchase-order-line-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)).toHaveLength(
+        1,
+      );
+    });
+    expect(
+      fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/lines`)[0]?.body,
+    ).toMatchObject({
+      kind: 'asset',
+      item_text: 'Latitude 5450 laptop',
+      product_id: PRODUCT,
+    });
   });
 });

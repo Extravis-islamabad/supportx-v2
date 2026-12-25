@@ -305,6 +305,19 @@ export const en = {
   'purchase_order.line.add': 'Add item',
   'purchase_order.line.edit': 'Edit {{item}}',
   'purchase_order.line.edit_title': 'Edit item',
+  'purchase_order.line.no_product.asset': 'Pick a product to have assets made when received.',
+  'purchase_order.line.no_product.consumable':
+    'Pick a consumable to have stock added when received.',
+  'purchase_order.line.no_product.software':
+    'Pick a software title: licences are made for a title when received.',
+  'purchase_order.line.product': 'Catalogue product',
+  'purchase_order.line.product_help':
+    'Optional. With a product, receiving makes the records; a free-text line is only counted, and a software line needs its title.',
+  'purchase_order.line.product_none':
+    'No match. Add it to the catalogue first, or keep the line as free text.',
+  'purchase_order.line.product_placeholder.asset': 'Search asset products',
+  'purchase_order.line.product_placeholder.consumable': 'Search consumables',
+  'purchase_order.line.product_placeholder.software': 'Search software titles',
   'purchase_order.line.remove': 'Remove {{item}}',
   'purchase_order.line.remove_confirm': 'Remove {{item}} from this order?',
   'purchase_order.line.remove_ok': 'Remove',
@@ -341,6 +354,10 @@ export const en = {
   'purchase_order.reason_required': 'Give a reason.',
   'purchase_order.receive.button': 'Receive goods',
   'purchase_order.receive.done_title': 'Received as {{receipt}}',
+  'purchase_order.receive.no_records.asset':
+    'No product on this line: no asset records will be made. Serial numbers are kept on the receipt.',
+  'purchase_order.receive.no_records.consumable':
+    'No product on this line: nothing will be added to stock.',
   'purchase_order.receive.note': 'Note',
   'purchase_order.receive.ok': 'Receive',
   'purchase_order.receive.open': '{{open}} of {{ordered}} still to come',

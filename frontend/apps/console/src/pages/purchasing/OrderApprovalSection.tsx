@@ -16,6 +16,7 @@ import { useRecordChannel } from '@supportx/realtime';
 import { reportError, useDateTime, useLabel, WriteButton } from '@supportx/ui';
 
 import { DecisionDialog } from '../requests/DecisionDialog';
+import { SectionTitle } from './SectionTitle';
 
 type Stage = PurchaseOrderApproval['stages'][number];
 type Approver = Stage['approvers'][number];
@@ -115,14 +116,17 @@ export function OrderApprovalSection({ order }: { order: PurchaseOrder }) {
 
   return (
     <Flex vertical gap={8} data-testid="purchase-order-approval">
-      <Flex gap={8} align="center" wrap>
-        <Typography.Text strong>{t('purchase_order.section.approval')}</Typography.Text>
-        {approval.round > 1 && (
-          <Tag data-testid="purchase-order-approval-round">
-            {t('purchase_order.approval.round', { n: approval.round })}
-          </Tag>
-        )}
-      </Flex>
+      <SectionTitle
+        extra={
+          approval.round > 1 && (
+            <Tag data-testid="purchase-order-approval-round">
+              {t('purchase_order.approval.round', { n: approval.round })}
+            </Tag>
+          )
+        }
+      >
+        {t('purchase_order.section.approval')}
+      </SectionTitle>
       <Steps
         direction="vertical"
         size="small"

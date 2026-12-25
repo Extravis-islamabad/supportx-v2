@@ -416,6 +416,7 @@ class ReceivableLine:
     item_text: str
     quantity: int
     received_quantity: int
+    makes_records: bool  # VMQA-62: a free-text line is counted only
 
     @property
     def open(self) -> int:
@@ -473,6 +474,7 @@ async def _receivable_rows(
                 item_text=line.item_text,
                 quantity=line.quantity,
                 received_quantity=line.received_quantity,
+                makes_records=receiving.makes_records(PoLineKind(line.kind), line.product_id),
             )
         )
     vendors = await vendor_names(session, [r.vendor_id for r in rows])

@@ -117,6 +117,8 @@ const receivable = {
     quantity: l.quantity,
     received_quantity: l.received_quantity,
     open: Math.max(l.quantity - l.received_quantity, 0),
+    // As the server decides (VMQA-62): a line naming a catalogue product makes records.
+    makes_records: Boolean(l.product_id), // no service line here
   })),
 };
 const other = {
@@ -280,6 +282,15 @@ describe('phone receiving: one order', () => {
     const cards = await openOrder();
     expect(cards).toHaveLength(3); // the docking stations all came already
     const laptops = card(cards, 0);
+    // VMQA-62: free-text laptops and cables say up front that nothing is made; the licence
+    // line (a title) doesn't.
+    expect(within(laptops).getByTestId('purchase-order-receive-no-records').textContent).toContain(
+      'no asset records will be made',
+    );
+    expect(within(card(cards, 1)).queryByTestId('purchase-order-receive-no-records')).toBeNull();
+    expect(
+      within(card(cards, 2)).getByTestId('purchase-order-receive-no-records').textContent,
+    ).toContain('nothing will be added to stock');
     expect(laptops.textContent).toContain('15 of 20 still to come');
     const value = within(laptops).getByTestId<HTMLInputElement>('receive-quantity-value');
     expect(value.value).toBe('15'); // everything still open, by default
