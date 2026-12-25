@@ -86,4 +86,36 @@ describe('chart kit (REQ-RPT-044)', () => {
     expect(series.max).toBe(100);
     expect(series.data).toEqual([{ value: 93, name: 'Compliance' }]);
   });
+
+  it('VMQA-56: a count beside a percentage sits on its own axis, each in its own unit', () => {
+    const percent = (v: number) => `${String(v)}%`;
+    const count = (v: number) => `${String(v)} incidents`;
+    const option = kitOption({
+      type: 'bar',
+      categories: ['Network and access', 'Service desk'],
+      series: [
+        { name: 'Compliance', values: [100, 80], format: percent },
+        { name: 'Incidents', values: [10, 4], format: count, secondary: true },
+      ],
+      format: percent,
+    }) as {
+      yAxis: { axisLabel?: { formatter: (v: number) => string } }[];
+      series: { yAxisIndex: number; tooltip?: { valueFormatter: (v: unknown) => string } }[];
+    };
+    expect(option.yAxis).toHaveLength(2);
+    expect(option.yAxis[0]?.axisLabel?.formatter(50)).toBe('50%');
+    expect(option.yAxis[1]?.axisLabel?.formatter(10)).toBe('10 incidents');
+    expect(option.series.map((s) => s.yAxisIndex)).toEqual([0, 1]);
+    expect(option.series[1]?.tooltip?.valueFormatter(10)).toBe('10 incidents');
+  });
+
+  it('VMQA-56: one unit keeps one axis; long bar labels wrap between words, never cut', () => {
+    const option = kitOption({
+      type: 'bar',
+      categories: ['Islamabad headquarters'],
+      series: [{ name: 'Open', values: [3] }],
+    }) as { yAxis: unknown; xAxis: { axisLabel: { overflow: string } } };
+    expect(Array.isArray(option.yAxis)).toBe(false);
+    expect(option.xAxis.axisLabel.overflow).toBe('break');
+  });
 });
