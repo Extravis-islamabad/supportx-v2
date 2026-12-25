@@ -227,7 +227,7 @@ async def test_item_22_the_receiving_sheet_codes_carry_the_number_behind_the_sam
         prefix = "data:image/svg+xml;base64,"
         assert body[key].startswith(prefix)
         svg = base64.b64decode(body[key][len(prefix) :]).decode("utf-8")
-        assert svg.startswith("<svg")
+        assert svg.startswith('<svg xmlns="http://www.w3.org/2000/svg"')  # decodes as an image
         assert "<script" not in svg
         assert "viewBox" in svg  # sized by the sheet, not fixed
     # The same gate as the read.

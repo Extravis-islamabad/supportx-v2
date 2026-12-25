@@ -64,6 +64,16 @@ class DefaultCodes:
         return _ROOT.sub(root, svg, count=1).replace("mm", "")
 
 
+SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
+
+
 def data_uri(svg: str) -> str:
-    """An SVG as an image's data: URI (a browser shows it as an <img>, never as markup)."""
+    """An SVG as an image's data: URI (a browser shows it as an <img>, never as markup).
+
+    An image needs the SVG namespace on its root, which inline SVG (segno's QR) leaves out: an
+    <img> of it would not decode (item 22's e2e caught it). Added when missing.
+    """
+    root_end = svg.find(">")
+    if svg.startswith("<svg") and SVG_NS not in svg[:root_end]:
+        svg = f"<svg {SVG_NS}" + svg[len("<svg") :]
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode()
