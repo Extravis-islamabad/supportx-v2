@@ -21,6 +21,7 @@ def test_it_never_runs_a_forks_code_or_with_more_than_cache_rights() -> None:
     assert jobs.count("permissions:\n      actions: write\n") == 2  # each job, that alone
     assert "contents:" not in jobs
     assert "uses:" not in WORKFLOW  # the runner's gh only: no third-party action
+    assert "github.event.pull_request.head.repo.full_name == github.repository" in WORKFLOW
 
 
 def test_the_ref_reaches_the_script_through_the_environment_only() -> None:
