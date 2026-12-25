@@ -4,7 +4,8 @@
 (default: showcase and bank), prints the tenant's ID for `SUPPORTX_QA_TENANT_IDS` (the Makefile
 writes the JSON list into backend/.env) and turns that tenant's own switch on through the same
 service the console uses, with the same audit entry (`identity.quick_sign_in_changed`, by the
-worker). The list is by ID, never by name: this tool only looks the IDs up once, here.
+worker). Only a tenant whose switch was never set: one switched off stays off however often this
+runs. The list is by ID, never by name: this tool only looks the IDs up once, here.
 
 Refuses any profile but dev, as the quick sign-in itself does. To hide a tenant's personas (the
 live 8 Jan demo: the bank), switch it off on its Sign-in and security page (audited).
@@ -40,7 +41,7 @@ async def tenant_ids(url: str, slugs: list[str]) -> dict[str, uuid.UUID]:
 
 
 async def switch_on(url: str, settings: Settings, ids: list[uuid.UUID]) -> list[uuid.UUID]:
-    """Turn each tenant's switch on (audited); the ones it changed."""
+    """Turn on (audited) each tenant whose switch was never set; the ones it turned on."""
     listed = settings.model_copy(update={"qa_tenant_ids": ids})
     database = Database(create_engine(url, application_name="qa-tenants", use_null_pool=True))
     changed: list[uuid.UUID] = []
@@ -48,6 +49,11 @@ async def switch_on(url: str, settings: Settings, ids: list[uuid.UUID]) -> list[
         for tenant_id in ids:
             async with database.tenant_session(TenantContext(tenant_id)) as session:
                 state = await quick_settings.get_state(session, listed, tenant_id)
+                if state.version != 0:
+                    # Already set once, on or off: left alone, so re-running the dev set-up
+                    # never turns a tenant back on after someone switched it off (lane C,
+                    # #1085: the bank, off for the live demo).
+                    continue
                 _, details = await quick_settings.set_enabled(
                     session, listed, enabled=True, expected_version=state.version
                 )

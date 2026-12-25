@@ -557,3 +557,30 @@ async def test_a_tenant_off_the_qa_list_offers_nothing_whatever_its_switch(
         AsyncClient(transport=ASGITransport(app=app), base_url=LOCAL) as client,
     ):
         assert (await client.get(PERSONAS)).status_code == 404
+
+
+async def test_switching_off_ends_open_quick_sessions_at_their_next_request(quick: Quick) -> None:
+    """Lane C's #1085 review: a rehearsal's open persona session ends when the tenant is off."""
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    try:
+        async with quick.client() as client:
+            assert (await _sign_in(quick, client, "admin")).status_code == 200
+            assert (await client.get("/api/v1/auth/me")).status_code == 200
+            await _switch(quick.db, quick.showcase, on=False)
+            gone = await client.get("/api/v1/auth/me")
+            assert gone.status_code == 401, gone.text
+    finally:
+        await _switch(quick.db, quick.showcase, on=True)
+
+
+async def test_the_switch_off_ends_and_counts_only_quick_sign_in_sessions(quick: Quick) -> None:
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    auth: AuthService = quick.app.state.auth
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "admin")).status_code == 200
+        me = await client.get("/api/v1/auth/me")
+        user_id = uuid.UUID(me.json()["user"]["id"])
+        other = uuid.uuid4()  # someone with no session: counts nothing
+        assert await auth.end_quick_sign_in_sessions(quick.showcase, [user_id, other]) == 1
+        assert (await client.get("/api/v1/auth/me")).status_code == 401
+        assert await auth.end_quick_sign_in_sessions(quick.showcase, [user_id]) == 0

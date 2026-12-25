@@ -160,3 +160,7 @@ async def test_the_dev_tool_switches_listed_tenants_on_once_audited(dev: World) 
         a.tenant,
     )
     assert len(rows) == 1
+    # Switched off (for the demo), the dev set-up never turns it back on (lane C, #1085).
+    assert (await _put(world, a, enabled=False, version=1)).status_code == 200
+    assert await qa_tenants.switch_on(world.db.app_url, world.app.state.settings, ids) == []
+    assert (await world.call("GET", PATH, a)).json()["enabled"] is False

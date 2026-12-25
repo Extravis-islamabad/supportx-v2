@@ -16,7 +16,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,8 +27,9 @@ from app.core.errors import Conflict, FieldError, ValidationFailed
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.audit import WORKER, record
+from app.modules.identity_access.domain import quick_sign_in as quick
 from app.modules.identity_access.events import IdentitySettingsChanged
-from app.modules.identity_access.infra.models import QuickSignInSettings
+from app.modules.identity_access.infra.models import QuickSignInSettings, User
 from app.shared.events import record_event
 
 log = get_logger(__name__)
@@ -161,3 +162,9 @@ async def record_availability(database: Database, settings: Settings) -> None:
                 )
         except (DBAPIError, OSError):
             log.warning("quick_sign_in_availability_not_recorded", tenant_id=str(tenant_id))
+
+
+async def persona_user_ids(session: AsyncSession) -> list[uuid.UUID]:
+    """The tenant's people whose address is a quick sign-in persona's (any demo tenant's)."""
+    emails = [p.email for p in quick.PERSONAS]
+    return list(await session.scalars(select(User.id).where(func.lower(User.email).in_(emails))))

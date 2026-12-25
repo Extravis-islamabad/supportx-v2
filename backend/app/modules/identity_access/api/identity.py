@@ -325,6 +325,11 @@ async def put_quick_sign_in(  # noqa: PLR0913, PLR0917 - FastAPI parameters, exp
     state, details = await quick_sign_in_settings.set_enabled(
         session, settings, enabled=body.enabled, expected_version=version
     )
+    auth: AuthService | None = getattr(request.app.state, "auth", None)
+    if details and not body.enabled and auth is not None:
+        # Off: the personas' quick sign-in sessions end now (lane C's #1085 review), counted.
+        people = await quick_sign_in_settings.persona_user_ids(session)
+        details["sessions_ended"] = await auth.end_quick_sign_in_sessions(subject.tenant_id, people)
     note.object_id = str(subject.tenant_id)
     note.details = details
     note.skip = not details

@@ -37,3 +37,10 @@ tenant, audited with If-Match, off the list stops, RLS both ways, the start audi
 the list offers nothing; `demo_session` true); `test_mfa_sign_in.py` (`demo_session` false for a real
 sign-in). Unit: config and chart refusals; the hosts tests stand in for the switch. Vitest: the
 card (hidden on 404, refused, If-Match), the Demo tag, the dev page with no button on 404.
+
+**Lane C's review (12-25), both asks done.** (1) Switching a tenant off ends its personas' open quick
+sign-in sessions now (`AuthService.end_quick_sign_in_sessions`: only sessions the quick sign-in's
+client issued, never a normal sign-in of the same person, each ending like a listed session, its
+Keycloak session too), counted in the audit entry (`sessions_ended`); and any quick session whose
+tenant is off or off the list ends at its next request. (2) `make qa-tenants` turns on only a tenant
+whose switch was never set: one switched off (the bank for the demo) stays off. DB tests for both.
