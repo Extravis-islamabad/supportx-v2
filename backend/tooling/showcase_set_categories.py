@@ -15,7 +15,9 @@ already holds are changed only here, and only as Haider approved them:
   category before and after, and what was done (`set`, or why not).
 - **A dry run unless `--apply`**: it lists what it would do and changes nothing.
 
-Run: `uv run python -m tooling.showcase_set_categories approved.csv [--log FILE] [--apply]`.
+Run: `uv run python -m tooling.showcase_set_categories [--log FILE] [--apply]`; the input is the
+approved list committed beside it (`showcase_vmqa56_approved.csv`, 60 incidents). It acts on the
+showcase tenant only (its id is the seed's, fixed in the code), and never in production.
 """
 
 import argparse
@@ -35,6 +37,12 @@ from app.core.tenancy import TenantContext
 from tooling import showcase_seed as seed
 
 INCIDENTS = "/api/v1/incidents"
+# Haider's approved list (12-25), committed with the step: the only input it ever acts on.
+APPROVED_FILE = Path(__file__).with_name("showcase_vmqa56_approved.csv")
+# In the record's history and its audit entry (every save of a work item is audited, WP-064).
+REASON = "VMQA-56: the category from Haider's approved list (showcase seed step)"
+# What setting a category must never change; any that moves is logged as `changed_other`.
+UNTOUCHED = ("status_category", "status", "group_id", "technician_id", "priority")
 LOG_DEFAULT = "showcase-category-changes.tsv"
 LOG_HEADER = "at\tdisplay_id\tid\tbefore\tafter\toutcome"
 
@@ -53,7 +61,7 @@ def read_approved(path: Path) -> list[Approved]:
     seen: set[str] = set()
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.reader(handle):
-            if not row or row[0].strip().lower() == "display_id":
+            if not row or row[0].startswith("#") or row[0].strip().lower() == "display_id":
                 continue
             if len(row) != 2 or not row[0].strip() or not row[1].strip():  # noqa: PLR2004 - two columns
                 msg = f"each line must be display_id,category_code: {row!r}"
@@ -75,7 +83,8 @@ class Outcome:
     record_id: str
     before: str
     after: str
-    outcome: str  # set | would_set | not_found | already_set | unknown_category
+    # set | would_set | not_found | already_set | unknown_category | changed_other:<fields>
+    outcome: str
 
 
 async def set_categories(
@@ -108,22 +117,19 @@ async def set_categories(
                 Outcome(item.display_id, record["id"], "", item.category_code, "unknown_category")
             )
             continue
+        result = "would_set"
         if apply:
             await api.call(
                 "PATCH",
                 f"{INCIDENTS}/{record['id']}",
-                json={"category_id": target},
+                json={"category_id": target, "edit_reason": REASON},
                 version=record["version"],
             )
-        done.append(
-            Outcome(
-                item.display_id,
-                record["id"],
-                "",
-                item.category_code,
-                "set" if apply else "would_set",
-            )
-        )
+            # Only the category may move (Haider): anything else that did is said, not hidden.
+            after = await api.call("GET", f"{INCIDENTS}/{record['id']}")
+            moved = [f for f in UNTOUCHED if after.get(f) != record.get(f)]
+            result = "set" if not moved else "changed_other:" + "+".join(moved)
+        done.append(Outcome(item.display_id, record["id"], "", item.category_code, result))
     return done
 
 
@@ -180,7 +186,12 @@ async def run(settings: Settings, approved: Sequence[Approved], *, apply: bool) 
 def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the tested steps
     """The CLI: a dry run unless --apply; every outcome appended to the log."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("approved", type=Path, help="the approved list: display_id,category_code")
+    parser.add_argument(
+        "--approved",
+        type=Path,
+        default=APPROVED_FILE,
+        help="the approved list (default: Haider's 12-25 list committed with this step)",
+    )
     parser.add_argument("--log", type=Path, default=Path(LOG_DEFAULT))
     parser.add_argument("--apply", action="store_true", help="change them (default: a dry run)")
     args = parser.parse_args(argv)

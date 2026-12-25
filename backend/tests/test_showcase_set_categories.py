@@ -20,7 +20,7 @@ class _FakeApi:
     """The incident list, the category tree and the PATCH the step makes, in memory."""
 
     def __init__(self) -> None:
-        self.incidents = [
+        self.incidents: list[dict[str, Any]] = [
             {"id": "i1", "display_id": "INC-1", "category_id": None, "version": 4},
             {"id": "i2", "display_id": "INC-2", "category_id": "c-vpn", "version": 2},  # set since
             {"id": "i3", "display_id": "INC-3", "category_id": None, "version": 7},
@@ -32,6 +32,7 @@ class _FakeApi:
             {"id": "c-old", "code": "printer", "disabled": True},
         ]
         self.patched: list[tuple[str, Any, int | None]] = []
+        self.moves_group = False  # a tenant rule that re-routes on a category change
 
     async def call(
         self,
@@ -48,13 +49,19 @@ class _FakeApi:
             return self.nodes
         if method == "PATCH":
             self.patched.append((path, json, version))
+            if self.moves_group:
+                record = next(i for i in self.incidents if path.endswith(i["id"]))
+                record["group_id"] = "g-elsewhere"
             return {}
+        if method == "GET" and path.startswith("/api/v1/incidents/"):
+            found = next(i for i in self.incidents if path.endswith(i["id"]))
+            return dict(found)
         unexpected = f"unexpected {method} {path}"
         raise AssertionError(unexpected)
 
     async def all_pages(self, path: str, params: Mapping[str, Any] | None = None) -> list[Any]:
         del path, params
-        return self.incidents
+        return [dict(i) for i in self.incidents]  # copies, as a real response is
 
 
 APPROVED = [
@@ -82,7 +89,9 @@ def test_apply_sets_only_the_listed_unset_ones_with_their_version() -> None:
     done = asyncio.run(step.set_categories(api, APPROVED, apply=True))  # type: ignore[arg-type]
     assert done[0].outcome == "set"
     # INC-9 is unset too but not on the list: never touched. INC-2 keeps the category set since.
-    assert api.patched == [("/api/v1/incidents/i1", {"category_id": "c-wifi"}, 4)]
+    assert api.patched == [
+        ("/api/v1/incidents/i1", {"category_id": "c-wifi", "edit_reason": step.REASON}, 4)
+    ]
     already = next(o for o in done if o.display_id == "INC-2")
     assert (already.before, already.outcome) == ("vpn", "already_set")
 
@@ -115,3 +124,26 @@ def test_every_outcome_is_appended_to_the_log(tmp_path: Path) -> None:
         "2026-12-26T09:00:00+00:00\tINC-1\ti1\tnot set\twifi\tset",
         "2026-12-26T09:05:00+00:00\tINC-2\ti2\tvpn\twifi\talready_set",
     ]
+
+
+def test_anything_else_that_moved_is_said_not_hidden() -> None:
+    """Haider: only the category may change. If a tenant rule re-routes it, the log says so."""
+    api = _FakeApi()
+    api.incidents = [
+        {"id": "i1", "display_id": "INC-1", "category_id": None, "version": 4, "group_id": "g1"}
+    ]
+    api.moves_group = True
+    done = asyncio.run(
+        step.set_categories(api, [step.Approved("INC-1", "wifi")], apply=True)  # type: ignore[arg-type]
+    )
+    assert done[0].outcome == "changed_other:group_id"
+
+
+def test_the_committed_list_is_haiders_sixty() -> None:
+    """The approved list itself, committed with the step: INC-1..INC-60, each once, real codes."""
+    from app.modules.work_items.domain.types import DEFAULT_CATEGORIES  # noqa: PLC0415
+
+    approved = step.read_approved(step.APPROVED_FILE)
+    assert [a.display_id for a in approved] == [f"INC-{n}" for n in range(1, 61)]
+    leaves = {leaf for children in DEFAULT_CATEGORIES.values() for leaf in children}
+    assert {a.category_code for a in approved} <= leaves
