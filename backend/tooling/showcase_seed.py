@@ -2173,6 +2173,81 @@ async def _display_ids(
         await conn.close()
 
 
+async def _history_records(migrator_url: str, profile: Profile) -> dict[uuid.UUID, bool]:
+    """Every history incident and request on the tenant (any run), and whether it breached."""
+    subjects = [s for s, _ in history.INCIDENT_SUBJECTS] + list(history.REQUEST_SUBJECTS)
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            rows = await conn.fetch(
+                "SELECT id, coalesce(resolution_breached, false) AS breached FROM work_items"
+                " WHERE tenant_id = $1 AND subject = ANY($2::text[])"
+                " AND type IN ('incident', 'service_request') AND resolved_at IS NOT NULL",
+                profile.tenant_id,
+                subjects,
+            )
+        return {r["id"]: r["breached"] for r in rows}
+    finally:
+        await conn.close()
+
+
+# An invite is sent a few minutes after its record resolved; its answer comes hours later. Only
+# invites still dated after this much past their record are placed, so a re-run moves none.
+CSAT_SENT_AFTER = timedelta(minutes=5)
+CSAT_PLACED_WITHIN = timedelta(days=2)
+
+
+async def _place_csat(migrator_url: str, profile: Profile, records: Sequence[uuid.UUID]) -> int:
+    """Date the history's invites and answers by their record, not by when the seed ran.
+
+    The invite's expiry stays (step 5's reason for leaving survey_invites alone): only when it
+    was sent and answered move. Returns the invites and answers placed now.
+    """
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            # Sent: once, while still dated by the seed's run (an invite may come before or
+            # after its record was placed, as the consumer gets to it).
+            sent = await conn.execute(
+                "UPDATE survey_invites i SET sent_at = w.resolved_at + $3::interval"
+                " FROM work_items w WHERE w.tenant_id = $1 AND i.tenant_id = $1"
+                " AND w.id = i.work_item_id AND w.id = ANY($2::uuid[])"
+                " AND i.sent_at > w.resolved_at + $4::interval",
+                profile.tenant_id,
+                list(records),
+                CSAT_SENT_AFTER,
+                CSAT_PLACED_WITHIN,
+            )
+            # Answered: in the run after (pass 2), so on its own; 2 to 47 hours after resolving.
+            invites = await conn.execute(
+                "UPDATE survey_invites i SET answered_at = w.resolved_at"
+                " + make_interval(hours => 2 + (abs(hashtext(i.id::text)::bigint) % 46)::int)"
+                " FROM work_items w WHERE w.tenant_id = $1 AND i.tenant_id = $1"
+                " AND w.id = i.work_item_id AND w.id = ANY($2::uuid[])"
+                " AND i.answered_at > w.resolved_at + $3::interval",
+                profile.tenant_id,
+                list(records),
+                CSAT_PLACED_WITHIN,
+            )
+            answers = await conn.execute(
+                "UPDATE survey_responses r SET answered_at = i.answered_at"
+                " FROM survey_invites i WHERE r.tenant_id = $1 AND i.tenant_id = $1"
+                " AND r.invite_id = i.id AND i.work_item_id = ANY($2::uuid[])"
+                " AND i.answered_at IS NOT NULL AND r.answered_at <> i.answered_at",
+                profile.tenant_id,
+                list(records),
+            )
+        return sum(int(done.split()[-1]) for done in (sent, invites, answers))
+    finally:
+        await conn.close()
+
+
 # Haider, 12-25: every record the history makes is logged (display ID, seed key, id), so it can
 # be found later. One tab-separated line each, appended to this file by the CLI (add-only).
 RUN_NOTES_ENV = "SUPPORTX_SHOWCASE_RUN_NOTES"
@@ -2224,6 +2299,8 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
     incident_rules = await catalogue(api)
     request_rules = await catalogue(api, lane_a.SR)
     change_rules = await catalogue(api, history.CHANGES)
+    # Pass 1 of satisfaction: the survey sends from here on, so the history's closures get invites.
+    surveyed = await history.ensure_csat(api, profile.key("history", "csat"))
     made = await history.ensure_history(
         api,
         approver=api.as_user(signed_in[profile.technician.email]),
@@ -2254,6 +2331,11 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
     placed = await _move_each(
         url, {i: p.start - created[i] for i, p in made.all if i in created}, profile
     )
+    # Pass 2: the invites the last run's closures got are answered now, and placed in time.
+    sign_in = [api.as_user(signed_in[p.email]) for p in (profile.requester, profile.new_starter)]
+    breached = await _history_records(url, profile)
+    answered = await history.answer_csat(sign_in, breached)
+    csat_placed = await _place_csat(url, profile, list(breached))
     shown = await _display_ids(url, [i for i, _ in made.all], profile)
     report.history_records = [
         f"{shown.get(i, '?')}\t{p.kind}\t{p.month}\t{profile.key(*p.key)}\t{i}" for i, p in made.all
@@ -2263,6 +2345,9 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
         f"{len(made.requests)} service requests",
         f"{len(made.changes)} changes",
         f"{placed} placed in their months",
+        f"satisfaction survey published now: {surveyed}",
+        f"{len(answered)} satisfaction answers (the next run answers this run's invites)",
+        f"{csat_placed} invites and answers placed after their record",
     ]
     return made
 

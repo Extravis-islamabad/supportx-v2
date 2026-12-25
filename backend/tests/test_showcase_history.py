@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.work_items.domain import surveys
 from tooling import showcase_history as history
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_seed as seed
@@ -111,3 +112,21 @@ def test_the_run_notes_are_appended_never_rewritten(tmp_path: Path) -> None:
         "# run 2026-12-25T10:00:00+00:00",
         "SR-2\trequest\t2026-11\tkey-2\tid-2",
     ]
+
+
+def test_the_satisfaction_survey_passes_the_products_own_publish_checks() -> None:
+    """What the seed publishes is checked by the same rules the survey screen uses."""
+    assert surveys.problems(history.csat_definition()) == []
+
+
+def test_ratings_are_fixed_per_record_and_lower_when_it_breached() -> None:
+    import uuid  # noqa: PLC0415 - only this test needs it
+
+    ids = [uuid.UUID(int=n * 7919) for n in range(2000)]
+    levels = [code for code, _ in history.CSAT_SCALE]
+
+    def mean(breached: bool) -> float:
+        return sum(levels.index(history.rating_for(i, breached=breached)) for i in ids) / len(ids)
+
+    assert history.rating_for(ids[3], breached=False) == history.rating_for(ids[3], breached=False)
+    assert mean(breached=False) < 1.0 < mean(breached=True)  # 0 = very satisfied

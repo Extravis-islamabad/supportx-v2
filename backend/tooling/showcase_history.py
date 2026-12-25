@@ -638,3 +638,102 @@ async def ensure_history(  # noqa: PLR0913 - the step's inputs, explicit
             if found is not None:
                 made.changes.append((found, planned))
     return made
+
+
+# --- satisfaction (coordinator, 12-25: two passes) ----------------------------------------------
+# Pass 1 (this run): one published, enabled survey for incidents and requests, before the history
+# closes, so the platform's own consumer sends an invite as each closes (mail goes to the stack's
+# mail sink). Pass 2 (the next run of the same command): the sign-in requesters answer theirs
+# through the portal, and each answer is placed just after its record was resolved. So the
+# satisfaction tile fills only after the second run.
+
+SURVEYS = "/api/v1/surveys/definitions"
+PORTAL_SURVEYS = "/api/v1/portal/surveys"
+CSAT_NAME = "Service satisfaction"
+CSAT_QUESTION = "overall"
+# Best first; codes stay, labels in the three languages.
+CSAT_SCALE: tuple[tuple[str, dict[str, str]], ...] = (
+    ("very_satisfied", {"en": "Very satisfied", "ar": "راضٍ جدًا", "ur": "بہت مطمئن"}),
+    ("satisfied", {"en": "Satisfied", "ar": "راضٍ", "ur": "مطمئن"}),
+    ("neutral", {"en": "Neither", "ar": "محايد", "ur": "نہ مطمئن نہ غیر مطمئن"}),
+    ("dissatisfied", {"en": "Dissatisfied", "ar": "غير راضٍ", "ur": "غیر مطمئن"}),
+    (
+        "very_dissatisfied",
+        {"en": "Very dissatisfied", "ar": "غير راضٍ إطلاقًا", "ur": "بالکل غیر مطمئن"},
+    ),
+)
+# How answers spread, in percent per level (best first): a record that missed its target is
+# rated lower, so the tile tells the same story as the SLA one.
+CSAT_SHARES_MET = (45, 35, 12, 5, 3)
+CSAT_SHARES_BREACHED = (10, 25, 30, 20, 15)
+CSAT_EXPIRY_DAYS = 30  # long enough for the second run to come a few days later
+
+
+def csat_definition() -> dict[str, Any]:
+    """The survey the seed publishes (DefinitionIn's shape)."""
+    return {
+        "names": {"en": CSAT_NAME, "ar": "الرضا عن الخدمة", "ur": "خدمت سے اطمینان"},
+        "record_types": ["incident", "service_request"],
+        "scale": [{"code": code, "label": label} for code, label in CSAT_SCALE],
+        "questions": [
+            {
+                "key": CSAT_QUESTION,
+                "kind": "rating",
+                "label": {
+                    "en": "How satisfied are you with how this was handled?",
+                    "ar": "ما مدى رضاك عن طريقة التعامل مع هذا الطلب؟",
+                    "ur": "آپ اس معاملے کو نمٹانے کے طریقے سے کتنے مطمئن ہیں؟",
+                },
+                "required": True,
+            }
+        ],
+        "rules": {"mode": "every", "cooldown_days": 0, "expiry_days": CSAT_EXPIRY_DAYS},
+        "low_rating_level": "dissatisfied",
+    }
+
+
+async def ensure_csat(api: Api, key: str) -> int:
+    """Publish and enable the survey once; one of that name found is left exactly as it is."""
+    found = await api.call("GET", SURVEYS, params={"record_type": "incident"})
+    if any((d.get("names") or {}).get("en") == CSAT_NAME for d in found):
+        return 0
+    made = await api.call("POST", SURVEYS, json=csat_definition(), idempotency=key)
+    published = await api.call("POST", f"{SURVEYS}/{made['id']}/publish", version=made["version"])
+    await api.call("POST", f"{SURVEYS}/{made['id']}/enable", version=published["version"])
+    return 1
+
+
+def rating_for(record_id: uuid.UUID, *, breached: bool) -> str:
+    """The level a record's requester gives: fixed per record, lower when it breached."""
+    shares = CSAT_SHARES_BREACHED if breached else CSAT_SHARES_MET
+    point = record_id.int % 100
+    for (code, _), share in zip(CSAT_SCALE, shares, strict=True):
+        if point < share:
+            return code
+        point -= share
+    return CSAT_SCALE[-1][0]
+
+
+async def answer_csat(
+    personas: Sequence[Api], history: Mapping[uuid.UUID, bool]
+) -> list[uuid.UUID]:
+    """Each sign-in requester answers their open invites on history records.
+
+    `history`: record id -> whether it breached. Others' invites, and invites on any other
+    record, are left alone. Returns the invites answered now (an answered one is no longer
+    open, so a re-run answers none).
+    """
+    answered: list[uuid.UUID] = []
+    for persona in personas:
+        for invite in await persona.call("GET", PORTAL_SURVEYS):
+            record = uuid.UUID(str(invite["work_item_id"]))
+            if record not in history:
+                continue
+            level = rating_for(record, breached=history[record])
+            await persona.call(
+                "POST",
+                f"{PORTAL_SURVEYS}/{invite['invite_id']}/answer",
+                json={"answers": {CSAT_QUESTION: level}},
+            )
+            answered.append(uuid.UUID(str(invite["invite_id"])))
+    return answered

@@ -14,6 +14,7 @@ The seed runs through the API as for real, with the history step for two months
 import asyncio
 import copy
 import os
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -22,6 +23,10 @@ import asyncpg
 import httpx
 import pytest
 
+from app.core.database import Database, create_engine
+from app.core.tenancy import TenantContext
+from app.modules.work_items.service import survey_sending
+from app.shared.events import Actor, EventEnvelope, claim
 from conftest import make_settings
 from tests.db.test_showcase_seed import IMPORTED, FakeKeycloak, _by_hand
 from tooling import db_testing
@@ -157,11 +162,103 @@ def test_a_second_run_makes_nothing_and_moves_nothing(
         }
         by_hand = asyncio.run(_by_hand(copy_db))
         again = asyncio.run(_run(copy_db, copy.deepcopy(ran.keycloak)))
-        assert again.history in ([], [  # nothing made, nothing placed
+        assert again.history in ([], [  # nothing made, nothing placed, no invites to answer
             "0 incidents (0 major)", "0 service requests", "0 changes", "0 placed in their months",
+            "satisfaction survey published now: 0",
+            "0 satisfaction answers (the next run answers this run's invites)",
+            "0 invites and answers placed after their record",
         ])  # fmt: skip
         after = {r["id"]: r["updated_at"] for r in asyncio.run(_history_rows(copy_db.migrator_url))}
         assert after == before
         assert by_hand  # the person's incident: step 5 and the history leave it as it was
+    finally:
+        db_testing.destroy(db_config, copy_db)
+
+
+async def _send_invites(url: str) -> int:
+    """What the VM's consumer does after run 1: an invite per closed history record."""
+    conn = await asyncpg.connect(url)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(seed.TENANT_ID))
+            rows = await conn.fetch(
+                "SELECT id, type FROM work_items WHERE tenant_id = $1 AND subject = ANY($2::text[])"
+                " AND resolved_at IS NOT NULL",
+                seed.TENANT_ID,
+                [s for s, _ in history.INCIDENT_SUBJECTS] + list(history.REQUEST_SUBJECTS),
+            )
+    finally:
+        await conn.close()
+    database = Database(create_engine(url, application_name="tests", use_null_pool=True))
+    sent = 0
+    try:
+        for row in rows:
+            envelope = EventEnvelope(
+                event_id=uuid.uuid4(),
+                event_type="work_items.work_item.status_changed",
+                schema_version=1,
+                tenant_id=seed.TENANT_ID,
+                actor=Actor.system("tests"),
+                occurred_at=datetime.now(UTC),
+                aggregate_type="work_item",
+                aggregate_id=row["id"],
+                payload={
+                    "work_item_id": str(row["id"]),
+                    "type": row["type"],
+                    "status_category": "resolved",
+                },
+            )
+            async with database.tenant_session(TenantContext(seed.TENANT_ID)) as session:
+                if not await claim(session, survey_sending.SURVEY_SENDING.name, envelope):
+                    continue
+                sent += await survey_sending.on_closed(envelope, session, None) is not None
+    finally:
+        await database.dispose()
+    return sent
+
+
+async def _answers(url: str) -> list[asyncpg.Record]:
+    conn = await asyncpg.connect(url)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(seed.TENANT_ID))
+            return list(
+                await conn.fetch(
+                    "SELECT i.sent_at, i.answered_at, r.answered_at AS response_at,"
+                    " w.resolved_at, w.requester_id FROM survey_invites i"
+                    " JOIN work_items w ON w.id = i.work_item_id"
+                    " LEFT JOIN survey_responses r ON r.invite_id = i.id"
+                    " WHERE i.tenant_id = $1 AND w.subject = ANY($2::text[])",
+                    seed.TENANT_ID,
+                    [s for s, _ in history.INCIDENT_SUBJECTS] + list(history.REQUEST_SUBJECTS),
+                )
+            )
+    finally:
+        await conn.close()
+
+
+def test_satisfaction_fills_on_the_second_run_dated_by_each_record(
+    db_config: db_testing.DbTestConfig, ran: Run
+) -> None:
+    """Coordinator, 12-25: run 1 publishes, the consumer sends, run 2 answers and places."""
+    assert any(line == "satisfaction survey published now: 1" for line in ran.first.history)
+    copy_db = db_testing.clone(db_config, ran.database)
+    try:
+        sent = asyncio.run(_send_invites(copy_db.migrator_url))
+        assert sent > 0
+        again = asyncio.run(_run(copy_db, copy.deepcopy(ran.keycloak)))
+        answered = int(again.history[5].split()[0])
+        rows = asyncio.run(_answers(copy_db.migrator_url))
+        assert len(rows) == sent
+        done = [r for r in rows if r["answered_at"] is not None]
+        assert len(done) == answered > 0  # the sign-in requesters' share
+        for r in rows:  # every invite dated by its record, never by the run
+            assert r["resolved_at"] < r["sent_at"] <= r["resolved_at"] + timedelta(minutes=5)
+        for r in done:
+            assert r["sent_at"] < r["answered_at"] <= r["resolved_at"] + timedelta(hours=48)
+            assert r["response_at"] == r["answered_at"]
+        third = asyncio.run(_run(copy_db, copy.deepcopy(ran.keycloak)))
+        assert third.history[5].startswith("0 satisfaction answers")
+        assert third.history[6].startswith("0 invites and answers placed")
     finally:
         db_testing.destroy(db_config, copy_db)
