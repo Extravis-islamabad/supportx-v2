@@ -5,6 +5,7 @@ import { expect, test, type ConsoleMessage, type Page, type Route } from '@playw
 
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
+import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
 
 // The daily visual review (product owner, 2026-11-04): every console and portal screen in every
@@ -231,6 +232,21 @@ const erasureState = (name: string, testId: string, after?: (page: Page) => Prom
     await page.reload();
     await page.getByTestId(testId).first().waitFor({ timeout: STATE_TIMEOUT });
     if (after) await after(page);
+    await page.waitForTimeout(400);
+  },
+});
+// VMQA-61/62: a purchase order answered in the browser (purchaseOrderMocks.ts): the showcase seeds
+// no orders, so the same made-up order is shot before and after a change (lane C, 12-25).
+const purchaseOrderState = (name: 'approved' | 'receive') => ({
+  name,
+  open: async (page: Page) => {
+    await mockPurchaseOrder(page, name === 'receive' ? 'ordered' : 'approved');
+    await page.reload();
+    await page.getByTestId('purchase-order-record').waitFor({ timeout: STATE_TIMEOUT });
+    if (name === 'receive') {
+      await page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT });
+      await page.getByTestId('purchase-order-receive-dialog').waitFor({ timeout: STATE_TIMEOUT });
+    }
     await page.waitForTimeout(400);
   },
 });
@@ -1146,6 +1162,14 @@ export const SCREENS: Screen[] = [
     app: 'console',
     sideOnly: true,
     state: erasureState('history', 'erasure-page', tab('history')),
+  },
+  // VMQA-61/62: the purchase order page (approved: its next step) and the receive dialog.
+  { key: 'purchase-order', path: PO_PATH, app: 'console', state: purchaseOrderState('approved') },
+  {
+    key: 'purchase-order-receive',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('receive'),
   },
   {
     key: 'erasure-approve',
