@@ -27,9 +27,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import PermissionDenied
+from app.core.errors import FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules import procurement
 from app.modules.assets.domain.batch import (
     COLUMNS,
@@ -40,6 +41,7 @@ from app.modules.assets.domain.batch import (
     ImportRowOutcome,
     required_fields,
 )
+from app.modules.assets.infra.models import Asset
 from app.modules.assets.service.assets import MANAGE
 from app.modules.assets.service.imports import (
     BATCH_SECONDS,
@@ -69,6 +71,9 @@ from app.shared.imports.ports import (
 
 FEATURE = "assets"
 PERSON_NEEDED = "import_person_needed"  # errors.field.import_person_needed
+# D-246: a row matched by serial that a person must decide, with the reason in words.
+REVIEW_CONFLICT = "import_review_serial_name_conflict"  # params: serial_tag, name_tag
+REVIEW_NO_SERIAL = "import_review_no_serial"
 _OUTCOMES = {ImportRowOutcome.CREATED: ImportOutcome.CREATED}
 
 
@@ -185,6 +190,10 @@ class AssetsTarget:
                 )
             else:
                 batch.append((row.number, dict(row.values)))
+        if batch and self.kind is ImportKind.ASSETS and match is ImportMatch.SERIAL_NUMBER:
+            held = await _reviews(session, batch)
+            results.update(held)
+            batch = [(number, values) for number, values in batch if number not in held]
         if batch:
             how = RowRules(
                 subject=subject,
@@ -214,15 +223,52 @@ class AssetsTarget:
         decision: ImportDecision,
         merge_into: uuid.UUID | None,
     ) -> RowResult:
-        """Unreachable: no assets row is ever held for review.
+        """A person's decision on a row held for review (D-246), through the same row path.
 
-        Each row matches by key or fails, so the core's decide() never gets here; a call is
-        refused all the same.
+        Accept makes a new asset from the row (the server numbers its tag); merge applies the
+        row to the asset the person chose, by its tag, with their own rights and its version
+        check. Anything refused raises a labelled problem, so the core leaves the row open
+        instead of recording a decision that changed nothing.
         """
-        del session, actor, context, decision, merge_into
-        return RowResult(
-            row.number, ImportOutcome.FAILED, problems=(Problem("row", "invalid_value"),)
+        if self.kind is not ImportKind.ASSETS:
+            raise ValidationFailed(errors=[_field_error("row", "invalid_value")])
+        subject = await self._importer(session, actor, context)
+        if isinstance(subject, Problem):
+            raise PermissionDenied(code=subject.code)
+        values = {k: v for k, v in row.values.items() if k != "tag"}
+        if decision is ImportDecision.MERGE:
+            chosen = await session.scalar(
+                select(Asset).where(Asset.id == merge_into, Asset.deleted_at.is_(None))
+            )
+            if chosen is None or not chosen.tag:
+                raise NotFound(code="asset_not_found")
+            values["tag"] = chosen.tag
+            mode = ImportMode.UPDATE
+        else:
+            mode = ImportMode.ADD
+        if not (values.get("serial_number") or "").strip():
+            values.pop("serial_number", None)  # no serial reported: none is set
+        how = RowRules(
+            subject=subject,
+            kind=self.kind,
+            mode=mode,
+            match_on=ImportMatch.TAG,
+            dry_run=False,
+            lookups=Lookups(tenant=actor.tenant_id, requester=actor.actor_id),
+            deadline=time.monotonic() + BATCH_SECONDS,
         )
+        tally = Tally(problems=[])
+        await apply_rows(session, how, [(row.number, values)], tally)
+        outcome = dict(tally.rows).get(row.number)
+        if outcome is None or isinstance(outcome, RowProblem):
+            field, code = (
+                ("row", "invalid_value") if outcome is None else (outcome.field, outcome.code)
+            )
+            raise ValidationFailed(errors=[_field_error(field, code)])
+        result = _result(row.number, outcome)
+        if result.record_id is None and decision is ImportDecision.MERGE:
+            return RowResult(row.number, result.outcome, record_id=merge_into)
+        return result
 
     async def visible(
         self, session: AsyncSession, actor: ImportActor, record_ids: Sequence[uuid.UUID | None]
@@ -277,3 +323,74 @@ def register() -> None:
 
 
 __all__ = ["TARGETS", "AssetsTarget", "register"]
+
+
+def _field_error(field: str, code: str) -> FieldError:
+    return FieldError(field=f"values.{field}", code=code, message_key=f"errors.field.{code}")
+
+
+async def _reviews(
+    session: AsyncSession, batch: Sequence[tuple[int, Mapping[str, str]]]
+) -> dict[int, RowResult]:
+    """The rows matched by serial that a person must decide (D-246); nothing is written.
+
+    No serial reported: there is nothing to match by. A serial that is one asset's while the
+    row's name is another's (exactly one other): which one it is, is a person's call. Each says
+    why with its problem code (labels, never the cell's text) and keeps the row's values and the
+    assets it names for the reviewer.
+    """
+
+    def norm(value: str | None) -> str:
+        return (value or "").strip().casefold()
+
+    serials = {norm(v.get("serial_number")) for _, v in batch} - {""}
+    names = {norm(v.get("name")) for _, v in batch} - {""}
+    found = (
+        await session.execute(
+            select(Asset.id, Asset.tag, Asset.serial_number, Asset.name).where(
+                Asset.deleted_at.is_(None),
+                or_(
+                    func.lower(func.btrim(Asset.serial_number)).in_(serials),
+                    func.lower(func.btrim(Asset.name)).in_(names),
+                ),
+            )
+        )
+    ).all()
+    by_serial = {norm(r.serial_number): r for r in found if r.serial_number}
+    by_name: dict[str, list[Any]] = {}
+    for r in found:
+        by_name.setdefault(norm(r.name), []).append(r)
+    held: dict[int, RowResult] = {}
+    for number, values in batch:
+        serial = norm(values.get("serial_number"))
+        named = by_name.get(norm(values.get("name")), [])
+        if not serial:
+            held[number] = _review(
+                number, values, Problem("serial_number", REVIEW_NO_SERIAL), named
+            )
+            continue
+        owner = by_serial.get(serial)
+        others = [r for r in named if owner is not None and r.id != owner.id]
+        if owner is not None and len(others) == 1 and len(named) == 1:
+            other = others[0]
+            reason = Problem(
+                "serial_number",
+                REVIEW_CONFLICT,
+                {"serial_tag": owner.tag or "", "name_tag": other.tag or ""},
+            )
+            held[number] = _review(number, values, reason, [owner, other])
+    return held
+
+
+def _review(
+    number: int, values: Mapping[str, str], reason: Problem, candidates: Sequence[Any]
+) -> RowResult:
+    return RowResult(
+        number,
+        ImportOutcome.NEEDS_REVIEW,
+        problems=(reason,),
+        review={
+            "values": dict(values),
+            "candidates": [{"id": str(c.id), "tag": c.tag} for c in candidates[:5]],
+        },
+    )
