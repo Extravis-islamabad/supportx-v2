@@ -140,6 +140,14 @@ class EnabledIn(BaseModel):
     enabled: bool
 
 
+class StartableOut(BaseModel):
+    """A workflow a person may start on this record now (VMQA-39): its name only."""
+
+    id: uuid.UUID
+    name: str
+    running: bool = Field(description="One runs on the record already: starting it is refused.")
+
+
 class StartIn(BaseModel):
     """Start a workflow on one record (REQ-WF-010: by hand, with permission)."""
 
@@ -874,6 +882,48 @@ async def record_workflows(
             )
         )
     return found
+
+
+@router.get(
+    "/records/{record_type}/{record_id}/startable",
+    summary="The workflows a person may start on a record",
+)
+async def startable_workflows(
+    record_type: Annotated[str, Path(min_length=1, max_length=20)],
+    record_id: uuid.UUID,
+    session: TenantSession,
+    subject: Run,
+) -> list[StartableOut]:
+    """The record type's enabled, published workflows, by name (VMQA-39).
+
+    The same filter `workflow_runtime.start` applies (there is no separate manual-start flag),
+    so the record's "Start a workflow" offers only what a start accepts; one already running
+    is marked. A hint only: the start itself still checks the record can be edited (403) and
+    refuses a running one (409). Nobody lists the workflows of a record they cannot see (404).
+    """
+    await _visible(session, subject, record_type, record_id)
+    rows = list(
+        await session.scalars(
+            select(Workflow)
+            .where(
+                Workflow.record_type == record_type,
+                Workflow.deleted_at.is_(None),
+                Workflow.enabled.is_(True),
+                Workflow.published_version.is_not(None),
+            )
+            .order_by(Workflow.name)
+        )
+    )
+    running = set(
+        await session.scalars(
+            select(WorkflowInstance.workflow_id).where(
+                WorkflowInstance.record_type == record_type,
+                WorkflowInstance.record_id == record_id,
+                WorkflowInstance.status.in_(workflow_runtime.LIVE),
+            )
+        )
+    )
+    return [StartableOut(id=w.id, name=w.name, running=w.id in running) for w in rows]
 
 
 def _waiting_for(row: WorkflowInstance, version: WorkflowVersion | None) -> list[WaitOut]:

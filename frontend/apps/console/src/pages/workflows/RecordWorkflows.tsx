@@ -1,5 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Collapse, Flex, Form, Input, Skeleton, Space, Table, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Collapse,
+  Dropdown,
+  Flex,
+  Form,
+  Input,
+  Skeleton,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
 import { useMemo, useRef } from 'react';
 
 import {
@@ -8,6 +20,8 @@ import {
   useRestartInstance,
   useRetryInstance,
   useSkipInstance,
+  useStartWorkflow,
+  useStartableWorkflows,
   useStopInstance,
   type CustomFieldEntity,
   type RecordWorkflowOut,
@@ -275,7 +289,6 @@ export function RecordWorkflows({
   recordId: string;
 }) {
   const t = useLabel();
-  const dates = useDateTime();
   const { can } = useAccess();
   const queryClient = useQueryClient();
   const allowed = can('workflows.run') || can('workflows.manage');
@@ -293,9 +306,85 @@ export function RecordWorkflows({
   if (!allowed) return null;
   if (runs.isPending) return <Skeleton active />;
   const list = runs.data ?? [];
+  const start = <StartWorkflow recordType={recordType} recordId={recordId} />;
   if (list.length === 0) {
-    return <EmptyText>{t('workflows.record.none')}</EmptyText>;
+    return (
+      <Flex vertical gap={12}>
+        {start}
+        <EmptyText>{t('workflows.record.none')}</EmptyText>
+      </Flex>
+    );
   }
+  return (
+    <Flex vertical gap={12}>
+      {start}
+      <RunList list={list} />
+    </Flex>
+  );
+}
+
+/**
+ * "Start a workflow" on the record (VMQA-39; REQ-WF-010): the record type's enabled, published
+ * workflows, a running one shown but not offered. Only for people who may run workflows; the
+ * start itself is the final word (it checks the record can be edited, and refuses a second run).
+ */
+function StartWorkflow({ recordType, recordId }: { recordType: string; recordId: string }) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const { can } = useAccess();
+  const allowed = can('workflows.run');
+  const startable = useStartableWorkflows(recordType, recordId, allowed);
+  const start = useStartWorkflow();
+  const key = useRef(crypto.randomUUID());
+  const options = startable.data ?? [];
+  if (!allowed || options.length === 0) return null;
+  return (
+    <Flex justify="end">
+      <Dropdown
+        trigger={['click']}
+        disabled={start.isPending}
+        menu={{
+          items: options.map((w) => ({
+            key: w.id,
+            disabled: w.running,
+            label: (
+              <span data-testid={`record-workflow-start-${w.id}`}>
+                <bdi dir="auto">{w.name}</bdi>
+                {w.running && ` ${t('workflows.record.start_running')}`}
+              </span>
+            ),
+          })),
+          onClick: ({ key: id }) => {
+            const chosen = options.find((w) => w.id === id);
+            start.mutate(
+              { id, recordId, key: key.current },
+              {
+                onSuccess: () => {
+                  key.current = crypto.randomUUID();
+                  void message.success(
+                    t('workflows.record.started_now', { name: chosen?.name ?? '' }),
+                  );
+                },
+                onError: (error) => {
+                  key.current = crypto.randomUUID();
+                  reportError(error);
+                },
+              },
+            );
+          },
+        }}
+      >
+        <WriteButton loading={start.isPending} data-testid="record-workflow-start">
+          {t('workflows.record.start')}
+        </WriteButton>
+      </Dropdown>
+    </Flex>
+  );
+}
+
+function RunList({ list }: { list: RecordWorkflowOut[] }) {
+  const t = useLabel();
+  const dates = useDateTime();
   return (
     <Collapse
       defaultActiveKey={[list[0]?.instance.id ?? '']}

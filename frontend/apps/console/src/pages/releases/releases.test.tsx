@@ -1183,6 +1183,76 @@ describe('console: releases', () => {
       ).toBe('"4"');
     });
 
+    it('VMQA-39: "Start a workflow" offers what can start; a refusal shows in words', async () => {
+      window.history.pushState({}, '', `/releases/${REL_ID}`);
+      const READY = '01a1a2b3-0000-7000-8000-0000000e0f09';
+      const RUNNING = failedRun.instance.workflow_id;
+      let tries = 0;
+      const fake = api(
+        {
+          [`GET /api/v1/automation/workflows/records/release/${REL_ID}`]: { body: [] },
+          [`GET /api/v1/automation/workflows/records/release/${REL_ID}/startable`]: {
+            body: [
+              { id: READY, name: 'Go-live checks', running: false },
+              { id: RUNNING, name: 'Release go-live', running: true },
+            ],
+          },
+          [`POST /api/v1/automation/workflows/${READY}/instances`]: () => {
+            tries += 1;
+            return tries === 1
+              ? { status: 201, body: { ...failedRun.instance, workflow_id: READY } }
+              : { status: 409, body: problem(409, 'workflow_already_running', { params: {} }) };
+          },
+        },
+        PERMS,
+      );
+      render(<App />);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Workflows' }));
+      fireEvent.click(await screen.findByTestId('record-workflow-start'));
+      const running = await screen.findByTestId(`record-workflow-start-${RUNNING}`);
+      expect(running.textContent).toBe('Release go-live (already running here)');
+      expect(running.closest('li')?.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(screen.getByTestId(`record-workflow-start-${READY}`));
+      await waitFor(() => {
+        expect(fake.find('POST', `/api/v1/automation/workflows/${READY}/instances`)).toHaveLength(
+          1,
+        );
+      });
+      const [first] = fake.find('POST', `/api/v1/automation/workflows/${READY}/instances`);
+      expect(first?.body).toEqual({ record_id: REL_ID });
+      expect(first?.headers.get('Idempotency-Key')).toBeTruthy();
+      expect(await screen.findByText('Go-live checks started.')).toBeDefined();
+
+      // The start is the final word: a second run is refused, in words, never the code.
+      fireEvent.click(screen.getByTestId('record-workflow-start'));
+      fireEvent.click(await screen.findByTestId(`record-workflow-start-${READY}`));
+      expect(
+        await screen.findByText('This workflow is already running on this record.'),
+      ).toBeDefined();
+      const [, second] = fake.find('POST', `/api/v1/automation/workflows/${READY}/instances`);
+      expect(second?.headers.get('Idempotency-Key')).not.toBe(
+        first?.headers.get('Idempotency-Key'),
+      );
+      expect(document.body.textContent).not.toContain('workflow_already_running');
+    });
+
+    it('VMQA-39: no "Start a workflow" without workflows.run', async () => {
+      window.history.pushState({}, '', `/releases/${REL_ID}`);
+      const fake = api(
+        {
+          [`GET /api/v1/automation/workflows/records/release/${REL_ID}`]: { body: [] },
+        },
+        ['releases.view', 'releases.edit', 'workflows.manage'],
+      );
+      render(<App />);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Workflows' }));
+      expect(await screen.findByText('No workflow has run on this record.')).toBeDefined();
+      expect(screen.queryByTestId('record-workflow-start')).toBeNull();
+      expect(
+        fake.find('GET', `/api/v1/automation/workflows/records/release/${REL_ID}/startable`),
+      ).toHaveLength(0);
+    });
+
     it('REQ-REL-021 AC1: a failed step shows on the header, with Retry and a way to the tab', async () => {
       window.history.pushState({}, '', `/releases/${REL_ID}`);
       const fake = api(
