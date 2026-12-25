@@ -871,7 +871,7 @@ export const ur: LabelResource = {
     'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
   'errors.field.import_review_no_serial': 'کوئی سیریل نمبر نہیں بتایا گیا',
   'errors.field.import_review_serial_name_conflict':
-    'سیریل نمبر {{serial_tag}} سے ملتا ہے لیکن نام {{name_tag}} سے ملتا ہے',
+    'سیریل نمبر ایک اثاثے سے ملتا ہے لیکن نام کسی دوسرے اثاثے سے',
   'errors.field.import_source_credential_invalid': 'راز میں نئی سطر نہیں ہو سکتی۔',
   'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
   'errors.field.import_source_schedule_range':

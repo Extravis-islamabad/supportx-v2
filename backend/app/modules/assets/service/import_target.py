@@ -42,7 +42,7 @@ from app.modules.assets.domain.batch import (
     required_fields,
 )
 from app.modules.assets.infra.models import Asset
-from app.modules.assets.service.assets import MANAGE
+from app.modules.assets.service.assets import MANAGE, VIEW, asset_scope
 from app.modules.assets.service.imports import (
     BATCH_SECONDS,
     Lookups,
@@ -72,7 +72,9 @@ from app.shared.imports.ports import (
 FEATURE = "assets"
 PERSON_NEEDED = "import_person_needed"  # errors.field.import_person_needed
 # D-246: a row matched by serial that a person must decide, with the reason in words.
-REVIEW_CONFLICT = "import_review_serial_name_conflict"  # params: serial_tag, name_tag
+# The assets a reason names travel in the review payload's candidates (with their role), never
+# in the problem's params: `review_for` blanks those a reader may not view (lane B's #1089 read).
+REVIEW_CONFLICT = "import_review_serial_name_conflict"
 REVIEW_NO_SERIAL = "import_review_no_serial"
 _OUTCOMES = {ImportRowOutcome.CREATED: ImportOutcome.CREATED}
 
@@ -267,6 +269,11 @@ class AssetsTarget:
             lookups=Lookups(tenant=actor.tenant_id, requester=actor.actor_id),
             deadline=time.monotonic() + BATCH_SECONDS,
         )
+        # The newest asset this person had made before, so the one made now is found exactly
+        # (lane B's #1089 note: never a same-name asset that just appeared elsewhere).
+        before = await session.scalar(
+            select(func.max(Asset.id)).where(Asset.created_by == actor.actor_id)
+        )
         tally = Tally(problems=[])
         await apply_rows(session, how, [(row.number, values)], tally)
         outcome = dict(tally.rows).get(row.number)
@@ -280,16 +287,16 @@ class AssetsTarget:
             return RowResult(row.number, result.outcome, record_id=merge_into)
         # The row path reports outcomes, not ids: the asset this person just made, in this
         # transaction, under the row's name (ids are UUIDv7, so the newest is the last made).
-        made = await session.scalar(
-            select(Asset.id)
-            .where(
-                Asset.created_by == actor.actor_id,
-                Asset.name == values.get("name"),
-                Asset.deleted_at.is_(None),
-            )
-            .order_by(Asset.id.desc())
-            .limit(1)
+        found = select(Asset.id).where(
+            Asset.created_by == actor.actor_id,
+            Asset.name == values.get("name"),
+            Asset.deleted_at.is_(None),
         )
+        if before is not None:
+            found = found.where(Asset.id > before)
+        if values.get("serial_number"):
+            found = found.where(Asset.serial_number == values["serial_number"])
+        made = await session.scalar(found.order_by(Asset.id.desc()).limit(1))
         return RowResult(row.number, result.outcome, record_id=made)
 
     async def visible(
@@ -305,9 +312,45 @@ class AssetsTarget:
         actor: ImportActor,
         reviews: Sequence[Mapping[str, Any] | None],
     ) -> Sequence[Mapping[str, Any] | None]:
-        """No assets row is held for review, so there is no payload to narrow."""
-        del session, actor
-        return list(reviews)
+        """The candidates as this reader may see them (lane B's #1089 read, 2).
+
+        Read now, not when the row was held: who may see which asset changes, and assets narrow
+        per record. One the reader may not view keeps its role but loses its id and tag (the
+        screen says "an asset you can't view"); the row's own values are the core's to guard
+        (B3, B6).
+        """
+        ids = {
+            uuid.UUID(str(c["id"]))
+            for review in reviews
+            if review is not None
+            for c in review.get("candidates") or []
+            if c.get("id")
+        }
+        if not ids:
+            return list(reviews)
+        subject = await subject_for(session, actor.tenant_id, actor.actor_id)
+        seen: set[uuid.UUID] = set()
+        if subject.holds(VIEW):
+            seen = set(
+                await session.scalars(
+                    select(Asset.id).where(
+                        Asset.id.in_(ids), Asset.deleted_at.is_(None), asset_scope(subject)
+                    )
+                )
+            )
+        shown: list[Mapping[str, Any] | None] = []
+        for review in reviews:
+            if review is None:
+                shown.append(None)
+                continue
+            candidates = [
+                c
+                if c.get("id") and uuid.UUID(str(c["id"])) in seen
+                else {"role": c.get("role"), "id": None, "tag": None, "hidden": True}
+                for c in review.get("candidates") or []
+            ]
+            shown.append({**review, "candidates": candidates})
+        return shown
 
     def mentions(self, review: Mapping[str, Any], person_id: uuid.UUID) -> bool:
         """No assets row is held for review, so no payload names anyone."""
@@ -388,31 +431,40 @@ async def _reviews(
         named = by_name.get(norm(values.get("name")), [])
         if not serial:
             held[number] = _review(
-                number, values, Problem("serial_number", REVIEW_NO_SERIAL), named
+                number,
+                values,
+                Problem("serial_number", REVIEW_NO_SERIAL),
+                [("name", r) for r in named],
             )
             continue
         owner = by_serial.get(serial)
         others = [r for r in named if owner is not None and r.id != owner.id]
         if owner is not None and len(others) == 1 and len(named) == 1:
             other = others[0]
-            reason = Problem(
-                "serial_number",
-                REVIEW_CONFLICT,
-                {"serial_tag": owner.tag or "", "name_tag": other.tag or ""},
-            )
-            held[number] = _review(number, values, reason, [owner, other])
+            reason = Problem("serial_number", REVIEW_CONFLICT)
+            held[number] = _review(number, values, reason, [("serial", owner), ("name", other)])
     return held
 
 
 def _review(
-    number: int, values: Mapping[str, str], reason: Problem, candidates: Sequence[Any]
+    number: int,
+    values: Mapping[str, str],
+    reason: Problem,
+    candidates: Sequence[tuple[str, Any]],
 ) -> RowResult:
+    """A held row: why (a code), its values, and the assets it names with their role.
+
+    Role "serial": the asset holding the row's serial; "name": the one holding its name. Merge
+    copies the row's serial too, so a conflict row can be linked only to its serial's asset.
+    """
     return RowResult(
         number,
         ImportOutcome.NEEDS_REVIEW,
         problems=(reason,),
         review={
             "values": dict(values),
-            "candidates": [{"id": str(c.id), "tag": c.tag} for c in candidates[:5]],
+            "candidates": [
+                {"role": role, "id": str(c.id), "tag": c.tag} for role, c in candidates[:5]
+            ],
         },
     )

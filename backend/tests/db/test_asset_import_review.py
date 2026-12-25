@@ -65,6 +65,25 @@ async def _asset_row(world: World, org: Org, serial: str) -> dict[str, Any]:
     return dict(found[0])
 
 
+async def _candidates_after_hiding(
+    world: World, org: Org, run_id: uuid.UUID, asset: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The conflict row's candidates, read again after `asset` went to the trash."""
+    trashed = await world.call(
+        "DELETE",
+        f"/assets/{asset['id']}",
+        org,
+        org.admin,
+        headers={"If-Match": f'"{asset["version"]}"'},
+    )
+    assert trashed.status_code == 204, trashed.text
+    again = await world.call(
+        "GET", f"/imports/runs/{run_id}/rows", org, org.admin, params={"outcome": "needs_review"}
+    )
+    row = {r["row_number"]: r for r in again.json()["items"]}[4]
+    return list(row["review"]["candidates"])
+
+
 async def test_d246_held_rows_say_why_and_change_nothing_until_a_person_decides(
     world: World,
 ) -> None:
@@ -89,13 +108,7 @@ async def test_d246_held_rows_say_why_and_change_nothing_until_a_person_decides(
     run = (await world.sql("SELECT * FROM import_runs WHERE id = $1", run_id))[0]
     assert run["status"] == "done", dict(run)
     assert (run["created_count"], run["updated_count"]) == (2, 1)
-    kept = await world.sql(
-        "SELECT row_number, outcome, problems FROM import_rows WHERE run_id = $1", run_id
-    )
-    assert (run["needs_review_count"], run["awaiting_review_count"]) == (2, 2), (
-        dict(run),
-        [dict(k) for k in kept],
-    )
+    assert (run["needs_review_count"], run["awaiting_review_count"]) == (2, 2), dict(run)
     alpha = await _asset_row(world, a, f"RV-{p}-A")
     beta = await _asset_row(world, a, f"RV-{p}-B")
     assert alpha["name"] == f"Alpha {p}"  # nothing moved for the held row
@@ -108,19 +121,24 @@ async def test_d246_held_rows_say_why_and_change_nothing_until_a_person_decides(
     assert set(held) == {4, 5}  # file rows: header is 1
     conflict, no_serial = held[4], held[5]
     assert conflict["state"] == "open"
+    # The reason is a code only; the assets it names are candidates with their role, so the
+    # read can blank one the reader may not view (lane B's #1089 read).
     assert conflict["problems"] == [
-        {
-            "field": "serial_number",
-            "code": "import_review_serial_name_conflict",
-            "params": {"serial_tag": alpha["tag"], "name_tag": beta["tag"]},
-        }
+        {"field": "serial_number", "code": "import_review_serial_name_conflict", "params": {}}
     ]
-    assert {c["id"] for c in conflict["review"]["candidates"]} == {
-        str(alpha["id"]),
-        str(beta["id"]),
-    }
+    assert conflict["review"]["candidates"] == [
+        {"role": "serial", "id": str(alpha["id"]), "tag": alpha["tag"]},
+        {"role": "name", "id": str(beta["id"]), "tag": beta["tag"]},
+    ]
     assert conflict["review"]["values"]["name"] == f"Beta {p}"
     assert [pr["code"] for pr in no_serial["problems"]] == ["import_review_no_serial"]
+
+    # Read again once Beta is out of the reader's sight (here: in the trash): its role stays,
+    # its id and tag are gone. Asked for now, not when the row was held.
+    assert await _candidates_after_hiding(world, a, run_id, beta) == [
+        {"role": "serial", "id": str(alpha["id"]), "tag": alpha["tag"]},
+        {"role": "name", "id": None, "tag": None, "hidden": True},
+    ]
 
     # Create a new asset from the conflict row: its serial is Alpha's, so the asset rules refuse
     # it and the row stays open (no decision that changed nothing is recorded).

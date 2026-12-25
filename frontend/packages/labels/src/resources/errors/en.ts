@@ -873,7 +873,7 @@ export const en = {
     "This setting doesn't apply to the chosen sign-in method.",
   'errors.field.import_review_no_serial': 'No serial number reported',
   'errors.field.import_review_serial_name_conflict':
-    'Serial matches {{serial_tag}} but the name matches {{name_tag}}',
+    'The serial matches one asset but the name matches another',
   'errors.field.import_source_credential_invalid': "The secret can't contain a line break.",
   'errors.field.import_source_name_required': 'Give the source a name.',
   'errors.field.import_source_schedule_range':

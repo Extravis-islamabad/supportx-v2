@@ -813,7 +813,7 @@ export const ar: LabelResource = {
     'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
   'errors.field.import_review_no_serial': 'لم يُبلَّغ عن رقم تسلسلي',
   'errors.field.import_review_serial_name_conflict':
-    'الرقم التسلسلي يطابق {{serial_tag}} لكن الاسم يطابق {{name_tag}}',
+    'الرقم التسلسلي يطابق أصلًا لكن الاسم يطابق أصلًا آخر',
   'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
