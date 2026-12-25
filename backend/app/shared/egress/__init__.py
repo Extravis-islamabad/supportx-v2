@@ -1,6 +1,7 @@
 """Guarded outbound HTTP (ADR-043 §8): the only way a tenant-aimed call leaves the platform."""
 
 from app.core.config import Settings
+from app.shared.egress import trust
 from app.shared.egress.addresses import Allowance, AllowanceError, allowed, embedded_ipv4
 from app.shared.egress.client import (
     Destination,
@@ -36,4 +37,5 @@ __all__ = [
     "installation_allowance",
     "send",
     "tls_context",
+    "trust",
 ]

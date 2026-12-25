@@ -678,4 +678,26 @@ export const en = {
   'sign_in_address_state.registered': 'Ready',
   'sync_scope.all_users': 'Everyone in the directory',
   'sync_scope.groups': 'Members of chosen groups',
+  'trusted_certificates.added': 'Certificates now trusted: {{count}}.',
+  'trusted_certificates.column.actions': 'Actions',
+  'trusted_certificates.column.fingerprint': 'SHA-256 fingerprint',
+  'trusted_certificates.column.subject': 'Certificate',
+  'trusted_certificates.column.until': 'Valid until',
+  'trusted_certificates.expiring': 'Ends within 30 days',
+  'trusted_certificates.intro':
+    "Your organisation's own certificate authorities. Every connection SupportX makes to your servers (mail, directories, imports, webhooks, monitoring) trusts them as well as the public ones. Certificate checks are never turned off.",
+  'trusted_certificates.issued_by': 'Issued by {{issuer}}',
+  'trusted_certificates.none':
+    'No certificates of your own yet. Only the public certificate authorities are trusted.',
+  'trusted_certificates.remove.body':
+    'Connections to servers whose certificates it signed will fail their certificate check from now on. Sign-in over LDAPS keeps trusting it until your operator next runs “trust apply”.',
+  'trusted_certificates.remove.button': 'Remove',
+  'trusted_certificates.remove.confirm': 'Stop trusting',
+  'trusted_certificates.remove.title': 'Stop trusting {{subject}}?',
+  'trusted_certificates.sign_in_note':
+    'Connections from SupportX trust a change within a minute. Sign-in through your directory over LDAPS trusts it after your operator runs “trust apply” on the server, which restarts the sign-in server: about a minute with no new sign-ins, so choose a quiet time.',
+  'trusted_certificates.title': 'Trusted certificates',
+  'trusted_certificates.upload': 'Upload a CA certificate',
+  'trusted_certificates.upload_hint':
+    'PEM or DER, 64 KB at most. The list holds {{limit}} certificates.',
 } as const;

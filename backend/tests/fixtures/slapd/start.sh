@@ -6,12 +6,23 @@ set -eu
 STATE=/opt/sx/state
 mkdir -p "$STATE/slapd.d" "$STATE/data" "$STATE/run"
 hash=$(slappasswd -s "$LDAP_ADMIN_PASSWORD")
-cat > "$STATE/config.ldif" <<LDIF
-dn: cn=config
-objectClass: olcGlobal
-cn: config
-olcPidFile: $STATE/run/slapd.pid
-
+# LDAPS too when the test mounts a server certificate (D-250: a directory signed by a private CA).
+# Without one, plain LDAP on 1389 only, as before.
+TLS=/opt/sx/tls
+LISTEN="ldap://:1389/"
+[ -f "$TLS/server.crt" ] && LISTEN="ldap://:1389/ ldaps://:1636/"
+{
+  echo "dn: cn=config"
+  echo "objectClass: olcGlobal"
+  echo "cn: config"
+  echo "olcPidFile: $STATE/run/slapd.pid"
+  if [ -f "$TLS/server.crt" ]; then
+    echo "olcTLSCertificateFile: $TLS/server.crt"
+    echo "olcTLSCertificateKeyFile: $TLS/server.key"
+  fi
+  echo
+} > "$STATE/config.ldif"
+cat >> "$STATE/config.ldif" <<LDIF
 dn: cn=module{0},cn=config
 objectClass: olcModuleList
 cn: module{0}
@@ -60,4 +71,4 @@ olcAccess: {0}to * by self write by anonymous auth by * read
 LDIF
 slapadd -n 0 -F "$STATE/slapd.d" -l "$STATE/config.ldif" >/dev/null
 slapadd -n 1 -F "$STATE/slapd.d" -l /opt/sx/seed.ldif >/dev/null
-exec slapd -d 0 -h "ldap://:1389/" -F "$STATE/slapd.d"
+exec slapd -d 0 -h "$LISTEN" -F "$STATE/slapd.d"

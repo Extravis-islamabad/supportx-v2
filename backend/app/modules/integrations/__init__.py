@@ -13,6 +13,7 @@ monitoring_integrations' MonetX token).
 from fastapi import FastAPI
 
 from app.core.authorization import PermissionSpec
+from app.core.database import Database
 from app.core.modules import ModuleSpec
 from app.modules.integrations.api.block_rules import router as block_rules_router
 from app.modules.integrations.api.catalogue import catalogue_router
@@ -20,6 +21,7 @@ from app.modules.integrations.api.connector_settings import router as connector_
 from app.modules.integrations.api.directories import router as directories_router
 from app.modules.integrations.api.ldap_directories import router as ldap_directories_router
 from app.modules.integrations.api.routes import oauth_router, router
+from app.modules.integrations.api.trusted_certificates import router as trusted_certificates_router
 from app.modules.integrations.events import EVENTS
 from app.modules.integrations.infra import models  # noqa: F401 - tables known to Alembic
 from app.modules.integrations.service import (
@@ -31,6 +33,8 @@ from app.modules.integrations.service import (
     person_mentions,
     runs,
 )
+from app.modules.integrations.service import trusted_certificates as _trust
+from app.modules.integrations.service import trusted_certificates as trusted_certificate_store
 from app.modules.integrations.service.catalogue import register_set_up_permission
 from app.modules.integrations.service.directory_sync import sync_schedule
 from app.modules.integrations.service.fetching import fetch_schedule
@@ -75,8 +79,23 @@ async def _check_set_up_overrides(app: FastAPI) -> None:
         raise RuntimeError(msg)
 
 
+def register_trust(database: Database) -> None:
+    """Every outbound connection of this process trusts the installation's CAs (D-250).
+
+    The API calls it at start (below); each worker that makes outbound calls calls it too
+    (tests/test_trust_registered.py checks they do).
+    """
+    _trust.register_loader(database)
+
+
+async def _register_trust(app: FastAPI) -> None:
+    database = getattr(app.state, "db", None)
+    if database is not None:
+        register_trust(database)
+
+
 module = ModuleSpec(
-    on_startup=[_check_set_up_overrides],
+    on_startup=[_check_set_up_overrides, _register_trust],
     name="integrations",
     routers=[
         router,
@@ -86,6 +105,7 @@ module = ModuleSpec(
         ldap_directories_router,
         connector_settings_router,
         block_rules_router,
+        trusted_certificates_router,  # D-250: installation admins only
     ],
     # Tenant admins hold every permission; mailboxes are theirs (and custom roles').
     permissions=(
@@ -93,6 +113,8 @@ module = ModuleSpec(
         PermissionSpec(LEGACY_MANAGE),  # replaced by MANAGE; kept until the contract step
         # Directory sync (WP-040 session 2). A category gets its key when its first kind comes.
         PermissionSpec(catalogue.manage_permission(ConnectorCategory.IDENTITY)),
+        # D-250: the installation's trusted CA certificates (installation admins only).
+        PermissionSpec(_trust.MANAGE_TRUST),
         # Technicians see the catalogue read-only (REQ-INT-013 AC1); set-up is per category.
         PermissionSpec(
             catalogue.VIEW, defaults=(("technician", "all"), ("service_desk_manager", "all"))
@@ -134,5 +156,7 @@ __all__ = [
     "module",
     "read_connector_secret",
     "register_set_up_permission",
+    "register_trust",
     "store_connector_secret",
+    "trusted_certificate_store",
 ]

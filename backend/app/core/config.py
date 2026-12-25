@@ -189,6 +189,11 @@ class Settings(BaseSettings):
     # not a feature switch (D-098): single sign-on may then route only email domains whose
     # ownership the tenant proved. Off for single-tenant installations (on-prem, D-070).
     multi_tenant: bool = False
+    # The organisation that runs this installation (D-250, Haider 12-25): on a multi-tenant
+    # installation only its tenant admins change installation-wide settings in the console (the
+    # trusted CA certificates). Unset there: operator commands on the server only. A single-tenant
+    # installation needs none (its one organisation is the installation's).
+    home_tenant_id: uuid.UUID | None = None
     # Vendor support grants (WP-057 S4c, D-173): an engineer's address must be at one of these
     # domains (or a subdomain), checked on the real address. Each grant's account gets a
     # plus-address of it (name+sx-<grant>@domain), so every domain listed here must accept

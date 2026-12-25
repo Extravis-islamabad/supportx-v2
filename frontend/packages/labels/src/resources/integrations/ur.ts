@@ -680,4 +680,26 @@ export const ur: LabelResource = {
   'sign_in_address_state.registered': 'تیار',
   'sync_scope.all_users': 'ڈائریکٹری میں سب',
   'sync_scope.groups': 'منتخب گروپس کے ارکان',
+  'trusted_certificates.added': 'اب قابلِ بھروسا سرٹیفکیٹ: {{count}}۔',
+  'trusted_certificates.column.actions': 'کارروائیاں',
+  'trusted_certificates.column.fingerprint': 'SHA-256 فنگر پرنٹ',
+  'trusted_certificates.column.subject': 'سرٹیفکیٹ',
+  'trusted_certificates.column.until': 'کارآمد تا',
+  'trusted_certificates.expiring': '30 دن میں ختم',
+  'trusted_certificates.intro':
+    'آپ کی تنظیم کی اپنی سرٹیفکیٹ اتھارٹیز۔ SupportX آپ کے سرورز سے جو بھی کنکشن بناتا ہے (میل، ڈائریکٹریز، امپورٹ، ویب ہُک، مانیٹرنگ) وہ عوامی اتھارٹیز کے ساتھ ان پر بھی بھروسا کرتا ہے۔ سرٹیفکیٹ کی جانچ کبھی بند نہیں ہوتی۔',
+  'trusted_certificates.issued_by': 'جاری کنندہ {{issuer}}',
+  'trusted_certificates.none':
+    'ابھی آپ کا کوئی سرٹیفکیٹ نہیں۔ صرف عوامی سرٹیفکیٹ اتھارٹیز پر بھروسا ہے۔',
+  'trusted_certificates.remove.body':
+    'جن سرورز کے سرٹیفکیٹ اس نے دستخط کیے، ان سے کنکشن اب سرٹیفکیٹ کی جانچ میں ناکام ہوں گے۔ LDAPS پر سائن اِن اس پر تب تک بھروسا رکھے گا جب تک آپریٹر اگلی بار “trust apply” نہ چلائے۔',
+  'trusted_certificates.remove.button': 'ہٹائیں',
+  'trusted_certificates.remove.confirm': 'بھروسا ختم کریں',
+  'trusted_certificates.remove.title': '{{subject}} پر بھروسا ختم کریں؟',
+  'trusted_certificates.sign_in_note':
+    'SupportX کے کنکشن ایک منٹ میں تبدیلی پر بھروسا کرنے لگتے ہیں۔ LDAPS پر آپ کی ڈائریکٹری کے ذریعے سائن اِن اس وقت بھروسا کرتا ہے جب آپریٹر سرور پر “trust apply” چلائے، جو سائن اِن سرور کو دوبارہ شروع کرتا ہے: تقریباً ایک منٹ کوئی نیا سائن اِن نہیں، اس لیے پُرسکون وقت چنیں۔',
+  'trusted_certificates.title': 'قابلِ بھروسا سرٹیفکیٹ',
+  'trusted_certificates.upload': 'CA سرٹیفکیٹ اپ لوڈ کریں',
+  'trusted_certificates.upload_hint':
+    'PEM یا DER، زیادہ سے زیادہ 64 KB۔ فہرست میں {{limit}} سرٹیفکیٹ آ سکتے ہیں۔',
 };

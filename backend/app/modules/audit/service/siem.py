@@ -51,6 +51,7 @@ from app.shared.egress import (
     installation_allowance,
     send,
     tls_context,
+    trust,
 )
 from app.shared.egress.sockets import pinned_address
 from app.shared.fields import Binding, FieldKeysUnavailable, field_cipher_for, purpose
@@ -543,7 +544,9 @@ async def _send_syslog(
         await _send_udp(session, row, str(ip), port, messages)
         return
     context = (
-        tls_context(await _tls(session, settings, row))
+        # D-250: beside the system's CAs, the installation's trusted ones (a destination's own CA,
+        # when it has one, still stands for it alone).
+        tls_context(await _tls(session, settings, row), await trust.bundle(row.tenant_id))
         if transport is siem.SiemTransport.TLS
         else None
     )

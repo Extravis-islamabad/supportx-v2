@@ -167,6 +167,10 @@ spec:
             - name: KC_CACHE
               value: {{ if gt (int .Values.keycloak.replicas) 1 }}ispn{{ else }}local{{ end }}
             - {name: JAVA_OPTS_KC_HEAP, value: "-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=25"}
+            # D-250: the installation's trusted CA certificates (LDAPS to an AD signed by the
+            # organisation's own CA), read at start beside the system's. `supportx-install trust
+            # apply` writes the Secret and restarts Keycloak; with no Secret the folder is empty.
+            - {name: KC_TRUSTSTORE_PATHS, value: /opt/keycloak/conf/truststores}
             # Temporary bootstrap admin (Keycloak replaces it with real admins later).
             - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin}
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
@@ -208,6 +212,7 @@ spec:
             - {name: build, mountPath: /opt/keycloak/lib/quarkus}
             - {name: data-tmp, mountPath: /opt/keycloak/data/tmp}
             - {name: tmp, mountPath: /tmp}
+            - {name: trusted-cas, mountPath: /opt/keycloak/conf/truststores, readOnly: true}
       volumes:
         - name: realm
           configMap: {name: {{ include "supportx.name" $c }}-realm}
@@ -227,6 +232,10 @@ spec:
           {{- end }}
         - name: build
           emptyDir: {}
+        - name: trusted-cas
+          secret:
+            secretName: {{ include "supportx.name" $c }}-trusted-cas
+            optional: true  # D-250: none until the operator's first `trust apply`
         - name: data-tmp
           emptyDir: {}
         - name: tmp

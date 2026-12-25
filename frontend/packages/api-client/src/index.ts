@@ -667,6 +667,14 @@ export {
   type VerifiedDomainAdded,
 } from './domains';
 export {
+  trustedCertificateKeys,
+  useAddTrustedCertificate,
+  useRemoveTrustedCertificate,
+  useTrustedCertificates,
+  type TrustedCertificate,
+  type TrustedCertificates,
+} from './trustedCertificates';
+export {
   useAiSettings,
   useAiCall,
   useAiCalls,

@@ -103,3 +103,22 @@ def test_a_replaced_body_keeps_the_signature_and_touches_no_grant() -> None:
         "CREATE OR REPLACE FUNCTION x_append(p_a text, p_b jsonb) RETURNS bigint"
     )
     assert "SECURITY DEFINER SET search_path = pg_catalog, public AS $$" in statement
+
+
+def test_a_platform_table_gets_one_app_policy_per_right_and_never_delete() -> None:
+    """D-250 (0291): installation-wide rows, for the app alone, SELECT/INSERT/UPDATE at most."""
+    from app.shared.db.rls import APP_ROLE, platform_rls_statements  # noqa: PLC0415 - one test
+
+    found = platform_rls_statements("installation_trusted_certificates", ("SELECT", "UPDATE"))
+    assert found[:2] == [
+        "ALTER TABLE installation_trusted_certificates ENABLE ROW LEVEL SECURITY",
+        "ALTER TABLE installation_trusted_certificates FORCE ROW LEVEL SECURITY",
+    ]
+    policies = [s for s in found if s.startswith("CREATE POLICY")]
+    assert len(policies) == 2
+    assert all(f"TO {APP_ROLE}" in p for p in policies)
+    assert not any("FOR INSERT" in p for p in policies)
+    assert found[-1] == f"GRANT SELECT, UPDATE ON installation_trusted_certificates TO {APP_ROLE}"
+    for refused in (("DELETE",), ("SELECT", "DELETE"), ()):
+        with pytest.raises(ValueError, match="never DELETE"):
+            platform_rls_statements("installation_trusted_certificates", refused)

@@ -21,6 +21,7 @@ from app.shared.db.rls import (
     drop_tenant_rls_statements,
     function_grant_statements,
     internal_function_statements,
+    platform_rls_statements,
     replace_function_body_statements,
     report_column_grant_statements,
     report_grant_statements,
@@ -101,6 +102,15 @@ def create_definer_function(  # noqa: PLR0913 - one function's parts, explicit
 def grant_function_execute(signature: str, role: str) -> None:
     """EXECUTE on an existing definer for one more runtime role (ADR-054: a second writer)."""
     for statement in function_grant_statements(signature, role):
+        op.execute(statement)
+
+
+def enable_platform_rls(table: str, privileges: tuple[str, ...]) -> None:
+    """An installation-wide table (no tenant_id) the app reaches for every tenant (D-250).
+
+    List it in tooling/rls_guard.py PLATFORM_TABLES with the same rights; never DELETE.
+    """
+    for statement in platform_rls_statements(table, privileges):
         op.execute(statement)
 
 

@@ -62,6 +62,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_cluster
 import install_licence
+import install_trust
 import support_bundle
 
 FORMAT = 1
@@ -634,6 +635,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     check.add_argument("--json", action="store_true", help="print the report as JSON")
     install_cluster.register(commands)
     install_licence.register(commands)
+    install_trust.register(commands)
     sigs = commands.add_parser(
         "signatures", help="Load ClamAV signature databases fetched on a connected machine"
     )
@@ -646,6 +648,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return install_cluster.run_command(args)
     if args.command in install_licence.COMMANDS:
         return install_licence.run_command(args)
+    if args.command == "trust":
+        return install_trust.run_command(args)
     if args.command == "support-bundle":
         return support_bundle.run(args)
     if args.command == "signatures":
