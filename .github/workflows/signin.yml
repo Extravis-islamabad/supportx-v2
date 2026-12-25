@@ -175,33 +175,16 @@ jobs:
           docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
-      # 12-25: reports from failed runs held Playwright traces with the typed test passwords and
-      # session cookies, downloadable by anyone signed in. Now: failure only, 3 days, never a
-      # trace, video or network log (CI records none, and the upload excludes them anyway), and
-      # only when gitleaks finds nothing in the report's plain files.
-      - name: Sign-in report for the artifact (failure only), checked by gitleaks
-        id: signin-report
+      # Failure screenshots only, 3 days (Haider 12-25, option A). The repo is public: a Playwright
+      # HTML report and its error-context hold every typed value (step titles `Fill "<value>"`,
+      # the page snapshot's text boxes), the test passwords included. For a full report, run the
+      # suite locally (`make e2e-signin`), where traces stay on.
+      - name: Upload failure screenshots (failure only, 3 days)
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
-        continue-on-error: true # a refused report is not uploaded; the job's result is the tests'
-        env:
-          GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1 # as security.yml
-        run: |
-          report=frontend/e2e/playwright-report
-          [ -d "$report" ] || exit 1
-          find "$report" -type f \( -name '*.zip' -o -name '*.webm' -o -name '*.har' -o -name 'trace*' \) -delete
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
-            dir /repo/$report --config /repo/.gitleaks.toml --no-banner --redact --exit-code 1
-          echo "clean=true" >> "$GITHUB_OUTPUT"
-      - name: Upload Playwright report (failure only, 3 days)
-        if: ${{ failure() && steps.signin-report.outputs.clean == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-signin
+          name: playwright-screens-signin
           retention-days: 3
+          if-no-files-found: ignore
           path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/signin-results.json
-            !**/*.zip
-            !**/*.webm
-            !**/*.har
-            !**/trace*
+            frontend/e2e/test-results/**/*.png
