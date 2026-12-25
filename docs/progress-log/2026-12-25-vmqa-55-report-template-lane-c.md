@@ -1,4 +1,4 @@
-# 2026-12-25: one report page for every PDF (VMQA-55, lane C)
+### 2026-12-25 — One report page for every PDF (VMQA-55, lane C)
 
 Haider ruled VMQA-55 HIGH (12-25): one shared report template, owned by lane C, for every PDF
 report, scheduled report e-mail and dashboard export. This is PR A (no migration); PR B adds the
