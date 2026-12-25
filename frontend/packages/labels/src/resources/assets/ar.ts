@@ -815,6 +815,8 @@ export const ar: LabelResource = {
   'assets.merge.suggested': 'المقترح: يُحتفظ بالأصل المكتشف، أو بالأصل الذي فُحص مؤخرًا.',
   'assets.merge.swap': 'احتفظ بالآخر',
   'assets.merge.title': 'دمج الأصول المكررة',
+  'assets.move.no_holder':
+    'لا يحمل هذا الأصل أي شخص أو قسم. بعد النقل، حدّد لمن سُلّم، وإلا فسيظهر قيد الاستخدام دون مستخدم.',
   'assets.move.none': 'لا تتضمن دورة حياته أي انتقال من هذه الحالة.',
   'assets.move.not_yours': '{{state}} (تحتاج إلى صلاحية لا تملكها)',
   'assets.move.ok': 'تغيير الحالة',

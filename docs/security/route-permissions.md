@@ -689,6 +689,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/identity/previews` | `users.preview` | users.preview: all | - |
 | POST | `/api/v1/identity/previews/claim` | signed_in | - | - |
 | POST | `/api/v1/identity/previews/{preview_id}/end` | signed_in | - | - |
+| GET | `/api/v1/identity/quick-sign-in` | `identity.manage` | identity.manage: all | - |
+| PUT | `/api/v1/identity/quick-sign-in` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/security-overview` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |

@@ -1097,6 +1097,8 @@ export const en = {
   'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    "Only a QA tenant may turn the quick sign-in on. This tenant isn't on the installation's list of non-production tenants.",
   'errors.field.range_end_before_start': 'The end must be after the start.',
   'errors.field.read_category_unknown': 'This kind of read cannot be logged.',
   'errors.field.read_only': 'This field cannot be changed here.',
@@ -1495,6 +1497,8 @@ export const en = {
   'errors.import_rest_too_many_pages': 'The API sent more pages than one run allows.',
   'errors.import_rest_unauthorized': 'The API refused the credential.',
   'errors.import_rest_unreachable': "The API couldn't be reached.",
+  'errors.import_restart_needs_match_key':
+    "This import can't start again safely without a match key. Choose a match key and run it again.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
   'errors.import_run_finished': 'This import has already finished.',

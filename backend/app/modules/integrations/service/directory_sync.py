@@ -58,6 +58,9 @@ from app.modules.integrations.domain.directory import (
     SkipReason,
     SyncScope,
     from_graph,
+    group_batches,
+    group_links_from_text,
+    group_links_to_text,
     groups_from_json,
     mapping_from_json,
 )
@@ -190,6 +193,8 @@ class _Sync:
         self.database, self.tenant, self.config = database, tenant, config
         self.run = _Run()
         self._end = end_sessions
+        # A full group read (first run, scope or mappings changed, or a new batch of groups).
+        self.groups_in_full = config.groups_link is None
 
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[AsyncSession]:
@@ -493,7 +498,7 @@ class _Sync:
             return
         async with self._session() as session:
             people = sorted({p for _, p in self.run.joined} | {p for _, p in self.run.left})
-            if self.config.groups_link is None:
+            if self.groups_in_full:
                 # A full read (first run, or the mappings or scope changed): existing members are
                 # never "joined", so every person of this directory follows (lane A's #620 point).
                 people = sorted(
@@ -570,10 +575,15 @@ async def _rounds(
         raise DirectoryUnavailableError(exc.reason) from exc
     graph = GraphDirectory(oauth.http(), oauth.endpoints.graph, tokens.access_token, sleep=sleep)
     try:
-        group_ids = sorted(config.scope_groups | set(config.mapped))
-        groups_link = (
-            await sync.groups(graph.groups(config.groups_link, group_ids)) if group_ids else None
-        )
+        # One delta link per batch of 50 groups (Graph's limit); a batch whose groups changed has
+        # no stored link and reads in full, and then every person follows (`mapped_groups`).
+        stored = group_links_from_text(config.groups_link)
+        links: dict[tuple[str, ...], str] = {}
+        for batch in group_batches(config.scope_groups | set(config.mapped)):
+            sync.groups_in_full = sync.groups_in_full or batch not in stored
+            if link := await sync.groups(graph.groups(stored.get(batch), batch)):
+                links[batch] = link
+        groups_link = group_links_to_text(links)
         users_link = await sync.users(graph.users(config.users_link, config.mapping.graph_select()))
         await sync.out_of_scope()
         await sync.managers()

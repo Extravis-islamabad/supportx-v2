@@ -127,6 +127,47 @@ describe('Attachments', () => {
     fake.restore();
   });
 
+  it('an upload in progress shows its name in its own direction (#1072 follow-up)', async () => {
+    // An upload that never finishes: the row stays "in progress" for the check.
+    class PendingRequest {
+      upload: { onprogress: ((event: ProgressEvent) => void) | null } = { onprogress: null };
+      open() {
+        return undefined;
+      }
+      setRequestHeader() {
+        return undefined;
+      }
+      send() {
+        return undefined;
+      }
+      abort() {
+        return undefined;
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', PendingRequest);
+    const fake = fakeApi({ 'GET /api/v1/files/settings/rules': { body: RULES } });
+    renderUi(
+      <Attachments
+        files={[]}
+        target={{ ownerType: 'work_item', ownerId: '01a17826-9745-76b0-91c1-3930c5929a68' }}
+      />,
+      { locale: 'ar' },
+    );
+    const input = await waitFor(() => {
+      const found = document.querySelector('input[type="file"]');
+      expect(found).not.toBeNull();
+      return found as HTMLInputElement;
+    });
+    const name = 'تقرير-الربع-الرابع.pdf';
+    fireEvent.change(input, { target: { files: [new File(['x'], name)] } });
+    const row = await screen.findByTestId('file-upload-pending');
+    const shown = row.querySelector('bdi');
+    expect(shown?.textContent).toBe(name);
+    expect(shown?.getAttribute('dir')).toBe('auto');
+    fake.restore();
+    vi.unstubAllGlobals();
+  });
+
   it('marks a private note’s files as staff only', () => {
     const fake = fakeApi({ 'GET /api/v1/files/settings/rules': { body: RULES } });
     renderUi(<Attachments files={[stored()]} staffOnly />);

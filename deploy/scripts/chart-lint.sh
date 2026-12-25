@@ -19,8 +19,11 @@ CHART="$ROOT/deploy/helm/supportx"
 OUT="${CHART_RENDER_DIR:-$(mktemp -d)}"
 mkdir -p "$OUT"
 K8S_VERSION="1.36.5"
-# datreeio/CRDs-catalog at a fixed commit: schema changes upstream never break CI silently.
-CRDS_CATALOG="https://raw.githubusercontent.com/datreeio/CRDs-catalog/501527ab9c40"
+# The CRDs' schemas are vendored (deploy/helm/schemas, its README names the source commit and each
+# file's sha256): kubeconform reads them from the repository, never from the network, so a GitHub
+# hiccup can no longer fail a queue run (#1079's run 51748847710: two CRD schemas "giving up after
+# 3 attempts"). A CRD the chart starts rendering needs its schema added there (or the lint fails).
+CRD_SCHEMAS="$ROOT/deploy/helm/schemas"
 
 # name | values files and flags
 PROFILES=(
@@ -57,8 +60,8 @@ for entry in "${PROFILES[@]}"; do
       cache=(-cache "$KUBECONFORM_CACHE")
     fi
     kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" ${cache[@]+"${cache[@]}"} \
+      -schema-location "$CRD_SCHEMAS/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
       -schema-location default \
-      -schema-location "$CRDS_CATALOG/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
       "$OUT/$name.yaml"
   else
     echo "kubeconform not installed: schema validation skipped (CI always runs it)"

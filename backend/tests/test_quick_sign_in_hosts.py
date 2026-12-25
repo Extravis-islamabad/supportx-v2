@@ -58,6 +58,11 @@ async def _tenant_for_slug(database: object, slug: str) -> HostTenant | None:
     return None if found is None else HostTenant(found, slug)
 
 
+async def _switched_on(database: object, settings: Settings, tenant_id: uuid.UUID) -> bool:
+    del database, settings, tenant_id
+    return True  # these tests are about hosts; tests/db/test_quick_sign_in.py tests the switch
+
+
 @asynccontextmanager
 async def _client(
     monkeypatch: pytest.MonkeyPatch,
@@ -67,6 +72,7 @@ async def _client(
     **settings: Any,  # noqa: ANN401 - pydantic validates the values
 ) -> AsyncIterator[tuple[httpx.AsyncClient, FakeAuth]]:
     monkeypatch.setattr(quick_bff, "tenant_for_slug", _tenant_for_slug)
+    monkeypatch.setattr(quick_bff, "switched_on", _switched_on)  # D-245's gate: its DB tests
     app = FastAPI()
     install_error_handlers(app)
     app.include_router(quick_bff.router, prefix="/api/v1")

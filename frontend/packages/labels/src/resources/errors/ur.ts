@@ -1100,6 +1100,8 @@ export const ur: LabelResource = {
   'errors.field.purchase_order_contract_vendor': 'اس آرڈر کے فروش کنندہ کا معاہدہ منتخب کریں۔',
   'errors.field.quantity_over_max': 'آپ زیادہ سے زیادہ {{max}} مانگ سکتے ہیں۔',
   'errors.field.question_too_long': 'سوال زیادہ سے زیادہ 2,000 حروف کا ہو سکتا ہے۔',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    'فوری سائن اِن صرف QA ٹیننٹ کے لیے آن ہو سکتا ہے۔ یہ ٹیننٹ اس انسٹالیشن کی غیر پروڈکشن ٹیننٹس کی فہرست میں نہیں ہے۔',
   'errors.field.range_end_before_start': 'اختتام آغاز کے بعد ہونا چاہیے۔',
   'errors.field.read_category_unknown': 'اس قسم کی پڑھائی لاگ نہیں کی جا سکتی۔',
   'errors.field.read_only': 'یہ فیلڈ یہاں تبدیل نہیں ہو سکتی۔',
@@ -1500,6 +1502,8 @@ export const ur: LabelResource = {
   'errors.import_rest_too_many_pages': 'API نے ایک رن کی حد سے زیادہ صفحات بھیجے۔',
   'errors.import_rest_unauthorized': 'API نے اسناد مسترد کر دیں۔',
   'errors.import_rest_unreachable': 'API تک پہنچا نہیں جا سکا۔',
+  'errors.import_restart_needs_match_key':
+    'میچ کلید کے بغیر یہ درآمد محفوظ طریقے سے دوبارہ شروع نہیں ہو سکتی۔ میچ کلید منتخب کریں اور اسے دوبارہ چلائیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
   'errors.import_row_not_found': 'یہ قطار موجود نہیں۔',
   'errors.import_run_finished': 'یہ درآمد پہلے ہی مکمل ہو چکی ہے۔',

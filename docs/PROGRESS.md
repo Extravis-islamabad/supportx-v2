@@ -932,6 +932,12 @@ Lane B, demo slice first:
   when the link is used. Never a PO, a disposal or a change. A link lives 72 hours at most. The
   approval mails say which; D-132's switch is no longer read and its two settings switches are
   gone. Follow-up: a bundle or bundled item refuses the mark (lane C carries it in #981).
+- [ ] D-245 Quick sign-in for QA tenants only (Haider 12-24/25). PR 1 built 2026-12-25 (0288):
+  the QA list by tenant ID (dev only, the chart refuses it), a per-tenant switch off by default
+  and refused outside the list, every switch and each start audited, no persona button unless all
+  four gates hold, a "Demo session" tag, `make qa-tenants`. PR 2 (after lane A's SEED-HIST, before
+  30 Jan): the personas' credentials sealed with the ADR-048 key ring, not env; CI seals them in
+  one step and the visual matrix signs in through the quick sign-in.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import

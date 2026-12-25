@@ -1,6 +1,10 @@
 """The seed's one definition of its own incidents (QA 2026-11-09, INC-62): no DB needed."""
 
+import asyncio
+import uuid
+from collections.abc import Mapping
 from decimal import Decimal
+from typing import Any
 
 from app.modules.assets.domain.catalogue import SEED_TYPES, AssetTypeKind
 from tooling import showcase_assets as assets
@@ -63,7 +67,7 @@ def test_showcase_consumables_are_consumable_have_stable_keys_and_one_runs_low()
     assert keys[0] == seed.key("asset", "product", assets.CONSUMABLES[0].product.name)
     assert low == [assets.TONER]  # the "low" state to show
     assert any(r.expires_in_days for c in assets.CONSUMABLES for r in c.receipts)
-    assert assets.BOOKED in {a.tag for a in assets.ASSETS if a.holder == "loan"}  # loanable
+    assert assets.BOOKED in {a.ref for a in assets.ASSETS if a.holder == "loan"}  # loanable
     assert assets.BOOKING_IN_DAYS > assets.LOAN_DAYS  # booked after the loan is due back
 
 
@@ -72,7 +76,7 @@ def test_showcase_audit_and_scans_have_stable_keys_and_show_each_result() -> Non
     keys = [seed.key("asset", "audit", assets.AUDIT)]
     keys += [seed.key("asset", "audit-scan", assets.AUDIT, tag) for tag, _, _ in assets.AUDIT_MARKS]
     assert len(set(keys)) == len(keys)
-    tags = {a.tag: a for a in assets.ASSETS}
+    tags = {a.ref: a for a in assets.ASSETS}
     sites = {name for name, _ in seed.SITES}
     assert assets.AUDIT_SITE in sites
     for tag, site, _ in assets.AUDIT_MARKS:
@@ -85,3 +89,70 @@ def test_showcase_audit_and_scans_have_stable_keys_and_show_each_result() -> Non
         (True, "found"),
     }
     assert assets.SCANNED in tags
+
+
+class _FakeAssets:
+    """The asset endpoints `showcase_assets.seen` and `_patterns` read, held in memory."""
+
+    def __init__(self, seeder: str) -> None:
+        laptop, phone = assets.ASSETS[0], assets.ASSETS[5]
+        self.rows = [
+            {"id": "a1", "serial_number": laptop.serial, "tag": "SX-LAP-1"},  # the seed's
+            {"id": "a2", "serial_number": phone.serial.lower(), "tag": "AST-9"},  # by hand
+        ]
+        self.made_by = {"a1": seeder, "a2": "someone-else"}
+        self.types = [
+            {"id": "t1", "api_name": "laptop", "tag_pattern": None, "version": 1},
+            {"id": "t2", "api_name": "phone", "tag_pattern": "MOB-{n}", "version": 4},  # admin's
+            {"id": "t3", "api_name": "server", "tag_pattern": None, "version": 1},  # not ours
+        ]
+        self.patched: list[tuple[str, Any, int | None]] = []
+
+    async def call(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,  # noqa: ANN401 - request bodies of every endpoint
+        params: Mapping[str, Any] | None = None,
+        idempotency: str | None = None,
+        version: int | None = None,
+    ) -> Any:  # noqa: ANN401 - the endpoint's JSON
+        del idempotency
+        if path.endswith("/product-types") and method == "GET":
+            return self.types
+        if "/product-types/" in path and method == "PATCH":
+            self.patched.append((path.rsplit("/", 1)[1], json, version))
+            return {}
+        if path.endswith("/history"):
+            asset_id = path.split("/")[-2]
+            actor = (params or {}).get("actor_id")
+            mine = self.made_by[asset_id] == actor
+            return {"items": [{"kind": "created"}] if mine else [], "next_cursor": None}
+        unexpected = f"unexpected {method} {path}"
+        raise AssertionError(unexpected)
+
+    async def all_pages(self, path: str, params: Mapping[str, Any] | None = None) -> list[Any]:
+        del params
+        return [] if path.endswith("/trash") else self.rows
+
+    def as_user(self, user: uuid.UUID) -> "_FakeAssets":
+        del user
+        return self
+
+
+def test_vmqa_33_a_hand_made_asset_with_a_seed_serial_is_never_taken_over() -> None:
+    """Lane B, 12-25: matched by serial, the seed's only if its own person made it."""
+    seeder = uuid.uuid4()
+    fake = _FakeAssets(str(seeder))
+    found = asyncio.run(assets.seen(fake, seeder))
+    assert set(found.rows) == {assets.ASSETS[0].ref}  # the seed's laptop, found by serial
+    assert found.clashes == (assets.ASSETS[5].ref,)  # the phone's serial is someone else's
+    assert found.trashed == frozenset()
+
+
+def test_vmqa_33_patterns_only_where_a_type_has_none() -> None:
+    """An admin's own pattern is kept; a type the showcase doesn't use is left alone."""
+    fake = _FakeAssets(str(uuid.uuid4()))
+    assert asyncio.run(assets._patterns(fake)) == 1  # noqa: SLF001 - the step under test
+    assert fake.patched == [("t1", {"tag_pattern": "SX-LAP-{n}"}, 1)]

@@ -14,6 +14,7 @@ import {
   Layout,
   Popover,
   Select,
+  Tag,
   Tooltip,
   Typography,
   theme,
@@ -221,6 +222,13 @@ export function AppHeader({
         <Typography.Text strong style={{ flex: 1 }}>
           {t(appName)}
         </Typography.Text>
+      )}
+      {/* D-245: a session from the dev-only quick sign-in is a QA tenant's demo persona: every
+          page says so, in the console and the portal alike. */}
+      {session.demo_session && (
+        <Tag color="orange" style={{ marginInlineEnd: 0 }} data-testid="demo-session-tag">
+          {t('shell.demo_session')}
+        </Tag>
       )}
       {onOpenPalette !== undefined &&
         (compact ? (

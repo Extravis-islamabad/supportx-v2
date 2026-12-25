@@ -767,6 +767,8 @@ export const en = {
     'Suggested: the discovered asset is kept, or the one scanned most recently.',
   'assets.merge.swap': 'Keep the other one',
   'assets.merge.title': 'Merge duplicate assets',
+  'assets.move.no_holder':
+    'No person or department holds this asset. After the move, set who it’s given to, or it shows as in use by no one.',
   'assets.move.none': 'Its life cycle has no move from this state.',
   'assets.move.not_yours': '{{state}} (needs a permission you don’t have)',
   'assets.move.ok': 'Change state',

@@ -296,6 +296,8 @@ export const en = {
   'audit.action.identity.mfa_policy_changed': 'Changed the two-step sign-in policy',
   'audit.action.identity.network_rules_changed': 'Changed the IP allow-lists',
   'audit.action.identity.password_policy_reapplied': 'Applied the password policy again',
+  'audit.action.identity.quick_sign_in_available': 'Quick sign-in offered (QA only, at start)',
+  'audit.action.identity.quick_sign_in_changed': 'Switched the quick sign-in (QA only)',
   'audit.action.identity.settings_changed': 'Changed the sign-in settings',
   'audit.action.identity.sign_ins_viewed': 'Viewed the sign-in log',
   'audit.action.identity.site_networks_changed': 'Changed the address ranges mapped to sites',

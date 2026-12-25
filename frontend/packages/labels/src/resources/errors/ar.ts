@@ -1024,6 +1024,8 @@ export const ar: LabelResource = {
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',
   'errors.field.quantity_over_max': 'يمكنك طلب {{max}} كحد أقصى.',
   'errors.field.question_too_long': 'يمكن أن يتكون السؤال من 2000 حرف كحد أقصى.',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    'لا يمكن تشغيل تسجيل الدخول السريع إلا لمستأجر اختبار. هذا المستأجر ليس في قائمة المستأجرين غير الإنتاجيين لهذا التثبيت.',
   'errors.field.range_end_before_start': 'يجب أن تكون النهاية بعد البداية.',
   'errors.field.read_category_unknown': 'لا يمكن تسجيل هذا النوع من القراءة.',
   'errors.field.read_only': 'لا يمكن تغيير هذا الحقل هنا.',
@@ -1389,6 +1391,8 @@ export const ar: LabelResource = {
   'errors.import_rest_too_many_pages': 'أرسلت واجهة API صفحات أكثر مما يسمح به تشغيل واحد.',
   'errors.import_rest_unauthorized': 'رفضت واجهة API بيانات الاعتماد.',
   'errors.import_rest_unreachable': 'تعذّر الوصول إلى واجهة API.',
+  'errors.import_restart_needs_match_key':
+    'لا يمكن إعادة تشغيل هذا الاستيراد بأمان دون مفتاح مطابقة. اختر مفتاح مطابقة ثم شغّله مرة أخرى.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
