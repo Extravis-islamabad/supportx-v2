@@ -15,6 +15,7 @@ from tests.db.test_incidents_api import CONSOLE, Org, World, world
 from tests.db.test_release_bulk_api import _bulk
 from tests.db.test_release_guards_api import release_workers
 from tests.db.test_release_parts_api import patch_role_def, put_role
+from tests.db.test_release_templates_api import field_codes
 from tests.db.test_releases_api import REL, a_release
 
 __all__ = ["world"]  # the fixture, re-used
@@ -181,3 +182,18 @@ async def test_only_a_release_role_can_be_take_s_role(world: World) -> None:
         headers={"If-Match": f'"{settings["version"]}"', **CONSOLE},
     )
     assert refused.status_code == 422, refused.text
+
+
+async def test_vmqa_51_the_requester_role_is_the_release_s_requester(world: World) -> None:
+    """VMQA-51: REL-1's header said Sana Malik while its Roles tab said "Nobody yet": the role read
+    its own rows only. It is the record's requester now (as a change's), changed in Properties."""
+    a = world.a
+    item = await a_release(world, a)
+    roles = (await world.call("GET", f"{REL}/{item['id']}/roles", a, a.admin)).json()
+    requester = next(r for r in roles["roles"] if r["code"] == "requester")
+    assert requester["user_ids"] == [item["requester_id"]]
+    assert requester["from_record"] is True
+    assert item["requester_id"] in roles["people"]
+    refused = await put_role(world, a, item, "requester", users=[a.admin])
+    assert refused.status_code == 422, refused.text
+    assert field_codes(refused) == {("role", "role_held_by_record")}

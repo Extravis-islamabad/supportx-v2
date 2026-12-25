@@ -358,7 +358,16 @@ export function RolesPart({ id }: { id: string }) {
                 : undefined
             }
           />
-          {r.single ? (
+          {r.from_record ? (
+            // VMQA-51: the record's own field holds it (its requester): shown here, changed in
+            // Properties, so the header and this tab never disagree.
+            <Typography.Text data-testid={`release-role-${r.code}-holder`}>
+              {r.user_ids[0] !== undefined
+                ? (view.people[r.user_ids[0]] ?? '')
+                : t('releases.roles.nobody')}{' '}
+              <Typography.Text type="secondary">({t('staged.roles.from_record')})</Typography.Text>
+            </Typography.Text>
+          ) : r.single ? (
             <RolePicker
               id={id}
               role={r.code}

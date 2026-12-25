@@ -1536,4 +1536,36 @@ describe('the release Roles tab (QA 12-14 R4-13)', () => {
     });
     expect(picker.textContent).not.toContain(HOLDER);
   });
+
+  it('VMQA-51: the requester is the release\'s own, named and read-only, never "Nobody yet"', async () => {
+    const SANA = '01a2078c-f92d-7169-b185-81b91e6010d1';
+    api({
+      [`GET /api/v1/releases/${REL_ID}/roles`]: {
+        body: {
+          version: 7,
+          people: { [SANA]: 'Sana Malik' },
+          roles: [
+            {
+              code: 'requester',
+              disabled: false,
+              from_record: true,
+              group_ids: [],
+              labels: null,
+              single: true,
+              system: true,
+              user_ids: [SANA],
+            },
+          ],
+        },
+      },
+    });
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Roles' }));
+    const holder = await screen.findByTestId('release-role-requester-holder');
+    expect(holder.textContent).toContain('Sana Malik');
+    expect(holder.textContent).not.toContain('Nobody yet');
+    // Changed where the field is (Properties), so no picker here.
+    expect(screen.queryByTestId('role-requester')).toBeNull();
+  });
 });
