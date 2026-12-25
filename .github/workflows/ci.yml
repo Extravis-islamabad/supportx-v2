@@ -1081,9 +1081,10 @@ jobs:
           fi
           echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  $tarball" | sha256sum -c -
           sudo tar -xzf "$tarball" -C /usr/local/bin kubeconform
-      # kubeconform's schemas (Kubernetes and the pinned CRD catalog), downloaded from
-      # raw.githubusercontent.com, are kept between runs: a download that gave up after three
-      # tries dropped merge-group run 45238820139 (#582). Keyed on the script that pins them.
+      # kubeconform's built-in Kubernetes schemas, downloaded from raw.githubusercontent.com, are
+      # kept between runs: a download that gave up after three tries dropped merge-group run
+      # 45238820139 (#582). The CRDs' schemas are vendored (deploy/helm/schemas), never downloaded
+      # (queue run 51748847710, #1079). Keyed on the script that pins them.
       - name: kubeconform schemas (cached by the pins in chart-lint.sh)
         if: ${{ steps.changes.outputs.run == 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
