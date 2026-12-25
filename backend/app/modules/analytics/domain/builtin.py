@@ -109,6 +109,12 @@ def _starter_set(entity: str, folder: str, prefix: str) -> tuple[BuiltinReport, 
 # VMQA-55 (Haider 12-25): what the open queue looks like, by each grouping: how many, how many
 # overdue, the oldest and the average age (the PDF adds "% of total" after the count).
 OPEN_MEASURES = ["count", "overdue_count", "oldest_open_age", "average_open_age"]
+# By a named person, overdue and open age are performance (REQ-DSH-040; open age is resolution
+# time still running, lane B's review): they would make the plain workload report per-person and
+# hide it from those without reports.view_people_measures. Those groupings stay a count. Whether
+# open age per person is performance or workload is Haider's call (D-204); until then, count only.
+_PERSON_GROUPINGS = frozenset({"technician_id", "requester_id"})
+OPEN_MEASURES_BY_PERSON = ["count"]
 
 
 def _open_by(field: str, chart: str = "bar") -> BuiltinReport:
@@ -116,7 +122,7 @@ def _open_by(field: str, chart: str = "bar") -> BuiltinReport:
         f"incidents_open_by_{field.removesuffix('_id')}",
         filter=_OPEN,
         group_by=[{"field": field}],
-        measures=OPEN_MEASURES,
+        measures=OPEN_MEASURES_BY_PERSON if field in _PERSON_GROUPINGS else OPEN_MEASURES,
         order="value_desc",
         chart=chart,
     )
