@@ -174,9 +174,13 @@ async def _apply(api: seed.Api, record: Mapping[str, Any], target: str) -> str:
         )
     except seed.SeedError as refused:
         return f"refused:{_refusal(refused)}"
+    # The seed's client is the app in process: a transport error or the app's own exception is
+    # not wrapped (lane B's #1093 note). Either is an outcome too, so every row is logged.
+    except Exception as failed:  # noqa: BLE001 - logged as this row's outcome; the run goes on
+        return f"failed:{type(failed).__name__}"
     try:
         after = await api.call("GET", f"{INCIDENTS}/{record['id']}")
-    except seed.SeedError:
+    except Exception:  # noqa: BLE001 - the change above happened; it is logged as such
         return "set:reread_failed"
     moved = [f for f in UNTOUCHED if after.get(f) != record.get(f)]
     return "set" if not moved else "changed_other:" + "+".join(moved)

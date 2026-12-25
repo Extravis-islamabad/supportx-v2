@@ -35,6 +35,7 @@ class _FakeApi:
         self.moves_group = False  # a tenant rule that re-routes on a category change
         self.refuse: set[str] = set()  # record ids whose PATCH the API refuses
         self.unreadable = False  # the re-read after a change fails
+        self.crash: set[str] = set()  # record ids whose PATCH raises out of the app
 
     async def call(
         self,
@@ -50,6 +51,9 @@ class _FakeApi:
         if method == "GET" and path.endswith("/categories"):
             return self.nodes
         if method == "PATCH":
+            if any(path.endswith(r) for r in self.crash):
+                broken = "the app raised"
+                raise RuntimeError(broken)
             if any(path.endswith(r) for r in self.refuse):
                 refused = (
                     f'PATCH {path} was refused: 409 {{"code":"version_conflict","status":409}}'
@@ -200,4 +204,23 @@ def test_a_change_whose_reread_fails_is_still_logged() -> None:
         )
     )
     assert [o.outcome for o in done] == ["set:reread_failed"]
+    assert logged == done
+
+
+def test_an_unwrapped_error_is_logged_and_the_run_goes_on() -> None:
+    """Lane B's #1093 note: the in-process app's own exception is an outcome, never the end."""
+    api = _FakeApi()
+    api.crash = {"i1"}
+    api.incidents[2]["category_id"] = None
+    logged: list[step.Outcome] = []
+    approved = [step.Approved("INC-1", "wifi"), step.Approved("INC-3", "vpn")]
+    done = asyncio.run(
+        step.set_categories(
+            api,  # type: ignore[arg-type]
+            approved,
+            apply=True,
+            logged=logged.append,
+        )
+    )
+    assert [o.outcome for o in done] == ["failed:RuntimeError", "set"]
     assert logged == done
