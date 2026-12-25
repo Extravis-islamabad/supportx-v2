@@ -32,6 +32,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import asyncpg
 
@@ -101,6 +102,7 @@ class Outcome:
     after: str
     # set | would_set | not_found | already_set | unknown_category | changed_other:<fields>
     # | refused:<code> (the API said no, e.g. the record changed since it was read)
+    # | set:reread_failed (changed, but the check after it could not read the record)
     outcome: str
 
 
@@ -151,24 +153,33 @@ async def set_categories(
         if target is None:
             note(Outcome(item.display_id, record["id"], "", item.category_code, "unknown_category"))
             continue
-        result = "would_set"
-        if apply:
-            try:
-                await api.call(
-                    "PATCH",
-                    f"{INCIDENTS}/{record['id']}",
-                    json={"category_id": target, "edit_reason": REASON},
-                    version=record["version"],
-                )
-            except seed.SeedError as refused:
-                result = f"refused:{_refusal(refused)}"
-            else:
-                # Only the category may move (Haider): anything else that did is said.
-                after = await api.call("GET", f"{INCIDENTS}/{record['id']}")
-                moved = [f for f in UNTOUCHED if after.get(f) != record.get(f)]
-                result = "set" if not moved else "changed_other:" + "+".join(moved)
+        result = await _apply(api, record, target) if apply else "would_set"
         note(Outcome(item.display_id, record["id"], "", item.category_code, result))
     return done
+
+
+async def _apply(api: seed.Api, record: Mapping[str, Any], target: str) -> str:
+    """Set one category; the outcome, never an exception (each one is logged as it happens).
+
+    Only the category may move (Haider): the record is read again after, and anything else that
+    moved is said. A refusal, or a re-read that fails after the change, is its own outcome (lane
+    B's #1093 review).
+    """
+    try:
+        await api.call(
+            "PATCH",
+            f"{INCIDENTS}/{record['id']}",
+            json={"category_id": target, "edit_reason": REASON},
+            version=record["version"],
+        )
+    except seed.SeedError as refused:
+        return f"refused:{_refusal(refused)}"
+    try:
+        after = await api.call("GET", f"{INCIDENTS}/{record['id']}")
+    except seed.SeedError:
+        return "set:reread_failed"
+    moved = [f for f in UNTOUCHED if after.get(f) != record.get(f)]
+    return "set" if not moved else "changed_other:" + "+".join(moved)
 
 
 def log_line(path: Path, outcome: Outcome, at: datetime) -> None:

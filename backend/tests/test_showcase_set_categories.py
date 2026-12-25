@@ -34,6 +34,7 @@ class _FakeApi:
         self.patched: list[tuple[str, Any, int | None]] = []
         self.moves_group = False  # a tenant rule that re-routes on a category change
         self.refuse: set[str] = set()  # record ids whose PATCH the API refuses
+        self.unreadable = False  # the re-read after a change fails
 
     async def call(
         self,
@@ -59,6 +60,9 @@ class _FakeApi:
                 record = next(i for i in self.incidents if path.endswith(i["id"]))
                 record["group_id"] = "g-elsewhere"
             return {}
+        if method == "GET" and path.startswith("/api/v1/incidents/") and self.unreadable:
+            gone = f"GET {path} was refused: 503 {{}}"
+            raise SeedError(gone)
         if method == "GET" and path.startswith("/api/v1/incidents/"):
             found = next(i for i in self.incidents if path.endswith(i["id"]))
             return dict(found)
@@ -180,3 +184,20 @@ def test_only_the_list_haider_approved_is_ever_read(tmp_path: Path) -> None:
     edited.write_bytes(step.APPROVED_FILE.read_bytes().replace(b"INC-1,wifi", b"INC-1,vpn"))
     with pytest.raises(SeedError, match="not the approved list"):
         step.approved_list(edited)
+
+
+def test_a_change_whose_reread_fails_is_still_logged() -> None:
+    """Lane B's #1093 note: a re-read failing after a change never leaves that change unlogged."""
+    api = _FakeApi()
+    api.unreadable = True
+    logged: list[step.Outcome] = []
+    done = asyncio.run(
+        step.set_categories(
+            api,  # type: ignore[arg-type]
+            [step.Approved("INC-1", "wifi")],
+            apply=True,
+            logged=logged.append,
+        )
+    )
+    assert [o.outcome for o in done] == ["set:reread_failed"]
+    assert logged == done
