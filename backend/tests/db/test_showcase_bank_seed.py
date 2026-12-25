@@ -10,6 +10,7 @@ The demo's tenant must come out demo-ready (Haider 12-21, the coordinator's scri
 """
 
 import asyncio
+import os
 from collections.abc import Iterator
 
 import asyncpg
@@ -18,7 +19,9 @@ import pytest
 
 from app.core.database import Database
 from app.modules.system.service import files as system_files
+from app.shared.files.keyring import KeyRing
 from conftest import make_settings
+from tests.db.test_audit_exports import s3_config
 from tests.db.test_showcase_seed import FakeKeycloak
 from tooling import db_testing
 from tooling import showcase_bank as bank
@@ -28,9 +31,32 @@ from tooling import showcase_seed as seed
 PASSWORD = "Northwind-Pass-2026!"
 
 
+def _storage() -> dict[str, object]:
+    """Real S3-compatible storage for the branding logo (the bucket is made on first upload),
+    a key ring, and no scanner required: the upload opens as "not scanned", as on an install
+    without one. Skipped unless S3 is reachable, failed when required (as the files tests)."""
+    found = s3_config()
+    if found is None:
+        reason = "S3 storage is not configured (SUPPORTX_TEST_S3_ENDPOINT)"
+        if os.environ.get("SUPPORTX_REQUIRE_S3_TESTS") == "1":
+            pytest.fail(f"S3 tests are required here but {reason}")
+        pytest.skip(reason)
+    endpoint, access_key, secret_key = found
+    return {
+        "object_storage_endpoint": endpoint,
+        "object_storage_access_key": access_key,
+        "object_storage_secret_key": secret_key,
+        "object_storage_bucket": "sx-test-bank-seed",
+        "files_keys": KeyRing.generate(),
+        "files_scan_required": False,
+    }
+
+
 async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -> seed.Report:
     settings = make_settings(
-        database_url=database.app_url, migration_database_url=database.migrator_url
+        database_url=database.app_url,
+        migration_database_url=database.migrator_url,
+        **_storage(),
     )
     target = seed.KeycloakTarget("http://kc", "admin", "pw", PASSWORD)
     report = seed.Report()
