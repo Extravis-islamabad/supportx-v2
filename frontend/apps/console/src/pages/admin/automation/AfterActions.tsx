@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { Button, Flex, Input, Select, Space } from 'antd';
 
-import type { RuleFieldOut, TriggerActionIO } from '@supportx/api-client';
+import { useWorkflows, type RuleFieldOut, type TriggerActionIO } from '@supportx/api-client';
 import { lengthLimit, useLabel } from '@supportx/ui';
 
 import { ApprovalForm } from '../workflows/MoreNodeForms';
@@ -23,7 +23,50 @@ function freshAction(kind: Kind): TriggerActionIO {
       rule: 'any',
     };
   }
+  if (kind === 'start_workflow') return { kind, workflow_id: null, mode: 'fill_empty' };
   return { kind, text: '', mode: 'fill_empty' };
+}
+
+/**
+ * The workflow a trigger starts (VMQA-39; WP-048b): the record type's workflows by name. A
+ * draft or switched-off one may be chosen (it is fixed later); the run says if it can't start.
+ */
+function WorkflowPicker({
+  recordType,
+  value,
+  onChange,
+  status,
+  testId,
+}: {
+  recordType: string;
+  value: string | null | undefined;
+  onChange: (id: string) => void;
+  status: 'error' | undefined;
+  testId: string;
+}) {
+  const t = useLabel();
+  const workflows = useWorkflows(recordType);
+  return (
+    <Select
+      aria-label={t('automation.action_workflow')}
+      showSearch
+      optionFilterProp="label"
+      loading={workflows.isPending}
+      value={value ?? undefined}
+      placeholder={t('automation.action_workflow')}
+      onChange={onChange}
+      options={(workflows.data ?? []).map((w) => ({
+        value: w.id,
+        label:
+          w.enabled && w.published_version !== null
+            ? w.name
+            : t('automation.action_workflow_off', { name: w.name }),
+      }))}
+      style={{ minWidth: 240 }}
+      status={status}
+      data-testid={testId}
+    />
+  );
 }
 
 /**
@@ -143,7 +186,17 @@ export function AfterActions({
                   timeout={false}
                 />
               </div>
-            ) : action.kind === 'note' ? (
+            ) : action.kind === 'start_workflow' ? (
+              <WorkflowPicker
+                recordType={recordType}
+                value={action.workflow_id}
+                onChange={(workflowId) => {
+                  update(index, { ...action, workflow_id: workflowId });
+                }}
+                status={status}
+                testId={`${id}-workflow`}
+              />
+            ) : (
               <Input.TextArea
                 rows={2}
                 style={{ flex: 1, minWidth: 260 }}
@@ -155,7 +208,7 @@ export function AfterActions({
                 aria-label={t('automation.note_text')}
                 data-testid={`${id}-text`}
               />
-            ) : null}
+            )}
             <Button
               aria-label={t('automation.action_remove')}
               onClick={() => {

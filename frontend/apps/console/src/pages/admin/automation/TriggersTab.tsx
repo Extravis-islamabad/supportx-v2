@@ -66,7 +66,12 @@ const inOrder = (events: readonly TriggerEvent[]) =>
   [...events].sort((a, b) => EVENT_ORDER.indexOf(a) - EVENT_ORDER.indexOf(b));
 // The actions this editor can edit; which of them a type offers comes from the server
 // (`offered_actions`, WP-047a S4; lane C's #627 review), which refuses any other on save.
-const EDITABLE: readonly TriggerActionIO['kind'][] = ['set', 'note', 'start_approval'];
+const EDITABLE: readonly TriggerActionIO['kind'][] = [
+  'set',
+  'note',
+  'start_workflow',
+  'start_approval',
+];
 const DEFAULT_KINDS = ['set', 'note'] as const;
 
 const STATE_TONE: Record<TriggerOut['state'], Tone> = {

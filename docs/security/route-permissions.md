@@ -297,6 +297,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/automation/workflows/node-ports` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/node-types` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/records/{record_type}/{record_id}` | `workflows.run` | workflows.run: all | `workflows` (module, permission) |
+| GET | `/api/v1/automation/workflows/records/{record_type}/{record_id}/startable` | `workflows.run` | workflows.run: all | `workflows` (module, permission) |
 | GET | `/api/v1/automation/workflows/test-runs/{run_id}` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | POST | `/api/v1/automation/workflows/test-runs/{run_id}/answer` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | POST | `/api/v1/automation/workflows/test-runs/{run_id}/live-call` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |

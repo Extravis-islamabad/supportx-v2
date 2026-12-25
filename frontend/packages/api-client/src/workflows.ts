@@ -301,6 +301,40 @@ export function useRecordWorkflows(recordType: string, recordId: string, enabled
   });
 }
 
+export type StartableOut = components['schemas']['StartableOut'];
+
+/**
+ * The workflows a person may start on a record now (VMQA-39): the record type's enabled,
+ * published ones, a running one marked. A hint: the start itself is the final word.
+ */
+export function useStartableWorkflows(recordType: string, recordId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.workflows.startable(recordType, recordId),
+    queryFn: () =>
+      call(
+        api.GET(`${PATH}/records/{record_type}/{record_id}/startable`, {
+          params: { path: { record_type: recordType, record_id: recordId } },
+        }),
+      ),
+    enabled: enabled && recordId !== '',
+  });
+}
+
+/** Start a workflow on a record by hand (REQ-WF-010); `key` is the dialog's Idempotency-Key. */
+export function useStartWorkflow() {
+  const refresh = useRecordRefresh();
+  return useMutation({
+    mutationFn: ({ id, recordId, key }: { id: string; recordId: string; key: string }) =>
+      call(
+        api.POST(`${PATH}/{workflow_id}/instances`, {
+          params: { path: { workflow_id: id }, header: { 'Idempotency-Key': key } },
+          body: { record_id: recordId },
+        }),
+      ),
+    onSettled: refresh,
+  });
+}
+
 function useRecordRefresh() {
   const queryClient = useQueryClient();
   return () => {

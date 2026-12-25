@@ -23,6 +23,8 @@ vi.mock('./AutomationPage', async () => {
 
 const ADMIN = fakeSession({ display_name: 'Amal Admin', roles: ['tenant_admin', 'technician'] });
 const GROUP_ID = '01a1a2b3-0000-7000-8000-0000000f0201';
+const FLOW_ON = '01a1a2b3-0000-7000-8000-0000000f0301';
+const FLOW_DRAFT = '01a1a2b3-0000-7000-8000-0000000f0302';
 
 let restore: () => void = () => undefined;
 function api() {
@@ -66,6 +68,13 @@ function api() {
       },
       'GET /api/v1/users': { body: { items: [], has_more: false, next_cursor: null } },
       'POST /api/v1/automation/triggers': { body: {} },
+      // VMQA-39: the workflows a trigger may start (the admin list, by name).
+      'GET /api/v1/automation/workflows': {
+        body: [
+          { id: FLOW_ON, name: 'Onboarding', enabled: true, published_version: 2 },
+          { id: FLOW_DRAFT, name: 'Offboarding', enabled: false, published_version: null },
+        ],
+      },
     },
   });
   restore = fake.restore;
@@ -140,5 +149,39 @@ describe('Admin › Triggers › Ask for an approval (WP-047a S4)', () => {
     const options = await kindOptions();
     expect(options).toContain('Add a private note');
     expect(options).not.toContain('Ask for an approval');
+  });
+});
+
+describe('Admin › Triggers › Start a workflow (VMQA-39)', () => {
+  beforeEach(() => {
+    setDefaultClientFactory(inertClientFactory);
+  });
+
+  it('a trigger starts a chosen workflow, and saving sends its ID', async () => {
+    const fake = api();
+    window.history.pushState({}, '', '/admin/automation/triggers?type=service_request');
+    render(<App />);
+    expect(await kindOptions()).toContain('Start a workflow');
+    const start = (await screen.findAllByTitle('Start a workflow')).at(-1);
+    if (start === undefined) throw new Error('no option');
+    fireEvent.click(start);
+    const picker = await screen.findByTestId('trigger-action-0-workflow');
+    fireEvent.mouseDown(
+      picker.closest('.ant-select')?.querySelector('.ant-select-selector') ?? picker,
+    );
+    // A draft or switched-off one is named as such, never offered as if it would run.
+    expect(await screen.findByTitle('Offboarding (off, or not published yet)')).toBeDefined();
+    await pick('trigger-action-0-workflow', 'Onboarding');
+    fireEvent.change(screen.getByTestId('trigger-name'), { target: { value: 'Start onboarding' } });
+    fireEvent.click(screen.getByTestId('trigger-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/automation/triggers')).toHaveLength(1);
+    });
+    const body = fake.find('POST', '/api/v1/automation/triggers')[0]?.body as {
+      actions: unknown[];
+    };
+    expect(body.actions).toEqual([
+      expect.objectContaining({ kind: 'start_workflow', workflow_id: FLOW_ON }),
+    ]);
   });
 });
