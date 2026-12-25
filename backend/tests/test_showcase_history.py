@@ -1,7 +1,7 @@
 """The showcase history's plan (coordinator, 2026-12-24): its spread, its keys. Pure, no I/O."""
 
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -47,7 +47,7 @@ def test_priorities_breaches_and_majors_are_spread_as_asked() -> None:
     assert all(p.priority == "p1" for p in majors)
     for p in incidents:  # urgency and impact give the planned priority by the matrix
         assert (p.urgency, p.impact) in history.PRIORITY_INPUTS[p.priority]
-        low, high = history.PAST_HOURS if p.breach else history.WITHIN_HOURS[p.priority]
+        low, high = (history.PAST_HOURS if p.breach else history.WITHIN_HOURS)[p.priority]
         assert low <= p.hours <= high
 
 
@@ -136,3 +136,45 @@ def test_every_outcome_but_a_clean_success_says_what_went_wrong() -> None:
     """REQ-REL-028 AC1: a failed outcome is refused without its issues (the 12-month dry run)."""
     outcomes = {p.outcome for p in history.plan(NOW) if p.kind == "change"}
     assert outcomes - {"successful"} <= set(history.ISSUES)
+
+
+# The showcase's resolution targets in working hours: its named policy for P1 and P2 (4 hours),
+# the default policy's 3 and 5 business days for P3 and P4 (9-hour days), and the network group's
+# own 8 hours (a P3 or P4 there). A breach must pass the longest one that could apply.
+TARGET_WORKING_HOURS = {"p1": 4.0, "p2": 4.0, "p3": 3 * 9.0, "p4": 5 * 9.0}
+WEEKS = {  # (working weekdays, start hour, end hour): app/modules/sla/domain/setup.py's presets
+    "mon_fri": ((0, 1, 2, 3, 4), 9, 18),
+    "sun_thu": ((6, 0, 1, 2, 3), 8, 17),
+}
+
+
+def _working_hours(start: datetime, hours: float, week: str, offset: int) -> float:
+    """Working hours between start and start + hours on a week, in a zone `offset` hours east."""
+    days, begin, end = WEEKS[week]
+    step = timedelta(minutes=15)
+    moment, stop, found = (
+        start + timedelta(hours=offset),
+        start + timedelta(hours=offset + hours),
+        0.0,
+    )
+    while moment < stop:
+        if moment.weekday() in days and begin <= moment.hour < end:
+            found += 0.25
+        moment += step
+    return found
+
+
+def test_every_planned_breach_misses_its_target_in_working_time() -> None:
+    """The 12-month dry run breached 39 of 79 planned: elapsed hours fit inside working targets.
+
+    Every planned breach must pass its priority's target on either working week, in UTC and the
+    sites' zones (Dubai +4, Islamabad +5), and still be resolved before now.
+    """
+    breaches = [p for p in history.plan(NOW) if p.kind == "incident" and p.breach]
+    assert len(breaches) > 40
+    for p in breaches:
+        assert p.start + timedelta(hours=p.hours) < NOW
+        for week in WEEKS:
+            for offset in (0, 4, 5):
+                worked = _working_hours(p.start, p.hours, week, offset)
+                assert worked > TARGET_WORKING_HOURS[p.priority], (p.key, week, offset, worked)

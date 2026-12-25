@@ -102,7 +102,18 @@ WITHIN_HOURS: Mapping[str, tuple[float, float]] = {
     "p3": (1.0, 6.0),
     "p4": (1.0, 7.0),
 }
-PAST_HOURS: tuple[float, float] = (26.0, 72.0)  # a breach: past every target the tenant has
+# A breach: elapsed hours past the priority's resolution target in WORKING time, whichever
+# working week the sites keep (the default Mon-Fri 09-18, or Sun-Thu 08-17) and from the worst
+# start (a working day's last hour before the weekend). The targets: 4 hours for P1 and P2 (the
+# showcase's named policy), 3 and 5 business days for P3 and P4 (the default policy). Elapsed
+# 26-72 hours missed most P3 and P4 targets: 39 breaches of 79 planned in the 12-month dry run
+# (tested against both weeks in tests/test_showcase_history.py).
+PAST_HOURS: Mapping[str, tuple[float, float]] = {
+    "p1": (80.0, 130.0),
+    "p2": (80.0, 130.0),
+    "p3": (165.0, 220.0),
+    "p4": (225.0, 285.0),
+}
 CHANGE_OUTCOMES: tuple[tuple[str, float], ...] = (
     ("successful", 0.9),
     ("successful_with_issues", 0.06),
@@ -188,7 +199,11 @@ def plan(now: datetime, months: int = MONTHS_DEFAULT) -> list[Planned]:
             priority = _weighted(rng, PRIORITY_SHARES)
             urgency, impact = rng.choice(PRIORITY_INPUTS[priority])
             breach = rng.random() < BREACH_SHARE
-            low, high = PAST_HOURS if breach else WITHIN_HOURS[priority]
+            start = _working_moment(rng, month_start)
+            # A breach still resolved before now (a run early in a month would otherwise resolve
+            # last month's late breaches in the future): too late in its month, it meets instead.
+            breach = breach and start + timedelta(hours=PAST_HOURS[priority][1] + 1) < now
+            low, high = PAST_HOURS[priority] if breach else WITHIN_HOURS[priority]
             major = major_month and not major_given and priority == "p1"
             major_given = major_given or major
             out.append(
@@ -196,7 +211,7 @@ def plan(now: datetime, months: int = MONTHS_DEFAULT) -> list[Planned]:
                     "incident",
                     tag,
                     n,
-                    _working_moment(rng, month_start),
+                    start,
                     round(rng.uniform(low, high), 2),
                     subject,
                     group,
