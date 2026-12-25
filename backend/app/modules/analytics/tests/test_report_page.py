@@ -19,7 +19,12 @@ from app.modules.analytics.domain.compose import Inputs, Measure, Row, Words, co
 from app.modules.analytics.domain.document import Brand, Footer
 from app.modules.analytics.domain.tables import CellKind
 from app.modules.analytics.infra.template import report_html
-from app.modules.analytics.service.report_page import app_duration, app_moment, list_comma
+from app.modules.analytics.service.report_page import (
+    app_duration,
+    app_moment,
+    list_comma,
+    spelled_duration,
+)
 from app.shared.pdf import inline_image
 from app.shared.reporting import ValueStyle
 
@@ -34,6 +39,7 @@ WORDS = Words(
     total="Total",
     share="% of total",
     duration=lambda seconds: app_duration(seconds, "en"),
+    spelled=lambda seconds: spelled_duration(seconds, "en"),
 )
 
 
@@ -114,22 +120,22 @@ def test_tiles_total_the_top_priority_in_its_colour_and_the_next_measures() -> N
         ("Total", "48", None),
         ("P1 - Critical", "5", "#cf1322"),
         ("Overdue", "8", None),
-        ("Oldest open", "12 d 0 h", None),
+        ("Oldest open", "12 days", None),
     ]
 
 
 def test_share_of_total_follows_a_count_and_the_total_row_is_last() -> None:
     table = compose(_inputs()).table
     assert table.headers == ["Priority", "Incidents", "% of total", "Overdue", "Oldest open"]
-    assert [c.text for c in table.rows[0]] == ["P1 - Critical", "5", "10.4%", "2", "3 d 0 h"]
+    assert [c.text for c in table.rows[0]] == ["P1 - Critical", "5", "10.4%", "2", "3 d"]
     assert table.totals is not None
-    assert [c.text for c in table.totals] == ["Total", "48", "100.0%", "8", "12 d 0 h"]
+    assert [c.text for c in table.totals] == ["Total", "48", "100.0%", "8", "12 d"]
 
 
 def test_durations_read_as_the_app_writes_them() -> None:
-    assert written(3 * 3600, CellKind.HOURS, WORDS) == "3 h 0 min"
+    assert written(3 * 3600, CellKind.HOURS, WORDS) == "3 h"
     assert written(1.5 * DAY, CellKind.HOURS, WORDS) == "1 d 12 h"
-    assert written(12 * DAY, CellKind.HOURS, WORDS) == "12 d 0 h"
+    assert written(12 * DAY, CellKind.HOURS, WORDS) == "12 d"
     assert written(45 * 60, CellKind.HOURS, WORDS) == "45 min"
     assert written(1234, CellKind.NUMBER, WORDS) == "1,234"
 

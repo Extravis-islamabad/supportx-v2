@@ -57,7 +57,12 @@ from app.modules.analytics.service.compiler import (
 )
 from app.modules.analytics.service.naming import Namer, field_label, join_names, measure_label
 from app.modules.analytics.service.related import related_names
-from app.modules.analytics.service.report_page import app_duration, app_moment, describe_filter
+from app.modules.analytics.service.report_page import (
+    app_duration,
+    app_moment,
+    describe_filter,
+    spelled_duration,
+)
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access import Subject, user_contacts
@@ -599,6 +604,7 @@ def _words(language: str) -> Words:
         total=plain_label("reports.total", language),
         share=plain_label("reports.pdf.share", language),
         duration=lambda seconds: app_duration(seconds, language),
+        spelled=lambda seconds: spelled_duration(seconds, language),
     )
 
 

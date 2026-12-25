@@ -55,6 +55,7 @@ class Words:
     total: str
     share: str
     duration: Callable[[float], str]  # seconds as the app writes them: "3 d 4 h", "12 h 30 min"
+    spelled: Callable[[float], str]  # a tile's duration in words: "12 days", "5 hours"
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,7 +194,12 @@ def _tiles(inputs: Inputs, laid: _Laid) -> list[Tile]:
         tiles.append(Tile(top.name, written(top.values[0], first.kind, words), laid.looks[0][0]))
     for index, m in enumerate(inputs.measures[1:3], start=1):
         value = inputs.totals[index] if index < len(inputs.totals) else None
-        tiles.append(Tile(m.header, written(value, m.kind, words)))
+        shown = (
+            words.spelled(float(value))
+            if m.kind == CellKind.HOURS and value is not None
+            else written(value, m.kind, words)
+        )
+        tiles.append(Tile(m.header, shown))
     return tiles
 
 

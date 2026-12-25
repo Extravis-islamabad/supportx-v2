@@ -35,6 +35,7 @@ NAMED_OPS = frozenset({"eq", "ne", "in", "not_in"})
 PLAIN_OPS = frozenset({"gt", "gte", "lt", "lte", "contains", "starts_with"})
 NO_VALUE_OPS = frozenset({"is_null", "is_not_null", *DATE_OPS - {"between", "last_n_days"}})
 RTL_JOIN = frozenset({"ar", "ur"})
+DAY, HOUR = 86_400, 3_600
 
 
 def app_moment(moment: datetime, zone: tzinfo, language: str) -> str:
@@ -145,7 +146,20 @@ def app_duration(seconds: float, language: str) -> str:
     minutes = round(seconds / 60)
     days, hours, rest = minutes // 1440, (minutes % 1440) // 60, minutes % 60
     if days > 0:
+        if hours == 0:
+            return plain_label("reports.duration_days_only", language, days=days)
         return plain_label("reports.duration_days", language, days=days, hours=hours)
     if hours > 0:
+        if rest == 0:
+            return plain_label("reports.duration_hours_only", language, hours=hours)
         return plain_label("reports.duration_hours", language, hours=hours, minutes=rest)
     return plain_label("reports.duration_minutes", language, minutes=rest)
+
+
+def spelled_duration(seconds: float, language: str) -> str:
+    """A tile's duration in words ("12 days", "5 hours"), rounded to its largest unit."""
+    if seconds >= DAY:
+        return plain_label("reports.pdf.duration_days", language, count=round(seconds / DAY))
+    if seconds >= HOUR:
+        return plain_label("reports.pdf.duration_hours", language, count=round(seconds / HOUR))
+    return plain_label("reports.duration_minutes", language, minutes=round(seconds / 60))
