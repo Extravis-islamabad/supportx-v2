@@ -7,6 +7,7 @@ and criterion it proves.
 """
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -16,7 +17,8 @@ from sqlalchemy.exc import ProgrammingError
 from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
 from app.modules.automation.service.triggers import TRIGGER_EVENT_TYPES, on_record_event
-from app.shared.events import EventEnvelope, claim
+from app.modules.work_items.service import automated
+from app.shared.events import Actor, EventEnvelope, claim
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_automation_api import set_
 from tests.db.test_incidents_api import BASE, Org, World, problem
@@ -433,3 +435,74 @@ async def test_transition_settings_are_tenant_isolated(world: World) -> None:
                 )
     finally:
         await database.dispose()
+
+
+def _sla_save(org: Org, item: dict[str, Any], fields: list[str], *, by: str) -> EventEnvelope:
+    """A work_item.updated as the SLA clock's firing writes it (system) or as a person's save."""
+    return EventEnvelope(
+        event_id=uuid.uuid4(),
+        event_type="work_items.work_item.updated",
+        schema_version=1,
+        tenant_id=org.tenant,
+        actor=Actor.system("sla") if by == "system" else Actor.user(org.admin),
+        occurred_at=datetime.now(UTC),
+        aggregate_type="work_item",
+        aggregate_id=str(item["id"]),
+        payload={
+            "work_item_id": str(item["id"]),
+            "type": "incident",
+            "display_id": item["display_id"],
+            "status": item["status"],
+            "status_category": item["status_category"],
+            "changed_fields": fields,
+        },
+    )
+
+
+async def test_vmqa_58_the_sla_clocks_own_saves_never_fire_an_updated_trigger(
+    world: World,
+) -> None:
+    """VMQA-58: a P1's "updated" trigger ran on each SLA warning, breach and met (the clock's
+    system saves of its own columns). Only a change someone (or something) made to the record
+    itself is an update; the clock keeping time is not."""
+    org = world.a
+    trigger = await add_trigger(
+        world,
+        org,
+        name=f"Any update VMQA-58 {uuid.uuid4().hex[:6]}",
+        events=["updated"],
+        actions=[note("Updated.")],
+    )
+    item = await world.create(org, org.admin)
+    await drain(world, org)  # its creation: not an update
+
+    def mine(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [r for r in found if r["automation_name"] == trigger["name"]]
+
+    # The clock: warning, breach, met, its escalation line. None is an update.
+    for fields in (
+        ["first_response_sla_state"],
+        ["first_response_breached", "first_response_sla_state"],
+        ["resolution_due_at", "resolution_sla_state", "sla_escalation"],
+    ):
+        assert await deliver(world, _sla_save(org, item, fields, by="system"))
+    assert mine(await runs(world, org, item)) == []
+
+    # The same columns saved by a person (a due date set by hand): an update.
+    assert await deliver(world, _sla_save(org, item, ["resolution_due_at"], by="user"))
+    assert len(mine(await runs(world, org, item))) == 1
+    # A system save that also changed the record itself (a rule moving the priority): an update.
+    assert await deliver(
+        world, _sla_save(org, item, ["priority", "resolution_due_at"], by="system")
+    )
+    assert len(mine(await runs(world, org, item))) == 2
+
+    # Lane B: no field a condition can read is SLA bookkeeping, so the skip never hides a change a
+    # rule could match. A future STAMP_COLUMNS name a condition can read fails here.
+    listed = await world.call(
+        "GET", "/automation/fields", org, org.admin, params={"record_type": "incident"}
+    )
+    assert listed.status_code == 200, listed.text
+    readable = {f["name"] for f in listed.json()}
+    assert "priority" in readable  # the list is the real one
+    assert not readable & automated.SLA_BOOKKEEPING
