@@ -1,0 +1,117 @@
+"""The one-off category step for the showcase's incidents (VMQA-56; Haider 12-25): no DB needed.
+
+It takes only the approved list, changes an incident only while its category is still unset, acts
+through the API with the record's version, and logs every outcome.
+"""
+
+import asyncio
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tooling import showcase_set_categories as step
+from tooling.showcase_seed import SeedError
+
+
+class _FakeApi:
+    """The incident list, the category tree and the PATCH the step makes, in memory."""
+
+    def __init__(self) -> None:
+        self.incidents = [
+            {"id": "i1", "display_id": "INC-1", "category_id": None, "version": 4},
+            {"id": "i2", "display_id": "INC-2", "category_id": "c-vpn", "version": 2},  # set since
+            {"id": "i3", "display_id": "INC-3", "category_id": None, "version": 7},
+            {"id": "i9", "display_id": "INC-9", "category_id": None, "version": 1},  # not listed
+        ]
+        self.nodes = [
+            {"id": "c-wifi", "code": "wifi"},
+            {"id": "c-vpn", "code": "vpn"},
+            {"id": "c-old", "code": "printer", "disabled": True},
+        ]
+        self.patched: list[tuple[str, Any, int | None]] = []
+
+    async def call(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,  # noqa: ANN401 - request bodies
+        params: Mapping[str, Any] | None = None,
+        idempotency: str | None = None,
+        version: int | None = None,
+    ) -> Any:  # noqa: ANN401 - the endpoint's JSON
+        del params, idempotency
+        if method == "GET" and path.endswith("/categories"):
+            return self.nodes
+        if method == "PATCH":
+            self.patched.append((path, json, version))
+            return {}
+        unexpected = f"unexpected {method} {path}"
+        raise AssertionError(unexpected)
+
+    async def all_pages(self, path: str, params: Mapping[str, Any] | None = None) -> list[Any]:
+        del path, params
+        return self.incidents
+
+
+APPROVED = [
+    step.Approved("INC-1", "wifi"),  # unset: set
+    step.Approved("INC-2", "wifi"),  # someone set it since: left alone
+    step.Approved("INC-3", "printer"),  # a disabled category: refused
+    step.Approved("INC-404", "vpn"),  # gone: reported
+]
+
+
+def test_a_dry_run_changes_nothing_and_says_what_it_would_do() -> None:
+    api = _FakeApi()
+    done = asyncio.run(step.set_categories(api, APPROVED, apply=False))  # type: ignore[arg-type]
+    assert [(o.display_id, o.outcome) for o in done] == [
+        ("INC-1", "would_set"),
+        ("INC-2", "already_set"),
+        ("INC-3", "unknown_category"),
+        ("INC-404", "not_found"),
+    ]
+    assert api.patched == []
+
+
+def test_apply_sets_only_the_listed_unset_ones_with_their_version() -> None:
+    api = _FakeApi()
+    done = asyncio.run(step.set_categories(api, APPROVED, apply=True))  # type: ignore[arg-type]
+    assert done[0].outcome == "set"
+    # INC-9 is unset too but not on the list: never touched. INC-2 keeps the category set since.
+    assert api.patched == [("/api/v1/incidents/i1", {"category_id": "c-wifi"}, 4)]
+    already = next(o for o in done if o.display_id == "INC-2")
+    assert (already.before, already.outcome) == ("vpn", "already_set")
+
+
+def test_the_approved_list_is_read_strictly(tmp_path: Path) -> None:
+    good = tmp_path / "approved.csv"
+    good.write_text("display_id,category_code\nINC-1,wifi\nINC-3,vpn\n", encoding="utf-8")
+    assert step.read_approved(good) == [
+        step.Approved("INC-1", "wifi"),
+        step.Approved("INC-3", "vpn"),
+    ]
+    twice = tmp_path / "twice.csv"
+    twice.write_text("INC-1,wifi\nINC-1,vpn\n", encoding="utf-8")
+    with pytest.raises(SeedError, match="listed twice"):
+        step.read_approved(twice)
+    broken = tmp_path / "broken.csv"
+    broken.write_text("INC-1\n", encoding="utf-8")
+    with pytest.raises(SeedError, match="display_id,category_code"):
+        step.read_approved(broken)
+
+
+def test_every_outcome_is_appended_to_the_log(tmp_path: Path) -> None:
+    log = tmp_path / "changes.tsv"
+    first = [step.Outcome("INC-1", "i1", "", "wifi", "set")]
+    second = [step.Outcome("INC-2", "i2", "vpn", "wifi", "already_set")]
+    step.write_log(log, first, datetime(2026, 12, 26, 9, 0, tzinfo=UTC))
+    step.write_log(log, second, datetime(2026, 12, 26, 9, 5, tzinfo=UTC))
+    assert log.read_text(encoding="utf-8").splitlines() == [
+        step.LOG_HEADER,
+        "2026-12-26T09:00:00+00:00\tINC-1\ti1\tnot set\twifi\tset",
+        "2026-12-26T09:05:00+00:00\tINC-2\ti2\tvpn\twifi\talready_set",
+    ]
