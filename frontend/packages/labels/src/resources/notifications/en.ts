@@ -150,6 +150,8 @@ export const en = {
   'notification_event.cmdb_ci.state_changed': "A configuration item's state changed",
   'notification_event.connector.failing': 'Connector stopped working',
   'notification_event.connector.recovered': 'Connector works again',
+  'notification_event.contract.entitlement_low':
+    'A line of a contract you own or follow reached its alert',
   'notification_event.contract.renewal_due': 'A contract you own or follow is due for renewal',
   'notification_event.contract.renewed': 'A contract you own or follow was renewed',
   'notification_event.custom_field.seal_paused': "Sealing a sensitive field's values has paused",
@@ -578,6 +580,12 @@ export const en = {
     'Hello {{ recipient.name }},\n\n{{ record.title }} works again. Nothing else is needed.',
   'notification_template.connector.recovered.in_app': '{{ record.title }} works again',
   'notification_template.connector.recovered.subject': '{{ record.title }} works again',
+  'notification_template.contract.entitlement_low.body':
+    'Hello {{ recipient.name }},\n\n{{ contract_line.percent }}% of "{{ contract_line.description }}" on contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} is used this period.',
+  'notification_template.contract.entitlement_low.in_app':
+    '{{ contract_line.description }}: {{ contract_line.percent }}% used',
+  'notification_template.contract.entitlement_low.subject':
+    '{{ contract_line.percent }}% used: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
     'Hello {{ recipient.name }},\n\nThe contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} ends on {{ contract.ends_on }}, in {{ contract.days_left }} days. Renew it or let it end.',
   'notification_template.contract.renewal_due.in_app':
@@ -1142,6 +1150,8 @@ export const en = {
   'notification_variable.contract.days_left': 'Contract › Days left',
   'notification_variable.contract.ends_on': 'Contract › Ends',
   'notification_variable.contract.vendor': 'Contract › Vendor',
+  'notification_variable.contract_line.description': 'Contract line › Description',
+  'notification_variable.contract_line.percent': 'Contract line › Percent used',
   'notification_variable.conversation.author': 'Reply or note › Author',
   'notification_variable.conversation.excerpt': 'Reply or note › Text',
   'notification_variable.custom_field.direction': 'Custom field › What was running',

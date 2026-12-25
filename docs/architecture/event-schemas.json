@@ -6720,6 +6720,34 @@
         "type": "object"
       }
     },
+    "procurement.contract.entitlement_low": {
+      "1": {
+        "description": "A contract line's entitlement reached its alert percent this period (B6; REQ-CON-009 AC2).\n\nOnce per line and period. The owner and the people the contract names are told through the\nnotification engine. IDs and the percent used only (never a cost).",
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "line_id": {
+            "format": "uuid",
+            "title": "Line Id",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contract_id",
+          "line_id",
+          "percent"
+        ],
+        "title": "ContractEntitlementLow",
+        "type": "object"
+      }
+    },
     "procurement.contract.renewal_due": {
       "1": {
         "description": "A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).\n\nThe owner and the people it names are told, through the notification engine. `days`: the\nlead time reached (90, 60, 30, 7 by default). IDs and numbers only.",

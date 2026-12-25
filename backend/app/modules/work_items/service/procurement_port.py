@@ -1,7 +1,8 @@
 """The approvals engine, as procurement calls it (ADR-060's wiring note; WP-065 B2, lane B).
 
 Procurement can't import work_items (work_items → assets → procurement), so this module registers
-the engine with procurement at import, mapping procurement's own shapes to the engine's:
+the engine with procurement at import (and, WP-065 B6, the worklog minutes and visible incidents
+contract lines need), mapping procurement's own shapes to the engine's:
 ApprovalRequestSubject → ApprovalSubject, ApprovalStagePlan → StageSpec, (money, audit_action)
 → SubjectPolicy, and ApprovalSummaryOut → ApprovalSummary. The engine itself is unchanged: every
 rule (money kinds never self-approved, delegation, the tie chair, the inbox) stays its own.
@@ -21,6 +22,7 @@ from app.modules.procurement import (
     ApprovalStagePlan,
     SummariesPort,
     register_approval_engine,
+    register_contract_work,
 )
 from app.modules.work_items.domain.approval_subjects import (
     ApprovalSubject,
@@ -34,6 +36,8 @@ from app.modules.work_items.service.subject_approvals import (
     RoundRow,
     SummaryLine,
 )
+from app.modules.work_items.service.visible_incidents import visible_incidents
+from app.modules.work_items.service.worklog_minutes import worklog_minutes
 
 
 def _subject(s: ApprovalRequestSubject) -> ApprovalSubject:
@@ -130,6 +134,8 @@ def _register_kind(
 
 def register() -> None:
     """Once, at work_items' import."""
+    # WP-065 B6 (lane C's ports, rule 8 OK 12-24): contract lines' usage and linked work.
+    register_contract_work(worklog_minutes, visible_incidents)
     register_approval_engine(
         ApprovalEngine(
             request=_request,

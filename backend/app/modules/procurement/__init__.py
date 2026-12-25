@@ -23,6 +23,7 @@ from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.organization import register_cost_centre_usage
 from app.modules.procurement.api.approval_limit_routes import router as approval_limit_router
+from app.modules.procurement.api.contract_line_routes import router as contract_line_router
 from app.modules.procurement.api.contract_routes import router as contract_router
 from app.modules.procurement.api.invoice_routes import router as invoice_router
 from app.modules.procurement.api.po_routes import router as po_router
@@ -30,6 +31,7 @@ from app.modules.procurement.api.receipt_routes import router as receipt_router
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.api.settings_routes import router as settings_router
 from app.modules.procurement.events import EVENTS
+from app.modules.procurement.service import contract_lines as contract_line_service
 from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import (
     invoice_notifications,
@@ -102,11 +104,12 @@ from app.modules.procurement.service.vendors import (
     vendor_problem,
     vendor_report_names,
 )
+from app.modules.procurement.service.work_port import register_contract_work
 from app.shared.events import ConsumerSpec
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.reporting import register_names
 from app.shared.schedules import ScheduleSpec
-from app.shared.tenants import Keep
+from app.shared.tenants import Keep, PausedCategory, Skip
 
 FEATURE = "procurement"
 
@@ -187,6 +190,7 @@ module = ModuleSpec(
     # ".../invoices") must win over the orders' generic POST ".../{action}" (first match wins).
     routers=[
         router,
+        contract_line_router,  # before contract_router: ".../lines" over its POST ".../{action}"
         contract_router,
         receipt_router,
         invoice_router,
@@ -202,6 +206,14 @@ module = ModuleSpec(
     # B2 (ADR-060 §3): the approvers' decision comes back as work_items' event, by its type
     # string (procurement never imports work_items), and moves the order, once per round.
     consumers=[
+        # WP-065 B6 (REQ-CON-009 AC2): a worklog on linked work may bring a contract line to its
+        # alert; work_items' event by its type string (procurement never imports its events).
+        ConsumerSpec(
+            name="procurement__contract_entitlements",
+            event_types=(contract_line_service.PART_CHANGED,),
+            handler=contract_line_service.on_part_changed,
+            when_read_only=Skip(PausedCategory.AUTOMATIONS),
+        ),
         ConsumerSpec(
             name="procurement__po_approvals",
             event_types=(po_approvals.DECIDED,),
@@ -266,6 +278,7 @@ __all__ = [
     "register_approval_engine",
     "register_asset_receiver",
     "register_consumable_receiver",
+    "register_contract_work",
     "register_item_resolver",
     "register_licence_receiver",
     "register_vendor_usage",

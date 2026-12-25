@@ -119,7 +119,11 @@ def test_shape_problems_routes_by_connector_with_dotted_fields() -> None:
     assert rules.shape_problems({}, {**GOOD, "header_row": 0}, "file_drop") == [
         rules.FieldProblem("settings.header_row", fd.SETTING_INVALID)
     ]
-    assert rules.shape_problems({}, GOOD, "rest") == [
+    # A REST pull has its own closed list (I3): a file drop's keys are unknown to it.
+    assert rules.FieldProblem("settings", rules.SETTINGS_NOT_ALLOWED) in rules.shape_problems(
+        {}, GOOD, "rest"
+    )
+    assert rules.shape_problems({}, GOOD, "mystery") == [
         rules.FieldProblem("settings", rules.SETTINGS_NOT_ALLOWED)
     ]
 

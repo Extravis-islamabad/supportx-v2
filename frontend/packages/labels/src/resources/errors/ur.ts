@@ -53,6 +53,8 @@ export const ur: LabelResource = {
   'errors.api_key_not_allowed': 'یہاں API کلیدیں استعمال نہیں ہو سکتیں: براؤزر سے سائن اِن کریں۔',
   'errors.api_key_not_found': 'یہ API کلید موجود نہیں یا آپ کی نہیں ہے۔',
   'errors.api_key_owner_inactive': 'اس API کلید کا مالک اب فعال نہیں ہے۔',
+  'errors.api_key_owner_managed':
+    'یہ کلید کسی کنیکٹر، ورک فلو یا امپورٹ سورس کی شناخت کی ہے، جو API کلیدیں نہیں رکھ سکتی۔ اس کی بجائے سروس اکاؤنٹ کے لیے کلید بنائیں۔',
   'errors.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.api_key_revoked': 'یہ API کلید منسوخ کر دی گئی ہے۔',
   'errors.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
@@ -368,6 +370,8 @@ export const ur: LabelResource = {
   'errors.contract_closed': 'یہ معاہدہ {{status}} ہے اور تبدیل نہیں ہو سکتا۔',
   'errors.contract_has_children':
     'دوسرے معاہدوں کا یہ معاہدہ والد ہے ({{children}})۔ پہلے انہیں تبدیل کریں۔',
+  'errors.contract_line_not_found': 'یہ سطر اب موجود نہیں۔',
+  'errors.contract_line_work_not_found': 'یہ کام اب اس سطر پر نہیں۔',
   'errors.contract_not_found': 'یہ معاہدہ موجود نہیں یا حذف ہو چکا ہے۔',
   'errors.contract_type_built_in': 'بلٹ اِن قسم ہٹائی نہیں جا سکتی؛ اسے ریٹائر کریں۔',
   'errors.contract_type_exists': 'اس کوڈ کی معاہدے کی قسم پہلے سے موجود ہے۔',
@@ -376,6 +380,8 @@ export const ur: LabelResource = {
   'errors.contract_type_in_use_other':
     '{{count}} معاہدے یہ قسم استعمال کرتے ہیں، اس لیے یہ ہٹائی نہیں جا سکتی۔ نئے معاہدوں سے دور رکھنے کے لیے ریٹائر کریں۔',
   'errors.contract_type_not_found': 'یہ معاہدے کی قسم موجود نہیں یا ہٹا دی گئی۔',
+  'errors.contract_work_unavailable':
+    'معاہدے کا استعمال ابھی شمار نہیں ہو سکتا۔ تھوڑی دیر بعد کوشش کریں۔',
   'errors.conversation_entry_not_found': 'یہ جواب یا نوٹ اب موجود نہیں ہے۔',
   'errors.copy_reference': 'حوالہ کاپی کریں',
   'errors.cost_centre_in_use_one':
@@ -531,6 +537,8 @@ export const ur: LabelResource = {
   'errors.field.api_key_ip_range_required':
     'یہ ادارہ ہر نئی کلید سے وہ پتے درج کرنے کو کہتا ہے جہاں سے اسے استعمال کیا جا سکے۔',
   'errors.field.api_key_name_invalid': 'زیادہ سے زیادہ 100 حروف کا نام درج کریں۔',
+  'errors.field.api_key_owner_managed':
+    'یہ شناخت کسی کنیکٹر، ورک فلو یا امپورٹ سورس کی ہے اور API کلید نہیں رکھ سکتی۔ سروس اکاؤنٹ استعمال کریں۔',
   'errors.field.api_key_owner_not_service': 'کسی اور کی کلید صرف سروس شناخت کی ہو سکتی ہے۔',
   'errors.field.api_key_scope_unknown': 'پیش کردہ دائروں میں سے کم از کم ایک منتخب کریں۔',
   'errors.field.approval_limit_no_approvers': 'ہر مرحلے میں 1 سے 20 منظور کنندگان ہونے چاہییں۔',
@@ -692,6 +700,13 @@ export const ur: LabelResource = {
   'errors.field.contract_auto_renew_fixed_only': 'صرف مقررہ مدت کا معاہدہ خود بخود تجدید ہوتا ہے۔',
   'errors.field.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ کے بعد ہونی چاہیے۔',
   'errors.field.contract_end_required': 'مقررہ مدت کے معاہدے کو اختتامی تاریخ درکار ہے۔',
+  'errors.field.contract_line_call_outs_whole': 'کال آؤٹس پورے اعداد ہوتے ہیں۔',
+  'errors.field.contract_line_entitlement_without_unit':
+    'منتخب کریں کہ استحقاق کیا شمار کرتا ہے، یا مقدار خالی چھوڑیں۔',
+  'errors.field.contract_line_work_full':
+    'اس سطر پر پہلے ہی {{max}} واقعات ہیں، جو ایک سطر کی زیادہ سے زیادہ گنتی ہے۔ مزید کے لیے ایک اور سطر شامل کریں۔',
+  'errors.field.contract_line_work_linked': 'یہ واقعہ پہلے سے اس سطر پر ہے۔',
+  'errors.field.contract_line_work_not_found': 'ایسا واقعہ منتخب کریں جسے آپ کھول سکیں۔',
   'errors.field.contract_open_term_has_end':
     'غیر معینہ مدت کے معاہدے کی کوئی اختتامی تاریخ نہیں ہوتی۔',
   'errors.field.contract_parent_loop':
@@ -848,12 +863,19 @@ export const ur: LabelResource = {
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
+  'errors.field.import_rest_match_key_required':
+    'موجودہ ریکارڈز سے ملانے کا طریقہ منتخب کریں: REST سورس کو اس کی ضرورت ہے تاکہ دہرایا گیا رن کوئی ریکارڈ دو بار نہ بنائے۔',
+  'errors.field.import_rest_query_not_allowed':
+    'پتے میں صرف $select، $filter، $top (1 سے 1000)، $orderby اور $count ہو سکتے ہیں۔ باقی کچھ بھی، جیسے کلید یا دستخط، اسناد میں جاتا ہے۔',
+  'errors.field.import_rest_setting_not_for_auth':
+    'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
+  'errors.field.import_source_credential_invalid': 'راز میں نئی سطر نہیں ہو سکتی۔',
   'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
   'errors.field.import_source_schedule_range':
     'ایسا شیڈول چنیں جو گھنٹے میں ایک بار سے ہفتے میں ایک بار کے درمیان ہو۔',
   'errors.field.import_source_scope_too_large': 'اسکوپ بہت بڑا ہے۔ اسے مختصر اور سادہ رکھیں۔',
   'errors.field.import_source_setting_invalid': 'یہ قدر اجازت شدہ انتخاب میں سے نہیں ہے۔',
-  'errors.field.import_source_setting_required': 'شیڈول شدہ فائل کے لیے یہ بھریں۔',
+  'errors.field.import_source_setting_required': 'یہ بھریں۔',
   'errors.field.import_source_settings_not_allowed':
     'یہ سورس ابھی کوئی سیٹنگز نہیں لیتا۔ کوئی بھی خفیہ معلومات سورس کی اسناد میں رکھیں۔',
   'errors.field.import_source_url_invalid':
@@ -1437,6 +1459,37 @@ export const ur: LabelResource = {
   'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
   'errors.import_reader_missing':
     'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
+  'errors.import_rest_blocked': 'API کا پتا ایسے نیٹ ورک پر ہے جہاں درآمد نہیں پہنچ سکتی۔',
+  'errors.import_rest_credential_missing': 'چلانے سے پہلے سورس کا راز سیٹ کریں۔',
+  'errors.import_rest_credential_type': 'محفوظ کردہ راز اس سائن ان طریقے کے لیے غلط قسم کا ہے۔',
+  'errors.import_rest_credential_unreadable':
+    'محفوظ کردہ راز یہاں پڑھا نہیں جا سکا، اس لیے کچھ نہیں مانگا گیا۔ اسے دوبارہ سیٹ کریں۔',
+  'errors.import_rest_deadline': 'رن میں 10 منٹ سے زیادہ لگے اور یہ رک گیا۔',
+  'errors.import_rest_encoded': 'API نے جواب کمپریس کر کے بھیجا۔ اسے بغیر کمپریشن کے مانگیں۔',
+  'errors.import_rest_fetch_failed': 'API پڑھا نہیں جا سکا۔',
+  'errors.import_rest_http_status': 'API نے درخواست مسترد کر دی۔',
+  'errors.import_rest_insecure': 'API تک محفوظ (https) کنکشن سے پہنچنا ضروری ہے۔',
+  'errors.import_rest_invalid': 'API کا پتا استعمال نہیں ہو سکتا۔',
+  'errors.import_rest_items_missing': 'سورس نے جہاں بتایا وہاں ریکارڈز کی کوئی فہرست نہیں ملی۔',
+  'errors.import_rest_next_link_invalid': 'API کے اگلے صفحے کا پتا استعمال نہیں ہو سکتا۔',
+  'errors.import_rest_next_link_loop':
+    'API نے ایسا صفحہ پتا بھیجا جو پہلے بھیج چکا تھا، اس لیے رن رک گیا۔',
+  'errors.import_rest_next_link_origin':
+    'API نے اگلا صفحہ کسی دوسرے سرور کی طرف بھیجا، اس لیے رن اسناد وہاں بھیجے بغیر رک گیا۔',
+  'errors.import_rest_not_json': 'API کا جواب JSON میں نہیں تھا۔',
+  'errors.import_rest_rate_limited':
+    'API بار بار رفتار کم کرنے کو کہتا رہا، اس لیے رن رک گیا۔ یہ اپنے اگلے وقت پر دوبارہ چلے گا۔',
+  'errors.import_rest_redirect': 'API نے رن کو کہیں اور بھیجنے کی کوشش کی۔ آخری پتا استعمال کریں۔',
+  'errors.import_rest_timeout': 'API نے جواب دینے میں بہت دیر لگائی۔',
+  'errors.import_rest_tls': 'API کے سرٹیفکیٹ پر بھروسا نہیں کیا جا سکا۔',
+  'errors.import_rest_token_invalid': 'سائن ان سرور کا جواب استعمال نہیں ہو سکا۔',
+  'errors.import_rest_token_refused': 'سائن ان سرور نے کلائنٹ آئی ڈی یا راز مسترد کر دیا۔',
+  'errors.import_rest_too_deep': 'API کا جواب پڑھنے کے لیے بہت گہرائی تک جڑا ہوا ہے۔',
+  'errors.import_rest_too_large': 'API نے ایک رن کی حد سے زیادہ ڈیٹا بھیجا۔',
+  'errors.import_rest_too_many_columns': 'ریکارڈز میں درآمد کی حد سے زیادہ فیلڈز ہیں۔',
+  'errors.import_rest_too_many_pages': 'API نے ایک رن کی حد سے زیادہ صفحات بھیجے۔',
+  'errors.import_rest_unauthorized': 'API نے اسناد مسترد کر دیں۔',
+  'errors.import_rest_unreachable': 'API تک پہنچا نہیں جا سکا۔',
   'errors.import_restart_needs_match_key':
     'میچ کلید کے بغیر یہ درآمد محفوظ طریقے سے دوبارہ شروع نہیں ہو سکتی۔ میچ کلید منتخب کریں اور اسے دوبارہ چلائیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',

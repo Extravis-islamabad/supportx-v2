@@ -2190,6 +2190,17 @@ export {
   type GoodsReceivedLine,
 } from './purchaseOrders';
 export {
+  contractLinesKey,
+  useContractLine,
+  useContractLines,
+  type ContractEntitlementUnit,
+  type ContractLine,
+  type ContractLineChange,
+  type ContractLineInput,
+  type ContractLinePeriod,
+  type ContractLines,
+} from './contractLines';
+export {
   discoveryKeys,
   targetFields,
   useImportSourceChange,
