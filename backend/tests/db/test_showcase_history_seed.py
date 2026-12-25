@@ -220,6 +220,32 @@ async def _send_invites(url: str) -> int:
     return sent
 
 
+async def _off_plan(url: str) -> uuid.UUID:
+    """One sign-in requester's history incident, moved a second off its planned start."""
+    conn = await asyncpg.connect(url)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(seed.TENANT_ID))
+            found: uuid.UUID = await conn.fetchval(
+                "SELECT w.id FROM work_items w JOIN users u ON u.id = w.requester_id"
+                " WHERE w.tenant_id = $1 AND w.type = 'incident' AND u.email = $2"
+                " AND w.subject = ANY($3::text[]) AND w.resolved_at IS NOT NULL"
+                " ORDER BY w.created_at LIMIT 1",
+                seed.TENANT_ID,
+                seed.REQUESTER.email,
+                [s for s, _ in history.INCIDENT_SUBJECTS],
+            )
+            await conn.execute(
+                "UPDATE work_items SET created_at = created_at + interval '1 second'"
+                " WHERE tenant_id = $1 AND id = $2",
+                seed.TENANT_ID,
+                found,
+            )
+            return found
+    finally:
+        await conn.close()
+
+
 async def _answers(url: str) -> list[asyncpg.Record]:
     conn = await asyncpg.connect(url)
     try:
@@ -227,7 +253,7 @@ async def _answers(url: str) -> list[asyncpg.Record]:
             await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(seed.TENANT_ID))
             return list(
                 await conn.fetch(
-                    "SELECT i.sent_at, i.answered_at, r.answered_at AS response_at,"
+                    "SELECT w.id, i.sent_at, i.answered_at, r.answered_at AS response_at,"
                     " w.resolved_at, w.requester_id FROM survey_invites i"
                     " JOIN work_items w ON w.id = i.work_item_id"
                     " LEFT JOIN survey_responses r ON r.invite_id = i.id"
@@ -254,12 +280,20 @@ def test_satisfaction_fills_on_the_second_run_dated_by_each_record(
     assert any(line == "satisfaction survey published now: 1" for line in ran.first.history)
     copy_db = db_testing.clone(db_config, ran.database)
     try:
+        # Lane B's #1086 review: a hand-raised record with a history subject (same subject, same
+        # person, a sign-in requester) is not the history's. One persona's record moved a second
+        # off its planned start stands for it: pass 2 must leave its survey alone.
+        stranger = asyncio.run(_off_plan(copy_db.migrator_url))
         sent = asyncio.run(_send_invites(copy_db.migrator_url))
         assert sent > 0
         again = asyncio.run(_run(copy_db, copy.deepcopy(ran.keycloak)))
         answered = int(again.history[5].split()[0])
-        rows = asyncio.run(_answers(copy_db.migrator_url))
-        assert len(rows) == sent
+        rows = [r for r in asyncio.run(_answers(copy_db.migrator_url)) if r["id"] != stranger]
+        assert len(rows) == sent - 1
+        left = [r for r in asyncio.run(_answers(copy_db.migrator_url)) if r["id"] == stranger]
+        assert len(left) == 1
+        assert left[0]["answered_at"] is None  # never answered by a persona
+        assert left[0]["sent_at"] > left[0]["resolved_at"] + timedelta(days=2)  # never re-dated
         done = [r for r in rows if r["answered_at"] is not None]
         assert len(done) == answered > 0  # the sign-in requesters' share
         for r in rows:  # every invite dated by its record, never by the run

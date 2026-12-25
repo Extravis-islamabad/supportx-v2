@@ -2178,9 +2178,21 @@ async def _display_ids(
         await conn.close()
 
 
-async def _history_records(migrator_url: str, profile: Profile) -> dict[uuid.UUID, bool]:
-    """Every history incident and request on the tenant (any run), and whether it breached."""
-    subjects = [s for s, _ in history.INCIDENT_SUBJECTS] + list(history.REQUEST_SUBJECTS)
+async def _history_records(
+    migrator_url: str,
+    profile: Profile,
+    plans: Sequence[history.Planned],
+    seeder: uuid.UUID,
+) -> dict[uuid.UUID, bool]:
+    """The history's own incidents and requests (any run), and whether each breached.
+
+    Never chosen by subject alone (lane B's #1086 review): a hand-raised record may share a
+    history subject. Each history record is the seeder's, placed at exactly its planned start
+    (the plan is pure and stable per month), so only a record of that subject, made by the
+    seeder, created at exactly that moment is one; anything else is left as it is.
+    """
+    planned = {(p.subject, p.start) for p in plans if p.kind in {"incident", "request"}}
+    subjects = sorted({subject for subject, _ in planned})
     conn = await asyncpg.connect(migrator_url)
     try:
         async with conn.transaction():
@@ -2188,13 +2200,15 @@ async def _history_records(migrator_url: str, profile: Profile) -> dict[uuid.UUI
                 "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
             )
             rows = await conn.fetch(
-                "SELECT id, coalesce(resolution_breached, false) AS breached FROM work_items"
-                " WHERE tenant_id = $1 AND subject = ANY($2::text[])"
-                " AND type IN ('incident', 'service_request') AND resolved_at IS NOT NULL",
+                "SELECT id, subject, created_at, coalesce(resolution_breached, false) AS breached"
+                " FROM work_items WHERE tenant_id = $1 AND subject = ANY($2::text[])"
+                " AND created_by = $3 AND type IN ('incident', 'service_request')"
+                " AND resolved_at IS NOT NULL",
                 profile.tenant_id,
                 subjects,
+                seeder,
             )
-        return {r["id"]: r["breached"] for r in rows}
+        return {r["id"]: r["breached"] for r in rows if (r["subject"], r["created_at"]) in planned}
     finally:
         await conn.close()
 
@@ -2338,7 +2352,7 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
     )
     # Pass 2: the invites the last run's closures got are answered now, and placed in time.
     sign_in = [api.as_user(signed_in[p.email]) for p in (profile.requester, profile.new_starter)]
-    breached = await _history_records(url, profile)
+    breached = await _history_records(url, profile, history.plan(moment, months), admin_id)
     answered = await history.answer_csat(sign_in, breached)
     csat_placed = await _place_csat(url, profile, list(breached))
     shown = await _display_ids(url, [i for i, _ in made.all], profile)
