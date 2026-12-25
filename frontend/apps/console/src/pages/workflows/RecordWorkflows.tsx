@@ -349,11 +349,8 @@ function StartWorkflow({ recordType, recordId }: { recordType: string; recordId:
             disabled: w.running,
             label: (
               <span data-testid={`record-workflow-start-${w.id}`}>
-                {w.running ? (
-                  t('workflows.record.start_running', { name: w.name })
-                ) : (
-                  <bdi dir="auto">{w.name}</bdi>
-                )}
+                <bdi dir="auto">{w.name}</bdi>
+                {w.running && ` ${t('workflows.record.start_running')}`}
               </span>
             ),
           })),

@@ -707,7 +707,7 @@ export const ur: LabelResource = {
     'ورک فلو اگلے مرحلے پر چلا جاتا ہے جیسے یہ کامیاب ہوا ہو۔ یہ آپ کے نام کے ساتھ درج ہوتا ہے۔',
   'workflows.record.skip_title': 'مرحلہ {{node}} چھوڑیں؟',
   'workflows.record.start': 'ورک فلو شروع کریں',
-  'workflows.record.start_running': '{{name}} (یہاں پہلے سے چل رہا ہے)',
+  'workflows.record.start_running': '(یہاں پہلے سے چل رہا ہے)',
   'workflows.record.started': 'شروع {{date}}',
   'workflows.record.started_now': '{{name}} شروع ہو گیا۔',
   'workflows.record.step': 'مرحلہ',

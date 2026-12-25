@@ -709,7 +709,7 @@ export const en = {
     'The workflow goes on to the step after it, as if it had worked. This is recorded with your name.',
   'workflows.record.skip_title': 'Skip the step {{node}}?',
   'workflows.record.start': 'Start a workflow',
-  'workflows.record.start_running': '{{name}} (already running here)',
+  'workflows.record.start_running': '(already running here)',
   'workflows.record.started': 'Started {{date}}',
   'workflows.record.started_now': '{{name}} started.',
   'workflows.record.step': 'Step',

@@ -703,7 +703,7 @@ export const ar: LabelResource = {
   'workflows.record.skip_body': 'يتابع مسار العمل إلى الخطوة التالية كأنها نجحت. يُسجَّل ذلك باسمك.',
   'workflows.record.skip_title': 'تخطّي الخطوة {{node}}؟',
   'workflows.record.start': 'بدء مسار عمل',
-  'workflows.record.start_running': '{{name}} (قيد التشغيل هنا بالفعل)',
+  'workflows.record.start_running': '(قيد التشغيل هنا بالفعل)',
   'workflows.record.started': 'بدأ {{date}}',
   'workflows.record.started_now': 'بدأ {{name}}.',
   'workflows.record.step': 'الخطوة',

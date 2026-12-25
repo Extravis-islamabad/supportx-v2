@@ -63,6 +63,10 @@ async def test_vmqa_39_needs_workflows_run_and_a_visible_record(world: World) ->
     # A requester holds no workflows.run.
     refused = await world.call("GET", path, a, a.requester)
     assert refused.status_code == 403, refused.text
+    # Same tenant: a technician with workflows.run who can't see the record gets a 404 (lane B's
+    # review: the cross-tenant case alone would pass on RLS).
+    unseen = await world.call("GET", path, a, a.tech_b)
+    assert unseen.status_code == 404, unseen.text
     # Another tenant's admin can't see the record at all.
     b = world.b
     hidden = await world.call("GET", path, b, b.admin)
