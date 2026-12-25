@@ -83,6 +83,42 @@ async def test_vmqa_44_group_lead_and_department_head_reach_the_head_without_a_g
         a.tenant,
         uuid.UUID(item["id"]),
     )
+    await _head_is_told(world, item)
+
+
+async def test_vmqa_44_a_group_without_a_lead_still_reaches_the_department_head(
+    world: World,
+) -> None:
+    """VMQA-44 on the VM (INC-68): the incident had a group with no lead and a department with a
+    head. The lead's absence must not drop the head: group_head is the head alone."""
+    a = world.a
+    made = await world.call(
+        "POST",
+        "/organization/departments",
+        a,
+        a.admin,
+        json={"name": "Finance VMQA-44b", "head_id": str(a.lead)},
+    )
+    assert made.status_code == 201, made.text
+    group = await world.call(
+        "POST", "/organization/groups", a, a.admin, json={"name": "No lead VMQA-44"}
+    )
+    assert group.status_code == 201, group.text
+    assert group.json().get("lead_id") is None
+    item = await world.create(a, a.admin)
+    await world.sql(
+        "UPDATE work_items SET group_id = $1, department_id = $2 WHERE tenant_id = $3 AND id = $4",
+        uuid.UUID(group.json()["id"]),
+        uuid.UUID(made.json()["id"]),
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+    await _head_is_told(world, item)
+
+
+async def _head_is_told(world: World, item: dict[str, Any]) -> None:
+    """A notify node naming "group_head" reaches a.lead, the department's head."""
+    a = world.a
     flow = {
         "format": 1,
         "nodes": [
