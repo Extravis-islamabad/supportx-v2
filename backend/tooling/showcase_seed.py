@@ -1759,6 +1759,8 @@ class Report:
     articles: int = 0
     releases: int = 0
     assets: int = 0  # products, assets, holders, a loan and a group (showcase_assets)
+    # VMQA-33: seed assets whose serial someone else's asset holds (left alone, never made).
+    asset_clashes: list[str] = field(default_factory=list)
     stock: int = 0  # consumables, their stock, movements and minimum, a booking (WP-049b)
     audit: int = 0  # a running audit, started, with its marks (WP-049b s3)
     scans: int = 0  # scans of one asset through the discovery port (WP-049b s3)
@@ -1797,7 +1799,8 @@ async def _ensure_scans(settings: Settings, admin: Api, profile: Profile = SHOWC
             )
 
     try:
-        return await assets.ensure_scans(admin, record)
+        seeder = admin.headers[SEED_HEADER]
+        return await assets.ensure_scans(admin, record, seeder=uuid.UUID(seeder))
     finally:
         await database.dispose()
 
@@ -1857,21 +1860,33 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 sites,
                 signed_in[profile.requester.email],
                 signed_in[profile.new_starter.email],
+                seeder=signed_in[profile.admin.email],
+                clashes=report.asset_clashes,
             )
         if Step.STOCK in steps:
             report.stock = await assets.ensure_stock(
-                admin, profile.key, sites, signed_in[profile.requester.email]
+                admin,
+                profile.key,
+                sites,
+                signed_in[profile.requester.email],
+                seeder=signed_in[profile.admin.email],
             )
         if Step.AUDIT in steps:
             # WP-049b s3: a running audit with marks, and scans through the discovery port.
             report.audit = await assets.ensure_audit(
-                admin, profile.key, sites, signed_in[profile.technician.email]
+                admin,
+                profile.key,
+                sites,
+                signed_in[profile.technician.email],
+                seeder=signed_in[profile.admin.email],
             )
         if Step.SCANS in steps:
             report.scans = await _ensure_scans(settings, admin, profile)
         if Step.CMDB in steps:
             # WP-053: CIs and their relationships, so the map and the impact tab show real depth.
-            report.cmdb = await cmdb.ensure_cmdb(admin, profile.key, sites, groups)
+            report.cmdb = await cmdb.ensure_cmdb(
+                admin, profile.key, sites, groups, seeder=signed_in[profile.admin.email]
+            )
         if Step.PO_NUMBERING in steps:
             report.po_numbering = await ensure_po_numbering(admin)
         if Step.PURCHASING in steps:
@@ -2409,6 +2424,8 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f"  incidents made now: {report.incidents}; dashboard made now: {report.dashboard}\n"
         f"  articles made now: {report.articles}; releases made now: {report.releases}\n"
         f"  assets made now (products, assets, holders, a loan, a group): {report.assets}\n"
+        f"  assets left alone (their serial is someone else's asset):"
+        f" {', '.join(report.asset_clashes) or 'none'}\n"
         f"  stock made now (consumables, movements, a minimum, a booking): {report.stock}\n"
         f"  CMDB made now (types, CIs, relationships, views, subscribers, a rule): {report.cmdb}\n"
         f"  purchase order numbering set now (PO-YYYY-NNNN): {report.po_numbering}\n"
