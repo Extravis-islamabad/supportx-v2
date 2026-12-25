@@ -18,6 +18,7 @@ D-100 D8 conditions, the same for every caller:
 
 import base64
 import binascii
+import io
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -70,17 +71,39 @@ INLINE_IMAGE_TYPES = ("image/png", "image/jpeg")  # never SVG: it can point else
 INLINE_IMAGE_MAX = 2 * 1024 * 1024
 
 
+MAGIC = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+INLINE_IMAGE_MAX_PIXELS = 4096 * 4096  # a small file can declare a huge canvas (lane B, #1090)
+
+
 def inline_image(url: str) -> tuple[str, bytes] | None:
-    """A base64 PNG or JPEG data: URI's (type, bytes), or None (anything else stays refused)."""
+    """A base64 PNG or JPEG data: URI's (type, bytes), or None (anything else stays refused).
+
+    The bytes must be the type they claim (magic bytes) and of a sane canvas (header read only).
+    """
     for kind in INLINE_IMAGE_TYPES:
         prefix = f"data:{kind};base64,"
-        if url.startswith(prefix):
-            try:
-                body = base64.b64decode(url[len(prefix) :], validate=True)
-            except (binascii.Error, ValueError):
-                return None
-            return (kind, body) if len(body) <= INLINE_IMAGE_MAX else None
+        if not url.startswith(prefix):
+            continue
+        try:
+            body = base64.b64decode(url[len(prefix) :], validate=True)
+        except (binascii.Error, ValueError):
+            return None
+        if len(body) > INLINE_IMAGE_MAX or not body.startswith(MAGIC[kind]):
+            return None
+        return (kind, body) if _sane_canvas(body) else None
     return None
+
+
+def _sane_canvas(body: bytes) -> bool:
+    """The image's declared size is within the cap; read from its header, never decoded."""
+    from PIL import Image, UnidentifiedImageError  # noqa: PLC0415 - only when a logo is inlined
+
+    try:
+        with Image.open(io.BytesIO(body)) as image:
+            width, height = image.size
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return False
+    return 0 < width * height <= INLINE_IMAGE_MAX_PIXELS
 
 
 @cache

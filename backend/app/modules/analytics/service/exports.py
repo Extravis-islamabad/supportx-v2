@@ -535,7 +535,8 @@ class _Job:
             return Brand(plain_label("reports.pdf.mark", self.language))
         found = await report_brand(self.base)
         logo = None
-        if found.logo is not None and found.logo_type is not None:
+        # Only the types the PDF serves (PNG, JPEG): anything else is no logo, never a URL.
+        if found.logo is not None and found.logo_type in {"image/png", "image/jpeg"}:
             logo = f"data:{found.logo_type};base64,{base64.b64encode(found.logo).decode()}"
         return Brand(found.name, logo, found.colour)
 

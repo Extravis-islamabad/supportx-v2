@@ -11,6 +11,7 @@ What Haider asked for, each pinned here:
 """
 
 import base64
+import io
 import re
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -180,12 +181,35 @@ def test_every_word_is_escaped_and_the_footer_is_a_safe_css_string() -> None:
     assert '\\"; } body { display:none } \\3c script' in html  # one CSS string, escaped
 
 
+def _png(width: int, height: int) -> bytes:
+    from PIL import Image  # noqa: PLC0415 - a test image
+
+    out = io.BytesIO()
+    Image.new("RGB", (width, height)).save(out, format="PNG")
+    return out.getvalue()
+
+
 def test_only_an_inlined_png_or_jpeg_logo_is_served_never_svg_or_a_url() -> None:
-    png = base64.b64encode(b"\x89PNG\r\n\x1a\n").decode()
-    assert inline_image(f"data:image/png;base64,{png}") == ("image/png", b"\x89PNG\r\n\x1a\n")
+    small = _png(8, 8)
+    png = base64.b64encode(small).decode()
+    assert inline_image(f"data:image/png;base64,{png}") == ("image/png", small)
+    # Claims to be a JPEG but is a PNG; a header declaring a huge canvas (lane B, #1090).
+    assert inline_image(f"data:image/jpeg;base64,{png}") is None
+    huge = bytearray(small)
+    huge[16:24] = (100_000).to_bytes(4, "big") + (100_000).to_bytes(4, "big")  # IHDR size
+    assert inline_image("data:image/png;base64," + base64.b64encode(bytes(huge)).decode()) is None
     assert inline_image("data:image/svg+xml;base64,PHN2Zz4=") is None
     assert inline_image("data:image/png;base64,***") is None
     assert inline_image("http://169.254.169.254/logo.png") is None
+
+
+def test_control_characters_never_end_the_footer_s_css_string() -> None:
+    # "\r", "\f" and every C0 control end a CSS string: a tenant's footer can't add declarations.
+    sneaky = 'Confidential\r} @top-left { content: "owned"; } \f\x01\x7f'
+    html = report_html(compose(_inputs(footer=Footer(sneaky, "g", "s", "Page {page} of {pages}"))))
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert not any(c in style for c in "\r\f\x01\x7f")
+    assert '@top-left { content: \\"owned\\"' in style  # still inside the one CSS string
 
 
 def test_the_run_time_reads_as_the_app_writes_it() -> None:

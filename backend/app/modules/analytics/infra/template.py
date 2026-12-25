@@ -50,7 +50,10 @@ def header_colour(brand: str | None) -> str:
 def _css_string(text: str) -> str:
     """`text` as a CSS string literal (margin boxes take strings, not HTML)."""
     # Inside <style>: "<" and ">" as CSS escapes, so a tenant's text can never close the element.
-    safe = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    # Every C0 control (and DEL) becomes a space: "\n", "\r" and "\f" each end a CSS string
+    # (lane B, #1090), which would let a tenant's footer text add declarations.
+    plain = "".join(" " if ord(c) < 0x20 or ord(c) == 0x7F else c for c in text)  # noqa: PLR2004
+    safe = plain.replace("\\", "\\\\").replace('"', '\\"')
     return '"' + safe.replace("<", "\\3c ").replace(">", "\\3e ") + '"'
 
 
@@ -143,7 +146,7 @@ def _donut(chart: Chart) -> str:
             f"{centre - radius}"
         )
         rings.append(
-            f'<path d="{path}" fill="none" stroke="{s.colour or palette(index)}" '
+            f'<path d="{path}" fill="none" stroke="{escape(s.colour or palette(index))}" '
             f'stroke-width="{width}"/>'
         )
         start = end
