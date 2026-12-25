@@ -1421,6 +1421,8 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
 ) -> int:
     """Sixty incidents, each once (by subject and requester); returns how many were made now."""
     existing = {(i["subject"], i["requester_id"]) for i in await api.all_pages("/api/v1/incidents")}
+    # VMQA-56: each with its category ("Open by category" shows real ones, not "Not set").
+    categories = await history.category_ids(api)
     requesters = [people[p.email] for p in profile.people if p.user_type == "requester"]
     technicians: dict[str, list[str]] = {name: [] for name in groups}
     for person in profile.people:
@@ -1446,6 +1448,9 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
                 "impact": impact,
                 "channel": "phone" if n % 3 else "walk_up",
                 "description": f"<p>{subject}.</p>",
+                **history.known_id(
+                    "category_id", categories, history.category_code(subject, group)
+                ),
             },
             idempotency=profile.key("incident", str(n)),
         )

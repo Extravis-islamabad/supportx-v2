@@ -73,6 +73,15 @@ REQUEST_SUBJECTS: tuple[str, ...] = (
     "VPN access for a remote auditor",
     "Mobile phone for a branch manager",
 )
+# VMQA-56: the group each change belongs to ("Success rate by group"), by its subject.
+CHANGE_GROUPS: Mapping[str, str] = {
+    "Monthly operating system patching": "Service desk",
+    "Firewall rule update for the payments gateway": "Network and access",
+    "Antivirus definitions rollout": "Service desk",
+    "Branch router firmware upgrade": "Network and access",
+    "Certificate renewal on the web gateway": "Network and access",
+    "Database index maintenance on reporting": "Business applications",
+}
 CHANGE_SUBJECTS: tuple[str, ...] = (
     "Monthly operating system patching",
     "Firewall rule update for the payments gateway",
@@ -285,19 +294,72 @@ def _pick(options: Sequence[str], pick: int) -> str:
     return options[pick % len(options)]
 
 
-async def _categories(api: Api) -> list[str]:
-    """The incident categories' ids, leaves first (none when the tenant has none)."""
-    tree = await api.call("GET", "/api/v1/incidents/categories")
-    found: list[str] = []
-    stack = list(tree if isinstance(tree, list) else tree.get("items", []))
-    while stack:
-        node = stack.pop()
-        children = node.get("children") or []
-        if children:
-            stack.extend(children)
-        elif not node.get("disabled"):
-            found.append(str(node["id"]))
-    return sorted(found)
+# VMQA-56: each record's category from what it is about (the default tree's leaf codes,
+# work_items.domain.types.DEFAULT_CATEGORIES), else from its group: "Open by category" shows real
+# categories, never one "Not set". Words in the seed's English and Arabic subjects.
+CATEGORY_WORDS: tuple[tuple[str, str], ...] = (
+    ("wi-fi", "wifi"),
+    ("wifi", "wifi"),
+    ("vpn", "vpn"),
+    ("internet", "internet"),
+    ("الشبكة", "wired_network"),
+    ("network", "wired_network"),
+    ("phone extension", "wired_network"),
+    ("printer", "printer"),
+    ("الطابعة", "printer"),
+    ("password", "password"),
+    ("two-factor", "account"),
+    ("account", "account"),
+    ("access", "permissions"),
+    ("صلاحية", "permissions"),
+    ("outlook", "email"),
+    ("e-mail", "email"),
+    ("mailbox", "email"),
+    ("البريد", "email"),
+    ("teams", "office_apps"),
+    ("calendar", "office_apps"),
+    ("laptop", "laptop_or_desktop"),
+    ("desktop", "laptop_or_desktop"),
+    ("monitor", "peripheral"),
+    ("keyboard", "peripheral"),
+    ("headset", "peripheral"),
+    ("hdmi", "peripheral"),
+    ("phone", "phone_or_mobile"),
+    ("antivirus", "operating_system"),
+    ("update", "operating_system"),
+    ("erp", "business_app"),
+    ("crm", "business_app"),
+    ("dashboard", "business_app"),
+    ("expense", "business_app"),
+    ("payroll", "business_app"),
+)
+GROUP_CATEGORY: Mapping[str, str] = {
+    "Network and access": "wired_network",
+    "Business applications": "business_app",
+    "Service desk": "office_apps",
+}
+
+
+def known_id(field_name: str, known: Mapping[str, str], key: str | None) -> dict[str, str]:
+    """`{field_name: id}` when the tenant has the thing `key` names, else nothing sent."""
+    found = None if key is None else known.get(key)
+    return {} if found is None else {field_name: found}
+
+
+def category_code(subject: str, group: str) -> str | None:
+    """The default tree's leaf code a record is about: its words first, else its group's."""
+    text = subject.casefold()
+    for word, code in CATEGORY_WORDS:
+        if word in text:
+            return code
+    return GROUP_CATEGORY.get(group)
+
+
+async def category_ids(api: Api) -> dict[str, str]:
+    """The tenant's enabled incident categories by code (only the seeded nodes have one)."""
+    found = await api.call("GET", "/api/v1/incidents/categories")
+    nodes = found if isinstance(found, list) else found.get("items", [])
+    return {str(n["code"]): str(n["id"]) for n in nodes if n.get("code") and not n.get("disabled")}
 
 
 async def _incident(  # noqa: PLR0913 - the step's inputs, explicit
@@ -305,7 +367,7 @@ async def _incident(  # noqa: PLR0913 - the step's inputs, explicit
     *,
     rules: Rules,
     cast: Cast,
-    categories: Sequence[str],
+    categories: Mapping[str, str],
     sites: Sequence[str],
     planned: Planned,
     key: str,
@@ -324,7 +386,7 @@ async def _incident(  # noqa: PLR0913 - the step's inputs, explicit
             # A client chooses only these two (REQ-INC-005 AC3); the rest are set by entry points.
             "channel": ("phone", "walk_up")[planned.pick % 2],
             "description": f"<p>{planned.subject}.</p>",
-            **({"category_id": _pick(categories, planned.pick >> 3)} if categories else {}),
+            **known_id("category_id", categories, category_code(planned.subject, planned.group)),
             **({"site_id": _pick(sites, planned.pick >> 7)} if sites else {}),
         },
         idempotency=key,
@@ -545,6 +607,7 @@ async def _change(
             "requester_id": cast.approver,
             "change_type": "standard",
             "description": f"<p>{planned.subject}.</p>",
+            **known_id("group_id", cast.groups, CHANGE_GROUPS.get(planned.subject)),
         },
         idempotency=key,
     )
@@ -624,7 +687,7 @@ async def ensure_history(  # noqa: PLR0913 - the step's inputs, explicit
 ) -> HistoryMade:
     """Make every planned record not made before: incidents and requests worked, changes done."""
     made = HistoryMade()
-    categories = await _categories(api)
+    categories = await category_ids(api)
     # Every site the tenant has, whoever raises it (the coordinator: across all sites).
     sites = sorted(str(s["id"]) for s in await api.call("GET", "/api/v1/organization/sites"))
     items = [

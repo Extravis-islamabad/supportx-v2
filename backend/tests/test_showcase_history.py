@@ -178,3 +178,23 @@ def test_every_planned_breach_misses_its_target_in_working_time() -> None:
             for offset in (0, 4, 5):
                 worked = _working_hours(p.start, p.hours, week, offset)
                 assert worked > TARGET_WORKING_HOURS[p.priority], (p.key, week, offset, worked)
+
+
+def test_every_record_gets_a_real_category_and_every_change_a_group() -> None:
+    """VMQA-56: "Open by category" and "Success rate by group" showed only "Not set"."""
+    from app.modules.work_items.domain.types import DEFAULT_CATEGORIES  # noqa: PLC0415
+
+    leaves = {leaf for children in DEFAULT_CATEGORIES.values() for leaf in children}
+    for subject, group, *_ in (*seed.SUBJECTS, *history.INCIDENT_SUBJECTS):
+        assert history.category_code(subject, group) in leaves, subject
+    groups = {name for _, name, *_ in seed.SUBJECTS}
+    assert set(history.CHANGE_GROUPS) == set(history.CHANGE_SUBJECTS)
+    assert set(history.CHANGE_GROUPS.values()) <= groups
+
+
+def test_known_id_sends_only_what_the_tenant_has() -> None:
+    assert history.known_id("group_id", {"Service desk": "g1"}, "Service desk") == {
+        "group_id": "g1"
+    }
+    assert history.known_id("group_id", {"Service desk": "g1"}, "Elsewhere") == {}
+    assert history.known_id("category_id", {"vpn": "c1"}, None) == {}
