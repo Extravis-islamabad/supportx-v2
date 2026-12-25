@@ -52,7 +52,7 @@ import json
 import os
 import sys
 import uuid
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -86,6 +86,7 @@ from app.modules.work_items.service.work_items import apply_sla_from_creation
 from app.shared.api.idempotency import REPLAYED_HEADER
 from tooling import showcase_assets as assets
 from tooling import showcase_bank as bank
+from tooling import showcase_branding as branding
 from tooling import showcase_cmdb as cmdb
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_procurement as procurement
@@ -309,6 +310,7 @@ class Step(StrEnum):
     PURCHASING = "purchasing"
     # D-242: Northwind's own data (PKR, its roles, cost centres, products, Dell contract).
     BANK = "bank"
+    BRANDING = "branding"  # Haider 12-25: the bank's invented logo and colour (BANK profile only)
     BACKDATE = "backdate"  # step 5
     SLA_FROM_CREATION = "sla_from_creation"  # step 6
     FRESHEN = "freshen"  # step 7
@@ -388,7 +390,7 @@ SHOWCASE = Profile(
     session_limits=SESSION_LIMITS,
     purchasing_people=PURCHASING_PEOPLE,
     # Every step but the bank's own (D-242): a tenant-specific step is excluded here by name.
-    steps=frozenset(Step) - {Step.BANK},
+    steps=frozenset(Step) - {Step.BANK, Step.BRANDING},
 )
 # The tenants this seed may fill, by slug; any other slug is refused (D-242).
 
@@ -462,7 +464,7 @@ BANK = Profile(
     },
     # No incidents, knowledge, CMDB or assets yet (the rest of the bank's data comes from 9 Jan,
     # Haider 12-21); never PURCHASING, which would add the showcase's own contracts.
-    steps=frozenset({Step.PO_NUMBERING, Step.BANK}),
+    steps=frozenset({Step.PO_NUMBERING, Step.BANK, Step.BRANDING}),
     sign_in_titles={
         BANK_ADMIN.email: "IT systems administrator",
         BANK_BUYER.email: "Procurement officer (buyer)",
@@ -1798,6 +1800,35 @@ async def _ensure_scans(settings: Settings, admin: Api, profile: Profile = SHOWC
         await database.dispose()
 
 
+# How the branding step waits for its logo's malware scan: reading the file's state, at most a
+# minute (a test runs the scan sweep itself instead).
+BRANDING_WAIT: Callable[[Api], branding.WaitClean] = branding.polling
+
+
+def _uploader(
+    client: httpx.AsyncClient, admin: uuid.UUID, profile: Profile
+) -> Callable[[bytes, str], Awaitable[str]]:
+    """Upload one branding file as the seed's admin (the files API takes the raw body)."""
+
+    async def upload(content: bytes, name: str) -> str:
+        response = await client.post(
+            "/api/v1/files",
+            params={"owner_type": "branding", "owner_id": str(profile.tenant_id), "name": name},
+            content=content,
+            headers={
+                SEED_HEADER: str(admin),
+                "Content-Type": "image/png",
+                "Idempotency-Key": profile.key("branding", name),
+            },
+        )
+        if response.status_code >= 400:  # noqa: PLR2004 - HTTP error range
+            msg = f"the logo upload was refused: {response.status_code} {response.text[:300]}"
+            raise SeedError(msg)
+        return str(response.json()["id"])
+
+    return upload
+
+
 async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, flat, in run order
     settings: Settings,
     subjects: Mapping[str, str],
@@ -1909,6 +1940,19 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 vendor_names=procurement.VENDORS,
                 contracts=bank.CONTRACTS,
             )
+        if Step.BRANDING in steps:
+            # Haider 12-25: the bank's own logo and colour, once, never over its own branding.
+            try:
+                made = await branding.ensure_branding(
+                    admin,
+                    _uploader(client, signed_in[profile.admin.email], profile),
+                    profile.tenant_id,
+                    BRANDING_WAIT(admin),
+                )
+            except branding.BrandingError as stopped:
+                raise SeedError(str(stopped)) from stopped
+            if made:
+                report.purchasing.append(f"branding: logo and {branding.COLOUR}")
         report.admin_id = signed_in[profile.admin.email]
         if Step.SLA_FROM_CREATION in steps:
             # Only the seed's own incidents (lane C's shared definition), never others; step 6
