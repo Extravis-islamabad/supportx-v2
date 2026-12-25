@@ -25,6 +25,7 @@ from sqlalchemy import update
 from app.core.tenancy import TenantContext
 from app.modules import integrations
 from app.modules.discovery.domain import sources as rules
+from app.modules.discovery.infra import rest_pull
 from app.modules.discovery.infra.models import ImportSource
 from app.modules.discovery.service import runs, sources
 from app.modules.identity_access import rename_service_identity, set_service_identity_active
@@ -42,6 +43,8 @@ pytestmark = [pytest.mark.db, MODULE_LOOP]
 
 BASE = "/discovery/sources"
 SECRET = f"fake-epm-token-{uuid.uuid4().hex}"  # a stand-in's value, made per run
+# A REST source's settings (I3): an address on a test host; an API key through the credential.
+REST = {"url": "https://graph.example.test/v1.0/deviceManagement/managedDevices", "auth": "api_key"}
 
 
 @pytest.fixture(autouse=True)
@@ -63,6 +66,7 @@ def _body(**overrides: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON
         "mode": "add_update",
         "match_key": "serial_number",
         "mapping": ["serial_number", "name"],
+        "settings": REST,
         "schedule_minutes": 60,
     } | overrides
 
@@ -86,6 +90,25 @@ async def _set_secret(world: World, org: Org, row: dict[str, Any], value: str) -
         json={"secret_type": "api_token", "value": value},
         headers={"If-Match": f'"{row["version"]}"'},
     )  # fmt: skip
+
+
+async def _asset_rights(world: World, org: Org, row: dict[str, Any]) -> str:
+    """The admin gives the source's identity a role that may manage assets, never see money."""
+    made = await world.call(
+        "POST", "/roles", org, org.admin,
+        json={
+            "name": f"EPM import {uuid.uuid4().hex[:6]}",
+            "permissions": [
+                {"permission": "assets.view", "scope": "all"},
+                {"permission": "assets.manage", "scope": "all"},
+            ],
+        },
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    role = str(made.json()["id"])
+    given = await world.call("PUT", f"{BASE}/{row['id']}/run-as/roles/{role}", org, org.admin)
+    assert given.status_code in {200, 204}, given.text
+    return role
 
 
 async def _identity(world: World, org: Org, row: dict[str, Any]) -> dict[str, Any]:
@@ -149,10 +172,12 @@ async def test_a_source_is_checked_against_its_target_and_versioned(world: World
     assert problem(stale)[0] == 409
 
 
-async def test_settings_stay_empty_and_scope_is_bounded(world: World) -> None:
+async def test_settings_stay_closed_and_scope_is_bounded(world: World) -> None:
     """Lane B's #1069 review: a token pasted into settings would live on in field history."""
     a = world.a
-    pasted = await _add(world, a, settings={"headers": {"Authorization": "Bearer e2e-not-real"}})
+    pasted = await _add(
+        world, a, settings=REST | {"headers": {"Authorization": "Bearer e2e-not-real"}}
+    )
     assert pasted.status_code == 422, pasted.text
     assert field_codes(pasted) == {"settings": "import_source_settings_not_allowed"}
     big = await _add(world, a, scope={"x": "y" * 5000})
@@ -162,7 +187,7 @@ async def test_settings_stay_empty_and_scope_is_bounded(world: World) -> None:
     row = await _source(world, a, scope={"site": "HQ"})
     changed = await world.call(
         "PUT", f"{BASE}/{row['id']}", a, a.admin,
-        json=_body(name=row["name"], settings={"token": "e2e-not-real"}),
+        json=_body(name=row["name"], settings=REST | {"token": "e2e-not-real"}),
         headers={"If-Match": f'"{row["version"]}"'},
     )  # fmt: skip
     assert field_codes(changed) == {"settings": "import_source_settings_not_allowed"}
@@ -171,7 +196,8 @@ async def test_settings_stay_empty_and_scope_is_bounded(world: World) -> None:
         a.tenant,
         uuid.UUID(row["id"]),
     )
-    assert json.dumps(stored[0]["settings"]) in ("{}", '"{}"')  # nothing was kept
+    kept = stored[0]["settings"]
+    assert (json.loads(kept) if isinstance(kept, str) else kept) == REST  # nothing new was kept
 
 
 async def test_only_source_managers_reach_sources(world: World) -> None:
@@ -509,13 +535,16 @@ async def test_a_run_rechecks_its_identity_at_start_and_applies_nothing(world: W
     assert (done["status"], done["failure"]) == ("failed", rules.IDENTITY_INACTIVE)
 
 
-async def test_a_run_with_no_connector_yet_fails_labelled_never_pretends(world: World) -> None:
-    """I1 ships no reader: an honest, labelled failure until I2/I3 (the coordinator, 12-21)."""
+async def test_a_rest_run_with_no_credential_fails_labelled_and_never_calls_out(
+    world: World,
+) -> None:
+    """Every connector kind has a reader (I2, I3); a REST pull with no credential set fails
+    labelled before any call (the reader's own tests cover the calls)."""
     a = world.a
     row = await _source(world, a)
     run_id = (await _run_now(world, a, row)).json()["id"]
     done = await _process(world, a, run_id)
-    assert (done["status"], done["failure"]) == ("failed", rules.CONNECTOR_UNAVAILABLE)
+    assert (done["status"], done["failure"]) == ("failed", rest_pull.CREDENTIAL_MISSING)
     assert scheduling.reader_of("rest") is runs.read_source
     assert scheduling.reader_of("file_drop") is runs.read_source
 
@@ -529,7 +558,8 @@ async def test_a_removed_sources_queued_run_stops_at_start(world: World) -> None
     )
     assert gone.status_code == 204, gone.text
     done = await _process(world, a, run_id)
-    assert (done["status"], done["failure"]) == ("failed", runs.SOURCE_GONE)
+    # Removal asks the queued run to stop (WP-065 I2): it ends cancelled before reading anything.
+    assert (done["status"], done["failure"]) == ("cancelled", None)
 
 
 async def test_the_schedule_queues_due_sources_once_and_moves_them_on(world: World) -> None:

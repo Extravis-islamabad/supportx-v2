@@ -27,6 +27,7 @@ from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules import integrations, licensing
+from app.modules.discovery.domain import rest_pull
 from app.modules.discovery.domain import sources as rules
 from app.modules.discovery.events import ImportSourceChanged, SourceChange
 from app.modules.discovery.infra.models import ImportSource
@@ -47,6 +48,7 @@ from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Change, record_changes
 from app.shared.imports import domain as core
+from app.shared.imports import scheduling
 from app.shared.imports.ports import target as registered_target
 
 VIEW = "discovery.view"
@@ -144,7 +146,9 @@ async def _checked(
     ]
     problems += [
         _problem(p.field, p.code)
-        for p in rules.shape_problems(merged.get("scope") or {}, merged.get("settings") or {})
+        for p in rules.shape_problems(
+            merged.get("scope") or {}, merged.get("settings") or {}, merged.get("connector")
+        )
     ]
     if merged.get("connector") not in {k.value for k in rules.ConnectorKind}:
         problems.append(_problem("connector", core.UNKNOWN_VALUE))
@@ -163,6 +167,10 @@ async def _checked(
             _problem(field, code)
             for field, code in core.mapping_problems(mapping, fields, match_key)
         ]
+        if merged.get("connector") == rules.ConnectorKind.REST and not match_key:
+            # A REST pull can't resume mid-read: a restart reads from row 1 again, and only the
+            # match key keeps it from making a record twice (lane C's #1075; lane B's I3 #8).
+            problems.append(_problem("match_key", rest_pull.MATCH_KEY_REQUIRED))
     if problems:
         raise ValidationFailed(errors=problems)
     out = {key: values[key] for key in values}
@@ -255,19 +263,35 @@ async def update_source(
     if "name" in fields and await _name_taken(session, fields["name"], source_id):
         raise Conflict(code=NAME_TAKEN)
     before = _steering(current) | {"name": current.name}
+    current_enabled = bool(current.enabled)  # read before the update refreshes the row
     if "schedule_minutes" in fields or "enabled" in fields:
         fields["next_run_at"] = rules.next_run_at(
             datetime.now(UTC),
             fields.get("schedule_minutes", current.schedule_minutes),
             enabled=bool(fields.get("enabled", current.enabled)),
         )
+    forget = current.credential_ref is not None and rules.credential_cleared(
+        before, {**before, **{k: v for k, v in fields.items() if k in ("connector", "settings")}}
+    )
+    if forget:
+        # Same transaction as the edit: the old token never meets the new address (I2 cond. 1).
+        await integrations.forget_connector_secrets(
+            session, owner_kind=OWNER_KIND, owner_id=current.id
+        )
+        fields["credential_ref"] = None
     row = await repository.update(source_id, expected_version=expected_version, changes=fields)
+    if current_enabled and not row.enabled:
+        # Paused: a run already going stops at its next batch, a queued one at once (lane B's
+        # I2 condition, "removed or paused"), in this same transaction.
+        await scheduling.cancel_source_runs(session, row.id, tenant_id=row.tenant_id)
     after = _steering(row) | {"name": row.name}
     changes = [
         Change(name, _json(before[name]), _json(after[name]))
         for name in ("name", *rules.STEERING_FIELDS)
         if before[name] != after[name]
     ]
+    if forget:
+        changes.append(Change("credential", "set", None))  # by state only, never a value
     if before["name"] != after["name"]:
         await rename_service_identity(
             session, row.service_identity_id, name=rules.identity_name(row.name), source="import"
@@ -288,7 +312,7 @@ async def update_source(
 
 
 def _json(value: object) -> Any:  # noqa: ANN401 - a JSON value for history
-    """A steering value as history keeps it (settings stay empty until I2/I3; scope is bounded)."""
+    """A steering value as history keeps it (settings hold no secret, by their closed lists)."""
     return value
 
 
@@ -301,6 +325,8 @@ async def remove_source(
     credential outlive it. Its past runs stay with the core (their own retention, ADR-061 §10).
     """
     row = await SourceRepository(session).soft_delete(source_id, expected_version=expected_version)
+    # A run already going stops at its next batch, a queued one at its first (lane B's I2 rule).
+    await scheduling.cancel_source_runs(session, row.id, tenant_id=row.tenant_id)
     await set_service_identity_active(
         session, row.service_identity_id, active=False, source="import"
     )
@@ -372,6 +398,10 @@ async def set_credential(  # noqa: PLR0913 - the source, its version and the sec
     problems: list[FieldError] = []
     if not 1 <= len(secret) <= CREDENTIAL_MAX:
         problems.append(_problem("value", "invalid_value"))
+    elif rest_pull.credential_problem(secret) is not None:
+        # Sent in a header: a line break or NUL inside it is refused here, with a label, as
+        # well as by egress when sending (lane B's I3 condition 7). Ends are already stripped.
+        problems.append(_problem("value", rest_pull.CREDENTIAL_INVALID))
     if secret_type not in {t.value for t in CREDENTIAL_TYPES}:
         problems.append(_problem("secret_type", core.UNKNOWN_VALUE))
     if problems:

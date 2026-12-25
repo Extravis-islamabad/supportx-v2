@@ -1,0 +1,46 @@
+{
+  "@odata.context": "https://graph.example.test/v1.0/$metadata#deviceManagement/managedDevices",
+  "value": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "deviceName": "FAKE-LAPTOP-001",
+      "managedDeviceOwnerType": "company",
+      "enrolledDateTime": "2026-03-02T08:15:00Z",
+      "lastSyncDateTime": "2026-12-23T22:40:11Z",
+      "operatingSystem": "Windows",
+      "osVersion": "10.0.22631.4602",
+      "complianceState": "compliant",
+      "manufacturer": "Example Devices",
+      "model": "Example Book 14",
+      "serialNumber": "FAKE-SN-0001",
+      "userPrincipalName": "user.one@contoso.example.test",
+      "wiFiMacAddress": "00005E005301",
+      "ethernetMacAddress": null,
+      "totalStorageSpaceInBytes": 512110190592,
+      "freeStorageSpaceInBytes": 201326592000,
+      "isEncrypted": true,
+      "azureADDeviceId": "00000000-0000-4000-8000-0000000000a1"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "deviceName": "FAKE-DESKTOP-002",
+      "managedDeviceOwnerType": "company",
+      "enrolledDateTime": "2025-11-20T10:00:00Z",
+      "lastSyncDateTime": "2026-12-24T06:05:42Z",
+      "operatingSystem": "Windows",
+      "osVersion": "10.0.19045.5247",
+      "complianceState": "noncompliant",
+      "manufacturer": "Example Devices",
+      "model": "Example Tower 7",
+      "serialNumber": "FAKE-SN-0002",
+      "userPrincipalName": "user.two@contoso.example.test",
+      "wiFiMacAddress": null,
+      "ethernetMacAddress": "00005E005302",
+      "totalStorageSpaceInBytes": 1024209543168,
+      "freeStorageSpaceInBytes": 700000000000,
+      "isEncrypted": false,
+      "azureADDeviceId": "00000000-0000-4000-8000-0000000000a2"
+    }
+  ],
+  "@odata.nextLink": "https://graph.example.test/v1.0/deviceManagement/managedDevices?$top=2&$skiptoken=fake-skiptoken-for-tests"
+}

@@ -160,6 +160,7 @@ export const ar: LabelResource = {
   'notification_event.cmdb_ci.state_changed': 'تغيرت حالة عنصر تهيئة',
   'notification_event.connector.failing': 'توقف الموصل عن العمل',
   'notification_event.connector.recovered': 'عاد الموصل إلى العمل',
+  'notification_event.contract.entitlement_low': 'بلغ بند في عقد تملكه أو تتابعه حدّ التنبيه',
   'notification_event.contract.renewal_due': 'حان موعد تجديد عقد تملكه أو تتابعه',
   'notification_event.contract.renewed': 'جُدّد عقد تملكه أو تتابعه',
   'notification_event.custom_field.seal_paused': 'توقف ختم قيم حقل حساس',
@@ -582,6 +583,12 @@ export const ar: LabelResource = {
     'مرحبًا {{ recipient.name }}،\n\nعاد {{ record.title }} إلى العمل. لا حاجة إلى أي إجراء آخر.',
   'notification_template.connector.recovered.in_app': 'عاد {{ record.title }} إلى العمل',
   'notification_template.connector.recovered.subject': 'عاد {{ record.title }} إلى العمل',
+  'notification_template.contract.entitlement_low.body':
+    'مرحبًا {{ recipient.name }}،\n\nاستُخدم {{ contract_line.percent }}% من "{{ contract_line.description }}" في العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} خلال هذه الفترة.',
+  'notification_template.contract.entitlement_low.in_app':
+    '{{ contract_line.description }}: استُخدم {{ contract_line.percent }}%',
+  'notification_template.contract.entitlement_low.subject':
+    'استُخدم {{ contract_line.percent }}%: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
     'مرحبًا {{ recipient.name }}،\n\nينتهي العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} في {{ contract.ends_on }}، بعد {{ contract.days_left }} يومًا. جدّده أو اتركه ينتهي.',
   'notification_template.contract.renewal_due.in_app':
@@ -1136,6 +1143,8 @@ export const ar: LabelResource = {
   'notification_variable.contract.days_left': 'العقد › الأيام المتبقية',
   'notification_variable.contract.ends_on': 'العقد › ينتهي',
   'notification_variable.contract.vendor': 'العقد › المورّد',
+  'notification_variable.contract_line.description': 'بند العقد › الوصف',
+  'notification_variable.contract_line.percent': 'بند العقد › النسبة المستخدمة',
   'notification_variable.conversation.author': 'الرد أو الملاحظة › الكاتب',
   'notification_variable.conversation.excerpt': 'الرد أو الملاحظة › النص',
   'notification_variable.custom_field.direction': 'الحقل المخصص › ما كان قيد التشغيل',

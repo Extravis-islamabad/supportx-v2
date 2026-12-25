@@ -95,6 +95,22 @@ class ContractRenewalDue(DomainEvent):
     days: int
 
 
+class ContractEntitlementLow(DomainEvent):
+    """A contract line's entitlement reached its alert percent this period (B6; REQ-CON-009 AC2).
+
+    Once per line and period. The owner and the people the contract names are told through the
+    notification engine. IDs and the percent used only (never a cost).
+    """
+
+    event_type: ClassVar[str] = "procurement.contract.entitlement_low"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "contract"
+
+    contract_id: uuid.UUID
+    line_id: uuid.UUID
+    percent: int
+
+
 PurchaseOrderChange = Literal[
     "created", "updated", "status_changed", "deleted", "restored", "lines_changed"
 ]
@@ -189,6 +205,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ContractChanged,
     ContractTypeChanged,
     ContractRenewalDue,
+    ContractEntitlementLow,
     PurchaseOrderChanged,
     ProcurementSettingsChanged,
     PoReceiptRecorded,

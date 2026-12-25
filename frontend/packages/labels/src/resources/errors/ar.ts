@@ -50,6 +50,8 @@ export const ar: LabelResource = {
   'errors.api_key_not_allowed': 'لا يمكن استخدام مفاتيح API هنا: سجّل الدخول عبر المتصفح.',
   'errors.api_key_not_found': 'مفتاح API هذا غير موجود أو ليس لك.',
   'errors.api_key_owner_inactive': 'مالك مفتاح API هذا لم يعد نشطًا.',
+  'errors.api_key_owner_managed':
+    'هذا المفتاح يخص هوية موصل أو سير عمل أو مصدر استيراد، ولا يمكنها حمل مفاتيح API. أنشئ مفتاحًا لحساب خدمة بدلًا من ذلك.',
   'errors.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.api_key_revoked': 'تم إبطال مفتاح API هذا.',
   'errors.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
@@ -339,6 +341,8 @@ export const ar: LabelResource = {
   'errors.contract_cannot_renew': 'لا يُجدَّد إلا عقد محدد المدة نشط أو منتهٍ.',
   'errors.contract_closed': 'هذا العقد {{status}} ولا يمكن تغييره.',
   'errors.contract_has_children': 'توجد عقود أخرى هذا العقد أصل لها ({{children}}). غيّرها أولًا.',
+  'errors.contract_line_not_found': 'لم يعد هذا البند موجودًا.',
+  'errors.contract_line_work_not_found': 'لم يعد هذا العمل على هذا البند.',
   'errors.contract_not_found': 'هذا العقد غير موجود أو تم حذفه.',
   'errors.contract_type_built_in': 'لا يمكن إزالة نوع عقد مدمج؛ أوقفه بدلًا من ذلك.',
   'errors.contract_type_exists': 'يوجد نوع عقد بهذا الرمز بالفعل.',
@@ -354,6 +358,7 @@ export const ar: LabelResource = {
     'يستخدم عقدان هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
   'errors.contract_type_in_use_zero': 'لا يستخدم أي عقد هذا النوع.',
   'errors.contract_type_not_found': 'نوع العقد هذا غير موجود أو أُزيل.',
+  'errors.contract_work_unavailable': 'لا يمكن احتساب استخدام العقد الآن. حاول بعد قليل.',
   'errors.conversation_entry_not_found': 'لم يعد هذا الرد أو الملاحظة موجودًا.',
   'errors.copy_reference': 'نسخ المرجع',
   'errors.cost_centre_in_use_few':
@@ -502,6 +507,8 @@ export const ar: LabelResource = {
   'errors.field.api_key_ip_range_required':
     'تطلب هذه المؤسسة أن تحدد كل مفتاح جديد العناوين التي يمكن استخدامه منها.',
   'errors.field.api_key_name_invalid': 'أدخل اسمًا لا يتجاوز 100 حرف.',
+  'errors.field.api_key_owner_managed':
+    'هذه الهوية تخص موصلًا أو سير عمل أو مصدر استيراد ولا يمكنها حمل مفتاح API. استخدم حساب خدمة.',
   'errors.field.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.field.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
   'errors.field.approval_limit_no_approvers': 'تحتاج كل مرحلة من 1 إلى 20 موافِقًا.',
@@ -650,6 +657,13 @@ export const ar: LabelResource = {
   'errors.field.contract_auto_renew_fixed_only': 'لا يُجدَّد تلقائيًا إلا عقد محدد المدة.',
   'errors.field.contract_end_before_start': 'يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.',
   'errors.field.contract_end_required': 'يحتاج العقد محدد المدة إلى تاريخ انتهاء.',
+  'errors.field.contract_line_call_outs_whole': 'الزيارات أعداد صحيحة.',
+  'errors.field.contract_line_entitlement_without_unit':
+    'اختر ما يحتسبه الاستحقاق، أو اترك الكمية فارغة.',
+  'errors.field.contract_line_work_full':
+    'يضم هذا البند {{max}} حادثة بالفعل، وهو أقصى ما يحسبه البند الواحد. أضف بندًا آخر للمزيد.',
+  'errors.field.contract_line_work_linked': 'هذه الحادثة موجودة على هذا البند بالفعل.',
+  'errors.field.contract_line_work_not_found': 'اختر حادثة يمكنك فتحها.',
   'errors.field.contract_open_term_has_end': 'العقد مفتوح المدة ليس له تاريخ انتهاء.',
   'errors.field.contract_parent_loop': 'لا يمكن أن يكون العقد أصلًا لنفسه، مباشرة أو عبر عقود أخرى.',
   'errors.field.contract_reminder_days_range': 'كل تذكير عدد صحيح من الأيام، من 1 إلى 3650.',
@@ -791,11 +805,24 @@ export const ar: LabelResource = {
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
+  'errors.field.import_rest_match_key_required':
+    'اختر طريقة مطابقة السجلات الموجودة: يحتاجها مصدر REST حتى لا يضيف التشغيل المكرر سجلًا مرتين.',
+  'errors.field.import_rest_query_not_allowed':
+    'لا يُسمح في العنوان إلا بـ $select و$filter و$top (من 1 إلى 1000) و$orderby و$count. أي شيء آخر، مثل مفتاح أو توقيع، يوضع في بيانات الاعتماد.',
+  'errors.field.import_rest_setting_not_for_auth':
+    'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
+  'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
   'errors.field.import_source_scope_too_large': 'النطاق كبير جدًا. اجعله قصيرًا وبسيطًا.',
+  'errors.field.import_source_setting_invalid': 'هذه القيمة ليست من الخيارات المسموح بها.',
+  'errors.field.import_source_setting_required': 'املأ هذا الحقل.',
   'errors.field.import_source_settings_not_allowed':
     'لا يقبل هذا المصدر إعدادات بعد. ضع أي سرّ في بيانات اعتماد المصدر بدلًا من ذلك.',
+  'errors.field.import_source_url_invalid':
+    'أدخل عنوانًا يبدأ بـ https:// دون اسم مستخدم أو كلمة مرور أو جزء بعد #.',
+  'errors.field.import_source_url_query_not_allowed':
+    'احذف الجزء الذي بعد ?. استخدم بيانات الاعتماد لأي رمز.',
   'errors.field.import_target_unknown': 'لا يمكن استيراد هذا النوع من السجلات هنا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
@@ -1288,6 +1315,30 @@ export const ar: LabelResource = {
     'تعذرت قراءة مجموعات تسجيل الدخول الآن. حاول تسجيل الدخول مرة أخرى بعد قليل.',
   'errors.import_cell_too_long': 'إحدى خلايا الملف طويلة جدًا.',
   'errors.import_connector_unavailable': 'لا يمكن لاتصال هذا المصدر القراءة بعد. اطلب من المسؤول.',
+  'errors.import_file_drop_blocked':
+    'هذا العنوان غير مسموح به من هنا. اطلب من مسؤول التثبيت السماح بمضيفه.',
+  'errors.import_file_drop_credential_type':
+    'لا يستخدم الملف المجدول إلا رمز API. اضبط بيانات الاعتماد مرة أخرى كرمز API.',
+  'errors.import_file_drop_credential_unreadable':
+    'تعذّرت قراءة بيانات الاعتماد المحفوظة هنا، لذا لم يُجلب الملف. اضبط بيانات الاعتماد مرة أخرى.',
+  'errors.import_file_drop_empty': 'لا توجد صفوف في الملف تحت صف العناوين.',
+  'errors.import_file_drop_encoded': 'أرسل الخادم الملف مضغوطًا. اطلب تقديمه دون ضغط.',
+  'errors.import_file_drop_encoding': 'الملف ليس بترميز النص المختار لهذا المصدر.',
+  'errors.import_file_drop_fetch_failed': 'تعذّر جلب الملف.',
+  'errors.import_file_drop_format_mismatch':
+    'الملف ليس من النوع المختار لهذا المصدر (CSV أو Excel).',
+  'errors.import_file_drop_http_status': 'رفض الخادم إرسال الملف.',
+  'errors.import_file_drop_infected': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_file_drop_insecure': 'يجب أن يصل الملف عبر اتصال آمن (https).',
+  'errors.import_file_drop_invalid': 'لا يمكن استخدام عنوان الملف.',
+  'errors.import_file_drop_redirect':
+    'أرسل الخادم الملف إلى مكان آخر. استخدم العنوان النهائي للملف.',
+  'errors.import_file_drop_scanner_unavailable':
+    'تعذّر على فاحص الفيروسات فحص الملف، لذا لم تتم قراءته. ستتم المحاولة في التشغيل التالي.',
+  'errors.import_file_drop_timeout': 'استغرق الخادم وقتًا طويلًا لإرسال الملف.',
+  'errors.import_file_drop_tls': 'تعذّر الوثوق بشهادة الخادم.',
+  'errors.import_file_drop_too_large': 'الملف أكبر مما يسمح به الاستيراد.',
+  'errors.import_file_drop_unreachable': 'تعذّر الوصول إلى الخادم.',
   'errors.import_file_empty': 'لا يحتوي الملف على صفوف.',
   'errors.import_file_not_readable':
     'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel (.xlsx) وحاول مرة أخرى.',
@@ -1296,6 +1347,38 @@ export const ar: LabelResource = {
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
   'errors.import_identity_inactive': 'هوية التشغيل لهذا المصدر معطلة، لذا لم يُستورد شيء.',
   'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
+  'errors.import_rest_blocked': 'عنوان واجهة API على شبكة لا يُسمح للاستيراد بالوصول إليها.',
+  'errors.import_rest_credential_missing': 'عيّن سر المصدر قبل تشغيله.',
+  'errors.import_rest_credential_type':
+    'السر المحفوظ ليس من النوع المناسب لطريقة تسجيل الدخول هذه.',
+  'errors.import_rest_credential_unreadable':
+    'تعذّرت قراءة السر المحفوظ هنا، فلم يُطلب شيء. عيّنه مرة أخرى.',
+  'errors.import_rest_deadline': 'استغرق التشغيل أكثر من 10 دقائق وتوقف.',
+  'errors.import_rest_encoded': 'أرسلت واجهة API إجابتها مضغوطة. اطلبها دون ضغط.',
+  'errors.import_rest_fetch_failed': 'تعذّرت قراءة واجهة API.',
+  'errors.import_rest_http_status': 'رفضت واجهة API الطلب.',
+  'errors.import_rest_insecure': 'يجب الوصول إلى واجهة API عبر اتصال آمن (https).',
+  'errors.import_rest_invalid': 'لا يمكن استخدام عنوان واجهة API.',
+  'errors.import_rest_items_missing': 'لم يُعثر على قائمة سجلات في الموضع الذي يحدده المصدر.',
+  'errors.import_rest_next_link_invalid': 'لا يمكن استخدام عنوان الصفحة التالية من واجهة API.',
+  'errors.import_rest_next_link_loop': 'أرسلت واجهة API عنوان صفحة سبق أن أرسلته، فتوقف التشغيل.',
+  'errors.import_rest_next_link_origin':
+    'وجّهت واجهة API الصفحة التالية إلى خادم آخر، فتوقف التشغيل دون إرسال بيانات الاعتماد إليه.',
+  'errors.import_rest_not_json': 'لم تكن إجابة واجهة API بصيغة JSON.',
+  'errors.import_rest_rate_limited':
+    'طلبت واجهة API الإبطاء مرارًا، فتوقف التشغيل. سيعمل مجددًا في موعده التالي.',
+  'errors.import_rest_redirect':
+    'حاولت واجهة API توجيه التشغيل إلى مكان آخر. استخدم العنوان النهائي.',
+  'errors.import_rest_timeout': 'استغرقت واجهة API وقتًا طويلًا للإجابة.',
+  'errors.import_rest_tls': 'تعذّر الوثوق بشهادة واجهة API.',
+  'errors.import_rest_token_invalid': 'تعذّر استخدام إجابة خادم تسجيل الدخول.',
+  'errors.import_rest_token_refused': 'رفض خادم تسجيل الدخول معرّف العميل أو السر.',
+  'errors.import_rest_too_deep': 'إجابة واجهة API متداخلة بعمق يمنع قراءتها.',
+  'errors.import_rest_too_large': 'أرسلت واجهة API بيانات أكثر مما يسمح به تشغيل واحد.',
+  'errors.import_rest_too_many_columns': 'تحتوي السجلات على حقول أكثر مما يسمح به الاستيراد.',
+  'errors.import_rest_too_many_pages': 'أرسلت واجهة API صفحات أكثر مما يسمح به تشغيل واحد.',
+  'errors.import_rest_unauthorized': 'رفضت واجهة API بيانات الاعتماد.',
+  'errors.import_rest_unreachable': 'تعذّر الوصول إلى واجهة API.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
@@ -1310,6 +1393,8 @@ export const ar: LabelResource = {
   'errors.import_source_no_credential': 'لم تُعيَّن بيانات اعتماد لهذا المصدر بعد.',
   'errors.import_source_not_found': 'لم يعد مصدر الاستيراد هذا موجودًا.',
   'errors.import_source_paused': 'هذا المصدر متوقف. شغّله لتتمكن من تشغيله.',
+  'errors.import_source_setting_invalid':
+    'لم تعد إعدادات ملف هذا المصدر صالحة. عدّل المصدر واحفظه مرة أخرى.',
   'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
   'errors.import_target_unavailable': 'لم يعد هذا النوع من الاستيراد متاحاً.',
   'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',

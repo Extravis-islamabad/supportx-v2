@@ -1,0 +1,1 @@
+{"error": {"code": "TooManyRequests", "message": "fake message for tests", "innerError": {"request-id": "00000000-0000-4000-8000-0000000000e2", "date": "2026-12-24T10:00:00"}}}

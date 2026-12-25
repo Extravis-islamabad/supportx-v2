@@ -186,8 +186,12 @@ async def test_req_int_019_ac3_another_address_is_refused_and_written_down(bff: 
         assert _code(await api.get("/api/v1/users")) == (403, "api_key_ip_refused")
     conn = await asyncpg.connect(bff.db.admin_url)
     try:
+        # This test's own tenant: the database is shared by the session's tests, and another
+        # file's refused key (test_service_accounts_and_key_policy) is written down there too.
         rows = await conn.fetch(
             "SELECT action, object_id FROM audit_entries WHERE action = 'api_key.refused'"
+            " AND tenant_id = $1",
+            bff.tenants[0],
         )
     finally:
         await conn.close()
@@ -325,20 +329,36 @@ async def _service_identity(world: Bff, name: str, *, status: str = "active") ->
         await conn.close()
 
 
-async def test_peo_14_key_managers_choose_owners_from_the_service_identities(bff: Bff) -> None:  # noqa: F811
-    """The owner picker's own list: active service identities only, never people (WP-040 s2)."""
-    jira = await _service_identity(bff, "Jira connector")
+async def test_peo_14_key_managers_choose_owners_from_the_service_accounts(bff: Bff) -> None:  # noqa: F811
+    """The owner picker's own list: active, OWNED service accounts only, never people (WP-040 s2).
+
+    Changed 12-24 (lane A's I3 finding): a connector's, workflow's or import source's own identity
+    has no owner and is managed on its own screen. It is no longer offered, and a key for it is
+    refused, since such a key would act over the API with that identity's roles.
+    """
+    jira = await _service_identity(bff, "Jira connector")  # ownerless: a connector's own
     await _service_identity(bff, "Removed connector", status="disabled")
     csrf = await _signed_in(bff)
+    me = str((await bff.me()).json()["user"]["id"])
+    account = await bff.client.post(
+        "/api/v1/service-accounts",
+        json={"name": "Nightly sync", "description": "Pulls tickets", "owner_id": me},
+        headers={"X-CSRF-Token": csrf, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert account.status_code == 201, account.text
+    owned = account.json()["id"]
     listed = await bff.client.get("/api/v1/api-keys/owners")
     assert listed.status_code == 200, listed.text
-    assert listed.json() == [{"id": str(jira), "display_name": "Jira connector"}]
-    # The one offered is the one the server accepts.
-    made = await _make(bff, csrf, owner_id=str(jira))
+    assert listed.json() == [{"id": owned, "display_name": "Nightly sync"}]
+    # The one offered is the one the server accepts; the connector's own is refused.
+    made = await _make(bff, csrf, owner_id=owned)
     assert made.status_code == 201, made.text
+    refused = await _make(bff, csrf, owner_id=str(jira))
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["errors"][0]["code"] == "api_key_owner_managed"
     # The people list still never shows them.
     people = await bff.client.get("/api/v1/users")
-    assert str(jira) not in {p["id"] for p in people.json()["items"]}
+    assert {str(jira), owned}.isdisjoint({p["id"] for p in people.json()["items"]})
 
 
 async def test_peo_14_only_key_managers_see_the_service_identities(bff: Bff) -> None:  # noqa: F811

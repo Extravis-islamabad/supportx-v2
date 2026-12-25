@@ -493,6 +493,28 @@ describe('console: changes', () => {
     });
   });
 
+  it('VMQA-49: every tab the change shows opens when chosen (none falls back to Details)', async () => {
+    window.history.pushState({}, '', `/changes/${CHG_ID}`);
+    api();
+    render(<App />);
+    const tabs = await screen.findByTestId('change-tabs');
+    const keys = [...tabs.querySelectorAll('[data-node-key]')].map(
+      (node) => node.getAttribute('data-node-key') ?? '',
+    );
+    expect(keys).toContain('cis'); // the CMDB is licensed here: the tab VMQA-49 lost
+    for (const key of keys) {
+      const tab = tabs.querySelector(`[data-node-key="${key}"] .ant-tabs-tab-btn`);
+      if (tab === null) throw new Error(`no tab ${key}`);
+      fireEvent.click(tab);
+      await waitFor(() => {
+        expect(tabs.querySelector('.ant-tabs-tab-active')?.getAttribute('data-node-key')).toBe(key);
+      });
+      expect(new URLSearchParams(window.location.search).get('tab')).toBe(
+        key === 'details' ? null : key,
+      );
+    }
+  });
+
   it('template A: the rail, one primary move, and a plan the move needs is named, not typed', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     api();
