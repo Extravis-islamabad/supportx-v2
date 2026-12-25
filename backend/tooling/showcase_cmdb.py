@@ -39,18 +39,20 @@ The seed rules (as showcase_assets):
   while the technician role has no CI rule at all.
 """
 
+import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from tooling import showcase_assets as assets
 from tooling.showcase_lane_a import Api
 
 BASE = "/api/v1/cmdb"
 RULES = "/api/v1/resource-access/rules"
 NARROWED_ROLE = "technician"
 CEILING = "high"  # the technician role sees CIs up to `high`; `critical` ones are restricted
-FROM_ASSET_TAG = "SX-LAP-001"  # the finance laptop (showcase_assets)
+FROM_ASSET_REF = "SX-LAP-001"  # the finance laptop (showcase_assets' ref, found by its serial)
 FROM_ASSET_TYPE = "workstation"
 FROM_ASSET_LINK = "Distribution switch floor 2"  # the laptop's switch port
 
@@ -415,18 +417,20 @@ async def _subscribers(run: Run, units: Mapping[str, Mapping[str, str]]) -> int:
     return made
 
 
-async def _from_asset(run: Run) -> int:
+async def _from_asset(run: Run, seeder: uuid.UUID) -> int:
     """One CI from the finance laptop, linked to its switch: once, while the asset has no CI."""
     if FROM_ASSET_TYPE not in run.types:
         return 0
-    found = [a for a in await run.api.all_pages("/api/v1/assets") if a.get("tag") == FROM_ASSET_TAG]
+    # VMQA-33: the seed's own laptop, found by its serial (its tag is the server's number now).
+    laptop = (await assets.seen(run.api, seeder)).rows.get(FROM_ASSET_REF)
+    found = [] if laptop is None else [laptop]
     if not found or any(str(r.get("asset_id")) == str(found[0]["id"]) for r in run.rows.values()):
         return 0  # no such asset, or it has its CI already (a replayed create counts nothing)
     answer = await run.api.call(
         "POST",
         f"{BASE}/cis/from-assets",
         json={"asset_ids": [found[0]["id"]], "type_id": run.types[FROM_ASSET_TYPE]},
-        idempotency=run.key("cmdb", "from-asset", FROM_ASSET_TAG),
+        idempotency=run.key("cmdb", "from-asset", FROM_ASSET_REF),
     )
     created = answer["created"]
     if not created:
@@ -464,8 +468,13 @@ async def ensure_cmdb(
     seed_key: Callable[..., str],
     sites: Mapping[str, str],
     groups: Mapping[str, str],
+    *,
+    seeder: uuid.UUID,
 ) -> int:
-    """Types, CIs, links, views, subscribers, a CI from an asset, a rule: things made now."""
+    """Types, CIs, links, views, subscribers, a CI from an asset, a rule: things made now.
+
+    `seeder`: the person the seed acts as; the CI is made only from the asset they made.
+    """
     types, made = await _types(api, seed_key)
     run = Run(api, seed_key, types, {}, set())
     made += await _cis(run, sites, groups)
@@ -476,5 +485,5 @@ async def ensure_cmdb(
     }
     units = {"department": departments, "site": dict(sites), "group": dict(groups)}
     made += await _subscribers(run, units)
-    made += await _from_asset(run)
+    made += await _from_asset(run, seeder)
     return made + await _restricted(api, seed_key)

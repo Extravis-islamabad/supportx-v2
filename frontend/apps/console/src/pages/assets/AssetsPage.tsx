@@ -107,7 +107,7 @@ const OWN_WIDTHS: Record<string, number> = {
   name: 220,
   user: 160,
   department: 170,
-  parent: 160, // "Parent asset" and a tag like SX-LAP-001 whole (QA 12-13 C-10)
+  parent: 160, // "Parent asset" and a tag like AST-10001 whole (QA 12-13 C-10)
   product: 190,
   type: 150,
   site: 180,
