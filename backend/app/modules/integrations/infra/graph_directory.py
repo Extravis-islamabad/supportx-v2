@@ -19,7 +19,7 @@ from typing import Any
 
 import httpx
 
-from app.modules.integrations.domain.directory import PAGE_SIZE
+from app.modules.integrations.domain.directory import GROUP_BATCH, PAGE_SIZE
 from app.modules.integrations.infra.oauth import (
     OAUTH_CERTIFICATE_INVALID,
     OAUTH_CLIENT_REJECTED,
@@ -150,13 +150,21 @@ class GraphDirectory:
         return self._rounds(f"{self._base}/users/delta", {"$select": select})
 
     def groups(self, link: str | None, group_ids: Sequence[str]) -> AsyncIterator[DeltaPage]:
-        """Changed members of the given groups since `link` (`members@delta` on each group)."""
+        """Changed members of one batch of groups since `link` (`members@delta` on each group).
+
+        Graph's group delta filter is `id eq 'a' or id eq 'b'` with at most GROUP_BATCH IDs; the
+        caller batches (`domain.directory.group_batches`) and keeps one delta link per batch.
+        """
+        if len(group_ids) > GROUP_BATCH:
+            msg = f"at most {GROUP_BATCH} groups per delta request"
+            raise ValueError(msg)
         if link is not None:
             return self._rounds(self._own(link), None)
-        ids = ",".join(f"'{g}'" for g in group_ids if _is_graph_id(g))
+        ids = " or ".join(f"id eq '{g}'" for g in group_ids if _is_graph_id(g))
+        if not ids:  # no real ID left: an empty filter would read every group in the directory
+            return _nothing()
         return self._rounds(
-            f"{self._base}/groups/delta",
-            {"$select": "displayName,members", "$filter": f"id in ({ids})"},
+            f"{self._base}/groups/delta", {"$select": "displayName,members", "$filter": ids}
         )
 
     async def group_names(self, query: str) -> list[tuple[str, str]]:
@@ -180,6 +188,10 @@ class GraphDirectory:
     async def close(self) -> None:
         """End the HTTP session."""
         await self._http.aclose()
+
+
+async def _nothing() -> AsyncIterator[DeltaPage]:
+    yield DeltaPage([], None)
 
 
 def _is_graph_id(value: str) -> bool:
