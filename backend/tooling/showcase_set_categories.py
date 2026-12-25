@@ -15,17 +15,20 @@ already holds are changed only here, and only as Haider approved them:
   category before and after, and what was done (`set`, or why not).
 - **A dry run unless `--apply`**: it lists what it would do and changes nothing.
 
-Run: `uv run python -m tooling.showcase_set_categories [--log FILE] [--apply]`; the input is the
-approved list committed beside it (`showcase_vmqa56_approved.csv`, 60 incidents). It acts on the
+Run: `uv run python -m tooling.showcase_set_categories [--log FILE] [--apply]`; the only input is
+the approved list committed beside it (`showcase_vmqa56_approved.csv`, 60 incidents), refused
+unless its SHA-256 is the approved one. It acts on the
 showcase tenant only (its id is the seed's, fixed in the code), and never in production.
 """
 
 import argparse
 import asyncio
 import csv
+import hashlib
+import re
 import sys
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,9 +42,13 @@ from tooling import showcase_seed as seed
 INCIDENTS = "/api/v1/incidents"
 # Haider's approved list (12-25), committed with the step: the only input it ever acts on.
 APPROVED_FILE = Path(__file__).with_name("showcase_vmqa56_approved.csv")
+# Its exact content (lane B's #1093 review): any other list, or an edited one, is refused.
+APPROVED_SHA256 = "a45219adaa928c8d50a7b01bd1b46f27e969155b9c0979ef083c9f7669ff8391"
 # In the record's history and its audit entry (every save of a work item is audited, WP-064).
 REASON = "VMQA-56: the category from Haider's approved list (showcase seed step)"
-# What setting a category must never change; any that moves is logged as `changed_other`.
+# What setting a category must never change; any that moves is logged as `changed_other`. The
+# showcase seed makes no rule that reacts to a category; a rule an admin added by hand could, and
+# this can only report it after the fact (the dry run cannot know), never prevent it.
 UNTOUCHED = ("status_category", "status", "group_id", "technician_id", "priority")
 LOG_DEFAULT = "showcase-category-changes.tsv"
 LOG_HEADER = "at\tdisplay_id\tid\tbefore\tafter\toutcome"
@@ -53,6 +60,15 @@ class Approved:
 
     display_id: str
     category_code: str
+
+
+def approved_list(path: Path = APPROVED_FILE) -> list[Approved]:
+    """Haider's committed list, refused unless it is byte for byte what he approved."""
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != APPROVED_SHA256:
+        msg = f"{path.name} is not the approved list (sha256 {found}); nothing was changed"
+        raise seed.SeedError(msg)
+    return read_approved(path)
 
 
 def read_approved(path: Path) -> list[Approved]:
@@ -84,13 +100,29 @@ class Outcome:
     before: str
     after: str
     # set | would_set | not_found | already_set | unknown_category | changed_other:<fields>
+    # | refused:<code> (the API said no, e.g. the record changed since it was read)
     outcome: str
 
 
+def _refusal(error: seed.SeedError) -> str:
+    """The API's problem code from a refused call, for the log (never its full text)."""
+    found = re.search(r'"code":\s*"([a-z_]+)"', str(error))
+    return found.group(1) if found else "error"
+
+
 async def set_categories(
-    api: seed.Api, approved: Sequence[Approved], *, apply: bool
+    api: seed.Api,
+    approved: Sequence[Approved],
+    *,
+    apply: bool,
+    logged: Callable[[Outcome], None] | None = None,
 ) -> list[Outcome]:
-    """Each approved incident's category, set only while still unset (a dry run without apply)."""
+    """Each approved incident's category, set only while still unset (a dry run without apply).
+
+    `logged` is called with each outcome as it happens (lane B's #1093 review): a run stopped
+    half way still has a log line for every incident it changed. A refused change is an
+    outcome, not the end of the run.
+    """
     incidents = {i["display_id"]: i for i in await api.all_pages(INCIDENTS)}
     nodes = await api.call("GET", f"{INCIDENTS}/categories")
     by_code: Mapping[str, str] = {
@@ -98,43 +130,54 @@ async def set_categories(
     }
     by_id = {value: code for code, value in by_code.items()}
     done: list[Outcome] = []
+
+    def note(outcome: Outcome) -> None:
+        done.append(outcome)
+        if logged is not None:
+            logged(outcome)
+
     for item in approved:
         record = incidents.get(item.display_id)
         if record is None:
-            done.append(Outcome(item.display_id, "", "", item.category_code, "not_found"))
+            note(Outcome(item.display_id, "", "", item.category_code, "not_found"))
             continue
         current = record.get("category_id")
         before = by_id.get(str(current), str(current)) if current else ""
         if current:
             # Someone set it since the list was approved: theirs stands.
-            done.append(
-                Outcome(item.display_id, record["id"], before, item.category_code, "already_set")
-            )
+            note(Outcome(item.display_id, record["id"], before, item.category_code, "already_set"))
             continue
         target = by_code.get(item.category_code)
         if target is None:
-            done.append(
-                Outcome(item.display_id, record["id"], "", item.category_code, "unknown_category")
-            )
+            note(Outcome(item.display_id, record["id"], "", item.category_code, "unknown_category"))
             continue
         result = "would_set"
         if apply:
-            await api.call(
-                "PATCH",
-                f"{INCIDENTS}/{record['id']}",
-                json={"category_id": target, "edit_reason": REASON},
-                version=record["version"],
-            )
-            # Only the category may move (Haider): anything else that did is said, not hidden.
-            after = await api.call("GET", f"{INCIDENTS}/{record['id']}")
-            moved = [f for f in UNTOUCHED if after.get(f) != record.get(f)]
-            result = "set" if not moved else "changed_other:" + "+".join(moved)
-        done.append(Outcome(item.display_id, record["id"], "", item.category_code, result))
+            try:
+                await api.call(
+                    "PATCH",
+                    f"{INCIDENTS}/{record['id']}",
+                    json={"category_id": target, "edit_reason": REASON},
+                    version=record["version"],
+                )
+            except seed.SeedError as refused:
+                result = f"refused:{_refusal(refused)}"
+            else:
+                # Only the category may move (Haider): anything else that did is said.
+                after = await api.call("GET", f"{INCIDENTS}/{record['id']}")
+                moved = [f for f in UNTOUCHED if after.get(f) != record.get(f)]
+                result = "set" if not moved else "changed_other:" + "+".join(moved)
+        note(Outcome(item.display_id, record["id"], "", item.category_code, result))
     return done
 
 
+def log_line(path: Path, outcome: Outcome, at: datetime) -> None:
+    """Append one outcome to the log as it happens (never rewritten)."""
+    write_log(path, [outcome], at)
+
+
 def write_log(path: Path, outcomes: Sequence[Outcome], at: datetime) -> None:
-    """Append every outcome to the log (never rewritten)."""
+    """Append outcomes to the log (never rewritten)."""
     fresh = not path.exists()
     with path.open("a", encoding="utf-8") as log:
         if fresh:
@@ -168,7 +211,13 @@ async def _admin_id(migrator_url: str, profile: seed.Profile) -> uuid.UUID:
     return uuid.UUID(str(found))
 
 
-async def run(settings: Settings, approved: Sequence[Approved], *, apply: bool) -> list[Outcome]:
+async def run(
+    settings: Settings,
+    approved: Sequence[Approved],
+    *,
+    apply: bool,
+    logged: Callable[[Outcome], None] | None = None,
+) -> list[Outcome]:
     """The approved list on the showcase tenant, through its API as the seed's admin."""
     profile = seed.SHOWCASE
     migrator = settings.migration_database_url
@@ -180,18 +229,12 @@ async def run(settings: Settings, approved: Sequence[Approved], *, apply: bool) 
         admin: TenantContext(profile.tenant_id, admin, roles=frozenset(profile.admin.roles))
     }
     async with seed.console_api(settings, contexts) as client:
-        return await set_categories(seed.Api(client, admin), approved, apply=apply)
+        return await set_categories(seed.Api(client, admin), approved, apply=apply, logged=logged)
 
 
 def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the tested steps
     """The CLI: a dry run unless --apply; every outcome appended to the log."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument(
-        "--approved",
-        type=Path,
-        default=APPROVED_FILE,
-        help="the approved list (default: Haider's 12-25 list committed with this step)",
-    )
     parser.add_argument("--log", type=Path, default=Path(LOG_DEFAULT))
     parser.add_argument("--apply", action="store_true", help="change them (default: a dry run)")
     args = parser.parse_args(argv)
@@ -200,13 +243,21 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
     if why is not None:
         sys.stderr.write(f"showcase categories: {why}\n")
         return 1
+    log: Path = args.log
     try:
-        approved = read_approved(args.approved)
-        outcomes = asyncio.run(run(settings, approved, apply=args.apply))
+        # Only Haider's committed list, checked byte for byte; each outcome logged as it happens.
+        approved = approved_list()
+        outcomes = asyncio.run(
+            run(
+                settings,
+                approved,
+                apply=args.apply,
+                logged=lambda o: log_line(log, o, datetime.now(UTC)),
+            )
+        )
     except seed.SeedError as refused:
         sys.stderr.write(f"showcase categories: {refused}\n")
         return 1
-    write_log(args.log, outcomes, datetime.now(UTC))
     counts: dict[str, int] = {}
     for o in outcomes:
         counts[o.outcome] = counts.get(o.outcome, 0) + 1

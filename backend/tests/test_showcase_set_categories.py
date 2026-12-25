@@ -33,6 +33,7 @@ class _FakeApi:
         ]
         self.patched: list[tuple[str, Any, int | None]] = []
         self.moves_group = False  # a tenant rule that re-routes on a category change
+        self.refuse: set[str] = set()  # record ids whose PATCH the API refuses
 
     async def call(
         self,
@@ -48,6 +49,11 @@ class _FakeApi:
         if method == "GET" and path.endswith("/categories"):
             return self.nodes
         if method == "PATCH":
+            if any(path.endswith(r) for r in self.refuse):
+                refused = (
+                    f'PATCH {path} was refused: 409 {{"code":"version_conflict","status":409}}'
+                )
+                raise SeedError(refused)
             self.patched.append((path, json, version))
             if self.moves_group:
                 record = next(i for i in self.incidents if path.endswith(i["id"]))
@@ -147,3 +153,30 @@ def test_the_committed_list_is_haiders_sixty() -> None:
     assert [a.display_id for a in approved] == [f"INC-{n}" for n in range(1, 61)]
     leaves = {leaf for children in DEFAULT_CATEGORIES.values() for leaf in children}
     assert {a.category_code for a in approved} <= leaves
+
+
+def test_a_refused_change_is_logged_and_the_run_goes_on() -> None:
+    """Lane B's #1093 review: one refusal (the record changed since it was read) never stops the
+    run, and every outcome is handed to the log as it happens, so none goes unlogged."""
+    api = _FakeApi()
+    api.refuse = {"i3"}  # the second approved row
+    logged: list[step.Outcome] = []
+    approved = [step.Approved("INC-1", "wifi"), step.Approved("INC-3", "vpn")]
+    api.incidents[2]["category_id"] = None
+    done = asyncio.run(
+        step.set_categories(api, approved, apply=True, logged=logged.append)  # type: ignore[arg-type]
+    )
+    assert [(o.display_id, o.outcome) for o in done] == [
+        ("INC-1", "set"),
+        ("INC-3", "refused:version_conflict"),
+    ]
+    assert logged == done  # each one, in order, as it happened
+
+
+def test_only_the_list_haider_approved_is_ever_read(tmp_path: Path) -> None:
+    """The committed list passes its SHA-256; an edited copy is refused before anything runs."""
+    assert len(step.approved_list()) == 60
+    edited = tmp_path / step.APPROVED_FILE.name
+    edited.write_bytes(step.APPROVED_FILE.read_bytes().replace(b"INC-1,wifi", b"INC-1,vpn"))
+    with pytest.raises(SeedError, match="not the approved list"):
+        step.approved_list(edited)
