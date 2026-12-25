@@ -1780,7 +1780,8 @@ async def link_only_allowed(
     D-244 (Haider 12-25): only when the version the request was raised on AND the live item are
     both marked and both still pass every rule now: an admin adding a task after the mail went
     out ends the link (lane C). Anything else, a missing or deleted item included, asks for
-    sign-in.
+    sign-in. `version` None (a request raised before item versions, 0250, recorded none): the
+    live item alone decides, as everywhere else such a request reads its item.
     """
     live = await session.get(CatalogItem, item_id) if item_id is not None else None
     if live is None or live.deleted_at is not None or not _link_only(live):

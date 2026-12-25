@@ -753,7 +753,7 @@ describe('Admin › Service catalog › link-only approval (D-244)', () => {
     const toggle = await screen.findByTestId('cat-approval-link-only');
     expect((toggle as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByTestId('cat-link-only-refusal').textContent).toContain(
-      'Link-only approval is off because this item has fulfilment tasks.',
+      'Has fulfilment tasks: a task may give access or hand over an asset.',
     );
     expect(screen.queryByText('link_only_fulfilment_steps')).toBeNull(); // never the raw code
   });

@@ -201,6 +201,15 @@ export const ur: LabelResource = {
   'catalog_admin.approval.link_only': 'صرف لنک سے منظوری کی اجازت دیں',
   'catalog_admin.approval.link_only_help':
     'منظور کنندگان ای میل میں بھیجے گئے لنک سے سائن ان کیے بغیر فیصلہ کر سکتے ہیں: ایک بار، صرف اپنے لیے، 72 گھنٹوں کے اندر۔ صرف ایسے آئٹم کے لیے جس میں تکمیل کے کام یا ورک فلو نہ ہوں، قیمت یا لاگت نہ ہو، اور ہر منظور کنندہ ایک شخص ہو۔',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'ہر منظور کنندہ ایک شخص ہونا چاہیے: نامزد شخص، مینیجر، ان کا مینیجر یا شعبے کا سربراہ۔',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'اس میں تکمیل کے کام ہیں: کوئی کام رسائی دے سکتا ہے یا اثاثہ حوالے کر سکتا ہے۔',
+  'catalog_admin.approval.link_only_why.link_only_has_cost':
+    'اس کی قیمت، اندرونی لاگت یا قیمت والا آپشن ہے۔',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'صرف سروس ریکویسٹ آئٹمز۔',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'یہ تکمیل کا ورک فلو چلاتا ہے جو رسائی دے سکتا ہے۔',
   'catalog_admin.approval.needed': 'درخواستوں کو منظوری درکار ہے',
   'catalog_admin.approval.requesters_see': 'درخواست گزار منظوری کی پیش رفت دیکھ سکتے ہیں',
   'catalog_admin.approval.restart_on': 'ان کے بدلنے پر بھی منظوری دوبارہ شروع کریں',

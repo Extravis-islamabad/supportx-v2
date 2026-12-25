@@ -214,6 +214,14 @@ export const ar: LabelResource = {
   'catalog_admin.approval.link_only': 'السماح بالموافقة عبر الرابط فقط',
   'catalog_admin.approval.link_only_help':
     'يمكن للموافقين اتخاذ القرار من الرابط المرسل إليهم بالبريد دون تسجيل الدخول: مرة واحدة ولهم وحدهم وخلال 72 ساعة. فقط لعنصر بلا مهام تنفيذ أو سير عمل، وبلا سعر أو تكلفة، وكل موافق فيه شخص واحد.',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'يجب أن يكون كل موافق شخصًا واحدًا: شخصًا مسمّى، أو المدير، أو مديره، أو رئيس القسم.',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'له مهام تنفيذ: قد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا.',
+  'catalog_admin.approval.link_only_why.link_only_has_cost': 'له سعر أو تكلفة داخلية أو خيار مسعّر.',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'لعناصر طلبات الخدمة فقط.',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'يشغّل سير عمل تنفيذ قد يمنح صلاحية وصول.',
   'catalog_admin.approval.needed': 'تحتاج الطلبات إلى اعتماد',
   'catalog_admin.approval.requesters_see': 'يرى مقدمو الطلبات تقدّم الاعتماد',
   'catalog_admin.approval.restart_on': 'أعد بدء الموافقة أيضًا عند تغيّر هذه',

@@ -1256,7 +1256,7 @@ function ApprovalTab({
               />
               {linkOnlyRefusals.map((code) => (
                 <Typography.Text key={code} type="secondary" data-testid="cat-link-only-refusal">
-                  {t(`errors.field.${code}`)}
+                  {t(`catalog_admin.approval.link_only_why.${code}`)}
                 </Typography.Text>
               ))}
             </Flex>

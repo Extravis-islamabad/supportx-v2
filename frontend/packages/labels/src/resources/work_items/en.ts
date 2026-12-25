@@ -196,6 +196,15 @@ export const en = {
   'catalog_admin.approval.link_only': 'Allow link-only approval',
   'catalog_admin.approval.link_only_help':
     'Approvers may decide from their e-mailed link without signing in: once, for them only, within 72 hours. Only for an item with no fulfilment tasks or workflow, no price or cost, and approvers who are each one person.',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'Approvers must each be one person: a named person, the manager, their manager or the department head.',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'Has fulfilment tasks: a task may give access or hand over an asset.',
+  'catalog_admin.approval.link_only_why.link_only_has_cost':
+    'Has a price, an internal cost or a priced option.',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'Only service request items.',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'Runs a fulfilment workflow, which may give access.',
   'catalog_admin.approval.needed': 'Requests need approval',
   'catalog_admin.approval.requesters_see': 'Requesters see the approval progress',
   'catalog_admin.approval.restart_on': 'Also restart approval when these change',
