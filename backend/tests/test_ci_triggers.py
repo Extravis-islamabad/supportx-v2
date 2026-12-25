@@ -404,6 +404,8 @@ def test_marking_a_draft_ready_runs_every_pr_workflow_again() -> None:
         triggers = _triggers(path.read_text(encoding="utf-8").splitlines())
         if "pull_request" in triggers:
             types = " ".join(triggers["pull_request"])
+            if types.replace(" ", "") in {"types:[closed]", "[closed]"}:
+                continue  # runs when a PR closes (the cache cleanup), never on its code
             assert "ready_for_review" in types, f"{path.name}: {types}"
 
 

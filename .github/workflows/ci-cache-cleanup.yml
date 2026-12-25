@@ -1,0 +1,91 @@
+# Deletes caches nobody restores again, so the store stays under GitHub's 10 GB cap (Haider,
+# 12-25: 92 caches, 10.6 GB). A closed PR's caches (its refs/pull/<n>/merge ref) go when it
+# closes; the merge queue's (refs/heads/gh-readonly-queue/*) go nightly once a day unused.
+# NEVER main's: queue runs restore main's caches, which only the nightly writes (pnpm store,
+# uv, kubeconform schemas). Lane B's review: never the PR-target trigger, no checkout, no permission
+# beyond deleting caches, the ref through an env var only, and a dry run that deletes nothing.
+name: CI cache cleanup
+
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "37 3 * * *" # nightly 03:37 UTC, after the 02:07 CI run wrote main's caches
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List what would be deleted, delete nothing"
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: ci-cache-cleanup-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  closed-pr:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REF: refs/pull/${{ github.event.pull_request.number }}/merge
+    steps:
+      - name: Delete the closed PR's caches
+        run: |
+          set -euo pipefail
+          case "$REF" in
+            refs/pull/*/merge) ;;
+            *) echo "::error::refusing an unexpected ref"; exit 1 ;;
+          esac
+          ids=$(gh cache list --ref "$REF" --limit 100 --json id --jq '.[].id')
+          count=0
+          for id in $ids; do
+            gh cache delete "$id"
+            count=$((count + 1))
+          done
+          echo "Deleted $count cache(s) for $REF."
+
+  queue-sweep:
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # A scheduled run deletes; a manual one only lists unless asked (dry run by default).
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+    steps:
+      - name: Delete merge-queue caches unused for a day (never main's)
+        run: |
+          set -euo pipefail
+          cutoff=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh cache list --limit 1000 --json id,key,ref,sizeInBytes,lastAccessedAt > caches.json
+          jq -r --arg cutoff "$cutoff" '
+            .[]
+            | select(.ref | startswith("refs/heads/gh-readonly-queue/"))
+            | select(.lastAccessedAt < $cutoff)
+            | [.id, .ref, .key, (.sizeInBytes | tostring)] | @tsv' caches.json > old.tsv
+          count=0
+          while IFS=$'\t' read -r id ref key size; do
+            [ -n "$id" ] || continue
+            # The guard: whatever the filter above says, main's caches are never touched.
+            if [ "$ref" = "refs/heads/main" ]; then
+              echo "::error::refusing to delete a main cache ($key)"; exit 1
+            fi
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "would delete $id $ref $key ($size bytes)"
+            else
+              gh cache delete "$id"
+              echo "deleted $id $ref $key ($size bytes)"
+            fi
+            count=$((count + 1))
+          done < old.tsv
+          echo "$count merge-queue cache(s) older than $cutoff (dry run: $DRY_RUN)."
