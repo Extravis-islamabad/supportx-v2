@@ -1487,6 +1487,8 @@ export const en = {
   'errors.import_rest_too_many_pages': 'The API sent more pages than one run allows.',
   'errors.import_rest_unauthorized': 'The API refused the credential.',
   'errors.import_rest_unreachable': "The API couldn't be reached.",
+  'errors.import_restart_needs_match_key':
+    "This import can't start again safely without a match key. Choose a match key and run it again.",
   'errors.import_row_decided': 'Someone has already decided this row.',
   'errors.import_row_not_found': 'This row does not exist.',
   'errors.import_run_finished': 'This import has already finished.',

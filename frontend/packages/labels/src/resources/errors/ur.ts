@@ -1492,6 +1492,8 @@ export const ur: LabelResource = {
   'errors.import_rest_too_many_pages': 'API نے ایک رن کی حد سے زیادہ صفحات بھیجے۔',
   'errors.import_rest_unauthorized': 'API نے اسناد مسترد کر دیں۔',
   'errors.import_rest_unreachable': 'API تک پہنچا نہیں جا سکا۔',
+  'errors.import_restart_needs_match_key':
+    'میچ کلید کے بغیر یہ درآمد محفوظ طریقے سے دوبارہ شروع نہیں ہو سکتی۔ میچ کلید منتخب کریں اور اسے دوبارہ چلائیں۔',
   'errors.import_row_decided': 'اس قطار کا فیصلہ پہلے ہی ہو چکا ہے۔',
   'errors.import_row_not_found': 'یہ قطار موجود نہیں۔',
   'errors.import_run_finished': 'یہ درآمد پہلے ہی مکمل ہو چکی ہے۔',
