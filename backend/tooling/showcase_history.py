@@ -306,7 +306,8 @@ async def _incident(  # noqa: PLR0913 - the step's inputs, explicit
             "requester_id": requester,
             "urgency": planned.urgency,
             "impact": planned.impact,
-            "channel": ("phone", "mail", "portal", "walk_up")[planned.pick % 4],
+            # A client chooses only these two (REQ-INC-005 AC3); the rest are set by entry points.
+            "channel": ("phone", "walk_up")[planned.pick % 2],
             "description": f"<p>{planned.subject}.</p>",
             **({"category_id": _pick(categories, planned.pick >> 3)} if categories else {}),
             **({"site_id": _pick(sites, planned.pick >> 7)} if sites else {}),
@@ -399,6 +400,18 @@ async def resolve_incidents(
                     "confirm_open_work": True,
                 },
             )
+
+
+# Questions the seed's plain answers can't fill: a person, a file, a table, a record or a site
+# is someone's real choice (the leaver item asks who leaves). Items asking one are skipped.
+UNANSWERABLE = frozenset({"person", "attachment", "table", "asset", "ci", "site"})
+
+
+def _answerable(item: Mapping[str, Any]) -> bool:
+    """Whether every required question of the item takes a plain answer (`lane_a._answers`)."""
+    return not any(
+        q.get("required") and q.get("kind") in UNANSWERABLE for q in item.get("questions") or []
+    )
 
 
 async def _request(  # noqa: PLR0913 - the step's inputs, explicit
@@ -521,13 +534,34 @@ async def _change(
         fresh = await api.call("GET", f"{CHANGES}/{record_id}")
         if fresh["status"] == target:
             continue  # a completing status already moved on to here
-        if target == "implementation_implemented" or target in REASONED:
-            fresh = await api.call(
-                "PATCH",
-                f"{CHANGES}/{record_id}/schedule/implementation",
-                json={"outcome": planned.outcome},
+        if target == "closure_closed" and fresh["status"] == "review_in_review":
+            # An outcome that needs a review (with issues, say) lands in it by itself: complete
+            # the review before closing, as the life cycle asks (review -> complete -> closure).
+            await api.call(
+                "POST",
+                f"{CHANGES}/{record_id}/moves",
+                # Complete is a completing status: it moves on into closure, which asks for a code.
+                json={
+                    "to_status": "review_complete",
+                    **({"closure_code": rules.closure_codes[0]} if rules.closure_codes else {}),
+                },
                 version=fresh["version"],
             )
+            fresh = await api.call("GET", f"{CHANGES}/{record_id}")
+            if fresh["status"] == target:
+                continue
+        if target == "implementation_implemented" or target in REASONED:
+            # If-Match here is the stage row's own version (0 before anything is set), not the
+            # change's.
+            stages = await api.call("GET", f"{CHANGES}/{record_id}/schedule")
+            stage = next((s for s in stages if s["stage"] == "implementation"), None)
+            if stage is not None and stage.get("outcome") != planned.outcome:
+                await api.call(
+                    "PATCH",
+                    f"{CHANGES}/{record_id}/schedule/implementation",
+                    json={"outcome": planned.outcome},
+                    version=stage["version"],
+                )
             fresh = await api.call("GET", f"{CHANGES}/{record_id}")
         await api.call(
             "POST",
@@ -541,7 +575,7 @@ async def _change(
                 ),
                 **(
                     {"closure_code": rules.closure_codes[0]}
-                    if target == "closure_closed" and rules.closure_codes
+                    if target in {"closure_closed", "review_complete"} and rules.closure_codes
                     else {}
                 ),
             },
@@ -569,7 +603,7 @@ async def ensure_history(  # noqa: PLR0913 - the step's inputs, explicit
     items = [
         i
         for i in await api.call("GET", "/api/v1/catalog/items", params={"status": "published"})
-        if i.get("approval")
+        if i.get("approval") and _answerable(i)
     ]
     for planned in plans:
         if planned.kind == "incident":
