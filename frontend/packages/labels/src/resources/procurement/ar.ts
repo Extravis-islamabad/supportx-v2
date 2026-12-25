@@ -318,17 +318,15 @@ export const ar: LabelResource = {
   'purchase_order.line.edit_title': 'تعديل الصنف',
   'purchase_order.line.no_product.asset': 'اختر منتجًا لتُنشأ الأصول عند الاستلام.',
   'purchase_order.line.no_product.consumable': 'اختر مادة استهلاكية ليُضاف المخزون عند الاستلام.',
-  'purchase_order.line.no_product.service': 'لا تحدد الخدمة منتجًا.',
   'purchase_order.line.no_product.software':
     'اختر عنوان برنامج: تُنشأ التراخيص لعنوان عند الاستلام.',
   'purchase_order.line.product': 'منتج من الكتالوج',
   'purchase_order.line.product_help':
-    'اختياري. مع المنتج يُنشئ الاستلام السجلات؛ أما البند بنص حر فيُعدّ فقط.',
+    'اختياري. مع المنتج يُنشئ الاستلام السجلات؛ أما البند بنص حر فيُعدّ فقط، وبند البرنامج يحتاج إلى عنوانه.',
   'purchase_order.line.product_none':
     'لا توجد نتائج. أضفه إلى الكتالوج أولًا، أو أبقِ البند نصًا حرًا.',
   'purchase_order.line.product_placeholder.asset': 'ابحث في منتجات الأصول',
   'purchase_order.line.product_placeholder.consumable': 'ابحث في المواد الاستهلاكية',
-  'purchase_order.line.product_placeholder.service': 'لا منتج للخدمة',
   'purchase_order.line.product_placeholder.software': 'ابحث في عناوين البرامج',
   'purchase_order.line.remove': 'إزالة {{item}}',
   'purchase_order.line.remove_confirm': 'إزالة {{item}} من هذا الطلب؟',

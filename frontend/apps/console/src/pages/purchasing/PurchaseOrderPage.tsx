@@ -1,7 +1,6 @@
 import {
   CalendarOutlined,
   DeleteOutlined,
-  DollarOutlined,
   EditOutlined,
   EnvironmentOutlined,
   FileProtectOutlined,
@@ -364,9 +363,9 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
                     {
                       key: 'currency',
                       label: t('purchase_order.field.currency'),
-                      // VMQA-61 (6): the code with its name, as a value, not plain text.
+                      // VMQA-61 (6): the code with its name; never a symbol or icon (D-251).
                       content: (
-                        <ChipValue icon={<DollarOutlined />} testId="purchase-order-currency">
+                        <span data-testid="purchase-order-currency">
                           <bdi dir="ltr">{order.currency}</bdi>
                           {currencyName(locale, order.currency) && (
                             <Typography.Text type="secondary">
@@ -374,7 +373,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
                               {currencyName(locale, order.currency)}
                             </Typography.Text>
                           )}
-                        </ChipValue>
+                        </span>
                       ),
                       filled: true,
                     },

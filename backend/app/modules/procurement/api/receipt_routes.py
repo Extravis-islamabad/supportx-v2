@@ -281,7 +281,8 @@ class ReceivableLineOut(BaseModel):
     open: int
     makes_records: bool = Field(
         description="Receiving makes assets, stock or licences (a catalogue product); false: "
-        "counted only, its serials kept on the receipt (VMQA-62)."
+        "counted only, its serials kept on the receipt, or refused for a software line without "
+        "its title (VMQA-62)."
     )
 
 

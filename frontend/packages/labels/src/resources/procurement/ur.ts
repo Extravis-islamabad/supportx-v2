@@ -308,17 +308,15 @@ export const ur: LabelResource = {
   'purchase_order.line.edit_title': 'شے میں ترمیم',
   'purchase_order.line.no_product.asset': 'وصولی پر اثاثے بنوانے کے لیے پروڈکٹ چنیں۔',
   'purchase_order.line.no_product.consumable': 'وصولی پر اسٹاک بڑھانے کے لیے استعمال کی شے چنیں۔',
-  'purchase_order.line.no_product.service': 'سروس کوئی پروڈکٹ نہیں بتاتی۔',
   'purchase_order.line.no_product.software':
     'سافٹ ویئر ٹائٹل چنیں: وصولی پر لائسنس ٹائٹل کے لیے بنتے ہیں۔',
   'purchase_order.line.product': 'کیٹلاگ پروڈکٹ',
   'purchase_order.line.product_help':
-    'اختیاری۔ پروڈکٹ کے ساتھ وصولی ریکارڈ بناتی ہے؛ فری ٹیکسٹ لائن صرف گنی جاتی ہے۔',
+    'اختیاری۔ پروڈکٹ کے ساتھ وصولی ریکارڈ بناتی ہے؛ فری ٹیکسٹ لائن صرف گنی جاتی ہے، اور سافٹ ویئر لائن کو اپنا ٹائٹل چاہیے۔',
   'purchase_order.line.product_none':
     'کوئی نتیجہ نہیں۔ پہلے اسے کیٹلاگ میں شامل کریں، یا لائن کو فری ٹیکسٹ رکھیں۔',
   'purchase_order.line.product_placeholder.asset': 'اثاثہ پروڈکٹس تلاش کریں',
   'purchase_order.line.product_placeholder.consumable': 'استعمال کی اشیاء تلاش کریں',
-  'purchase_order.line.product_placeholder.service': 'سروس کا کوئی پروڈکٹ نہیں',
   'purchase_order.line.product_placeholder.software': 'سافٹ ویئر ٹائٹل تلاش کریں',
   'purchase_order.line.remove': '{{item}} ہٹائیں',
   'purchase_order.line.remove_confirm': '{{item}} اس آرڈر سے ہٹائیں؟',

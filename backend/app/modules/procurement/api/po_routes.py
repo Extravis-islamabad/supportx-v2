@@ -144,7 +144,8 @@ class PoLineOut(_Withholding):
     line_total: Decimal | None = Field(default=None, description=_MONEY_NOTE)
     makes_records: bool = Field(
         description="Receiving makes assets, stock or licences (a catalogue product); false: "
-        "counted only (VMQA-62: the form and the receive dialog say so first)."
+        "counted only, or refused for a software line without its title (VMQA-62: the form "
+        "and the receive dialog say so first)."
     )
 
     @classmethod

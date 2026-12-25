@@ -9,7 +9,8 @@
 - A software line needs its title (the line's product), as licences are made for a title
   (`software_licence_line_no_title`; lane A refuses the same on its side).
 - Receiving makes records (assets, stock, licences) only for a line naming a catalogue product;
-  a free-text line is counted, its serials kept on the receipt (`makes_records`, VMQA-62).
+  a free-text line is counted, its serials kept on the receipt (`makes_records`, VMQA-62), and a
+  software line without its title is refused (above).
 
 Problems are (field, code, params) so the API answers RFC 9457 field errors (rule d).
 """

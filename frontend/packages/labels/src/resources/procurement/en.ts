@@ -308,17 +308,15 @@ export const en = {
   'purchase_order.line.no_product.asset': 'Pick a product to have assets made when received.',
   'purchase_order.line.no_product.consumable':
     'Pick a consumable to have stock added when received.',
-  'purchase_order.line.no_product.service': 'A service names no product.',
   'purchase_order.line.no_product.software':
     'Pick a software title: licences are made for a title when received.',
   'purchase_order.line.product': 'Catalogue product',
   'purchase_order.line.product_help':
-    'Optional. With a product, receiving makes the records; a free-text line is only counted.',
+    'Optional. With a product, receiving makes the records; a free-text line is only counted, and a software line needs its title.',
   'purchase_order.line.product_none':
     'No match. Add it to the catalogue first, or keep the line as free text.',
   'purchase_order.line.product_placeholder.asset': 'Search asset products',
   'purchase_order.line.product_placeholder.consumable': 'Search consumables',
-  'purchase_order.line.product_placeholder.service': 'No product for a service',
   'purchase_order.line.product_placeholder.software': 'Search software titles',
   'purchase_order.line.remove': 'Remove {{item}}',
   'purchase_order.line.remove_confirm': 'Remove {{item}} from this order?',
