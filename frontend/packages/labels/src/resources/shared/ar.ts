@@ -625,6 +625,12 @@ export const ar: LabelResource = {
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
   'product.short_name': 'SX',
+  'quick_sign_in.explain':
+    'لاختبار الجودة على بيئة التطوير المحلية فقط. عند إيقافه، لا تعرض صفحة تسجيل الدخول السريع أي شخصية لهذا المستأجر. يُسجَّل كل تغيير في سجل التدقيق.',
+  'quick_sign_in.label': 'عرض تسجيل الدخول السريع لشخصيات العرض في هذا المستأجر',
+  'quick_sign_in.not_qa_tenant':
+    'لا يمكن تشغيله إلا لمستأجر اختبار، وهذا المستأجر ليس في قائمة المستأجرين غير الإنتاجيين لهذا التثبيت.',
+  'quick_sign_in.title': 'تسجيل الدخول السريع (للاختبار فقط)',
   'raise.item': 'عنصر الكتالوج',
   'raise.none': 'لا شيء يمكنك استخدامه.',
   'raise.open_form': 'فتح النموذج',
@@ -1232,6 +1238,7 @@ export const ar: LabelResource = {
   'setup.title': 'الإعداد',
   'shell.breadcrumbs': 'أنت هنا',
   'shell.coming_soon': 'هذا القسم قيد الإنشاء وسيتوفر في إصدار قادم.',
+  'shell.demo_session': 'جلسة تجريبية',
   'shell.go_home': 'الذهاب إلى الرئيسية',
   'shell.loading': 'جارٍ التحميل…',
   'shell.locale_unavailable':

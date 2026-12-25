@@ -59,6 +59,44 @@ export function useSaveIdentitySettings() {
   });
 }
 
+/** D-245: the tenant's dev-only quick sign-in switch. */
+export type QuickSignInSwitch = components['schemas']['QuickSignInOut'];
+
+/**
+ * The tenant's quick sign-in switch, on the local dev stack only: anywhere else the API answers
+ * 404, never retried, and the card isn't shown.
+ */
+export function useQuickSignInSwitch() {
+  return useQuery({
+    queryKey: queryKeys.identity.quickSignIn,
+    queryFn: () => call(api.GET('/api/v1/identity/quick-sign-in')),
+    meta: { silent: true },
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+/** Switch it: on only for a QA tenant (the server refuses others); every switch audited. */
+export function useSetQuickSignIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ enabled, version }: { enabled: boolean; version: number }) =>
+      call(
+        api.PUT('/api/v1/identity/quick-sign-in', {
+          params: { header: ifMatch(version) },
+          body: { enabled },
+        }),
+      ),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKeys.identity.quickSignIn, saved);
+    },
+    onError: onConflict(
+      () => void queryClient.invalidateQueries({ queryKey: queryKeys.identity.quickSignIn }),
+    ),
+  });
+}
+
 /** The Mobile card's fields, all of them (WP-057 S6b; REQ-SEC-047). */
 export type MobilePolicyInput = components['schemas']['MobilePolicyIn'];
 

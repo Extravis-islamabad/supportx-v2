@@ -1014,6 +1014,8 @@ export const ar: LabelResource = {
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',
   'errors.field.quantity_over_max': 'يمكنك طلب {{max}} كحد أقصى.',
   'errors.field.question_too_long': 'يمكن أن يتكون السؤال من 2000 حرف كحد أقصى.',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    'لا يمكن تشغيل تسجيل الدخول السريع إلا لمستأجر اختبار. هذا المستأجر ليس في قائمة المستأجرين غير الإنتاجيين لهذا التثبيت.',
   'errors.field.range_end_before_start': 'يجب أن تكون النهاية بعد البداية.',
   'errors.field.read_category_unknown': 'لا يمكن تسجيل هذا النوع من القراءة.',
   'errors.field.read_only': 'لا يمكن تغيير هذا الحقل هنا.',

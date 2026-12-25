@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 .PHONY: notices installer-test bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
-	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed bank-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
+	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed bank-seed dev-quick-sign-in qa-tenants catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
 	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test frontend-test-console frontend-test-others \
@@ -127,7 +127,16 @@ keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the 
 	SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET="$$(env_value KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET)" \
 	uv run python -m tooling.keycloak_dev_sync
 	@$(MAKE) --no-print-directory showcase-seed
+	@$(MAKE) --no-print-directory qa-tenants
 	@echo "Restart the API (make backend-dev), then open http://localhost:5173/dev/sign-in"
+
+qa-tenants: ## DEV ONLY: the demo tenants become QA tenants (by ID) with their quick sign-in on, audited (D-245)
+	@ids="$$(cd backend && uv run python -m tooling.qa_tenants $(TENANTS))" && \
+	test -n "$$ids" && \
+	if grep -q '^SUPPORTX_QA_TENANT_IDS=' backend/.env; then \
+	  sed -i.bak "s|^SUPPORTX_QA_TENANT_IDS=.*|SUPPORTX_QA_TENANT_IDS=$$ids|" backend/.env && rm -f backend/.env.bak; \
+	else echo "SUPPORTX_QA_TENANT_IDS=$$ids" >> backend/.env; fi && \
+	echo "qa-tenants: SUPPORTX_QA_TENANT_IDS set in backend/.env"
 
 custom-field-indexes: ## One index pass now, as the index worker does (CONCURRENTLY; D-088)
 	$(BACKEND) uv run python -m tooling.custom_field_indexes

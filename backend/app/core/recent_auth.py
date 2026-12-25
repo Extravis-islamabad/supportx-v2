@@ -33,6 +33,7 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     # Sign-in and security settings.
     "PUT /api/v1/identity/settings",
     "PUT /api/v1/identity/settings/mobile",  # WP-057 S6b: the mobile app policy
+    "PUT /api/v1/identity/quick-sign-in",  # D-245: a QA tenant's dev-only quick sign-in switch
     "POST /api/v1/identity/settings/password-policy/apply",
     "PUT /api/v1/identity/sso-policy",
     "PUT /api/v1/identity/network-rules",

@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.core.authorization import require_permission
+from app.core.config import Settings
 from app.core.database import TenantSession, after_commit
 from app.core.errors import NotFound, ProblemDetail
 from app.core.recent_auth import RecentAuth
@@ -55,6 +56,7 @@ from app.modules.identity_access.service import (
     mfa,
     network_rules,
     password_reset,
+    quick_sign_in_settings,
     sign_in_log,
     site_networks,
     sso,
@@ -256,6 +258,83 @@ async def put_settings(  # noqa: PLR0913, PLR0917 - FastAPI parameters: body, ve
     note.skip = not details
     set_etag(response, saved.version)
     return _out(saved, request)
+
+
+class QuickSignInIn(BaseModel):
+    """Turn the tenant's dev-only quick sign-in on or off (D-245)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
+class QuickSignInOut(BaseModel):
+    """The tenant's dev-only quick sign-in switch (D-245)."""
+
+    enabled: bool
+    qa_tenant: bool = Field(
+        description="On the installation's list of QA (non-production) tenants."
+    )
+    version: int = Field(description="Send back as If-Match (0: never saved).")
+
+
+def _quick_out(state: quick_sign_in_settings.QuickSignInState) -> QuickSignInOut:
+    return QuickSignInOut(enabled=state.enabled, qa_tenant=state.qa_tenant, version=state.version)
+
+
+def _dev_quick_settings(request: Request) -> Settings:
+    """The settings, when the dev-only quick sign-in is on; else 404, as if no such page."""
+    settings: Settings = request.app.state.settings
+    if not settings.dev_quick_sign_in:
+        raise NotFound
+    return settings
+
+
+@router.get(
+    "/quick-sign-in",
+    summary="Quick sign-in switch (dev stack only)",
+    description="D-245: a QA tenant's own dev-only quick sign-in switch. 404 unless the "
+    "installation runs the local dev stack with the quick sign-in on (never a customer install).",
+)
+async def get_quick_sign_in(
+    request: Request, session: TenantSession, subject: Manage
+) -> QuickSignInOut:
+    """The tenant's quick sign-in switch (dev stack only; D-245)."""
+    settings = _dev_quick_settings(request)
+    return _quick_out(await quick_sign_in_settings.get_state(session, settings, subject.tenant_id))
+
+
+@router.put(
+    "/quick-sign-in",
+    summary="Switch the quick sign-in (dev stack only)",
+    description="D-245: on only for a tenant on the installation's QA list (else 422 "
+    "`quick_sign_in_not_qa_tenant`); every switch audited. 404 outside the local dev stack.",
+    dependencies=[RecentAuth],
+)
+async def put_quick_sign_in(  # noqa: PLR0913, PLR0917 - FastAPI parameters, explicit
+    body: QuickSignInIn,
+    version: ExpectedVersion,
+    request: Request,
+    response: Response,
+    session: TenantSession,
+    subject: Manage,
+    note: Annotated[AuditNote, audited("identity.quick_sign_in_changed", object_type="tenant")],
+) -> QuickSignInOut:
+    """Switch it (dev stack only): on only for a tenant on the QA list (422), always audited."""
+    settings = _dev_quick_settings(request)
+    state, details = await quick_sign_in_settings.set_enabled(
+        session, settings, enabled=body.enabled, expected_version=version
+    )
+    auth: AuthService | None = getattr(request.app.state, "auth", None)
+    if details and not body.enabled and auth is not None:
+        # Off: the personas' quick sign-in sessions end now (lane C's #1085 review), counted.
+        people = await quick_sign_in_settings.persona_user_ids(session)
+        details["sessions_ended"] = await auth.end_quick_sign_in_sessions(subject.tenant_id, people)
+    note.object_id = str(subject.tenant_id)
+    note.details = details
+    note.skip = not details
+    set_etag(response, state.version)
+    return _quick_out(state)
 
 
 class MobilePolicyIn(BaseModel):

@@ -126,6 +126,7 @@ from app.modules.identity_access.service import (
     legal_hold,
     mfa,
     person_projection,
+    quick_sign_in_settings,
     security_notices,
     service_account_handover,
     sign_in_block_sessions,
@@ -557,10 +558,18 @@ async def _record_session_keys(app: FastAPI, settings: Settings) -> None:
         log.warning("session_keys_not_recorded", exc_info=True)
 
 
+async def _record_quick_sign_in(app: FastAPI, settings: Settings) -> None:
+    """D-245: the dev-only quick sign-in offered to each QA tenant at this start, audited."""
+    database = getattr(app.state, "db", None)
+    if database is not None:
+        await quick_sign_in_settings.record_availability(database, settings)
+
+
 async def _startup(app: FastAPI) -> None:
     settings: Settings = app.state.settings
     _start_policy(app, settings)
     await _record_session_keys(app, settings)
+    await _record_quick_sign_in(app, settings)
     app.state.auth = None
     # Keycloak's admin API as the identity service account (WP-039); None until it is set up.
     app.state.identity_admin = KeycloakAdmin.from_settings(settings)

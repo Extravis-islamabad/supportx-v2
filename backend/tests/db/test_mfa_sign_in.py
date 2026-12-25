@@ -94,6 +94,7 @@ async def test_a_security_key_used_at_sign_in_is_mfa(bff: Bff) -> None:
     assert (await bff.login(person)).status_code == 302
     assert await _enrolled(bff.db, a, person.email)  # a security key satisfies the policy
     assert (await bff.me()).json()["mfa_due_at"] is None
+    assert (await bff.me()).json()["demo_session"] is False  # D-245: a real sign-in, no Demo tag
 
 
 async def test_holding_a_factor_without_using_it_is_refused_where_mfa_is_required(
