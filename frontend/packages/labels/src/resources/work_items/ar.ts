@@ -211,6 +211,9 @@ export const ar: LabelResource = {
   'catalog_admin.approval.escalate_to': 'التصعيد إلى',
   'catalog_admin.approval.escalate_to_help':
     'بعد آخر تذكير، يتلقى هذا الشخص الموافقة أيضًا؛ ويحتفظ بها الموافق كذلك.',
+  'catalog_admin.approval.link_only': 'السماح بالموافقة عبر الرابط فقط',
+  'catalog_admin.approval.link_only_help':
+    'يمكن للموافقين اتخاذ القرار من الرابط المرسل إليهم بالبريد دون تسجيل الدخول: مرة واحدة ولهم وحدهم وخلال 72 ساعة. فقط لعنصر بلا مهام تنفيذ أو سير عمل، وبلا سعر أو تكلفة، وكل موافق فيه شخص واحد.',
   'catalog_admin.approval.needed': 'تحتاج الطلبات إلى اعتماد',
   'catalog_admin.approval.requesters_see': 'يرى مقدمو الطلبات تقدّم الاعتماد',
   'catalog_admin.approval.restart_on': 'أعد بدء الموافقة أيضًا عند تغيّر هذه',
@@ -2431,9 +2434,6 @@ export const ar: LabelResource = {
   'portal_settings.approvals_hidden': 'إخفاء الموافقات عن مقدمي الطلبات',
   'portal_settings.approvals_hidden_hint':
     'يرى مقدمو الطلبات أن الطلب بانتظار الموافقة، دون معرفة من يوافق أو تعليقاته.',
-  'portal_settings.approvals_sign_in': 'تسجيل الدخول للموافقة من البريد',
-  'portal_settings.approvals_sign_in_hint':
-    'تطلب روابط الموافقة في الرسائل من الموافق تسجيل الدخول أولًا.',
   'portal_settings.cancel_hint':
     'هل يلغي مقدمو الطلبات حوادثهم في البوابة، أم يطلبون ذلك من الفريق.',
   'portal_settings.group.approvals': 'الموافقات',
@@ -3219,9 +3219,6 @@ export const ar: LabelResource = {
   'requests.settings.reminder_after_days': 'أول تذكير بعد (أيام عمل)',
   'requests.settings.reminder_at': 'وقت اليوم',
   'requests.settings.reminder_count': 'عدد التذكيرات قبل التصعيد',
-  'requests.settings.require_sign_in': 'طلب تسجيل الدخول للموافقات',
-  'requests.settings.require_sign_in_help':
-    'عند الإيقاف: يمكن للموافقين البت من رابط البريد الإلكتروني دون تسجيل الدخول (بعد صفحة تأكيد). عند التشغيل: يعمل الرابط فقط لموافقه بعد تسجيل الدخول.',
   'requests.stage_n': 'المرحلة {{n}}',
   'requests.subject_from_answers': 'اتركه فارغاً ليُنشأ من الإجابات.',
   'requests.tab.conversation': 'المحادثة',

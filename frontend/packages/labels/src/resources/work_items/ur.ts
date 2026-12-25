@@ -198,6 +198,9 @@ export const ur: LabelResource = {
   'catalog_admin.approval.escalate_to': 'آگے بڑھائیں',
   'catalog_admin.approval.escalate_to_help':
     'آخری یاد دہانی کے بعد یہ شخص بھی منظوری حاصل کرتا ہے؛ منظوری دہندہ کے پاس بھی رہتی ہے۔',
+  'catalog_admin.approval.link_only': 'صرف لنک سے منظوری کی اجازت دیں',
+  'catalog_admin.approval.link_only_help':
+    'منظور کنندگان ای میل میں بھیجے گئے لنک سے سائن ان کیے بغیر فیصلہ کر سکتے ہیں: ایک بار، صرف اپنے لیے، 72 گھنٹوں کے اندر۔ صرف ایسے آئٹم کے لیے جس میں تکمیل کے کام یا ورک فلو نہ ہوں، قیمت یا لاگت نہ ہو، اور ہر منظور کنندہ ایک شخص ہو۔',
   'catalog_admin.approval.needed': 'درخواستوں کو منظوری درکار ہے',
   'catalog_admin.approval.requesters_see': 'درخواست گزار منظوری کی پیش رفت دیکھ سکتے ہیں',
   'catalog_admin.approval.restart_on': 'ان کے بدلنے پر بھی منظوری دوبارہ شروع کریں',
@@ -2218,8 +2221,6 @@ export const ur: LabelResource = {
   'portal_settings.approvals_hidden': 'منظوریاں درخواست گزاروں سے چھپائیں',
   'portal_settings.approvals_hidden_hint':
     'درخواست گزار دیکھتے ہیں کہ درخواست منظوری کی منتظر ہے، مگر منظور کرنے والا یا تبصرے نہیں۔',
-  'portal_settings.approvals_sign_in': 'ای میل سے منظوری کے لیے سائن اِن',
-  'portal_settings.approvals_sign_in_hint': 'ای میلز میں منظوری کے لنک پہلے سائن اِن کا کہتے ہیں۔',
   'portal_settings.cancel_hint':
     'آیا درخواست گزار پورٹل میں اپنے واقعات خود منسوخ کریں، یا ٹیم سے کہیں۔',
   'portal_settings.group.approvals': 'منظوریاں',
@@ -2899,9 +2900,6 @@ export const ur: LabelResource = {
   'requests.settings.reminder_after_days': 'پہلی یاد دہانی (کام کے دنوں) کے بعد',
   'requests.settings.reminder_at': 'دن کا وقت',
   'requests.settings.reminder_count': 'آگے بڑھانے سے پہلے یاد دہانیاں',
-  'requests.settings.require_sign_in': 'منظوریوں کے لیے سائن ان لازمی',
-  'requests.settings.require_sign_in_help':
-    'بند: منظوری دہندگان سائن ان کیے بغیر ای میل لنک سے فیصلہ کر سکتے ہیں (تصدیقی صفحے کے بعد)۔ آن: لنک صرف اپنے منظوری دہندہ کے لیے، سائن ان کے بعد کام کرتا ہے۔',
   'requests.stage_n': 'مرحلہ {{n}}',
   'requests.subject_from_answers': 'خالی چھوڑیں تو یہ جوابات سے بن جائے گا۔',
   'requests.tab.conversation': 'گفتگو',

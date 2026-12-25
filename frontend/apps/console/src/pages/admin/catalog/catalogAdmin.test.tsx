@@ -730,3 +730,50 @@ describe('Admin › Service catalog › stages without the Professional edition'
     expect(fake.find('POST', `/api/v1/catalog/items/${ITEM}/versions/1/restore`)).toHaveLength(0);
   });
 });
+
+describe('Admin › Service catalog › link-only approval (D-244)', () => {
+  const approval = {
+    approvers: [{ kind: 'requested_for_manager' as const, person_id: null }],
+    comments_required: false,
+    self_approval: false,
+    rule: 'any' as const,
+    escalate_to: 'backup' as const,
+    link_only: false,
+  };
+
+  it('an item the server refuses keeps the switch off and says what to fix', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, approval, link_only_refusals: ['link_only_fulfilment_steps'] },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Approval' }));
+    const toggle = await screen.findByTestId('cat-approval-link-only');
+    expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('cat-link-only-refusal').textContent).toContain(
+      'Link-only approval is off because this item has fulfilment tasks.',
+    );
+    expect(screen.queryByText('link_only_fulfilment_steps')).toBeNull(); // never the raw code
+  });
+
+  it('a low-risk item turns it on and saves it with the approval', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, approval, link_only_refusals: [] },
+      },
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: { body: { ...laptop, version: 4 } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Approval' }));
+    fireEvent.click(await screen.findByTestId('cat-approval-link-only'));
+    fireEvent.click(screen.getByTestId('cat-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`);
+    expect((sent?.body as { approval: { link_only: boolean } }).approval.link_only).toBe(true);
+  });
+});

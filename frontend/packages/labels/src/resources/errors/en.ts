@@ -948,6 +948,16 @@ export const en = {
   'errors.field.levels_same_moment': 'Two levels run at the same moment. Give each its own time.',
   'errors.field.limited_template_for_requesters':
     'A template for requesters is offered to everyone: it cannot be limited to groups.',
+  'errors.field.link_only_approvers':
+    "Link-only approval needs approvers who are each one named person, or the requester's manager, their manager or the department head. Change the approvers or switch link-only off.",
+  'errors.field.link_only_fulfilment_steps':
+    'Link-only approval is off because this item has fulfilment tasks. A task may give access or hand over an asset. Remove the tasks or switch link-only off.',
+  'errors.field.link_only_has_cost':
+    'Link-only approval is off because this item has a price, an internal cost or a priced option. Set them to nothing or switch link-only off.',
+  'errors.field.link_only_not_service':
+    'Link-only approval is only for service request items. Switch it off.',
+  'errors.field.link_only_workflow':
+    'Link-only approval is off because this item runs a fulfilment workflow, which may give access. Remove the workflow or switch link-only off.',
   'errors.field.list_too_long': 'Too many values in this list.',
   'errors.field.logo_required': 'Upload a logo first.',
   'errors.field.longer_than_a_month': 'A monthly window can be at most 28 days long.',

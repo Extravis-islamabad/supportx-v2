@@ -505,7 +505,13 @@ function ItemEditor({ id }: { id: string | undefined }) {
                     </Form>
                   </Flex>
                 )}
-                {key === 'approval' && <ApprovalTab draft={draft} set={set} />}
+                {key === 'approval' && (
+                  <ApprovalTab
+                    draft={draft}
+                    set={set}
+                    linkOnlyRefusals={item?.link_only_refusals ?? []}
+                  />
+                )}
                 {key === 'assignment' && <AssignmentTab draft={draft} set={set} />}
                 {key === 'fulfilment' && (
                   <Flex vertical gap={16}>
@@ -1066,7 +1072,11 @@ function DetailsTab({ draft, set }: TabProps) {
   );
 }
 
-function ApprovalTab({ draft, set }: TabProps) {
+function ApprovalTab({
+  draft,
+  set,
+  linkOnlyRefusals,
+}: TabProps & { linkOnlyRefusals: readonly string[] }) {
   const t = useLabel();
   const licence = useLicence();
   const approval = draft.approval ?? null;
@@ -1084,6 +1094,7 @@ function ApprovalTab({ draft, set }: TabProps) {
         self_approval: false,
         rule: 'any',
         escalate_to: 'backup',
+        link_only: false,
         ...(approval ?? {}),
         ...next,
       },
@@ -1103,6 +1114,7 @@ function ApprovalTab({ draft, set }: TabProps) {
                     self_approval: false,
                     rule: 'any',
                     escalate_to: 'backup',
+                    link_only: false,
                   }
                 : null,
             });
@@ -1223,6 +1235,31 @@ function ApprovalTab({ draft, set }: TabProps) {
               }))}
               data-testid="cat-approval-restart-on"
             />
+          </Form.Item>
+          {/* D-244 (Haider 12-25): approval from the e-mailed link without signing in, only on
+              an item that issues nothing, grants nothing and costs nothing. The server refuses
+              it otherwise; the reasons (as last saved) show here and keep it off. */}
+          <Form.Item
+            label={t('catalog_admin.approval.link_only')}
+            extra={t('catalog_admin.approval.link_only_help')}
+          >
+            <Flex vertical gap={4}>
+              <Switch
+                checked={approval.link_only}
+                disabled={!approval.link_only && linkOnlyRefusals.length > 0}
+                onChange={(link_only) => {
+                  put({ link_only });
+                }}
+                aria-label={t('catalog_admin.approval.link_only')}
+                data-testid="cat-approval-link-only"
+                style={{ alignSelf: 'flex-start' }}
+              />
+              {linkOnlyRefusals.map((code) => (
+                <Typography.Text key={code} type="secondary" data-testid="cat-link-only-refusal">
+                  {t(`errors.field.${code}`)}
+                </Typography.Text>
+              ))}
+            </Flex>
           </Form.Item>
           <Flex gap={24} wrap>
             {!staged && (

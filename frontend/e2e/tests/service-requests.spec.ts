@@ -75,6 +75,7 @@ async function item(
   name: string,
   approverId: string,
   memberId?: string,
+  linkOnly = false,
 ): Promise<Made> {
   const category = await call(admin, 'POST', '/catalog/categories', {
     body: { names: { en: `${name} category` } },
@@ -95,8 +96,9 @@ async function item(
       category_id: ((await category.json()) as { id: string }).id,
       group_id: groupId,
       status: 'published',
-      approval: { approvers: [{ kind: 'person', person_id: approverId }] },
-      plan: [{ title: { en: `${name}: hand it over` } }],
+      // D-244: link-only approval only on an item with no fulfilment step (or price).
+      approval: { approvers: [{ kind: 'person', person_id: approverId }], link_only: linkOnly },
+      plan: linkOnly ? [] : [{ title: { en: `${name}: hand it over` } }],
       default_priority: 'p3',
     },
   });
@@ -195,7 +197,7 @@ test('raise, approve from the drawer, fulfil and confirm receipt, all live @smok
   }
 });
 
-test('an approver approves from the e-mailed link without signing in (D-132)', async ({
+test('an approver approves from the e-mailed link of a link-only item without signing in (D-244)', async ({
   browser,
 }) => {
   const noMail = mailUnavailable();
@@ -206,7 +208,13 @@ test('an approver approves from the e-mailed link without signing in (D-132)', a
   const made: string[] = [];
   const items: string[] = [];
   try {
-    const desk = await item(admin.page, `E2E desk ${tag}`, await userId(approver.page));
+    const desk = await item(
+      admin.page,
+      `E2E desk ${tag}`,
+      await userId(approver.page),
+      undefined,
+      true,
+    );
     items.push(desk.id);
     const sentAt = Date.now() - 1_000;
     const record = await raise(admin.page, desk.id, `E2E desk for Adel ${tag}`);
@@ -233,7 +241,7 @@ test('an approver approves from the e-mailed link without signing in (D-132)', a
     const base = portal.pathname.replace(/\/$/, '');
     const url = `${target.origin}${base}/${link?.[2] ?? ''}`;
 
-    // D-132: no sign-in needed: a window with nobody signed in shows a confirmation page.
+    // D-244: a marked item needs no sign-in: a window with nobody signed in shows a confirmation.
     const outside = await privateWindow(browser);
     await outside.goto(url);
     await expect(outside.getByTestId('public-approval-summary')).toContainText(record.display_id);

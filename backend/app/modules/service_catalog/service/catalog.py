@@ -58,6 +58,7 @@ from app.modules.service_catalog.domain.items import (
     EscalationTarget,
     ItemAudience,
     ItemRules,
+    LinkOnlyRefusal,
     PlannedTask,
     PlanStepKind,
     Question,
@@ -70,6 +71,7 @@ from app.modules.service_catalog.domain.items import (
     TaskFieldKind,
     TaskOwnerKind,
     answer_problems,
+    link_only_refusals,
     name_problems,
     needs_approval,
     request_again,
@@ -272,6 +274,25 @@ def restart_on_of(approval: Mapping[str, Any] | None) -> frozenset[RestartOn]:
     )
 
 
+def link_only_of(approval: Mapping[str, Any] | None) -> bool:
+    """Whether an admin allowed approval from a link without signing in (D-244)."""
+    return (approval or {}).get("link_only") is True
+
+
+def link_only_refusals_of(item: CatalogItem) -> tuple[LinkOnlyRefusal, ...]:
+    """What stops this item allowing link-only approval (D-244): its kind, steps, workflow, cost."""
+    rules = rules_of(item)
+    return link_only_refusals(
+        kind=item.kind,
+        plan_steps=len(rules.plan),
+        has_workflow=item.workflow_id is not None,
+        price=item.price,
+        internal_cost=item.internal_cost,
+        option_prices=[p for q in rules.questions for p in q.option_prices.values()],
+        approvers=[a.kind for stage in rules.stages for a in stage.approvers],
+    )
+
+
 def _stage(raw: Mapping[str, Any]) -> ApprovalStage:
     return ApprovalStage(
         approvers=tuple(
@@ -408,6 +429,8 @@ def _approval_shape(approval: Mapping[str, Any]) -> list[tuple[str, str]]:
         not isinstance(restart, list) or any(r not in set(RestartOn) for r in restart)
     ):
         return [("approval.restart_on", "invalid_choice")]  # WP-047a S3b
+    if not isinstance(approval.get("link_only", False), bool):
+        return [("approval.link_only", "invalid_value")]  # D-244
     if approval.get("stages") is None:  # today's single stage (or `stages: null`)
         return _stage_shape(approval, "approval")
     stages = approval["stages"]
@@ -508,7 +531,9 @@ def _stored_approval(approval: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C9
 
     # WP-047a S3b (REQ-SR-041): which of the request's own values restart approval, on both shapes.
     restart = sorted({str(c) for c in approval.get("restart_on") or []})
-    extra = {"restart_on": restart} if restart else {}
+    extra: dict[str, Any] = {"restart_on": restart} if restart else {}
+    if approval.get("link_only") is True:  # D-244: kept only when an admin allowed it
+        extra["link_only"] = True
     if approval.get("stages"):
         return {"stages": [stage(s) for s in approval["stages"]], **extra}
     return {**stage(approval), **extra}
@@ -897,6 +922,8 @@ async def _check(session: AsyncSession, item: CatalogItem, clock: Clock) -> None
         + pricing.option_price_problems(rules.questions)
         + _charge_problems(item, rules)
     )
+    if link_only_of(item.approval):  # D-244: refused on anything that isn't low-risk
+        problems += [("approval.link_only", r.value) for r in link_only_refusals_of(item)]
     if item.kind == ItemKind.INCIDENT_TEMPLATE.value and (
         rules.questions or rules.plan or rules.sections or rules.form_rules
     ):
@@ -1739,6 +1766,26 @@ def _spec(stage: ApprovalStage) -> StageSpec:
         auto_rules=tuple((dict(r.name), r.condition) for r in stage.auto_rules),
         escalate_to=stage.escalate_to.value,
     )
+
+
+def _link_only(item: CatalogItem | None) -> bool:
+    return item is not None and link_only_of(item.approval) and not link_only_refusals_of(item)
+
+
+async def link_only_allowed(
+    session: AsyncSession, item_id: uuid.UUID | None, version: int | None
+) -> bool:
+    """Whether a request from this item may be approved from its link without signing in.
+
+    D-244 (Haider 12-25): only when the version the request was raised on AND the live item are
+    both marked and both still pass every rule now: an admin adding a task after the mail went
+    out ends the link (lane C). Anything else, a missing or deleted item included, asks for
+    sign-in.
+    """
+    live = await session.get(CatalogItem, item_id) if item_id is not None else None
+    if live is None or live.deleted_at is not None or not _link_only(live):
+        return False
+    return version is None or _link_only(await item_at(session, live.id, version))
 
 
 async def item_requestable(session: AsyncSession, item_id: uuid.UUID) -> bool:

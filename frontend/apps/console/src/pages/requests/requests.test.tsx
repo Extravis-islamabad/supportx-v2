@@ -63,6 +63,7 @@ const laptop: CatalogItem = {
     rule: 'any',
     self_approval: false,
     escalate_to: 'backup',
+    link_only: false,
   },
   plan: [],
   default_priority: 'p2',
