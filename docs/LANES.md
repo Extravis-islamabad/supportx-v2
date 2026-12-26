@@ -29,6 +29,27 @@ holder updates it with `git fetch && git -C ../supportx-v2-stack checkout --deta
 API and Vite reload by themselves, the workers need a restart (`make worker-<name>` there). k3d stays
 stopped unless the lock holder needs it.
 
+Restarting the workers without leaving a duplicate set (coordinator, 2026-12-25). Stopping a
+`make worker-<name>` process does not stop the worker under it: the `uv run` and
+`.venv/bin/python -m workers.<name>` processes are re-parented and keep running, so a restart then
+leaves two sets reading the same streams.
+
+1. List every worker process:
+   `ps -eo pid,ppid,etime,command | grep -E 'make worker-|workers\.' | grep -v grep`. Each worker
+   is four processes (`make worker-<name>` → `/bin/sh -c cd backend && uv run …` → `uv run` →
+   `.venv/bin/python -m workers.<name>`), so a clean set lists 16 lines. If another worktree also
+   runs workers, keep only the shared stack's: its pythons show the absolute
+   `supportx-v2-stack/backend/.venv` path, and `lsof -a -d cwd -p <pid>` shows the others' folder.
+2. Send SIGTERM (never SIGKILL) to all of them by PID, all four kinds, using a zsh array:
+   `pids=(...); kill -TERM "${pids[@]}"`. Never `pkill -f` a pattern.
+3. Wait about 10 s and run step 1 again: it must print nothing.
+4. Start them from `../supportx-v2-stack`:
+   `nohup make worker-<relay|fanout|indexes|consumers> > .worker-logs/<name>.log 2>&1 < /dev/null &`.
+5. Count the pythons:
+   `ps -eo pid,etime,command | grep 'supportx-v2-stack/backend/.venv/bin/python -m workers\.' | grep -v grep`
+   must show exactly four (outbox_relay, realtime_fanout, custom_field_indexes, consumers), each a
+   few seconds old. Any older one is a leftover: stop it by PID.
+
 ## Coordination rules
 
 1. `docs/lanes/<lane>.md`: each lane's current WP, branch and worktree, claimed migration and
