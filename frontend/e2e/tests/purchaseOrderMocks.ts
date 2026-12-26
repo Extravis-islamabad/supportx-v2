@@ -122,7 +122,7 @@ const APPROVAL = {
     },
   ],
   mine: null,
-  names: { [PO.approver]: ref('Omar Farooq') },
+  names: { [PO.approver]: 'Omar Farooq' }, // OrderApprovalOut: plain names by person ID
 };
 
 const INVOICES = { invoices: [], invoiced_total: '0', outstanding: '4560', currency: 'USD' };
