@@ -322,6 +322,8 @@ export function LicencesTab() {
                 t,
                 formatDay,
               );
+              if (ends.muted)
+                return <Typography.Text type="secondary">{ends.text}</Typography.Text>;
               return ends.tone === null ? (
                 ends.text
               ) : (

@@ -10,6 +10,7 @@ describe('licenceEnds (VMQA-63)', () => {
     expect(licenceEnds('2027-03-31', { perpetual: false }, t, day)).toEqual({
       text: 'day 2027-03-31',
       tone: null,
+      muted: false,
     });
     expect(licenceEnds('2027-03-31', { perpetual: true }, t, day).text).toBe('day 2027-03-31');
   });
@@ -18,6 +19,7 @@ describe('licenceEnds (VMQA-63)', () => {
     expect(licenceEnds(null, { perpetual: true }, t, day)).toEqual({
       text: '<software.licences.perpetual>',
       tone: null,
+      muted: false,
     });
   });
 
@@ -25,6 +27,7 @@ describe('licenceEnds (VMQA-63)', () => {
     expect(licenceEnds(null, { perpetual: false }, t, day)).toEqual({
       text: '<software.licences.no_end_date>',
       tone: 'warning',
+      muted: false,
     });
   });
 
@@ -32,6 +35,7 @@ describe('licenceEnds (VMQA-63)', () => {
     expect(licenceEnds(null, undefined, t, day)).toEqual({
       text: '<software.licences.ends_not_set>',
       tone: null,
+      muted: true,
     });
   });
 });
