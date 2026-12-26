@@ -111,12 +111,15 @@ class SoftwareProduct:
     name: str
     version_label: str
     cost: str  # PKR, per seat
+    manufacturer: str  # its maker on the Manufacturers tab (bid items 2 and 45, VMQA-72)
 
 
 LAPTOP = LaptopProduct(
     "Dell Latitude 7450 business laptop", "laptop", "Dell", "LAT7450-14", "385000.00"
 )
-OFFICE = SoftwareProduct("Microsoft Office Professional Plus", "2024", "62000.00")
+OFFICE = SoftwareProduct(
+    "Microsoft Office Professional Plus", "2024", "62000.00", manufacturer="Microsoft"
+)
 
 # The demo's contract (step 7): Dell support with ONE renewal reminder that the hourly contract
 # sweep (procurement.service.contracts.expiry_sweep) sends on 3 Jan 2027, 30 days before its
@@ -238,16 +241,53 @@ async def ensure_products(
             idempotency=key("asset", "product", LAPTOP.name),
         )
         made.append(f"product {LAPTOP.name} {row['id']}")
-    titles = {t["name"] for t in await admin.all_pages("/api/v1/software/titles")}
-    if OFFICE.name not in titles:
+    maker, maker_made = await _ensure_manufacturer(admin, key, OFFICE.manufacturer)
+    made += maker_made
+    titles = {t["name"]: t for t in await admin.all_pages("/api/v1/software/titles")}
+    title = titles.get(OFFICE.name)
+    if title is None:
         row = await admin.call(
             "POST",
             "/api/v1/software/titles",
-            json={"name": OFFICE.name, "version_label": OFFICE.version_label, "cost": OFFICE.cost},
+            json={
+                "name": OFFICE.name,
+                "version_label": OFFICE.version_label,
+                "cost": OFFICE.cost,
+                "manufacturer_id": maker,
+            },
             idempotency=key("software", "title", OFFICE.name),
         )
         made.append(f"software title {OFFICE.name} {row['id']}")
+    elif title["manufacturer_id"] is None:
+        # The seed's own title from a run before makers were seeded (VMQA-72): only the empty
+        # maker is filled in, with its version; a title that names any maker is left alone.
+        await admin.call(
+            "PATCH",
+            f"/api/v1/software/titles/{title['id']}",
+            json={"manufacturer_id": maker},
+            version=title["version"],
+        )
+        made.append(f"software title {OFFICE.name} {title['id']} given its maker")
     return made
+
+
+async def _ensure_manufacturer(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    key: Callable[..., str],
+    name: str,
+) -> tuple[str, list[str]]:
+    """The software maker's ID, added once; one already there by name (any case) is reused."""
+    have = await admin.call("GET", "/api/v1/software/manufacturers")
+    for row in have:
+        if row["name"].casefold() == name.casefold():
+            return str(row["id"]), []
+    row = await admin.call(
+        "POST",
+        "/api/v1/software/manufacturers",
+        json={"name": name},
+        idempotency=key("software", "manufacturer", name),
+    )
+    return str(row["id"]), [f"software manufacturer {name} {row['id']}"]
 
 
 @dataclass(frozen=True, slots=True)
