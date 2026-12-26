@@ -128,6 +128,8 @@ ASSET_FIELDS = ResourceFields(
         "owner_user_id": FilterField(Asset.owner_user_id, FieldType.UUID),
         "department_id": FilterField(Asset.department_id, FieldType.UUID),
         "parent_asset_id": FilterField(Asset.parent_asset_id, FieldType.UUID),
+        # BID-011 (0294): held by a location, this site.
+        "held_at_site_id": FilterField(Asset.held_at_site_id, FieldType.UUID),
         "acquired_on": FilterField(Asset.acquired_on, FieldType.DATE, sortable=True),
         "warranty_expires_on": FilterField(
             Asset.warranty_expires_on, FieldType.DATE, sortable=True

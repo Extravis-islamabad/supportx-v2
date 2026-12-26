@@ -40,8 +40,8 @@ from app.shared.reporting import projection_for, registered_projections
 
 MIGRATION = importlib.import_module("migrations.versions.0234_report_projections_lane_b")
 # 0264 (WP-065 B7) redefined the asset view with the cost centre's ID, and 0293 (BID-005) with
-# where the asset is: the latest definition.
-_WHERE = importlib.import_module("migrations.versions.0293_asset_building_floor_room")
+# where the asset is, and 0294 (BID-011) with its location holder: the latest definition.
+_WHERE = importlib.import_module("migrations.versions.0294_asset_location_holder")
 VIEWS: Mapping[str, str] = {
     **MIGRATION.VIEWS,
     "rpt_assets_asset": _WHERE.ASSET_VIEW_SQL,

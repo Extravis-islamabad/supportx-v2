@@ -63,6 +63,9 @@ DIMENSIONS: Mapping[str, Dimension] = {
     # WP-065 B7 (D-231): the organization's cost centre, and through it the financial owner.
     "cost_centre_id": Dimension(_D.REFERENCE, reference="cost_centre"),
     "financial_owner_id": Dimension(_D.REFERENCE, reference="user"),
+    # BID-055: the department holding it, and the site holding it as a location (BID-011).
+    "department_id": Dimension(_D.REFERENCE, reference="department"),
+    "held_at_site_id": Dimension(_D.REFERENCE, reference="site"),
     # BID-005 (0293): where in the site, each value named as typed.
     "location": Dimension(_D.ADMIN_CODE),
     "building": Dimension(_D.ADMIN_CODE),

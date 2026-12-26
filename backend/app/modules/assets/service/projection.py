@@ -125,6 +125,10 @@ FIELDS: Mapping[str, ProjectionField] = {
     "building": ProjectionField("building", _F.STRING, "report_field.building", internal=True),
     "floor": ProjectionField("floor", _F.STRING, "report_field.floor", internal=True),
     "room": ProjectionField("room", _F.STRING, "report_field.room", internal=True),
+    # BID-011 (0294): held by a location; for grant conditions, never offered.
+    "held_at_site_id": ProjectionField(
+        "held_at_site_id", _F.UUID, "report_field.held_at_site_id", internal=True
+    ),
 }
 MONEY = frozenset({"purchase_price", "purchase_total", "book_value"})
 

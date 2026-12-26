@@ -451,6 +451,40 @@ BUILTIN_REPORTS += (
         group_by=[{"field": "acquired_on", "bucket": "age"}],
         chart="bar",
     ),
+    # BID-055 (WP-065 L-c): where assets are, who holds them and whose budget they sit on, as
+    # counts for everyone who may list assets (the money versions follow below).
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_site",
+        group_by=[{"field": "site_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_site_and_building",
+        group_by=[{"field": "site_id"}, {"field": "building"}],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_department",
+        group_by=[{"field": "department_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_cost_centre",
+        group_by=[{"field": "cost_centre_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
 )
 
 # Assets' money (lane B's #375, WP-049b S2; the coordinator, 2026-11-11): listed only for those
