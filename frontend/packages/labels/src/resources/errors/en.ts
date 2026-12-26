@@ -867,6 +867,9 @@ export const en = {
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.import_person_needed': 'Only a person can run this import.',
+  'errors.field.import_pickup_folder_not_offered':
+    'Pick one of the folders your administrator set up.',
+  'errors.field.import_pickup_no_credential': "A folder source doesn't use a credential.",
   'errors.field.import_rest_match_key_required':
     'Choose how to match existing records: a REST source needs it so a repeated run never adds a record twice.',
   'errors.field.import_rest_query_not_allowed':
@@ -1458,6 +1461,17 @@ export const en = {
   'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
   'errors.import_identity_inactive':
     "This source's run-as identity is switched off, so nothing was imported.",
+  'errors.import_pickup_changed':
+    'The file changed after it was picked up. The next run reads it again.',
+  'errors.import_pickup_folder_invalid':
+    "The folder can't be opened. Ask your administrator to check it.",
+  'errors.import_pickup_folder_not_offered':
+    "This folder isn't available. Pick one of the listed folders.",
+  'errors.import_pickup_no_file': 'There is no new file in the folder.',
+  'errors.import_pickup_not_regular': 'The entry is not a plain file and was not read.',
+  'errors.import_pickup_too_large': 'The file is larger than an import allows and was not read.',
+  'errors.import_pickup_unavailable': "Folder pickup isn't set up on this installation.",
+  'errors.import_pickup_unreadable': "The folder or file couldn't be read.",
   'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
   'errors.import_rest_blocked': "The API's address is on a network imports may not reach.",
   'errors.import_rest_credential_missing': "Set the source's secret before it runs.",

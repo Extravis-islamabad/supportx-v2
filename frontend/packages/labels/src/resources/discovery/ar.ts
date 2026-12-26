@@ -2,6 +2,7 @@ import type { LabelResource } from '../en';
 
 // discovery labels (see ../README.md).
 export const ar: LabelResource = {
+  'audit.action.discovery.pickup_file': 'التقط ملفًا من مجلد',
   'audit.action.discovery.source_changed': 'غيّر مصدر استيراد',
   'audit.action.discovery.source_created': 'أضاف مصدر استيراد',
   'audit.action.discovery.source_credential_set': 'عيّن بيانات اعتماد مصدر استيراد',
@@ -89,6 +90,7 @@ export const ar: LabelResource = {
   'discovery.schedule.every_60': 'كل ساعة',
   'discovery.schedule.manual': 'عند الطلب فقط',
   'event_type.discovery.import_source.changed': 'تغيّر مصدر استيراد',
+  'event_type.discovery.pickup_file.changed': 'التُقط ملف من مجلد',
   'import_file_encoding.iso-8859-1': 'أوروبا الغربية (ISO-8859-1)',
   'import_file_encoding.utf-8': 'UTF-8',
   'import_file_encoding.utf-8-sig': 'UTF-8 مع BOM',
@@ -102,6 +104,7 @@ export const ar: LabelResource = {
   'import_rest_paging.next_link': 'اتباع عنوان الصفحة التالية',
   'import_rest_paging.none': 'صفحة واحدة فقط',
   'import_source_connector.file_drop': 'ملف مجدول',
+  'import_source_connector.folder': 'مجلد على الخادم',
   'import_source_connector.rest': 'واجهة REST',
   'import_target.assets.asset': 'الأصول',
   'import_target.assets.consumable': 'المستهلكات',

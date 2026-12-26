@@ -1,5 +1,6 @@
 // discovery labels (see ../README.md). English is the reference.
 export const en = {
+  'audit.action.discovery.pickup_file': 'Picked up a file from a folder',
   'audit.action.discovery.source_changed': 'Changed an import source',
   'audit.action.discovery.source_created': 'Added an import source',
   'audit.action.discovery.source_credential_set': "Set an import source's credential",
@@ -88,6 +89,7 @@ export const en = {
   'discovery.schedule.every_60': 'Every hour',
   'discovery.schedule.manual': 'Only when asked',
   'event_type.discovery.import_source.changed': 'Import source changed',
+  'event_type.discovery.pickup_file.changed': 'Folder file picked up',
   'import_file_encoding.iso-8859-1': 'Western European (ISO-8859-1)',
   'import_file_encoding.utf-8': 'UTF-8',
   'import_file_encoding.utf-8-sig': 'UTF-8 with BOM',
@@ -101,6 +103,7 @@ export const en = {
   'import_rest_paging.next_link': 'Follow the next page address',
   'import_rest_paging.none': 'One page only',
   'import_source_connector.file_drop': 'Scheduled file',
+  'import_source_connector.folder': 'Folder on the server',
   'import_source_connector.rest': 'REST API',
   'import_target.assets.asset': 'Assets',
   'import_target.assets.consumable': 'Consumables',

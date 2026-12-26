@@ -27,10 +27,12 @@ from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules import integrations, licensing
+from app.modules.discovery.domain import pickup as pickup_rules
 from app.modules.discovery.domain import rest_pull
 from app.modules.discovery.domain import sources as rules
 from app.modules.discovery.events import ImportSourceChanged, SourceChange
 from app.modules.discovery.infra.models import ImportSource
+from app.modules.discovery.service import pickup
 from app.modules.identity_access import (
     PolicyService,
     ServiceIdentityView,
@@ -167,6 +169,12 @@ async def _checked(
             _problem(field, code)
             for field, code in core.mapping_problems(mapping, fields, match_key)
         ]
+        if merged.get("connector") == rules.ConnectorKind.FOLDER:
+            settings = merged.get("settings") or {}
+            folder = settings.get("folder") if isinstance(settings, Mapping) else None
+            # Only a folder the operator listed for this tenant (D-248); never a path.
+            if folder is not None and folder not in pickup.offered(session):
+                problems.append(_problem("settings.folder", pickup_rules.FOLDER_NOT_OFFERED))
         if merged.get("connector") == rules.ConnectorKind.REST and not match_key:
             # A REST pull can't resume mid-read: a restart reads from row 1 again, and only the
             # match key keeps it from making a record twice (lane C's #1075; lane B's I3 #8).
@@ -408,6 +416,9 @@ async def set_credential(  # noqa: PLR0913 - the source, its version and the sec
         raise ValidationFailed(errors=problems)
     repository = SourceRepository(session)
     current = await repository.get(source_id)
+    if current.connector == rules.ConnectorKind.FOLDER:
+        # A folder is the operator's, on the server: nothing to authenticate to (D-248).
+        raise ValidationFailed(errors=[_problem("secret_type", pickup_rules.NO_CREDENTIAL)])
     had = current.credential_ref is not None
     ref = await integrations.store_connector_secret(
         session,

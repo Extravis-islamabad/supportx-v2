@@ -419,6 +419,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("discovery.source_removed", AuditCategory.CONFIGURATION, "discovery"),
     ("discovery.source_restored", AuditCategory.CONFIGURATION, "discovery"),
     ("discovery.source_run_requested", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.pickup_file", AuditCategory.CONFIGURATION, "discovery"),  # D-248, per file
     ("discovery.source_credential_set", AuditCategory.CONFIGURATION, "discovery"),
     ("discovery.source_run_as_role_added", AuditCategory.ACCESS, "discovery"),
     ("discovery.source_run_as_role_removed", AuditCategory.ACCESS, "discovery"),

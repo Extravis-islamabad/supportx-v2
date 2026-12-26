@@ -42,6 +42,7 @@ SETTING_INVALID = file_drop.SETTING_INVALID
 SETTING_REQUIRED = file_drop.SETTING_REQUIRED
 SETTINGS_NOT_ALLOWED = file_drop.SETTINGS_NOT_ALLOWED
 FOLDER_NOT_OFFERED = "import_pickup_folder_not_offered"
+NO_CREDENTIAL = "import_pickup_no_credential"
 
 # Why a run skipped a folder entry: counted per run in its log, never failing it.
 SKIP_NOT_REGULAR = "not_regular"

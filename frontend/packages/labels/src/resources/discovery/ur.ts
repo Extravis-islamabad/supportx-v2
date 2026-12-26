@@ -2,6 +2,7 @@ import type { LabelResource } from '../en';
 
 // discovery labels (see ../README.md).
 export const ur: LabelResource = {
+  'audit.action.discovery.pickup_file': 'فولڈر سے فائل اٹھائی',
   'audit.action.discovery.source_changed': 'امپورٹ سورس تبدیل کیا',
   'audit.action.discovery.source_created': 'امپورٹ سورس شامل کیا',
   'audit.action.discovery.source_credential_set': 'امپورٹ سورس کی اسناد مقرر کیں',
@@ -90,6 +91,7 @@ export const ur: LabelResource = {
   'discovery.schedule.every_60': 'ہر گھنٹے',
   'discovery.schedule.manual': 'صرف کہنے پر',
   'event_type.discovery.import_source.changed': 'امپورٹ سورس تبدیل ہوا',
+  'event_type.discovery.pickup_file.changed': 'فولڈر سے فائل اٹھائی گئی',
   'import_file_encoding.iso-8859-1': 'مغربی یورپی (ISO-8859-1)',
   'import_file_encoding.utf-8': 'UTF-8',
   'import_file_encoding.utf-8-sig': 'BOM کے ساتھ UTF-8',
@@ -103,6 +105,7 @@ export const ur: LabelResource = {
   'import_rest_paging.next_link': 'اگلے صفحے کے پتے پر جائیں',
   'import_rest_paging.none': 'صرف ایک صفحہ',
   'import_source_connector.file_drop': 'شیڈول شدہ فائل',
+  'import_source_connector.folder': 'سرور پر فولڈر',
   'import_source_connector.rest': 'REST API',
   'import_target.assets.asset': 'اثاثے',
   'import_target.assets.consumable': 'استعمال کی اشیاء',
