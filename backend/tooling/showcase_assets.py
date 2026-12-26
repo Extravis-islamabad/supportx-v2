@@ -257,7 +257,10 @@ async def product_lives(api: Api, products: tuple[Product, ...] = PRODUCTS) -> i
     filled = 0
     for row in await api.all_pages(f"{BASE}/products"):
         life = wanted.get(row["name"])
-        if life is None or row.get("useful_life_years") is not None:
+        # Money fields (the price and the life) read as null without assets.view_financials:
+        # a hidden life is not an empty one, so a product whose price is hidden is skipped
+        # rather than overwritten (the seed's products always have a price; lane C, #1114).
+        if life is None or row.get("price") is None or row.get("useful_life_years") is not None:
             continue
         await api.call(
             "PATCH",

@@ -38,9 +38,27 @@ def test_only_the_seeds_products_with_no_life_are_given_one() -> None:
     laptop, phone = assets.PRODUCTS[0], assets.PRODUCTS[4]
     api = FakeApi(
         [
-            {"id": "1", "name": laptop.name, "useful_life_years": None, "version": 3},
-            {"id": "2", "name": phone.name, "useful_life_years": 7, "version": 1},  # set by hand
-            {"id": "3", "name": "Someone else's product", "useful_life_years": None, "version": 1},
+            {
+                "id": "1",
+                "name": laptop.name,
+                "price": "1450.00",
+                "useful_life_years": None,
+                "version": 3,
+            },
+            {
+                "id": "2",
+                "name": phone.name,
+                "price": "450.00",
+                "useful_life_years": 7,
+                "version": 1,
+            },  # set by hand
+            {
+                "id": "3",
+                "name": "Other product",
+                "price": "9.00",
+                "useful_life_years": None,
+                "version": 1,
+            },
         ]
     )
     assert asyncio.run(assets.product_lives(api)) == 1  # type: ignore[arg-type] # the fake Api
@@ -54,6 +72,18 @@ def test_a_second_run_sends_nothing() -> None:
         [
             {"id": "1", "name": p.name, "useful_life_years": p.life_years, "version": 2}
             for p in assets.PRODUCTS
+        ]
+    )
+    assert asyncio.run(assets.product_lives(api)) == 0  # type: ignore[arg-type] # the fake Api
+    assert api.sent == []
+
+
+def test_a_reader_without_the_money_right_changes_nothing() -> None:
+    """Without assets.view_financials the price and life read as null: never taken as empty."""
+    api = FakeApi(
+        [
+            {"id": str(i), "name": p.name, "price": None, "useful_life_years": None, "version": 1}
+            for i, p in enumerate(assets.PRODUCTS)
         ]
     )
     assert asyncio.run(assets.product_lives(api)) == 0  # type: ignore[arg-type] # the fake Api

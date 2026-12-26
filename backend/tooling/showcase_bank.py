@@ -281,6 +281,8 @@ async def _laptop_life(admin: Any) -> list[str]:  # noqa: ANN401 - the seed's Ap
     for row in await admin.all_pages("/api/v1/assets/products"):
         if row["name"] != LAPTOP.name or row.get("useful_life_years") is not None:
             continue
+        if row.get("price") is None:  # money hidden from this reader: never overwrite blind
+            return []
         await admin.call(
             "PATCH",
             f"/api/v1/assets/products/{row['id']}",
