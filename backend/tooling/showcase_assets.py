@@ -489,7 +489,7 @@ BOOKING_DAYS = 2
 
 
 async def _movements(
-    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str]
+    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str], watcher: str
 ) -> int:
     """Receipts, issues and the minimum, once: only while nothing was ever received."""
     api, url = run.api, f"{BASE}/consumables/{row['id']}"
@@ -532,11 +532,11 @@ async def _movements(
             idempotency=run.key("asset", "issue", name, issue.site),
         )  # fmt: skip
         made += 1
-    return made + await _minimum(run, spec, row, sites)
+    return made + await _minimum(run, spec, row, sites, watcher)
 
 
 async def _minimum(
-    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str]
+    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str], watcher: str
 ) -> int:
     if spec.minimum is None or spec.minimum[0] not in sites:
         return 0
@@ -547,10 +547,46 @@ async def _minimum(
     await run.api.call(
         "POST",
         f"{BASE}/stock-rules",
-        json={"product_id": row["product_id"], "site_id": sites[site], "min_quantity": quantity},
+        json={
+            "product_id": row["product_id"],
+            "site_id": sites[site],
+            "min_quantity": quantity,
+            # VMQA-87: the asset manager hears of low stock (a rule notifies only its own list).
+            "notify_user_ids": [watcher],
+        },
         idempotency=run.key("asset", "stock-rule", spec.product.name),
     )
     return 1
+
+
+async def _rule_watchers(
+    api: Api, kept: Mapping[str, Mapping[str, Any]], sites: Mapping[str, str], watcher: str
+) -> int:
+    """VMQA-87: the seed's own minimum rules with nobody to tell get the asset manager.
+
+    For a stack seeded before rules named anyone. Only the seed's rule (its product at its
+    site) and only an EMPTY list, with the rule's version: a list a person filled, and a rule
+    a person made for another product or site, are never touched. Returns rules filled.
+    """
+    rules = await api.call("GET", f"{BASE}/stock-rules")
+    filled = 0
+    for spec in CONSUMABLES:
+        found = kept.get(spec.product.name)
+        if spec.minimum is None or found is None or spec.minimum[0] not in sites:
+            continue
+        site = sites[spec.minimum[0]]
+        for rule in rules:
+            ours = rule["product_id"] == found["product_id"] and rule.get("site_id") == site
+            if not ours or rule["notify_user_ids"]:
+                continue
+            await api.call(
+                "PATCH",
+                f"{BASE}/stock-rules/{rule['id']}",
+                json={"notify_user_ids": [watcher]},
+                version=rule["version"],
+            )
+            filled += 1
+    return filled
 
 
 async def _booking(run: Run) -> int:
@@ -621,9 +657,12 @@ async def ensure_stock(
     }
     rows = (await seen(api, seeder)).rows
     run = Run(api, seed_key, str(holder), str(holder), departments, rows)
+    # VMQA-87: the asset manager (the seed's own person) is told when stock runs low.
+    watcher = str(seeder)
     for spec in CONSUMABLES:
         if spec.product.name in kept:
-            made += await _movements(run, spec, kept[spec.product.name], sites)
+            made += await _movements(run, spec, kept[spec.product.name], sites, watcher)
+    made += await _rule_watchers(api, kept, sites, watcher)
     return made + await _booking(run)
 
 

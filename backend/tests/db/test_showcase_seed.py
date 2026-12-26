@@ -909,6 +909,63 @@ def test_seed_assets_changed_by_hand_stay_as_the_person_left_them(
     assert asyncio.run(_seed_stock(database.migrator_url)) == stock  # the booking stays too
 
 
+async def _rule_watchers(url: str) -> list[list[str]]:
+    """VMQA-87: who each showcase minimum-stock rule tells, by e-mail."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        rules = await conn.fetch(
+            "SELECT notify_user_ids FROM asset_stock_rules"
+            " WHERE tenant_id = $1 AND deleted_at IS NULL",
+            seed.TENANT_ID,
+        )
+        emails = {
+            str(r["id"]): r["email"]
+            for r in await conn.fetch(
+                "SELECT id, email FROM users WHERE tenant_id = $1", seed.TENANT_ID
+            )
+        }
+    finally:
+        await conn.close()
+    # asyncpg hands JSONB back as its text.
+    lists = [json.loads(r["notify_user_ids"] or "[]") for r in rules]
+    return [sorted(emails[str(u)] for u in ids) for ids in lists]
+
+
+async def _set_rule_watchers(url: str, emails: list[str]) -> None:
+    """The rule's list as a person (or an older seed) left it (this test's own copy)."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        people = await conn.fetch(
+            "SELECT id FROM users WHERE tenant_id = $1 AND email = ANY($2::text[])",
+            seed.TENANT_ID,
+            emails,
+        )
+        await conn.execute(
+            "UPDATE asset_stock_rules SET notify_user_ids = $2::jsonb WHERE tenant_id = $1",
+            seed.TENANT_ID,
+            json.dumps([str(r["id"]) for r in people]),
+        )
+    finally:
+        await conn.close()
+
+
+def test_vmqa_87_low_stock_tells_the_asset_manager_and_never_overrides_a_person(
+    seeded_copy: tuple[db_testing.ThrowawayDatabase, FakeKeycloak],
+) -> None:
+    """The seed's rule tells the admin; an empty list is filled; a person's list stays."""
+    database, keycloak = seeded_copy
+    assert asyncio.run(_rule_watchers(database.migrator_url)) == [[seed.ADMIN.email]]
+    asyncio.run(_set_rule_watchers(database.migrator_url, []))  # as an older seed left it
+    again = asyncio.run(_run(database, keycloak))
+    assert again.stock == 1
+    assert asyncio.run(_rule_watchers(database.migrator_url)) == [[seed.ADMIN.email]]
+    asyncio.run(_set_rule_watchers(database.migrator_url, [seed.LEAD.email]))  # a person's
+    assert asyncio.run(_run(database, keycloak)).stock == 0
+    assert asyncio.run(_rule_watchers(database.migrator_url)) == [[seed.LEAD.email]]
+
+
 # --- step 6: SLAs from creation for incidents made before any SLA (Haider, 2026-11-09) --------
 
 _SLA_ROWS = """
