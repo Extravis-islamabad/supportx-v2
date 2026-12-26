@@ -368,6 +368,11 @@ export const en = {
   'measure.cmdb_relationship.count': 'Relationships',
   'measure.cmdb_relationship.count.help':
     'Every relationship that matches the filters and whose two configuration items you may see.',
+  'measure.consumable_stock.count': 'Stock rows',
+  'measure.consumable_stock.count.help':
+    'Each consumable at each site that matches the filters and that you may see.',
+  'measure.consumable_stock.quantity_total': 'Quantity',
+  'measure.consumable_stock.quantity_total.help': 'The units in stock, added up.',
   'measure.incident.average_open_age': 'Average age',
   'measure.incident.average_open_age.help':
     'How long open and waiting incidents have been open, on average, by now.',
@@ -527,6 +532,9 @@ export const en = {
   'report.assets_by_financial_owner': 'Assets by financial owner',
   'report.assets_by_financial_owner.description':
     "How many assets each cost centre's financial owner answers for, and their book value.",
+  'report.assets_by_product_and_state': 'Assets by product and state',
+  'report.assets_by_product_and_state.description':
+    'How many assets of each product are in stock, in use or elsewhere.',
   'report.assets_by_product_type': 'Assets by product type',
   'report.assets_by_product_type.description': 'Every asset you may see, by its product type.',
   'report.assets_by_state': 'Assets by state',
@@ -781,6 +789,12 @@ export const en = {
   'report.requests_resolved_per_week': 'Service requests resolved per week',
   'report.requests_resolved_per_week.description':
     'Service requests resolved each week, over six months.',
+  'report.stock_below_minimum': 'Stock below minimum',
+  'report.stock_below_minimum.description':
+    'The consumables at or below their minimum, by product and site.',
+  'report.stock_by_product_and_site': 'Stock by product and site',
+  'report.stock_by_product_and_site.description':
+    'How many units of each consumable each site has.',
   'report.survey_answers_by_question': 'Survey answers by question',
   'report.survey_answers_by_question.description':
     'Answers last month to each survey question, by option. Written comments are not included.',
@@ -838,6 +852,7 @@ export const en = {
   'report_field.approval_status': 'Approval status',
   'report_field.approved_estimate': 'Approved estimate',
   'report_field.barcode': 'Barcode or QR value',
+  'report_field.below_minimum': 'Below minimum',
   'report_field.billable': 'Billable',
   'report_field.billable_hours': 'Billable hours',
   'report_field.book_value': 'Book value',
@@ -857,6 +872,7 @@ export const en = {
   'report_field.gl_code': 'GL code',
   'report_field.hours': 'Hours',
   'report_field.id': 'Record ID',
+  'report_field.minimum': 'Minimum',
   'report_field.minutes': 'Minutes',
   'report_field.name': 'Name',
   'report_field.owner_id': 'Technician',
@@ -865,6 +881,7 @@ export const en = {
   'report_field.product_type_id': 'Product type',
   'report_field.purchase_price': 'Purchase price',
   'report_field.purchase_tax': 'Purchase tax',
+  'report_field.quantity': 'Quantity',
   'report_field.record_type': 'Record type',
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',

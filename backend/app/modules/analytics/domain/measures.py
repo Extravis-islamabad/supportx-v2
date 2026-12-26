@@ -521,10 +521,17 @@ PROBLEM_MEASURES: tuple[MeasureSpec, ...] = (
     ),
 )
 
+# Consumable stock levels (VMQA-87): how many stock rows, and how many units in them.
+STOCK_MEASURES: tuple[MeasureSpec, ...] = (
+    *COUNT_ONLY,
+    MeasureSpec("quantity_total", MeasureKind.TOTAL, Unit.NUMBER, field="quantity"),
+)
+
 MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
     {
         "incident": MappingProxyType({m.code: m for m in INCIDENT_MEASURES}),
         "asset": MappingProxyType({m.code: m for m in ASSET_MEASURES}),
+        "consumable_stock": MappingProxyType({m.code: m for m in STOCK_MEASURES}),
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),
         "problem": MappingProxyType({m.code: m for m in PROBLEM_MEASURES}),

@@ -453,6 +453,38 @@ BUILTIN_REPORTS += (
     ),
 )
 
+# Stock (VMQA-87; REQ-AST-033, 035): what is below its minimum, and what is kept where. Plus
+# the hardware in each state by product (in stock among them), on the asset source.
+BUILTIN_REPORTS += (
+    _of(
+        "consumable_stock",
+        ASSETS,
+        "stock_below_minimum",
+        filter={"field": "below_minimum", "op": "eq", "value": True},
+        group_by=[{"field": "product_id"}, {"field": "site_id"}],
+        measures=["quantity_total"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "consumable_stock",
+        ASSETS,
+        "stock_by_product_and_site",
+        group_by=[{"field": "product_id"}, {"field": "site_id"}],
+        measures=["quantity_total"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_product_and_state",
+        group_by=[{"field": "product_id"}, {"field": "state_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
+)
+
 # Assets' money (lane B's #375, WP-049b S2; the coordinator, 2026-11-11): listed only for those
 # who may see money, as their fields exist only for them (the library compiles each built-in for
 # the viewer and leaves out one that does not compile).

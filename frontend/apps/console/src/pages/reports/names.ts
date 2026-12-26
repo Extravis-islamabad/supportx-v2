@@ -77,6 +77,8 @@ export const INCIDENT_REPORT_FIELDS = [
  * risk showed the field's code, as the picker had no such option.
  */
 const TYPE_REPORT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  // VMQA-87: consumable stock levels, all the source's own fields.
+  consumable_stock: ['product_id', 'site_id', 'quantity', 'minimum', 'below_minimum'],
   problem: [
     'problem_type',
     'root_cause_category',

@@ -365,6 +365,11 @@ export const ur: LabelResource = {
   'measure.cmdb_relationship.count': 'تعلقات',
   'measure.cmdb_relationship.count.help':
     'ہر وہ تعلق جو فلٹرز سے ملتا ہو اور جس کے دونوں کنفیگریشن آئٹمز آپ دیکھ سکتے ہوں۔',
+  'measure.consumable_stock.count': 'اسٹاک کے اندراجات',
+  'measure.consumable_stock.count.help':
+    'ہر مقام پر ہر قابلِ صرف چیز جو فلٹرز سے میل کھائے اور جسے آپ دیکھ سکیں۔',
+  'measure.consumable_stock.quantity_total': 'مقدار',
+  'measure.consumable_stock.quantity_total.help': 'اسٹاک میں اکائیوں کا مجموعہ۔',
   'measure.incident.average_open_age': 'اوسط عمر',
   'measure.incident.average_open_age.help':
     'کھلے اور منتظر واقعات اب تک اوسطاً کتنی دیر سے کھلے ہیں۔',
@@ -521,6 +526,9 @@ export const ur: LabelResource = {
   'report.assets_by_financial_owner': 'مالیاتی مالک کے لحاظ سے اثاثے',
   'report.assets_by_financial_owner.description':
     'ہر لاگت مرکز کا مالیاتی مالک کتنے اثاثوں کا ذمہ دار ہے، اور ان کی کتابی قیمت۔',
+  'report.assets_by_product_and_state': 'پروڈکٹ اور حالت کے لحاظ سے اثاثے',
+  'report.assets_by_product_and_state.description':
+    'ہر پروڈکٹ کے کتنے اثاثے اسٹاک میں، زیرِ استعمال یا کہیں اور ہیں۔',
   'report.assets_by_product_type': 'پروڈکٹ کی قسم کے مطابق اثاثے',
   'report.assets_by_product_type.description':
     'ہر وہ اثاثہ جو آپ دیکھ سکتے ہیں، اس کی پروڈکٹ کی قسم کے مطابق۔',
@@ -775,6 +783,11 @@ export const ur: LabelResource = {
   'report.requests_resolved_per_week': 'ہفتہ وار حل شدہ سروس درخواستیں',
   'report.requests_resolved_per_week.description':
     'چھ ماہ میں ہر ہفتے حل ہونے والی سروس درخواستیں۔',
+  'report.stock_below_minimum': 'کم از کم سے نیچے اسٹاک',
+  'report.stock_below_minimum.description':
+    'وہ قابلِ صرف چیزیں جو اپنی کم از کم حد پر یا اس سے نیچے ہیں، پروڈکٹ اور مقام کے لحاظ سے۔',
+  'report.stock_by_product_and_site': 'پروڈکٹ اور مقام کے لحاظ سے اسٹاک',
+  'report.stock_by_product_and_site.description': 'ہر مقام پر ہر قابلِ صرف چیز کی کتنی اکائیاں ہیں۔',
   'report.survey_answers_by_question': 'سوال کے لحاظ سے سروے کے جوابات',
   'report.survey_answers_by_question.description':
     'پچھلے مہینے ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
@@ -831,6 +844,7 @@ export const ur: LabelResource = {
   'report_field.approval_status': 'منظوری کی حالت',
   'report_field.approved_estimate': 'منظور شدہ تخمینہ',
   'report_field.barcode': 'بارکوڈ یا QR قدر',
+  'report_field.below_minimum': 'کم از کم سے نیچے',
   'report_field.billable': 'قابلِ بل',
   'report_field.billable_hours': 'قابلِ بل گھنٹے',
   'report_field.book_value': 'کتابی قدر',
@@ -850,6 +864,7 @@ export const ur: LabelResource = {
   'report_field.gl_code': 'جی ایل کوڈ',
   'report_field.hours': 'گھنٹے',
   'report_field.id': 'ریکارڈ کی شناخت',
+  'report_field.minimum': 'کم از کم',
   'report_field.minutes': 'منٹ',
   'report_field.name': 'نام',
   'report_field.owner_id': 'ٹیکنیشن',
@@ -858,6 +873,7 @@ export const ur: LabelResource = {
   'report_field.product_type_id': 'پروڈکٹ کی قسم',
   'report_field.purchase_price': 'خریداری کی قیمت',
   'report_field.purchase_tax': 'خریداری کا ٹیکس',
+  'report_field.quantity': 'مقدار',
   'report_field.record_type': 'ریکارڈ کی قسم',
   'report_field.resolution_breached': 'حل میں تاخیر',
   'report_field.resolution_due_at': 'حل کرنے کی آخری تاریخ',
