@@ -1055,6 +1055,8 @@ export const ar: LabelResource = {
   'errors.field.record_closed': 'لا يمكن ربط الحوادث المغلقة كحادث رئيسي أو فرعي.',
   'errors.field.record_not_found': 'لا يوجد سجل يمكنك رؤيته بهذا المعرّف.',
   'errors.field.replies_are_public': 'تذهب الردود إلى أشخاص خارج الفريق، لذا فهي عامة دائمًا.',
+  'errors.field.report_footer_one_line': 'اكتب التذييل في سطر واحد.',
+  'errors.field.report_footer_too_long': 'يمكن أن يصل التذييل إلى {{max}} حرفًا كحد أقصى.',
   'errors.field.report_not_found': 'هذا التقرير غير موجود أو غير مشارك معك.',
   'errors.field.requester_always_needed': 'يرى مقدمو الطلبات الموضوع ومقدم الطلب ويملؤونهما دائمًا.',
   'errors.field.requester_audience_empty':
