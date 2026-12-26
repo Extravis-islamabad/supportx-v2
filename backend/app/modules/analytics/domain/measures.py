@@ -28,6 +28,9 @@ class MeasureKind(StrEnum):
     AVERAGE_DURATION = "average_duration"  # mean seconds from `start` to `end`, minus `minus`
     # The `percentile` (0-1) of those seconds, interpolated (REQ-RPT-031 AC2: the 90th).
     PERCENTILE_DURATION = "percentile_duration"
+    # VMQA-55: how long the matching records have been open by now: the oldest, and the mean.
+    OLDEST_AGE = "oldest_age"
+    AVERAGE_AGE = "average_age"
 
 
 class Unit(StrEnum):
@@ -83,6 +86,23 @@ INCIDENT_MEASURES: tuple[MeasureSpec, ...] = (
                 {"field": "technician_id", "op": "is_null"},
             ]
         },
+    ),
+    # VMQA-55 (Haider's report page): how long open incidents have waited, by now.
+    MeasureSpec(
+        "oldest_open_age",
+        MeasureKind.OLDEST_AGE,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        where=_OPEN,
+    ),
+    MeasureSpec(
+        "average_open_age",
+        MeasureKind.AVERAGE_AGE,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        where=_OPEN,
     ),
     # D-114 key numbers for dashboards (open records only, like the queue they describe).
     MeasureSpec(
@@ -537,5 +557,7 @@ def measure_problems(spec: MeasureSpec) -> list[str]:
         MeasureKind.TOTAL: ("field",),
         MeasureKind.AVERAGE_DURATION: ("start", "end"),
         MeasureKind.PERCENTILE_DURATION: ("start", "end", "percentile"),
+        MeasureKind.OLDEST_AGE: ("start",),
+        MeasureKind.AVERAGE_AGE: ("start",),
     }[spec.kind]
     return [f"{spec.code}: {name} missing" for name in needs if getattr(spec, name) is None]

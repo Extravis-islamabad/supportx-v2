@@ -17,10 +17,11 @@ CSV holds the one asked for; PDF holds the summary with its chart and at most PD
 records.
 """
 
+import base64
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO, Any, Protocol
@@ -35,9 +36,12 @@ from app.core.errors import AppError, Conflict, NotFound, PermissionDenied, Vali
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain import people
+from app.modules.analytics.domain.builtin import BUILTIN_REPORTS
+from app.modules.analytics.domain.compose import Inputs, Measure, Row, Words, compose
 from app.modules.analytics.domain.definition import ReportDefinition
-from app.modules.analytics.domain.measures import MeasureSpec, Unit
-from app.modules.analytics.domain.tables import CellKind, ChartData, Column, PdfInput, Value
+from app.modules.analytics.domain.document import Brand, Cell, Footer, ReportDocument, Table
+from app.modules.analytics.domain.measures import MeasureKind, MeasureSpec, Unit
+from app.modules.analytics.domain.tables import CellKind, Column, Value
 from app.modules.analytics.events import ReportExportFinished, ReportExportRequested
 from app.modules.analytics.infra.models import ReportExport
 from app.modules.analytics.infra.writers import CsvSink, XlsxSink
@@ -51,16 +55,25 @@ from app.modules.analytics.service.compiler import (
     cut_and_withhold,
     records_of,
 )
-from app.modules.analytics.service.naming import Namer, field_label, measure_label
+from app.modules.analytics.service.naming import Namer, field_label, join_names, measure_label
 from app.modules.analytics.service.related import related_names
+from app.modules.analytics.service.report_page import (
+    app_duration,
+    app_moment,
+    describe_filter,
+    spelled_parts,
+)
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, user_contacts
+from app.modules.organization import report_brand
 from app.shared.events import record_event
 from app.shared.export_dates import wall_clock, zoned_header
 from app.shared.ids import new_id
-from app.shared.labels import RTL_LANGUAGES, plain_label
-from app.shared.reporting import Dimension, DimensionKind, ReportingSource
+from app.shared.labels import RTL_LANGUAGES, has_label, plain_label
+from app.shared.labels.tokens import priority_token
+from app.shared.pdf import supportx_mark
+from app.shared.reporting import Dimension, DimensionKind, ReportingSource, styles_resolver
 from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnavailable
 
 log = get_logger(__name__)
@@ -118,7 +131,7 @@ class FileSpec(Protocol):
 
 SubjectLoader = Callable[[AsyncSession, uuid.UUID, uuid.UUID], Awaitable[Subject]]
 # Renders the summary (and a few records) as PDF bytes; only the worker image has one.
-PdfRenderer = Callable[[PdfInput], bytes]
+PdfRenderer = Callable[[ReportDocument], bytes]
 
 
 @dataclass(frozen=True)
@@ -289,14 +302,17 @@ class _Job:
     max_rows: int
     # Custom field names in the reader's language: headers never read "Unknown value" (BUG-01).
     custom_names: Mapping[str, str]
+    # The tenant session the job began in (brand, names, styles: never the reporting role's).
+    base: AsyncSession | None = None
+    ran_at: datetime | None = None
 
     @property
     def language(self) -> str:
         """The reader's language."""
         return self.row.language
 
-    async def summary(self) -> tuple[list[Column], list[list[Value]], list[Value]]:
-        """The report's groups and measures as on screen, with the totals row."""
+    async def _shown(self) -> tuple[Sequence[Sequence[Any]], Sequence[Any]]:
+        """The groups' raw rows and totals as the screen shows them, their names prepared."""
         groups = self.compiled.groups
         found = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
         # D-199: an export never shows what the screen withholds, and shows the top N as the
@@ -310,6 +326,12 @@ class _Job:
         records, totals = shown.rows, shown.totals
         for index, group in enumerate(groups):
             await self.namer.prepare(group.field, group.dimension, [r[index] for r in records])
+        return records, totals
+
+    async def summary(self) -> tuple[list[Column], list[list[Value]], list[Value]]:
+        """The report's groups and measures as on screen, with the totals row."""
+        groups = self.compiled.groups
+        records, totals = await self._shown()
         entity = self.source.entity
         columns = [
             Column(field_label(g.field, self.language, self.custom_names)) for g in groups
@@ -444,42 +466,194 @@ class _Job:
         return count
 
     async def pdf(self, out: IO[bytes], render: PdfRenderer) -> int:
-        """The summary with its chart, and the first PDF_RECORDS records when asked for."""
-        columns, rows, totals = await self.summary()
+        """The shared report page (VMQA-55), and the first PDF_RECORDS records when asked for."""
+        document = await self.document()
         records = (
             [values async for values in self.records(PDF_RECORDS + 1)]
             if self.row.content == "records"
             else []
         )
-        chart = None
-        width = len(self.compiled.groups)
-        if width and self.definition.chart.value not in {"table", "kpi"}:
-            chart = ChartData(
-                kind=self.definition.chart.value,
-                categories=[str(r[0]) for r in rows],
-                values=[
-                    v if isinstance(v, int | float) else None for v in (r[width] for r in rows)
-                ],
-                series_name=columns[width].header,
+        if records:
+            document = _with_records(document, self.record_columns(), records, self.language)
+        out.write(render(document))
+        return len(records) if self.row.content == "records" else len(document.table.rows)
+
+    async def document(self) -> ReportDocument:
+        """The report as the shared page: groups, measures and totals, laid out by `compose`."""
+        groups = self.compiled.groups
+        raw, totals = await self._shown()
+        language, entity = self.language, self.source.entity
+        width = len(groups)
+        rows = [
+            Row(
+                code=record[0] if groups else None,
+                name=join_names(
+                    [
+                        self.namer.name(g.field, g.dimension, record[i], g.bucket)
+                        for i, g in enumerate(groups)
+                    ]
+                ),
+                values=[_amount(v) for v in record[width:]],
             )
-        out.write(
-            render(
-                PdfInput(
-                    title=self.row.title,
-                    language=self.language,
-                    rtl=self.language in RTL_LANGUAGES,
-                    header_lines=self.header,
-                    columns=columns,
-                    rows=rows,
-                    totals=totals,
-                    chart=chart,
-                    records_columns=self.record_columns() if records else [],
-                    records=records[:PDF_RECORDS],
-                    records_cut=len(records) > PDF_RECORDS,
-                )
+            for record in raw
+        ]
+        measures = [
+            Measure(
+                measure_label(entity, m.code, language),
+                _measure_kind(m),
+                is_count=m.kind == MeasureKind.COUNT,
+            )
+            for m in self.compiled.measures
+        ]
+        return compose(
+            Inputs(
+                language=language,
+                rtl=language in RTL_LANGUAGES,
+                brand=await self._brand(),
+                product_mark=plain_label("reports.pdf.mark", language),
+                product_logo=supportx_mark(),
+                title=self.row.title,
+                description=_builtin_description(self.row.title, language),
+                details=await self._details(),
+                group_header=(
+                    join_names([field_label(g.field, language, self.custom_names) for g in groups])
+                    if groups
+                    else None
+                ),
+                group_field=groups[0].field if groups else None,
+                measures=measures,
+                rows=rows,
+                totals=[_amount(v) for v in totals],
+                chart=self.definition.chart.value,
+                styles=await self._styles(),
+                tokens=priority_token,
+                words=_words(language),
+                footer=_footer(language),
             )
         )
-        return len(records) if self.row.content == "records" else len(rows)
+
+    async def _brand(self) -> Brand:
+        if self.base is None:
+            return Brand(plain_label("reports.pdf.mark", self.language))
+        found = await report_brand(self.base)
+        logo = None
+        # Only the types the PDF serves (PNG, JPEG): anything else is no logo, never a URL.
+        if found.logo is not None and found.logo_type in {"image/png", "image/jpeg"}:
+            logo = f"data:{found.logo_type};base64,{base64.b64encode(found.logo).decode()}"
+        return Brand(found.name, logo, found.colour)
+
+    async def _styles(self) -> Mapping[str, Any] | None:
+        """The first grouping's order and colours when its values are ordinal (priority, status)."""
+        groups = self.compiled.groups
+        if not groups or self.base is None or len(groups) > 1:
+            return None
+        field_name = groups[0].field
+        resolver = styles_resolver(field_name) or styles_resolver(
+            f"{self.source.entity}.{field_name}"
+        )
+        return dict(await resolver(self.base)) if resolver is not None else None
+
+    async def _details(self) -> list[tuple[str, str]]:
+        language = self.language
+        described = await describe_filter(
+            self.definition.filter_json(),
+            namer=self.namer,
+            source=self.source,
+            language=language,
+            custom_names=self.custom_names,
+        )
+        prepared = ""
+        if self.base is not None:
+            contacts = await user_contacts(self.base, [str(self.row.requested_by)])
+            prepared = next(iter(contacts.values()), ("", None))[0]
+        ran = self.ran_at or datetime.now(UTC)
+        details = [
+            (
+                plain_label("reports.pdf.date_range", language),
+                "; ".join(described.dates) or plain_label("reports.pdf.all_dates", language),
+            ),
+            (
+                plain_label("reports.pdf.filters", language),
+                "; ".join(described.others) or plain_label("reports.pdf.no_filters", language),
+            ),
+        ]
+        if prepared:
+            details.append((plain_label("reports.pdf.prepared_by", language), prepared))
+        details.append(
+            (
+                plain_label("reports.pdf.run_at", language),
+                app_moment(ran, self.namer.zone, language),
+            )
+        )
+        return details
+
+
+def _amount(value: Any) -> float | int | None:  # noqa: ANN401 - a database aggregate
+    found = _number(value)
+    return found if isinstance(found, int | float) else None
+
+
+def _builtin_description(title: str, language: str) -> str | None:
+    """A shipped report's one-line description, found by its title (its label)."""
+    for report in BUILTIN_REPORTS:
+        if plain_label(f"report.{report.code}", language) == title:
+            key = f"report.{report.code}.description"
+            return plain_label(key, language) if has_label(key) else None
+    return None
+
+
+def _words(language: str) -> Words:
+    return Words(
+        total=plain_label("reports.total", language),
+        share=plain_label("reports.pdf.share", language),
+        duration=lambda seconds: app_duration(seconds, language),
+        spelled=lambda seconds: spelled_parts(seconds, language),
+    )
+
+
+def _footer(language: str) -> Footer:
+    return Footer(
+        confidential=plain_label("reports.pdf.confidential", language),
+        generated_by=plain_label("reports.pdf.generated_by", language),
+        scope_note=plain_label("reports.pdf.scope", language),
+        page_of=plain_label("reports.pdf.page_of", language, page="{page}", pages="{pages}"),
+    )
+
+
+def _with_records(
+    document: ReportDocument, columns: list[Column], records: list[list[Value]], language: str
+) -> ReportDocument:
+    """The page with the first PDF_RECORDS records under the summary."""
+    table = Table(
+        headers=[c.header for c in columns],
+        numeric=[c.kind != CellKind.TEXT for c in columns],
+        rows=[
+            [
+                Cell(_record_text(c, v), numeric=c.kind != CellKind.TEXT)
+                for c, v in zip(columns, r, strict=True)
+            ]
+            for r in records[:PDF_RECORDS]
+        ],
+    )
+    note = plain_label("reports.pdf_records_cut", language) if len(records) > PDF_RECORDS else None
+    return replace(
+        document,
+        records_title=plain_label("reports.sheet_records", language),
+        records=table,
+        records_note=note,
+    )
+
+
+def _record_text(column: Column, value: Value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d %H:%M")
+    if column.kind == CellKind.PERCENT and isinstance(value, int | float):
+        return f"{value:.1f}%"
+    if column.kind == CellKind.HOURS and isinstance(value, int | float):
+        return f"{value / 3600:.2f}"
+    return str(value)
 
 
 def _header_lines(row: FileSpec, ran_at: datetime, zone: ZoneInfo) -> list[str]:
@@ -572,7 +746,17 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
         **related_names(source, row.language),  # "Requester: Name" (ADR-056)
     }
     return _Job(
-        row, session, compiled, definition, source, namer, header, worker.max_rows, custom_names
+        row,
+        session,
+        compiled,
+        definition,
+        source,
+        namer,
+        header,
+        worker.max_rows,
+        custom_names,
+        base=session,
+        ran_at=now,
     )
 
 

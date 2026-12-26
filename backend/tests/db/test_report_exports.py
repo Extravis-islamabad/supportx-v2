@@ -21,7 +21,7 @@ from app.core.database import Database, create_engine
 from app.core.errors import ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.analytics.api.routes import STORAGE_STATE
-from app.modules.analytics.domain.tables import PdfInput
+from app.modules.analytics.domain.document import ReportDocument
 from app.modules.analytics.service import capabilities
 from app.modules.analytics.service.exports import (
     SubjectLoader,
@@ -779,9 +779,9 @@ async def test_req_rpt_005_ac1_a_status_grouping_names_statuses_in_xlsx_and_pdf(
         return ["xlsx", "csv", "pdf"]
 
     monkeypatch.setattr(capabilities, "export_formats", with_pdf)
-    drawn: list[PdfInput] = []
+    drawn: list[ReportDocument] = []
 
-    def capture(made: PdfInput) -> bytes:
+    def capture(made: ReportDocument) -> bytes:
         drawn.append(made)
         return b"%PDF-1.7 test"
 
@@ -808,10 +808,85 @@ async def test_req_rpt_005_ac1_a_status_grouping_names_statuses_in_xlsx_and_pdf(
     finally:
         await database.dispose()
     (made,) = drawn
-    groups = {str(row[0]) for row in made.rows}
+    groups = {row[0].text for row in made.table.rows}
     assert "New" in groups
     assert "new" not in groups
-    assert made.chart is None or "new" not in made.chart.categories
+    assert made.chart is None or "new" not in {s.label for s in made.chart.slices}
+
+
+async def test_vmqa_55_open_by_priority_pdf_reads_p1_first_in_the_app_s_colours(
+    exporting: tuple[World, MemoryStorage],
+    migrated_db: ThrowawayDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """VMQA-55 (Haider 12-25): the shipped "open by priority" orders by count on screen
+    (value_desc); its PDF reads P1 to P4 by the tenant's rank, each in the app's colour, with the
+    tenant on the header, the run's details, tiles, "% of total" and the age measures."""
+    world, storage = exporting
+    a = world.a
+    for priority, how_many in (("p4", 3), ("p2", 2), ("p1", 1)):
+        for _ in range(how_many):
+            made = await world.create(a, a.admin, priority=priority, priority_reason="Test")
+            assert made["priority"] == priority
+
+    async def with_pdf(settings: object) -> list[str]:
+        del settings
+        return ["xlsx", "csv", "pdf"]
+
+    monkeypatch.setattr(capabilities, "export_formats", with_pdf)
+    drawn: list[ReportDocument] = []
+
+    def capture(made: ReportDocument) -> bytes:
+        drawn.append(made)
+        return b"%PDF-1.7 test"
+
+    definition = {
+        "entity": "incident",
+        "filter": {"field": "status_category", "op": "in", "value": ["open", "paused"]},
+        "group_by": [{"field": "priority"}],
+        "measures": ["count", "overdue_count", "oldest_open_age", "average_open_age"],
+        "order": "value_desc",
+        "chart": "doughnut",
+    }
+    pdf = await _request(world, a, a.lead, format="pdf", definition=definition)
+    assert pdf.status_code == 202, pdf.text
+    database = Database(
+        create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
+    )
+    try:
+        async with database.tenant_session(TenantContext(a.tenant)) as session:
+            await build_export(
+                session,
+                uuid.UUID(pdf.json()["id"]),
+                Worker(
+                    reporting=database,
+                    storage=storage,
+                    load_subject=subject_for,
+                    render_pdf=capture,
+                    timeout_seconds=30,
+                    max_rows=1000,
+                    link_days=7,
+                ),
+            )
+    finally:
+        await database.dispose()
+    (page,) = drawn
+    names = [row[0].text for row in page.table.rows]
+    codes = [n.split(" ")[0] for n in names]
+    assert codes == sorted(codes)  # P1 first, never by count
+    assert codes[0] == "P1"
+    assert page.table.rows[0][0].chip == "#cf1322"  # the app's P1 red (tenant default)
+    assert page.chart is not None
+    assert page.chart.kind == "bars"  # ordered categories: bars, never a pie
+    assert page.table.headers[2] == "% of total"
+    assert page.brand.name  # the tenant on the header band
+    labels = [label for label, _ in page.details]
+    assert labels[:2] == ["Date range", "Filters"]
+    assert "Run" in labels
+    assert page.tiles[0].label == "Total"
+    assert page.tiles[1].colour == "#cf1322"
+    oldest = page.table.headers.index("Oldest open")
+    assert page.table.rows[0][oldest].text  # an age, written in hours or days
 
 
 async def test_req_rpt_005_ac2_an_admin_value_without_arabic_falls_back_to_english(

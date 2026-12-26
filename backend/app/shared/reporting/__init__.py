@@ -32,6 +32,13 @@ from app.shared.reporting.projections import (
     registered_projections,
     unregister_projection,
 )
+from app.shared.reporting.styles import (
+    StyleResolver,
+    ValueStyle,
+    register_styles,
+    styles_resolver,
+    unregister_styles,
+)
 
 __all__ = [
     "Cardinality",
@@ -46,8 +53,10 @@ __all__ = [
     "ReportingSource",
     "SmallGroups",
     "SourceProvider",
+    "StyleResolver",
     "UnknownEntityError",
     "UnknownProjectionError",
+    "ValueStyle",
     "names_resolver",
     "offered",
     "projection_for",
@@ -55,9 +64,12 @@ __all__ = [
     "register_names",
     "register_projection",
     "register_source",
+    "register_styles",
     "registered_entities",
     "registered_projections",
+    "styles_resolver",
     "unregister_names",
     "unregister_projection",
     "unregister_source",
+    "unregister_styles",
 ]

@@ -4,7 +4,14 @@ import uuid
 from typing import Any
 
 from app.core.modules import discover_modules
-from app.modules.analytics.domain.people import NOT_ABOUT_PEOPLE, PROTECTED, Verdict, verdict
+from app.modules.analytics.domain.builtin import BUILTIN_REPORTS
+from app.modules.analytics.domain.people import (
+    NOT_ABOUT_PEOPLE,
+    PROTECTED,
+    Verdict,
+    is_per_person,
+    verdict,
+)
 from app.shared.reporting import Dimension, DimensionKind, registered_entities
 
 ME = uuid.uuid4()
@@ -95,3 +102,32 @@ def test_every_reportable_entity_is_decided() -> None:
     undecided = set(registered_entities()) - set(PROTECTED) - set(NOT_ABOUT_PEOPLE)
     assert undecided == set(), "add it to PROTECTED or NOT_ABOUT_PEOPLE in domain/people.py"
     assert not set(PROTECTED) & set(NOT_ABOUT_PEOPLE)
+
+
+def test_vmqa_55_the_open_workload_reports_stay_open_to_everyone() -> None:
+    """VMQA-55 added overdue and age to "Open incidents by …". By a named person, overdue is a
+    performance figure, and so is open age: those two groupings keep the count only, so the
+    workload report never becomes per-person (and never drops out of a technician's widget
+    catalogue)."""
+    persons = frozenset({"technician_id", "requester_id"})
+    open_by = [r for r in BUILTIN_REPORTS if r.code.startswith("incidents_open_by_")]
+    assert {r.code for r in open_by} >= {
+        "incidents_open_by_technician",
+        "incidents_open_by_requester",
+        "incidents_open_by_priority",
+    }
+    for report in open_by:
+        d = report.definition
+        per_person, _ = is_per_person(
+            entity="incident",
+            persons=persons,
+            measures=list(d.measures),
+            group_fields=[g.field for g in d.group_by],
+            filter_tree=d.filter,
+        )
+        assert not per_person, report.code
+    for code in ("incidents_open_by_technician", "incidents_open_by_requester"):
+        person = next(r for r in open_by if r.code == code)
+        assert list(person.definition.measures) == ["count"], code  # workload only (lane B)
+    by_priority = next(r for r in open_by if r.code == "incidents_open_by_priority")
+    assert "overdue_count" in by_priority.definition.measures  # kept where it names nobody

@@ -78,8 +78,8 @@ COPY --chown=root:root backend/workers ./workers
 COPY --chown=root:root backend/migrations ./migrations
 COPY --chown=root:root backend/tooling ./tooling
 # The label dictionary is generated, never committed (D-127): `make generated` before the build.
-RUN test -f app/shared/labels/resources.json \
- || { echo "resources.json missing: run make generated before building images (D-127)" >&2; exit 1; }
+RUN test -f app/shared/labels/resources.json -a -f app/shared/labels/tokens.json \
+ || { echo "resources.json or tokens.json missing: run make generated before building images (D-127)" >&2; exit 1; }
 ARG RELEASE_DATE=
 RUN if [ -n "$RELEASE_DATE" ]; then \
       printf '%s\n' "$RELEASE_DATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' \
@@ -156,8 +156,8 @@ COPY --chown=root:root backend/tooling ./tooling
 # (a release is one Secret, at most 1 MiB), so it ships here and the Keycloak pod copies it in.
 COPY --chown=root:root deploy/helm/supportx/files/keycloak/password-blacklists/supportx-breached.txt /opt/supportx/keycloak/password-blacklists/
 # The label dictionary is generated, never committed (D-127): `make generated` before the build.
-RUN test -f app/shared/labels/resources.json \
- || { echo "resources.json missing: run make generated before building images (D-127)" >&2; exit 1; }
+RUN test -f app/shared/labels/resources.json -a -f app/shared/labels/tokens.json \
+ || { echo "resources.json or tokens.json missing: run make generated before building images (D-127)" >&2; exit 1; }
 # Byte-compile at build time: the root filesystem is read-only at run time.
 RUN if [ -n "$RELEASE_DATE" ]; then \
       printf '%s\n' "$RELEASE_DATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' \

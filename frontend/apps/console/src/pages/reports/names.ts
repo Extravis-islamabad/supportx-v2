@@ -335,8 +335,17 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor((minutes % 1440) / 60);
     const rest = minutes % 60;
-    if (days > 0) return t('reports.duration_days', { days, hours });
-    if (hours > 0) return t('reports.duration_hours', { hours, minutes: rest });
+    // VMQA-55: no zero trailing unit ("12 d", never "12 d 0 h"); the PDF writes the same.
+    if (days > 0) {
+      return hours > 0
+        ? t('reports.duration_days', { days, hours })
+        : t('reports.duration_days_only', { days });
+    }
+    if (hours > 0) {
+      return rest > 0
+        ? t('reports.duration_hours', { hours, minutes: rest })
+        : t('reports.duration_hours_only', { hours });
+    }
     return t('reports.duration_minutes', { minutes: rest });
   };
 

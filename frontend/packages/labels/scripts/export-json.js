@@ -8,7 +8,10 @@
  * The JSON is generated, never committed (D-127): `make generated-backend` writes it.
  */
 import { writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { SEMANTIC_TOKENS } from '../../ui/src/tokens/semantic.ts';
 
 import { ar } from '../src/resources/ar.ts';
 import { en } from '../src/resources/en.ts';
@@ -30,4 +33,10 @@ export function dictionary() {
 const target = process.argv[2];
 if (target && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   writeFileSync(target, `${JSON.stringify(dictionary(), null, 1)}\n`, 'utf8');
+  // VMQA-55: the design system's semantic colours, beside the labels, for the PDF reports.
+  writeFileSync(
+    join(dirname(target), 'tokens.json'),
+    `${JSON.stringify(SEMANTIC_TOKENS, null, 1)}\n`,
+    'utf8',
+  );
 }

@@ -177,7 +177,7 @@ async def test_req_rpt_053_each_recipient_gets_their_own_scope_and_language(
 
     def total(content: bytes) -> str:
         rows = list(csv.reader(io.StringIO(content.decode("utf-8-sig"))))
-        return rows[-1][-1]
+        return rows[-1][1]  # the total row's count: the first measure after the grouping
 
     for person in (a.tech_a, a.tech_b):
         visible = await test_reports_api.listed(world, a, person, OPEN)
