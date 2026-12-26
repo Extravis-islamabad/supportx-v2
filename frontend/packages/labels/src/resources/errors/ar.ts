@@ -813,6 +813,9 @@ export const ar: LabelResource = {
     'لا يُسمح في العنوان إلا بـ $select و$filter و$top (من 1 إلى 1000) و$orderby و$count. أي شيء آخر، مثل مفتاح أو توقيع، يوضع في بيانات الاعتماد.',
   'errors.field.import_rest_setting_not_for_auth':
     'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
+  'errors.field.import_review_no_serial': 'لم يُبلَّغ عن رقم تسلسلي',
+  'errors.field.import_review_serial_name_conflict':
+    'الرقم التسلسلي يطابق أصلًا لكن الاسم يطابق أصلًا آخر',
   'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',

@@ -871,6 +871,9 @@ export const ur: LabelResource = {
     'پتے میں صرف $select، $filter، $top (1 سے 1000)، $orderby اور $count ہو سکتے ہیں۔ باقی کچھ بھی، جیسے کلید یا دستخط، اسناد میں جاتا ہے۔',
   'errors.field.import_rest_setting_not_for_auth':
     'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
+  'errors.field.import_review_no_serial': 'کوئی سیریل نمبر نہیں بتایا گیا',
+  'errors.field.import_review_serial_name_conflict':
+    'سیریل نمبر ایک اثاثے سے ملتا ہے لیکن نام کسی دوسرے اثاثے سے',
   'errors.field.import_source_credential_invalid': 'راز میں نئی سطر نہیں ہو سکتی۔',
   'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
   'errors.field.import_source_schedule_range':
