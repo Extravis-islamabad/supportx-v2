@@ -38,6 +38,16 @@ def inks() -> tuple[str, str, str, str]:
     return str(found["ink"]), str(found["muted"]), str(found["rule"]), str(found["zebra"])
 
 
+def brand() -> str:
+    """The SupportX primary (the brand's palette.json): a report header with no tenant colour.
+
+    A tokens.json written before the brand was added (a stack not yet regenerated) has none:
+    the page ink then, as before, never a failed report.
+    """
+    found = tokens()
+    return str(found.get("brand") or found["inks"]["ink"])
+
+
 def palette(index: int) -> str:
     """The chart kit's colour for the `index`th value that has none of its own."""
     return _PALETTE[index % len(_PALETTE)]

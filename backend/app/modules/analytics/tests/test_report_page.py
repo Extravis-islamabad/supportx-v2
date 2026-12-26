@@ -12,14 +12,16 @@ What Haider asked for, each pinned here:
 
 import base64
 import io
+import json
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from app.modules.analytics.domain.compose import Inputs, Measure, Row, Words, compose, written
 from app.modules.analytics.domain.document import Brand, Footer
 from app.modules.analytics.domain.tables import CellKind
-from app.modules.analytics.infra.template import header_colours, report_html
+from app.modules.analytics.infra.template import INK, header_colours, report_html
 from app.modules.analytics.service.report_page import (
     app_duration,
     app_moment,
@@ -27,6 +29,7 @@ from app.modules.analytics.service.report_page import (
     spelled_duration,
     spelled_parts,
 )
+from app.shared.labels.tokens import brand
 from app.shared.pdf import inline_image
 from app.shared.reporting import ValueStyle
 
@@ -227,6 +230,20 @@ def test_the_header_row_text_is_white_or_black_by_contrast() -> None:
     assert header_colours("#123f6e") == ("#123f6e", "#fff")  # dark brand: white text
     assert header_colours("#ffd666") == ("#ffd666", "#000")  # light brand: black text
     assert header_colours(None)[1] == "#fff"
+
+
+def test_a_tenant_without_a_brand_colour_gets_the_supportx_primary_never_black() -> None:
+    """#1090 follow-up: no colour (or one that isn't #rrggbb) is SupportX's own, from the brand's
+    one source (palette.json through tokens.json), with white text, never an ink-black band."""
+    palette = json.loads(
+        (Path(__file__).parents[5] / "frontend/packages/ui/src/brand/palette.json").read_text()
+    )
+    primary = palette["primary"]
+    assert brand() == primary
+    assert header_colours(None) == (primary, "#fff")  # white on #7e40d1 reads 5.9:1
+    assert header_colours("") == (primary, "#fff")
+    assert header_colours("purple") == (primary, "#fff")  # not #rrggbb: SupportX's, not ink
+    assert INK not in header_colours(None)
 
 
 def test_the_run_time_reads_as_the_app_writes_it() -> None:

@@ -18,7 +18,7 @@ from html import escape
 from app.modules.analytics.domain.document import Cell, Chart, Pattern, ReportDocument, Table
 from app.modules.analytics.infra.svgchart import chart_html
 from app.shared import pdf as renderer
-from app.shared.labels.tokens import inks, palette
+from app.shared.labels.tokens import brand, inks, palette
 
 INK, MUTED, RULE, ZEBRA = inks()
 HALF = 0.5  # a slice past half the ring takes the long arc
@@ -41,16 +41,20 @@ def _contrast(a: float, b: float) -> float:
     return (light + 0.05) / (dark + 0.05)
 
 
-def header_colours(brand: str | None) -> tuple[str, str]:
-    """The header row's (background, text): the brand colour, with the text that reads better.
+def header_colours(colour: str | None) -> tuple[str, str]:
+    """The header row's (background, text): the brand colour, text white or black by contrast.
 
-    White or black by contrast (Haider 12-25); ink with white when the colour isn't #rrggbb.
+    The text is whichever reads better on the colour (Haider 12-25).
+
+    A tenant whose Branding sets no colour, or one that isn't #rrggbb, gets the SupportX primary
+    (the brand's palette, through tokens.json), never black (#1090 follow-up).
     """
-    luminance = _luminance(brand) if brand else None
-    if brand is None or luminance is None:
+    chosen = colour if colour and _luminance(colour) is not None else brand()
+    luminance = _luminance(chosen)
+    if luminance is None:  # a broken token file: ink, as before
         return INK, "#fff"
     white, black = _contrast(1.0, luminance), _contrast(luminance, 0.0)
-    return brand, "#fff" if white >= black else "#000"
+    return chosen, "#fff" if white >= black else "#000"
 
 
 def _css_string(text: str) -> str:

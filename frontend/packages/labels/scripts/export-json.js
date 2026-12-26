@@ -7,7 +7,7 @@
  * Plain JavaScript; Node's built-in type stripping loads the TypeScript resources it imports.
  * The JSON is generated, never committed (D-127): `make generated-backend` writes it.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -33,10 +33,15 @@ export function dictionary() {
 const target = process.argv[2];
 if (target && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   writeFileSync(target, `${JSON.stringify(dictionary(), null, 1)}\n`, 'utf8');
-  // VMQA-55: the design system's semantic colours, beside the labels, for the PDF reports.
+  // VMQA-55: the design system's semantic colours, beside the labels, for the PDF reports, with
+  // the SupportX primary from the brand's one source (a report header's colour when a tenant's
+  // Branding sets none; #1090 follow-up).
+  const palette = JSON.parse(
+    readFileSync(new URL('../../ui/src/brand/palette.json', import.meta.url), 'utf8'),
+  );
   writeFileSync(
     join(dirname(target), 'tokens.json'),
-    `${JSON.stringify(SEMANTIC_TOKENS, null, 1)}\n`,
+    `${JSON.stringify({ ...SEMANTIC_TOKENS, brand: palette.primary }, null, 1)}\n`,
     'utf8',
   );
 }
