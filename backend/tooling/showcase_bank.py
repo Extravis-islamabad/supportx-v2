@@ -102,6 +102,7 @@ class LaptopProduct:
     manufacturer: str
     part_number: str
     price: str  # PKR
+    life_years: int  # the received laptops' default useful life (VMQA-81)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +115,7 @@ class SoftwareProduct:
 
 
 LAPTOP = LaptopProduct(
-    "Dell Latitude 7450 business laptop", "laptop", "Dell", "LAT7450-14", "385000.00"
+    "Dell Latitude 7450 business laptop", "laptop", "Dell", "LAT7450-14", "385000.00", 4
 )
 OFFICE = SoftwareProduct("Microsoft Office Professional Plus", "2024", "62000.00")
 
@@ -234,10 +235,14 @@ async def ensure_products(
                 "part_number": LAPTOP.part_number,
                 "price": LAPTOP.price,
                 "currency": "PKR",
+                "useful_life_years": LAPTOP.life_years,
             },
             idempotency=key("asset", "product", LAPTOP.name),
         )
         made.append(f"product {LAPTOP.name} {row['id']}")
+    else:
+        # A laptop product from a run before lives were seeded (VMQA-81): only its empty life.
+        made += await _laptop_life(admin)
     titles = {t["name"] for t in await admin.all_pages("/api/v1/software/titles")}
     if OFFICE.name not in titles:
         row = await admin.call(
@@ -248,6 +253,21 @@ async def ensure_products(
         )
         made.append(f"software title {OFFICE.name} {row['id']}")
     return made
+
+
+async def _laptop_life(admin: Any) -> list[str]:  # noqa: ANN401 - the seed's Api helper
+    """The laptop product's useful life when it has none; one with any life is left alone."""
+    for row in await admin.all_pages("/api/v1/assets/products"):
+        if row["name"] != LAPTOP.name or row.get("useful_life_years") is not None:
+            continue
+        await admin.call(
+            "PATCH",
+            f"/api/v1/assets/products/{row['id']}",
+            json={"useful_life_years": LAPTOP.life_years},
+            version=row["version"],
+        )
+        return [f"product {LAPTOP.name} {row['id']} given a {LAPTOP.life_years}-year life"]
+    return []
 
 
 @dataclass(frozen=True, slots=True)

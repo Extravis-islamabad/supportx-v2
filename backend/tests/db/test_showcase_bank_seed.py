@@ -238,3 +238,36 @@ def test_the_bank_shows_its_own_brand_and_a_second_run_keeps_it(
     row = asyncio.run(saved())
     assert str(row["primary_colour"]).lower() == branding.COLOUR.lower()
     assert row["logo_file_id"] is not None
+
+
+def test_the_laptop_product_has_a_life_and_an_older_one_gains_it_once(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """VMQA-81: the demo's received laptops depreciate (they inherit the product's life)."""
+    database, keycloak, _ = bank_seeded
+
+    async def life(*, clear: bool = False) -> int | None:
+        conn = await _tenant_conn(database.migrator_url)
+        try:
+            if clear:  # as a product made before this fix (this test's own DB)
+                await conn.execute(
+                    "UPDATE asset_products SET useful_life_years = NULL"
+                    " WHERE tenant_id = $1 AND name = $2",
+                    seed.BANK.tenant_id,
+                    bank.LAPTOP.name,
+                )
+            found: int | None = await conn.fetchval(
+                "SELECT useful_life_years FROM asset_products WHERE tenant_id = $1 AND name = $2",
+                seed.BANK.tenant_id,
+                bank.LAPTOP.name,
+            )
+            return found
+        finally:
+            await conn.close()
+
+    assert asyncio.run(life()) == bank.LAPTOP.life_years
+    assert asyncio.run(life(clear=True)) is None
+    again = asyncio.run(_run(database, keycloak))
+    assert asyncio.run(life()) == bank.LAPTOP.life_years
+    assert [line for line in again.purchasing if "-year life" in line] != []
+    assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once

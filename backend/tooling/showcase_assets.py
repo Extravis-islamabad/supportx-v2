@@ -55,14 +55,17 @@ class Product:
     manufacturer: str
     part_number: str
     price: str
+    # Its assets' default useful life (they inherit it, REQ-AST-037 AC2), so the Depreciation
+    # tab shows a schedule and book value falls with time (VMQA-81); None: not depreciated.
+    life_years: int | None = None
 
 
 PRODUCTS = (
-    Product("Latitude 7440 laptop", "laptop", "Dell", "LAT-7440", "1450.00"),
-    Product("OptiPlex 7010 desktop", "workstation", "Dell", "OPT-7010", "980.00"),
-    Product("P2423D 24-inch monitor", "monitor", "Dell", "P2423D", "260.00"),
-    Product("LaserJet Pro M404dn printer", "printer", "HP", "W1A53A", "420.00"),
-    Product("Galaxy A55 phone", "phone", "Samsung", "SM-A556E", "450.00"),
+    Product("Latitude 7440 laptop", "laptop", "Dell", "LAT-7440", "1450.00", life_years=4),
+    Product("OptiPlex 7010 desktop", "workstation", "Dell", "OPT-7010", "980.00", life_years=5),
+    Product("P2423D 24-inch monitor", "monitor", "Dell", "P2423D", "260.00", life_years=5),
+    Product("LaserJet Pro M404dn printer", "printer", "HP", "W1A53A", "420.00", life_years=5),
+    Product("Galaxy A55 phone", "phone", "Samsung", "SM-A556E", "450.00", life_years=3),
 )
 
 
@@ -235,12 +238,35 @@ async def _products(
                 "part_number": product.part_number,
                 "price": product.price,
                 "currency": "USD",
+                **({"useful_life_years": product.life_years} if product.life_years else {}),
             },
             idempotency=seed_key("asset", "product", product.name),
         )
         have[product.name] = row["id"]
         made += 1
     return have, made
+
+
+async def product_lives(api: Api, products: tuple[Product, ...] = PRODUCTS) -> int:
+    """A useful life on the seed's products that have none yet (VMQA-81). Returns lives set.
+
+    Products made before lives were seeded get only that empty field, with their version; one
+    that has any life (a person may have set it) is left alone. Their assets inherit it.
+    """
+    wanted = {p.name: p.life_years for p in products if p.life_years}
+    filled = 0
+    for row in await api.all_pages(f"{BASE}/products"):
+        life = wanted.get(row["name"])
+        if life is None or row.get("useful_life_years") is not None:
+            continue
+        await api.call(
+            "PATCH",
+            f"{BASE}/products/{row['id']}",
+            json={"useful_life_years": life},
+            version=row["version"],
+        )
+        filled += 1
+    return filled
 
 
 def _unheld(row: Mapping[str, Any]) -> bool:
@@ -356,7 +382,7 @@ async def ensure_assets(  # noqa: PLR0913 - the seed's inputs, explicit
     skip = set(rows) | found.trashed | set(found.clashes)
     missing = [s for s in ASSETS if s.ref not in skip]
     products, new_products = await _products(api, seed_key, {s.product for s in missing})
-    made += new_products
+    made += new_products + await product_lives(api)
     departments = {
         d["name"]: d["id"] for d in await api.call("GET", "/api/v1/organization/departments")
     }

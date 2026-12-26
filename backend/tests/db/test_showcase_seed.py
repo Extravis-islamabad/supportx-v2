@@ -251,6 +251,7 @@ class SeedAssets:
     groups: dict[str, set[str]]  # static group name -> its members' refs
     products: set[str]
     tags: dict[str, str]  # ref -> the tag the server gave it
+    lives: dict[str, int | None]  # product name -> its default useful life (VMQA-81)
 
 
 # The seed's assets: fixed serial -> the seed's ref.
@@ -287,7 +288,9 @@ async def _seed_assets(url: str) -> SeedAssets:
                 " JOIN assets a ON a.id = m.asset_id"
                 " WHERE g.kind = 'static' AND g.deleted_at IS NULL"
             )
-            products = await conn.fetch("SELECT name FROM asset_products WHERE deleted_at IS NULL")
+            products = await conn.fetch(
+                "SELECT name, useful_life_years FROM asset_products WHERE deleted_at IS NULL"
+            )
     finally:
         await conn.close()
 
@@ -309,6 +312,7 @@ async def _seed_assets(url: str) -> SeedAssets:
         groups=groups,
         products={r["name"] for r in products},
         tags={REFS[r["serial"]]: r["tag"] for r in rows},
+        lives={r["name"]: r["useful_life_years"] for r in products},
     )
 
 
@@ -325,6 +329,11 @@ async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     assert found.products == {p.name for p in assets.PRODUCTS} | {
         c.product.name for c in assets.CONSUMABLES
     }
+    # VMQA-81: every hardware product carries a useful life, so its assets depreciate.
+    assert {p.name: found.lives[p.name] for p in assets.PRODUCTS} == {
+        p.name: p.life_years for p in assets.PRODUCTS
+    }
+    assert all(p.life_years for p in assets.PRODUCTS)
     assert found.holders == {
         "SX-LAP-001": f"user {seed.REQUESTER.email}",
         "SX-DSK-001": f"department {assets.DEPARTMENT}",
