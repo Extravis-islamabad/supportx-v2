@@ -240,14 +240,38 @@ const erasureState = (name: string, testId: string, after?: (page: Page) => Prom
 const purchaseOrderState = (name: 'approved' | 'receive') => ({
   name,
   open: async (page: Page) => {
-    await mockPurchaseOrder(page, name === 'receive' ? 'ordered' : 'approved');
-    await page.reload();
-    await page.getByTestId('purchase-order-record').waitFor({ timeout: STATE_TIMEOUT });
-    if (name === 'receive') {
-      await page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT });
-      await page.getByTestId('purchase-order-receive-dialog').waitFor({ timeout: STATE_TIMEOUT });
+    // A crash names its cause in the shot's error (the error page alone said nothing: #1104's
+    // first runs). The UI's error boundary logs "[ui] crash", and anything uncaught is a pageerror.
+    const crashes: string[] = [];
+    const logged = (message: ConsoleMessage) => {
+      if (message.type() === 'error' && message.text().startsWith('[ui] crash')) {
+        crashes.push(message.text().slice(0, 600));
+      }
+    };
+    const uncaught = (error: Error) => {
+      crashes.push(`pageerror: ${error.message}`.slice(0, 600));
+    };
+    page.on('console', logged);
+    page.on('pageerror', uncaught);
+    try {
+      await mockPurchaseOrder(page, name === 'receive' ? 'ordered' : 'approved');
+      await page.reload();
+      await page
+        .getByTestId('purchase-order-record')
+        .waitFor({ timeout: STATE_TIMEOUT })
+        .catch((error: unknown) => {
+          throw crashes.length > 0 ? new Error(`crashed: ${crashes.join(' | ')}`) : error;
+        });
+      if (name === 'receive') {
+        await page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT });
+        await page.getByTestId('purchase-order-receive-dialog').waitFor({ timeout: STATE_TIMEOUT });
+      }
+      await page.waitForTimeout(400);
+      if (crashes.length > 0) throw new Error(`crashed: ${crashes.join(' | ')}`);
+    } finally {
+      page.off('console', logged);
+      page.off('pageerror', uncaught);
     }
-    await page.waitForTimeout(400);
   },
 });
 const privacyTab = async (page: Page, held: boolean, reasonShown = true) => {
