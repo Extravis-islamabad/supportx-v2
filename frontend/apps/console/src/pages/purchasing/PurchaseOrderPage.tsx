@@ -5,6 +5,7 @@ import {
   EnvironmentOutlined,
   FileProtectOutlined,
   InboxOutlined,
+  PrinterOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
 } from '@ant-design/icons';
@@ -229,6 +230,21 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
               : []
           }
           more={[
+            // Item 22 (4b): a sheet with the order's QR code and barcode, printed for the dock
+            // and scanned on the phone receiving page (lane C).
+            ...(receivable && can('purchase_orders.receive')
+              ? [
+                  {
+                    key: 'receiving_sheet',
+                    label: t('purchase_order.receiving_sheet.action'),
+                    icon: <PrinterOutlined />,
+                    testId: 'purchase-order-receiving-sheet',
+                    onClick: () => {
+                      void navigate(`/purchasing/receive/${order.id}/sheet`);
+                    },
+                  },
+                ]
+              : []),
             ...MENU.filter((key) => state(key)?.allowed).map((key) => ({
               key,
               label: t(`purchase_order_action.${key}`),
