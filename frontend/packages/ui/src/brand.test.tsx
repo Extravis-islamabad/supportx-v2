@@ -1,11 +1,13 @@
 import { screen, waitFor } from '@testing-library/react';
 import { theme } from 'antd';
+import { useEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { fakeApi } from '@supportx/api-client/testing';
 
 import { BrandLogo, logoFor, SUPPORTX_COLOURS, SUPPORTX_LOGOS, type BrandLogos } from './brand';
 import palette from './brand/palette.json';
+import { useAppearance } from './appearance';
 import { AboutDialog, AppShell } from './shell';
 import { renderUi } from './test/render';
 import { buildTheme, DEFAULT_BRANDING, type ThemeMode } from './theme';
@@ -97,6 +99,39 @@ describe('logo', () => {
       expect(logo.getAttribute('src')).toBe(logoFor(SUPPORTX_LOGOS, mode, 'full'));
     },
   );
+
+  it('VMQA-75: a tenant with only its light logo gets a light plate on dark, never dark-on-navy', async () => {
+    function Tenant({ logos, surface }: { logos: BrandLogos; surface?: 'page' | 'dark' }) {
+      const { setBranding } = useAppearance();
+      useEffect(() => {
+        setBranding('tenant', { logos });
+      }, [setBranding, logos]);
+      return <BrandLogo surface={surface} />;
+    }
+    const lightOnly: BrandLogos = { full: '/northwind.png' };
+    // The navigation is dark in every theme, and a dark page is dark: the plate shows.
+    const nav = renderUi(<Tenant logos={lightOnly} surface="dark" />);
+    await waitFor(() => {
+      expect(screen.getByTestId('brand-logo-full').getAttribute('src')).toBe('/northwind.png');
+    });
+    expect(screen.getByTestId('brand-logo-plate')).toBeTruthy();
+    nav.unmount();
+    const dark = renderUi(<Tenant logos={lightOnly} />, { mode: 'dark' });
+    await screen.findByTestId('brand-logo-plate');
+    dark.unmount();
+    // On a light page the logo is as uploaded; a tenant with its dark variant needs no plate.
+    const light = renderUi(<Tenant logos={lightOnly} />);
+    await waitFor(() => {
+      expect(screen.getByTestId('brand-logo-full').getAttribute('src')).toBe('/northwind.png');
+    });
+    expect(screen.queryByTestId('brand-logo-plate')).toBeNull();
+    light.unmount();
+    renderUi(<Tenant logos={{ full: '/n.png', fullOnDark: '/n-dark.png' }} surface="dark" />);
+    await waitFor(() => {
+      expect(screen.getByTestId('brand-logo-full').getAttribute('src')).toBe('/n-dark.png');
+    });
+    expect(screen.queryByTestId('brand-logo-plate')).toBeNull();
+  });
 
   it('top bar and wide sidebar show the full logo; the compact sidebar the icon', () => {
     const shell = (layout: 'top' | 'side' | 'side_compact') => (

@@ -507,6 +507,37 @@ describe('Reports', () => {
       expect(screen.getByTestId('report-drill-count').textContent).toBe('Records: 8');
     });
 
+    it('VMQA-77: money reads as its code and amount, never a bare number or a symbol', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/organization/settings': { body: { base_currency: 'PKR', version: 2 } },
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              measures: [
+                { code: 'count', unit: 'count', better: 'neutral' },
+                { code: 'count', unit: 'money', better: 'neutral' },
+              ],
+              rows: RESULT.rows.map((r, i) => ({
+                ...r,
+                values: [r.values[0], [391720, 1250.5][i]],
+              })),
+              totals: [10, 392970.5],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      await waitFor(() => {
+        expect(table.textContent).toContain('PKR 391,720');
+      });
+      expect(table.textContent).toContain('PKR 1,251'); // PKR: no decimals (D-251 rule 2)
+      expect(table.textContent).not.toContain('$');
+      expect(table.textContent).not.toContain('391720'); // thousands separators
+    });
+
     it('a change report drills down to the change list (WP-045d S4c, partial REQ-CHG-116 AC2)', async () => {
       const change = { ...fakeIncident({ display_id: 'CHG-4', subject: 'Core switch firmware' }) };
       const fake = api({
