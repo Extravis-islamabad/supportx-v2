@@ -2409,7 +2409,7 @@ async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
         f"{len(made.changes)} changes",
         f"{placed} placed in their months",
         f"satisfaction survey published now: {surveyed}",
-        f"{len(answered)} satisfaction answers (the next run answers this run's invites)",
+        f"{len(answered)} satisfaction answers (sign-in requesters; a later run answers the rest)",
         f"{csat_placed} invites and answers placed after their record",
     ]
     return made
