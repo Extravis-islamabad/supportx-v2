@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
-from tests.db.test_incidents_api import CONSOLE, Org, World, problem
+from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
 
 pytestmark = MODULE_LOOP
 
@@ -650,6 +650,22 @@ async def test_a_change_made_from_a_problem_is_prefilled_and_linked(
     for record, path in ((change.json(), CHG), (problem_, "/problems")):  # on both records (AC1)
         history = (await world.call("GET", f"{path}/{record['id']}/history", a, a.admin)).json()
         assert any(c["field"] == "link" for e in history["items"] for c in e["changes"])
+    # VMQA-50: the problem lists the change raised from it; it is the change's own link, so
+    # it is not removed from the problem's side.
+    listed = (await world.call("GET", f"/problems/{problem_['id']}/links", a, a.admin)).json()
+    raised = [r for r in listed if r["relation"] == "change_raised"]
+    assert [(r["other_id"], r["other_display_id"]) for r in raised] == [
+        (change.json()["id"], change.json()["display_id"])
+    ]
+    removed = await world.call(
+        "DELETE",
+        f"/problems/{problem_['id']}/links/{raised[0]['id']}",
+        a,
+        a.admin,
+        headers={"If-Match": f'"{raised[0]["version"]}"'},
+    )
+    assert removed.status_code == 409, removed.text
+    assert removed.json()["code"] == "link_has_own_route"
     # Another tenant's record is not found, and only changes take from_record_id.
     assert (
         await world.call("GET", f"{CHG}/prefill?record_id={problem_['id']}", b, b.admin)
@@ -1020,3 +1036,28 @@ async def test_the_change_list_carries_each_row_s_type_and_risk(world: World) ->
     # Other types never carry it.
     incidents = (await world.call("GET", "/incidents", a, a.admin)).json()
     assert incidents["changes"] == {}
+
+
+async def test_vmqa_50_an_incident_lists_its_change_and_hides_one_it_may_not_see(
+    world: World,
+) -> None:
+    """VMQA-50 (lane A's review): a change raised from an incident shows on the incident; to
+    someone who may see the incident but not changes it is listed with no number or subject."""
+    a = world.a
+    incident = await world.create(a, a.admin)
+    change = await new_change(world, a, a.admin, from_record_id=incident["id"])
+    assert change.status_code == 201, change.text
+    listed = (await world.call("GET", f"/incidents/{incident['id']}/links", a, a.admin)).json()
+    raised = [r for r in listed if r["relation"] == "change_raised"]
+    assert [(r["other_id"], r["other_display_id"]) for r in raised] == [
+        (change.json()["id"], change.json()["display_id"])
+    ]
+    viewer = await role(world, a, "Incident viewer VMQA-50", [("incidents.view", "all")])
+    granted = await world.call("PUT", f"/users/{a.requester2}/roles/{viewer}", a, a.admin)
+    assert granted.status_code == 204, granted.text
+    seen = await world.call("GET", f"/incidents/{incident['id']}/links", a, a.requester2)
+    assert seen.status_code == 200, seen.text
+    hidden = [r for r in seen.json() if r["relation"] == "change_raised"]
+    assert [(r["other_id"], r["other_display_id"], r["other_subject"]) for r in hidden] == [
+        (None, None, None)
+    ]

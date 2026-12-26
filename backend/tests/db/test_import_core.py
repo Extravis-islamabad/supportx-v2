@@ -63,6 +63,7 @@ class WidgetTarget:
     crash_after: int | None = None  # raise once this many rows were applied (a dying worker)
     per_call: int | None = None  # take at most this many rows a call (its time was up)
     review_record: uuid.UUID | None = None  # the record a row in review is about
+    refuse_resolve = False  # resolve answers FAILED (lane A's review of decide(), 12-25)
     applied = 0
 
     def fields(self) -> Sequence[FieldSpec]:
@@ -127,6 +128,13 @@ class WidgetTarget:
         decision: Any,  # noqa: ANN401 - ImportDecision
         merge_into: uuid.UUID | None,
     ) -> RowResult:
+        if self.refuse_resolve:  # the target refuses the person's decision (a serial taken, ...)
+            await next_display_id(session, "TST")  # a write made before refusing: rolled back
+            return RowResult(
+                row.number,
+                ImportOutcome.FAILED,
+                problems=(Problem("serial", "value_taken", {"tag": "AST-7"}),),
+            )
         await next_display_id(session, "TST")  # accepted: made like any row
         return RowResult(row.number, ImportOutcome.CREATED, record_id=uuid.uuid4())
 
@@ -436,6 +444,70 @@ async def test_a_row_in_review_is_decided_once_by_a_person(world: World, widget:
         await database.dispose()
     assert (await _run(world, a, run_id))["awaiting_review_count"] == 0
     assert await _counter(world, a) == before + 2  # the row "one" and the accepted one
+
+
+async def test_a_refused_decision_leaves_the_row_open_and_says_why(
+    world: World,
+    widget: Any,  # noqa: ANN401 - the fake target
+) -> None:
+    """Lane A's review (12-25): a target whose resolve answers FAILED decides nothing. The person
+    gets a 422 with the target's labelled code; the row stays open at its version and in the
+    queue; no decision event is written; the target's own writes roll back with it."""
+    from app.core.errors import ValidationFailed  # noqa: PLC0415 - this test only
+    from app.modules.identity_access import subject_for  # noqa: PLC0415
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+    from app.shared.imports.domain import ImportDecision  # noqa: PLC0415
+
+    a = world.a
+    run_id = await _new_run(world, a, dry_run=False)
+    await _process(world, a, run_id, _file("one", "review"))
+    before = await _counter(world, a)
+    database = await _db(world)
+    widget.refuse_resolve = True
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            row = (
+                await session.execute(select(ImportRow).where(ImportRow.run_id == run_id))
+            ).scalar_one()
+            version = row.version
+
+        async def accept() -> None:
+            # Its own transaction, as a request's: the refusal rolls back everything in it.
+            async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+                admin = await subject_for(session, a.tenant, a.admin)
+                await service.decide(
+                    session, admin, run_id, row.id, decision=ImportDecision.ACCEPT,
+                    merge_into=None, expected_version=version,
+                )  # fmt: skip
+
+        with pytest.raises(ValidationFailed) as refused:
+            await accept()
+    finally:
+        widget.refuse_resolve = False
+        await database.dispose()
+    (error,) = refused.value.errors
+    assert (error.field, error.code, error.params) == (
+        "values.serial",
+        "value_taken",
+        {"tag": "AST-7"},
+    )
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        kept = await conn.fetchrow(
+            "SELECT state, version, decided_by FROM import_rows WHERE id = $1", row.id
+        )
+        events = await conn.fetchval(
+            "SELECT count(*) FROM outbox_events WHERE tenant_id = $1 AND event_type = $2",
+            a.tenant,
+            "system.import_row.decided",
+        )
+    finally:
+        await conn.close()
+    assert kept is not None
+    assert (kept["state"], kept["version"], kept["decided_by"]) == ("open", version, None)
+    assert events == 0
+    assert (await _run(world, a, run_id))["awaiting_review_count"] == 1
+    assert await _counter(world, a) == before  # the refused resolve's own write rolled back
 
 
 async def _sql(world: World, statement: str, *args: Any) -> None:  # noqa: ANN401

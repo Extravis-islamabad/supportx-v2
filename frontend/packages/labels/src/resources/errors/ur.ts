@@ -546,9 +546,11 @@ export const ur: LabelResource = {
   'errors.field.approval_limit_range': 'زیادہ سے زیادہ کم از کم سے بڑی ہونی چاہیے۔',
   'errors.field.approver_already_named': 'یہ شخص اس مرحلے کا پہلے سے منظور کنندہ ہے۔',
   'errors.field.approver_is_requester': 'آپ اپنی درخواست منظور نہیں کر سکتے؛ کسی اور کا نام دیں۔',
+  'errors.field.approver_is_you':
+    'آپ اپنا نام نہیں دے سکتے: جو منظوری بدلتا ہے وہ اسے منظور نہیں کر سکتا۔',
   'errors.field.approver_not_active': 'کوئی فعال فرد چنیں۔',
   'errors.field.approver_not_eligible':
-    'نامزد افراد میں سے کوئی یہ مسئلہ منظور نہیں کر سکتا (غیر فعال، یا اختیار کے بغیر)۔',
+    'نامزد کردہ ایک شخص اسے منظور نہیں کر سکتا: وہ غیر فعال ہے یا اس کے پاس منظوری کا حق نہیں۔',
   'errors.field.asset_api_name_taken': 'پروڈکٹ کی کوئی اور قسم یہ API نام رکھتی ہے۔',
   'errors.field.asset_batch_expires_before_made': 'میعاد کی تاریخ تیاری کی تاریخ سے پہلے ہے۔',
   'errors.field.asset_batch_required': 'یہ شے بیچ کے ساتھ ٹریک ہوتی ہے: بیچ بتائیں۔',

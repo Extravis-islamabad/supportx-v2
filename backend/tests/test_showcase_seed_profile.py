@@ -58,7 +58,7 @@ def test_showcase_profile_holds_the_values_the_constants_had() -> None:
     }
     # Every step, in the order fill runs them (the showcase leaves none out).
     # Every step but the bank's (D-242): the showcase never seeds the bank's roles or data.
-    assert profile.steps == frozenset(seed.Step) - {seed.Step.BANK}
+    assert profile.steps == frozenset(seed.Step) - {seed.Step.BANK, seed.Step.BRANDING}
     assert [s.value for s in seed.Step] == [
         "catalog",
         "sla_policies",
@@ -75,6 +75,7 @@ def test_showcase_profile_holds_the_values_the_constants_had() -> None:
         "po_numbering",
         "purchasing",
         "bank",
+        "branding",
         "history",
         "backdate",
         "sla_from_creation",

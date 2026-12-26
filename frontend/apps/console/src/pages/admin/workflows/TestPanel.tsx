@@ -151,7 +151,7 @@ export function TestPanel({
   const goLive = (p: Pending) => {
     if (data === undefined) return;
     void modal.confirm({
-      title: t('workflows.test.live_title', { node: p.node }),
+      title: t('workflows.test.live_title', { node: stepName(p.node) }),
       content: t('workflows.test.live_body'),
       okText: t('workflows.test.live_ok'),
       cancelText: t('actions.cancel'),

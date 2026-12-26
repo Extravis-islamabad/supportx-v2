@@ -46,6 +46,7 @@ import { ProblemList } from './ProblemList';
 import { useAutomationAccess, useAutomationType } from './automationTypes';
 import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 import { TableRegion } from '../../../TableRegion';
+import { stateHelp } from './stateHelp';
 
 const STATE_TONE: Record<RuleOut['state'], Tone> = {
   enabled: 'success',
@@ -457,7 +458,7 @@ function RuleEditor({
             <Form.Item
               label={t('automation.field_state')}
               validateStatus={issues.status('state')}
-              extra={t('automation.field_state.help')}
+              extra={t(stateHelp(draft.state))}
             >
               <Select
                 value={draft.state}

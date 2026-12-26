@@ -267,6 +267,7 @@ export function Widget({
     ) : kpi ? (
       <KpiTile
         title={title}
+        narrowed={widget.report?.filter != null}
         definition={shown}
         result={result}
         words={words}
@@ -493,6 +494,7 @@ export function Widget({
 /** A KPI tile: the value, its trend against the previous period and a sparkline (REQ-DSH-008). */
 function KpiTile({
   title,
+  narrowed,
   definition,
   result,
   words,
@@ -500,6 +502,8 @@ function KpiTile({
 }: {
   /** The card's title: the measure's own name is not said a second time under it. */
   title: string;
+  /** The widget's own filter counts only part of the measure (not the bar's filters). */
+  narrowed: boolean;
   definition: ReportDefinition;
   result: ReportResult;
   words: ReportWords;
@@ -525,6 +529,8 @@ function KpiTile({
   );
   const moved = visibleTrend(raw, (n) => words.value(measure, n));
   const points = spark.data?.rows.map((r) => r.values[0] ?? null) ?? [];
+  const measureName = words.measure(result.entity, measure.code).name;
+  const hideMeasure = measureName === title || narrowed;
   // The target's tile (UI pass 2): the measure on top, a 30 px number with its sparkline beside
   // it, and the change against the previous period below.
   const sparkColour =
@@ -535,19 +541,21 @@ function KpiTile({
         : token.colorPrimary;
   return (
     <Flex vertical gap={6} style={{ width: '100%' }}>
-      {/* The measure's name, unless the card's title is already it (R5-UX-1). Its line is kept
-          either way, so every tile's number sits at the same height (lane C's #940 review). */}
+      {/* The measure's name, unless the card's title is already it (R5-UX-1) or the tile counts
+          only part of it: "Open major incidents" never says "Open incidents" inside (VMQA-56).
+          Its line is kept either way, so every tile's number sits at the same height (lane C's
+          #940 review). */}
       <span
-        aria-hidden={words.measure(result.entity, measure.code).name === title || undefined}
+        aria-hidden={hideMeasure || undefined}
         style={{
           fontSize: TYPE.meta,
           fontWeight: 600,
           color: token.colorTextSecondary,
-          visibility:
-            words.measure(result.entity, measure.code).name === title ? 'hidden' : undefined,
+          visibility: hideMeasure ? 'hidden' : undefined,
         }}
+        data-testid="widget-kpi-measure"
       >
-        {words.measure(result.entity, measure.code).name}
+        {measureName}
       </span>
       <Flex align="flex-end" justify="space-between" gap={8}>
         <Typography.Link

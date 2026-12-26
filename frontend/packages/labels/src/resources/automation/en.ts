@@ -60,6 +60,8 @@ export const en = {
   'automation.field_name': 'Name',
   'automation.field_state': 'State',
   'automation.field_state.help': 'Drafts are saved but never run.',
+  'automation.field_state.help_disabled': 'Off: kept, but never runs.',
+  'automation.field_state.help_enabled': 'On: runs when its events happen.',
   'automation.field_stop_after': 'Stop after this rule',
   'automation.field_stop_after.help': 'When this rule matches, the rules after it do not run.',
   'automation.group_gone': 'A removed group',

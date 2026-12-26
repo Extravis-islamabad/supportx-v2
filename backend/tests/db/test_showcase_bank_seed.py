@@ -10,24 +10,53 @@ The demo's tenant must come out demo-ready (Haider 12-21, the coordinator's scri
 """
 
 import asyncio
+import os
 from collections.abc import Iterator
 
 import asyncpg
 import httpx
 import pytest
 
+from app.core.database import Database
+from app.modules.system.service import files as system_files
+from app.shared.files.keyring import KeyRing
 from conftest import make_settings
+from tests.db.test_audit_exports import s3_config
 from tests.db.test_showcase_seed import FakeKeycloak
 from tooling import db_testing
 from tooling import showcase_bank as bank
+from tooling import showcase_branding as branding
 from tooling import showcase_seed as seed
 
 PASSWORD = "Northwind-Pass-2026!"
 
 
+def _storage() -> dict[str, object]:
+    """Real S3-compatible storage for the branding logo (the bucket is made on first upload),
+    a key ring, and no scanner required: the upload opens as "not scanned", as on an install
+    without one. Skipped unless S3 is reachable, failed when required (as the files tests)."""
+    found = s3_config()
+    if found is None:
+        reason = "S3 storage is not configured (SUPPORTX_TEST_S3_ENDPOINT)"
+        if os.environ.get("SUPPORTX_REQUIRE_S3_TESTS") == "1":
+            pytest.fail(f"S3 tests are required here but {reason}")
+        pytest.skip(reason)
+    endpoint, access_key, secret_key = found
+    return {
+        "object_storage_endpoint": endpoint,
+        "object_storage_access_key": access_key,
+        "object_storage_secret_key": secret_key,
+        "object_storage_bucket": "sx-test-bank-seed",
+        "files_keys": KeyRing.generate(),
+        "files_scan_required": False,
+    }
+
+
 async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -> seed.Report:
     settings = make_settings(
-        database_url=database.app_url, migration_database_url=database.migrator_url
+        database_url=database.app_url,
+        migration_database_url=database.migrator_url,
+        **_storage(),
     )
     target = seed.KeycloakTarget("http://kc", "admin", "pw", PASSWORD)
     report = seed.Report()
@@ -36,7 +65,25 @@ async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -
     async with httpx.AsyncClient(base_url="http://kc", transport=transport) as client:
         found = await seed.ensure_keycloak(client, target, seed.BANK)
     report.keycloak = found.made
-    await seed.fill(settings, found.subjects, report, profile=seed.BANK)
+
+    # The branding step's logo is scanned like any upload; here the scan sweep runs in process
+    # (what the worker does), with the test settings' fake scanner.
+    def sweep(_api: object) -> branding.WaitClean:
+        async def wait(_file_id: str) -> None:
+            database = Database.from_settings(settings)
+            assert database is not None
+            try:
+                await system_files.scan_sweep(database, settings)
+            finally:
+                await database.dispose()
+
+        return wait
+
+    waited, seed.BRANDING_WAIT = seed.BRANDING_WAIT, sweep
+    try:
+        await seed.fill(settings, found.subjects, report, profile=seed.BANK)
+    finally:
+        seed.BRANDING_WAIT = waited
     return report
 
 
@@ -166,3 +213,28 @@ def test_a_second_run_adds_nothing(
     assert again.purchasing == []
     assert again.made == []
     assert again.po_numbering is False
+
+
+def test_the_bank_shows_its_own_brand_and_a_second_run_keeps_it(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """Haider 12-25: the invented logo and copper colour, saved through Branding, once."""
+    database, _, first = bank_seeded
+    assert any(line.startswith("branding:") for line in first.purchasing)
+
+    async def saved() -> asyncpg.Record:
+        conn = await _tenant_conn(database.migrator_url)
+        try:
+            row = await conn.fetchrow(
+                "SELECT primary_colour, logo_file_id, product_name FROM tenant_branding"
+                " WHERE tenant_id = $1",
+                seed.BANK.tenant_id,
+            )
+            assert row is not None
+            return row
+        finally:
+            await conn.close()
+
+    row = asyncio.run(saved())
+    assert str(row["primary_colour"]).lower() == branding.COLOUR.lower()
+    assert row["logo_file_id"] is not None

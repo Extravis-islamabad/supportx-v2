@@ -14,7 +14,6 @@ import pytest
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_changes_api import CHG, a_change, move
 from tests.db.test_incidents_api import CONSOLE, Org, World, field_codes
-from tests.db.test_release_approvals_api import approvals, planning_levels, to_waiting
 from tests.db.test_releases_api import REL, a_release
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
@@ -130,13 +129,13 @@ async def test_f02_a_level_naming_the_owner_reaches_the_owner_who_is_then_barred
         assert tried.status_code in {403, 404}, tried.text
 
 
-async def test_f02_releases_keep_their_roles_in_the_holder_table(world: World) -> None:
-    """Lane C's check: a release's requester role is not its requester field."""
+async def test_f02_a_releases_requester_role_is_its_requester_field(world: World) -> None:
+    """VMQA-51 (lane C, replacing F-02's earlier release check): a release's requester role is its
+    requester field, as a change's is: shown from the record, never a second copy. Approvals by
+    that role, under D-223, are proved in test_release_approvals_api.py (test_vmqa_51_…)."""
     a = world.a
     release = await a_release(world, a)
     shown = await _roles(world, a, REL, release)
-    assert shown["requester"]["user_ids"] == []
-    assert shown["requester"]["from_record"] is False
-    await planning_levels(world, a, [{"approvers": [{"role": "requester"}]}])
-    rows = await approvals(world, a, await to_waiting(world, a, release))
-    assert [(r["approver_id"], r["route_reason"]) for r in rows] == [(None, "no_holder")]
+    assert release["requester_id"] is not None
+    assert shown["requester"]["user_ids"] == [release["requester_id"]]
+    assert shown["requester"]["from_record"] is True

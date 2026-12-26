@@ -16,6 +16,13 @@ export interface KitSeries {
    * undefined to use the theme's order (REQ-RPT-044 AC2).
    */
   color?: string;
+  /** This series' own value format (its unit); the input's `format` when absent. */
+  format?: (value: number) => string;
+  /**
+   * On a second value axis (VMQA-56): a count beside a percentage never shares the 0–100% axis,
+   * where 10 incidents would read as 10%.
+   */
+  secondary?: boolean;
 }
 
 export interface KitInput {
@@ -127,6 +134,15 @@ export function kitOption(input: KitInput): EChartsCoreOption {
   const line = input.type === 'line' || input.type === 'area';
   const large = input.categories.length > LARGE_SERIES;
   const single = input.series.length === 1;
+  const primary = input.series.filter((s) => s.secondary !== true);
+  const secondary = input.series.filter((s) => s.secondary === true);
+  const valueAxis = (of: KitSeries[], axisFormat: KitInput['format']) => ({
+    type: 'value',
+    axisLabel: axisFormat ? { formatter: axisFormat } : undefined,
+    // Counts tick in whole numbers: never "0.5 releases" (QA 12-14 R4-21). Any fraction in
+    // the data (a rate, a mean) keeps ECharts' own ticks.
+    minInterval: integral(of) ? 1 : undefined,
+  });
   return {
     tooltip: { trigger: 'axis', valueFormatter: format },
     legend: single ? undefined : { type: 'scroll', bottom: 0 },
@@ -149,21 +165,27 @@ export function kitOption(input: KitInput): EChartsCoreOption {
             formatter: shortLabel,
             rotate: input.categories.length > 4 ? 30 : 0,
             width: 96,
-            overflow: 'truncate',
+            // Wrapped between words, never cut to "Islamabad hea…" (VMQA-56); the tooltip names
+            // it whole too.
+            overflow: 'break',
           },
     },
-    yAxis: {
-      type: 'value',
-      axisLabel: format ? { formatter: format } : undefined,
-      // Counts tick in whole numbers: never "0.5 releases" (QA 12-14 R4-21). Any fraction in
-      // the data (a rate, a mean) keeps ECharts' own ticks.
-      minInterval: integral(input.series) ? 1 : undefined,
-    },
+    yAxis:
+      secondary.length > 0
+        ? [
+            valueAxis(primary, input.format),
+            valueAxis(secondary, secondary[0]?.format ?? input.format),
+          ]
+        : valueAxis(input.series, input.format),
     series: input.series.map((s) => ({
       name: s.name,
       type: line ? 'line' : 'bar',
+      yAxisIndex: s.secondary === true ? 1 : 0,
+      // Each series says its value in its own unit (a percentage, a count).
+      tooltip: s.format ? { valueFormatter: valueTooltip(s.format) } : undefined,
       color: s.color,
-      stack: input.type === 'stacked_bar' ? 'total' : undefined,
+      // A second-axis series never stacks onto the first axis's bars (lane C's #1091 note).
+      stack: input.type === 'stacked_bar' && s.secondary !== true ? 'total' : undefined,
       areaStyle: input.type === 'area' ? {} : undefined,
       showSymbol: line && !large,
       sampling: line && large ? 'lttb' : undefined,
