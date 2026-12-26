@@ -353,7 +353,9 @@ async def currency_problems(
         await base_currency(session),
         cleaned,
         before_currency=row.currency if row else None,
-        before_priced=row is not None and any(getattr(row, k) is not None for k in _PRICES),
+        before_prices=frozenset(
+            k for k in _PRICES if row is not None and getattr(row, k) is not None
+        ),
         prices=_PRICES,
         received=received,
     )

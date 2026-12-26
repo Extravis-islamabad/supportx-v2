@@ -574,6 +574,27 @@ describe('Reports', () => {
       expect(table.textContent).not.toContain('391720'); // thousands separators
     });
 
+    it('D-253: a money report says how many assets it leaves out, never a silent zero', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({ 'POST /api/v1/reports/run': { body: { ...RESULT, unpriced: 3 } } }),
+      });
+      render(<App />);
+      expect((await screen.findByTestId('report-unpriced')).textContent).toBe(
+        '3 assets without a price are not included.',
+      );
+    });
+
+    it('D-253: a report with nothing unpriced says nothing', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({ 'POST /api/v1/reports/run': { body: { ...RESULT, unpriced: null } } }),
+      });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.queryByTestId('report-unpriced')).toBeNull();
+    });
+
     it('a change report drills down to the change list (WP-045d S4c, partial REQ-CHG-116 AC2)', async () => {
       const change = { ...fakeIncident({ display_id: 'CHG-4', subject: 'Core switch firmware' }) };
       const fake = api({

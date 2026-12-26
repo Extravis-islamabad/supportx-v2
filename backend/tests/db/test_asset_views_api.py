@@ -394,5 +394,5 @@ async def test_045_a_work_item_raised_with_an_asset_adds_a_history_line_and_coun
 def test_the_built_in_views_have_codes_only() -> None:
     assert [v.value for v in AssetView] == [
         "all", "mine", "scan_failures", "loanable", "in_stock", "warranty_expiring",
-        "recently_discovered",
+        "recently_discovered", "price_needed",  # D-253
     ]  # fmt: skip
