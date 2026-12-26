@@ -1012,7 +1012,13 @@ export function Results({
   const secondIsPriority = second?.field === 'priority';
   const rows = firstIsPriority ? byPriority(result.rows, (r) => r.keys[0], scales) : result.rows;
   let categories: string[];
-  let series: { name: string; values: (number | null)[]; color?: string }[];
+  let series: {
+    name: string;
+    values: (number | null)[];
+    color?: string;
+    format?: (value: number) => string;
+    secondary?: boolean;
+  }[];
   let rowsByCategory: ReportRow[][];
   if (second) {
     // Two groupings: the first along the axis, one series per value of the second.
@@ -1040,10 +1046,24 @@ export function Results({
   } else {
     categories = rows.map(categoryOf);
     rowsByCategory = rows.map((r) => [r]);
-    series = measures.map((m, mi) => ({
-      name: words.measure(result.entity, m.code).name,
-      values: rows.map((r) => r.values[mi] as number | null),
-    }));
+    // VMQA-56: a measure in another unit than the first (a count beside a percentage) goes on
+    // a second axis with its own format, never on the first's 0–100% scale.
+    // Two axes at most: a measure in a third unit stays in the table, never drawn on an axis in
+    // another unit's format (lane C's #1091 note).
+    const firstUnit = measures[0]?.unit ?? 'count';
+    const secondUnit = measures.find((m) => m.unit !== firstUnit)?.unit;
+    series = measures.flatMap((m, mi) =>
+      m.unit === firstUnit || m.unit === secondUnit
+        ? [
+            {
+              name: words.measure(result.entity, m.code).name,
+              values: rows.map((r) => r.values[mi] as number | null),
+              format: (value: number) => words.value({ unit: m.unit }, value),
+              secondary: m.unit !== firstUnit,
+            },
+          ]
+        : [],
+    );
   }
   const unit = measures[0]?.unit ?? 'count';
   const option = kitOption({
@@ -1068,15 +1088,17 @@ export function Results({
   });
   // What each point says by keyboard (REQ-DSH-047): its name, then each series' value, listed
   // in the language's own way (never a hand join).
-  const said = (value: number | null) =>
-    value === null ? t('reports.no_value') : words.value({ unit }, value);
+  const said = (value: number | null, format?: (value: number) => string) =>
+    value === null
+      ? t('reports.no_value')
+      : (format ?? ((v: number) => words.value({ unit }, v)))(value);
   const points =
     chart === 'gauge'
       ? undefined
       : categories.map((name, i) =>
           series.length === 1
             ? `${name}: ${said(series[0]?.values[i] ?? null)}`
-            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`))}`,
+            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null, s.format)}`))}`,
         );
   // Every point without a value (a rate with nothing to measure yet): no chart at all, rather
   // than an empty one on a made-up 0–1 axis (QA 12-14 R4-20). The table still lists the groups.
