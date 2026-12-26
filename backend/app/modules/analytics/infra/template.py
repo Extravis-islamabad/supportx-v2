@@ -200,16 +200,16 @@ def _css(doc: ReportDocument) -> str:
   @bottom-{start} {{ font-family: "SupportX Sans", "SupportX Naskh"; content: {
         _css_string(f.confidential)
     } "\\A" {_css_string(f.generated_by)};
-    white-space: pre; font-size: 7.5pt; color: {MUTED}; vertical-align: top; }}
+    white-space: pre-line; width: 32%; font-size: 7.5pt; color: {MUTED}; vertical-align: top; }}
   @bottom-{end} {{ font-family: "SupportX Sans", "SupportX Naskh"; content: {
         _css_string(f.page_of)
         .replace("{page}", '" counter(page) "')
         .replace("{pages}", '" counter(pages) "')
     };
-    font-size: 7.5pt; color: {MUTED}; vertical-align: top; }}
+    width: 32%; font-size: 7.5pt; color: {MUTED}; vertical-align: top; }}
   @bottom-center {{ font-family: "SupportX Sans", "SupportX Naskh"; content: {
         _css_string(f.scope_note)
-    }; font-size: 6.5pt; color: #8c8c8c;
+    }; width: 34%; font-size: 6.5pt; color: #8c8c8c;
     vertical-align: top; }}
 }}
 body {{ font-family: "SupportX Sans", "SupportX Naskh"; font-size: 9pt; color: {INK}; }}

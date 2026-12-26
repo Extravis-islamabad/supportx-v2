@@ -961,6 +961,10 @@ async def test_vmqa_55_the_report_footer_is_a_tenant_setting(reports: World) -> 
     two_lines = await patch({"footer_text": "Line one\nline two"})
     assert problem(two_lines)[0] == 422
     assert two_lines.json()["errors"][0]["code"] == "report_footer_one_line"
+    # A bidi override could reverse the printed line; C1 controls are refused too (lane A).
+    for sneaky in ("Internal \u202eesu", "Internal \u2066use\u2069", "Internal\x85use"):
+        refused = await patch({"footer_text": sneaky})
+        assert refused.json()["errors"][0]["code"] == "report_footer_one_line", sneaky
     long = await patch({"footer_text": "x" * 201})
     assert long.json()["errors"][0]["code"] == "report_footer_too_long"
     cleared = await patch({"footer_text": "   "})

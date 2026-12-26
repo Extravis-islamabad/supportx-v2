@@ -36,6 +36,15 @@ EDITABLE = (
     "footer_text",
 )
 FOOTER_MAX = 200  # 0289's varchar(200)
+# Bidi embeddings, overrides and isolates (U+202A-202E, U+2066-2069): one could reverse the
+# printed line (lane A's #1113 review); the page orders the line by its own direction.
+_BIDI_CONTROLS = frozenset(chr(c) for c in (*range(0x202A, 0x202F), *range(0x2066, 0x206A)))
+
+
+def _not_printable(char: str) -> bool:
+    """C0 and C1 controls, DEL, and the bidi controls: never in a printed footer line."""
+    code = ord(char)
+    return code < 0x20 or 0x7F <= code <= 0x9F or char in _BIDI_CONTROLS  # noqa: PLR2004
 
 
 def _footer(value: Any) -> str | FieldError | None:  # noqa: ANN401 - one value of the patch
@@ -49,7 +58,7 @@ def _footer(value: Any) -> str | FieldError | None:  # noqa: ANN401 - one value 
     text = str(value).strip()
     if not text:
         return None
-    if any(ord(c) < 32 or ord(c) == 127 for c in text):  # noqa: PLR2004 - C0 controls and DEL
+    if any(_not_printable(c) for c in text):
         return FieldError(
             field="body.footer_text",
             code="report_footer_one_line",
