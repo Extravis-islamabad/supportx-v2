@@ -741,3 +741,50 @@ describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
     expect(fake.find('POST', REAPPLY)).toHaveLength(0);
   });
 });
+
+describe('Admin › SLA › Policies › conditions (VMQA-57)', () => {
+  afterEach(() => {
+    restore();
+  });
+
+  it('a saved "Group eq <id>" reads "Group · is one of · Network and access", never a code or ID', async () => {
+    const NET = '01a2a77a-df25-7000-8000-00000000a001';
+    const groupField = {
+      name: 'group_id',
+      type: 'uuid',
+      values: [],
+      multiple: false,
+      sortable: true,
+      dimension: { field: 'group_id', kind: 'reference', label_prefix: null, reference: 'group' },
+    };
+    const faults = policy({
+      id: 'pol-net',
+      name: 'Network and access faults',
+      fallback: false,
+      position: 1,
+      conditions: { field: 'group_id', op: 'eq', value: NET },
+      targets: [],
+    });
+    window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-net');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${POLICIES}`]: { body: [faults, policy()] },
+        'GET /api/v1/incidents/list-fields': { body: [groupField] },
+        'GET /api/v1/organization/groups': {
+          body: [{ id: NET, name: 'Network and access', kind: 'group' }],
+        },
+      },
+    });
+    render(<App />);
+    const editor = await screen.findByTestId('sla-policy-editor');
+    const row = await within(editor).findByTestId('sla-policy-conditions-row-0');
+    await waitFor(() => {
+      expect(row.textContent).toContain('Network and access');
+    });
+    expect(row.textContent).toContain('is one of');
+    expect(row.textContent).not.toContain(NET);
+    expect(row.textContent).not.toMatch(/\beq\b/);
+  });
+});

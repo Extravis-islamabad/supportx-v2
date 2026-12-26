@@ -62,6 +62,8 @@ export const ur: LabelResource = {
   'automation.field_name': 'نام',
   'automation.field_state': 'حالت',
   'automation.field_state.help': 'مسودے محفوظ ہوتے ہیں مگر کبھی نہیں چلتے۔',
+  'automation.field_state.help_disabled': 'آف: محفوظ ہے مگر نہیں چلتا۔',
+  'automation.field_state.help_enabled': 'آن: اپنے واقعات ہونے پر چلتا ہے۔',
   'automation.field_stop_after': 'اس اصول کے بعد رک جائیں',
   'automation.field_stop_after.help': 'جب یہ اصول لاگو ہو تو اس کے بعد والے اصول نہیں چلتے۔',
   'automation.group_gone': 'ہٹایا گیا گروپ',

@@ -525,8 +525,10 @@ async def _relatives(  # noqa: C901 - one block per event family, flat
     if record.group_id is not None:
         members = await session.scalars(users_in_groups(frozenset({record.group_id})))
         relatives["group"] = frozenset(members)
-        lead, head = await unit_heads(session, record.group_id, record.department_id)
-        relatives["group_head"] = frozenset(p for p in (lead, head) if p is not None)
+    # The group's lead and the department's head, each when there is one: a record with a
+    # department and no group still reaches the department head (VMQA-44).
+    lead, head = await unit_heads(session, record.group_id, record.department_id)
+    relatives["group_head"] = frozenset(p for p in (lead, head) if p is not None)
     followers = await session.scalars(
         select(WorkItemFollower.user_id).where(
             WorkItemFollower.work_item_id == record.id, WorkItemFollower.deleted_at.is_(None)

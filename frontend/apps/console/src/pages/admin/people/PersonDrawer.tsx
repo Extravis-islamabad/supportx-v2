@@ -619,6 +619,11 @@ function PlacementFields({
           person.email === null ? person.display_name : `${person.display_name} (${person.email})`,
       }));
   }, [managers.data, user?.id]);
+  const managerMissing =
+    user?.manager_id != null && !managerOptions.some((o) => o.value === user.manager_id)
+      ? user.manager_id
+      : undefined;
+  const currentManager = useUser(managerMissing, { silent: true });
   const usable = <T extends { id: string; disabled: boolean }>(
     rows: T[] | undefined,
     kept?: string | null,
@@ -674,8 +679,19 @@ function PlacementFields({
           onSearch={setManagerSearch}
           data-testid="person-manager"
           options={
-            user?.manager_id != null && !managerOptions.some((o) => o.value === user.manager_id)
-              ? [{ value: user.manager_id, label: t('people.current_manager') }, ...managerOptions]
+            managerMissing !== undefined
+              ? [
+                  {
+                    value: managerMissing,
+                    // VMQA-54: by name (and e-mail), never "Current manager".
+                    label: currentManager.data
+                      ? currentManager.data.email == null
+                        ? currentManager.data.display_name
+                        : `${currentManager.data.display_name} (${currentManager.data.email})`
+                      : t('people.current_manager'),
+                  },
+                  ...managerOptions,
+                ]
               : managerOptions
           }
         />

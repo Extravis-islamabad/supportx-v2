@@ -36,7 +36,9 @@ async def approvers(world: World, org: Org, *people: uuid.UUID) -> None:
         assert assigned.status_code == 204, assigned.text
 
 
-async def planning_levels(world: World, org: Org, levels: list[dict[str, Any]]) -> None:
+async def planning_levels(
+    world: World, org: Org, levels: list[dict[str, Any]], *, self_approval: bool = False
+) -> None:
     response = await world.call(
         "PUT",
         f"{REL}/settings/stages/planning/approvals",
@@ -47,6 +49,7 @@ async def planning_levels(world: World, org: Org, levels: list[dict[str, Any]]) 
                 "raised_by": "planning_waiting_approval",
                 "approved": "planning_plan_approved",
                 "rejected": "planning_plan_rejected",
+                "self_approval": self_approval,
                 "levels": levels,
             }
         },
@@ -321,3 +324,27 @@ async def test_qa_p5_05_a_withdrawn_fallback_is_audited(world: World) -> None:
     )
     # The request's own facts reached the service's audit (lane B): the console, not a worker.
     assert [(r["source"], r["client"]) for r in found] == [("role_change", "console")]
+
+
+async def test_vmqa_51_the_requester_role_reaches_the_requester_under_d223(world: World) -> None:
+    """VMQA-51 makes a release's requester role its requester (record_roles), so a level naming
+    that role now reaches them. D-223's segregation still holds: refused, routed to the
+    administrators with the reason, unless the stage's self-approval allows it."""
+    a = world.a
+    await approvers(world, a, a.tech_a)
+    by_role = [{"rule": "any", "approvers": [{"role": "requester"}]}]
+    await planning_levels(world, a, by_role)
+    made = await new_release(world, a, a.admin, requester_id=str(a.tech_a))
+    assert made.status_code == 201, made.text
+    blocked = await to_waiting(world, a, made.json())
+    assert [(r["approver_id"], r["route_reason"]) for r in await approvals(world, a, blocked)] == [
+        (None, "self_approval_blocked")
+    ]
+
+    await planning_levels(world, a, by_role, self_approval=True)
+    again = await new_release(world, a, a.admin, requester_id=str(a.tech_a))
+    assert again.status_code == 201, again.text
+    allowed = await to_waiting(world, a, again.json())
+    rows = await approvals(world, a, allowed)
+    assert [(r["approver_id"], r["route_reason"]) for r in rows] == [(str(a.tech_a), None)]
+    assert (await decide(world, a, allowed, rows[0], a.tech_a)).status_code == 200

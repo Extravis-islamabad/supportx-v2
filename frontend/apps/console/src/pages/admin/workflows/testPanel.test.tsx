@@ -190,6 +190,9 @@ describe('console: workflow test mode', () => {
     fireEvent.click(await screen.findByTestId('test-live-call'));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('audit trail');
+    // VMQA-43: the step by its name, never its internal ID ("Run call for real?").
+    expect(dialog.textContent).not.toContain('Run call for real');
+    expect(dialog.textContent).toContain('Run Webhook for real?');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Run it' }));
     await waitFor(() => {
       expect(

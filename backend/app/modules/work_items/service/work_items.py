@@ -4672,6 +4672,8 @@ async def _detail_problems(  # noqa: PLR0913, PLR0917 - the change and its conte
         spec.risk_from_type
         and "risk" in given
         and given["risk"] != current.get("risk")
+        # VMQA-59: the first risk (from none) is a setting, not a change: no reason asked.
+        and current.get("risk") is not None
         and not risk_reason
     ):
         problems.append(("risk_reason", "reason_required"))
