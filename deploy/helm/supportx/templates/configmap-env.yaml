@@ -90,6 +90,14 @@ data:
   SUPPORTX_TEMPORAL_TASK_QUEUE: {{ .Values.temporal.taskQueue | quote }}
   SUPPORTX_TEMPORAL_WORKFLOW_TASK_QUEUE: {{ .Values.temporal.workflowTaskQueue | quote }}
   {{- end }}
+  {{- if include "supportx.pickupOn" . }}
+  # Folder pickup (D-248): the root as the consumers worker mounts it; the API reads the names only.
+  SUPPORTX_IMPORT_PICKUP_ROOT: {{ include "supportx.pickupRoot" . | quote }}
+  SUPPORTX_IMPORT_PICKUP_FOLDERS: {{ .Values.importPickup.folders | toJson | quote }}
+  SUPPORTX_IMPORT_PICKUP_SETTLE_SECONDS: {{ .Values.importPickup.settleSeconds | quote }}
+  SUPPORTX_IMPORT_PICKUP_PER_DAY: {{ .Values.importPickup.perDay | quote }}
+  SUPPORTX_IMPORT_PICKUP_ARCHIVE: {{ .Values.importPickup.archive | quote }}
+  {{- end }}
   {{- range $name, $value := .Values.app.extraEnv }}
   {{ $name }}: {{ $value | quote }}
   {{- end }}

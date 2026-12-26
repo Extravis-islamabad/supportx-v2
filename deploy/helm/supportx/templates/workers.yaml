@@ -121,9 +121,16 @@ spec:
             - {name: tmp, mountPath: /tmp}
             {{- with include "supportx.internalCaMount" $ | trim }}{{ . | nindent 12 }}{{ end }}
             {{- with include "supportx.dbCaMount" $ | trim }}{{ . | nindent 12 }}{{ end }}
+            {{- /* Folder pickup (D-248): the consumers worker reads the folders; nothing else does. */}}
+            {{- if eq $w.component "consumers" }}
+            {{- with include "supportx.pickupMount" $ | trim }}{{ . | nindent 12 }}{{ end }}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
         {{- with include "supportx.internalCaVolume" $ | trim }}{{ . | nindent 8 }}{{ end }}
         {{- with include "supportx.dbCaVolume" $ | trim }}{{ . | nindent 8 }}{{ end }}
+        {{- if eq $w.component "consumers" }}
+        {{- with include "supportx.pickupVolume" $ | trim }}{{ . | nindent 8 }}{{ end }}
+        {{- end }}
 {{- end }}
