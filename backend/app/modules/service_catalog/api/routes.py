@@ -42,6 +42,7 @@ from app.modules.service_catalog.domain.items import (
     AssetScope,
     EscalationTarget,
     ItemAudience,
+    LinkOnlyRefusal,
     PlanStepKind,
     QuestionAudience,
     QuestionKind,
@@ -257,6 +258,12 @@ class ApprovalIO(ApprovalStageIO):
         description="The request's own values whose change restarts approval (REQ-SR-041): "
         "quantity, requested_for. Marked questions restart it too.",
     )
+    link_only: bool = Field(
+        default=False,
+        description="D-244: its approvers may decide from their e-mailed link without signing "
+        "in. Refused unless the item issues no asset, grants no access (no fulfilment task or "
+        "workflow), costs nothing and each approver is one person; see `link_only_refusals`.",
+    )
 
     @classmethod
     def read(cls, stored: dict[str, Any] | None) -> "ApprovalIO | None":
@@ -267,7 +274,7 @@ class ApprovalIO(ApprovalStageIO):
             return cls.model_validate(stored)
         stages = stored["stages"] or []
         first = dict(stages[0]) if stages else {}
-        extra = {"restart_on": stored["restart_on"]} if stored.get("restart_on") else {}
+        extra = {k: stored[k] for k in ("restart_on", "link_only") if stored.get(k)}
         return cls.model_validate({**first, "stages": stages, **extra})
 
 
@@ -472,6 +479,11 @@ class CatalogItemOut(BaseModel):
     published_version: int | None = Field(
         default=None, description="Staff: the live version's number (null: never published)."
     )
+    link_only_refusals: list[LinkOnlyRefusal] = Field(
+        default_factory=list,
+        description="Staff (D-244): why this item may not allow link-only approval as it is "
+        "now; empty when it may. The editor shows the reasons and keeps the switch off.",
+    )
     expected_delivery: ExpectedDeliveryOut | None = Field(
         default=None,
         description="How long a request usually takes, from the SLA that would apply at the "
@@ -540,6 +552,7 @@ class CatalogItemOut(BaseModel):
                 "version": item.version,
                 "unpublished": view.unpublished if staff else False,
                 "published_version": item.published_version if staff else None,
+                "link_only_refusals": service.link_only_refusals_of(item) if staff else [],
             }
         )
 

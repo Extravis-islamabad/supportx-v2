@@ -546,9 +546,11 @@ export const ur: LabelResource = {
   'errors.field.approval_limit_range': 'زیادہ سے زیادہ کم از کم سے بڑی ہونی چاہیے۔',
   'errors.field.approver_already_named': 'یہ شخص اس مرحلے کا پہلے سے منظور کنندہ ہے۔',
   'errors.field.approver_is_requester': 'آپ اپنی درخواست منظور نہیں کر سکتے؛ کسی اور کا نام دیں۔',
+  'errors.field.approver_is_you':
+    'آپ اپنا نام نہیں دے سکتے: جو منظوری بدلتا ہے وہ اسے منظور نہیں کر سکتا۔',
   'errors.field.approver_not_active': 'کوئی فعال فرد چنیں۔',
   'errors.field.approver_not_eligible':
-    'نامزد افراد میں سے کوئی یہ مسئلہ منظور نہیں کر سکتا (غیر فعال، یا اختیار کے بغیر)۔',
+    'نامزد کردہ ایک شخص اسے منظور نہیں کر سکتا: وہ غیر فعال ہے یا اس کے پاس منظوری کا حق نہیں۔',
   'errors.field.asset_api_name_taken': 'پروڈکٹ کی کوئی اور قسم یہ API نام رکھتی ہے۔',
   'errors.field.asset_batch_expires_before_made': 'میعاد کی تاریخ تیاری کی تاریخ سے پہلے ہے۔',
   'errors.field.asset_batch_required': 'یہ شے بیچ کے ساتھ ٹریک ہوتی ہے: بیچ بتائیں۔',
@@ -869,6 +871,9 @@ export const ur: LabelResource = {
     'پتے میں صرف $select، $filter، $top (1 سے 1000)، $orderby اور $count ہو سکتے ہیں۔ باقی کچھ بھی، جیسے کلید یا دستخط، اسناد میں جاتا ہے۔',
   'errors.field.import_rest_setting_not_for_auth':
     'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
+  'errors.field.import_review_no_serial': 'کوئی سیریل نمبر نہیں بتایا گیا',
+  'errors.field.import_review_serial_name_conflict':
+    'سیریل نمبر ایک اثاثے سے ملتا ہے لیکن نام کسی دوسرے اثاثے سے',
   'errors.field.import_source_credential_invalid': 'راز میں نئی سطر نہیں ہو سکتی۔',
   'errors.field.import_source_name_required': 'سورس کا نام درج کریں۔',
   'errors.field.import_source_schedule_range':
@@ -946,6 +951,16 @@ export const ur: LabelResource = {
   'errors.field.levels_same_moment': 'دو درجے ایک ہی وقت پر چلتے ہیں۔ ہر ایک کو اپنا وقت دیں۔',
   'errors.field.limited_template_for_requesters':
     'درخواست گزاروں کا سانچہ سب کے لیے ہے: اسے گروپوں تک محدود نہیں کیا جا سکتا۔',
+  'errors.field.link_only_approvers':
+    'صرف لنک سے منظوری کے لیے ہر منظور کنندہ ایک نامزد شخص ہونا چاہیے، یا درخواست گزار کا مینیجر، ان کا مینیجر یا شعبے کا سربراہ۔ منظور کنندگان بدلیں یا صرف لنک سے منظوری بند کریں۔',
+  'errors.field.link_only_fulfilment_steps':
+    'صرف لنک سے منظوری بند ہے کیونکہ اس آئٹم میں تکمیل کے کام ہیں۔ کوئی کام رسائی دے سکتا ہے یا اثاثہ حوالے کر سکتا ہے۔ کام ہٹائیں یا صرف لنک سے منظوری بند کریں۔',
+  'errors.field.link_only_has_cost':
+    'صرف لنک سے منظوری بند ہے کیونکہ اس آئٹم کی قیمت، اندرونی لاگت یا قیمت والا آپشن ہے۔ انہیں ہٹائیں یا صرف لنک سے منظوری بند کریں۔',
+  'errors.field.link_only_not_service':
+    'صرف لنک سے منظوری صرف سروس ریکویسٹ آئٹمز کے لیے ہے۔ اسے بند کریں۔',
+  'errors.field.link_only_workflow':
+    'صرف لنک سے منظوری بند ہے کیونکہ یہ آئٹم تکمیل کا ورک فلو چلاتا ہے جو رسائی دے سکتا ہے۔ ورک فلو ہٹائیں یا صرف لنک سے منظوری بند کریں۔',
   'errors.field.list_too_long': 'اس فہرست میں بہت زیادہ قدریں ہیں۔',
   'errors.field.logo_required': 'پہلے لوگو اپ لوڈ کریں۔',
   'errors.field.longer_than_a_month': 'ماہانہ وقت زیادہ سے زیادہ 28 دن کا ہو سکتا ہے۔',
@@ -1117,6 +1132,8 @@ export const ur: LabelResource = {
   'errors.field.record_not_found': 'آپ کے دیکھنے کے قابل کسی ریکارڈ کی یہ شناخت نہیں۔',
   'errors.field.replies_are_public':
     'جوابات ٹیم سے باہر کے لوگوں کو جاتے ہیں، اس لیے وہ ہمیشہ عوامی ہوتے ہیں۔',
+  'errors.field.report_footer_one_line': 'فوٹر ایک ہی سطر میں رکھیں۔',
+  'errors.field.report_footer_too_long': 'فوٹر زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.report_not_found': 'یہ رپورٹ موجود نہیں یا آپ کے ساتھ شیئر نہیں۔',
   'errors.field.requester_always_needed':
     'درخواست گزار موضوع اور درخواست گزار ہمیشہ دیکھتے اور بھرتے ہیں۔',

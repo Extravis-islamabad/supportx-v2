@@ -62,6 +62,8 @@ export const ar: LabelResource = {
   'automation.field_name': 'الاسم',
   'automation.field_state': 'الحالة',
   'automation.field_state.help': 'تُحفظ المسودات لكنها لا تعمل أبدًا.',
+  'automation.field_state.help_disabled': 'متوقف: محفوظ لكنه لا يعمل.',
+  'automation.field_state.help_enabled': 'مُفعّل: يعمل عند وقوع أحداثه.',
   'automation.field_stop_after': 'التوقف بعد هذه القاعدة',
   'automation.field_stop_after.help': 'عندما تتحقق هذه القاعدة لا تعمل القواعد التي تليها.',
   'automation.group_gone': 'مجموعة محذوفة',
@@ -692,6 +694,18 @@ export const ar: LabelResource = {
   'workflows.record.failed_banner': 'توقف سير العمل {{workflow}} عند الخطوة {{node}}.',
   'workflows.record.no_steps': 'لم تُنفَّذ أي خطوة بعد.',
   'workflows.record.none': 'لم يُشغَّل أي مسار عمل على هذا السجل.',
+  'workflows.record.notice_nobody': 'لا أحد لإبلاغه بصفة: {{roles}}.',
+  'workflows.record.notice_skipped': 'لم يُرسل إلى {{names}}: لا صلاحية للوصول إلى هذا السجل.',
+  'workflows.record.notice_skipped_count_few':
+    'لم يُرسل إلى {{count}} أشخاص: لا صلاحية للوصول إلى هذا السجل.',
+  'workflows.record.notice_skipped_count_many':
+    'لم يُرسل إلى {{count}} شخصًا: لا صلاحية للوصول إلى هذا السجل.',
+  'workflows.record.notice_skipped_count_one':
+    'لم يُرسل إلى شخص واحد: لا صلاحية للوصول إلى هذا السجل.',
+  'workflows.record.notice_skipped_count_other':
+    'لم يُرسل إلى {{count}} شخص: لا صلاحية للوصول إلى هذا السجل.',
+  'workflows.record.notice_skipped_count_two': 'لم يُرسل إلى شخصين: لا صلاحية للوصول إلى هذا السجل.',
+  'workflows.record.notice_skipped_count_zero': 'لم يُرسل إلى أحد.',
   'workflows.record.open_tab': 'فتح سير العمل',
   'workflows.record.restart': 'التشغيل مجددًا',
   'workflows.record.result': 'النتيجة',

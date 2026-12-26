@@ -237,6 +237,11 @@ describe('dashboards on screen', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId('widget-kpi-value')[0]?.textContent).toBe('7');
     });
+    // VMQA-56: a tile counting part of a measure ("my" open ones) never names the whole
+    // measure ("Open incidents") under its title; the line keeps its height.
+    const measure = within(screen.getByTestId('widget-my_open')).getByTestId('widget-kpi-measure');
+    expect(measure.style.visibility).toBe('hidden');
+    expect(measure.getAttribute('aria-hidden')).toBe('true');
     // "me" is the viewer when it runs (REQ-DSH-028: each viewer's own scope).
     const runs = fake.find('POST', '/api/v1/reports/run');
     expect(JSON.stringify(runs.map((r) => r.body))).toContain(fakeSession().user.id);

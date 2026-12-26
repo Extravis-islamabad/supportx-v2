@@ -62,6 +62,8 @@ export const ur: LabelResource = {
   'automation.field_name': 'نام',
   'automation.field_state': 'حالت',
   'automation.field_state.help': 'مسودے محفوظ ہوتے ہیں مگر کبھی نہیں چلتے۔',
+  'automation.field_state.help_disabled': 'آف: محفوظ ہے مگر نہیں چلتا۔',
+  'automation.field_state.help_enabled': 'آن: اپنے واقعات ہونے پر چلتا ہے۔',
   'automation.field_stop_after': 'اس اصول کے بعد رک جائیں',
   'automation.field_stop_after.help': 'جب یہ اصول لاگو ہو تو اس کے بعد والے اصول نہیں چلتے۔',
   'automation.group_gone': 'ہٹایا گیا گروپ',
@@ -695,6 +697,12 @@ export const ur: LabelResource = {
   'workflows.record.failed_banner': 'ورک فلو {{workflow}} قدم {{node}} پر رک گیا۔',
   'workflows.record.no_steps': 'ابھی کوئی مرحلہ نہیں چلا۔',
   'workflows.record.none': 'اس ریکارڈ پر کوئی ورک فلو نہیں چلا۔',
+  'workflows.record.notice_nobody': 'ان کے لیے کوئی نہیں ملا: {{roles}}۔',
+  'workflows.record.notice_skipped': '{{names}} کو نہیں بھیجا گیا: اس ریکارڈ تک رسائی نہیں۔',
+  'workflows.record.notice_skipped_count_one':
+    '{{count}} فرد کو نہیں بھیجا گیا: اس ریکارڈ تک رسائی نہیں۔',
+  'workflows.record.notice_skipped_count_other':
+    '{{count}} افراد کو نہیں بھیجا گیا: اس ریکارڈ تک رسائی نہیں۔',
   'workflows.record.open_tab': 'اس کے ورک فلو کھولیں',
   'workflows.record.restart': 'دوبارہ چلائیں',
   'workflows.record.result': 'نتیجہ',

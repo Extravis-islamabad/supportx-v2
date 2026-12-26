@@ -243,8 +243,10 @@ async def _relatives(
         relatives["group"] = frozenset(
             await session.scalars(users_in_groups(frozenset({record.group_id})))
         )
-        lead, head = await unit_heads(session, record.group_id, record.department_id)
-        relatives["group_head"] = frozenset(p for p in (lead, head) if p is not None)
+    # Lead and head each when there is one (VMQA-44: a record with no group still reaches the
+    # department's head).
+    lead, head = await unit_heads(session, record.group_id, record.department_id)
+    relatives["group_head"] = frozenset(p for p in (lead, head) if p is not None)
     relatives["followers"] = frozenset(
         await session.scalars(
             select(WorkItemFollower.user_id).where(

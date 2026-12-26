@@ -18,6 +18,7 @@ from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
 from app.modules.automation.service.triggers import TRIGGER_EVENT_TYPES, on_record_event
 from app.modules.work_items.service import automated
+from app.modules.work_items.service import sla as work_items_sla
 from app.shared.events import Actor, EventEnvelope, claim
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_automation_api import set_
@@ -498,11 +499,13 @@ async def test_vmqa_58_the_sla_clocks_own_saves_never_fire_an_updated_trigger(
     assert len(mine(await runs(world, org, item))) == 2
 
     # Lane B: no field a condition can read is SLA bookkeeping, so the skip never hides a change a
-    # rule could match. A future STAMP_COLUMNS name a condition can read fails here.
-    listed = await world.call(
-        "GET", "/automation/fields", org, org.admin, params={"record_type": "incident"}
-    )
-    assert listed.status_code == 200, listed.text
-    readable = {f["name"] for f in listed.json()}
-    assert "priority" in readable  # the list is the real one
-    assert not readable & automated.SLA_BOOKKEEPING
+    # rule could match. A future STAMP_COLUMNS name a condition can read fails here, for every
+    # type the SLA clock times (the skip applies to all of them).
+    for record_type in sorted(work_items_sla.SLA_TYPES):
+        listed = await world.call(
+            "GET", "/automation/fields", org, org.admin, params={"record_type": record_type}
+        )
+        assert listed.status_code == 200, (record_type, listed.text)
+        readable = {f["name"] for f in listed.json()}
+        assert "priority" in readable, record_type  # the list is the real one
+        assert not readable & automated.SLA_BOOKKEEPING, record_type

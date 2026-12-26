@@ -45,6 +45,9 @@ export const ur: LabelResource = {
     'اطلاعی قواعد میں پوری تنظیم کے لیے بند کیا گیا، اس لیے اس گروپ کے لیے بھی بند ہے۔',
   'group_notifications.updated_warning':
     'ہر اپ ڈیٹ آپ کے منتخب پورے حلقے کو بتاتی ہے (دس منٹ میں کئی ترامیم پر ایک پیغام جاتا ہے)۔',
+  'notice.approval_link.link_only':
+    'یہ لنک صرف ایک بار اور صرف آپ کے لیے کام کرتا ہے۔ آپ سائن ان کیے بغیر اس سے فیصلہ کر سکتے ہیں۔',
+  'notice.approval_link.sign_in': 'یہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notice.custom_field.seal_opening': 'قدروں کو کھولنا',
   'notice.custom_field.seal_sealing': 'قدروں کی مہر بندی',
   'notice.sign_in_secret.days_1': 'ایک دن کے اندر ختم ہو جائے گی',
@@ -446,7 +449,7 @@ export const ur: LabelResource = {
   'notification_template.change.approval_fallback.subject':
     'کوئی منظور کنندہ نہیں: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" آپ کی منظوری کی منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک صرف ایک بار، صرف آپ کے لیے کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" آپ کی منظوری کی منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notification_template.change.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کی منتظر ہے: {{ record.title }}',
   'notification_template.change.approval_requested.subject':
@@ -615,7 +618,7 @@ export const ur: LabelResource = {
   'notification_template.incident.approval_rejected.subject':
     'منظوری مسترد: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\nواقعہ {{ record.display_id }} «{{ record.title }}» آپ کی منظوری کا منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک صرف ایک بار اور صرف آپ کے لیے کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\nواقعہ {{ record.display_id }} «{{ record.title }}» آپ کی منظوری کا منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notification_template.incident.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کا منتظر ہے: {{ record.title }}',
   'notification_template.incident.approval_requested.subject':
@@ -1002,7 +1005,7 @@ export const ur: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'منظوری منتظر: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\n{{ service_request.answers }}\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\n{{ service_request.answers }}\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\n{{ approval_note }}',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کا منتظر ہے: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -1141,6 +1144,7 @@ export const ur: LabelResource = {
   'notification_variable.actor.name': 'تبدیل کنندہ › نام',
   'notification_variable.approval.comment': 'منظوری دینے والے کا تبصرہ',
   'notification_variable.approval_link': 'منظوری › لنک',
+  'notification_variable.approval_note': 'منظوری › لنک نوٹ',
   'notification_variable.article.comment': 'مضمون › قاری کا تبصرہ',
   'notification_variable.article.expires_on': 'مضمون › میعاد ختم ہونے کی تاریخ',
   'notification_variable.article.reason': 'مضمون › وجہ',

@@ -4,6 +4,7 @@ import {
   App as AntApp,
   Button,
   Form,
+  Input,
   InputNumber,
   List,
   Modal,
@@ -36,6 +37,7 @@ import {
   Drawer,
   EmptyText,
   FormProblem,
+  lengthLimit,
   type Tone,
   ToneTag,
   useAccess,
@@ -271,7 +273,11 @@ export function MyExportsButton({
 
 type SettingsChanges = Pick<
   ReportSettings,
-  'week_start' | 'interactive_timeout_seconds' | 'export_link_days' | 'max_export_rows'
+  | 'week_start'
+  | 'interactive_timeout_seconds'
+  | 'export_link_days'
+  | 'max_export_rows'
+  | 'footer_text'
 >;
 // The report settings by the names this drawer gives them (QA WP-029 BUG-05).
 const SETTING_NAMES: Record<string, string> = {
@@ -279,6 +285,7 @@ const SETTING_NAMES: Record<string, string> = {
   interactive_timeout_seconds: 'reports.timeout_seconds',
   export_link_days: 'reports.link_days',
   max_export_rows: 'reports.max_rows',
+  footer_text: 'reports.footer_text',
 };
 
 const settingsView = (settings: ReportSettings | null | undefined): SettingsChanges | undefined =>
@@ -289,9 +296,10 @@ const settingsView = (settings: ReportSettings | null | undefined): SettingsChan
         interactive_timeout_seconds: settings.interactive_timeout_seconds,
         export_link_days: settings.export_link_days,
         max_export_rows: settings.max_export_rows,
+        footer_text: settings.footer_text ?? null,
       };
 
-/** Report settings for admins (D-041): week start, time limit, link lifetime, rows per file. */
+/** Report settings for admins (D-041): week start, time limit, link lifetime, rows per file, footer. */
 export function ReportSettingsButton() {
   const t = useLabels();
   const { can } = useAccess();
@@ -361,6 +369,8 @@ export function ReportSettingsButton() {
                   interactive_timeout_seconds: values.interactive_timeout_seconds,
                   export_link_days: values.export_link_days,
                   max_export_rows: values.max_export_rows,
+                  // Empty puts the shipped line back (the server keeps null).
+                  footer_text: values.footer_text?.trim() ? values.footer_text.trim() : null,
                 },
                 data.version,
               );
@@ -383,6 +393,18 @@ export function ReportSettingsButton() {
             </Form.Item>
             <Form.Item name="max_export_rows" label={t('reports.max_rows')}>
               <InputNumber min={1000} max={1_000_000} step={1000} />
+            </Form.Item>
+            {/* VMQA-55 PR B: the PDF report page's footer line (0289); empty: the shipped line. */}
+            <Form.Item
+              name="footer_text"
+              label={t('reports.footer_text')}
+              extra={t('reports.footer_text_help')}
+            >
+              <Input
+                count={lengthLimit(200)}
+                placeholder={t('reports.pdf.confidential')}
+                data-testid="report-settings-footer"
+              />
             </Form.Item>
             <FormProblem problem={problem} />
             <WriteButton

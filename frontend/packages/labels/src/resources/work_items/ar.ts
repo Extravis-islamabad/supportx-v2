@@ -211,6 +211,17 @@ export const ar: LabelResource = {
   'catalog_admin.approval.escalate_to': 'التصعيد إلى',
   'catalog_admin.approval.escalate_to_help':
     'بعد آخر تذكير، يتلقى هذا الشخص الموافقة أيضًا؛ ويحتفظ بها الموافق كذلك.',
+  'catalog_admin.approval.link_only': 'السماح بالموافقة عبر الرابط فقط',
+  'catalog_admin.approval.link_only_help':
+    'يمكن للموافقين اتخاذ القرار من الرابط المرسل إليهم بالبريد دون تسجيل الدخول: مرة واحدة ولهم وحدهم وخلال 72 ساعة. فقط لعنصر بلا مهام تنفيذ أو سير عمل، وبلا سعر أو تكلفة، وكل موافق فيه شخص واحد.',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'يجب أن يكون كل موافق شخصًا واحدًا: شخصًا مسمّى، أو المدير، أو مديره، أو رئيس القسم.',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'له مهام تنفيذ: قد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا.',
+  'catalog_admin.approval.link_only_why.link_only_has_cost': 'له سعر أو تكلفة داخلية أو خيار مسعّر.',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'لعناصر طلبات الخدمة فقط.',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'يشغّل سير عمل تنفيذ قد يمنح صلاحية وصول.',
   'catalog_admin.approval.needed': 'تحتاج الطلبات إلى اعتماد',
   'catalog_admin.approval.requesters_see': 'يرى مقدمو الطلبات تقدّم الاعتماد',
   'catalog_admin.approval.restart_on': 'أعد بدء الموافقة أيضًا عند تغيّر هذه',
@@ -969,6 +980,7 @@ export const ar: LabelResource = {
   'changes.pack.summary': 'الملخص',
   'changes.pack.title': 'ملف المجلس الاستشاري للتغيير',
   'changes.properties': 'التغيير',
+  'changes.raise_from_record': 'إنشاء تغيير',
   'changes.raised_from': 'أُنشئ من سجل آخر: تُملأ تفاصيله ويُربط السجلان.',
   'changes.reapproval.confirm': 'الحفظ وإعادته للموافقة',
   'changes.reapproval.title': 'هذا يعيد التغيير للموافقة',
@@ -2037,6 +2049,7 @@ export const ar: LabelResource = {
   'link_relation.caused_by': 'ناتجة عن',
   'link_relation.caused_by_release': 'تسبب فيه الإصدار',
   'link_relation.causes': 'تسبّب',
+  'link_relation.change_raised': 'تغيير مُنشأ منه',
   'link_relation.child_of': 'فرعي من',
   'link_relation.converted_from': 'محوَّل من',
   'link_relation.converted_to': 'حُوِّل إلى',
@@ -2431,9 +2444,6 @@ export const ar: LabelResource = {
   'portal_settings.approvals_hidden': 'إخفاء الموافقات عن مقدمي الطلبات',
   'portal_settings.approvals_hidden_hint':
     'يرى مقدمو الطلبات أن الطلب بانتظار الموافقة، دون معرفة من يوافق أو تعليقاته.',
-  'portal_settings.approvals_sign_in': 'تسجيل الدخول للموافقة من البريد',
-  'portal_settings.approvals_sign_in_hint':
-    'تطلب روابط الموافقة في الرسائل من الموافق تسجيل الدخول أولًا.',
   'portal_settings.cancel_hint':
     'هل يلغي مقدمو الطلبات حوادثهم في البوابة، أم يطلبون ذلك من الفريق.',
   'portal_settings.group.approvals': 'الموافقات',
@@ -2544,6 +2554,8 @@ export const ar: LabelResource = {
   'problems.approvals.remove': 'إزالة هذا الموافق',
   'problems.approvals.send': 'اطلب',
   'problems.approvals.title': 'الموافقات',
+  'problems.changes.hidden': 'تغيير لا يمكنك رؤيته',
+  'problems.changes.title': 'التغييرات',
   'problems.copy': 'نسخ',
   'problems.create': 'أنشئ المشكلة',
   'problems.create_from_incident': 'أنشئ مشكلة',
@@ -3219,9 +3231,6 @@ export const ar: LabelResource = {
   'requests.settings.reminder_after_days': 'أول تذكير بعد (أيام عمل)',
   'requests.settings.reminder_at': 'وقت اليوم',
   'requests.settings.reminder_count': 'عدد التذكيرات قبل التصعيد',
-  'requests.settings.require_sign_in': 'طلب تسجيل الدخول للموافقات',
-  'requests.settings.require_sign_in_help':
-    'عند الإيقاف: يمكن للموافقين البت من رابط البريد الإلكتروني دون تسجيل الدخول (بعد صفحة تأكيد). عند التشغيل: يعمل الرابط فقط لموافقه بعد تسجيل الدخول.',
   'requests.stage_n': 'المرحلة {{n}}',
   'requests.subject_from_answers': 'اتركه فارغاً ليُنشأ من الإجابات.',
   'requests.tab.conversation': 'المحادثة',

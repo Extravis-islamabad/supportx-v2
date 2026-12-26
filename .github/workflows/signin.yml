@@ -175,11 +175,16 @@ jobs:
           docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
-      - name: Upload Playwright report
-        if: ${{ always() && steps.changes.outputs.run == 'true' }}
+      # Failure screenshots only, 3 days (Haider 12-25, option A). The repo is public: a Playwright
+      # HTML report and its error-context hold every typed value (step titles `Fill "<value>"`,
+      # the page snapshot's text boxes), the test passwords included. For a full report, run the
+      # suite locally (`make e2e-signin`), where traces stay on.
+      - name: Upload failure screenshots (failure only, 3 days)
+        if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-signin
+          name: playwright-screens-signin
+          retention-days: 3
+          if-no-files-found: ignore
           path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/signin-results.json
+            frontend/e2e/test-results/**/*.png

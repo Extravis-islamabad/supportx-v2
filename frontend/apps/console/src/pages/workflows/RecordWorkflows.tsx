@@ -44,6 +44,43 @@ import { namer } from './stepName';
 type Run = RecordWorkflowOut;
 type Step = Run['steps'][number];
 
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+
+/**
+ * What a notice step's line adds (VMQA-44, D-247): who it never sent the record to, for want of
+ * access, and which roles named nobody, so "Next" never reads as "everyone was told".
+ */
+function NoticeReach({ step }: { step: Step }) {
+  const t = useLabel();
+  const listFormat = useListFormat();
+  const skipped = strings(step.detail?.skipped);
+  const names = strings(step.detail?.skipped_names);
+  const nobody = strings(step.detail?.nobody_for);
+  if (skipped.length === 0 && nobody.length === 0) return null;
+  return (
+    <Flex vertical gap={2} data-testid={`record-workflow-reach-${String(step.seq)}`}>
+      {skipped.length > 0 && (
+        <Typography.Text type="warning">
+          {names.length === skipped.length
+            ? t('workflows.record.notice_skipped', { names: listFormat(names, 'conjunction') })
+            : t('workflows.record.notice_skipped_count', { count: skipped.length })}
+        </Typography.Text>
+      )}
+      {nobody.length > 0 && (
+        <Typography.Text type="secondary">
+          {t('workflows.record.notice_nobody', {
+            roles: listFormat(
+              nobody.map((kind) => t(`notification_recipient.${kind}`)),
+              'conjunction',
+            ),
+          })}
+        </Typography.Text>
+      )}
+    </Flex>
+  );
+}
+
 const NODE_TYPES = { workflow: NodeView };
 const ACTIVE = new Set(['running', 'waiting', 'failed']);
 
@@ -131,7 +168,12 @@ function StepLog({ run }: { run: Run }) {
         {
           key: 'result',
           title: t('workflows.record.result'),
-          render: (_, s) => (isKnownPort(s.result) ? t(`workflow_port.${s.result}`) : '—'),
+          render: (_, s) => (
+            <Flex vertical gap={2}>
+              <span>{isKnownPort(s.result) ? t(`workflow_port.${s.result}`) : '—'}</span>
+              <NoticeReach step={s} />
+            </Flex>
+          ),
         },
         {
           key: 'at',

@@ -553,9 +553,11 @@ export const en = {
   'errors.field.approval_limit_range': 'The maximum must be more than the minimum.',
   'errors.field.approver_already_named': 'This person is already an approver of this stage.',
   'errors.field.approver_is_requester': 'You cannot approve your own request; name someone else.',
+  'errors.field.approver_is_you':
+    "You can't name yourself: whoever changes an approval can't also approve it.",
   'errors.field.approver_not_active': 'Choose an active person.',
   'errors.field.approver_not_eligible':
-    'Someone named cannot approve this problem (inactive, or without the right).',
+    "A person named can't approve it: they're inactive or don't hold the approving right.",
   'errors.field.asset_api_name_taken': 'Another product type has this API name.',
   'errors.field.asset_batch_expires_before_made': 'The expiry date is before the date it was made.',
   'errors.field.asset_batch_required': 'This consumable is tracked in batches: name the batch.',
@@ -871,6 +873,9 @@ export const en = {
     'Only $select, $filter, $top (1 to 1000), $orderby and $count may be in the address. Anything else, such as a key or signature, goes in the credential.',
   'errors.field.import_rest_setting_not_for_auth':
     "This setting doesn't apply to the chosen sign-in method.",
+  'errors.field.import_review_no_serial': 'No serial number reported',
+  'errors.field.import_review_serial_name_conflict':
+    'The serial matches one asset but the name matches another',
   'errors.field.import_source_credential_invalid': "The secret can't contain a line break.",
   'errors.field.import_source_name_required': 'Give the source a name.',
   'errors.field.import_source_schedule_range':
@@ -948,6 +953,16 @@ export const en = {
   'errors.field.levels_same_moment': 'Two levels run at the same moment. Give each its own time.',
   'errors.field.limited_template_for_requesters':
     'A template for requesters is offered to everyone: it cannot be limited to groups.',
+  'errors.field.link_only_approvers':
+    "Link-only approval needs approvers who are each one named person, or the requester's manager, their manager or the department head. Change the approvers or switch link-only off.",
+  'errors.field.link_only_fulfilment_steps':
+    'Link-only approval is off because this item has fulfilment tasks. A task may give access or hand over an asset. Remove the tasks or switch link-only off.',
+  'errors.field.link_only_has_cost':
+    'Link-only approval is off because this item has a price, an internal cost or a priced option. Set them to nothing or switch link-only off.',
+  'errors.field.link_only_not_service':
+    'Link-only approval is only for service request items. Switch it off.',
+  'errors.field.link_only_workflow':
+    'Link-only approval is off because this item runs a fulfilment workflow, which may give access. Remove the workflow or switch link-only off.',
   'errors.field.list_too_long': 'Too many values in this list.',
   'errors.field.logo_required': 'Upload a logo first.',
   'errors.field.longer_than_a_month': 'A monthly window can be at most 28 days long.',
@@ -1114,6 +1129,8 @@ export const en = {
   'errors.field.record_not_found': 'No record you can see has this ID.',
   'errors.field.replies_are_public':
     'Replies go to people outside the team, so they are always public.',
+  'errors.field.report_footer_one_line': 'Keep the footer on one line.',
+  'errors.field.report_footer_too_long': 'The footer can be at most {{max}} characters.',
   'errors.field.report_not_found': 'This report does not exist or is not shared with you.',
   'errors.field.requester_always_needed':
     'Subject and requester are always seen and filled in by requesters.',

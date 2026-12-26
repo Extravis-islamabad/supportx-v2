@@ -223,6 +223,9 @@ RELEASE = WorkItemType(
     stages=RELEASE_MODEL,
     own_fields=frozenset(DETAIL_FIELDS),
     roles=RELEASE_ROLES,
+    # VMQA-51: the requester role is the record's requester (as a change's), never a second copy
+    # that the header and the Roles tab could disagree on.
+    record_roles={"requester": "requester_id"},
     plan_sections=PLAN_SECTIONS,
     outcome_stages=OUTCOME_STAGES,
     stage_approvals=STAGE_APPROVALS,

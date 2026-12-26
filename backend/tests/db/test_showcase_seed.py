@@ -26,6 +26,7 @@ from tooling import db_testing
 from tooling import showcase_assets as assets
 from tooling import showcase_cmdb as cmdb
 from tooling import showcase_lane_a as lane_a
+from tooling import showcase_procurement as procurement
 from tooling import showcase_seed as seed
 
 # The whole showcase is seeded through the API: about 210 s in CI on a quiet runner (setup
@@ -251,6 +252,7 @@ class SeedAssets:
     groups: dict[str, set[str]]  # static group name -> its members' refs
     products: set[str]
     tags: dict[str, str]  # ref -> the tag the server gave it
+    lives: dict[str, int | None]  # product name -> its default useful life (VMQA-81)
 
 
 # The seed's assets: fixed serial -> the seed's ref.
@@ -287,7 +289,9 @@ async def _seed_assets(url: str) -> SeedAssets:
                 " JOIN assets a ON a.id = m.asset_id"
                 " WHERE g.kind = 'static' AND g.deleted_at IS NULL"
             )
-            products = await conn.fetch("SELECT name FROM asset_products WHERE deleted_at IS NULL")
+            products = await conn.fetch(
+                "SELECT name, useful_life_years FROM asset_products WHERE deleted_at IS NULL"
+            )
     finally:
         await conn.close()
 
@@ -309,7 +313,29 @@ async def _seed_assets(url: str) -> SeedAssets:
         groups=groups,
         products={r["name"] for r in products},
         tags={REFS[r["serial"]]: r["tag"] for r in rows},
+        lives={r["name"]: r["useful_life_years"] for r in products},
     )
+
+
+async def _covered(url: str) -> dict[str, set[str]]:
+    """VMQA-83: each showcase contract's covered assets, by serial number."""
+    conn = await asyncpg.connect(url)
+    try:
+        tenant = seed.TENANT_ID
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant))
+        rows = await conn.fetch(
+            "SELECT c.name, a.serial_number FROM contract_items i"
+            " JOIN contracts c ON c.tenant_id = i.tenant_id AND c.id = i.contract_id"
+            " JOIN assets a ON a.tenant_id = i.tenant_id AND a.id = i.item_id"
+            " WHERE i.tenant_id = $1 AND i.kind = 'asset'",
+            tenant,
+        )
+    finally:
+        await conn.close()
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        found.setdefault(row["name"], set()).add(row["serial_number"])
+    return found
 
 
 async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
@@ -325,6 +351,11 @@ async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     assert found.products == {p.name for p in assets.PRODUCTS} | {
         c.product.name for c in assets.CONSUMABLES
     }
+    # VMQA-81: every hardware product carries a useful life, so its assets depreciate.
+    assert {p.name: found.lives[p.name] for p in assets.PRODUCTS} == {
+        p.name: p.life_years for p in assets.PRODUCTS
+    }
+    assert all(p.life_years for p in assets.PRODUCTS)
     assert found.holders == {
         "SX-LAP-001": f"user {seed.REQUESTER.email}",
         "SX-DSK-001": f"department {assets.DEPARTMENT}",
@@ -783,9 +814,14 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
     assert first.articles == len(seed.KB_ARTICLES) == 5
     assert first.releases == len(seed.RELEASES) == 2
     assert first.po_numbering  # D-234: PO-YYYY-NNNN saved for the showcase
-    # WP-065's purchasing demo: two roles on their people, two vendors, three contracts.
+    # WP-065's purchasing demo: two roles on their people, two vendors, four contracts, and
+    # (VMQA-83) the support and warranty contracts covering the seed's laptops.
     made = [line.split(" ", 1)[0] for line in first.purchasing]
-    assert (made.count("role"), made.count("vendor"), made.count("contract")) == (2, 2, 3)
+    assert (made.count("role"), made.count("vendor"), made.count("contract")) == (2, 2, 4)
+    assert made.count("coverage") == 2
+    assert asyncio.run(_covered(database.migrator_url)) == {
+        c.name: set(c.covers) for c in procurement.CONTRACTS if c.covers
+    }
     found = asyncio.run(_first_assets(first, database.migrator_url))
     stock = asyncio.run(_first_stock(first, database))
     audit = _first_audit(first, database)

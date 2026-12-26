@@ -45,6 +45,9 @@ export const ar: LabelResource = {
     'أُوقف للمؤسسة كلها في قواعد الإشعارات، لذا هو متوقف لهذه المجموعة أيضاً.',
   'group_notifications.updated_warning':
     'كل تحديث يُبلغ الجمهور الذي تختاره كاملاً (عدة تعديلات خلال عشر دقائق ترسل رسالة واحدة).',
+  'notice.approval_link.link_only':
+    'يعمل الرابط مرة واحدة ولك وحدك، ويمكنك اتخاذ القرار منه دون تسجيل الدخول.',
+  'notice.approval_link.sign_in': 'يعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notice.custom_field.seal_opening': 'فتح القيم',
   'notice.custom_field.seal_sealing': 'ختم القيم',
   'notice.sign_in_secret.days_1': 'تنتهي خلال يوم',
@@ -446,7 +449,7 @@ export const ar: LabelResource = {
   'notification_template.change.approval_fallback.subject':
     'لا موافِق: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nينتظر {{ record.display_id }} "{{ record.title }}" موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة، لك وحدك.',
+    'مرحبًا {{ recipient.name }}،\n\nينتظر {{ record.display_id }} "{{ record.title }}" موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notification_template.change.approval_requested.in_app':
     'ينتظر {{ record.display_id }} موافقتك: {{ record.title }}',
   'notification_template.change.approval_requested.subject':
@@ -613,7 +616,7 @@ export const ar: LabelResource = {
   'notification_template.incident.approval_rejected.subject':
     'رُفضت الموافقة: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nالحادث {{ record.display_id }} «{{ record.title }}» بانتظار موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك.',
+    'مرحبًا {{ recipient.name }}،\n\nالحادث {{ record.display_id }} «{{ record.title }}» بانتظار موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notification_template.incident.approval_requested.in_app':
     '{{ record.display_id }} بانتظار موافقتك: {{ record.title }}',
   'notification_template.incident.approval_requested.subject':
@@ -997,7 +1000,7 @@ export const ar: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'موافقة بالانتظار: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\n{{ service_request.answers }}\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
+    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\n{{ service_request.answers }}\n\nوافق أو ارفض: {{ approval_link }}\n\n{{ approval_note }}',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} بانتظار موافقتك: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -1130,6 +1133,7 @@ export const ar: LabelResource = {
   'notification_variable.actor.name': 'غيّره › الاسم',
   'notification_variable.approval.comment': 'تعليق الموافِق',
   'notification_variable.approval_link': 'الموافقة › الرابط',
+  'notification_variable.approval_note': 'الموافقة › ملاحظة الرابط',
   'notification_variable.article.comment': 'المقالة › تعليق القارئ',
   'notification_variable.article.expires_on': 'المقالة › تاريخ انتهاء الصلاحية',
   'notification_variable.article.reason': 'المقالة › السبب',

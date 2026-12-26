@@ -168,7 +168,7 @@ def test_a_second_run_makes_nothing_and_moves_nothing(
         assert again.history in ([], [  # nothing made, nothing placed, no invites to answer
             "0 incidents (0 major)", "0 service requests", "0 changes", "0 placed in their months",
             "satisfaction survey published now: 0",
-            "0 satisfaction answers (the next run answers this run's invites)",
+            "0 satisfaction answers (sign-in requesters; a later run answers the rest)",
             "0 invites and answers placed after their record",
         ])  # fmt: skip
         after = {r["id"]: r["updated_at"] for r in asyncio.run(_history_rows(copy_db.migrator_url))}
