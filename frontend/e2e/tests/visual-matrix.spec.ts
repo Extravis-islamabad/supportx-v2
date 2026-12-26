@@ -263,8 +263,35 @@ const purchaseOrderState = (name: 'approved' | 'receive') => ({
           throw crashes.length > 0 ? new Error(`crashed: ${crashes.join(' | ')}`) : error;
         });
       if (name === 'receive') {
-        await page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT });
-        await page.getByTestId('purchase-order-receive-dialog').waitFor({ timeout: STATE_TIMEOUT });
+        // Each step says which one failed and what the page showed (#1104: a bare waitFor
+        // timeout on every receive shot).
+        const step = async (what: string, act: () => Promise<unknown>) => {
+          try {
+            await act();
+          } catch (error) {
+            const shown = (
+              await page
+                .locator('main')
+                .first()
+                .innerText()
+                .catch(() => '')
+            )
+              .replace(/\s+/g, ' ')
+              .slice(0, 300);
+            const why = error instanceof Error ? error.message.split('\n')[0] : String(error);
+            throw new Error(`${what}: ${why ?? ''} | page: ${shown}`, { cause: error });
+          }
+        };
+        await step('receive button', () =>
+          page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT }),
+        );
+        await step('receive dialog', () =>
+          page
+            .locator('.ant-modal')
+            .filter({ has: page.getByTestId('purchase-order-receive-line') })
+            .first()
+            .waitFor({ timeout: STATE_TIMEOUT }),
+        );
       }
       await page.waitForTimeout(400);
       if (crashes.length > 0) throw new Error(`crashed: ${crashes.join(' | ')}`);
