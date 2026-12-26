@@ -66,6 +66,7 @@ from app.modules.assets.infra.models import (
 )
 from app.modules.assets.service.memo import memo
 from app.modules.identity_access import Subject
+from app.modules.organization import base_currency
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.db.models import TenantEntity
 from app.shared.events import record_event
@@ -1056,6 +1057,10 @@ async def _product_problems(session: AsyncSession, values: Mapping[str, Any]) ->
     currency = values.get("currency")
     if currency is not None and not CURRENCY.match(currency):
         problems.append(Problem("currency", "invalid_currency"))
+    elif currency is not None and currency != (base := await base_currency(session)):
+        # D-253: a product's price prefills its assets' purchase price, so it is in the base
+        # currency too; otherwise it would be the way round the assets' own rule.
+        problems.append(Problem("currency", "asset_currency_not_base", (("base", base),)))
     method = values.get("depreciation_method")
     if method is not None and method not in set(AssetDepreciationMethod):
         problems.append(Problem("depreciation_method", "invalid_choice"))

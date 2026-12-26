@@ -556,6 +556,8 @@ export const ur: LabelResource = {
   'errors.field.asset_batch_required': 'یہ شے بیچ کے ساتھ ٹریک ہوتی ہے: بیچ بتائیں۔',
   'errors.field.asset_booking_ends_before_start': 'اختتام آغاز کے بعد ہونا چاہیے۔',
   'errors.field.asset_booking_too_long': 'بکنگ زیادہ سے زیادہ {{days}} دن کی ہو سکتی ہے۔',
+  'errors.field.asset_currency_not_base':
+    '{{base}} استعمال کریں، جو آپ کی تنظیم کی بنیادی کرنسی ہے، تاکہ مجموعوں میں کرنسیاں نہ ملیں۔',
   'errors.field.asset_group_static': 'صرف متحرک گروپ کا فلٹر ہوتا ہے۔',
   'errors.field.asset_holder_not_found':
     'کوئی فعال فرد، شعبہ یا ایسا اثاثہ چنیں جو آپ دیکھ سکتے ہیں۔',

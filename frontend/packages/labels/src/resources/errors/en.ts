@@ -563,6 +563,8 @@ export const en = {
   'errors.field.asset_batch_required': 'This consumable is tracked in batches: name the batch.',
   'errors.field.asset_booking_ends_before_start': 'The end must be after the start.',
   'errors.field.asset_booking_too_long': 'A booking can last at most {{days}} days.',
+  'errors.field.asset_currency_not_base':
+    "Use {{base}}, your organisation's base currency, so totals never mix currencies.",
   'errors.field.asset_group_static': 'Only a dynamic group has a filter.',
   'errors.field.asset_holder_not_found':
     'Choose an active person, a department or an asset you can see.',

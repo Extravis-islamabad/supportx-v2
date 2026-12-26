@@ -195,32 +195,41 @@ describe('console: assets', () => {
     expect(await screen.findByTestId('asset-tabs')).toBeTruthy();
   });
 
-  it('VMQA-35: a new asset starts in the base currency; another one or none can be chosen', async () => {
+  it('D-253: a new asset is in the base currency, shown, never typed', async () => {
     window.history.pushState({}, '', '/assets');
-    const fake = assetsApi({
+    assetsApi({
       'GET /api/v1/assets/products': {
         body: page([{ id: asset.product_id, product_type_id: type.id, name: 'XPS 13' }]),
       },
-      'POST /api/v1/assets': { status: 201, body: asset },
     });
-    restore = fake.restore;
     render(<App />);
     fireEvent.click(await screen.findByTestId('asset-add'));
     const currency = await screen.findByLabelText<HTMLInputElement>('Currency');
     await waitFor(() => {
       expect(currency.value).toBe('USD');
     });
-    fireEvent.change(currency, { target: { value: '' } });
-    fireEvent.change(screen.getByTestId('asset-name'), { target: { value: 'Loaner' } });
-    expect(screen.getByLabelText<HTMLInputElement>('Currency').value).toBe('');
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Product' }));
-    fireEvent.click(await screen.findByTitle('XPS 13'));
-    fireEvent.click(screen.getByTestId('asset-add-save'));
-    await waitFor(() => {
-      expect(fake.find('POST', '/api/v1/assets')).toHaveLength(1);
+    expect(currency.readOnly).toBe(true);
+    expect(screen.queryByTestId('asset-currency-other')).toBeNull();
+  });
+
+  it('D-253: an asset bought in another currency says so and offers the base one', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}`);
+    const foreign = { ...asset, currency: 'PKR' };
+    const fake = assetsApi({
+      [`GET /api/v1/assets/${asset.id}`]: { body: foreign },
+      [`PATCH /api/v1/assets/${asset.id}`]: { body: { ...foreign, currency: 'USD', version: 4 } },
     });
-    const [sent] = fake.find('POST', '/api/v1/assets');
-    expect(sent?.body).toEqual({ name: 'Loaner', product_id: asset.product_id });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-edit'));
+    const note = await screen.findByTestId('asset-currency-other');
+    expect(note.textContent).toContain('Bought in PKR: enter the price in USD.');
+    fireEvent.click(screen.getByTestId('asset-currency-use-base'));
+    fireEvent.click(screen.getByTestId('asset-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)[0]?.body).toEqual({ currency: 'USD' });
   });
 
   it('the product picker searches the server by name, manufacturer or part number', async () => {

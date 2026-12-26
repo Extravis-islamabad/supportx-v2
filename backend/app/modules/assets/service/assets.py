@@ -75,6 +75,7 @@ from app.modules.identity_access import (
 )
 from app.modules.licensing import LimitKey, reserve_capacity
 from app.modules.organization import (
+    base_currency,
     cost_centre_problem,
     cost_centre_refs,
     existing_unit_ids,
@@ -332,6 +333,37 @@ def _salvage_problems(cleaned: Mapping[str, Any], current: Asset | None) -> list
     if after("purchase_price") is None and after("purchase_tax") is None:
         return []
     return terms_problems(None, salvage, cost)
+
+
+CURRENCY_NOT_BASE = "asset_currency_not_base"
+
+
+async def currency_problems(
+    session: AsyncSession,
+    cleaned: Mapping[str, Any],
+    row: Asset | None = None,
+    *,
+    received: bool = False,
+) -> list[Problem]:
+    """D-253 (Haider 12-26): an asset's purchase currency is the tenant's base currency.
+
+    Book value and total cost of ownership add up across assets, so a price in another currency
+    would be summed as if it were the base one; it is refused instead, naming the base currency.
+    Checked when a currency is sent, and when a price is sent to an asset whose currency (as it
+    will be) is another: an order received in another currency leaves the asset unpriced in that
+    currency ("Bought in USD: enter the price in PKR"), and its price comes in the base one. An
+    asset already priced in another currency keeps it until someone changes either.
+    """
+    priced = any(cleaned.get(k) is not None for k in ("purchase_price", "purchase_tax"))
+    if ("currency" not in cleaned and not priced) or (received and not priced):
+        return []  # a receipt's unpriced assets keep the order's currency, to say so
+    currency = cleaned.get("currency", row.currency if row else None)
+    if currency is None:
+        return []
+    base = await base_currency(session)
+    if str(currency).upper() == base:
+        return []
+    return [Problem("currency", CURRENCY_NOT_BASE, (("base", base),))]
 
 
 def _refuse(problems: Sequence[Problem]) -> None:
@@ -832,6 +864,7 @@ async def _create(  # noqa: PLR0913 - the values, and how the asset came to be
     await ensure_defaults(session)
     cleaned, problems = _clean(values)
     problems += _salvage_problems(cleaned, None)
+    problems += await currency_problems(session, cleaned, received=receipt is not None)
     if "name" not in cleaned and not any(p.field == "name" for p in problems):
         problems.append(Problem("name", "required"))
     product = None
@@ -944,6 +977,7 @@ async def update_asset(  # noqa: PLR0913 - the If-Match and the source
         problems.append(Problem("reason", "required"))
     problems += await _product_change(session, cleaned)
     problems += _salvage_problems(cleaned, row)
+    problems += await currency_problems(session, cleaned, row)
     if "tag" in cleaned and cleaned["tag"] is None:
         problems.append(Problem("tag", "required"))  # a tag, once given, stays (AST-008)
     problems += await _link_problems(session, cleaned, row)

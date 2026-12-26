@@ -226,6 +226,10 @@ export const en = {
   'assets.admin.counts_toward_limit':
     "IT assets of this type count toward your plan's asset limit.",
   'assets.admin.currency': 'Currency',
+  'assets.admin.currency_base_help':
+    "Your organisation's base currency: every asset is priced in it.",
+  'assets.admin.currency_other': 'Bought in {{currency}}: enter the price in {{base}}.',
+  'assets.admin.currency_use_base': 'Use {{base}}',
   'assets.admin.default': 'Default',
   'assets.admin.default_for_category': 'Default state of its category',
   'assets.admin.default_life_cycle': 'The default life cycle',
