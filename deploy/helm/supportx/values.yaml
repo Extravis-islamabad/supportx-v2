@@ -376,6 +376,19 @@ geoip:
   existingClaim: ""                 # a ReadOnlyMany/ReadWriteMany claim holding the file
   file: dbip-city-lite.mmdb         # its name on that volume
 
+# Folder pickup (D-248; ADR-059 "Folder pickup"): import sources read CSV/Excel files that arrive
+# in folders on the server (a share mounted on the node, no inbound internet). Only the operator
+# lists the folders, each bound to one tenant; a tenant picks a folder by name and never sees a
+# path. The volume is mounted only into the consumers worker (the API never touches it),
+# read-only unless `archive` is on, at /var/lib/supportx/pickup. Nothing listed: nothing offered.
+importPickup:
+  folders: []                       # [{name: "EPM exports", tenant: "<tenant UUID>", path: "bank/epm"}]
+  hostPath: ""                      # a node folder (k3s single node: the mounted share)
+  existingClaim: ""                 # or a PersistentVolumeClaim holding the folders
+  settleSeconds: 60                 # a file younger than this may still be written
+  perDay: 50                        # files imported per source per day
+  archive: false                    # true: imported files move to .archive/<day>/ (mounts read-write)
+
 files:
   # Files wait as "scanning" until a scanner has checked them. Off only knowingly: files are then
   # stored "not scanned" and administrators are warned (docs/architecture/files.md).

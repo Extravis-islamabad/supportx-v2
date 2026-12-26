@@ -3704,6 +3704,47 @@
         "type": "object"
       }
     },
+    "discovery.pickup_file.changed": {
+      "1": {
+        "description": "A folder source's file was claimed, finished, found a duplicate or refused (D-248).\n\nIDs and the outcome code only: never the file's name, size or content.",
+        "properties": {
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "claimed",
+              "imported",
+              "failed",
+              "checked",
+              "duplicate",
+              "refused"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "file_id",
+          "outcome",
+          "version"
+        ],
+        "title": "PickupFileChanged",
+        "type": "object"
+      }
+    },
     "identity_access.access_settings.changed": {
       "1": {
         "description": "The tenant's access defaults changed (WP-021, D-073): compiled permissions refresh.",

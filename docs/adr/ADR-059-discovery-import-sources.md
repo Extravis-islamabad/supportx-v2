@@ -154,3 +154,34 @@ Agreed with lane B (Q1, Q2, conditions 1 to 9) and lane C (#1075, the restart):
 - **Not replayable:** a run that dies reads again from the first page. A REST source therefore needs a match key, checked when it is saved and again at run start. Lane C's #1075 clears the first attempt's undecided rows and refuses a restart with no match key.
 - **A source applies as its identity.** Before I3, the assets target refused every row whose actor was not a person (`import_person_needed`), so no source, file drop or REST, could make an asset. Now it compiles the run's actor, a person or the source's identity, with the same rules, again for every batch. Writes go through the same services, so money (D-157) and field rules hold, and history and `created_by` name the identity. API keys for such identities: lane B's own fix.
 
+
+## Folder pickup (D-248, 2026-12-26)
+
+Haider's ruling D-248 (12-25): files arrive without inbound internet, by scheduled pickup from a folder on the server, a bank's share mounted on the node. Run history is shown. Files are checked first. Nothing depends on moving files: deduplication is by name and checksum, the archive is used only where the folder is writable, and nothing is deleted. Native SMB/SFTP comes later; until then an operator mounts the share as a folder. The coordinator approved the plan on 2026-12-26 with option C, so the API never touches the folder. Lane B's security read follows.
+
+- **A third connector, `folder`.** After the bytes are read, a file goes through exactly the file drop's chain: scan (fail closed), sniff, strict decode, `app/shared/sheets`, then the core's column check. Only the transport differs. A folder source never has a credential (`import_pickup_no_credential`).
+- **Where files may be read from is the operator's alone.**
+  - The operator sets `SUPPORTX_IMPORT_PICKUP_ROOT` and `SUPPORTX_IMPORT_PICKUP_FOLDERS`: named folders `{name, tenant, path}`, each bound to one tenant, with the path relative to the root. In Helm this is `importPickup`.
+  - A source's `folder` setting is a **name** from `GET /discovery/sources/pickup-folders`, which lists the caller's tenant's names only. No path comes from the API or the UI, and none is shown.
+  - A list whose paths climb out of the root, are absolute, or overlap between folders stops the API at start-up. Workers then offer nothing.
+  - No folders listed means nothing is offered. That is configuration, never a deployment-mode branch.
+- **Reading a hostile folder.**
+  - The root is resolved once, as the operator's. Below it, the folder is opened one part at a time with `O_NOFOLLOW | O_DIRECTORY`, each part relative to the one before.
+  - Entries are listed through that descriptor. Only regular files with a single link, a finished name of the source's kind, and an mtime older than the settle time (60 s) are taken.
+  - A file is opened with `O_NOFOLLOW | O_NONBLOCK` and checked again by `fstat`. Its size is capped by the import's own limit before and during the read.
+  - A file that changed between listing and reading waits for the next run.
+- **Limits:** 200 entries looked at and 5 files read per run, and 50 files per source per day. A folder with more files waiting is due again a minute later.
+- **One import per content.**
+  - `import_pickup_files` (0292, RLS) holds one claim per (source, sha256). The claim is made in the transaction that starts a scheduled run, or by the reader for a run someone started with "Run now". The API only queues that run, so the folder is mounted where the worker runs and nowhere else.
+  - The same content under a new name is a `duplicate`. A file seen before unchanged is skipped without being read. A refused file is recorded with its code.
+  - A dry run's file ends `checked` and is not used up. No new file ends the run with `import_pickup_no_file`.
+  - The reader reads the claimed file again and refuses one whose checksum moved (`import_pickup_changed`).
+- **After the run:** a consumer of `system.import_run.changed` does three things, and a replayed event changes nothing.
+  1. It records the outcome (`imported`, `failed` with the run's code, or `checked`).
+  2. It moves an imported file into `.archive/<day>/` only when `importPickup.archive` is on. Then the mount is read-write. The move is an atomic rename within the folder, never a delete, and a failed move leaves the file in place.
+  3. It writes one tenant audit entry per file, `discovery.pickup_file`, holding the name, size, checksum, outcome, run and whether it was archived. The sources page hears `discovery.pickup_file.changed`, which carries IDs and the outcome only.
+- **Deployment:**
+  - Helm mounts the volume (`hostPath` or `existingClaim`) only into the consumers worker at `/var/lib/supportx/pickup`. It is read-only unless the archive is on. The pod keeps the chart's non-root user, read-only root filesystem and dropped capabilities.
+  - Dev runs workers on the host, so a local folder in `SUPPORTX_IMPORT_PICKUP_*` is all it needs. Compose has no app containers.
+  - Air-gapped installs need nothing new.
+  - A `PickupStore` port with an S3-prefix store waits until after 30 Jan (the coordinator, 12-26). It is useless before D-248's part 2, which decides how files reach the prefix.

@@ -807,6 +807,8 @@ export const ar: LabelResource = {
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
+  'errors.field.import_pickup_folder_not_offered': 'اختر أحد المجلدات التي أعدّها المسؤول.',
+  'errors.field.import_pickup_no_credential': 'مصدر المجلد لا يستخدم بيانات اعتماد.',
   'errors.field.import_rest_match_key_required':
     'اختر طريقة مطابقة السجلات الموجودة: يحتاجها مصدر REST حتى لا يضيف التشغيل المكرر سجلًا مرتين.',
   'errors.field.import_rest_query_not_allowed':
@@ -1353,6 +1355,14 @@ export const ar: LabelResource = {
   'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
   'errors.import_identity_inactive': 'هوية التشغيل لهذا المصدر معطلة، لذا لم يُستورد شيء.',
+  'errors.import_pickup_changed': 'تغيّر الملف بعد التقاطه. سيقرؤه التشغيل التالي مجددًا.',
+  'errors.import_pickup_folder_invalid': 'تعذّر فتح المجلد. اطلب من المسؤول التحقق منه.',
+  'errors.import_pickup_folder_not_offered': 'هذا المجلد غير متاح. اختر أحد المجلدات المدرجة.',
+  'errors.import_pickup_no_file': 'لا يوجد ملف جديد في المجلد.',
+  'errors.import_pickup_not_regular': 'هذا العنصر ليس ملفًا عاديًا ولم تتم قراءته.',
+  'errors.import_pickup_too_large': 'الملف أكبر مما يسمح به الاستيراد ولم تتم قراءته.',
+  'errors.import_pickup_unavailable': 'التقاط الملفات من المجلدات غير مُعدّ في هذا التثبيت.',
+  'errors.import_pickup_unreadable': 'تعذّرت قراءة المجلد أو الملف.',
   'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
   'errors.import_rest_blocked': 'عنوان واجهة API على شبكة لا يُسمح للاستيراد بالوصول إليها.',
   'errors.import_rest_credential_missing': 'عيّن سر المصدر قبل تشغيله.',

@@ -21,6 +21,7 @@ from app.core.errors import NotFound, ProblemDetail
 from app.core.recent_auth import RecentAuth
 from app.modules.audit import AuditNote, audited
 from app.modules.discovery.domain import sources as rules
+from app.modules.discovery.service import pickup as pickup_service
 from app.modules.discovery.service import runs as run_service
 from app.modules.discovery.service import sources as service
 from app.modules.identity_access import (
@@ -62,7 +63,7 @@ def _app_settings(request: Request) -> Settings:
 
 AppSettings = Annotated[Settings, Depends(_app_settings)]
 
-Connector = Literal["file_drop", "rest"]
+Connector = Literal["file_drop", "rest", "folder"]
 Mode = Literal["add", "update", "add_update"]
 
 
@@ -217,6 +218,19 @@ async def create_source(
         return Created(body=out, headers={"ETag": f'"{out.version}"'})
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+
+class PickupFoldersOut(BaseModel):
+    """The folders a folder source may read (D-248): names only, never where they are."""
+
+    names: list[str]
+
+
+@router.get("/pickup-folders", summary="The folders a folder source may read")
+async def pickup_folders(session: TenantSession, subject: Manage) -> PickupFoldersOut:
+    """The names the installation's operator listed for this tenant; empty when none are."""
+    del subject
+    return PickupFoldersOut(names=pickup_service.offered(session))
 
 
 @router.get("/{source_id}", summary="Get an import source", responses=NOT_FOUND)
@@ -450,3 +464,37 @@ async def list_runs(
     del subject
     page, after = await run_service.runs_of(session, source_id, before=before, limit=limit)
     return ImportSourceRunsOut(items=[ImportSourceRunOut.of(r) for r in page], before=after)
+
+
+class PickupFileOut(BaseModel):
+    """A file a folder source read (D-248): what became of it. Never its content or path."""
+
+    id: uuid.UUID
+    name: str
+    size: int
+    sha256: str | None
+    outcome: str
+    code: str | None
+    run_id: uuid.UUID | None
+    duplicate_of: uuid.UUID | None
+    archived_at: datetime | None
+    created_at: datetime
+    version: int
+
+
+@router.get(
+    "/{source_id}/pickup-files",
+    summary="List the files a folder source read",
+    responses=NOT_FOUND,
+)
+async def list_pickup_files(
+    source_id: uuid.UUID,
+    session: TenantSession,
+    subject: Viewer,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[PickupFileOut]:
+    """Newest first: imported, failed, checked, duplicate or refused, with the code."""
+    del subject
+    await service.get_source(session, source_id)  # 404 when the source is gone
+    files = await pickup_service.files_of(session, source_id, limit=limit)
+    return [PickupFileOut.model_validate(f, from_attributes=True) for f in files]

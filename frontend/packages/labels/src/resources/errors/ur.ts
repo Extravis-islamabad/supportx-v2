@@ -865,6 +865,9 @@ export const ur: LabelResource = {
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
+  'errors.field.import_pickup_folder_not_offered':
+    'اپنے ایڈمنسٹریٹر کے سیٹ اپ کیے گئے فولڈرز میں سے ایک چنیں۔',
+  'errors.field.import_pickup_no_credential': 'فولڈر سورس کوئی کریڈینشل استعمال نہیں کرتا۔',
   'errors.field.import_rest_match_key_required':
     'موجودہ ریکارڈز سے ملانے کا طریقہ منتخب کریں: REST سورس کو اس کی ضرورت ہے تاکہ دہرایا گیا رن کوئی ریکارڈ دو بار نہ بنائے۔',
   'errors.field.import_rest_query_not_allowed':
@@ -1464,6 +1467,15 @@ export const ur: LabelResource = {
   'errors.import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.import_file_unsafe': 'فائل غیر محفوظ لگتی ہے اور پڑھی نہیں گئی۔',
   'errors.import_identity_inactive': 'اس سورس کی رن ایز شناخت بند ہے، اس لیے کچھ امپورٹ نہیں ہوا۔',
+  'errors.import_pickup_changed': 'اٹھانے کے بعد فائل بدل گئی۔ اگلا رن اسے دوبارہ پڑھے گا۔',
+  'errors.import_pickup_folder_invalid':
+    'فولڈر نہیں کھل سکا۔ اپنے ایڈمنسٹریٹر سے اسے چیک کرنے کو کہیں۔',
+  'errors.import_pickup_folder_not_offered': 'یہ فولڈر دستیاب نہیں۔ فہرست میں سے کوئی فولڈر چنیں۔',
+  'errors.import_pickup_no_file': 'فولڈر میں کوئی نئی فائل نہیں ہے۔',
+  'errors.import_pickup_not_regular': 'یہ عام فائل نہیں ہے اور پڑھی نہیں گئی۔',
+  'errors.import_pickup_too_large': 'فائل امپورٹ کی حد سے بڑی ہے اور پڑھی نہیں گئی۔',
+  'errors.import_pickup_unavailable': 'اس انسٹالیشن پر فولڈر سے فائلیں اٹھانا سیٹ اپ نہیں ہے۔',
+  'errors.import_pickup_unreadable': 'فولڈر یا فائل پڑھی نہیں جا سکی۔',
   'errors.import_reader_missing':
     'اس درآمد کا ماخذ یہاں پڑھا نہیں جا سکتا۔ کسی ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.import_rest_blocked': 'API کا پتا ایسے نیٹ ورک پر ہے جہاں درآمد نہیں پہنچ سکتی۔',

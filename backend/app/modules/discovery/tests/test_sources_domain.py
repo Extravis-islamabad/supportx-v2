@@ -38,7 +38,7 @@ def test_steering_changes_name_fields_never_values() -> None:
 
 
 def test_connector_kinds_are_the_cores_source_kinds() -> None:
-    assert {k.value for k in rules.ConnectorKind} == {"file_drop", "rest"}
+    assert {k.value for k in rules.ConnectorKind} == {"file_drop", "rest", "folder"}
 
 
 def test_settings_stay_closed_and_scope_stays_small() -> None:

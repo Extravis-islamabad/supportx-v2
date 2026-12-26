@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Profile = Literal["dev", "test", "production"]
@@ -50,6 +50,20 @@ PORTAL_CLIENT_UUID = uuid.UUID("b54a904d-5704-4fca-85ac-b41fa0814172")
 # internal ID; `make keycloak-dev-sync` adds it to an older dev realm with the same ID.
 DEV_QUICK_SIGN_IN_CLIENT_ID = "supportx-quick-sign-in"
 DEV_QUICK_SIGN_IN_CLIENT_UUID = uuid.UUID("41dd38b4-1b6e-4477-813b-de9079909fd4")
+
+
+class PickupFolder(BaseModel):
+    """One folder an operator lets a tenant's folder sources read (D-248; ADR-059).
+
+    `path` is relative to `import_pickup_root`; discovery checks the list (no climbing, no
+    overlap between folders, one name per tenant) and refuses to use a list that fails.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(min_length=1, max_length=60)
+    tenant: uuid.UUID
+    path: str = Field(min_length=1, max_length=1024)
 
 
 class Settings(BaseSettings):
@@ -185,6 +199,16 @@ class Settings(BaseSettings):
     # (cloud metadata), multicast and unspecified addresses stay closed whatever is listed.
     egress_allow: list[str] = Field(default_factory=list)
     egress_extra_ports: list[int] = Field(default_factory=list)
+    # Folder pickup (D-248): files an operator lets arrive on the server, for import sources with
+    # the `folder` connector. Only the operator sets these (Helm `imports.pickup`), never a tenant:
+    # a source names one of its tenant's folders and never a path. No folders listed, nothing is
+    # offered (configuration, never a deployment-mode branch). The root is mounted read-only by
+    # default; `archive` moves imported files into `.archive/<day>/` only on a writable mount.
+    import_pickup_root: str | None = None
+    import_pickup_folders: list[PickupFolder] = Field(default_factory=list)
+    import_pickup_settle_seconds: int = Field(default=60, ge=10, le=3600)
+    import_pickup_per_day: int = Field(default=50, ge=1, le=1000)
+    import_pickup_archive: bool = False
     # Several tenants share this installation's realm (the SaaS cell, WP-014d). A security guard,
     # not a feature switch (D-098): single sign-on may then route only email domains whose
     # ownership the tenant proved. Off for single-tenant installations (on-prem, D-070).
