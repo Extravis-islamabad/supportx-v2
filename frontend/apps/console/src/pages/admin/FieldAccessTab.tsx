@@ -74,9 +74,13 @@ export function FieldAccessTab({ roleId }: { roleId: string }) {
   const [stale, setStale] = useState<string | null>(null);
   const [whoSees, setWhoSees] = useState<RuleableField>();
   // Live: a rule set elsewhere (another admin, another tab) shows here at once.
-  useListChannel('field_access', () => {
-    refreshList(queryClient, fieldAccessKeys.all);
-  });
+  useListChannel(
+    'field_access',
+    (message) => {
+      if (message.covered !== true) refreshList(queryClient, fieldAccessKeys.all);
+    },
+    { covers: [fieldAccessKeys.all] },
+  );
 
   const types = catalogue.data ?? [];
   // Opens on Incident, the type most rules are for, never on whichever type sorts first: the

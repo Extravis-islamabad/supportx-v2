@@ -62,10 +62,16 @@ export function UserAccessPanel({ user }: { user: UserDetail }) {
   // Live (WP-011): roles or memberships changed by another admin show at once; and who else
   // has this user open.
   const queryClient = useQueryClient();
-  const viewers = useRecordChannel('users', user.id, () => {
-    refreshList(queryClient, queryKeys.access.user(user.id));
-    refreshList(queryClient, resourceAccessKeys.person(user.id));
-  });
+  const viewers = useRecordChannel(
+    'users',
+    user.id,
+    (message) => {
+      if (message.covered === true) return;
+      refreshList(queryClient, queryKeys.access.user(user.id));
+      refreshList(queryClient, resourceAccessKeys.person(user.id));
+    },
+    { covers: [queryKeys.access.user(user.id), resourceAccessKeys.person(user.id)] },
+  );
   const { can } = useAccess();
   const self = useRealtimeUser();
   if (access.data === undefined) return <Spin />;

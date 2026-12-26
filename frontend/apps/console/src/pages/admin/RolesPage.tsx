@@ -20,10 +20,15 @@ export function RolesPage() {
   const roles = useRoles(allowed);
   // Live (WP-011): roles created, edited, deleted or (un)assigned elsewhere.
   const queryClient = useQueryClient();
-  useListChannel(allowed ? 'roles' : null, (message) => {
-    refreshList(queryClient, queryKeys.access.roles);
-    for (const id of message.ids) refreshList(queryClient, queryKeys.access.role(id));
-  });
+  useListChannel(
+    allowed ? 'roles' : null,
+    (message) => {
+      if (message.covered === true) return; // covers refreshed the list and every role (a prefix)
+      refreshList(queryClient, queryKeys.access.roles);
+      for (const id of message.ids) refreshList(queryClient, queryKeys.access.role(id));
+    },
+    { covers: [queryKeys.access.roles] },
+  );
   // undefined = closed; null = a new role; a role = edit (or view, for system roles).
   const [editing, setEditing] = useState<RoleSummary | null>();
   const [copyFrom, setCopyFrom] = useState<RoleSummary>();
