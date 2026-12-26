@@ -237,7 +237,7 @@ const erasureState = (name: string, testId: string, after?: (page: Page) => Prom
 });
 // VMQA-61/62: a purchase order answered in the browser (purchaseOrderMocks.ts): the showcase seeds
 // no orders, so the same made-up order is shot before and after a change (lane C, 12-25).
-const purchaseOrderState = (name: 'approved' | 'receive') => ({
+const purchaseOrderState = (name: 'approved' | 'receive' | 'add-line') => ({
   name,
   open: async (page: Page) => {
     // A crash names its cause in the shot's error (the error page alone said nothing: #1104's
@@ -254,7 +254,10 @@ const purchaseOrderState = (name: 'approved' | 'receive') => ({
     page.on('console', logged);
     page.on('pageerror', uncaught);
     try {
-      await mockPurchaseOrder(page, name === 'receive' ? 'ordered' : 'approved');
+      await mockPurchaseOrder(
+        page,
+        name === 'receive' ? 'ordered' : name === 'add-line' ? 'draft' : 'approved',
+      );
       await page.reload();
       await page
         .getByTestId('purchase-order-record')
@@ -292,6 +295,17 @@ const purchaseOrderState = (name: 'approved' | 'receive') => ({
             .first()
             .waitFor({ timeout: STATE_TIMEOUT }),
         );
+      }
+      if (name === 'add-line') {
+        // VMQA-62 A: the line dialog's product picker, open, with the warning until one is picked.
+        await page.getByTestId('purchase-order-line-add').click({ timeout: STATE_TIMEOUT });
+        const dialog = page
+          .locator('.ant-modal')
+          .filter({ has: page.getByTestId('purchase-order-line-item') })
+          .first();
+        await dialog.waitFor({ timeout: STATE_TIMEOUT });
+        await dialog.locator('.ant-select').last().click({ timeout: STATE_TIMEOUT });
+        await page.locator('.ant-select-item-option').first().waitFor({ timeout: STATE_TIMEOUT });
       }
       await page.waitForTimeout(400);
       if (crashes.length > 0) throw new Error(`crashed: ${crashes.join(' | ')}`);
@@ -1221,6 +1235,12 @@ export const SCREENS: Screen[] = [
     path: PO_PATH,
     app: 'console',
     state: purchaseOrderState('receive'),
+  },
+  {
+    key: 'purchase-order-add-line',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('add-line'),
   },
   {
     key: 'erasure-approve',

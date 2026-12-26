@@ -19,10 +19,11 @@ export const PO = {
 
 export const PO_PATH = `/purchasing/orders/${PO.order}`;
 
-type Status = 'approved' | 'ordered';
+type Status = 'draft' | 'approved' | 'ordered';
 
 const ACTIONS = ['submit', 'withdraw', 'reopen', 'mark_ordered', 'close', 'cancel'] as const;
 const ALLOWED: Record<Status, readonly string[]> = {
+  draft: ['submit', 'cancel'],
   approved: ['mark_ordered', 'cancel'],
   ordered: ['close', 'cancel'],
 };
@@ -127,6 +128,33 @@ const APPROVAL = {
 
 const INVOICES = { invoices: [], invoiced_total: '0', outstanding: '4560', currency: 'USD' };
 
+// The catalogue products the line dialog's picker lists (VMQA-62 A): made-up, as AssetProductOut.
+const PRODUCTS = {
+  items: [
+    {
+      id: PO.product,
+      name: 'Latitude 5450 laptop',
+      manufacturer: 'Dell',
+      hide_from_purchase_orders: false,
+    },
+    {
+      id: '0190e2e0-0000-7000-8000-00000000b507',
+      name: 'Latitude 7440 laptop',
+      manufacturer: 'Dell',
+      hide_from_purchase_orders: false,
+    },
+    {
+      id: '0190e2e0-0000-7000-8000-00000000b508',
+      name: 'UltraSharp U2724D monitor',
+      manufacturer: 'Dell',
+      hide_from_purchase_orders: false,
+    },
+  ],
+  next_cursor: null,
+  has_more: false,
+  estimated_total: 3,
+};
+
 /** Answer the order's reads in the browser, in `status`; everything else goes to the server. */
 export async function mockPurchaseOrder(page: Page, status: Status): Promise<void> {
   const base = `**/api/v1/procurement/purchase-orders/${PO.order}`;
@@ -136,4 +164,5 @@ export async function mockPurchaseOrder(page: Page, status: Status): Promise<voi
   await page.route(`${base}/approval`, json(APPROVAL));
   await page.route(`${base}/receipts`, json([]));
   await page.route(`${base}/invoices`, json(INVOICES));
+  await page.route('**/api/v1/assets/products**', json(PRODUCTS));
 }
