@@ -671,4 +671,29 @@ export const ar: LabelResource = {
   'sign_in_address_state.registered': 'جاهز',
   'sync_scope.all_users': 'الجميع في الدليل',
   'sync_scope.groups': 'أعضاء مجموعات مختارة',
+  'trusted_certificates.added': 'الشهادات المضافة: {{count}}.',
+  'trusted_certificates.column.actions': 'الإجراءات',
+  'trusted_certificates.column.fingerprint': 'بصمة SHA-256',
+  'trusted_certificates.column.subject': 'الشهادة',
+  'trusted_certificates.column.until': 'صالحة حتى',
+  'trusted_certificates.expired': 'منتهية الصلاحية',
+  'trusted_certificates.expiring': 'تنتهي خلال 30 يومًا',
+  'trusted_certificates.full': 'القائمة ممتلئة (20 شهادة). أزل واحدة لرفع أخرى.',
+  'trusted_certificates.intro':
+    'جهات إصدار الشهادات الخاصة بمؤسستك. كل اتصال يجريه SupportX بخوادمك (البريد والأدلة والاستيراد وخطافات الويب والمراقبة) يثق بها إلى جانب الجهات العامة. لا يُوقَف التحقق من الشهادات أبدًا.',
+  'trusted_certificates.issued_by': 'الجهة المُصدِرة:',
+  'trusted_certificates.load_failed':
+    'تعذّر تحميل الشهادات الموثوقة، لذا لا تستطيع هذه الصفحة عرض ما يُوثق به. حاول مرة أخرى.',
+  'trusted_certificates.none': 'لا توجد شهادات خاصة بعد. لا يُوثق إلا بجهات الإصدار العامة.',
+  'trusted_certificates.remove.body':
+    'ستفشل من الآن الاتصالات بالخوادم التي وقّعت هذه الجهة شهاداتها في التحقق من الشهادة. يبقى تسجيل الدخول عبر LDAPS واثقًا بها حتى يشغّل المشغّل “trust apply” في المرة التالية.',
+  'trusted_certificates.remove.button': 'إزالة',
+  'trusted_certificates.remove.confirm': 'إيقاف الثقة',
+  'trusted_certificates.remove.title': 'إيقاف الثقة بـ {{subject}}؟',
+  'trusted_certificates.sign_in_note':
+    'تثق اتصالات SupportX بالتغيير خلال دقيقة. أما تسجيل الدخول عبر دليلك باستخدام LDAPS فيثق به بعد أن يشغّل المشغّل الأمر “trust apply” على الخادم، وهو يعيد تشغيل خادم تسجيل الدخول: نحو دقيقة دون تسجيلات دخول جديدة، فاختر وقتًا هادئًا.',
+  'trusted_certificates.title': 'الشهادات الموثوقة',
+  'trusted_certificates.upload': 'رفع شهادة جهة إصدار',
+  'trusted_certificates.upload_hint':
+    'PEM أو DER، بحد أقصى 64 كيلوبايت. تتسع القائمة لـ {{limit}} شهادة.',
 };

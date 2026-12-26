@@ -31,9 +31,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.shared.db.models import (
     Actors,
     Base,
+    SoftDeleted,
     TenantEntity,
     TenantKeyed,
     Timestamps,
+    UuidPrimaryKey,
     Versioned,
     utc_now,
 )
@@ -503,3 +505,36 @@ class ConnectorSettings(TenantKeyed, Timestamps, Actors, Versioned, Base):
     failing_after_runs: Mapped[int] = mapped_column(Integer, server_default="3")
     error_retention_days: Mapped[int] = mapped_column(Integer, server_default="90")
     sync_minutes: Mapped[int] = mapped_column(Integer, server_default="30")
+
+
+class InstallationTrustedCertificate(UuidPrimaryKey, Timestamps, Actors, SoftDeleted, Base):
+    """A CA certificate every outbound connection of this installation trusts (D-250; 0291).
+
+    A platform table: the list is the installation's, not a tenant's (Haider 12-25: installation
+    first; per-company lists after 30 Jan get their own tenant table), so it has no tenant_id
+    and tooling/rls_guard.py lists it with the app's rights (SELECT, INSERT, UPDATE). Only home-
+    organisation admins and the operator's `supportx trust add` change it, each audited. Public
+    certificates, so nothing is sealed. A removal is a soft delete; a certificate removed and
+    uploaded again is a new row.
+    """
+
+    __tablename__ = "installation_trusted_certificates"
+    __table_args__ = (
+        Index(
+            "uq_installation_trusted_certificates_live_fingerprint",
+            "fingerprint",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        CheckConstraint(
+            "fingerprint ~ '^([0-9A-F]{2}:){31}[0-9A-F]{2}$'", name="fingerprint_format"
+        ),
+        CheckConstraint("not_after > not_before", name="validity_order"),
+    )
+
+    certificate_pem: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String(95))  # SHA-256, as browsers show it
+    subject: Mapped[str] = mapped_column(String(500))
+    issuer: Mapped[str] = mapped_column(String(500))
+    not_before: Mapped[datetime]
+    not_after: Mapped[datetime]

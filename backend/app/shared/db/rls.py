@@ -66,6 +66,54 @@ def tenant_rls_statements(table: str, column: str = TENANT_COLUMN) -> list[str]:
     ]
 
 
+def platform_rls_statements(table: str, privileges: tuple[str, ...]) -> list[str]:
+    """An installation-wide table the app reads and writes for every tenant (no tenant_id).
+
+    RLS enabled and forced, one `USING (true)` policy per privilege for the app role alone (as
+    session_key_ids, 0146), then exactly those grants. Only for tables holding **no tenant data**;
+    tooling/rls_guard.py must list the table in PLATFORM_TABLES with the same rights. Never DELETE.
+    """
+    t = _check(table)
+    if not privileges or not set(privileges) <= {"SELECT", "INSERT", "UPDATE"}:
+        msg = "a platform table takes SELECT, INSERT and UPDATE at most (never DELETE)"
+        raise ValueError(msg)
+    policy = {
+        "SELECT": f"CREATE POLICY {t}_app_select ON {t} FOR SELECT TO {APP_ROLE} USING (true)",
+        "INSERT": f"CREATE POLICY {t}_app_insert ON {t} FOR INSERT TO {APP_ROLE} WITH CHECK (true)",
+        "UPDATE": (
+            f"CREATE POLICY {t}_app_update ON {t} FOR UPDATE TO {APP_ROLE} "
+            "USING (true) WITH CHECK (true)"
+        ),
+    }
+    wanted = tuple(p for p in ("SELECT", "INSERT", "UPDATE") if p in privileges)
+    return [
+        f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY",
+        f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY",
+        *(policy[p] for p in wanted),
+        *app_grant_statements(table, wanted),
+    ]
+
+
+def platform_downgrade_refusal_statements(table: str, condition: str, message: str) -> list[str]:
+    """Rule 5h for a platform table's downgrade: refuse while rows match `condition`.
+
+    Its policies name the app role only and RLS is forced, so the migrator (its owner) would see
+    no rows and drop data silently: FORCE is lifted first (the downgrade drops the table next; a
+    refusal rolls this back with the rest). `condition` and `message` are fixed text, never input.
+    """
+    t = _check(table)
+    if "'" in message or ";" in condition:
+        msg = "fixed text only: no quote in the message, no ';' in the condition"
+        raise ValueError(msg)
+    return [
+        f"ALTER TABLE {t} NO FORCE ROW LEVEL SECURITY",
+        (
+            f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM {t} WHERE {condition}) THEN "  # noqa: S608 - fixed
+            f"RAISE EXCEPTION 'downgrade refused: {message}'; END IF; END $$"
+        ),
+    ]
+
+
 def drop_tenant_rls_statements(table: str) -> list[str]:
     """Reverse of `tenant_rls_statements` (for downgrades that keep the table)."""
     t = _check(table)

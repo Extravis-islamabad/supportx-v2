@@ -1219,6 +1219,23 @@ export const ar: LabelResource = {
   'errors.field.topic_too_deep': 'يمكن أن تصل المواضيع إلى {{max}} مستويات كحد أقصى.',
   'errors.field.topic_under_itself': 'لا يمكن وضع موضوع تحت نفسه أو تحت أحد مواضيعه الفرعية.',
   'errors.field.trigger_event_not_offered': 'هذا النوع من السجلات لا يوفر هذا الحدث.',
+  'errors.field.trusted_certificate_already_trusted': 'الشهادة {{position}} موثوقة بالفعل.',
+  'errors.field.trusted_certificate_empty': 'الملف فارغ.',
+  'errors.field.trusted_certificate_expired': 'انتهت صلاحية الشهادة {{position}}.',
+  'errors.field.trusted_certificate_not_ca':
+    'الشهادة {{position}} ليست جهة إصدار. ارفع شهادة جهة الإصدار الخاصة بمؤسستك، لا شهادة خادم.',
+  'errors.field.trusted_certificate_not_yet_valid': 'الشهادة {{position}} ليست صالحة بعد.',
+  'errors.field.trusted_certificate_private_key':
+    'يحتوي هذا الملف على مفتاح خاص. ارفع شهادة جهة الإصدار فقط واحفظ المفتاح في مكان آمن.',
+  'errors.field.trusted_certificate_too_large': 'حجم الملف أكبر من 64 كيلوبايت.',
+  'errors.field.trusted_certificate_too_many':
+    'تتسع القائمة لـ 20 شهادة على الأكثر. أزل واحدة أولًا.',
+  'errors.field.trusted_certificate_unreadable':
+    'هذا الملف ليس شهادة يستطيع SupportX قراءتها. استخدم ملف PEM أو DER.',
+  'errors.field.trusted_certificate_weak_key':
+    'مفتاح الشهادة {{position}} ضعيف. استخدم RSA بطول 2048 بت أو أكثر، أو EC P-256 أو أقوى.',
+  'errors.field.trusted_certificate_weak_signature':
+    'الشهادة {{position}} موقّعة بـ SHA-1 أو MD5، وهما غير آمنين.',
   'errors.field.trusted_servers_too_many': 'اذكر 5 خوادم على الأكثر.',
   'errors.field.type_cannot_change': 'لا يمكن تغيير نوع الحقل. أضف حقلًا جديدًا وأوقف هذا الحقل.',
   'errors.field.unknown_article_type': 'نوع المقالة هذا غير موجود أو متوقف.',
@@ -1947,6 +1964,10 @@ export const ar: LabelResource = {
   'errors.transition_condition_not_met': 'تغيير الحالة هذا غير متاح لك على هذا السجل الآن.',
   'errors.transition_not_allowed': 'تغيير الحالة هذا غير متاح لك على هذا السجل.',
   'errors.transition_not_found': 'هذا التغيير في الحالة ليس جزءًا من دورة الحياة.',
+  'errors.trusted_certificate_not_found': 'لم تعد هذه الشهادة في القائمة.',
+  'errors.trusted_certificates_installation_admin_only':
+    'لا يدير الشهادات الموثوقة إلا مسؤولو هذا التثبيت.',
+  'errors.trusted_certificates_operator_only': 'يدير مشغّل هذا التثبيت شهاداته الموثوقة على الخادم.',
   'errors.unauthenticated': 'يرجى تسجيل الدخول للمتابعة.',
   'errors.unknown_article_type': 'نوع المقالة هذا غير موجود أو متوقف.',
   'errors.unknown_record_type': 'الأتمتة غير متاحة لهذا النوع من السجلات.',

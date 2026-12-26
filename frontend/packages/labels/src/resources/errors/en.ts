@@ -1312,6 +1312,24 @@ export const en = {
   'errors.field.topic_too_deep': 'Topics can be at most {{max}} levels deep.',
   'errors.field.topic_under_itself': 'A topic cannot go under itself or one of its subtopics.',
   'errors.field.trigger_event_not_offered': 'This kind of record does not offer that event.',
+  'errors.field.trusted_certificate_already_trusted':
+    'Certificate {{position}} is already trusted.',
+  'errors.field.trusted_certificate_empty': 'The file is empty.',
+  'errors.field.trusted_certificate_expired': 'Certificate {{position}} has expired.',
+  'errors.field.trusted_certificate_not_ca':
+    "Certificate {{position}} isn't a certificate authority. Upload your organisation's CA certificate, not a server's.",
+  'errors.field.trusted_certificate_not_yet_valid': "Certificate {{position}} isn't valid yet.",
+  'errors.field.trusted_certificate_private_key':
+    'This file contains a private key. Upload only the CA certificate, and keep the key safe.',
+  'errors.field.trusted_certificate_too_large': 'The file is larger than 64 KB.',
+  'errors.field.trusted_certificate_too_many':
+    'The list holds 20 certificates at most. Remove one first.',
+  'errors.field.trusted_certificate_unreadable':
+    "This file isn't a certificate SupportX can read. Use a PEM or DER file.",
+  'errors.field.trusted_certificate_weak_key':
+    'Certificate {{position}} has a weak key. Use RSA 2048 bits or more, or EC P-256 or stronger.',
+  'errors.field.trusted_certificate_weak_signature':
+    "Certificate {{position}} is signed with SHA-1 or MD5, which aren't safe.",
   'errors.field.trusted_servers_too_many': 'Name 5 servers at most.',
   'errors.field.type_cannot_change':
     "A field's type cannot change. Add a new field and retire this one.",
@@ -2094,6 +2112,11 @@ export const en = {
     'This status change is not available to you on this record now.',
   'errors.transition_not_allowed': 'This status change is not available to you on this record.',
   'errors.transition_not_found': 'That status change is not part of the life cycle.',
+  'errors.trusted_certificate_not_found': 'That certificate is no longer in the list.',
+  'errors.trusted_certificates_installation_admin_only':
+    "Only this installation's admins can manage its trusted certificates.",
+  'errors.trusted_certificates_operator_only':
+    "This installation's trusted certificates are managed by its operator on the server.",
   'errors.unauthenticated': 'Please sign in to continue.',
   'errors.unknown_article_type': 'This article type does not exist or is retired.',
   'errors.unknown_record_type': 'Automation is not available for this kind of record.',

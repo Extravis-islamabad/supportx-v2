@@ -733,7 +733,7 @@ def test_every_command_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
         si.main(["--help"])
     out = capsys.readouterr().out
     for name in ("verify", "init", "up", "activation-request", "import-licence", "first-tenant",
-                 "signatures"):  # fmt: skip
+                 "signatures", "trust"):  # fmt: skip
         assert name in out
 
 

@@ -1318,6 +1318,23 @@ export const ur: LabelResource = {
   'errors.field.topic_too_deep': 'موضوعات زیادہ سے زیادہ {{max}} درجے گہرے ہو سکتے ہیں۔',
   'errors.field.topic_under_itself': 'کوئی موضوع خود اپنے یا اپنے ذیلی موضوع کے نیچے نہیں جا سکتا۔',
   'errors.field.trigger_event_not_offered': 'اس قسم کا ریکارڈ یہ واقعہ پیش نہیں کرتا۔',
+  'errors.field.trusted_certificate_already_trusted': 'سرٹیفکیٹ {{position}} پر پہلے سے بھروسا ہے۔',
+  'errors.field.trusted_certificate_empty': 'فائل خالی ہے۔',
+  'errors.field.trusted_certificate_expired': 'سرٹیفکیٹ {{position}} کی مدت ختم ہو چکی ہے۔',
+  'errors.field.trusted_certificate_not_ca':
+    'سرٹیفکیٹ {{position}} سرٹیفکیٹ اتھارٹی نہیں۔ اپنی تنظیم کا CA سرٹیفکیٹ اپ لوڈ کریں، سرور کا نہیں۔',
+  'errors.field.trusted_certificate_not_yet_valid': 'سرٹیفکیٹ {{position}} ابھی کارآمد نہیں۔',
+  'errors.field.trusted_certificate_private_key':
+    'اس فائل میں نجی کلید ہے۔ صرف CA سرٹیفکیٹ اپ لوڈ کریں اور کلید محفوظ رکھیں۔',
+  'errors.field.trusted_certificate_too_large': 'فائل 64 KB سے بڑی ہے۔',
+  'errors.field.trusted_certificate_too_many':
+    'فہرست میں زیادہ سے زیادہ 20 سرٹیفکیٹ آ سکتے ہیں۔ پہلے ایک ہٹائیں۔',
+  'errors.field.trusted_certificate_unreadable':
+    'یہ فائل ایسا سرٹیفکیٹ نہیں جسے SupportX پڑھ سکے۔ PEM یا DER فائل استعمال کریں۔',
+  'errors.field.trusted_certificate_weak_key':
+    'سرٹیفکیٹ {{position}} کی کلید کمزور ہے۔ RSA 2048 بٹ یا زیادہ، یا EC P-256 یا مضبوط تر استعمال کریں۔',
+  'errors.field.trusted_certificate_weak_signature':
+    'سرٹیفکیٹ {{position}} پر SHA-1 یا MD5 کا دستخط ہے، جو محفوظ نہیں۔',
   'errors.field.trusted_servers_too_many': 'زیادہ سے زیادہ 5 سرور لکھیں۔',
   'errors.field.type_cannot_change':
     'خانے کی قسم تبدیل نہیں ہو سکتی۔ نیا خانہ بنائیں اور اسے ریٹائر کریں۔',
@@ -2093,6 +2110,11 @@ export const ur: LabelResource = {
     'حالت کی یہ تبدیلی اس وقت اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_allowed': 'حالت کی یہ تبدیلی اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_found': 'حالت کی یہ تبدیلی لائف سائیکل کا حصہ نہیں۔',
+  'errors.trusted_certificate_not_found': 'یہ سرٹیفکیٹ اب فہرست میں نہیں ہے۔',
+  'errors.trusted_certificates_installation_admin_only':
+    'صرف اس انسٹالیشن کے ایڈمن ہی قابلِ بھروسا سرٹیفکیٹ سنبھال سکتے ہیں۔',
+  'errors.trusted_certificates_operator_only':
+    'اس انسٹالیشن کے قابلِ بھروسا سرٹیفکیٹ اس کا آپریٹر سرور پر سنبھالتا ہے۔',
   'errors.unauthenticated': 'جاری رکھنے کے لیے براہِ کرم سائن اِن کریں۔',
   'errors.unknown_article_type': 'مضمون کی یہ قسم موجود نہیں یا بند ہے۔',
   'errors.unknown_record_type': 'اس قسم کے ریکارڈ کے لیے آٹومیشن دستیاب نہیں۔',

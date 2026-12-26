@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Literal, Protocol
 
+from app.shared.egress import trust
+
 Security = Literal["starttls", "tls", "none"]
 PERMANENT_FROM = 500
 
@@ -43,8 +45,7 @@ class SmtpSettings:
     timeout: float = 15.0
 
 
-def _send(settings: SmtpSettings, message: EmailMessage) -> None:
-    context = ssl.create_default_context()
+def _send(settings: SmtpSettings, message: EmailMessage, context: ssl.SSLContext) -> None:
     smtp: smtplib.SMTP
     if settings.security == "tls":
         smtp = smtplib.SMTP_SSL(
@@ -63,7 +64,9 @@ def _send(settings: SmtpSettings, message: EmailMessage) -> None:
 async def send(settings: SmtpSettings, message: EmailMessage) -> None:
     """Deliver `message`, or raise TemporaryFailure / PermanentFailure."""
     try:
-        await asyncio.to_thread(_send, settings, message)
+        # D-250: the system's CAs plus the installation's trusted ones, built before the thread.
+        context = await trust.tenant_context(None)
+        await asyncio.to_thread(_send, settings, message, context)
     except smtplib.SMTPRecipientsRefused as exc:
         codes = [code for code, _ in exc.recipients.values()]
         if codes and min(codes) >= PERMANENT_FROM:

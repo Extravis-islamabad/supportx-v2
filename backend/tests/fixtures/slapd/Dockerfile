@@ -10,7 +10,7 @@ RUN apt-get update \
     && chown openldap:openldap /opt/sx/state
 COPY start.sh seed.ldif /opt/sx/
 USER openldap
-EXPOSE 1389
+EXPOSE 1389 1636
 HEALTHCHECK --interval=5s --timeout=3s --retries=20 \
     CMD ldapsearch -x -H ldap://localhost:1389 -b "" -s base >/dev/null 2>&1 || exit 1
 ENTRYPOINT ["/bin/sh", "/opt/sx/start.sh"]
