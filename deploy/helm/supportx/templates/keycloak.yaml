@@ -206,6 +206,10 @@ spec:
           resources:
             {{- toYaml .Values.keycloak.resources | nindent 12 }}
           volumeMounts:
+            # D-250: with KC_TRUSTSTORE_PATHS set, Keycloak writes the combined trust store to
+            # data/keycloak-truststore.p12 at every start; the root filesystem is read-only, so
+            # data itself is a small emptyDir (the mounts below sit inside it, as before).
+            - {name: data, mountPath: /opt/keycloak/data}
             - {name: realm, mountPath: /opt/keycloak/data/import, readOnly: true}
             - {name: theme, mountPath: /opt/keycloak/themes/supportx, readOnly: true}
             - {name: password-blacklists, mountPath: /opt/keycloak/data/password-blacklists, readOnly: true}
@@ -236,6 +240,8 @@ spec:
           secret:
             secretName: {{ include "supportx.name" $c }}-trusted-cas
             optional: true  # D-250: none until the operator's first `trust apply`
+        - name: data
+          emptyDir: {sizeLimit: 16Mi}
         - name: data-tmp
           emptyDir: {}
         - name: tmp
