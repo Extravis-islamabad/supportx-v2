@@ -23,12 +23,14 @@ def test_neither_purchasing_persona_is_the_admin_or_the_approver() -> None:
     assert all("requester" not in person.roles for person in holders)
 
 
-def test_every_right_the_roles_name_exists_and_the_buyer_never_sees_prices() -> None:
+def test_every_right_the_roles_name_exists_and_the_buyer_sees_purchase_costs_only() -> None:
     known = set(build_catalogue(ModuleRegistry.from_specs(discover_modules())).permissions)
     for _, rights in procurement.ROLES.values():
         assert set(rights) <= known, set(rights) - known
     _, buyer = procurement.ROLES[procurement.BUYER]
-    assert "purchase_orders.view_costs" not in buyer
+    # D-254: purchase prices, never asset book values or contract costs.
+    assert "purchase_orders.view_costs" in buyer
+    assert not {"assets.view_financials", "contracts.view_costs"} & set(buyer)
 
 
 def test_the_contracts_show_a_renewal_soon_an_auto_renewal_and_dell() -> None:

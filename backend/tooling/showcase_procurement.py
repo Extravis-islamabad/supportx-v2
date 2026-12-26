@@ -6,8 +6,8 @@ updated or deleted (rule 5h).
 
 - **Two custom roles**, each given to one existing person (`showcase_seed.PURCHASING_PEOPLE`,
   the one place to swap a persona):
-  - "Purchasing - buyer" raises orders. It has no money right beyond its own drafts' fields, and
-    it never approves: the money policy refuses the raiser, ADR-060 §5.
+  - "Purchasing - buyer" raises orders and sees their purchase prices (D-254), but no asset book
+    values or contract costs; it never approves: the money policy refuses the raiser, ADR-060 §5.
   - "Purchasing - finance" reads the orders and their prices (D-164).
 - **Two vendors** (Dell Technologies, Microsoft) and **three contracts**: one renewing within 30
   days, so the renewal reminder shows in the demo (REQ-CON-006); one auto-renewing; one with
@@ -42,9 +42,12 @@ BUYER = "Purchasing \u2013 buyer"  # an en dash, as the coordinator named the ro
 FINANCE = "Purchasing \u2013 finance"
 ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     BUYER: (
-        "Raises purchase orders and reads the vendors and contracts to pick from.",
+        "Raises purchase orders with their prices; reads the vendors and contracts to pick from.",
         (
             "purchase_orders.view",
+            # D-254: purchase costs (line prices and totals), never assets.view_financials or
+            # contracts.view_costs, which stay with the asset and contract managers.
+            "purchase_orders.view_costs",
             "purchase_orders.create",
             "purchase_orders.edit",
             "purchase_orders.cancel",

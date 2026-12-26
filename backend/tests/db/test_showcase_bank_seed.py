@@ -26,6 +26,7 @@ from tests.db.test_showcase_seed import FakeKeycloak
 from tooling import db_testing
 from tooling import showcase_bank as bank
 from tooling import showcase_branding as branding
+from tooling import showcase_procurement as procurement
 from tooling import showcase_seed as seed
 
 PASSWORD = "Northwind-Pass-2026!"
@@ -285,3 +286,35 @@ def test_a_title_seeded_before_makers_gets_its_maker_once(
     assert asyncio.run(_counts(database.migrator_url)) == before  # the maker is reused, not added
     assert [line for line in again.purchasing if "given its maker" in line] != []
     assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
+
+
+PRICE_RIGHTS = frozenset(
+    {"purchase_orders.view_costs", "assets.view_financials", "contracts.view_costs"}
+)
+
+
+async def _role_rights(migrator_url: str, name: str) -> frozenset[str]:
+    conn = await _tenant_conn(migrator_url)
+    try:
+        rows = await conn.fetch(
+            "SELECT p.permission FROM role_permissions p"
+            " JOIN roles r ON r.tenant_id = p.tenant_id AND r.id = p.role_id"
+            " WHERE r.tenant_id = $1 AND r.name = $2",
+            seed.BANK.tenant_id,
+            name,
+        )
+        return frozenset(r["permission"] for r in rows)
+    finally:
+        await conn.close()
+
+
+def test_d254_the_buyer_sees_purchase_costs_only_and_the_storekeeper_no_prices(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """D-254: purchase prices for the buyer, never book values or contract costs; none in stores."""
+    database, _, _ = bank_seeded
+    buyer = asyncio.run(_role_rights(database.migrator_url, procurement.BUYER))
+    assert buyer & PRICE_RIGHTS == {"purchase_orders.view_costs"}
+    storekeeper = asyncio.run(_role_rights(database.migrator_url, bank.STOREKEEPER.name))
+    assert storekeeper
+    assert not storekeeper & PRICE_RIGHTS
