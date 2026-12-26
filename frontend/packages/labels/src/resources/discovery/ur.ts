@@ -59,6 +59,7 @@ export const ur: LabelResource = {
   'discovery.field.url_help':
     'https:// سے شروع ہونے والا پتہ۔ اسے کسی اور میزبان پر منتقل کرنے سے محفوظ اسناد ختم ہو جاتی ہیں۔',
   'discovery.files.archived': 'آرکائیو میں منتقل',
+  'discovery.files.error': 'اٹھائی گئی فائلیں لوڈ نہیں ہو سکیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
   'discovery.files.name': 'فائل',
   'discovery.files.none': 'ابھی تک کوئی فائل نہیں اٹھائی گئی',
   'discovery.files.outcome': 'کیا ہوا',

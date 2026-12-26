@@ -58,6 +58,7 @@ export const ar: LabelResource = {
   'discovery.field.url_help':
     'عنوان يبدأ بـ https://. نقله إلى مضيف آخر يحذف بيانات الاعتماد المحفوظة.',
   'discovery.files.archived': 'نُقل إلى الأرشيف',
+  'discovery.files.error': 'تعذّر تحميل الملفات الملتقطة. حاول مجددًا بعد قليل.',
   'discovery.files.name': 'الملف',
   'discovery.files.none': 'لم تُلتقط أي ملفات بعد',
   'discovery.files.outcome': 'ما حدث',

@@ -762,6 +762,18 @@ function PickupFolderField({
   const t = useLabel();
   const folders = useImportPickupFolders();
   const names = folders.data?.names ?? [];
+  if (folders.isError) {
+    // A failed read says why, never an empty picker (lane C's #1108 review).
+    return (
+      <Alert
+        type="error"
+        showIcon
+        style={{ marginBlockEnd: 16 }}
+        message={problemText(t, folders.error, 'errors.import_pickup_unavailable')}
+        data-testid="import-source-folders-error"
+      />
+    );
+  }
   if (folders.isSuccess && names.length === 0) {
     return (
       <Alert
@@ -1167,47 +1179,62 @@ function PickupFilesCard({ row }: { row: ImportSource }) {
   const files = useImportSourcePickupFiles(row.id);
   return (
     <Card size="small" title={t('discovery.files.title')}>
-      <Table<ImportPickupFile>
-        size="small"
-        rowKey="id"
-        pagination={false}
-        loading={files.isLoading}
-        dataSource={files.data ?? []}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: <Empty description={t('discovery.files.none')} /> }}
-        data-testid="import-source-pickup-files"
-        columns={[
-          {
-            key: 'when',
-            title: t('discovery.runs.when'),
-            render: (_: unknown, file: ImportPickupFile) => dates.format(file.created_at),
-          },
-          {
-            key: 'name',
-            title: t('discovery.files.name'),
-            render: (_: unknown, file: ImportPickupFile) => <bdi>{file.name}</bdi>,
-          },
-          {
-            key: 'outcome',
-            title: t('discovery.files.outcome'),
-            render: (_: unknown, file: ImportPickupFile) => (
-              <Flex vertical gap={2}>
-                <ToneTag tone={PICKUP_TONE[file.outcome] ?? 'default'}>
-                  {t(`import_pickup_outcome.${file.outcome}`)}
-                </ToneTag>
-                {file.code !== null && (
-                  <Typography.Text type="secondary">{t(`errors.${file.code}`)}</Typography.Text>
-                )}
-                {file.archived_at !== null && (
-                  <Typography.Text type="secondary">
-                    {t('discovery.files.archived')}
-                  </Typography.Text>
-                )}
-              </Flex>
-            ),
-          },
-        ]}
-      />
+      {files.isError ? (
+        // Never "no files yet" when the list couldn't be read (lane C's #1108 review).
+        <Alert
+          type="error"
+          showIcon
+          message={problemText(t, files.error, 'discovery.files.error')}
+          data-testid="import-source-pickup-files-error"
+        />
+      ) : (
+        <Table<ImportPickupFile>
+          size="small"
+          rowKey="id"
+          pagination={false}
+          loading={files.isLoading}
+          dataSource={files.data ?? []}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: <Empty description={t('discovery.files.none')} /> }}
+          data-testid="import-source-pickup-files"
+          columns={[
+            {
+              key: 'when',
+              title: t('discovery.runs.when'),
+              render: (_: unknown, file: ImportPickupFile) => dates.format(file.created_at),
+            },
+            {
+              key: 'name',
+              title: t('discovery.files.name'),
+              render: (_: unknown, file: ImportPickupFile) => <bdi>{file.name}</bdi>,
+            },
+            {
+              key: 'outcome',
+              title: t('discovery.files.outcome'),
+              render: (_: unknown, file: ImportPickupFile) => (
+                <Flex vertical gap={2}>
+                  <ToneTag tone={PICKUP_TONE[file.outcome] ?? 'default'}>
+                    {t(`import_pickup_outcome.${file.outcome}`)}
+                  </ToneTag>
+                  {file.code !== null && (
+                    <Typography.Text type="secondary">{t(`errors.${file.code}`)}</Typography.Text>
+                  )}
+                  {file.archived_at !== null && (
+                    <Typography.Text type="secondary">
+                      {t('discovery.files.archived')}
+                    </Typography.Text>
+                  )}
+                </Flex>
+              ),
+            },
+          ]}
+        />
+      )}
     </Card>
   );
+}
+
+/** A failed read's own label (its problem code), else the fallback; never a raw code. */
+function problemText(t: ReturnType<typeof useLabel>, error: unknown, fallback: string): string {
+  return error instanceof ApiError ? t(error.messageKey, error.params) : t(fallback);
 }

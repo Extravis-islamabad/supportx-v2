@@ -413,6 +413,32 @@ describe('console: import sources', () => {
     expect(screen.queryByTestId('import-source-folder')).toBeNull();
   });
 
+  it('a failed read says why: never an empty picker or "no files yet" (D-248)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(MANAGER, source({ connector: 'folder', settings: { format: 'csv' } }), {
+      [`GET ${SOURCES}/pickup-folders`]: {
+        status: 503,
+        // As the server sends it (RFC 9457): the code and its label key.
+        body: {
+          code: 'import_pickup_unavailable',
+          message_key: 'errors.import_pickup_unavailable',
+          params: {},
+        },
+      },
+      [`GET ${SOURCES}/${ID}/pickup-files`]: { status: 500, body: { code: 'internal_error' } },
+    });
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    const drawer = await screen.findByTestId('import-source-drawer');
+    await within(drawer).findByTestId('import-source-pickup-files-error');
+    expect(within(drawer).queryByText('No files picked up yet')).toBeNull();
+    fireEvent.click(within(drawer).getByTestId('import-source-edit'));
+    const error = await screen.findByTestId('import-source-folders-error');
+    expect(error.textContent).toContain("Folder pickup isn't set up on this installation.");
+    expect(screen.queryByTestId('import-source-folder')).toBeNull();
+  });
+
   it('a viewer reads sources and their runs, and changes nothing', async () => {
     setDefaultClientFactory(inertClientFactory);
     const fake = api(VIEWER);

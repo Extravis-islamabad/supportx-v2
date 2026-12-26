@@ -58,6 +58,7 @@ export const en = {
   'discovery.field.url_help':
     'An https:// address. Moving it to another host forgets the saved credential.',
   'discovery.files.archived': 'Moved to the archive',
+  'discovery.files.error': "The files picked up couldn't be loaded. Try again in a moment.",
   'discovery.files.name': 'File',
   'discovery.files.none': 'No files picked up yet',
   'discovery.files.outcome': 'What happened',

@@ -221,6 +221,9 @@ export function useImportPickupFolders(enabled = true) {
     queryKey: discoveryKeys.pickupFolders,
     queryFn: () => call(api.GET('/api/v1/discovery/sources/pickup-folders')),
     enabled,
+    // The operator's configuration: a retry gains nothing, and the form shows why at once.
+    retry: false,
+    meta: { silent: true },
   });
 }
 
