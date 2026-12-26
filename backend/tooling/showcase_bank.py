@@ -50,7 +50,15 @@ STOREKEEPER = BankRole(
     "Storekeeper",
     # Lane B 12-21: view + receive, and in no approval-limit band, so never an approver.
     "Receives delivered orders into assets and licences; never approves them.",
-    ("purchase_orders.view", "purchase_orders.receive"),
+    (
+        "purchase_orders.view",
+        "purchase_orders.receive",
+        # Haider 12-27: no technician role, so what receiving shows comes from here: the sites
+        # to receive at, and the assets and licences a receipt makes.
+        "sites.view",
+        "assets.view",
+        "software.view",
+    ),
 )
 ASSET_MANAGER = BankRole(
     "Asset manager",
@@ -74,6 +82,9 @@ CONTRACT_MANAGER = BankRole(
         "contracts.edit",
         "contracts.view_costs",
         "vendors.view",
+        # Haider 12-27: no technician role; covering the received laptops (demo step 7a) needs
+        # the assets in view.
+        "assets.view",
     ),
 )
 PURCHASE_APPROVER = BankRole(
@@ -84,6 +95,12 @@ PURCHASE_APPROVER = BankRole(
     ("purchase_orders.view", "purchase_orders.view_costs"),
 )
 BANK_ROLES = (STOREKEEPER, ASSET_MANAGER, CONTRACT_MANAGER, PURCHASE_APPROVER)
+# Haider 12-27: the bank's buyer has no technician role either; picking a product, a software
+# title and the delivery site on an order needs these beside the shared buyer role's own.
+BUYER_EXTRA = ("assets.view", "software.view", "sites.view")
+# Haider 12-27: the bank's business people work in purchasing, stores, contracts and finance
+# only; the technician role (incidents, requests, problems, changes, releases, the CMDB) is off.
+NO_TECHNICIAN_KEY = "technician"
 
 # (code, English, Arabic, Urdu): where an order's cost is charged (D-231).
 COST_CENTRES = (
@@ -177,8 +194,15 @@ async def ensure_roles(
         admin, key, {n: holders[n] for n in procurement.ROLES if n in holders}
     )
     have = {r["name"]: r for r in await admin.call("GET", "/api/v1/roles")}
+    buyer = have.get(procurement.BUYER)
+    if buyer is not None:
+        made += await _top_up(
+            admin, buyer, (*procurement.ROLES[procurement.BUYER][1], *BUYER_EXTRA)
+        )
     for role in BANK_ROLES:
         row = have.get(role.name)
+        if row is not None:
+            made += await _top_up(admin, row, role.rights)
         if row is None:
             row = await admin.call(
                 "POST",
@@ -193,6 +217,56 @@ async def ensure_roles(
             made.append(f"role {role.name} {row['id']}")
         await admin.call("PUT", f"/api/v1/users/{holders[role.name]}/roles/{row['id']}")
     return made
+
+
+async def _top_up(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    role: Mapping[str, Any],
+    rights: tuple[str, ...],
+) -> list[str]:
+    """Add the rights a seed role lacks (Haider 12-27), never removing or narrowing one."""
+    detail = await admin.call("GET", f"/api/v1/roles/{role['id']}")
+    held = {g["permission"] for g in detail["permissions"]}
+    missing = [r for r in dict.fromkeys(rights) if r not in held]
+    if not missing:
+        return []
+    await admin.call(
+        "PATCH",
+        f"/api/v1/roles/{role['id']}",
+        json={
+            "permissions": [
+                *detail["permissions"],
+                *({"permission": r, "scope": "all"} for r in missing),
+            ]
+        },
+        version=detail["version"],
+    )
+    return [f"role {role['name']} gained {', '.join(missing)}"]
+
+
+async def drop_technician(
+    admin: Any,  # noqa: ANN401 - the seed's Api helper
+    people: Mapping[str, uuid.UUID],
+) -> list[str]:
+    """Haider 12-27: the technician role taken from the seed's own business personas.
+
+    `people`: those personas by e-mail (buyer, storekeeper, contract manager, finance) and only
+    them. A stack seeded before this gave them the technician role at their first sign-in; it
+    is removed (audited by the API as user.role_removed) and named in the run report. Someone
+    who never held it is left alone, so a second run removes nothing.
+    """
+    roles = {r["key"]: r["id"] for r in await admin.call("GET", "/api/v1/roles")}
+    technician = roles.get(NO_TECHNICIAN_KEY)
+    if technician is None:
+        return []
+    removed: list[str] = []
+    for email, user in people.items():
+        access = await admin.call("GET", f"/api/v1/users/{user}/access")
+        if technician not in access["role_ids"]:
+            continue
+        await admin.call("DELETE", f"/api/v1/users/{user}/roles/{technician}")
+        removed.append(f"technician role removed from {email}")
+    return removed
 
 
 async def ensure_cost_centres(

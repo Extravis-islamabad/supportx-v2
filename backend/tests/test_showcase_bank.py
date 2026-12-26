@@ -99,8 +99,21 @@ def test_the_seed_never_makes_the_demos_order_or_receipt() -> None:
 
 
 def test_the_storekeeper_receives_but_never_approves() -> None:
-    """Lane B 12-21: view + receive only; approvers come from the limit bands, never this role."""
-    assert set(bank.STOREKEEPER.rights) == {"purchase_orders.view", "purchase_orders.receive"}
+    """Lane B 12-21: view + receive; approvers come from the limit bands, never this role.
+
+    Haider 12-27: with no technician role, the sites, assets and licences a receipt shows come
+    from this role too; nothing to approve and no money.
+    """
+    assert set(bank.STOREKEEPER.rights) == {
+        "purchase_orders.view",
+        "purchase_orders.receive",
+        "sites.view",
+        "assets.view",
+        "software.view",
+    }
+    assert not {"purchase_orders.view_costs", "assets.view_financials"} & set(
+        bank.STOREKEEPER.rights
+    )
     assert not any("approve" in right for role in bank.BANK_ROLES for right in role.rights)
 
 
