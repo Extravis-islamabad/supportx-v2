@@ -516,9 +516,11 @@ export const ar: LabelResource = {
   'errors.field.approval_limit_range': 'يجب أن يكون الحد الأقصى أكبر من الحد الأدنى.',
   'errors.field.approver_already_named': 'هذا الشخص موافق في هذه المرحلة بالفعل.',
   'errors.field.approver_is_requester': 'لا يمكنك الموافقة على طلبك؛ سمِّ شخصًا آخر.',
+  'errors.field.approver_is_you':
+    'لا يمكنك تسمية نفسك: من يغيّر الموافقة لا يمكنه الموافقة عليها أيضًا.',
   'errors.field.approver_not_active': 'اختر شخصًا نشطًا.',
   'errors.field.approver_not_eligible':
-    'أحد المسمَّين لا يمكنه الموافقة على هذه المشكلة (غير نشط، أو بلا صلاحية).',
+    'لا يمكن لأحد الأشخاص المسمَّين الموافقة: إما أنه غير نشط أو لا يملك صلاحية الموافقة.',
   'errors.field.asset_api_name_taken': 'نوع منتج آخر يستخدم اسم الواجهة هذا.',
   'errors.field.asset_batch_expires_before_made': 'تاريخ الانتهاء قبل تاريخ الصنع.',
   'errors.field.asset_batch_required': 'هذا المستهلك يُتتبَّع بالدفعات: حدد الدفعة.',
@@ -811,6 +813,9 @@ export const ar: LabelResource = {
     'لا يُسمح في العنوان إلا بـ $select و$filter و$top (من 1 إلى 1000) و$orderby و$count. أي شيء آخر، مثل مفتاح أو توقيع، يوضع في بيانات الاعتماد.',
   'errors.field.import_rest_setting_not_for_auth':
     'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
+  'errors.field.import_review_no_serial': 'لم يُبلَّغ عن رقم تسلسلي',
+  'errors.field.import_review_serial_name_conflict':
+    'الرقم التسلسلي يطابق أصلًا لكن الاسم يطابق أصلًا آخر',
   'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
   'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
   'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
@@ -884,6 +889,16 @@ export const ar: LabelResource = {
   'errors.field.levels_same_moment': 'مستويان يعملان في اللحظة نفسها. حدّد لكل منهما وقتًا خاصًا به.',
   'errors.field.limited_template_for_requesters':
     'القالب المخصص لمقدمي الطلبات متاح للجميع: لا يمكن قصره على مجموعات.',
+  'errors.field.link_only_approvers':
+    'تتطلب الموافقة عبر الرابط فقط أن يكون كل موافق شخصًا واحدًا مسمّى، أو مدير مقدّم الطلب أو مديره أو رئيس القسم. غيّر الموافقين أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_fulfilment_steps':
+    'الموافقة عبر الرابط فقط غير متاحة لأن لهذا العنصر مهام تنفيذ، وقد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا. احذف المهام أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_has_cost':
+    'الموافقة عبر الرابط فقط غير متاحة لأن لهذا العنصر سعرًا أو تكلفة داخلية أو خيارًا مسعّرًا. أزلها أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_not_service':
+    'الموافقة عبر الرابط فقط متاحة لعناصر طلبات الخدمة وحدها. أوقفها.',
+  'errors.field.link_only_workflow':
+    'الموافقة عبر الرابط فقط غير متاحة لأن هذا العنصر يشغّل سير عمل تنفيذ قد يمنح صلاحية وصول. احذف سير العمل أو أوقف الموافقة عبر الرابط فقط.',
   'errors.field.list_too_long': 'هذه القائمة تحتوي على قيم كثيرة جدًا.',
   'errors.field.logo_required': 'حمّل شعارًا أولًا.',
   'errors.field.longer_than_a_month': 'لا يمكن أن تزيد مدة النافذة الشهرية على 28 يومًا.',
@@ -1040,6 +1055,8 @@ export const ar: LabelResource = {
   'errors.field.record_closed': 'لا يمكن ربط الحوادث المغلقة كحادث رئيسي أو فرعي.',
   'errors.field.record_not_found': 'لا يوجد سجل يمكنك رؤيته بهذا المعرّف.',
   'errors.field.replies_are_public': 'تذهب الردود إلى أشخاص خارج الفريق، لذا فهي عامة دائمًا.',
+  'errors.field.report_footer_one_line': 'اكتب التذييل في سطر واحد.',
+  'errors.field.report_footer_too_long': 'يمكن أن يصل التذييل إلى {{max}} حرفًا كحد أقصى.',
   'errors.field.report_not_found': 'هذا التقرير غير موجود أو غير مشارك معك.',
   'errors.field.requester_always_needed': 'يرى مقدمو الطلبات الموضوع ومقدم الطلب ويملؤونهما دائمًا.',
   'errors.field.requester_audience_empty':

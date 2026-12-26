@@ -376,6 +376,28 @@ describe('Admin › Notifications', () => {
     expect(await screen.findByText('No event matches')).toBeTruthy();
   });
 
+  it('VMQA-42: repeated-incident findings sit in the one Problems section', async () => {
+    const created = fakeNotificationRule({
+      event_code: 'problem.assigned',
+      record_type: 'problem',
+      category: 'created',
+    });
+    const repeat = fakeNotificationRule({
+      event_code: 'problem_repeat.detected',
+      record_type: 'problem_repeat',
+      category: 'created',
+    });
+    api({
+      me: ADMIN,
+      routes: { 'GET /api/v1/notifications/rules': { body: [created, repeat] } },
+    });
+    window.history.pushState({}, '', '/admin/notifications');
+    render(<App />);
+    const groups = await screen.findByTestId('notification-rules');
+    expect(await within(groups).findByText('Problems (2)')).toBeTruthy();
+    expect(within(groups).queryAllByText(/^Problems \(/)).toHaveLength(1);
+  });
+
   it('REQ-NTF-020 AC3: admins see how many e-mails wait for outgoing mail', async () => {
     api({
       me: ADMIN,

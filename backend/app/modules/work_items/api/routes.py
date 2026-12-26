@@ -1572,7 +1572,8 @@ class WorkItemCatalogueOut(BaseModel):
     )
     approvals_require_sign_in: bool = Field(
         default=False,
-        description="E-mailed approval links need the approver signed in (D-132; off).",
+        description="Deprecated, no longer read (D-244): every e-mailed approval link asks for "
+        "sign-in, except on a catalogue item marked link-only. Kept for API compatibility.",
     )
     auto_approve_earlier: bool = Field(
         default=False,
@@ -1850,7 +1851,9 @@ class WorkItemSettingsPatch(BaseModel):
     keep_following_on_handover: bool | None = None
     on_behalf_scope: OnBehalfScope | None = None
     approvals_hidden_from_requesters: bool | None = None
-    approvals_require_sign_in: bool | None = None
+    approvals_require_sign_in: bool | None = Field(
+        default=None, description="Deprecated, no longer read (D-244); accepted and ignored."
+    )
     auto_approve_earlier: bool | None = Field(default=None, description="Requests only.")
     approval_reminder_after_days: int | None = Field(default=None, description="Requests only.")
     approval_reminder_count: int | None = Field(default=None, description="Requests only.")

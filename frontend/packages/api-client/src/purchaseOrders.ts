@@ -305,6 +305,27 @@ export function useReceivableOrders(q: string, enabled = true) {
 }
 
 /** One order waiting for goods with its lines and what is still open; 404 once not receivable. */
+export type ReceivingCodes = components['schemas']['ReceivingCodesOut'];
+
+/**
+ * The order's number as a QR code and a Code 128 barcode, for its receiving sheet (Annexure B
+ * item 22). SVG images as data: URIs: shown with <img>, never as markup. Same gate as the read.
+ */
+export function useReceivingCodes(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.receivableOrders.codes(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/receivable-orders/{order_id}/codes', {
+          params: { path: { order_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined,
+    retry: false,
+    staleTime: Infinity, // the number never changes
+  });
+}
+
 export function useReceivableOrder(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.receivableOrders.detail(id ?? ''),

@@ -14,18 +14,31 @@ const CameraScanner = lazy(() => import('./CameraScanner'));
  * code and pressing Enter does the same. The camera button is always there: the browser's own
  * reader where it has one, else the bundled ZXing reader (iPhone); when the camera can't start,
  * it says why and to type the tag (a lazy chunk; asked for only on tap).
+ *
+ * `keepAfterScan` makes it a page's one find field (VMQA-67, the receive list): the text stays
+ * after Enter and every keystroke reaches `onType`, so the same field filters as you type and
+ * opens on a scan; it then has a clear button.
  */
 export function ScanField({
   onScan,
   label,
   autoFocus = false,
   testId = 'scan-field',
+  placeholder,
+  keepAfterScan = false,
+  onType,
 }: {
   onScan: (code: string) => void;
   /** What is scanned ("Serial number", "Purchase order number"): the field's name. */
   label: string;
   autoFocus?: boolean;
   testId?: string;
+  /** What to type here, when it is more than "scan or type, then press Enter". */
+  placeholder?: string;
+  /** Keep the text after a scan (a find field), instead of clearing it for the next one. */
+  keepAfterScan?: boolean;
+  /** Every change of the text, typed or cleared (a find field's filter). */
+  onType?: (text: string) => void;
 }) {
   const t = useLabel();
   const [text, setText] = useState('');
@@ -35,7 +48,7 @@ export function ScanField({
     const code = raw.trim();
     if (code === '') return;
     onScan(code);
-    setText('');
+    setText(keepAfterScan ? code : ''); // a find field shows what it found (a camera scan too)
     field.current?.focus(); // ready for the next scan
   };
   return (
@@ -45,14 +58,16 @@ export function ScanField({
           ref={field}
           size="large"
           prefix={<ScanOutlined aria-hidden />}
-          placeholder={t('scan.placeholder')}
+          placeholder={placeholder ?? t('scan.placeholder')}
           aria-label={label}
           value={text}
           autoFocus={autoFocus}
           autoComplete="off"
           enterKeyHint="done"
+          allowClear={keepAfterScan}
           onChange={(event) => {
             setText(event.target.value);
+            onType?.(event.target.value);
           }}
           onPressEnter={() => {
             take(text);

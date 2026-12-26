@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from app.modules.organization.domain.branding import text_for
-from app.modules.organization.service.branding import get_branding
+from app.modules.organization.service.branding import asset, get_branding
 from app.modules.organization.service.tenants import get_current_tenant
 
 if TYPE_CHECKING:
@@ -102,3 +102,23 @@ def header_html(brand: EmailBranding) -> str:
         f'background-image:linear-gradient(90deg,{start},{end})"></td></tr>'
         "</table>"
     )
+
+
+@dataclass(frozen=True)
+class ReportBrand:
+    """The tenant on a PDF report's header (VMQA-55): its company name and its logo's bytes."""
+
+    name: str
+    logo_type: str | None
+    logo: bytes | None
+    colour: str | None = None  # the brand's primary colour (None: the default theme)
+
+
+async def report_brand(session: AsyncSession) -> ReportBrand:
+    """The session tenant's name and light logo for printed reports (inlined, never a URL)."""
+    tenant = await get_current_tenant(session)
+    colour = (await get_branding(session, tenant.id)).primary_colour
+    found = await asset(session, "logo.png")
+    if found is None:
+        return ReportBrand(tenant.name, None, None, colour)
+    return ReportBrand(tenant.name, found.content_type, bytes(found.content), colour)

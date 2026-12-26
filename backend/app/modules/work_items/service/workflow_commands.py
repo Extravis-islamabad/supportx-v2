@@ -35,7 +35,12 @@ from app.modules.work_items.domain.lifecycle import WorkItemAction
 from app.modules.work_items.domain.types import WorkItemType
 from app.modules.work_items.events import WorkItemWorkflowNotice
 from app.modules.work_items.infra.models import WorkItem
-from app.modules.work_items.service import conversations, parts, workflow_approvals
+from app.modules.work_items.service import (
+    conversations,
+    notifications,
+    parts,
+    workflow_approvals,
+)
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.rule_assignment import place_person
 from app.shared.events import record_event
@@ -229,27 +234,39 @@ async def _notify(
     """The notify node (REQ-WF-022): one outbox event the notification engine sends.
 
     Never mail from here: the engine resolves the audience, checks each person's access to the
-    record and their preferences at send time, and logs the delivery (lane A's design).
+    record and their preferences at send time, and logs the delivery (lane A's design). The
+    step's log line says who it skips and which roles name nobody (VMQA-44, D-247), so a
+    "Finished" notice never reads as "everyone was told".
     """
     if wtype.code.value not in NOTICE_TYPES:
         return automation.CommandResult(ok=False, error="notify_not_offered")
     audience = payload.get("audience") or {}
+    sent = {
+        key: [str(v) for v in audience.get(key, [])]
+        for key in ("relatives", "user_ids", "group_ids")
+    }
     await record_event(
         session,
         WorkItemWorkflowNotice(
             record_id=record_id,
             type=wtype.code.value,
             instance_id=uuid.UUID(str(ref["instance_id"])),
-            audience={
-                key: [str(v) for v in audience.get(key, [])]
-                for key in ("relatives", "user_ids", "group_ids")
-            },
+            audience=sent,
             subject={str(k): str(v) for k, v in dict(payload.get("subject") or {}).items()},
             body={str(k): str(v) for k, v in dict(payload.get("body") or {}).items()},
         ),
         aggregate_id=record_id,
     )
-    return automation.CommandResult(ok=True)
+    record = await session.get(WorkItem, record_id)
+    if record is None:
+        return automation.CommandResult(ok=True)
+    reach = await notifications.notice_reach(session, record, sent)
+    detail: dict[str, Any] = {"told": reach.told}
+    if reach.skipped:
+        detail["skipped"] = [str(p) for p in reach.skipped]  # IDs: the run view names them
+    if reach.empty:
+        detail["nobody_for"] = list(reach.empty)
+    return automation.CommandResult(ok=True, detail=detail)
 
 
 async def _open_tasks(

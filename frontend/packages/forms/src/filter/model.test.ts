@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromDsl, newRow, OPERATORS, rowProblems, toDsl, type FilterModel } from './model';
+import { fitRow, fromDsl, newRow, OPERATORS, rowProblems, toDsl, type FilterModel } from './model';
 
 describe('filter model (REQ-RPT-029)', () => {
   it('turns rows into the shared DSL and back', () => {
@@ -60,5 +60,30 @@ describe('filter model (REQ-RPT-029)', () => {
       expect.arrayContaining(['eq', 'between', 'next_n_days', 'this_month', 'before_now']),
     );
     expect(newRow({ name: 'warranty_expires_on', type: 'date', label: 'Warranty' }).op).toBe('eq');
+  });
+});
+
+describe('fitRow (VMQA-57)', () => {
+  const group = {
+    name: 'group_id',
+    type: 'uuid' as const,
+    label: 'Group',
+    choices: [{ value: 'g-1', label: 'Network and access' }],
+  };
+
+  it('reads a saved "eq <id>" on a reference field as "is one of" that one, by name', () => {
+    expect(fitRow({ field: 'group_id', op: 'eq', value: 'g-1' }, group)).toEqual({
+      field: 'group_id',
+      op: 'in',
+      value: ['g-1'],
+    });
+    expect(fitRow({ field: 'group_id', op: 'ne', value: 'g-1' }, group).op).toBe('not_in');
+  });
+
+  it('leaves a row its field already offers, and an unknown field, as they are', () => {
+    const row = { field: 'group_id', op: 'in' as const, value: ['g-1'] };
+    expect(fitRow(row, group)).toBe(row);
+    const loose = { field: 'gone', op: 'eq' as const, value: 'x' };
+    expect(fitRow(loose, undefined)).toBe(loose);
   });
 });

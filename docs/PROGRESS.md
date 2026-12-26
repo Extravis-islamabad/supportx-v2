@@ -925,6 +925,13 @@ Lane B, demo slice first:
   so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
   (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
   `contracts.delete` holders. Live through the contract's channel.
+- [ ] D-244 Approval links ask for sign-in (Haider 12-24/25; no migration). Built 2026-12-25
+  (draft PR): every e-mailed approval link asks for sign-in; link-only only on a service request
+  item an admin marks, refused unless it has no fulfilment step or workflow, costs nothing and
+  each approver is one person, and checked again on the request's version and the live item
+  when the link is used. Never a PO, a disposal or a change. A link lives 72 hours at most. The
+  approval mails say which; D-132's switch is no longer read and its two settings switches are
+  gone. Follow-up: a bundle or bundled item refuses the mark (lane C carries it in #981).
 - [ ] D-245 Quick sign-in for QA tenants only (Haider 12-24/25). PR 1 built 2026-12-25 (0288):
   the QA list by tenant ID (dev only, the chart refuses it), a per-tenant switch off by default
   and refused outside the list, every switch and each start audited, no persona button unless all

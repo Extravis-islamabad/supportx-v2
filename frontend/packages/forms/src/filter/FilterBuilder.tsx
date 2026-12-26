@@ -15,6 +15,7 @@ import {
   type FilterOp,
   type FilterRow,
   type FilterValue,
+  fitRow,
 } from './model';
 
 export interface FilterBuilderProps {
@@ -40,21 +41,24 @@ export function FilterBuilder({
   testId = 'filter',
 }: FilterBuilderProps) {
   const t = useLabels();
-  const problems = rowProblems(value);
   const byName = new Map(fields.map((f) => [f.name, f]));
+  // VMQA-57: every row in a form its field's editor can show (a saved "eq <id>" on a reference
+  // field reads as "is one of <name>"); any change saves the fitted rows.
+  const shown = { ...value, rows: value.rows.map((r) => fitRow(r, byName.get(r.field))) };
+  const problems = rowProblems(shown);
   const set = (index: number, row: FilterRow) => {
-    onChange({ ...value, rows: value.rows.map((r, i) => (i === index ? row : r)) });
+    onChange({ ...shown, rows: shown.rows.map((r, i) => (i === index ? row : r)) });
   };
   const first = fields[0];
 
   return (
     <Space direction="vertical" style={{ width: '100%' }} data-testid={testId}>
-      {value.rows.length > 1 && (
+      {shown.rows.length > 1 && (
         <Segmented
           aria-label={t('filter.join')}
-          value={value.join}
+          value={shown.join}
           onChange={(join) => {
-            onChange({ ...value, join: join as 'and' | 'or' });
+            onChange({ ...shown, join: join as 'and' | 'or' });
           }}
           options={[
             { value: 'and', label: t('filter.match_all') },
@@ -63,10 +67,10 @@ export function FilterBuilder({
           data-testid={`${testId}-join`}
         />
       )}
-      {value.rows.length === 0 && (
+      {shown.rows.length === 0 && (
         <Typography.Text type="secondary">{emptyText ?? t('filter.none')}</Typography.Text>
       )}
-      {value.rows.map((row, index) => {
+      {shown.rows.map((row, index) => {
         const field = byName.get(row.field);
         const problem = problems.get(index);
         return (
@@ -113,7 +117,7 @@ export function FilterBuilder({
                 aria-label={t('filter.remove')}
                 icon={<DeleteOutlined />}
                 onClick={() => {
-                  onChange({ ...value, rows: value.rows.filter((_, i) => i !== index) });
+                  onChange({ ...shown, rows: shown.rows.filter((_, i) => i !== index) });
                 }}
                 data-testid={`${testId}-remove-${String(index)}`}
               />
@@ -130,7 +134,7 @@ export function FilterBuilder({
         <Button
           icon={<PlusOutlined />}
           onClick={() => {
-            onChange({ ...value, rows: [...value.rows, newRow(first)] });
+            onChange({ ...shown, rows: [...shown.rows, newRow(first)] });
           }}
           data-testid={`${testId}-add`}
         >

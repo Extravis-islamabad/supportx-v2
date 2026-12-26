@@ -187,7 +187,9 @@ async def test_add_creates_the_same_assets_and_refuses_the_same_rows(world: Worl
 async def test_update_changes_the_same_fields_and_refuses_a_missing_key(world: World) -> None:
     done = await _same(
         world,
-        ["Name,Serial number", "After,EQ-{P}-U", "Ghost,EQ-{P}-NONE"],
+        # Names carry the run's prefix like the serials: a bare "After" left by the old path's
+        # run would be another asset's name, which the core holds for review (D-246).
+        ["Name,Serial number", "After {P},EQ-{P}-U", "Ghost {P},EQ-{P}-NONE"],
         mode="update",
         pre=[{"name": "Before", "serial_number": "EQ-{P}-U"}],
     )
@@ -199,8 +201,8 @@ async def test_add_update_updates_and_adds_the_same(world: World) -> None:
         world,
         [
             "Name,Product,Serial number",
-            "Renamed,EQ laptop {P},EQ-{P}-AU",
-            "Brand new,EQ laptop {P},EQ-{P}-AU2",
+            "Renamed {P},EQ laptop {P},EQ-{P}-AU",
+            "Brand new {P},EQ laptop {P},EQ-{P}-AU2",
         ],
         mode="add_update",
         pre=[{"name": "Was", "serial_number": "EQ-{P}-AU"}],

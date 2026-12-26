@@ -16,8 +16,9 @@ from app.modules.work_items.domain.types import CHANGE, INCIDENT, PROBLEM, RELEA
 from app.modules.work_items.infra.models import WorkItemCategory, WorkItemTemplate
 from app.modules.work_items.service.catalogue import load
 from app.shared.labels import has_label, label
-from app.shared.reporting import register_names
+from app.shared.reporting import ValueStyle, register_names, register_styles
 from app.shared.reporting.names import NameResolver
+from app.shared.reporting.styles import StyleResolver
 
 PATH_SEPARATOR = " \u203a "  # the single right-pointing angle quote of categoryPath (labels.ts)
 
@@ -163,11 +164,31 @@ def _list_names_of(wtype: WorkItemType, pick_list: str, shipped: str) -> NameRes
     return names
 
 
+async def priority_styles(session: AsyncSession) -> Mapping[str, ValueStyle]:
+    """Priorities in the tenant's rank (P1 first) and colour (VMQA-55: never by count)."""
+    catalogue = await load(session, INCIDENT)
+    return {v.code: ValueStyle(v.rank, v.colour) for v in catalogue.scales if v.scale == "priority"}
+
+
+def _status_styles_of(wtype: WorkItemType) -> StyleResolver:
+    """A type's statuses in its own order and colour, as its status tags show them (VMQA-55)."""
+
+    async def styles(session: AsyncSession) -> Mapping[str, ValueStyle]:
+        catalogue = await load(session, wtype)
+        return {s.code: ValueStyle(i, s.colour) for i, s in enumerate(catalogue.statuses)}
+
+    return styles
+
+
 def register() -> None:
     """Make these names available to report files (idempotent)."""
     register_names("category", category_names)
     register_names("template", template_names)
     register_names("incident.status", status_names)
+    # VMQA-55: ordinal values read in their own order and colour on every report, PDF and screen.
+    register_styles("priority", priority_styles)
+    # Incident statuses only: the screen colours those too (ReportPage), and screen and PDF match.
+    register_styles("incident.status", _status_styles_of(INCIDENT))
     register_names("incident.level", level_names)
     # Problems (WP-044c D15): their statuses and own pick lists, for lane C's report screens.
     register_names("problem.status", _status_names_of(PROBLEM))

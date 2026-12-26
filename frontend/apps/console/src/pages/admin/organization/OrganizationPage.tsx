@@ -26,6 +26,7 @@ import {
   useSlaCalendars,
   useStructure,
   useStructureChange,
+  useUser,
   useUsers,
   type StructureKind,
   useSession,
@@ -750,6 +751,11 @@ function UnitEditor({
 const ZONES: string[] =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
+/** A person as the pickers name them: the name, with the e-mail so equal names differ. */
+function personLabel(p: { display_name: string; email?: string | null }): string {
+  return p.email == null ? p.display_name : `${p.display_name} (${p.email})`;
+}
+
 function FieldInput({
   field,
   unitId,
@@ -768,6 +774,14 @@ function FieldInput({
   const calendars = useSlaCalendars(field.kind === 'calendar');
   const [search, setSearch] = useState('');
   const people = useUsers({ q: search, limit: 20 }, field.kind === 'person');
+  const found = people.data?.pages.flatMap((page) => page.items) ?? [];
+  // VMQA-54: the chosen person by name when the search page doesn't hold them (never "Current
+  // person"); a person the admin may not see stays the stand-in.
+  const missing =
+    field.kind === 'person' && typeof value === 'string' && !found.some((p) => p.id === value)
+      ? value
+      : undefined;
+  const chosen = useUser(missing, { silent: true });
   const common = { value: value ?? undefined, onChange, 'data-testid': `unit-${field.name}` };
   switch (field.kind) {
     case 'text':
@@ -859,10 +873,12 @@ function FieldInput({
         />
       );
     case 'person': {
-      const found = people.data?.pages.flatMap((page) => page.items) ?? [];
-      const options = found.map((p) => ({ value: p.id, label: p.display_name }));
-      if (typeof value === 'string' && !options.some((o) => o.value === value)) {
-        options.unshift({ value, label: t('organization.current_person') });
+      const options = found.map((p) => ({ value: p.id, label: personLabel(p) }));
+      if (missing !== undefined) {
+        options.unshift({
+          value: missing,
+          label: chosen.data ? personLabel(chosen.data) : t('organization.current_person'),
+        });
       }
       return (
         <Select

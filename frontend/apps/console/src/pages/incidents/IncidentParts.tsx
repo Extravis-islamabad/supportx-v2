@@ -1146,6 +1146,7 @@ const OWN_ROUTE = new Set([
   'started_release',
   'converted_to', // WP-046b S2: a conversion's record, never removed
   'converted_from',
+  'change_raised', // VMQA-50: the change's own link
 ]);
 // WP-046b S2: a parent link is removed through its own route (edit on both records).
 const CHILD_LINKS = new Set(['child_of', 'parent_of']);

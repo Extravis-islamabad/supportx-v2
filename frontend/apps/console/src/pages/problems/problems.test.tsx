@@ -682,6 +682,50 @@ describe('console: problems', () => {
     expect(within(section).getByRole('link').getAttribute('href')).toBe(`/releases/${REL_ID}`);
   });
 
+  it('VMQA-50: "Raise a change" opens the change form prefilled from the problem', async () => {
+    window.history.pushState({}, '', `/problems/${PRB_ID}`);
+    api({
+      'GET /api/v1/changes/prefill': {
+        body: { from_record_id: PRB_ID, subject: record.subject, description: null },
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('prb-record');
+    await clickAction('prb-op-raise-change', 'prb-actions');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/changes/new');
+    });
+    expect(new URLSearchParams(window.location.search).get('from')).toBe(PRB_ID);
+  });
+
+  it('VMQA-50: a change raised from the problem shows in its Changes section', async () => {
+    window.history.pushState({}, '', `/problems/${PRB_ID}`);
+    const CHG_ID = '01a1a2b3-0000-7000-8000-00000000c501';
+    api({
+      [`GET /api/v1/problems/${PRB_ID}/links`]: {
+        body: [
+          {
+            id: crypto.randomUUID(),
+            kind: 'change_for',
+            relation: 'change_raised',
+            other_id: CHG_ID,
+            other_type: 'change',
+            other_display_id: 'CHG-5',
+            other_subject: 'Replace the failing switch',
+            other_known_error: false,
+            comment: null,
+            version: 1,
+            created_at: '2026-12-25T09:00:00Z',
+          },
+        ],
+      },
+    });
+    render(<App />);
+    const section = await screen.findByTestId('prb-changes');
+    expect(section.textContent).toContain('CHG-5');
+    expect(within(section).getByRole('link').getAttribute('href')).toBe(`/changes/${CHG_ID}`);
+  });
+
   it('known error: the marker, one action that flips in place, and removing asks a reason', async () => {
     window.history.pushState({}, '', `/problems/${PRB_ID}`);
     const marked = {

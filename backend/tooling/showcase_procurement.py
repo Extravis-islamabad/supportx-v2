@@ -70,7 +70,9 @@ class DemoContract:
     vendor: str
     started_days_ago: int
     ends_in_days: int
-    cost: str  # in the tenant's currency (PKR on the shared showcase)
+    # In the tenant's base currency, as every contract cost is (VMQA-65): USD on the showcase. The
+    # bank's own contracts (showcase_bank.CONTRACTS) are PKR, its base set by ensure_settings.
+    cost: str
     auto_renew_months: int | None = None
     # D-242: a contract whose reminder must land on a set day (the 8 Jan demo's) names its own
     # term and lead times instead of days from the run; None keeps the relative ones above.
@@ -81,7 +83,7 @@ class DemoContract:
 CONTRACTS = (
     # Renews within 30 days: the reminder card and the "Renews in N days" tag show (REQ-CON-006).
     DemoContract(
-        "Dell ProSupport for branch laptops", "support", "Dell Technologies", 345, 20, "4500000.00"
+        "Dell ProSupport for branch laptops", "support", "Dell Technologies", 345, 20, "16000.00"
     ),
     # Auto-renews for 12 months at its end (REQ-CON-008).
     DemoContract(
@@ -90,12 +92,12 @@ CONTRACTS = (
         "Microsoft",
         165,
         200,
-        "18750000.00",
+        "67000.00",
         auto_renew_months=12,
     ),
     # With Dell, the vendor the demo's purchase orders go to.
     DemoContract(
-        "PowerEdge server maintenance", "maintenance", "Dell Technologies", 30, 335, "2200000.00"
+        "PowerEdge server maintenance", "maintenance", "Dell Technologies", 30, 335, "8000.00"
     ),
 )
 

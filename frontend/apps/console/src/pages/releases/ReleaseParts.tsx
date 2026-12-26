@@ -90,7 +90,8 @@ export function DetailsPart({ id }: { id: string }) {
   const set = (k: keyof ReleaseDetailsInput, v: unknown) => {
     setDraft((now) => ({ ...now, [k]: v }));
   };
-  const riskChanged = 'risk' in draft && draft.risk !== d.risk;
+  // VMQA-59: setting the first risk (from none) asks no reason; changing one does (REQ-REL-004).
+  const riskChanged = 'risk' in draft && draft.risk !== d.risk && d.risk != null;
   // The editor reports its empty document on mount: only a value that differs is a change.
   const dirty = Object.entries(draft).some(
     ([k, v]) => !same(v, (d as unknown as Record<string, unknown>)[k]),
@@ -358,7 +359,16 @@ export function RolesPart({ id }: { id: string }) {
                 : undefined
             }
           />
-          {r.single ? (
+          {r.from_record ? (
+            // VMQA-51: the record's own field holds it (its requester): shown here, changed in
+            // Properties, so the header and this tab never disagree.
+            <Typography.Text data-testid={`release-role-${r.code}-holder`}>
+              {r.user_ids[0] !== undefined
+                ? (view.people[r.user_ids[0]] ?? '')
+                : t('releases.roles.nobody')}{' '}
+              <Typography.Text type="secondary">({t('staged.roles.from_record')})</Typography.Text>
+            </Typography.Text>
+          ) : r.single ? (
             <RolePicker
               id={id}
               role={r.code}
