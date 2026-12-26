@@ -383,6 +383,9 @@ geoip:
 # read-only unless `archive` is on, at /var/lib/supportx/pickup. Nothing listed: nothing offered.
 importPickup:
   folders: []                       # [{name: "EPM exports", tenant: "<tenant UUID>", path: "bank/epm"}]
+  # hostPath is one node's folder: on several nodes (HA) the consumers pod may run where it is
+  # not, so use existingClaim there (a ReadOnlyMany/ReadWriteMany claim), or pin the consumers
+  # worker to the node holding the share.
   hostPath: ""                      # a node folder (k3s single node: the mounted share)
   existingClaim: ""                 # or a PersistentVolumeClaim holding the folders
   settleSeconds: 60                 # a file younger than this may still be written

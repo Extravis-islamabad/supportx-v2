@@ -42,7 +42,9 @@ UNREADABLE = "import_pickup_unreadable"
 ARCHIVE = ".archive"
 _CHUNK = 64 * 1024
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
-_FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+# O_NOCTTY: a terminal device dropped in the folder never becomes the worker's (#1108 review).
+ARCHIVE_NAMES_MAX = 1000  # " (2)" … " (1001)" in one day's archive, then it stays in place
+_FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 
 
 class PickupRefused(core.ReaderRefused):
@@ -164,8 +166,12 @@ class OpenFolder:
     def archive(self, name: str, day: str) -> bool:
         """Move the file into `.archive/<day>/`; False (left in place) when that can't be done.
 
-        A rename within the folder: atomic, never a copy and delete. A name already archived that
-        day gets a " (2)", " (3)", … before its extension. Nothing is deleted on any path.
+        A hard link into the archive, then the folder's name removed: never a copy, and never
+        over an archived file, as linking to a name that exists fails (EEXIST) instead of
+        replacing it the way a rename would (#1108 review: a check-then-rename could overwrite).
+        A name already archived that day gets a " (2)", " (3)", … before its extension. The
+        file's content is never deleted: if removing the folder's name fails, it stays there and
+        in the archive.
         """
         try:
             archive = self._subfolder(self._fd, ARCHIVE)
@@ -174,8 +180,8 @@ class OpenFolder:
             finally:
                 os.close(archive)
             try:
-                target = self._free_name(dated, name)
-                os.rename(name, target, src_dir_fd=self._fd, dst_dir_fd=dated)
+                self._link_free(name, dated)
+                os.unlink(name, dir_fd=self._fd)
             finally:
                 os.close(dated)
         except OSError:
@@ -188,14 +194,17 @@ class OpenFolder:
             os.mkdir(name, 0o750, dir_fd=parent)
         return os.open(name, _DIR_FLAGS | os.O_NOFOLLOW, dir_fd=parent)
 
-    @staticmethod
-    def _free_name(folder: int, name: str) -> str:
+    def _link_free(self, name: str, folder: int) -> str:
+        """Link the file into `folder` under its name, else the first free " (n)" one; the name."""
         stem, suffix = os.path.splitext(name)  # noqa: PTH122 - a bare name, no path
-        candidate, n = name, 1
-        while True:
+        candidate = name
+        for n in range(2, ARCHIVE_NAMES_MAX + 2):
             try:
-                os.stat(candidate, dir_fd=folder, follow_symlinks=False)
-            except FileNotFoundError:
-                return candidate
-            n += 1
-            candidate = f"{stem} ({n}){suffix}"
+                os.link(
+                    name, candidate, src_dir_fd=self._fd, dst_dir_fd=folder, follow_symlinks=False
+                )
+            except FileExistsError:
+                candidate = f"{stem} ({n}){suffix}"
+                continue
+            return candidate
+        raise FileExistsError(name)

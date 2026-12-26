@@ -182,6 +182,7 @@ Haider's ruling D-248 (12-25): files arrive without inbound internet, by schedul
   3. It writes one tenant audit entry per file, `discovery.pickup_file`, holding the name, size, checksum, outcome, run and whether it was archived. The sources page hears `discovery.pickup_file.changed`, which carries IDs and the outcome only.
 - **Deployment:**
   - Helm mounts the volume (`hostPath` or `existingClaim`) only into the consumers worker at `/var/lib/supportx/pickup`. It is read-only unless the archive is on. The pod keeps the chart's non-root user, read-only root filesystem and dropped capabilities.
+  - `hostPath` is one node's folder, so it suits a single node only. On several nodes (HA), use `existingClaim` (a ReadOnlyMany or ReadWriteMany claim), or pin the consumers worker to the node that holds the share (#1108 review).
   - Dev runs workers on the host, so a local folder in `SUPPORTX_IMPORT_PICKUP_*` is all it needs. Compose has no app containers.
   - Air-gapped installs need nothing new.
   - A `PickupStore` port with an S3-prefix store waits until after 30 Jan (the coordinator, 12-26). It is useless before D-248's part 2, which decides how files reach the prefix.

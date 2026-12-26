@@ -218,6 +218,40 @@ def test_archive_moves_into_a_dated_folder_and_never_deletes(tmp_path: Path) -> 
     assert ".archive" not in {e.name for e in _entries(root).values() if e.regular}
 
 
+def test_archive_never_overwrites_a_name_taken_after_it_looked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1108 review: a name that appears in the archive at the last moment is never replaced.
+
+    Linking to a name that exists fails (EEXIST) where a rename would overwrite it, so a file
+    another writer drops in between is kept and ours takes the next free name.
+    """
+    root, folder = _folder(tmp_path)
+    _file(folder, "assets.csv", b"ours")
+    dated = folder / ".archive" / "2026-12-26"
+    real_link = os.link
+    raced = False
+
+    def link_after_a_race(*args: object, **kwargs: object) -> None:
+        nonlocal raced
+        if not raced:  # someone else's file lands under our name just before we link
+            raced = True
+            dated.mkdir(parents=True, exist_ok=True)
+            (dated / "assets.csv").write_bytes(b"theirs")
+        real_link(*args, **kwargs)  # type: ignore[arg-type] # passed through as given
+
+    monkeypatch.setattr(os, "link", link_after_a_race)  # the module calls os.link
+    with pickup.FolderStore(str(root), "bank/epm").opened() as opened:
+        assert opened.archive("assets.csv", "2026-12-26")
+    assert (dated / "assets.csv").read_bytes() == b"theirs"  # never overwritten
+    assert (dated / "assets (2).csv").read_bytes() == b"ours"
+    assert not (folder / "assets.csv").exists()
+
+
+def test_a_file_is_opened_without_taking_a_terminal() -> None:
+    assert pickup._FILE_FLAGS & os.O_NOCTTY  # noqa: SLF001 - the flags themselves are the rule
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
 def test_archive_on_a_read_only_folder_leaves_the_file_in_place(tmp_path: Path) -> None:
     root, folder = _folder(tmp_path)
