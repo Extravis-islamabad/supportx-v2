@@ -145,3 +145,36 @@ async def _head_is_told(world: World, item: dict[str, Any]) -> None:
         r for r in await deliveries(world, a, item) if r["event_code"].endswith("workflow_notice")
     ]
     assert (a.lead, "in_app", "sent") in {(r["user_id"], r["channel"], r["state"]) for r in rows}
+
+
+async def test_vmqa_44_the_run_log_names_who_was_skipped_and_roles_that_named_nobody(
+    world: World,
+) -> None:
+    """VMQA-44 (b), D-247: the notify step's log line says who it never sent the record to (no
+    access, by name in the view) and which roles resolved to nobody, so "Next" never reads as
+    "everyone was told". The engine still decides at send time (no_access, the test above)."""
+    a = world.a
+    item = await world.create(a, a.admin)
+    await world.sql(
+        "UPDATE work_items SET group_id = NULL, department_id = NULL"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+    outsider = a.requester2  # cannot see someone else's incident
+    flow = _notice(a.tech_a, outsider)
+    flow["nodes"][1]["config"]["audience"]["relatives"] = ["requester", "group_head"]
+    instance = await _start(world, await _workflow(world, flow), item["id"])
+    assert await _status(world, instance) == "finished"
+
+    steps = await world.call("GET", f"/automation/workflows/instances/{instance}/steps", a, a.admin)
+    assert steps.status_code == 200, steps.text
+    # The line the node leaves by (its "command" line comes first).
+    (tell,) = [s for s in steps.json() if s["node"] == "tell" and s["result"] == "next"]
+    detail = tell["detail"]
+    assert detail["told"] == 2  # the requester and tech_a
+    assert detail["skipped"] == [str(outsider)]
+    assert detail["nobody_for"] == ["group_head"]  # no group, no department: nobody
+    (name,) = detail["skipped_names"]
+    assert name
+    assert name != str(outsider)  # a name, never the ID

@@ -113,6 +113,21 @@ def test_actions_are_commands_and_their_results_choose_the_output() -> None:
     assert done.state.status == InstanceStatus.FINISHED
 
 
+def test_vmqa_44_a_command_s_detail_stays_on_its_step_line() -> None:
+    """VMQA-44 (b): what a command reports (a notice's reach: codes and IDs only) is kept on the
+    line its node leaves by, so the run's log can say who was skipped."""
+    definition = flow(
+        [node("s", "start"), node("mv", "set_status", action="start_progress"), node("e", "end")],
+        [("s", "next", "mv"), ("mv", "next", "e")],
+    )
+    first = step(definition, State.start(definition))
+    [move] = first.commands
+    reach = {"told": 1, "skipped": ["u-2"], "nobody_for": ["group_head"]}
+    done = step(definition, first.state, event=CommandDone(move.id, ok=True, detail=reach))
+    left = [s for s in done.steps if s.node == "mv"]
+    assert [(s.result, dict(s.detail)) for s in left] == [("next", reach)]
+
+
 def test_req_wf_024_a_failed_command_with_no_error_output_stops_at_the_node() -> None:
     definition = flow(
         [node("s", "start"), node("n", "note", text={"en": "x"}), node("e", "end")],

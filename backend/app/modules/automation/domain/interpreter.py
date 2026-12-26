@@ -160,6 +160,8 @@ class CommandDone:
     error: str | None = None
     outputs: Mapping[str, JsonValue] = field(default_factory=dict)
     port: str | None = None  # the output a successful result leaves by ("next" when None)
+    # Kept on the node's log line when it leaves (VMQA-44: a notice's reach); codes and IDs only.
+    detail: Mapping[str, JsonValue] = field(default_factory=dict)
 
 
 Event = RecordChanged | TimerFired | CommandDone
@@ -223,9 +225,11 @@ class _Run:
         self.state.failure = Failure(token.node, code, dict(params))
         self.log(token, "failed", code=code)
 
-    def follow(self, token: Token, port: str) -> None:
+    def follow(
+        self, token: Token, port: str, detail: Mapping[str, JsonValue] | None = None
+    ) -> None:
         """Leave the token's node by `port`; an unlinked output stops the instance there."""
-        self.log(token, port)
+        self.log(token, port, **(detail or {}))
         target = self.definition.next_of(token.node, port)
         if target is None:
             self.fail(token, "output_not_linked", port=port)
@@ -323,7 +327,7 @@ def _command_done(run: _Run, event: CommandDone) -> None:
     config = run.definition.node(token.node).config
     if event.ok:
         run.state.variables.update(event.outputs)
-        run.follow(token, event.port or "next")
+        run.follow(token, event.port or "next", event.detail)
     elif token.attempts < int(config.get("retries", 0)):
         token.attempts += 1
         token.state, token.command, token.retrying = TokenState.WAITING, None, True

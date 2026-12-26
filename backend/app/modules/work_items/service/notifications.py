@@ -19,7 +19,8 @@ channels.
 import html
 import uuid
 from collections.abc import Mapping
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import nh3
@@ -71,7 +72,7 @@ from app.modules.work_items.service.followers import current as current_follow
 from app.modules.work_items.service.realtime import RECORD_KIND
 from app.modules.work_items.service.requester_names import requester_name_for
 from app.shared.action_links import LinkRequest
-from app.shared.events import EventEnvelope, record_event
+from app.shared.events import Actor, EventEnvelope, record_event
 from app.shared.history import changes_since
 from app.shared.notifications.ports import (
     EventDefault,
@@ -510,6 +511,51 @@ async def _major_team(session: AsyncSession) -> frozenset[uuid.UUID]:
     if major.group_id is not None:
         team |= set(await session.scalars(users_in_groups(frozenset({major.group_id}))))
     return frozenset(team)
+
+
+@dataclass(frozen=True)
+class NoticeReach:
+    """Who a workflow notice would reach now (VMQA-44, D-247): advisory, for the run's log."""
+
+    told: int
+    skipped: tuple[uuid.UUID, ...]  # named, but no access to the record: never sent its content
+    empty: tuple[str, ...]  # relatives the node names that resolve to nobody
+
+
+async def notice_reach(
+    session: AsyncSession, record: WorkItem, audience: Mapping[str, Any]
+) -> NoticeReach:
+    """The notify node's audience now, through the same relatives and `access()` the engine uses.
+
+    D-247 (Haider 12-25): record content never goes to someone without access; the engine still
+    decides at send time (and logs no_access there), this only tells the workflow's run so the
+    admin doesn't read "Finished" as "everyone was told".
+    """
+    envelope = EventEnvelope(
+        event_id=uuid.uuid4(),
+        event_type=WorkItemWorkflowNotice.event_type,
+        schema_version=WorkItemWorkflowNotice.schema_version,
+        tenant_id=record.tenant_id,
+        actor=Actor.system("workflow"),
+        occurred_at=datetime.now(UTC),
+        aggregate_type=WorkItemWorkflowNotice.aggregate_type,
+        aggregate_id=str(record.id),
+        payload={"audience": dict(audience)},
+    )
+    relatives = await _relatives(session, record, NOTICE, envelope) or {}
+    people = relatives.get(WORKFLOW_AUDIENCE, frozenset())
+    empty = tuple(
+        str(kind)
+        for kind in audience.get("relatives", [])
+        if not relatives.get(str(kind), frozenset())
+    )
+    source = IncidentNotifications()
+    skipped = [
+        p
+        for p in sorted(people, key=str)
+        if await source.access(session, p, record.id) is RecordAccess.NONE
+    ]
+    return NoticeReach(told=len(people) - len(skipped), skipped=tuple(skipped), empty=empty)
 
 
 async def _relatives(  # noqa: C901 - one block per event family, flat
