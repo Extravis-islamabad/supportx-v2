@@ -177,7 +177,7 @@ describe('Reports', () => {
       version: 3,
     };
     const fake = api({
-      me: fakeSession({}, { permissions: fakePermissions('admin') }),
+      me: fakeSession({}, { permissions: fakePermissions('tenant_admin') }),
       routes: routes({
         'GET /api/v1/reports/settings': { body: SETTINGS },
         'PATCH /api/v1/reports/settings': {
