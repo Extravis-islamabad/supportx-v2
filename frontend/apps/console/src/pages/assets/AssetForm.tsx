@@ -21,6 +21,9 @@ import { typeTree, type TypeNode } from '../admin/assets/tree';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import type { AssetDraft } from './draft';
 
+// Where the asset is (BID-005): typed in the user's own script, so the direction follows it.
+const WHERE = new Set(['location', 'building', 'floor', 'room']);
+
 /**
  * The asset's fields. The product picker is grouped by product type; only active vendors are
  * offered, except the one the asset already names (REQ-PUR-001 AC2). The tag may stay empty on
@@ -92,18 +95,20 @@ export function AssetFields({
   // Its managing group (0183, D-172): who reaches it at `group` scope. Groups are listed for
   // those who may view them; the saved one still shows by its ID's choice otherwise.
   const groups = useUnits('groups', access.can('groups.view'));
+  const sites = useUnits('sites');
   const groupChoices = (groups.data ?? []).map((g) => ({ value: g.id, label: g.name }));
   const set = (patch: Partial<AssetDraft>) => {
     onChange({ ...draft, ...patch });
   };
   const text = (
-    field: 'tag' | 'serial_number' | 'barcode' | 'location' | 'gl_code',
+    field:
+      'tag' | 'serial_number' | 'barcode' | 'location' | 'building' | 'floor' | 'room' | 'gl_code',
     max: number,
   ) => (
     <Form.Item label={t(`assets.record.${field}`)} htmlFor={`asset-${field}`}>
       <Input
         id={`asset-${field}`}
-        dir={field === 'location' ? 'auto' : 'ltr'}
+        dir={WHERE.has(field) ? 'auto' : 'ltr'}
         count={lengthLimit(max)}
         placeholder={field === 'tag' && creating ? t('assets.record.tag_auto') : undefined}
         value={draft[field]}
@@ -265,6 +270,30 @@ export function AssetFields({
           }}
         />
         {text('gl_code', 40)}
+      </Flex>
+      {/* BID-005 (0293): its site and where in it; `location` for anything finer (a desk). */}
+      <Flex gap="small" wrap>
+        <Form.Item
+          label={t('assets.record.site_id')}
+          htmlFor="asset-site_id"
+          style={{ flex: '1 1 200px' }}
+        >
+          <Select
+            id="asset-site_id"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={draft.site_id ?? undefined}
+            onChange={(value: string | undefined) => {
+              set({ site_id: value ?? null });
+            }}
+            options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
+            data-testid="asset-site"
+          />
+        </Form.Item>
+        {text('building', 100)}
+        {text('floor', 40)}
+        {text('room', 60)}
       </Flex>
       {text('location', 200)}
       <Form.Item label={t('assets.admin.description')} htmlFor="asset-description">

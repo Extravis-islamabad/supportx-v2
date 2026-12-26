@@ -35,9 +35,12 @@ from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules import metadata
 from app.modules.assets.domain.assets import (
+    BUILDING_MAX,
+    FLOOR_MAX,
     IDENTIFIER_MAX,
     LOCATION_MAX,
     NAME_MAX,
+    ROOM_MAX,
     clean_identifier,
     counts_toward_limit,
     format_tag,
@@ -135,6 +138,11 @@ ASSET_FIELDS = ResourceFields(
         "cost_centre": FilterField(Asset.cost_centre, FieldType.STRING, sortable=True),
         "cost_centre_id": FilterField(Asset.cost_centre_id, FieldType.UUID),  # WP-065 B7
         "gl_code": FilterField(Asset.gl_code, FieldType.STRING, sortable=True),
+        # BID-005 (0293): where it is, as typed, so lists filter and sort and reports group by it.
+        "location": FilterField(Asset.location, FieldType.STRING, sortable=True),
+        "building": FilterField(Asset.building, FieldType.STRING, sortable=True),
+        "floor": FilterField(Asset.floor, FieldType.STRING, sortable=True),
+        "room": FilterField(Asset.room, FieldType.STRING, sortable=True),
     },
     id_column=Asset.id,
     default_sort=("-updated_at",),
@@ -173,6 +181,9 @@ ASSETS = ResourceType(
 _TEXT_FIELDS = {
     "name": NAME_MAX,
     "location": LOCATION_MAX,
+    "building": BUILDING_MAX,
+    "floor": FLOOR_MAX,
+    "room": ROOM_MAX,
     "description": TEXT_MAX,
     "cost_centre": COST_CENTRE_MAX,
     "gl_code": GL_CODE_MAX,

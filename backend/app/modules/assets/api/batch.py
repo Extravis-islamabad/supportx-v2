@@ -76,6 +76,10 @@ class AssetBulkChanges(BaseModel):
     vendor_id: uuid.UUID | None = None
     site_id: uuid.UUID | None = None
     location: str | None = Field(default=None, max_length=200)
+    # BID-005 (0293): where in the site, the same limits as the asset's own.
+    building: str | None = Field(default=None, max_length=100)
+    floor: str | None = Field(default=None, max_length=40)
+    room: str | None = Field(default=None, max_length=60)
     description: str | None = Field(default=None, max_length=10_000)
     cost_centre: str | None = Field(default=None, max_length=60)
     cost_centre_id: uuid.UUID | None = None  # WP-065 B7 (D-231): the picker

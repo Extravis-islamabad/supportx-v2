@@ -58,6 +58,8 @@ import { problemText } from './problemText';
 
 const ACTIONS: AssetBulkAction[] = ['edit', 'move', 'assign', 'delete'];
 const TEXT_MAX = 200;
+// BID-005 (0293): the server's limits for where in the site.
+const WHERE_MAX = { building: 100, floor: 40, room: 60 } as const;
 
 /** The job's progress, live: the person's channel says when it moved on. */
 function useBulkJobLive(jobId: string | undefined) {
@@ -193,6 +195,7 @@ export function BulkActionsDialog({
   const start = useStartAssetBulk();
   const [action, setAction] = useState<AssetBulkAction>('edit');
   const [location, setLocation] = useState('');
+  const [where, setWhere] = useState({ building: '', floor: '', room: '' });
   const [costCentre, setCostCentre] = useState('');
   const [glCode, setGlCode] = useState('');
   const [siteId, setSiteId] = useState<string>();
@@ -205,6 +208,7 @@ export function BulkActionsDialog({
   const [key, setKey] = useState(() => crypto.randomUUID());
   const changes = bulkChanges(action, {
     location,
+    ...where,
     costCentre,
     glCode,
     siteId,
@@ -306,6 +310,26 @@ export function BulkActionsDialog({
                   data-testid="asset-bulk-site"
                 />
               </Form.Item>
+              {/* BID-005 (0293): where in the site, for every chosen asset. */}
+              <Flex gap="small" wrap>
+                {(['building', 'floor', 'room'] as const).map((field) => (
+                  <Form.Item
+                    key={field}
+                    label={t(`assets.record.${field}`)}
+                    style={{ flex: '1 1 140px' }}
+                  >
+                    <Input
+                      dir="auto"
+                      value={where[field]}
+                      count={lengthLimit(WHERE_MAX[field])}
+                      onChange={(event) => {
+                        setWhere((now) => ({ ...now, [field]: event.target.value }));
+                      }}
+                      data-testid={`asset-bulk-${field}`}
+                    />
+                  </Form.Item>
+                ))}
+              </Flex>
               <Form.Item label={t('assets.record.location')}>
                 <Input
                   value={location}

@@ -359,6 +359,10 @@ class Asset(TenantEntity):
     loanable: Mapped[bool] = mapped_column(Boolean, server_default="false")  # 0114
     warranty_noticed_on: Mapped[date | None] = mapped_column(Date)  # the date last noticed
     location: Mapped[str | None] = mapped_column(String(200))
+    # 0293 (BID-005): where in its site, each as typed; `location` keeps anything finer.
+    building: Mapped[str | None] = mapped_column(String(100))
+    floor: Mapped[str | None] = mapped_column(String(40))
+    room: Mapped[str | None] = mapped_column(String(60))
     purchase_order_id: Mapped[uuid.UUID | None] = mapped_column()  # WP-054
     # 0277: set only on assets a purchase order receipt made (receipt, line, unit 1..quantity).
     receipt_key: Mapped[str | None] = mapped_column(String(64))

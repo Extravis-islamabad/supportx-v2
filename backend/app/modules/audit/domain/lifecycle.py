@@ -142,6 +142,9 @@ ASSET = RecordAudit(
         "state_id": "moved",  # moved to another state: the code the move route already writes
         "site_id": "relocated",
         "location": "relocated",
+        "building": "relocated",  # BID-005 (0293): where in the site
+        "floor": "relocated",
+        "room": "relocated",
         "product_id": "product_changed",
         "loanable": "loanable_set",  # WP-049a s5, the code its route writes
     },

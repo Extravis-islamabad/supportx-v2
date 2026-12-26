@@ -19,7 +19,14 @@ from app.core.authorization import require_permission
 from app.core.database import TenantSession
 from app.core.errors import NotFound, ProblemDetail
 from app.modules import metadata
-from app.modules.assets.domain.assets import IDENTIFIER_MAX, LOCATION_MAX, NAME_MAX
+from app.modules.assets.domain.assets import (
+    BUILDING_MAX,
+    FLOOR_MAX,
+    IDENTIFIER_MAX,
+    LOCATION_MAX,
+    NAME_MAX,
+    ROOM_MAX,
+)
 from app.modules.assets.domain.financials import (
     COST_CENTRE_MAX,
     GL_CODE_MAX,
@@ -109,6 +116,9 @@ class AssetOut(BaseModel):
     department_id: uuid.UUID | None = Field(default=None, description="Held by a department.")
     parent_asset_id: uuid.UUID | None = Field(default=None, description="Fitted to this asset.")
     location: str | None
+    building: str | None = None
+    floor: str | None = None
+    room: str | None = None
     purchase_order_id: uuid.UUID | None
     purchase_price: Decimal | None = Field(description="Null without assets.view_financials.")
     purchase_tax: Decimal | None = Field(description="Null without assets.view_financials.")
@@ -154,6 +164,9 @@ class AssetOut(BaseModel):
             department_id=row.department_id,
             parent_asset_id=row.parent_asset_id,
             location=row.location,
+            building=row.building,
+            floor=row.floor,
+            room=row.room,
             purchase_order_id=row.purchase_order_id,
             purchase_price=row.purchase_price if money else None,
             purchase_tax=row.purchase_tax if money else None,
@@ -188,6 +201,9 @@ class AssetIn(BaseModel):
     site_id: uuid.UUID | None = None
     managed_by_group_id: uuid.UUID | None = None
     location: str | None = Field(default=None, max_length=LOCATION_MAX)
+    building: str | None = Field(default=None, max_length=BUILDING_MAX)
+    floor: str | None = Field(default=None, max_length=FLOOR_MAX)
+    room: str | None = Field(default=None, max_length=ROOM_MAX)
     purchase_order_id: uuid.UUID | None = None
     purchase_price: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     purchase_tax: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
@@ -227,6 +243,9 @@ class AssetPatch(BaseModel):
     site_id: uuid.UUID | None = None
     managed_by_group_id: uuid.UUID | None = None
     location: str | None = Field(default=None, max_length=LOCATION_MAX)
+    building: str | None = Field(default=None, max_length=BUILDING_MAX)
+    floor: str | None = Field(default=None, max_length=FLOOR_MAX)
+    room: str | None = Field(default=None, max_length=ROOM_MAX)
     purchase_order_id: uuid.UUID | None = None
     purchase_price: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     purchase_tax: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)

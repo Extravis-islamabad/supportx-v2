@@ -117,6 +117,9 @@ const FILTER_FIELDS = [
   'owner_user_id',
   'site_id',
   'location',
+  'building',
+  'floor',
+  'room',
   'product_id',
   'purchase_price',
   'cost_centre',
@@ -172,6 +175,9 @@ const HISTORY_FIELDS = new Set([
   'vendor_id',
   'site_id',
   'location',
+  'building',
+  'floor',
+  'room',
   'purchase_price',
   'purchase_tax',
   'currency',
@@ -181,6 +187,32 @@ const HISTORY_FIELDS = new Set([
   'description',
   'deleted',
 ]);
+
+// Where the asset is in its site (BID-005, 0293), then anything finer: the fields D-157's
+// through-a-ticket path may change, in the order the page shows them.
+const WHERE_FIELDS = ['building', 'floor', 'room', 'location'] as const;
+type WhereField = (typeof WHERE_FIELDS)[number];
+type Where = Record<WhereField, string>;
+const WHERE_MAX: Record<WhereField, number> = { building: 100, floor: 40, room: 60, location: 200 };
+
+function whereOf(asset: Pick<AssetRecord, WhereField>): Where {
+  return {
+    building: asset.building ?? '',
+    floor: asset.floor ?? '',
+    room: asset.room ?? '',
+    location: asset.location ?? '',
+  };
+}
+
+/** Only what changed, blanks as null (the save stays within D-157's fields). */
+function whereChanges(before: Where, after: Where): Record<string, string | null> {
+  const changes: Record<string, string | null> = {};
+  for (const field of WHERE_FIELDS) {
+    const value = after[field].trim();
+    if (value !== before[field].trim()) changes[field] = value === '' ? null : value;
+  }
+  return changes;
+}
 
 /**
  * One asset (WP-049a s2): its details, editable with If-Match, and its history. Another
@@ -310,7 +342,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   // notes and fitted parts while it is linked to their own ticket and held by its requester.
   const reach = useAssetAccess(manage ? undefined : asset.id);
   const throughTicket = !manage && reach.data?.through_ticket === true;
-  const [locating, setLocating] = useState<string>();
+  const [locating, setLocating] = useState<Where>();
   // Two buttons on a phone, as on a request: a third wrapped "More actions" to a second line
   // (the visual matrix at 390 px, once the showcase had an asset to show).
   const wide = useMinWidth(576);
@@ -418,11 +450,14 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       <bdi dir="ltr">{asset.barcode}</bdi>,
       asset.barcode !== null,
     ),
-    property(
-      'location',
-      t('assets.record.location'),
-      <bdi dir="auto">{asset.location}</bdi>,
-      asset.location !== null,
+    // BID-005 (0293): where in its site, then anything finer.
+    ...WHERE_FIELDS.map((field) =>
+      property(
+        field,
+        t(`assets.record.${field}`),
+        <bdi dir="auto">{asset[field]}</bdi>,
+        asset[field] !== null,
+      ),
     ),
     property(
       'cost-centre',
@@ -604,7 +639,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       rank: 2,
       icon: <EditOutlined aria-hidden />,
       onClick: () => {
-        setLocating(asset.location ?? '');
+        setLocating(whereOf(asset));
       },
       testId: 'asset-location-open',
     },
@@ -828,7 +863,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
           }}
         />
       )}
-      {/* D-157: the location alone, for a technician through its ticket. */}
+      {/* D-157: where it is (building, floor, room, location), for a technician through its ticket. */}
       <Modal
         open={locating !== undefined}
         title={t('assets.record.change_location')}
@@ -842,13 +877,12 @@ function AssetView({ asset }: { asset: AssetRecord }) {
           loading: change.isPending,
           onOk: () => {
             clear();
-            const location = (locating ?? '').trim();
             change.mutate(
               {
                 kind: 'update',
                 id: asset.id,
                 version: asset.version,
-                body: { location: location === '' ? null : location },
+                body: whereChanges(whereOf(asset), locating ?? whereOf(asset)),
               },
               {
                 onSuccess: () => {
@@ -864,18 +898,27 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       >
         <Form layout="vertical" component="div">
           <Problems problems={problems} testId="asset-location-problems" />
-          <Form.Item label={t('assets.record.location')} htmlFor="asset-location-only">
-            <Input
-              id="asset-location-only"
-              dir="auto"
-              count={lengthLimit(200)}
-              value={locating}
-              onChange={(event) => {
-                setLocating(event.target.value);
-              }}
-              data-testid="asset-location-only"
-            />
-          </Form.Item>
+          {WHERE_FIELDS.map((field) => (
+            <Form.Item
+              key={field}
+              label={t(`assets.record.${field}`)}
+              htmlFor={field === 'location' ? 'asset-location-only' : `asset-where-${field}`}
+            >
+              <Input
+                id={field === 'location' ? 'asset-location-only' : `asset-where-${field}`}
+                dir="auto"
+                count={lengthLimit(WHERE_MAX[field])}
+                value={locating?.[field] ?? ''}
+                onChange={(event) => {
+                  setLocating((now) => ({
+                    ...(now ?? whereOf(asset)),
+                    [field]: event.target.value,
+                  }));
+                }}
+                data-testid={field === 'location' ? 'asset-location-only' : `asset-where-${field}`}
+              />
+            </Form.Item>
+          ))}
         </Form>
       </Modal>
       {printing && (

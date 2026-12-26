@@ -70,6 +70,10 @@ export function bulkChanges(
   action: AssetBulkAction,
   form: {
     location: string;
+    /** BID-005 (0293): where in the site; optional so older callers need not name them. */
+    building?: string;
+    floor?: string;
+    room?: string;
     costCentre: string;
     glCode: string;
     siteId?: string;
@@ -83,6 +87,10 @@ export function bulkChanges(
     case 'edit': {
       const changes: AssetBulkChanges = {};
       if (form.location.trim() !== '') changes.location = form.location.trim();
+      for (const field of ['building', 'floor', 'room'] as const) {
+        const value = (form[field] ?? '').trim();
+        if (value !== '') changes[field] = value;
+      }
       if (form.costCentre.trim() !== '') changes.cost_centre = form.costCentre.trim();
       if (form.glCode.trim() !== '') changes.gl_code = form.glCode.trim();
       if (form.siteId !== undefined) changes.site_id = form.siteId;
@@ -243,6 +251,11 @@ export const EXPORT_COLUMNS = [
   'product_type_id',
   'state_id',
   'site_id',
+  // BID-005 (0293): where in the site, then anything finer.
+  'building',
+  'floor',
+  'room',
+  'location',
   'serial_number',
   'vendor_id',
   'acquired_on',

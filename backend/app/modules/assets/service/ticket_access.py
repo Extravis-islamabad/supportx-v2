@@ -33,7 +33,8 @@ from app.modules.identity_access import Subject, person_placement
 TicketRequesters = Callable[[uuid.UUID, uuid.UUID], Select[uuid.UUID, uuid.UUID | None]]
 # What the narrower path may change through the asset's own save (PATCH). The state moves
 # through the life cycle, components through the component's holder, notes through notes.
-LIMITED_FIELDS = frozenset({"location"})
+# BID-005 (0293): building, floor and room are where the asset is, as `location` is (D-157).
+LIMITED_FIELDS = frozenset({"location", "building", "floor", "room"})
 FIELD_CODE = "asset_field_not_allowed"
 
 _ports: list[TicketRequesters] = []
