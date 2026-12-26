@@ -18,6 +18,8 @@ import httpx
 import pytest
 
 from app.core.database import Database
+from app.core.modules import ModuleRegistry, discover_modules
+from app.modules.identity_access import build_catalogue
 from app.modules.system.service import files as system_files
 from app.shared.files.keyring import KeyRing
 from conftest import make_settings
@@ -288,8 +290,12 @@ def test_a_title_seeded_before_makers_gets_its_maker_once(
     assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
 
 
+# Every money right in the catalogue (each module's *.view_costs and the assets' financials), so
+# a right added later is covered too (lane C, #1115).
 PRICE_RIGHTS = frozenset(
-    {"purchase_orders.view_costs", "assets.view_financials", "contracts.view_costs"}
+    p
+    for p in build_catalogue(ModuleRegistry.from_specs(discover_modules())).permissions
+    if p.endswith(".view_costs") or p == "assets.view_financials"
 )
 
 
@@ -313,6 +319,9 @@ def test_d254_the_buyer_sees_purchase_costs_only_and_the_storekeeper_no_prices(
 ) -> None:
     """D-254: purchase prices for the buyer, never book values or contract costs; none in stores."""
     database, _, _ = bank_seeded
+    assert {"purchase_orders.view_costs", "contracts.view_costs", "assets.view_financials"} <= (
+        PRICE_RIGHTS
+    )
     buyer = asyncio.run(_role_rights(database.migrator_url, procurement.BUYER))
     assert buyer & PRICE_RIGHTS == {"purchase_orders.view_costs"}
     storekeeper = asyncio.run(_role_rights(database.migrator_url, bank.STOREKEEPER.name))
