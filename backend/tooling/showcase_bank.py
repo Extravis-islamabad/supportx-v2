@@ -102,6 +102,7 @@ class LaptopProduct:
     manufacturer: str
     part_number: str
     price: str  # PKR
+    life_years: int  # the received laptops' default useful life (VMQA-81)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,7 +116,7 @@ class SoftwareProduct:
 
 
 LAPTOP = LaptopProduct(
-    "Dell Latitude 7450 business laptop", "laptop", "Dell", "LAT7450-14", "385000.00"
+    "Dell Latitude 7450 business laptop", "laptop", "Dell", "LAT7450-14", "385000.00", 4
 )
 OFFICE = SoftwareProduct(
     "Microsoft Office Professional Plus", "2024", "62000.00", manufacturer="Microsoft"
@@ -237,10 +238,14 @@ async def ensure_products(
                 "part_number": LAPTOP.part_number,
                 "price": LAPTOP.price,
                 "currency": "PKR",
+                "useful_life_years": LAPTOP.life_years,
             },
             idempotency=key("asset", "product", LAPTOP.name),
         )
         made.append(f"product {LAPTOP.name} {row['id']}")
+    else:
+        # A laptop product from a run before lives were seeded (VMQA-81): only its empty life.
+        made += await _laptop_life(admin)
     maker, maker_made = await _ensure_manufacturer(admin, key, OFFICE.manufacturer)
     made += maker_made
     titles = {t["name"]: t for t in await admin.all_pages("/api/v1/software/titles")}
@@ -269,6 +274,23 @@ async def ensure_products(
         )
         made.append(f"software title {OFFICE.name} {title['id']} given its maker")
     return made
+
+
+async def _laptop_life(admin: Any) -> list[str]:  # noqa: ANN401 - the seed's Api helper
+    """The laptop product's useful life when it has none; one with any life is left alone."""
+    for row in await admin.all_pages("/api/v1/assets/products"):
+        if row["name"] != LAPTOP.name or row.get("useful_life_years") is not None:
+            continue
+        if row.get("price") is None:  # money hidden from this reader: never overwrite blind
+            return []
+        await admin.call(
+            "PATCH",
+            f"/api/v1/assets/products/{row['id']}",
+            json={"useful_life_years": LAPTOP.life_years},
+            version=row["version"],
+        )
+        return [f"product {LAPTOP.name} {row['id']} given a {LAPTOP.life_years}-year life"]
+    return []
 
 
 async def _ensure_manufacturer(
