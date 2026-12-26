@@ -556,6 +556,8 @@ export const ur: LabelResource = {
   'errors.field.asset_batch_required': 'یہ شے بیچ کے ساتھ ٹریک ہوتی ہے: بیچ بتائیں۔',
   'errors.field.asset_booking_ends_before_start': 'اختتام آغاز کے بعد ہونا چاہیے۔',
   'errors.field.asset_booking_too_long': 'بکنگ زیادہ سے زیادہ {{days}} دن کی ہو سکتی ہے۔',
+  'errors.field.asset_currency_not_base':
+    '{{base}} استعمال کریں، جو آپ کی تنظیم کی بنیادی کرنسی ہے، تاکہ مجموعوں میں کرنسیاں نہ ملیں۔',
   'errors.field.asset_group_static': 'صرف متحرک گروپ کا فلٹر ہوتا ہے۔',
   'errors.field.asset_holder_not_found':
     'کوئی فعال فرد، شعبہ یا ایسا اثاثہ چنیں جو آپ دیکھ سکتے ہیں۔',
@@ -574,6 +576,8 @@ export const ur: LabelResource = {
     'یہ اثاثہ کسی کے پاس نہیں، اس لیے واپس لینے کو کچھ نہیں۔ اس کے بجائے اس کی حالت بدلیں۔',
   'errors.field.asset_overdue_state_unreachable':
     'ان پروڈکٹ اقسام کا کوئی لائف سائیکل اثاثے کو اس حالت میں نہیں لاتا۔ ایسی حالت چنیں جہاں پہنچا جا سکے۔',
+  'errors.field.asset_price_needed_in_base':
+    'قیمت {{base}} میں درج کریں: دوسری کرنسی کی رقم تبدیل نہیں کی جاتی۔',
   'errors.field.asset_product_not_consumable': 'قابلِ صرف قسم کی پروڈکٹ منتخب کریں۔',
   'errors.field.asset_product_not_found': 'یہ پروڈکٹ اب موجود نہیں۔',
   'errors.field.asset_product_type_cycle':

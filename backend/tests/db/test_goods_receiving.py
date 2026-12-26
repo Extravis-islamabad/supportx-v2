@@ -22,7 +22,7 @@ from app.modules.identity_access import subject_for
 from tests.db import test_incidents_api
 from tests.db.test_asset_stock_api import _consumable, _detail, _stock
 from tests.db.test_assets_api import _product
-from tests.db.test_incidents_api import Org, World
+from tests.db.test_incidents_api import CONSOLE, Org, World
 
 pytestmark = pytest.mark.db
 world = test_incidents_api.world  # the incident world fixture, reused
@@ -37,7 +37,7 @@ def _assets(org: Org, product: str, **changes: Any) -> procurement.AssetReceipt:
         "product_id": uuid.UUID(product),
         "quantity": 3,
         "unit_cost": Decimal("950.00"),
-        "currency": "PKR",
+        "currency": "USD",  # the tenant's base currency (D-253)
         "vendor_id": None,
         "cost_centre_id": None,
         "site_id": org.s1,
@@ -93,7 +93,7 @@ async def test_an_asset_line_makes_one_asset_per_unit_serials_in_order(world: Wo
     assert seen["product_id"] == laptop
     assert seen["site_id"] == str(a.s1)
     assert seen["purchase_order_id"] == str(receipt.purchase_order_id)
-    assert (seen["purchase_price"], seen["currency"]) == ("950.00", "PKR")
+    assert (seen["purchase_price"], seen["currency"]) == ("950.00", "USD")
     rows = await world.sql(
         "SELECT receipt_unit FROM assets WHERE tenant_id = $1 AND receipt_key = $2"
         " ORDER BY receipt_unit",
@@ -212,3 +212,30 @@ async def test_more_than_the_cap_of_assets_in_one_line_is_refused(world: World) 
         "receipt_too_many_assets",
         {"max": goods_receiving.ASSET_UNITS_MAX},
     )
+
+
+async def test_d253_an_order_in_another_currency_makes_its_assets_without_a_price(
+    world: World,
+) -> None:
+    """D-253 (Haider 12-26): receiving never refuses for the currency, and never puts a foreign
+    price on an asset: the assets are made unpriced in the order's currency, so the asset can say
+    "Bought in PKR: enter the price in USD"; the receipt keeps the order's own amount. A price
+    added later is refused in that currency, and taken in the base one."""
+    a = world.a
+    laptop = await _product(world, a, "laptop", f"Foreign {uuid.uuid4().hex[:6]}")
+    made = await _receive(world, _assets(a, laptop, currency="PKR", quantity=1))
+    assert len(made) == 1
+    seen = (await world.call("GET", f"/assets/{made[0].id}", a, a.admin)).json()
+    assert (seen["purchase_price"], seen["currency"]) == (None, "PKR")
+    priced = await world.call(
+        "PATCH", f"/assets/{seen['id']}", a, a.admin, json={"purchase_price": "900.00"},
+        headers={**CONSOLE, "If-Match": f'"{seen["version"]}"'},
+    )  # fmt: skip
+    assert priced.status_code == 422, priced.text
+    assert priced.json()["errors"][0]["code"] == "asset_currency_not_base"
+    in_base = await world.call(
+        "PATCH", f"/assets/{seen['id']}", a, a.admin,
+        json={"purchase_price": "900.00", "currency": "USD"},
+        headers={**CONSOLE, "If-Match": f'"{seen["version"]}"'},
+    )  # fmt: skip
+    assert in_base.status_code == 200, in_base.text

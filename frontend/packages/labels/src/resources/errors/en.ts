@@ -563,6 +563,8 @@ export const en = {
   'errors.field.asset_batch_required': 'This consumable is tracked in batches: name the batch.',
   'errors.field.asset_booking_ends_before_start': 'The end must be after the start.',
   'errors.field.asset_booking_too_long': 'A booking can last at most {{days}} days.',
+  'errors.field.asset_currency_not_base':
+    "Use {{base}}, your organisation's base currency, so totals never mix currencies.",
   'errors.field.asset_group_static': 'Only a dynamic group has a filter.',
   'errors.field.asset_holder_not_found':
     'Choose an active person, a department or an asset you can see.',
@@ -583,6 +585,8 @@ export const en = {
     'Nobody holds this asset, so there is nothing to take back. Change its state instead.',
   'errors.field.asset_overdue_state_unreachable':
     'No life cycle of these product types moves an asset to this state. Choose one it can reach.',
+  'errors.field.asset_price_needed_in_base':
+    "Enter the price in {{base}}: an amount in another currency isn't converted.",
   'errors.field.asset_product_not_consumable': 'Choose a product of a consumable type.',
   'errors.field.asset_product_not_found': 'This product no longer exists.',
   'errors.field.asset_product_type_cycle':
