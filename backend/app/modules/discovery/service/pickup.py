@@ -2,7 +2,8 @@
 
 A folder source's run reads one file, the oldest new one, from one of the folders the operator
 listed for the tenant:
-- **claim** (in the transaction that starts the run): look at the folder, leave out what is not a
+- **claim** (in the transaction that starts a scheduled run, or by the reader for a run someone
+  started by hand: the API never touches the folder): look at the folder, leave out what is not a
   finished plain file of the source's kind and what was seen before unchanged, read candidates
   one at a time, and claim the first whose checksum this source never imported. Same content
   under a new name is recorded as a duplicate, never imported again; a refused file is recorded
@@ -282,7 +283,13 @@ async def read_claimed(  # noqa: PLR0913 - the run, its source and the scan poli
     settings = settings or get_settings()
     file = await session.scalar(select(ImportPickupFile).where(ImportPickupFile.run_id == run.id))
     if file is None:
-        raise core.ReaderRefused(NO_FILE)
+        # "Run now": the run started without a file; claim the next one into it here, in the
+        # run's own transaction (a refusal fails the run and keeps what the look recorded).
+        claim = await claim_next(session, row, now=datetime.now(UTC), settings=settings)
+        if claim.file is None:
+            raise core.ReaderRefused(NO_FILE)
+        await attach(session, claim.file, run)
+        file = claim.file
     store = _store(settings, row)
     entry = rules.Entry(file.name, regular=True, size=file.size, mtime=file.mtime)
     try:

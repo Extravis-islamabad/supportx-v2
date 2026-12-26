@@ -172,8 +172,10 @@ async def _checked(
         if merged.get("connector") == rules.ConnectorKind.FOLDER:
             settings = merged.get("settings") or {}
             folder = settings.get("folder") if isinstance(settings, Mapping) else None
-            # Only a folder the operator listed for this tenant (D-248); never a path.
-            if folder is not None and folder not in pickup.offered(session):
+            # Only a folder the operator listed for this tenant (D-248); never a path. A value
+            # that isn't even a folder name has its own code (settings.folder invalid).
+            valid = isinstance(folder, str) and pickup_rules.FOLDER_NAME.fullmatch(folder)
+            if valid and folder not in pickup.offered(session):
                 problems.append(_problem("settings.folder", pickup_rules.FOLDER_NOT_OFFERED))
         if merged.get("connector") == rules.ConnectorKind.REST and not match_key:
             # A REST pull can't resume mid-read: a restart reads from row 1 again, and only the
