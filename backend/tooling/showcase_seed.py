@@ -403,12 +403,16 @@ SHOWCASE = Profile(
 # real person), each with their job on their profile; console users all (staff screens).
 _B = bank.DOMAIN
 BANK_ADMIN = SignIn(f"admin@{_B}", "Hina", "Rashid", ("tenant_admin", "technician"))
-BANK_BUYER = SignIn(f"buyer@{_B}", "Usman", "Siddiqui", ("technician",))
+# Haider 12-27: the buyer, storekeeper, contract manager and finance work only in purchasing,
+# stores, contracts and finance: no technician role (their custom roles open the console, D-129,
+# and they raise their own requests in the portal like anyone). See bank.drop_technician.
+BANK_BUYER = SignIn(f"buyer@{_B}", "Usman", "Siddiqui", ())
 BANK_APPROVER = SignIn(f"approver@{_B}", "Mariam", "Javed", ("technician",))
-BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ("technician",))
+BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ())
 BANK_ASSET_MANAGER = SignIn(f"assets@{_B}", "Sadia", "Pervez", ("technician",))
-BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ("technician",))
-BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ("technician",))
+BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ())
+BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ())
+BANK_BUSINESS_PEOPLE = (BANK_BUYER, BANK_STOREKEEPER, BANK_CONTRACT_MANAGER, BANK_FINANCE)
 _IT, _PROC, _FIN = "Information technology", "Procurement", "Finance"
 BANK = Profile(
     slug="bank",
@@ -1342,6 +1346,17 @@ async def ensure_placements(
             version=current["version"],
         )
         done.append("session limits")
+    # Haider 12-27: what technicians see, answered "group" (the default that applies anyway)
+    # while nobody has answered it, so the admin pages stop asking. An answer someone gave stays.
+    visibility = await api.call("GET", "/api/v1/access-settings")
+    if visibility.get("answered_at") is None:
+        await api.call(
+            "PUT",
+            "/api/v1/access-settings",
+            json={"technician_scope": "group"},
+            version=visibility["version"],
+        )
+        done.append("technician visibility: group")
     return done
 
 
@@ -1978,6 +1993,9 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
             if await bank.ensure_settings(admin):
                 report.purchasing.append("settings: PKR, Asia/Karachi")
             report.purchasing += await bank.ensure_roles(admin, profile.key, holders)
+            report.purchasing += await bank.drop_technician(
+                admin, {p.email: signed_in[p.email] for p in BANK_BUSINESS_PEOPLE}
+            )
             report.purchasing += await bank.ensure_cost_centres(
                 admin, profile.key, holders[procurement.FINANCE]
             )
