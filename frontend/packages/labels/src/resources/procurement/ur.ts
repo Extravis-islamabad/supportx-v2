@@ -310,6 +310,7 @@ export const ur: LabelResource = {
   'purchase_order.line.no_product.consumable': 'وصولی پر اسٹاک بڑھانے کے لیے استعمال کی شے چنیں۔',
   'purchase_order.line.no_product.software':
     'سافٹ ویئر ٹائٹل چنیں: وصولی پر لائسنس ٹائٹل کے لیے بنتے ہیں۔',
+  'purchase_order.line.no_product_tag': 'کوئی پروڈکٹ نہیں',
   'purchase_order.line.product': 'کیٹلاگ پروڈکٹ',
   'purchase_order.line.product_help':
     'اختیاری۔ پروڈکٹ کے ساتھ وصولی ریکارڈ بناتی ہے؛ فری ٹیکسٹ لائن صرف گنی جاتی ہے، اور سافٹ ویئر لائن کو اپنا ٹائٹل چاہیے۔',
@@ -366,6 +367,9 @@ export const ur: LabelResource = {
   'purchase_order.receive.serials_help':
     'ہر سطر میں ایک، ہر وصول شدہ اکائی کے لیے زیادہ سے زیادہ ایک۔',
   'purchase_order.receive.site': 'وصولی کی جگہ',
+  'purchase_order.receive.site_placeholder': 'سائٹ یا اسٹور روم چنیں',
+  'purchase_order.receive.site_required':
+    'چنیں کہ سامان کہاں پہنچا: استعمال کی اشیاء اسی سائٹ کے اسٹاک میں شامل ہوتی ہیں۔',
   'purchase_order.receive.stock_added_one': '{{count}} اسٹاک میں شامل',
   'purchase_order.receive.stock_added_other': '{{count}} اسٹاک میں شامل',
   'purchase_order.receive.title': '{{order}} کے مقابل سامان وصول کریں',

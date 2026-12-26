@@ -320,6 +320,7 @@ export const ar: LabelResource = {
   'purchase_order.line.no_product.consumable': 'اختر مادة استهلاكية ليُضاف المخزون عند الاستلام.',
   'purchase_order.line.no_product.software':
     'اختر عنوان برنامج: تُنشأ التراخيص لعنوان عند الاستلام.',
+  'purchase_order.line.no_product_tag': 'بلا منتج',
   'purchase_order.line.product': 'منتج من الكتالوج',
   'purchase_order.line.product_help':
     'اختياري. مع المنتج يُنشئ الاستلام السجلات؛ أما البند بنص حر فيُعدّ فقط، وبند البرنامج يحتاج إلى عنوانه.',
@@ -379,6 +380,9 @@ export const ar: LabelResource = {
   'purchase_order.receive.serials': 'الأرقام التسلسلية',
   'purchase_order.receive.serials_help': 'رقم في كل سطر، ورقم واحد على الأكثر لكل وحدة مستلمة.',
   'purchase_order.receive.site': 'مكان الاستلام',
+  'purchase_order.receive.site_placeholder': 'اختر موقعًا أو مخزنًا',
+  'purchase_order.receive.site_required':
+    'اختر مكان وصول البضائع: تُضاف المواد الاستهلاكية إلى مخزون ذلك الموقع.',
   'purchase_order.receive.stock_added_few': 'أُضيفت {{count}} وحدات إلى المخزون',
   'purchase_order.receive.stock_added_many': 'أُضيفت {{count}} وحدة إلى المخزون',
   'purchase_order.receive.stock_added_one': 'أُضيفت وحدة واحدة إلى المخزون',

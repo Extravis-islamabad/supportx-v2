@@ -310,6 +310,7 @@ export const en = {
     'Pick a consumable to have stock added when received.',
   'purchase_order.line.no_product.software':
     'Pick a software title: licences are made for a title when received.',
+  'purchase_order.line.no_product_tag': 'No product',
   'purchase_order.line.product': 'Catalogue product',
   'purchase_order.line.product_help':
     'Optional. With a product, receiving makes the records; a free-text line is only counted, and a software line needs its title.',
@@ -367,6 +368,9 @@ export const en = {
   'purchase_order.receive.serials': 'Serial numbers',
   'purchase_order.receive.serials_help': 'One per row, at most one per unit received.',
   'purchase_order.receive.site': 'Received at',
+  'purchase_order.receive.site_placeholder': 'Choose a site or stockroom',
+  'purchase_order.receive.site_required':
+    "Choose where the goods arrived: consumables are added to that site's stock.",
   'purchase_order.receive.stock_added_one': '{{count}} added to stock',
   'purchase_order.receive.stock_added_other': '{{count}} added to stock',
   'purchase_order.receive.title': 'Receive goods against {{order}}',

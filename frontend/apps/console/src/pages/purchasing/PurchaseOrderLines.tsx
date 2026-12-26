@@ -11,6 +11,7 @@ import {
   Progress,
   Select,
   Table,
+  Tooltip,
 } from 'antd';
 import { useState } from 'react';
 
@@ -84,7 +85,25 @@ export function PurchaseOrderLines({
             {
               key: 'item',
               title: t('purchase_order.column.item'),
-              render: (_, line) => <bdi>{line.item_text}</bdi>,
+              // Haider 12-27: a line that will make nothing when received says so on the order
+              // itself, before it is marked as ordered (not only in the receive dialog).
+              render: (_, line) => (
+                <Flex gap={8} align="center" wrap>
+                  <bdi>{line.item_text}</bdi>
+                  {!line.makes_records && PICKER_RIGHT[line.kind] !== undefined && (
+                    <Tooltip title={t(`purchase_order.line.no_product.${line.kind}`)}>
+                      <span>
+                        <ToneTag
+                          tone="warning"
+                          testId={`purchase-order-line-no-product-${line.id}`}
+                        >
+                          {t('purchase_order.line.no_product_tag')}
+                        </ToneTag>
+                      </span>
+                    </Tooltip>
+                  )}
+                </Flex>
+              ),
             },
             {
               key: 'kind',

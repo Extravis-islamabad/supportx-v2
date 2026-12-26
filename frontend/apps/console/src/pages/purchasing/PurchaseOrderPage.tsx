@@ -396,19 +396,24 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
                             content: <bdi dir="ltr">{money(order.subtotal)}</bdi>,
                             filled: true,
                           },
-                          {
-                            key: 'tax',
-                            label:
-                              order.tax_rate === null
-                                ? t('purchase_order.field.tax_amount')
-                                : t('purchase_order.tax_at', {
-                                    rate: new Intl.NumberFormat(locale, {
-                                      maximumFractionDigits: 2,
-                                    }).format(Number(order.tax_rate)),
-                                  }),
-                            content: <bdi dir="ltr">{money(order.tax_amount)}</bdi>,
-                            filled: true,
-                          },
+                          // Haider 12-27: an order with no tax shows no "Sales tax USD 0" line.
+                          ...(order.tax_rate === null && Number(order.tax_amount ?? 0) === 0
+                            ? []
+                            : [
+                                {
+                                  key: 'tax',
+                                  label:
+                                    order.tax_rate === null
+                                      ? t('purchase_order.field.tax_amount')
+                                      : t('purchase_order.tax_at', {
+                                          rate: new Intl.NumberFormat(locale, {
+                                            maximumFractionDigits: 2,
+                                          }).format(Number(order.tax_rate)),
+                                        }),
+                                  content: <bdi dir="ltr">{money(order.tax_amount)}</bdi>,
+                                  filled: true,
+                                },
+                              ]),
                           {
                             key: 'total',
                             label: t('purchase_order.field.total'),

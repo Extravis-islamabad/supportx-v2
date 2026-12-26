@@ -535,6 +535,10 @@ describe('The order page looks finished (VMQA-61) and warns before receiving (VM
     expect(screen.getByTestId('purchase-order-line-received-bar')).toBeTruthy();
     expect(screen.getByTestId('purchase-order-currency').textContent).toContain('PKR');
     expect(screen.getByTestId('purchase-order-currency').textContent).toMatch(/Pakistani rupee/i);
+    // Haider 12-27 (1): the free-text Asset line says "No product" on the order itself.
+    expect(screen.getByTestId(`purchase-order-line-no-product-${LINE}`).textContent).toBe(
+      'No product',
+    );
   });
 
   it('the receive dialog says a free-text Asset line makes no asset, before Receive', async () => {
@@ -630,5 +634,61 @@ describe('The order page looks finished (VMQA-61) and warns before receiving (VM
       item_text: 'Latitude 5450 laptop',
       product_id: PRODUCT,
     });
+  });
+
+  it('an order with no tax shows no tax line (Haider 12-27 (3))', async () => {
+    api(BUYER, { ...approved, tax_rate: null, tax_amount: '0.00', total: order.subtotal });
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    const totals = await screen.findByTestId('purchase-order-totals');
+    expect(totals.textContent).not.toContain('Sales tax');
+    expect(totals.textContent).toContain('Total');
+  });
+
+  it('a delivery with a consumable needs its site before Receive (Haider 12-27 (2))', async () => {
+    const CABLES = 'a0000000-0000-7000-8000-0000000000d9';
+    const ordered = {
+      ...order,
+      status: 'ordered',
+      lines: [
+        {
+          ...line,
+          id: CABLES,
+          kind: 'consumable',
+          item_text: 'HDMI cable',
+          product_id: CABLES,
+          makes_records: true,
+        },
+      ],
+      actions: order.actions.map((a) => ({ ...a, allowed: false })),
+    };
+    const fake = consoleApi({
+      me: fakeSession(
+        { roles: ['tenant_admin'] },
+        { permissions: [...fakePermissions('tenant_admin'), ...grants(['view', 'receive'])] },
+      ),
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    await screen.findByTestId('purchase-order-receive-dialog');
+    expect(screen.getByText('Choose a site or stockroom')).toBeTruthy(); // the placeholder
+    fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
+    expect(
+      await screen.findByText(
+        "Choose where the goods arrived: consumables are added to that site's stock.",
+      ),
+    ).toBeTruthy();
+    expect(fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/receipts`)).toHaveLength(
+      0,
+    );
   });
 });

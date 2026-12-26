@@ -66,6 +66,9 @@ export function ReceiveGoodsDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const orderLines = useMemo(() => order.lines ?? [], [order.lines]);
   const waiting = useMemo(() => waitingLines(orderLines), [orderLines]);
+  // Stock rises at a site, so a delivery with a consumable needs one (the server's
+  // receipt_site_required); otherwise the site is optional (Haider 12-27: say which).
+  const needsSite = waiting.some((line) => line.kind === 'consumable');
   const initial: Draft = {
     lines: Object.fromEntries(waiting.map((l) => [l.id, { quantity: open(l), serials: '' }])),
     site_id: order.deliver_site_id ?? null,
@@ -205,10 +208,17 @@ export function ReceiveGoodsDialog({
             name="site_id"
             label={t('purchase_order.receive.site')}
             style={{ flex: '1 1 220px' }}
+            required={needsSite}
+            rules={
+              needsSite
+                ? [{ required: true, message: t('purchase_order.receive.site_required') }]
+                : []
+            }
           >
             <Select
               allowClear
               showSearch
+              placeholder={t('purchase_order.receive.site_placeholder')}
               optionFilterProp="label"
               data-testid="purchase-order-receive-site"
               options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
