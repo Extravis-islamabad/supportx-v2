@@ -7,8 +7,9 @@ screens, versions and the rest of REQ-CAT. Rules return codes (the labels say th
 
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any
 
@@ -1057,3 +1058,67 @@ def request_again(questions: Sequence[Question], answers: Mapping[str, Any]) -> 
 
 # The field-problem codes this module adds for item forms (tests/test_error_labels.py reads them).
 FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section", "too_many_rows", "not_visible"})
+
+
+class LinkOnlyRefusal(StrEnum):
+    """Why an item may not allow approval from a link without signing in (D-244, Haider 12-25)."""
+
+    NOT_SERVICE = "link_only_not_service"
+    FULFILMENT_STEPS = "link_only_fulfilment_steps"  # a task may grant access; a handover, an asset
+    WORKFLOW = "link_only_workflow"  # a workflow may grant access anywhere, and can change later
+    HAS_COST = "link_only_has_cost"
+    # "Once, for you only" means one person: never a group, an answer the requester chooses, or
+    # owners that may be several people (lane C, 12-25).
+    APPROVERS = "link_only_approvers"
+
+
+# The approvers that resolve to one person the requester doesn't choose (D-244).
+LINK_ONLY_APPROVERS = frozenset(
+    {
+        ApproverKind.PERSON,
+        ApproverKind.REQUESTED_FOR_MANAGER,
+        ApproverKind.MANAGER_OF_MANAGER,
+        ApproverKind.DEPARTMENT_HEAD,
+    }
+)
+
+
+def _costs(value: object) -> bool:
+    """Above zero, or not readable as an amount (fail closed)."""
+    if value is None or value == "":
+        return False
+    try:
+        return Decimal(str(value)) != 0
+    except (InvalidOperation, ValueError):
+        return True
+
+
+def link_only_refusals(  # noqa: PLR0913 - each fact the rule reads, explicit
+    *,
+    kind: str,
+    plan_steps: int,
+    has_workflow: bool,
+    price: object,
+    internal_cost: object,
+    option_prices: Iterable[object],
+    approvers: Iterable[ApproverKind],
+) -> tuple[LinkOnlyRefusal, ...]:
+    """What stops an item allowing link-only approval; empty when it may (D-244).
+
+    No item is low-risk by default: an admin marks one, and the server refuses the mark on an
+    item that issues an asset, grants access or privileges, or costs anything. Nothing on an item
+    says "grants access", so any fulfilment step or workflow counts as one (the coordinator,
+    12-25: fail closed). Checked when the item is saved and again when a link is used.
+    """
+    found: list[LinkOnlyRefusal] = []
+    if kind != "service":
+        found.append(LinkOnlyRefusal.NOT_SERVICE)
+    if plan_steps:
+        found.append(LinkOnlyRefusal.FULFILMENT_STEPS)
+    if has_workflow:
+        found.append(LinkOnlyRefusal.WORKFLOW)
+    if _costs(price) or _costs(internal_cost) or any(_costs(p) for p in option_prices):
+        found.append(LinkOnlyRefusal.HAS_COST)
+    if any(a not in LINK_ONLY_APPROVERS for a in approvers):
+        found.append(LinkOnlyRefusal.APPROVERS)
+    return tuple(found)

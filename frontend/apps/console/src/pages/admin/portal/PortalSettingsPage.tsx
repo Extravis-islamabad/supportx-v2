@@ -131,7 +131,6 @@ export function PortalSettingsPage() {
       hideDefault: catalog.data?.hide_default_incident_template ?? false,
       onBehalf: requests.data?.on_behalf_scope ?? 'same_department',
       approvalsHidden: requests.data?.approvals_hidden_from_requesters ?? false,
-      approvalsSignIn: requests.data?.approvals_require_sign_in ?? false,
       sources: portal.data?.search_sources ?? [],
       profileEditing: portal.data?.profile_editing ?? false,
       reminders: portal.data?.requester_reminders ?? false,
@@ -196,9 +195,6 @@ export function PortalSettingsPage() {
         ...(changed.approvalsHidden === undefined
           ? {}
           : { approvals_hidden_from_requesters: changed.approvalsHidden }),
-        ...(changed.approvalsSignIn === undefined
-          ? {}
-          : { approvals_require_sign_in: changed.approvalsSignIn }),
       };
       if (Object.keys(forRequests).length > 0) {
         await requestChange.mutateAsync({ body: forRequests, version: sr.version });
@@ -329,20 +325,6 @@ export function PortalSettingsPage() {
               checked={draft.approvalsHidden}
               onChange={(on) => {
                 set({ approvalsHidden: on });
-              }}
-            />
-          </Setting>
-          <Setting
-            name={t('portal_settings.approvals_sign_in')}
-            hint={t('portal_settings.approvals_sign_in_hint')}
-            testId="ps-approvals-sign-in"
-          >
-            <Switch
-              disabled={!writable}
-              aria-label={t('portal_settings.approvals_sign_in')}
-              checked={draft.approvalsSignIn}
-              onChange={(on) => {
-                set({ approvalsSignIn: on });
               }}
             />
           </Setting>

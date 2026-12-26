@@ -43,6 +43,9 @@ export const en = {
     'Turned off for the whole organisation in Notification rules, so it is off for this group too.',
   'group_notifications.updated_warning':
     'Every update notifies the whole audience you choose (a burst of edits within ten minutes sends one message).',
+  'notice.approval_link.link_only':
+    'The link works once, for you only. You can decide from it without signing in.',
+  'notice.approval_link.sign_in': 'The link works once, for you only, after you sign in.',
   'notice.custom_field.seal_opening': 'Opening values',
   'notice.custom_field.seal_sealing': 'Sealing values',
   'notice.sign_in_secret.days_1': 'runs out within a day',
@@ -440,7 +443,7 @@ export const en = {
   'notification_template.change.approval_fallback.subject':
     'No approver: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.approval_requested.body':
-    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only.',
+    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
   'notification_template.change.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.change.approval_requested.subject':
@@ -610,7 +613,7 @@ export const en = {
   'notification_template.incident.approval_rejected.subject':
     'Approval rejected: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.approval_requested.body':
-    'Hello {{ recipient.name }},\n\nIncident {{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only.',
+    'Hello {{ recipient.name }},\n\nIncident {{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
   'notification_template.incident.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.incident.approval_requested.subject':
@@ -997,7 +1000,7 @@ export const en = {
   'notification_template.service_request.approval_fallback.subject':
     'Approval waiting: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\n{{ service_request.answers }}\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
+    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\n{{ service_request.answers }}\n\nApprove or reject: {{ approval_link }}\n\n{{ approval_note }}',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -1137,6 +1140,7 @@ export const en = {
   'notification_variable.actor.name': 'Changed by › Name',
   'notification_variable.approval.comment': 'Approval › Comment',
   'notification_variable.approval_link': 'Approval › Link',
+  'notification_variable.approval_note': 'Approval › Link note',
   'notification_variable.article.comment': 'Article › Reader’s comment',
   'notification_variable.article.expires_on': 'Article › Expiry date',
   'notification_variable.article.reason': 'Article › Reason',

@@ -536,6 +536,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ClarificationState": "approval_clarification_state",
     "EscalationTarget": "approval_escalate_to",
     "RestartOn": "restart_on",  # WP-047a S3b (REQ-SR-041)
+    "LinkOnlyRefusal": "errors.field",  # D-244: the editor shows the save refusal's own message
     # catalog administration (WP-031)
     "ItemKind": "catalog_item_kind",
     "ItemStatus": "catalog_item_status",

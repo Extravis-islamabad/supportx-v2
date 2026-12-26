@@ -40,6 +40,7 @@ from app.modules import service_catalog
 from app.modules.audit import WORKER
 from app.modules.audit import record as record_audit
 from app.modules.identity_access import Subject, person_placement
+from app.modules.service_catalog import link_only_allowed
 from app.modules.work_items.domain import approval_reminders as rules_reminders
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain import request_stages as progression
@@ -1028,10 +1029,27 @@ class ApprovalLinkHandler:
 
     feature = SERVICE_REQUEST.feature
 
-    async def sign_in_required(self, session: AsyncSession) -> bool:
-        """The tenant's "require sign-in for approvals" (D-132; off by default), read now."""
-        cat = await config.load(session, TYPES[WorkItemTypeCode.SERVICE_REQUEST])
-        return cat.approvals_require_sign_in
+    async def sign_in_required(self, session: AsyncSession, object_id: uuid.UUID) -> bool:
+        """Sign-in, unless this is a service request from an item allowed link-only (D-244).
+
+        Haider 12-25: no item is low-risk by default; an admin marks one, and the catalogue
+        refuses the mark on an item that issues an asset, grants access or costs anything, and
+        re-checks the version the request was raised on and the live item now. A purchase order,
+        a disposal, a change, any other kind, and anything missing always ask for sign-in. D-132's
+        `approvals_require_sign_in` is no longer read: a tenant that had it on keeps sign-in, and
+        one that had it off gets sign-in too, except on the items an admin marks.
+        """
+        row = await session.get(WorkItemApproval, object_id)
+        if row is None or row.deleted_at is not None or row.subject_kind != WORK_ITEM_KIND:
+            return True
+        record = await session.get(WorkItem, row.work_item_id)
+        if record is None or record.deleted_at is not None:
+            return True
+        if record.type != WorkItemTypeCode.SERVICE_REQUEST.value:
+            return True
+        return not await link_only_allowed(
+            session, record.catalog_item_id, record.catalog_item_version
+        )
 
     async def version_of(self, session: AsyncSession, object_id: uuid.UUID) -> int | None:
         """The approval's version; None once it is no longer pending or is gone."""
