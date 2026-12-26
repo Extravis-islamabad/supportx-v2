@@ -688,7 +688,7 @@ export const en = {
   'trusted_certificates.full': 'The list is full (20 certificates). Remove one to upload another.',
   'trusted_certificates.intro':
     "Your organisation's own certificate authorities. Every connection SupportX makes to your servers (mail, directories, imports, webhooks, monitoring) trusts them as well as the public ones. Certificate checks are never turned off.",
-  'trusted_certificates.issued_by': 'Issued by',
+  'trusted_certificates.issued_by': 'Issued by:',
   'trusted_certificates.load_failed':
     "The trusted certificates couldn't be loaded, so this page can't show what is trusted. Try again.",
   'trusted_certificates.none':

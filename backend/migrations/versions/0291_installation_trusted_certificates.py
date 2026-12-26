@@ -19,7 +19,7 @@ Expand only, no data step. The downgrade drops the table: it holds no business d
 uploads the certificates again (the operator's `supportx trust apply` keeps Keycloak's copy).
 
 Revision ID: 0291
-Revises: 0288 (D-245 part 1, main's head; re-pointed again at its queue turn)
+Revises: 0289 (VMQA-55 PR B, main's head at this migration's queue turn)
 Created: 2026-12-25
 """
 
@@ -36,7 +36,7 @@ from migrations.helpers import (
 )
 
 revision: str = "0291"
-down_revision: str | None = "0288"  # main's head (D-245 part 1); re-pointed again at its turn
+down_revision: str | None = "0289"  # main's head at its queue turn (VMQA-55 PR B)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
