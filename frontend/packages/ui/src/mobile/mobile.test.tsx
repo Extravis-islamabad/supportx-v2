@@ -58,6 +58,34 @@ describe('ScanField', () => {
     expect(scans).toEqual(['SN-0001', 'SN-0002']); // trimmed; an empty Enter is no scan
   });
 
+  it('as a find field (VMQA-67): typing filters, a scan keeps its text, the clear button empties', () => {
+    const scans: string[] = [];
+    const typed: string[] = [];
+    render(
+      <AppearanceProvider>
+        <ScanField
+          label="Order"
+          placeholder="Scan or type an order number or title"
+          keepAfterScan
+          onScan={(code) => scans.push(code)}
+          onType={(text) => typed.push(text)}
+        />
+      </AppearanceProvider>,
+    );
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Order' });
+    expect(field.placeholder).toBe('Scan or type an order number or title');
+    fireEvent.change(field, { target: { value: 'po-142 ' } });
+    fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    fireEvent.keyUp(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(scans).toEqual(['po-142']);
+    expect(field.value).toBe('po-142'); // what it found stays shown
+    const clear = field.parentElement?.querySelector('.ant-input-clear-icon');
+    if (!(clear instanceof HTMLElement)) throw new Error('no clear button');
+    fireEvent.click(clear);
+    expect(field.value).toBe('');
+    expect(typed).toEqual(['po-142 ', '']);
+  });
+
   it('always offers the camera; it explains, and keeps typing, when the camera cannot start', async () => {
     // jsdom is not a secure context with a camera: the plain-http / untrusted-certificate case.
     render(
