@@ -662,13 +662,15 @@ jobs:
           include-hidden-files: true
           retention-days: 1
           if-no-files-found: error
+      # Only the nightly combines them (below), so only the nightly keeps them: every shard of
+      # every PR and queue run uploading one filled the artifact store (Haider, 12-25).
       - name: Keep this shard's file timings (to refresh tests/shard_weights.json)
-        if: ${{ steps.changes.outputs.run == 'true' && (!cancelled()) }}
+        if: ${{ github.event_name == 'schedule' && steps.changes.outputs.run == 'true' && (!cancelled()) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-timings-${{ matrix.shard }}
           path: ${{ runner.temp }}/timings.json
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: warn
       - name: NATS logs on failure
         if: ${{ steps.changes.outputs.run == 'true' && (failure()) }}
