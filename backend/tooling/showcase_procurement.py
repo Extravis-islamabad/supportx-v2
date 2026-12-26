@@ -81,12 +81,24 @@ class DemoContract:
     # term and lead times instead of days from the run; None keeps the relative ones above.
     term: tuple[date, date] | None = None
     reminder_days: tuple[int, ...] | None = None
+    # VMQA-83: the serial numbers of the seed's own assets it covers, so the asset's Contracts tab
+    # shows its support and warranty. Empty when the seed has nothing real for it to cover.
+    covers: tuple[str, ...] = ()
 
+
+# The showcase's laptops by serial (showcase_assets.ASSETS; this module never imports it).
+LAPTOPS = ("5CG3471KQ2", "5CG3471KR7", "5CG3471KT1")
 
 CONTRACTS = (
     # Renews within 30 days: the reminder card and the "Renews in N days" tag show (REQ-CON-006).
     DemoContract(
-        "Dell ProSupport for branch laptops", "support", "Dell Technologies", 345, 20, "16000.00"
+        "Dell ProSupport for branch laptops",
+        "support",
+        "Dell Technologies",
+        345,
+        20,
+        "16000.00",
+        covers=LAPTOPS,
     ),
     # Auto-renews for 12 months at its end (REQ-CON-008).
     DemoContract(
@@ -101,6 +113,17 @@ CONTRACTS = (
     # With Dell, the vendor the demo's purchase orders go to.
     DemoContract(
         "PowerEdge server maintenance", "maintenance", "Dell Technologies", 30, 335, "8000.00"
+    ),
+    # VMQA-83: a warranty on two of the laptops (three years from purchase), so warranty terms
+    # show from the asset, not only the asset's own warranty date.
+    DemoContract(
+        "Latitude 7440 laptop warranty",
+        "warranty",
+        "Dell Technologies",
+        300,
+        795,
+        "900.00",
+        covers=LAPTOPS[:2],
     ),
 )
 
@@ -186,4 +209,41 @@ async def ensure_contracts(  # noqa: PLR0913 - the tenant's own lists, defaultin
             json={},
             version=contract["version"],
         )
+    return made
+
+
+async def ensure_coverage(
+    admin: _Api,
+    assets_by_serial: Mapping[str, str],
+    contracts: tuple[DemoContract, ...] = CONTRACTS,
+) -> list[str]:
+    """What each contract covers (VMQA-83), add-only: an asset already covered is left as it is.
+
+    `assets_by_serial`: the seed's OWN assets (serial -> id), so a contract never covers an asset
+    someone else made. A serial with no such asset is skipped; nothing is ever removed.
+    """
+    have = {c["name"]: c for c in await admin.all_pages("/api/v1/procurement/contracts")}
+    made: list[str] = []
+    for spec in contracts:
+        contract = have.get(spec.name)
+        wanted = [assets_by_serial[s] for s in spec.covers if s in assets_by_serial]
+        if contract is None or not wanted:
+            continue
+        page = await admin.call(
+            "GET",
+            f"/api/v1/procurement/contracts/{contract['id']}/items",
+            params={"kind": "asset", "limit": 100},
+        )
+        covered = {str(item["id"]) for item in page["items"]}
+        add = [asset for asset in wanted if asset not in covered]
+        if not add:
+            continue
+        current = await admin.call("GET", f"/api/v1/procurement/contracts/{contract['id']}")
+        await admin.call(
+            "POST",
+            f"/api/v1/procurement/contracts/{contract['id']}/items",
+            json={"kind": "asset", "add": add},
+            version=current["version"],
+        )
+        made.append(f"coverage {spec.name} +{len(add)} assets")
     return made

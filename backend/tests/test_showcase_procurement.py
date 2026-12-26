@@ -46,5 +46,21 @@ def test_vmqa_65_showcase_contract_costs_are_in_its_base_currency_usd() -> None:
     """A contract's cost is in the tenant's base currency: USD on the showcase, so a support
     contract reads 16,000, never 4,500,000 rupees shown as dollars (VMQA-65, option A)."""
     costs = [Decimal(c.cost) for c in procurement.CONTRACTS]
-    assert costs == [Decimal("16000.00"), Decimal("67000.00"), Decimal("8000.00")]
+    assert costs == [
+        Decimal("16000.00"),
+        Decimal("67000.00"),
+        Decimal("8000.00"),
+        Decimal("900.00"),  # the laptop warranty (VMQA-83)
+    ]
     assert all(cost < Decimal(100_000) for cost in costs)  # sized in USD, not PKR
+
+
+def test_vmqa_83_the_support_and_warranty_contracts_cover_the_seeds_own_laptops() -> None:
+    from tooling import showcase_assets as assets  # noqa: PLC0415 - this test only
+
+    laptops = {a.serial for a in assets.ASSETS if a.product == assets.PRODUCTS[0].name}
+    assert set(procurement.LAPTOPS) == laptops
+    covering = {c.type_api_name: set(c.covers) for c in procurement.CONTRACTS if c.covers}
+    assert covering["support"] == laptops
+    assert covering["warranty"]
+    assert covering["warranty"] <= laptops
