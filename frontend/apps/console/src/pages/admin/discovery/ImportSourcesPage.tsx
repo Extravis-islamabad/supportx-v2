@@ -23,7 +23,9 @@ import {
   discoveryKeys,
   targetFields,
   useImportSourceChange,
+  useImportPickupFolders,
   useImportSourceCredential,
+  useImportSourcePickupFiles,
   useImportSourceRunAs,
   useImportSourceRuns,
   useImportSources,
@@ -31,6 +33,7 @@ import {
   useRunImportSourceNow,
   useSetImportSourceCredential,
   useSetImportSourceRunAsRole,
+  type ImportPickupFile,
   type ImportSource,
   type ImportSourceInput,
   type ImportSourceRun,
@@ -55,7 +58,7 @@ import {
 // it runs, as its own identity "Import: <name>". `discovery.view` reads; `discovery.manage`
 // changes, sets the credential and gives the identity roles. Live: `discovery.sources_changed`.
 
-const CONNECTORS = ['rest', 'file_drop'] as const;
+const CONNECTORS = ['rest', 'file_drop', 'folder'] as const;
 const MODES = ['add_update', 'add', 'update'] as const;
 // Minutes between runs (60 to 10 080 on the server); null runs only when asked.
 const SCHEDULES = [null, 60, 360, 1440, 10080] as const;
@@ -145,6 +148,21 @@ function restSettings(rest: RestPull): Record<string, unknown> {
   };
 }
 
+/** The settings saved for the draft's connector: only its own keys (the server's closed list). */
+function settingsOf(draft: Draft): Record<string, unknown> {
+  if (draft.connector === 'file_drop') return { ...draft.drop, url: draft.drop.url.trim() };
+  if (draft.connector === 'folder') {
+    const { format, header_row, encoding } = draft.drop;
+    return {
+      ...(draft.folder === null ? {} : { folder: draft.folder }),
+      format,
+      header_row,
+      encoding,
+    };
+  }
+  return restSettings(draft.rest);
+}
+
 const CREDENTIAL_TYPES = ['api_token', 'client_secret', 'password'] as const;
 const STATUS_TONE: Record<string, Tone> = {
   queued: 'default',
@@ -189,6 +207,9 @@ interface Draft {
   enabled: boolean;
   drop: FileDrop;
   rest: RestPull;
+  // D-248: a folder source names one of the folders the operator listed (never a path); its
+  // format, header row and encoding are a file drop's (`drop`, without the address).
+  folder: string | null;
 }
 
 function draftOf(row: ImportSource | null): Draft {
@@ -203,6 +224,7 @@ function draftOf(row: ImportSource | null): Draft {
     enabled: row?.enabled ?? true,
     drop: fileDropOf(row?.settings),
     rest: restPullOf(row?.settings),
+    folder: typeof row?.settings.folder === 'string' ? row.settings.folder : null,
   };
 }
 
@@ -381,10 +403,7 @@ function SourceDialog({
       schedule_minutes: draft.schedule_minutes,
       enabled: draft.enabled,
       scope: row?.scope ?? {},
-      settings:
-        draft.connector === 'file_drop'
-          ? { ...draft.drop, url: draft.drop.url.trim() }
-          : restSettings(draft.rest),
+      settings: settingsOf(draft),
     };
     const done = {
       onSuccess: () => {
@@ -525,6 +544,23 @@ function SourceDialog({
               set({ drop: { ...draft.drop, ...drop } });
             }}
           />
+        )}
+        {draft.connector === 'folder' && (
+          <>
+            <PickupFolderField
+              folder={draft.folder}
+              onChange={(folder) => {
+                set({ folder });
+              }}
+            />
+            <FileDropFields
+              drop={draft.drop}
+              withAddress={false}
+              onChange={(drop) => {
+                set({ drop: { ...draft.drop, ...drop } });
+              }}
+            />
+          </>
         )}
         <Form.Item label={t('discovery.field.mapping')} extra={t('discovery.mapping.help')}>
           <Flex vertical gap={6} data-testid="import-source-mapping">
@@ -715,34 +751,82 @@ function RestFields({
   );
 }
 
+/** D-248: the folder, by the name the operator gave it; the server never sends where it is. */
+function PickupFolderField({
+  folder,
+  onChange,
+}: {
+  folder: string | null;
+  onChange: (folder: string | null) => void;
+}) {
+  const t = useLabel();
+  const folders = useImportPickupFolders();
+  const names = folders.data?.names ?? [];
+  if (folders.isSuccess && names.length === 0) {
+    return (
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBlockEnd: 16 }}
+        message={t('discovery.folder.none')}
+        data-testid="import-source-no-folders"
+      />
+    );
+  }
+  return (
+    <Form.Item
+      label={t('discovery.field.folder')}
+      htmlFor="import-source-folder"
+      extra={t('discovery.field.folder_help')}
+      required
+    >
+      <Select
+        id="import-source-folder"
+        loading={folders.isLoading}
+        value={folder ?? undefined}
+        options={names.map((name) => ({ value: name, label: <bdi>{name}</bdi> }))}
+        onChange={(name: string) => {
+          onChange(name);
+        }}
+        data-testid="import-source-folder"
+      />
+    </Form.Item>
+  );
+}
+
 function FileDropFields({
   drop,
   onChange,
+  withAddress = true,
 }: {
   drop: FileDrop;
   onChange: (drop: Partial<FileDrop>) => void;
+  /** False for a folder source (D-248): the same file settings, no address. */
+  withAddress?: boolean;
 }) {
   const t = useLabel();
   return (
     <Flex vertical data-testid="import-source-file-drop">
-      <Form.Item
-        label={t('discovery.field.url')}
-        htmlFor="import-source-url"
-        extra={t('discovery.field.url_help')}
-        required
-      >
-        <Input
-          id="import-source-url"
-          dir="ltr"
-          inputMode="url"
-          count={lengthLimit(2048)}
-          value={drop.url}
-          onChange={(event) => {
-            onChange({ url: event.target.value });
-          }}
-          data-testid="import-source-url"
-        />
-      </Form.Item>
+      {withAddress && (
+        <Form.Item
+          label={t('discovery.field.url')}
+          htmlFor="import-source-url"
+          extra={t('discovery.field.url_help')}
+          required
+        >
+          <Input
+            id="import-source-url"
+            dir="ltr"
+            inputMode="url"
+            count={lengthLimit(2048)}
+            value={drop.url}
+            onChange={(event) => {
+              onChange({ url: event.target.value });
+            }}
+            data-testid="import-source-url"
+          />
+        </Form.Item>
+      )}
       <Flex gap={12} wrap>
         <Form.Item
           label={t('discovery.field.format')}
@@ -896,9 +980,11 @@ function SourceDrawer({
             </Flex>
           </Card>
         )}
-        {manage && <CredentialCard row={row} />}
+        {/* A folder is the operator's, on the server: nothing to sign in to (D-248). */}
+        {manage && row.connector !== 'folder' && <CredentialCard row={row} />}
         <RunAsCard row={row} manage={manage} />
         <RunsCard row={row} />
+        {row.connector === 'folder' && <PickupFilesCard row={row} />}
       </Flex>
     </Drawer>
   );
@@ -1037,7 +1123,10 @@ function RunsCard({ row }: { row: ImportSource }) {
             render: (_: unknown, run: ImportSourceRun) => (
               <Flex vertical gap={2}>
                 <ToneTag tone={STATUS_TONE[run.status] ?? 'default'}>
-                  {t(`import_status.${run.status}`)}
+                  {/* A folder run waits up to 30 s for the worker's look (D-248): say so. */}
+                  {row.connector === 'folder' && run.status === 'queued'
+                    ? t('discovery.runs.waiting_folder')
+                    : t(`import_status.${run.status}`)}
                 </ToneTag>
                 {run.failure !== null && (
                   <Typography.Text type="danger">{t(`errors.${run.failure}`)}</Typography.Text>
@@ -1055,6 +1144,67 @@ function RunsCard({ row }: { row: ImportSource }) {
                 failed: run.failed,
                 review: run.needs_review,
               }),
+          },
+        ]}
+      />
+    </Card>
+  );
+}
+
+const PICKUP_TONE: Record<string, Tone> = {
+  claimed: 'info',
+  imported: 'success',
+  checked: 'success',
+  failed: 'error',
+  refused: 'error',
+  duplicate: 'default',
+};
+
+/** D-248: the files a folder source read, newest first; live with the sources (IDs only). */
+function PickupFilesCard({ row }: { row: ImportSource }) {
+  const t = useLabel();
+  const dates = useDateTime();
+  const files = useImportSourcePickupFiles(row.id);
+  return (
+    <Card size="small" title={t('discovery.files.title')}>
+      <Table<ImportPickupFile>
+        size="small"
+        rowKey="id"
+        pagination={false}
+        loading={files.isLoading}
+        dataSource={files.data ?? []}
+        scroll={{ x: 'max-content' }}
+        locale={{ emptyText: <Empty description={t('discovery.files.none')} /> }}
+        data-testid="import-source-pickup-files"
+        columns={[
+          {
+            key: 'when',
+            title: t('discovery.runs.when'),
+            render: (_: unknown, file: ImportPickupFile) => dates.format(file.created_at),
+          },
+          {
+            key: 'name',
+            title: t('discovery.files.name'),
+            render: (_: unknown, file: ImportPickupFile) => <bdi>{file.name}</bdi>,
+          },
+          {
+            key: 'outcome',
+            title: t('discovery.files.outcome'),
+            render: (_: unknown, file: ImportPickupFile) => (
+              <Flex vertical gap={2}>
+                <ToneTag tone={PICKUP_TONE[file.outcome] ?? 'default'}>
+                  {t(`import_pickup_outcome.${file.outcome}`)}
+                </ToneTag>
+                {file.code !== null && (
+                  <Typography.Text type="secondary">{t(`errors.${file.code}`)}</Typography.Text>
+                )}
+                {file.archived_at !== null && (
+                  <Typography.Text type="secondary">
+                    {t('discovery.files.archived')}
+                  </Typography.Text>
+                )}
+              </Flex>
+            ),
           },
         ]}
       />

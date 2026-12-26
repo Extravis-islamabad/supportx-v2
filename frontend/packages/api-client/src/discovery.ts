@@ -13,6 +13,7 @@ export type ImportSourceRun = components['schemas']['ImportSourceRunOut'];
 export type ImportSourceCredential = components['schemas']['ImportSourceCredentialOut'];
 export type ImportSourceCredentialInput = components['schemas']['ImportSourceCredentialIn'];
 export type ImportTarget = components['schemas']['ImportTargetOut'];
+export type ImportPickupFile = components['schemas']['PickupFileOut'];
 
 /** One field of an import target, as the core describes it (ADR-061 §5). */
 export interface ImportTargetField {
@@ -29,6 +30,8 @@ export const discoveryKeys = {
   runAs: (id: string) => ['discovery', 'run-as', id] as const,
   runs: (id: string) => ['discovery', 'runs', id] as const,
   targets: ['discovery', 'targets'] as const,
+  pickupFolders: ['discovery', 'pickup-folders'] as const,
+  pickupFiles: (id: string) => ['discovery', 'pickup-files', id] as const,
 };
 
 /** The tenant's live sources, by name. */
@@ -209,5 +212,28 @@ export function useRunImportSourceNow() {
       ),
     onSettled: (_data, _error, { id }) =>
       void queryClient.invalidateQueries({ queryKey: discoveryKeys.runs(id) }),
+  });
+}
+
+/** The folders a folder source may read (D-248): the names the operator listed for this tenant. */
+export function useImportPickupFolders(enabled = true) {
+  return useQuery({
+    queryKey: discoveryKeys.pickupFolders,
+    queryFn: () => call(api.GET('/api/v1/discovery/sources/pickup-folders')),
+    enabled,
+  });
+}
+
+/** The files a folder source read, newest first, with what became of each (D-248). */
+export function useImportSourcePickupFiles(id: string, enabled = true) {
+  return useQuery({
+    queryKey: discoveryKeys.pickupFiles(id),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/discovery/sources/{source_id}/pickup-files', {
+          params: { path: { source_id: id }, query: { limit: 20 } },
+        }),
+      ),
+    enabled,
   });
 }

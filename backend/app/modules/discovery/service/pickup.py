@@ -336,7 +336,8 @@ async def finish(
         file.outcome = "imported"
     else:
         file.outcome = "failed"
-        file.code = run.failure if status == core.ImportRunStatus.FAILED else status
+        # The run's labelled failure; a cancelled run has none (its status says it all).
+        file.code = run.failure if status == core.ImportRunStatus.FAILED else None
     settings = settings or get_settings()
     if file.outcome == "imported" and settings.import_pickup_archive:
         file.archived_at = await _archived(settings, row, file)
