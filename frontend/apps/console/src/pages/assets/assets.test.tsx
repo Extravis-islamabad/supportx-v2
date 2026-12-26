@@ -225,11 +225,19 @@ describe('console: assets', () => {
     const note = await screen.findByTestId('asset-currency-other');
     expect(note.textContent).toContain('Bought in PKR: enter the price in USD.');
     fireEvent.click(screen.getByTestId('asset-currency-use-base'));
+    // The old amount was in PKR: it's cleared, never relabelled, and entered again in USD.
+    const price = screen.getByTestId<HTMLInputElement>('asset-purchase_price');
+    expect(price.value).toBe('');
+    fireEvent.change(price, { target: { value: '1180' } });
     fireEvent.click(screen.getByTestId('asset-save'));
     await waitFor(() => {
       expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)).toHaveLength(1);
     });
-    expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)[0]?.body).toEqual({ currency: 'USD' });
+    expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)[0]?.body).toEqual({
+      currency: 'USD',
+      purchase_price: '1180',
+      purchase_tax: null,
+    });
   });
 
   it('the product picker searches the server by name, manufacturer or part number', async () => {

@@ -544,6 +544,8 @@ export const ar: LabelResource = {
   'errors.field.asset_not_held': 'لا أحد يحمل هذا الأصل، فلا شيء لاسترجاعه. غيّر حالته بدلًا من ذلك.',
   'errors.field.asset_overdue_state_unreachable':
     'لا تنقل أي دورة حياة لأنواع المنتجات هذه أصلًا إلى هذه الحالة. اختر حالة يمكن الوصول إليها.',
+  'errors.field.asset_price_needed_in_base':
+    'أدخل السعر بعملة {{base}}: المبلغ بعملة أخرى لا يُحوَّل.',
   'errors.field.asset_product_not_consumable': 'اختر منتجًا من نوع مستهلك.',
   'errors.field.asset_product_not_found': 'لم يعد هذا المنتج موجودًا.',
   'errors.field.asset_product_type_cycle':

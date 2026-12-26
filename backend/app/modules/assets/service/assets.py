@@ -45,6 +45,7 @@ from app.modules.assets.domain.assets import (
     tag_counter_key,
 )
 from app.modules.assets.domain.catalogue import AssetStateCategory, Problem, amount_problems
+from app.modules.assets.domain.currency import money_currency_problems
 from app.modules.assets.domain.financials import (
     COST_CENTRE_MAX,
     GL_CODE_MAX,
@@ -335,7 +336,7 @@ def _salvage_problems(cleaned: Mapping[str, Any], current: Asset | None) -> list
     return terms_problems(None, salvage, cost)
 
 
-CURRENCY_NOT_BASE = "asset_currency_not_base"
+_PRICES = ("purchase_price", "purchase_tax")
 
 
 async def currency_problems(
@@ -345,25 +346,17 @@ async def currency_problems(
     *,
     received: bool = False,
 ) -> list[Problem]:
-    """D-253 (Haider 12-26): an asset's purchase currency is the tenant's base currency.
-
-    Book value and total cost of ownership add up across assets, so a price in another currency
-    would be summed as if it were the base one; it is refused instead, naming the base currency.
-    Checked when a currency is sent, and when a price is sent to an asset whose currency (as it
-    will be) is another: an order received in another currency leaves the asset unpriced in that
-    currency ("Bought in USD: enter the price in PKR"), and its price comes in the base one. An
-    asset already priced in another currency keeps it until someone changes either.
-    """
-    priced = any(cleaned.get(k) is not None for k in ("purchase_price", "purchase_tax"))
-    if ("currency" not in cleaned and not priced) or (received and not priced):
-        return []  # a receipt's unpriced assets keep the order's currency, to say so
-    currency = cleaned.get("currency", row.currency if row else None)
-    if currency is None:
+    """D-253 for an asset's purchase money (see `money_currency_problems`)."""
+    if "currency" not in cleaned and not any(cleaned.get(k) is not None for k in _PRICES):
         return []
-    base = await base_currency(session)
-    if str(currency).upper() == base:
-        return []
-    return [Problem("currency", CURRENCY_NOT_BASE, (("base", base),))]
+    return money_currency_problems(
+        await base_currency(session),
+        cleaned,
+        before_currency=row.currency if row else None,
+        before_priced=row is not None and any(getattr(row, k) is not None for k in _PRICES),
+        prices=_PRICES,
+        received=received,
+    )
 
 
 def _refuse(problems: Sequence[Problem]) -> None:

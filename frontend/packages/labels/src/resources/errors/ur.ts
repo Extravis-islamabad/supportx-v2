@@ -576,6 +576,8 @@ export const ur: LabelResource = {
     'یہ اثاثہ کسی کے پاس نہیں، اس لیے واپس لینے کو کچھ نہیں۔ اس کے بجائے اس کی حالت بدلیں۔',
   'errors.field.asset_overdue_state_unreachable':
     'ان پروڈکٹ اقسام کا کوئی لائف سائیکل اثاثے کو اس حالت میں نہیں لاتا۔ ایسی حالت چنیں جہاں پہنچا جا سکے۔',
+  'errors.field.asset_price_needed_in_base':
+    'قیمت {{base}} میں درج کریں: دوسری کرنسی کی رقم تبدیل نہیں کی جاتی۔',
   'errors.field.asset_product_not_consumable': 'قابلِ صرف قسم کی پروڈکٹ منتخب کریں۔',
   'errors.field.asset_product_not_found': 'یہ پروڈکٹ اب موجود نہیں۔',
   'errors.field.asset_product_type_cycle':

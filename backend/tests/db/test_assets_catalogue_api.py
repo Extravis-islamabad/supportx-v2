@@ -533,3 +533,16 @@ async def test_d253_a_product_s_price_is_in_the_base_currency(world: World) -> N
         world, a, f"/products/{product['id']}", product["version"], {"name": "Renamed"}
     )
     assert renamed.status_code == 200, renamed.text  # the currency wasn't sent: kept, not refused
+    relabel = await _patch(
+        world, a, f"/products/{product['id']}", renamed.json()["version"], {"currency": "USD"}
+    )
+    assert relabel.status_code == 422, relabel.text  # its PKR price is never relabelled USD
+    assert relabel.json()["errors"][0]["code"] == "asset_price_needed_in_base"
+    repriced = await _patch(
+        world,
+        a,
+        f"/products/{product['id']}",
+        renamed.json()["version"],
+        {"currency": "USD", "price": "0.04"},
+    )
+    assert repriced.status_code == 200, repriced.text

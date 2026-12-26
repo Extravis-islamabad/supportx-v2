@@ -398,7 +398,8 @@ export function ProductsTab({ types }: { types: AssetProductType[] }) {
                   <Button
                     size="small"
                     onClick={() => {
-                      setDraft({ ...draft, currency: base });
+                      // Never relabel the old amount: its price is entered again in the base.
+                      setDraft({ ...draft, currency: base, price: null, tax: null });
                     }}
                     data-testid="asset-product-currency-use-base"
                   >

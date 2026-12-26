@@ -49,6 +49,7 @@ from app.modules.assets.domain.catalogue import (
     tag_pattern_problems,
     would_cycle,
 )
+from app.modules.assets.domain.currency import money_currency_problems
 from app.modules.assets.domain.financials import DEFAULT_FACTOR, factor_problems
 from app.modules.assets.events import (
     CatalogueAction,
@@ -1044,7 +1045,9 @@ def products_query() -> Any:  # noqa: ANN401 - a Select the listing helper pages
     return select(AssetProduct).where(AssetProduct.deleted_at.is_(None))
 
 
-async def _product_problems(session: AsyncSession, values: Mapping[str, Any]) -> list[Problem]:
+async def _product_problems(
+    session: AsyncSession, values: Mapping[str, Any], row: AssetProduct | None = None
+) -> list[Problem]:
     problems: list[Problem] = []
     for field, limit in PRODUCT_TEXT.items():
         value = values.get(field)
@@ -1057,10 +1060,16 @@ async def _product_problems(session: AsyncSession, values: Mapping[str, Any]) ->
     currency = values.get("currency")
     if currency is not None and not CURRENCY.match(currency):
         problems.append(Problem("currency", "invalid_currency"))
-    elif currency is not None and currency != (base := await base_currency(session)):
+    elif "currency" in values or any(values.get(k) is not None for k in ("price", "tax")):
         # D-253: a product's price prefills its assets' purchase price, so it is in the base
-        # currency too; otherwise it would be the way round the assets' own rule.
-        problems.append(Problem("currency", "asset_currency_not_base", (("base", base),)))
+        # currency too, by the assets' own rule (domain/currency.py).
+        problems += money_currency_problems(
+            await base_currency(session),
+            values,
+            before_currency=None if row is None else row.currency,
+            before_priced=row is not None and (row.price is not None or row.tax is not None),
+            prices=("price", "tax"),
+        )
     method = values.get("depreciation_method")
     if method is not None and method not in set(AssetDepreciationMethod):
         problems.append(Problem("depreciation_method", "invalid_choice"))
@@ -1149,7 +1158,7 @@ async def update_product(  # noqa: PLR0913 - the If-Match and the source
     row = await _locked(session, AssetProduct, product_id, "asset_product_not_found")
     await _fresh(session, row, expected_version, "asset_product")
     cleaned = _clean_product(values)
-    _refuse(await _product_problems(session, cleaned))
+    _refuse(await _product_problems(session, cleaned, row))
     changes = _apply(row, cleaned)
     if changes:
         await _saved(session, subject, row, changes, kind=None, action="updated", source=source)

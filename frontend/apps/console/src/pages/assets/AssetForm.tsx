@@ -281,7 +281,8 @@ export function AssetFields({
             <Button
               size="small"
               onClick={() => {
-                set({ currency: base });
+                // The old amount was in another currency: never relabel it, enter it again.
+                set({ currency: base, purchase_price: null, purchase_tax: null });
               }}
               data-testid="asset-currency-use-base"
             >

@@ -585,6 +585,8 @@ export const en = {
     'Nobody holds this asset, so there is nothing to take back. Change its state instead.',
   'errors.field.asset_overdue_state_unreachable':
     'No life cycle of these product types moves an asset to this state. Choose one it can reach.',
+  'errors.field.asset_price_needed_in_base':
+    "Enter the price in {{base}}: an amount in another currency isn't converted.",
   'errors.field.asset_product_not_consumable': 'Choose a product of a consumable type.',
   'errors.field.asset_product_not_found': 'This product no longer exists.',
   'errors.field.asset_product_type_cycle':

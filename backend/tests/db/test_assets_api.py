@@ -410,5 +410,15 @@ async def test_d253_an_asset_is_priced_in_the_base_currency(world: World) -> Non
     fresh = (await world.call("GET", f"{BASE}/{asset['id']}", a, a.admin)).json()
     renamed = await _patch(world, a, fresh, {"name": "D-253 renamed"})
     assert renamed.status_code == 200, renamed.text  # the currency wasn't sent: kept
-    back = await _patch(world, a, renamed.json(), {"currency": "USD"})
-    assert back.status_code == 200, back.text  # moving it to the base is always allowed
+    same = await _patch(world, a, renamed.json(), {"currency": "PKR"})
+    assert same.status_code == 200, same.text  # its own currency sent back: no change
+    # Lane A's #1117 review: moving a priced asset to the base needs its price again, so PKR
+    # 900 never becomes USD 900 by a relabel.
+    relabel = await _patch(world, a, same.json(), {"currency": "USD"})
+    assert relabel.status_code == 422, relabel.text
+    (error,) = relabel.json()["errors"]
+    assert (error["field"], error["code"]) == ("body.purchase_price", "asset_price_needed_in_base")
+    back = await _patch(
+        world, a, same.json(), {"currency": "USD", "purchase_price": "3.20", "purchase_tax": None}
+    )
+    assert back.status_code == 200, back.text
