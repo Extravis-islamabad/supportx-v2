@@ -64,6 +64,7 @@ from app.modules.analytics.service.report_page import (
     spelled_parts,
 )
 from app.modules.analytics.service.runner import resolve_provider
+from app.modules.analytics.service.settings import tenant_settings
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access import Subject, user_contacts
 from app.modules.organization import report_brand
@@ -528,9 +529,15 @@ class _Job:
                 styles=await self._styles(),
                 tokens=priority_token,
                 words=_words(language),
-                footer=_footer(language),
+                footer=report_footer(language, await self._footer_text()),
             )
         )
+
+    async def _footer_text(self) -> str | None:
+        """The tenant's own footer line (VMQA-55 PR B, 0289), or None for the shipped one."""
+        if self.base is None:
+            return None
+        return (await tenant_settings(self.base)).footer_text
 
     async def _brand(self) -> Brand:
         if self.base is None:
@@ -611,9 +618,10 @@ def _words(language: str) -> Words:
     )
 
 
-def _footer(language: str) -> Footer:
+def report_footer(language: str, own: str | None = None) -> Footer:
+    """The page's footer: the tenant's own line when it wrote one, else the shipped line."""
     return Footer(
-        confidential=plain_label("reports.pdf.confidential", language),
+        confidential=own or plain_label("reports.pdf.confidential", language),
         generated_by=plain_label("reports.pdf.generated_by", language),
         scope_note=plain_label("reports.pdf.scope", language),
         page_of=plain_label("reports.pdf.page_of", language, page="{page}", pages="{pages}"),

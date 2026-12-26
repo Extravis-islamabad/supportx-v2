@@ -28,7 +28,41 @@ if TYPE_CHECKING:
 MANAGE = "settings.manage"  # every area (WP-042 keeps it)
 CONFIGURE = "config.reports"
 WEEK_STARTS = ("monday", "sunday", "saturday")  # Saturday: 0235 (REQ-RPT-028 AC2)
-EDITABLE = ("week_start", "interactive_timeout_seconds", "export_link_days", "max_export_rows")
+EDITABLE = (
+    "week_start",
+    "interactive_timeout_seconds",
+    "export_link_days",
+    "max_export_rows",
+    "footer_text",
+)
+FOOTER_MAX = 200  # 0289's varchar(200)
+
+
+def _footer(value: Any) -> str | FieldError | None:  # noqa: ANN401 - one value of the patch
+    """The footer line as kept: plain text on one line, trimmed; empty is the shipped line.
+
+    Control characters (a newline, a tab) end the line it is printed on, so they are refused
+    rather than kept; the page also writes the text as a CSS string (template._css_string).
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in text):  # noqa: PLR2004 - C0 controls and DEL
+        return FieldError(
+            field="body.footer_text",
+            code="report_footer_one_line",
+            message_key="errors.field.report_footer_one_line",
+        )
+    if len(text) > FOOTER_MAX:
+        return FieldError(
+            field="body.footer_text",
+            code="report_footer_too_long",
+            message_key="errors.field.report_footer_too_long",
+            params={"max": FOOTER_MAX},
+        )
+    return text
 
 
 @dataclass(frozen=True)
@@ -83,6 +117,13 @@ def _check(values: Mapping[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, value in values.items():
         if name not in EDITABLE:
+            continue
+        if name == "footer_text":
+            kept = _footer(value)
+            if isinstance(kept, FieldError):
+                errors.append(kept)
+            else:
+                out[name] = kept
             continue
         if name == "week_start":
             if value not in WEEK_STARTS:

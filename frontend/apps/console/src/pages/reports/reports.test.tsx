@@ -166,6 +166,42 @@ describe('Reports', () => {
     });
   });
 
+  it('VMQA-55 PR B: an admin sets the PDF footer line; empty sends null for the shipped line', async () => {
+    window.history.pushState({}, '', '/reports');
+    const SETTINGS = {
+      week_start: 'monday',
+      interactive_timeout_seconds: 30,
+      export_link_days: 7,
+      max_export_rows: 1000000,
+      footer_text: null,
+      version: 3,
+    };
+    const fake = api({
+      me: fakeSession({}, { permissions: fakePermissions('admin') }),
+      routes: routes({
+        'GET /api/v1/reports/settings': { body: SETTINGS },
+        'PATCH /api/v1/reports/settings': {
+          body: { ...SETTINGS, footer_text: 'Internal use only, Finance', version: 4 },
+        },
+      }),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('report-settings'));
+    const footer = await screen.findByTestId('report-settings-footer');
+    // The shipped line shows as the placeholder: what the page prints while it's empty.
+    expect(footer.getAttribute('placeholder')).toBe('Confidential – for internal use');
+    fireEvent.change(footer, { target: { value: '  Internal use only, Finance ' } });
+    fireEvent.click(screen.getByTestId('report-settings-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', '/api/v1/reports/settings')).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', '/api/v1/reports/settings')[0];
+    expect((sent?.body as { footer_text: string | null }).footer_text).toBe(
+      'Internal use only, Finance',
+    );
+    expect(sent?.headers.get('If-Match')).toBe('"3"');
+  });
+
   it("files the CMDB's built-in and saved reports under its own tab (#606's two sources)", async () => {
     window.history.pushState({}, '', '/reports');
     const byType = {
