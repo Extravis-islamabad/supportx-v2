@@ -699,6 +699,12 @@ export const en = {
   'workflows.record.failed_banner': 'Workflow {{workflow}} stopped at the step {{node}}.',
   'workflows.record.no_steps': 'No steps have run yet.',
   'workflows.record.none': 'No workflow has run on this record.',
+  'workflows.record.notice_nobody': 'Nobody to tell for: {{roles}}.',
+  'workflows.record.notice_skipped': 'Not sent to {{names}}: no access to this record.',
+  'workflows.record.notice_skipped_count_one':
+    'Not sent to {{count}} person: no access to this record.',
+  'workflows.record.notice_skipped_count_other':
+    'Not sent to {{count}} people: no access to this record.',
   'workflows.record.open_tab': 'Open its workflows',
   'workflows.record.restart': 'Run again',
   'workflows.record.result': 'Result',

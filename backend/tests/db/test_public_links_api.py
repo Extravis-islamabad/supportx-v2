@@ -1,10 +1,14 @@
-"""E-mailed approval links without sign-in (D-132; lane B's conditions and review points).
+"""E-mailed approval links without sign-in (D-132, D-244; lane B's conditions and review points).
 
 Real PostgreSQL with RLS. Anonymous calls on the tenant's own address: the token stands for its
-recipient. Opening never acts; one use; 72 hours; a rejection needs a reason; the tenant's
-"require sign-in for approvals" takes effect at once, also for links already sent; another
-tenant's address finds nothing; a link the step no longer needs is spent; refused uses are
-capped; no token in any log line.
+recipient. Opening never acts; one use; 72 hours; a rejection needs a reason; another tenant's
+address finds nothing; a link the step no longer needs is spent; refused uses are capped; no
+token in any log line.
+
+D-244 (Haider 12-25): sign-in is the default for every approval link; link-only only for an item
+an admin marked, which the catalogue allows only on an item that issues nothing, grants nothing
+and costs nothing. So these tests of the no-sign-in path raise their requests from such an item
+(`waiting`, `two_approvers_waiting`); the sign-in tests use an unmarked one.
 """
 
 import uuid
@@ -21,9 +25,11 @@ from app.modules.work_items.service.approvals import issue_links
 from app.shared.action_links.domain import MAX_FAILED_USES
 from tests.app_state import set_state
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
-from tests.db.test_approvals_api import approvals, decide, fresh, manager_of, waiting
+from tests.db.test_approvals_api import MANAGER, approvals, decide, fresh, manager_of
+from tests.db.test_approvals_api import waiting as unmarked_waiting
 from tests.db.test_branding_api import slug_of
 from tests.db.test_incidents_api import CONSOLE, Org, World, problem
+from tests.db.test_service_requests_api import an_item, raise_request
 
 pytestmark = MODULE_LOOP
 
@@ -62,10 +68,26 @@ async def anonymous(world: World, org: Org, path: str, **body: Any) -> Any:  # n
     return await world.client.post(f"{PUBLIC}/{path}", json=body, headers=await host(world, org))
 
 
-async def two_approvers_waiting(world: World, org: Org) -> dict[str, Any]:
-    from tests.db.test_approval_notifications import two_approvers  # noqa: PLC0415 - shared setup
+LINK_ONLY = {"approval": {**MANAGER["approval"], "link_only": True}}
 
-    return await two_approvers(world, org)
+
+async def waiting(world: World, org: Org) -> dict[str, Any]:
+    """A request waiting for its requester's manager, from an item allowed link-only (D-244)."""
+    return await unmarked_waiting(world, org, **LINK_ONLY)
+
+
+async def two_approvers_waiting(world: World, org: Org) -> dict[str, Any]:
+    """Two named approvers, from an item allowed link-only (D-244)."""
+    approvers = [
+        {"kind": "person", "person_id": str(org.tech_a)},
+        {"kind": "person", "person_id": str(org.tech_b)},
+    ]
+    item = await an_item(world, org, approval={"approvers": approvers, "link_only": True})
+    made = await raise_request(
+        world, org, org.requester, catalog_item_id=item["id"], answers={"model": "air"}
+    )
+    assert made.status_code == 201, made.text
+    return dict(made.json())
 
 
 async def test_opening_never_acts_and_one_use_decides(addressed: World) -> None:
@@ -128,26 +150,28 @@ async def test_a_rejection_needs_a_reason_and_a_link_lasts_72_hours(addressed: W
     assert problem(late) == (409, "action_link_expired")
 
 
-async def test_the_sign_in_setting_forces_the_signed_in_path_at_once(addressed: World) -> None:
-    """Also for links already sent (lane B point 8); the signed-in route still works."""
+async def test_an_unmarked_items_link_asks_for_sign_in(addressed: World) -> None:
+    """D-244: sign-in by default, whatever D-132's old setting says; signed in, the link works."""
     world = addressed
     a = world.a
     await manager_of(world, a.requester, a.tech_a)
-    record = await waiting(world, a)
+    record = await unmarked_waiting(world, a)
     token = await token_for(world, a, record)
-    settings = await world.call("GET", "/service-requests/settings", a, a.admin)
-    on = await world.call(
-        "PATCH",
-        "/service-requests/settings",
-        a,
-        a.admin,
-        json={"approvals_require_sign_in": True},
-        headers={"If-Match": settings.headers["ETag"], **CONSOLE},
-    )
-    assert on.status_code == 200, on.text
-    for path in ("peek", "use"):
-        refused = await anonymous(world, a, path, token=token, body={"decision": "approve"})
-        assert problem(refused) == (403, "action_link_sign_in_required"), path
+    for old in (False, True):  # D-132's setting is no longer read: on or off, sign-in
+        settings = await world.call("GET", "/service-requests/settings", a, a.admin)
+        changed = await world.call(
+            "PATCH",
+            "/service-requests/settings",
+            a,
+            a.admin,
+            json={"approvals_require_sign_in": old},
+            headers={"If-Match": settings.headers["ETag"], **CONSOLE},
+        )
+        assert changed.status_code == 200, changed.text
+        for path in ("peek", "use"):
+            refused = await anonymous(world, a, path, token=token, body={"decision": "approve"})
+            assert problem(refused) == (403, "action_link_sign_in_required"), (old, path)
+    assert (await fresh(world, a, record))["approval_status"] == "pending"  # nothing decided
     signed = await world.call(
         "POST",
         "/action-links/use",
@@ -199,22 +223,12 @@ async def test_refused_uses_are_capped_and_never_log_the_token(addressed: World)
     world = addressed
     a = world.a
     await manager_of(world, a.requester, a.tech_a)
-    record = await waiting(world, a)
+    record = await unmarked_waiting(world, a)  # D-244: every use without sign-in is refused
     token = await token_for(world, a, record)
-    await world.sql(
-        "UPDATE work_item_type_settings SET approvals_require_sign_in = true"
-        " WHERE tenant_id = $1 AND type = 'service_request'",
-        a.tenant,
-    )
     with structlog.testing.capture_logs() as logs:
         for _ in range(MAX_FAILED_USES):
             refused = await anonymous(world, a, "use", token=token, body={"decision": "approve"})
             assert problem(refused)[0] == 403
-    await world.sql(
-        "UPDATE work_item_type_settings SET approvals_require_sign_in = false"
-        " WHERE tenant_id = $1 AND type = 'service_request'",
-        a.tenant,
-    )
     capped = await anonymous(world, a, "use", token=token, body={"decision": "approve"})
     assert problem(capped) == (409, "action_link_revoked")
     refusals = await world.sql(

@@ -556,6 +556,8 @@ export const ur: LabelResource = {
   'errors.field.asset_batch_required': 'یہ شے بیچ کے ساتھ ٹریک ہوتی ہے: بیچ بتائیں۔',
   'errors.field.asset_booking_ends_before_start': 'اختتام آغاز کے بعد ہونا چاہیے۔',
   'errors.field.asset_booking_too_long': 'بکنگ زیادہ سے زیادہ {{days}} دن کی ہو سکتی ہے۔',
+  'errors.field.asset_currency_not_base':
+    '{{base}} استعمال کریں، جو آپ کی تنظیم کی بنیادی کرنسی ہے، تاکہ مجموعوں میں کرنسیاں نہ ملیں۔',
   'errors.field.asset_group_static': 'صرف متحرک گروپ کا فلٹر ہوتا ہے۔',
   'errors.field.asset_holder_not_found':
     'کوئی فعال فرد، شعبہ یا ایسا اثاثہ چنیں جو آپ دیکھ سکتے ہیں۔',
@@ -574,6 +576,8 @@ export const ur: LabelResource = {
     'یہ اثاثہ کسی کے پاس نہیں، اس لیے واپس لینے کو کچھ نہیں۔ اس کے بجائے اس کی حالت بدلیں۔',
   'errors.field.asset_overdue_state_unreachable':
     'ان پروڈکٹ اقسام کا کوئی لائف سائیکل اثاثے کو اس حالت میں نہیں لاتا۔ ایسی حالت چنیں جہاں پہنچا جا سکے۔',
+  'errors.field.asset_price_needed_in_base':
+    'قیمت {{base}} میں درج کریں: دوسری کرنسی کی رقم تبدیل نہیں کی جاتی۔',
   'errors.field.asset_product_not_consumable': 'قابلِ صرف قسم کی پروڈکٹ منتخب کریں۔',
   'errors.field.asset_product_not_found': 'یہ پروڈکٹ اب موجود نہیں۔',
   'errors.field.asset_product_type_cycle':
@@ -954,6 +958,16 @@ export const ur: LabelResource = {
   'errors.field.levels_same_moment': 'دو درجے ایک ہی وقت پر چلتے ہیں۔ ہر ایک کو اپنا وقت دیں۔',
   'errors.field.limited_template_for_requesters':
     'درخواست گزاروں کا سانچہ سب کے لیے ہے: اسے گروپوں تک محدود نہیں کیا جا سکتا۔',
+  'errors.field.link_only_approvers':
+    'صرف لنک سے منظوری کے لیے ہر منظور کنندہ ایک نامزد شخص ہونا چاہیے، یا درخواست گزار کا مینیجر، ان کا مینیجر یا شعبے کا سربراہ۔ منظور کنندگان بدلیں یا صرف لنک سے منظوری بند کریں۔',
+  'errors.field.link_only_fulfilment_steps':
+    'صرف لنک سے منظوری بند ہے کیونکہ اس آئٹم میں تکمیل کے کام ہیں۔ کوئی کام رسائی دے سکتا ہے یا اثاثہ حوالے کر سکتا ہے۔ کام ہٹائیں یا صرف لنک سے منظوری بند کریں۔',
+  'errors.field.link_only_has_cost':
+    'صرف لنک سے منظوری بند ہے کیونکہ اس آئٹم کی قیمت، اندرونی لاگت یا قیمت والا آپشن ہے۔ انہیں ہٹائیں یا صرف لنک سے منظوری بند کریں۔',
+  'errors.field.link_only_not_service':
+    'صرف لنک سے منظوری صرف سروس ریکویسٹ آئٹمز کے لیے ہے۔ اسے بند کریں۔',
+  'errors.field.link_only_workflow':
+    'صرف لنک سے منظوری بند ہے کیونکہ یہ آئٹم تکمیل کا ورک فلو چلاتا ہے جو رسائی دے سکتا ہے۔ ورک فلو ہٹائیں یا صرف لنک سے منظوری بند کریں۔',
   'errors.field.list_too_long': 'اس فہرست میں بہت زیادہ قدریں ہیں۔',
   'errors.field.logo_required': 'پہلے لوگو اپ لوڈ کریں۔',
   'errors.field.longer_than_a_month': 'ماہانہ وقت زیادہ سے زیادہ 28 دن کا ہو سکتا ہے۔',
@@ -1125,6 +1139,8 @@ export const ur: LabelResource = {
   'errors.field.record_not_found': 'آپ کے دیکھنے کے قابل کسی ریکارڈ کی یہ شناخت نہیں۔',
   'errors.field.replies_are_public':
     'جوابات ٹیم سے باہر کے لوگوں کو جاتے ہیں، اس لیے وہ ہمیشہ عوامی ہوتے ہیں۔',
+  'errors.field.report_footer_one_line': 'فوٹر ایک ہی سطر میں رکھیں۔',
+  'errors.field.report_footer_too_long': 'فوٹر زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.report_not_found': 'یہ رپورٹ موجود نہیں یا آپ کے ساتھ شیئر نہیں۔',
   'errors.field.requester_always_needed':
     'درخواست گزار موضوع اور درخواست گزار ہمیشہ دیکھتے اور بھرتے ہیں۔',
@@ -1321,6 +1337,23 @@ export const ur: LabelResource = {
   'errors.field.topic_too_deep': 'موضوعات زیادہ سے زیادہ {{max}} درجے گہرے ہو سکتے ہیں۔',
   'errors.field.topic_under_itself': 'کوئی موضوع خود اپنے یا اپنے ذیلی موضوع کے نیچے نہیں جا سکتا۔',
   'errors.field.trigger_event_not_offered': 'اس قسم کا ریکارڈ یہ واقعہ پیش نہیں کرتا۔',
+  'errors.field.trusted_certificate_already_trusted': 'سرٹیفکیٹ {{position}} پر پہلے سے بھروسا ہے۔',
+  'errors.field.trusted_certificate_empty': 'فائل خالی ہے۔',
+  'errors.field.trusted_certificate_expired': 'سرٹیفکیٹ {{position}} کی مدت ختم ہو چکی ہے۔',
+  'errors.field.trusted_certificate_not_ca':
+    'سرٹیفکیٹ {{position}} سرٹیفکیٹ اتھارٹی نہیں۔ اپنی تنظیم کا CA سرٹیفکیٹ اپ لوڈ کریں، سرور کا نہیں۔',
+  'errors.field.trusted_certificate_not_yet_valid': 'سرٹیفکیٹ {{position}} ابھی کارآمد نہیں۔',
+  'errors.field.trusted_certificate_private_key':
+    'اس فائل میں نجی کلید ہے۔ صرف CA سرٹیفکیٹ اپ لوڈ کریں اور کلید محفوظ رکھیں۔',
+  'errors.field.trusted_certificate_too_large': 'فائل 64 KB سے بڑی ہے۔',
+  'errors.field.trusted_certificate_too_many':
+    'فہرست میں زیادہ سے زیادہ 20 سرٹیفکیٹ آ سکتے ہیں۔ پہلے ایک ہٹائیں۔',
+  'errors.field.trusted_certificate_unreadable':
+    'یہ فائل ایسا سرٹیفکیٹ نہیں جسے SupportX پڑھ سکے۔ PEM یا DER فائل استعمال کریں۔',
+  'errors.field.trusted_certificate_weak_key':
+    'سرٹیفکیٹ {{position}} کی کلید کمزور ہے۔ RSA 2048 بٹ یا زیادہ، یا EC P-256 یا مضبوط تر استعمال کریں۔',
+  'errors.field.trusted_certificate_weak_signature':
+    'سرٹیفکیٹ {{position}} پر SHA-1 یا MD5 کا دستخط ہے، جو محفوظ نہیں۔',
   'errors.field.trusted_servers_too_many': 'زیادہ سے زیادہ 5 سرور لکھیں۔',
   'errors.field.type_cannot_change':
     'خانے کی قسم تبدیل نہیں ہو سکتی۔ نیا خانہ بنائیں اور اسے ریٹائر کریں۔',
@@ -2105,6 +2138,11 @@ export const ur: LabelResource = {
     'حالت کی یہ تبدیلی اس وقت اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_allowed': 'حالت کی یہ تبدیلی اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_found': 'حالت کی یہ تبدیلی لائف سائیکل کا حصہ نہیں۔',
+  'errors.trusted_certificate_not_found': 'یہ سرٹیفکیٹ اب فہرست میں نہیں ہے۔',
+  'errors.trusted_certificates_installation_admin_only':
+    'صرف اس انسٹالیشن کے ایڈمن ہی قابلِ بھروسا سرٹیفکیٹ سنبھال سکتے ہیں۔',
+  'errors.trusted_certificates_operator_only':
+    'اس انسٹالیشن کے قابلِ بھروسا سرٹیفکیٹ اس کا آپریٹر سرور پر سنبھالتا ہے۔',
   'errors.unauthenticated': 'جاری رکھنے کے لیے براہِ کرم سائن اِن کریں۔',
   'errors.unknown_article_type': 'مضمون کی یہ قسم موجود نہیں یا بند ہے۔',
   'errors.unknown_record_type': 'اس قسم کے ریکارڈ کے لیے آٹومیشن دستیاب نہیں۔',

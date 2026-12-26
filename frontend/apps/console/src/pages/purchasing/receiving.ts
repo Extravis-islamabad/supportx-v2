@@ -25,10 +25,16 @@ export interface ReceivableOrder {
   id: string;
   display_id: string;
   title: string;
+  /** Only these two are receivable (the server's list): shown as the order page shows them. */
+  status: 'ordered' | 'partly_received';
   vendor: string | null;
+  /** The site the goods go to, by name (never its ID). */
+  deliver_to: string | null;
   needed_by: string | null;
   /** Lines with something still to come. */
   open_lines: number;
+  /** Units still to come over those lines (no money: Haider 12-25, VMQA-67 A). */
+  open_units: number;
 }
 
 const LIST_KEY = [...queryKeys.receivableOrders.all, 'list'];
@@ -64,9 +70,12 @@ export function useReceivableOrders(q: string, enabled = true) {
         id: o.id,
         display_id: o.display_id,
         title: o.title,
+        status: o.status === 'partly_received' ? 'partly_received' : 'ordered',
         vendor: o.vendor_name === '' ? null : o.vendor_name,
+        deliver_to: o.deliver_site_name,
         needed_by: o.needed_by,
         open_lines: o.open_lines,
+        open_units: o.open_units,
       })),
     [list.data],
   );

@@ -52,7 +52,7 @@ def test_ac2_the_90th_percentile_measure_is_well_formed_and_compiles() -> None:
     # The test source has no paused time, so the percentile is compiled without it here; the DB
     # test runs the real measure.
     plain = replace(spec, minus=None)
-    sql = str(_duration_sql(plain, _source(), "measures[0]").compile())
+    sql = str(_duration_sql(plain, _source(), NOW, "measures[0]").compile())
     assert "percentile_cont" in sql
     assert "WITHIN GROUP" in sql
 

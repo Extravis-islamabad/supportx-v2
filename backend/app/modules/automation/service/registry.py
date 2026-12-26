@@ -130,6 +130,9 @@ class CommandResult:
     # The node's output when the command decides it (WP-047a S4: an approval's expiry names
     # `timed_out`, or the decision that got there first); None: the node's usual next.
     port: str | None = None
+    # What the step's log line keeps (VMQA-44, D-247: who a notice skipped): codes, counts and
+    # IDs only, never record content; the run view turns IDs into names when it is read.
+    detail: Mapping[str, JsonValue] = field(default_factory=dict)
 
 
 # (session, the workflow's subject, record, command kind, payload, automation_ref) -> result.

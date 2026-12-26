@@ -18,6 +18,8 @@ import httpx
 import pytest
 
 from app.core.database import Database
+from app.core.modules import ModuleRegistry, discover_modules
+from app.modules.identity_access import build_catalogue
 from app.modules.system.service import files as system_files
 from app.shared.files.keyring import KeyRing
 from conftest import make_settings
@@ -26,6 +28,7 @@ from tests.db.test_showcase_seed import FakeKeycloak
 from tooling import db_testing
 from tooling import showcase_bank as bank
 from tooling import showcase_branding as branding
+from tooling import showcase_procurement as procurement
 from tooling import showcase_seed as seed
 
 PASSWORD = "Northwind-Pass-2026!"
@@ -102,6 +105,7 @@ async def _counts(migrator_url: str) -> dict[str, int]:
         "cost_centres",
         "asset_products",
         "software_titles",
+        "software_manufacturers",
         "contracts",
         "purchase_orders",
         "po_receipts",
@@ -126,6 +130,22 @@ async def _counts(migrator_url: str) -> dict[str, int]:
             seed.BANK.tenant_id,
         )
         return counts
+    finally:
+        await conn.close()
+
+
+async def _title_maker(migrator_url: str) -> str | None:
+    """The seeded software title's maker, by name."""
+    conn = await _tenant_conn(migrator_url)
+    try:
+        name: str | None = await conn.fetchval(
+            "SELECT m.name FROM software_titles t JOIN software_manufacturers m"
+            " ON m.tenant_id = t.tenant_id AND m.id = t.manufacturer_id"
+            " WHERE t.tenant_id = $1 AND t.name = $2",
+            seed.BANK.tenant_id,
+            bank.OFFICE.name,
+        )
+        return name
     finally:
         await conn.close()
 
@@ -175,6 +195,9 @@ def test_the_bank_comes_out_demo_ready(
     assert counts["users"] == len(seed.BANK.sign_ins)
     assert counts["cost_centres"] == len(bank.COST_CENTRES)
     assert (counts["asset_products"], counts["software_titles"]) == (1, 1)
+    # Bid items 2 and 45: the title names its maker, on the Manufacturers tab (VMQA-72).
+    assert counts["software_manufacturers"] == 1
+    assert asyncio.run(_title_maker(database.migrator_url)) == bank.OFFICE.manufacturer
     assert counts["contracts"] == counts["active_contracts"] == len(bank.CONTRACTS)
     # Demo step 2: an order is routed by its amount, never approved at once (WP-065 B2).
     assert counts["po_approval_limits"] == len(bank.APPROVAL_BANDS)
@@ -238,3 +261,101 @@ def test_the_bank_shows_its_own_brand_and_a_second_run_keeps_it(
     row = asyncio.run(saved())
     assert str(row["primary_colour"]).lower() == branding.COLOUR.lower()
     assert row["logo_file_id"] is not None
+
+
+def test_the_laptop_product_has_a_life_and_an_older_one_gains_it_once(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """VMQA-81: the demo's received laptops depreciate (they inherit the product's life)."""
+    database, keycloak, _ = bank_seeded
+
+    async def life(*, clear: bool = False) -> int | None:
+        conn = await _tenant_conn(database.migrator_url)
+        try:
+            if clear:  # as a product made before this fix (this test's own DB)
+                await conn.execute(
+                    "UPDATE asset_products SET useful_life_years = NULL"
+                    " WHERE tenant_id = $1 AND name = $2",
+                    seed.BANK.tenant_id,
+                    bank.LAPTOP.name,
+                )
+            found: int | None = await conn.fetchval(
+                "SELECT useful_life_years FROM asset_products WHERE tenant_id = $1 AND name = $2",
+                seed.BANK.tenant_id,
+                bank.LAPTOP.name,
+            )
+            return found
+        finally:
+            await conn.close()
+
+    assert asyncio.run(life()) == bank.LAPTOP.life_years
+    assert asyncio.run(life(clear=True)) is None
+    again = asyncio.run(_run(database, keycloak))
+    assert asyncio.run(life()) == bank.LAPTOP.life_years
+    assert [line for line in again.purchasing if "-year life" in line] != []
+
+
+def test_a_title_seeded_before_makers_gets_its_maker_once(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """VMQA-72: a stack seeded before makers keeps its title and only gains the empty maker."""
+    database, keycloak, _ = bank_seeded
+
+    async def clear_maker() -> None:  # as the title was before this fix (this test's own DB)
+        conn = await _tenant_conn(database.migrator_url)
+        try:
+            await conn.execute(
+                "UPDATE software_titles SET manufacturer_id = NULL"
+                " WHERE tenant_id = $1 AND name = $2",
+                seed.BANK.tenant_id,
+                bank.OFFICE.name,
+            )
+        finally:
+            await conn.close()
+
+    asyncio.run(clear_maker())
+    before = asyncio.run(_counts(database.migrator_url))
+    again = asyncio.run(_run(database, keycloak))
+    assert asyncio.run(_title_maker(database.migrator_url)) == bank.OFFICE.manufacturer
+    assert asyncio.run(_counts(database.migrator_url)) == before  # the maker is reused, not added
+    assert [line for line in again.purchasing if "given its maker" in line] != []
+    assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
+
+
+# Every money right in the catalogue (each module's *.view_costs and the assets' financials), so
+# a right added later is covered too (lane C, #1115).
+PRICE_RIGHTS = frozenset(
+    p
+    for p in build_catalogue(ModuleRegistry.from_specs(discover_modules())).permissions
+    if p.endswith(".view_costs") or p == "assets.view_financials"
+)
+
+
+async def _role_rights(migrator_url: str, name: str) -> frozenset[str]:
+    conn = await _tenant_conn(migrator_url)
+    try:
+        rows = await conn.fetch(
+            "SELECT p.permission FROM role_permissions p"
+            " JOIN roles r ON r.tenant_id = p.tenant_id AND r.id = p.role_id"
+            " WHERE r.tenant_id = $1 AND r.name = $2",
+            seed.BANK.tenant_id,
+            name,
+        )
+        return frozenset(r["permission"] for r in rows)
+    finally:
+        await conn.close()
+
+
+def test_d254_the_buyer_sees_purchase_costs_only_and_the_storekeeper_no_prices(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """D-254: purchase prices for the buyer, never book values or contract costs; none in stores."""
+    database, _, _ = bank_seeded
+    assert {"purchase_orders.view_costs", "contracts.view_costs", "assets.view_financials"} <= (
+        PRICE_RIGHTS
+    )
+    buyer = asyncio.run(_role_rights(database.migrator_url, procurement.BUYER))
+    assert buyer & PRICE_RIGHTS == {"purchase_orders.view_costs"}
+    storekeeper = asyncio.run(_role_rights(database.migrator_url, bank.STOREKEEPER.name))
+    assert storekeeper
+    assert not storekeeper & PRICE_RIGHTS

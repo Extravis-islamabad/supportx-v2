@@ -235,10 +235,24 @@ describe('phone receiving: the list', () => {
     expect(cards[0]?.textContent).toContain('Dell Technologies');
     expect(cards[0]?.textContent).not.toContain(VENDOR); // names, never IDs (rule d)
     expect(cards[0]?.textContent).toContain('3 lines to receive');
+    // VMQA-67: the purchase order page's look: status, where it goes, units; never an amount.
+    const first = card(cards, 0);
+    expect(within(first).getByTestId('receive-order-status').textContent).toBe('Partly received');
+    expect(within(first).getByTestId('receive-order-deliver-to').textContent).toBe(
+      'Deliver to Lahore store',
+    );
+    expect(within(first).getByTestId('receive-order-open-units').textContent).toBe(
+      '66 units to receive',
+    );
+    expect(within(card(cards, 1)).getByTestId('receive-order-status').textContent).toBe('Ordered');
+    expect(within(card(cards, 1)).queryByTestId('receive-order-needed-by')).toBeNull();
+    expect(first.textContent).not.toMatch(/PKR|USD|\$/);
+    // One field finds and scans: no second search box.
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
     // Never the purchase order endpoints: the keeper may not view purchase orders.
     expect(fake.find('GET', '/api/v1/procurement/purchase-orders')).toHaveLength(0);
 
-    fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'karachi' } });
+    fireEvent.change(screen.getByTestId('receive-scan-order'), { target: { value: 'karachi' } });
     await waitFor(() => {
       expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([
         'PO-150',
@@ -246,11 +260,13 @@ describe('phone receiving: the list', () => {
     });
     expect(fake.find('GET', LIST).at(-1)?.url.searchParams.get('q')).toBe('karachi');
     // A long paste is cut to the endpoint's 200 characters, never a 422.
-    fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'x'.repeat(250) } });
+    fireEvent.change(screen.getByTestId('receive-scan-order'), {
+      target: { value: 'x'.repeat(250) },
+    });
     await waitFor(() => {
       expect(fake.find('GET', LIST).at(-1)?.url.searchParams.get('q')).toHaveLength(200);
     });
-    fireEvent.change(screen.getByTestId('receive-search'), { target: { value: 'po-142' } });
+    fireEvent.change(screen.getByTestId('receive-scan-order'), { target: { value: 'po-142' } });
     await waitFor(() => {
       expect(screen.getAllByTestId('receive-order-number').map((n) => n.textContent)).toEqual([
         'PO-142',
@@ -260,12 +276,34 @@ describe('phone receiving: the list', () => {
     expect(within(nav).getByText('Receive goods')).toBeDefined();
   });
 
+  it('a scanner typing fast asks the server once, after the keys pause; Enter never waits', async () => {
+    const fake = api();
+    window.history.pushState({}, '', '/purchasing/receive');
+    render(<Shown />);
+    await screen.findAllByTestId('receive-order-card');
+    const field = screen.getByTestId('receive-scan-order');
+    const asked = () => fake.find('GET', LIST).map((r) => r.url.searchParams.get('q') ?? '');
+    // A wedge scanner's burst: one change per character, well inside the pause.
+    for (const typed of ['k', 'ka', 'kar', 'kara', 'karac', 'karach', 'karachi']) {
+      fireEvent.change(field, { target: { value: typed } });
+    }
+    await waitFor(() => {
+      expect(asked()).toContain('karachi');
+    });
+    expect(asked().filter((q) => q !== '' && q !== 'karachi')).toEqual([]); // no per-key reads
+    // A scan right after typing acts at once: the order opens, no pause, no stale filter.
+    fireEvent.change(field, { target: { value: 'po-14' } });
+    scan(field, 'po-142');
+    await screen.findByTestId('receive-order');
+    expect(asked()).not.toContain('po-14');
+  });
+
   it('a scanned PO number opens that order; an unknown one says so', async () => {
     api();
     window.history.pushState({}, '', '/purchasing/receive');
     render(<Shown />);
     await screen.findAllByTestId('receive-order-card');
-    const field = screen.getByRole('textbox', { name: 'Purchase order number' });
+    const field = screen.getByRole('textbox', { name: 'Scan or type an order number or title' });
     scan(field, 'PO-999');
     expect((await screen.findByTestId('receive-scan-missing')).textContent).toContain('PO-999');
     scan(field, 'po-142');

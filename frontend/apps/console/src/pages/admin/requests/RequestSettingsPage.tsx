@@ -54,7 +54,6 @@ export function RequestSettingsPage() {
   const [draft, setDraft] = useState<{
     scope: OnBehalfScope;
     hidden: boolean;
-    signIn: boolean;
     starts: boolean;
     earlier: boolean;
     after: number;
@@ -66,7 +65,6 @@ export function RequestSettingsPage() {
   const saved = catalogue.data;
   const scope = draft?.scope ?? saved.on_behalf_scope;
   const hidden = draft?.hidden ?? saved.approvals_hidden_from_requesters;
-  const signIn = draft?.signIn ?? saved.approvals_require_sign_in;
   const starts = draft?.starts ?? saved.first_task_starts_work;
   const earlier = draft?.earlier ?? saved.auto_approve_earlier;
   // WP-047a S3a (REQ-SR-034): the approval reminder schedule.
@@ -77,7 +75,6 @@ export function RequestSettingsPage() {
     next: Partial<{
       scope: OnBehalfScope;
       hidden: boolean;
-      signIn: boolean;
       starts: boolean;
       earlier: boolean;
       after: number;
@@ -88,7 +85,6 @@ export function RequestSettingsPage() {
     setDraft({
       scope,
       hidden,
-      signIn,
       starts,
       earlier,
       after,
@@ -104,7 +100,6 @@ export function RequestSettingsPage() {
       : [
           draft.scope !== saved.on_behalf_scope,
           draft.hidden !== saved.approvals_hidden_from_requesters,
-          draft.signIn !== saved.approvals_require_sign_in,
           draft.starts !== saved.first_task_starts_work,
           draft.earlier !== saved.auto_approve_earlier,
           draft.after !== saved.approval_reminder_after_days,
@@ -119,9 +114,6 @@ export function RequestSettingsPage() {
           ...(draft.scope !== saved.on_behalf_scope && { on_behalf_scope: draft.scope }),
           ...(draft.hidden !== saved.approvals_hidden_from_requesters && {
             approvals_hidden_from_requesters: draft.hidden,
-          }),
-          ...(draft.signIn !== saved.approvals_require_sign_in && {
-            approvals_require_sign_in: draft.signIn,
           }),
           ...(draft.starts !== saved.first_task_starts_work && {
             first_task_starts_work: draft.starts,
@@ -201,24 +193,6 @@ export function RequestSettingsPage() {
                 edit({ hidden: value });
               }}
               data-testid="sr-hide-approvals"
-            />
-          </Form.Item>
-          <Form.Item
-            label={t('requests.settings.require_sign_in')}
-            htmlFor="sr-require-sign-in"
-            extra={
-              <Typography.Text type="secondary">
-                {t('requests.settings.require_sign_in_help')}
-              </Typography.Text>
-            }
-          >
-            <Switch
-              id="sr-require-sign-in"
-              checked={signIn}
-              onChange={(value) => {
-                edit({ signIn: value });
-              }}
-              data-testid="sr-require-sign-in"
             />
           </Form.Item>
           {/* WP-047a S2b (REQ-SR-033, Professional): turning it off stays allowed. */}

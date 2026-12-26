@@ -193,6 +193,18 @@ export const en = {
   'catalog_admin.approval.escalate_to': 'Escalate to',
   'catalog_admin.approval.escalate_to_help':
     'After the last reminder, this person also gets the approval; the approver keeps it too.',
+  'catalog_admin.approval.link_only': 'Allow link-only approval',
+  'catalog_admin.approval.link_only_help':
+    'Approvers may decide from their e-mailed link without signing in: once, for them only, within 72 hours. Only for an item with no fulfilment tasks or workflow, no price or cost, and approvers who are each one person.',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'Approvers must each be one person: a named person, the manager, their manager or the department head.',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'Has fulfilment tasks: a task may give access or hand over an asset.',
+  'catalog_admin.approval.link_only_why.link_only_has_cost':
+    'Has a price, an internal cost or a priced option.',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'Only service request items.',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'Runs a fulfilment workflow, which may give access.',
   'catalog_admin.approval.needed': 'Requests need approval',
   'catalog_admin.approval.requesters_see': 'Requesters see the approval progress',
   'catalog_admin.approval.restart_on': 'Also restart approval when these change',
@@ -2208,9 +2220,6 @@ export const en = {
   'portal_settings.approvals_hidden': 'Hide approvals from requesters',
   'portal_settings.approvals_hidden_hint':
     'Requesters see that a request waits for approval, but not who approves or their comments.',
-  'portal_settings.approvals_sign_in': 'Sign in to approve from e-mail',
-  'portal_settings.approvals_sign_in_hint':
-    'Approval links in e-mails ask the approver to sign in first.',
   'portal_settings.cancel_hint':
     'Whether requesters cancel their own incidents in the portal, or ask the team to.',
   'portal_settings.group.approvals': 'Approvals',
@@ -2892,9 +2901,6 @@ export const en = {
   'requests.settings.reminder_after_days': 'First reminder after (working days)',
   'requests.settings.reminder_at': 'Time of day',
   'requests.settings.reminder_count': 'Reminders before escalating',
-  'requests.settings.require_sign_in': 'Require sign-in for approvals',
-  'requests.settings.require_sign_in_help':
-    'Off: approvers can decide from the e-mail link without signing in (after a confirmation page). On: the link works only for its approver, signed in.',
   'requests.stage_n': 'Stage {{n}}',
   'requests.subject_from_answers': 'Leave it empty to build it from the answers.',
   'requests.tab.conversation': 'Conversation',

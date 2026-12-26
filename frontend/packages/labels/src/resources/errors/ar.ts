@@ -526,6 +526,8 @@ export const ar: LabelResource = {
   'errors.field.asset_batch_required': 'هذا المستهلك يُتتبَّع بالدفعات: حدد الدفعة.',
   'errors.field.asset_booking_ends_before_start': 'يجب أن تكون النهاية بعد البداية.',
   'errors.field.asset_booking_too_long': 'يمكن أن يستمر الحجز {{days}} يومًا كحد أقصى.',
+  'errors.field.asset_currency_not_base':
+    'استخدم {{base}}، العملة الأساسية لمؤسستك، حتى لا تختلط العملات في المجاميع.',
   'errors.field.asset_group_static': 'المجموعات الديناميكية فقط لها عامل تصفية.',
   'errors.field.asset_holder_not_found': 'اختر شخصًا نشطًا أو قسمًا أو أصلًا يمكنك رؤيته.',
   'errors.field.asset_identifier_invalid': 'استخدم الحروف والأرقام و- . / : # فقط، دون مسافات.',
@@ -542,6 +544,8 @@ export const ar: LabelResource = {
   'errors.field.asset_not_held': 'لا أحد يحمل هذا الأصل، فلا شيء لاسترجاعه. غيّر حالته بدلًا من ذلك.',
   'errors.field.asset_overdue_state_unreachable':
     'لا تنقل أي دورة حياة لأنواع المنتجات هذه أصلًا إلى هذه الحالة. اختر حالة يمكن الوصول إليها.',
+  'errors.field.asset_price_needed_in_base':
+    'أدخل السعر بعملة {{base}}: المبلغ بعملة أخرى لا يُحوَّل.',
   'errors.field.asset_product_not_consumable': 'اختر منتجًا من نوع مستهلك.',
   'errors.field.asset_product_not_found': 'لم يعد هذا المنتج موجودًا.',
   'errors.field.asset_product_type_cycle':
@@ -891,6 +895,16 @@ export const ar: LabelResource = {
   'errors.field.levels_same_moment': 'مستويان يعملان في اللحظة نفسها. حدّد لكل منهما وقتًا خاصًا به.',
   'errors.field.limited_template_for_requesters':
     'القالب المخصص لمقدمي الطلبات متاح للجميع: لا يمكن قصره على مجموعات.',
+  'errors.field.link_only_approvers':
+    'تتطلب الموافقة عبر الرابط فقط أن يكون كل موافق شخصًا واحدًا مسمّى، أو مدير مقدّم الطلب أو مديره أو رئيس القسم. غيّر الموافقين أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_fulfilment_steps':
+    'الموافقة عبر الرابط فقط غير متاحة لأن لهذا العنصر مهام تنفيذ، وقد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا. احذف المهام أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_has_cost':
+    'الموافقة عبر الرابط فقط غير متاحة لأن لهذا العنصر سعرًا أو تكلفة داخلية أو خيارًا مسعّرًا. أزلها أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_not_service':
+    'الموافقة عبر الرابط فقط متاحة لعناصر طلبات الخدمة وحدها. أوقفها.',
+  'errors.field.link_only_workflow':
+    'الموافقة عبر الرابط فقط غير متاحة لأن هذا العنصر يشغّل سير عمل تنفيذ قد يمنح صلاحية وصول. احذف سير العمل أو أوقف الموافقة عبر الرابط فقط.',
   'errors.field.list_too_long': 'هذه القائمة تحتوي على قيم كثيرة جدًا.',
   'errors.field.logo_required': 'حمّل شعارًا أولًا.',
   'errors.field.longer_than_a_month': 'لا يمكن أن تزيد مدة النافذة الشهرية على 28 يومًا.',
@@ -1047,6 +1061,8 @@ export const ar: LabelResource = {
   'errors.field.record_closed': 'لا يمكن ربط الحوادث المغلقة كحادث رئيسي أو فرعي.',
   'errors.field.record_not_found': 'لا يوجد سجل يمكنك رؤيته بهذا المعرّف.',
   'errors.field.replies_are_public': 'تذهب الردود إلى أشخاص خارج الفريق، لذا فهي عامة دائمًا.',
+  'errors.field.report_footer_one_line': 'اكتب التذييل في سطر واحد.',
+  'errors.field.report_footer_too_long': 'يمكن أن يصل التذييل إلى {{max}} حرفًا كحد أقصى.',
   'errors.field.report_not_found': 'هذا التقرير غير موجود أو غير مشارك معك.',
   'errors.field.requester_always_needed': 'يرى مقدمو الطلبات الموضوع ومقدم الطلب ويملؤونهما دائمًا.',
   'errors.field.requester_audience_empty':
@@ -1221,6 +1237,23 @@ export const ar: LabelResource = {
   'errors.field.topic_too_deep': 'يمكن أن تصل المواضيع إلى {{max}} مستويات كحد أقصى.',
   'errors.field.topic_under_itself': 'لا يمكن وضع موضوع تحت نفسه أو تحت أحد مواضيعه الفرعية.',
   'errors.field.trigger_event_not_offered': 'هذا النوع من السجلات لا يوفر هذا الحدث.',
+  'errors.field.trusted_certificate_already_trusted': 'الشهادة {{position}} موثوقة بالفعل.',
+  'errors.field.trusted_certificate_empty': 'الملف فارغ.',
+  'errors.field.trusted_certificate_expired': 'انتهت صلاحية الشهادة {{position}}.',
+  'errors.field.trusted_certificate_not_ca':
+    'الشهادة {{position}} ليست جهة إصدار. ارفع شهادة جهة الإصدار الخاصة بمؤسستك، لا شهادة خادم.',
+  'errors.field.trusted_certificate_not_yet_valid': 'الشهادة {{position}} ليست صالحة بعد.',
+  'errors.field.trusted_certificate_private_key':
+    'يحتوي هذا الملف على مفتاح خاص. ارفع شهادة جهة الإصدار فقط واحفظ المفتاح في مكان آمن.',
+  'errors.field.trusted_certificate_too_large': 'حجم الملف أكبر من 64 كيلوبايت.',
+  'errors.field.trusted_certificate_too_many':
+    'تتسع القائمة لـ 20 شهادة على الأكثر. أزل واحدة أولًا.',
+  'errors.field.trusted_certificate_unreadable':
+    'هذا الملف ليس شهادة يستطيع SupportX قراءتها. استخدم ملف PEM أو DER.',
+  'errors.field.trusted_certificate_weak_key':
+    'مفتاح الشهادة {{position}} ضعيف. استخدم RSA بطول 2048 بت أو أكثر، أو EC P-256 أو أقوى.',
+  'errors.field.trusted_certificate_weak_signature':
+    'الشهادة {{position}} موقّعة بـ SHA-1 أو MD5، وهما غير آمنين.',
   'errors.field.trusted_servers_too_many': 'اذكر 5 خوادم على الأكثر.',
   'errors.field.type_cannot_change': 'لا يمكن تغيير نوع الحقل. أضف حقلًا جديدًا وأوقف هذا الحقل.',
   'errors.field.unknown_article_type': 'نوع المقالة هذا غير موجود أو متوقف.',
@@ -1957,6 +1990,10 @@ export const ar: LabelResource = {
   'errors.transition_condition_not_met': 'تغيير الحالة هذا غير متاح لك على هذا السجل الآن.',
   'errors.transition_not_allowed': 'تغيير الحالة هذا غير متاح لك على هذا السجل.',
   'errors.transition_not_found': 'هذا التغيير في الحالة ليس جزءًا من دورة الحياة.',
+  'errors.trusted_certificate_not_found': 'لم تعد هذه الشهادة في القائمة.',
+  'errors.trusted_certificates_installation_admin_only':
+    'لا يدير الشهادات الموثوقة إلا مسؤولو هذا التثبيت.',
+  'errors.trusted_certificates_operator_only': 'يدير مشغّل هذا التثبيت شهاداته الموثوقة على الخادم.',
   'errors.unauthenticated': 'يرجى تسجيل الدخول للمتابعة.',
   'errors.unknown_article_type': 'نوع المقالة هذا غير موجود أو متوقف.',
   'errors.unknown_record_type': 'الأتمتة غير متاحة لهذا النوع من السجلات.',

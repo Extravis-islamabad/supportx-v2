@@ -70,6 +70,7 @@ const LAPTOP = item('01a1a2b3-0000-7000-8000-00000000d001', 'New laptop', {
     rule: 'any',
     self_approval: false,
     escalate_to: 'backup',
+    link_only: false,
   },
   expected_delivery: { amount: 3, unit: 'business_days', around_the_clock: false, at: null },
 });

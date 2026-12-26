@@ -28,15 +28,21 @@ class MeasureKind(StrEnum):
     AVERAGE_DURATION = "average_duration"  # mean seconds from `start` to `end`, minus `minus`
     # The `percentile` (0-1) of those seconds, interpolated (REQ-RPT-031 AC2: the 90th).
     PERCENTILE_DURATION = "percentile_duration"
+    # VMQA-55: how long the matching records have been open by now: the oldest, and the mean.
+    OLDEST_AGE = "oldest_age"
+    AVERAGE_AGE = "average_age"
 
 
 class Unit(StrEnum):
-    """What the number means, so the UI formats it (count, duration, percent)."""
+    """What the number means, so the UI formats it (count, duration, percent, money)."""
 
     COUNT = "count"
     SECONDS = "seconds"
     PERCENT = "percent"
     NUMBER = "number"
+    # An amount in the tenant's base currency (VMQA-77): shown as its code and amount, "PKR
+    # 391,720" (D-251), and on its own axis beside a count.
+    MONEY = "money"
 
 
 class Better(StrEnum):
@@ -83,6 +89,23 @@ INCIDENT_MEASURES: tuple[MeasureSpec, ...] = (
                 {"field": "technician_id", "op": "is_null"},
             ]
         },
+    ),
+    # VMQA-55 (Haider's report page): how long open incidents have waited, by now.
+    MeasureSpec(
+        "oldest_open_age",
+        MeasureKind.OLDEST_AGE,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        where=_OPEN,
+    ),
+    MeasureSpec(
+        "average_open_age",
+        MeasureKind.AVERAGE_AGE,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        where=_OPEN,
     ),
     # D-114 key numbers for dashboards (open records only, like the queue they describe).
     MeasureSpec(
@@ -250,8 +273,9 @@ SURVEY_INVITE_MEASURES: tuple[MeasureSpec, ...] = (
 # alone: `available_measures` drops a measure whose field the source does not have.
 ASSET_MEASURES: tuple[MeasureSpec, ...] = (
     *COUNT_ONLY,
-    MeasureSpec("book_value_total", MeasureKind.TOTAL, Unit.NUMBER, field="book_value"),
-    MeasureSpec("total_cost_total", MeasureKind.TOTAL, Unit.NUMBER, field="total_cost"),
+    # Both are kept in the tenant's base currency (WP-049b S2), so they read as money.
+    MeasureSpec("book_value_total", MeasureKind.TOTAL, Unit.MONEY, field="book_value"),
+    MeasureSpec("total_cost_total", MeasureKind.TOTAL, Unit.MONEY, field="total_cost"),
 )
 
 # Changes (WP-045d S4c, REQ-CHG-116): how they went. Every field is part of what a viewer of the
@@ -537,5 +561,7 @@ def measure_problems(spec: MeasureSpec) -> list[str]:
         MeasureKind.TOTAL: ("field",),
         MeasureKind.AVERAGE_DURATION: ("start", "end"),
         MeasureKind.PERCENTILE_DURATION: ("start", "end", "percentile"),
+        MeasureKind.OLDEST_AGE: ("start",),
+        MeasureKind.AVERAGE_AGE: ("start",),
     }[spec.kind]
     return [f"{spec.code}: {name} missing" for name in needs if getattr(spec, name) is None]

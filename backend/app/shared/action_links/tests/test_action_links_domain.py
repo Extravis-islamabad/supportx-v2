@@ -3,6 +3,8 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.shared.action_links.domain import (
     MAX_TTL,
     TOKEN_LENGTH,
@@ -69,9 +71,13 @@ def test_a_link_acts_once_for_its_recipient_on_the_version_it_was_sent_for() -> 
     assert why(link(), version=None) is Refusal.REVOKED
 
 
-def test_a_link_never_lives_longer_than_a_week() -> None:
+def test_a_link_never_lives_longer_than_72_hours() -> None:  # D-244
+    assert timedelta(hours=72) == MAX_TTL
     assert expiry(NOW) == NOW + timedelta(hours=72)
-    assert expiry(NOW, timedelta(days=30)) == NOW + MAX_TTL
+    assert expiry(NOW, timedelta(hours=1)) == NOW + timedelta(hours=1)
+    for wrong in (MAX_TTL + timedelta(seconds=1), timedelta(days=7), timedelta(0), -MAX_TTL):
+        with pytest.raises(ValueError, match="ttl"):  # a caller's bug, never a silent clamp
+            expiry(NOW, wrong)
 
 
 def test_the_public_page_names_the_tenant_only_when_there_is_a_slug() -> None:

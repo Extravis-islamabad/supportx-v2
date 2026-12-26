@@ -31,6 +31,7 @@ from app.core.errors import NotFound
 from app.core.tenancy import ANY_SOURCE
 from app.modules.identity_access import person_placement, subject_for, user_names, worker_policy
 from app.modules.organization import users_in_groups
+from app.modules.service_catalog import link_only_allowed
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain.conversation import EntryKind
 from app.modules.work_items.domain.lifecycle import StatusCategory, WorkItemAction
@@ -105,6 +106,8 @@ REQUESTER = "requester"  # the requester and the person it is for
 APPROVER = "approver"
 ADMINISTRATORS = "approval_administrators"
 LINK_PATH = "requests/approval-link#"
+# Flat, never "approval_link.<x>": the engine nests dotted names, which would hide the link.
+LINK_NOTE = "approval_note"
 ADMIN_LIMIT = 200  # approval administrators told of one fallback approval
 
 EVENTS: tuple[NotificationEvent, ...] = (
@@ -115,6 +118,8 @@ EVENTS: tuple[NotificationEvent, ...] = (
         required=True,
         variables=(
             Variable("approval_link", "notification_variable.approval_link"),
+            # D-244: what the link asks of its approver (sign in, or link-only for a marked item).
+            Variable(LINK_NOTE, "notification_variable.approval_note"),
             # WP-047b S2b (REQ-CAT-010 AC2): the requester's answers, tables as tables.
             Variable(ANSWERS, "notification_variable.service_request.answers"),
         ),
@@ -421,8 +426,13 @@ class ServiceRequestNotifications:
         )
         if recipient_id not in answer_readers(record, approvers):
             return {}
+        found: dict[str, VariableValue] = {}
+        if recipient_id in approvers:  # D-244: the same rule the link applies when it is used
+            found[LINK_NOTE] = await _link_note(session, record)
         table = await answers_table(session, record)
-        return {} if table is None else {ANSWERS: table}
+        if table is not None:
+            found[ANSWERS] = table
+        return found
 
     async def recipient_links(
         self,
@@ -450,6 +460,14 @@ class ServiceRequestNotifications:
                 object_version=row.version,
             )
         }
+
+
+async def _link_note(session: AsyncSession, record: WorkItem) -> LabelRef:
+    """What the approval mail says the link asks for (D-244): sign-in unless the item allows not."""
+    link_only = await link_only_allowed(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
+    return LabelRef(f"notice.approval_link.{'link_only' if link_only else 'sign_in'}")
 
 
 # The notices that carry the request's answers (WP-047b S2b).

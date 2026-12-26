@@ -26,7 +26,8 @@ from enum import StrEnum
 TOKEN_BYTES = 32
 TOKEN_LENGTH = 43  # base64url of 32 bytes, unpadded
 DEFAULT_TTL = timedelta(hours=72)  # D-132: e-mail approval links
-MAX_TTL = timedelta(days=7)
+# D-244 (Haider 12-24): a link is never valid longer than 72 hours, whoever asks.
+MAX_TTL = timedelta(hours=72)
 MAX_FAILED_USES = 5  # refused uses of one link before it is revoked (lane B review)
 
 
@@ -138,8 +139,15 @@ def marker(name: str) -> str:
 
 
 def expiry(now: datetime, ttl: timedelta = DEFAULT_TTL) -> datetime:
-    """When a link issued now stops working (never longer than MAX_TTL)."""
-    return now + min(ttl, MAX_TTL)
+    """When a link issued now stops working.
+
+    D-244: at most MAX_TTL (72 h). Asking for longer, or for no time at all, is a caller's bug and
+    raises ValueError, never a silent clamp.
+    """
+    if not timedelta(0) < ttl <= MAX_TTL:
+        msg = f"an action link's ttl must be within (0, {MAX_TTL}]"
+        raise ValueError(msg)
+    return now + ttl
 
 
 __all__ = [
