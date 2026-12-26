@@ -606,6 +606,12 @@ export const ur: LabelResource = {
   'palette.title': 'یہاں جائیں',
   'product.name': 'SupportX',
   'product.short_name': 'SX',
+  'quick_sign_in.explain':
+    'صرف مقامی ڈیولپمنٹ اسٹیک پر QA کے لیے۔ بند ہونے پر فوری سائن اِن کا صفحہ اس ٹیننٹ کا کوئی پرسونا نہیں دکھاتا۔ ہر تبدیلی آڈٹ لاگ میں درج ہوتی ہے۔',
+  'quick_sign_in.label': 'اس ٹیننٹ پر ڈیمو پرسونا کا فوری سائن اِن پیش کریں',
+  'quick_sign_in.not_qa_tenant':
+    'اسے صرف QA ٹیننٹ آن کر سکتا ہے، اور یہ ٹیننٹ اس انسٹالیشن کی غیر پروڈکشن ٹیننٹس کی فہرست میں نہیں ہے۔',
+  'quick_sign_in.title': 'فوری سائن اِن (صرف QA)',
   'raise.item': 'کیٹلاگ آئٹم',
   'raise.none': 'استعمال کے قابل کچھ نہیں۔',
   'raise.open_form': 'فارم کھولیں',
@@ -1208,6 +1214,7 @@ export const ur: LabelResource = {
   'setup.title': 'سیٹ اپ',
   'shell.breadcrumbs': 'آپ یہاں ہیں',
   'shell.coming_soon': 'یہ حصہ تیار کیا جا رہا ہے اور جلد دستیاب ہوگا۔',
+  'shell.demo_session': 'ڈیمو سیشن',
   'shell.go_home': 'ہوم پر جائیں',
   'shell.loading': 'لوڈ ہو رہا ہے…',
   'shell.locale_unavailable':

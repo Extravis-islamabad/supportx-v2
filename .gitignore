@@ -74,3 +74,6 @@ frontend/packages/api-client/src/schema.ts
 # The dev sign-in address job's key pair (make keycloak-identity; D-190): never committed.
 deploy/compose/.sign-in-key/
 backend/app/shared/labels/tokens.json
+
+# The showcase seed's run notes (record IDs of each run): run output, never committed.
+showcase-history-records.tsv

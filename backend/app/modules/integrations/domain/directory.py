@@ -7,13 +7,17 @@ never cut or invented (D-091). People the directory removes or disables are leav
 never deleted (REQ-INT-064).
 """
 
+import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 # Graph sends at most this many per page; the sync asks for it (fewer calls, same throttling).
 PAGE_SIZE = 999
+# Graph's group delta takes `id eq 'a' or id eq 'b'` with at most 50 IDs per request
+# (https://learn.microsoft.com/en-us/graph/api/group-delta), so a connector's groups go in batches.
+GROUP_BATCH = 50
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # Same limits as the person record (identity_access.domain.people.LENGTHS): refused, never cut.
 LENGTHS: dict[str, int] = {
@@ -302,3 +306,35 @@ def group_mappings_from_json(value: object) -> list[GroupMapping]:
 
 # The Graph user attributes a department or site may be read from (the mapping screen's choices).
 ATTRIBUTES = frozenset({"department", "officeLocation", "city", "companyName", "state", "country"})
+
+
+def group_batches(ids: Iterable[str]) -> list[tuple[str, ...]]:
+    """The groups in sorted batches of at most GROUP_BATCH: the same set always batches the same."""
+    ordered = sorted(set(ids))
+    return [tuple(ordered[i : i + GROUP_BATCH]) for i in range(0, len(ordered), GROUP_BATCH)]
+
+
+def group_links_from_text(text: str | None) -> dict[tuple[str, ...], str]:
+    """Each batch's stored delta link, keyed by the batch's groups.
+
+    Anything unreadable (nothing yet, or the single link stored before batches) reads as no links,
+    so every batch starts again from the beginning, which is safe: a member applied twice changes
+    nothing.
+    """
+    try:
+        stored = json.loads(text) if text else []
+    except ValueError:
+        return {}
+    links: dict[tuple[str, ...], str] = {}
+    for entry in stored if isinstance(stored, list) else []:
+        ids, link = (entry.get("ids"), entry.get("link")) if isinstance(entry, dict) else (0, 0)
+        if isinstance(ids, list) and all(isinstance(i, str) for i in ids) and isinstance(link, str):
+            links[tuple(ids)] = link
+    return links
+
+
+def group_links_to_text(links: Mapping[tuple[str, ...], str]) -> str | None:
+    """The batches' delta links as stored text; None when there are none."""
+    if not links:
+        return None
+    return json.dumps([{"ids": list(ids), "link": link} for ids, link in links.items()])

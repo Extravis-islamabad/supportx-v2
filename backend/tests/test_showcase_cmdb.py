@@ -8,10 +8,14 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.modules.cmdb.domain.impact import IMPACT_FLOW, Flow
+from tooling import showcase_assets as assets
 from tooling import showcase_cmdb as cmdb
 
 SITES = {cmdb.HQ: str(uuid.uuid4()), cmdb.DUBAI: str(uuid.uuid4())}
 GROUPS = {name: str(uuid.uuid4()) for name in (cmdb.NET, cmdb.APPS, cmdb.DESK)}
+SEEDER = uuid.uuid4()  # the person the seed acts as: the laptop's maker
+# The finance laptop by its fixed serial (VMQA-33: its tag is the server's number).
+LAPTOP_SERIAL = next(a.serial for a in assets.ASSETS if a.ref == cmdb.FROM_ASSET_REF)
 BUILT_IN = ("business_service", "application", "database", "hardware", "server", "workstation",
             "network_device", "printer")  # fmt: skip
 CODES = (
@@ -43,7 +47,7 @@ class FakeApi:
         self.rules: list[dict[str, Any]] = []
         self.keys: list[str] = []
         self.writes: list[tuple[str, str]] = []
-        self.asset = {"id": str(uuid.uuid4()), "tag": cmdb.FROM_ASSET_TAG}
+        self.asset = {"id": str(uuid.uuid4()), "tag": "SX-LAP-1", "serial_number": LAPTOP_SERIAL}
         self.role = {"id": str(uuid.uuid4()), "key": cmdb.NARROWED_ROLE}
 
     def _ci(self, type_id: str, name: str, **extra: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON
@@ -66,6 +70,9 @@ class FakeApi:
         if method != "GET":
             self.writes.append((method, path))
         base = cmdb.BASE
+        if path == f"/api/v1/assets/{self.asset['id']}/history":
+            # The seed's own person made it, so the seed may make its CI.
+            return {"items": [{"kind": "created"}], "next_cursor": None}
         if (method, path) == ("GET", f"{base}/ci-types"):
             return {"items": [{"id": v, "api_name": k} for k, v in self.types.items()]}
         if (method, path) == ("POST", f"{base}/ci-types"):
@@ -126,6 +133,8 @@ class FakeApi:
             return self.views
         if path == "/api/v1/assets":
             return [self.asset]
+        if path == "/api/v1/assets/trash":
+            return []
         msg = f"unexpected page {path}"
         raise AssertionError(msg)
 
@@ -135,7 +144,7 @@ class FakeApi:
 
 
 def _run(api: FakeApi) -> int:
-    return asyncio.run(cmdb.ensure_cmdb(api, _key, SITES, GROUPS))
+    return asyncio.run(cmdb.ensure_cmdb(api, _key, SITES, GROUPS, seeder=SEEDER))
 
 
 def test_the_first_run_makes_the_estate_and_a_second_makes_nothing() -> None:

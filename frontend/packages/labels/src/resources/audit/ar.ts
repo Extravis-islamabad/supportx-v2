@@ -287,6 +287,9 @@ export const ar: LabelResource = {
   'audit.action.identity.mfa_policy_changed': 'غيّر سياسة تسجيل الدخول بخطوتين',
   'audit.action.identity.network_rules_changed': 'غيّر قوائم عناوين IP المسموح بها',
   'audit.action.identity.password_policy_reapplied': 'طبّق سياسة كلمات المرور مجددًا',
+  'audit.action.identity.quick_sign_in_available':
+    'عُرض تسجيل الدخول السريع (للاختبار فقط، عند التشغيل)',
+  'audit.action.identity.quick_sign_in_changed': 'غيّر حالة تسجيل الدخول السريع (للاختبار فقط)',
   'audit.action.identity.settings_changed': 'غيّر إعدادات تسجيل الدخول',
   'audit.action.identity.sign_ins_viewed': 'عرض سجل تسجيل الدخول',
   'audit.action.identity.site_networks_changed': 'غيّر نطاقات العناوين المرتبطة بالمواقع',

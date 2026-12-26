@@ -291,6 +291,8 @@ export const ur: LabelResource = {
   'audit.action.identity.mfa_policy_changed': 'دو مرحلہ سائن اِن کی پالیسی بدلی',
   'audit.action.identity.network_rules_changed': 'IP اجازت فہرستیں بدلیں',
   'audit.action.identity.password_policy_reapplied': 'پاس ورڈ پالیسی دوبارہ لاگو کی',
+  'audit.action.identity.quick_sign_in_available': 'فوری سائن اِن پیش کیا گیا (صرف QA، آغاز پر)',
+  'audit.action.identity.quick_sign_in_changed': 'فوری سائن اِن کو تبدیل کیا (صرف QA)',
   'audit.action.identity.settings_changed': 'سائن اِن کی ترتیبات بدلیں',
   'audit.action.identity.sign_ins_viewed': 'سائن اِن لاگ دیکھا',
   'audit.action.identity.site_networks_changed': 'سائٹس سے منسلک ایڈریس رینجز بدلیں',

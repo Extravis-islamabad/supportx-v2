@@ -52,11 +52,12 @@ import json
 import os
 import sys
 import uuid
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 import asyncpg
@@ -86,7 +87,9 @@ from app.modules.work_items.service.work_items import apply_sla_from_creation
 from app.shared.api.idempotency import REPLAYED_HEADER
 from tooling import showcase_assets as assets
 from tooling import showcase_bank as bank
+from tooling import showcase_branding as branding
 from tooling import showcase_cmdb as cmdb
+from tooling import showcase_history as history
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_procurement as procurement
 from tooling.keycloak_theme import admin_token
@@ -309,6 +312,8 @@ class Step(StrEnum):
     PURCHASING = "purchasing"
     # D-242: Northwind's own data (PKR, its roles, cost centres, products, Dell contract).
     BANK = "bank"
+    BRANDING = "branding"  # Haider 12-25: the bank's invented logo and colour (BANK profile only)
+    HISTORY = "history"  # a year of past work for the dashboards (showcase_history)
     BACKDATE = "backdate"  # step 5
     SLA_FROM_CREATION = "sla_from_creation"  # step 6
     FRESHEN = "freshen"  # step 7
@@ -388,7 +393,7 @@ SHOWCASE = Profile(
     session_limits=SESSION_LIMITS,
     purchasing_people=PURCHASING_PEOPLE,
     # Every step but the bank's own (D-242): a tenant-specific step is excluded here by name.
-    steps=frozenset(Step) - {Step.BANK},
+    steps=frozenset(Step) - {Step.BANK, Step.BRANDING},
 )
 # The tenants this seed may fill, by slug; any other slug is refused (D-242).
 
@@ -462,7 +467,7 @@ BANK = Profile(
     },
     # No incidents, knowledge, CMDB or assets yet (the rest of the bank's data comes from 9 Jan,
     # Haider 12-21); never PURCHASING, which would add the showcase's own contracts.
-    steps=frozenset({Step.PO_NUMBERING, Step.BANK}),
+    steps=frozenset({Step.PO_NUMBERING, Step.BANK, Step.BRANDING}),
     sign_in_titles={
         BANK_ADMIN.email: "IT systems administrator",
         BANK_BUYER.email: "Procurement officer (buyer)",
@@ -1122,7 +1127,8 @@ async def console_api(
 
 
 # The creates whose records step 5 may move (releases never: their stage history keeps its dates).
-BACKDATED_CREATES = frozenset({"/api/v1/incidents", lane_a.SR, "/api/v1/problems"})
+# The history step's changes are noted too (on its own helper's list; the base seed makes none).
+BACKDATED_CREATES = frozenset({"/api/v1/incidents", lane_a.SR, "/api/v1/problems", history.CHANGES})
 
 
 class Api:
@@ -1417,6 +1423,8 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
 ) -> int:
     """Sixty incidents, each once (by subject and requester); returns how many were made now."""
     existing = {(i["subject"], i["requester_id"]) for i in await api.all_pages("/api/v1/incidents")}
+    # VMQA-56: each with its category ("Open by category" shows real ones, not "Not set").
+    categories = await history.category_ids(api)
     requesters = [people[p.email] for p in profile.people if p.user_type == "requester"]
     technicians: dict[str, list[str]] = {name: [] for name in groups}
     for person in profile.people:
@@ -1442,6 +1450,9 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
                 "impact": impact,
                 "channel": "phone" if n % 3 else "walk_up",
                 "description": f"<p>{subject}.</p>",
+                **history.known_id(
+                    "category_id", categories, history.category_code(subject, group)
+                ),
             },
             idempotency=profile.key("incident", str(n)),
         )
@@ -1756,12 +1767,17 @@ class Report:
     articles: int = 0
     releases: int = 0
     assets: int = 0  # products, assets, holders, a loan and a group (showcase_assets)
+    # VMQA-33: seed assets whose serial someone else's asset holds (left alone, never made).
+    asset_clashes: list[str] = field(default_factory=list)
     stock: int = 0  # consumables, their stock, movements and minimum, a booking (WP-049b)
     audit: int = 0  # a running audit, started, with its marks (WP-049b s3)
     scans: int = 0  # scans of one asset through the discovery port (WP-049b s3)
     cmdb: int = 0  # CI types, CIs, relationships, views, subscribers, a rule (showcase_cmdb)
     po_numbering: bool = False  # D-234: PO-YYYY-NNNN saved now
     purchasing: list[str] = field(default_factory=list)  # roles, vendors, contracts (WP-065)
+    history: list[str] = field(default_factory=list)  # what the history step made and moved
+    # One line per record the history made now (RUN_NOTES_HEADER's columns), for the run notes.
+    history_records: list[str] = field(default_factory=list, repr=False)
     backdated: int = 0
     freshened: int = 0  # step 7: seed records moved to read as of today
     # Between the steps only: step 6's candidates and who acts.
@@ -1793,9 +1809,39 @@ async def _ensure_scans(settings: Settings, admin: Api, profile: Profile = SHOWC
             )
 
     try:
-        return await assets.ensure_scans(admin, record)
+        seeder = admin.headers[SEED_HEADER]
+        return await assets.ensure_scans(admin, record, seeder=uuid.UUID(seeder))
     finally:
         await database.dispose()
+
+
+# How the branding step waits for its logo's malware scan: reading the file's state, at most a
+# minute (a test runs the scan sweep itself instead).
+BRANDING_WAIT: Callable[[Api], branding.WaitClean] = branding.polling
+
+
+def _uploader(
+    client: httpx.AsyncClient, admin: uuid.UUID, profile: Profile
+) -> Callable[[bytes, str], Awaitable[str]]:
+    """Upload one branding file as the seed's admin (the files API takes the raw body)."""
+
+    async def upload(content: bytes, name: str) -> str:
+        response = await client.post(
+            "/api/v1/files",
+            params={"owner_type": "branding", "owner_id": str(profile.tenant_id), "name": name},
+            content=content,
+            headers={
+                SEED_HEADER: str(admin),
+                "Content-Type": "image/png",
+                "Idempotency-Key": profile.key("branding", name),
+            },
+        )
+        if response.status_code >= 400:  # noqa: PLR2004 - HTTP error range
+            msg = f"the logo upload was refused: {response.status_code} {response.text[:300]}"
+            raise SeedError(msg)
+        return str(response.json()["id"])
+
+    return upload
 
 
 async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, flat, in run order
@@ -1853,21 +1899,33 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 sites,
                 signed_in[profile.requester.email],
                 signed_in[profile.new_starter.email],
+                seeder=signed_in[profile.admin.email],
+                clashes=report.asset_clashes,
             )
         if Step.STOCK in steps:
             report.stock = await assets.ensure_stock(
-                admin, profile.key, sites, signed_in[profile.requester.email]
+                admin,
+                profile.key,
+                sites,
+                signed_in[profile.requester.email],
+                seeder=signed_in[profile.admin.email],
             )
         if Step.AUDIT in steps:
             # WP-049b s3: a running audit with marks, and scans through the discovery port.
             report.audit = await assets.ensure_audit(
-                admin, profile.key, sites, signed_in[profile.technician.email]
+                admin,
+                profile.key,
+                sites,
+                signed_in[profile.technician.email],
+                seeder=signed_in[profile.admin.email],
             )
         if Step.SCANS in steps:
             report.scans = await _ensure_scans(settings, admin, profile)
         if Step.CMDB in steps:
             # WP-053: CIs and their relationships, so the map and the impact tab show real depth.
-            report.cmdb = await cmdb.ensure_cmdb(admin, profile.key, sites, groups)
+            report.cmdb = await cmdb.ensure_cmdb(
+                admin, profile.key, sites, groups, seeder=signed_in[profile.admin.email]
+            )
         if Step.PO_NUMBERING in steps:
             report.po_numbering = await ensure_po_numbering(admin)
         if Step.PURCHASING in steps:
@@ -1908,6 +1966,30 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 today,
                 vendor_names=procurement.VENDORS,
                 contracts=bank.CONTRACTS,
+            )
+        if Step.BRANDING in steps:
+            # Haider 12-25: the bank's own logo and colour, once, never over its own branding.
+            try:
+                made = await branding.ensure_branding(
+                    admin,
+                    _uploader(client, signed_in[profile.admin.email], profile),
+                    profile.tenant_id,
+                    BRANDING_WAIT(admin),
+                )
+            except branding.BrandingError as stopped:
+                raise SeedError(str(stopped)) from stopped
+            if made:
+                report.purchasing.append(f"branding: logo and {branding.COLOUR}")
+        if Step.HISTORY in steps:
+            await fill_history(
+                settings,
+                client,
+                people=people,
+                groups=groups,
+                signed_in=signed_in,
+                report=report,
+                profile=profile,
+                months=history_months(os.environ),
             )
         report.admin_id = signed_in[profile.admin.email]
         if Step.SLA_FROM_CREATION in steps:
@@ -2020,6 +2102,317 @@ async def sla_from_creation(
     finally:
         await database.dispose()
     return changed
+
+
+async def _rebase_and_stamp(
+    session: Any,  # noqa: ANN401 - a tenant AsyncSession
+    code: str,
+    record_id: uuid.UUID,
+    *,
+    now: datetime,
+    tenant_id: uuid.UUID,
+) -> None:
+    """Set a moved record's open clocks right (`sla.rebase`) and stamp them on the record."""
+    stamp = await sla.rebase(session, code, record_id, now=now)
+    await session.execute(
+        text(
+            "UPDATE work_items SET first_response_due_at = :frd,"
+            " resolution_due_at = :rd, first_response_sla_state = :frs,"
+            " resolution_sla_state = :rs, first_response_breached = :frb,"
+            " resolution_breached = :rb, updated_at = :now, version = version + 1"
+            " WHERE tenant_id = :t AND id = :id"
+            " AND (first_response_due_at, resolution_due_at, first_response_sla_state,"
+            "      resolution_sla_state, first_response_breached, resolution_breached)"
+            "     IS DISTINCT FROM (:frd, :rd, :frs, :rs, :frb, :rb)"
+        ),
+        {
+            "frd": stamp.first_response_due_at,
+            "rd": stamp.resolution_due_at,
+            "frs": stamp.first_response_sla_state,
+            "rs": stamp.resolution_sla_state,
+            "frb": stamp.first_response_breached,
+            "rb": stamp.resolution_breached,
+            "now": now,  # stamped again now (QA WP-029 BUG-05: every write)
+            "t": tenant_id,
+            "id": record_id,
+        },
+    )
+
+
+# --- 4b. History (coordinator, 2026-12-24) -----------------------------------------------------
+
+HISTORY_MONTHS_ENV = "SUPPORTX_SHOWCASE_HISTORY_MONTHS"
+
+
+def history_months(env: Mapping[str, str]) -> int:
+    """How many months of history to make: the environment's number, else the default."""
+    raw = env.get(HISTORY_MONTHS_ENV, "").strip()
+    if not raw:
+        return history.MONTHS_DEFAULT
+    if not raw.isdigit() or not 1 <= int(raw) <= history.MONTHS_MAX:
+        msg = f"{HISTORY_MONTHS_ENV} must be a whole number within 1..{history.MONTHS_MAX}"
+        raise SeedError(msg)
+    return int(raw)
+
+
+async def _move_each(
+    migrator_url: str, deltas: Mapping[uuid.UUID, timedelta], profile: Profile
+) -> int:
+    """Move each record by its own delta (step 5's shift: every timestamp of it and its rows).
+
+    Only the ids given, which the caller made in this run; the profile's tenant only.
+    """
+    if not deltas:
+        return 0
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            await conn.execute(
+                "CREATE TEMP TABLE showcase_shift (id uuid PRIMARY KEY, delta interval)"
+                " ON COMMIT DROP"
+            )
+            await conn.executemany(
+                "INSERT INTO showcase_shift (id, delta) VALUES ($1, $2)", list(deltas.items())
+            )
+            return await _shift(conn, tenant_id=profile.tenant_id)
+    finally:
+        await conn.close()
+
+
+async def _created_at(
+    migrator_url: str, ids: Sequence[uuid.UUID], profile: Profile
+) -> dict[uuid.UUID, datetime]:
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            rows = await conn.fetch(
+                "SELECT id, created_at FROM work_items"
+                " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+                profile.tenant_id,
+                list(ids),
+            )
+        return {r["id"]: r["created_at"] for r in rows}
+    finally:
+        await conn.close()
+
+
+async def _display_ids(
+    migrator_url: str, ids: Sequence[uuid.UUID], profile: Profile
+) -> dict[uuid.UUID, str]:
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            rows = await conn.fetch(
+                "SELECT id, display_id FROM work_items"
+                " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+                profile.tenant_id,
+                list(ids),
+            )
+        return {r["id"]: r["display_id"] for r in rows}
+    finally:
+        await conn.close()
+
+
+async def _history_records(
+    migrator_url: str,
+    profile: Profile,
+    plans: Sequence[history.Planned],
+    seeder: uuid.UUID,
+) -> dict[uuid.UUID, bool]:
+    """The history's own incidents and requests (any run), and whether each breached.
+
+    Never chosen by subject alone (lane B's #1086 review): a hand-raised record may share a
+    history subject. Each history record is the seeder's, placed at exactly its planned start
+    (the plan is pure and stable per month), so only a record of that subject, made by the
+    seeder, created at exactly that moment is one; anything else is left as it is.
+    """
+    planned = {(p.subject, p.start) for p in plans if p.kind in {"incident", "request"}}
+    subjects = sorted({subject for subject, _ in planned})
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            rows = await conn.fetch(
+                "SELECT id, subject, created_at, coalesce(resolution_breached, false) AS breached"
+                " FROM work_items WHERE tenant_id = $1 AND subject = ANY($2::text[])"
+                " AND created_by = $3 AND type IN ('incident', 'service_request')"
+                " AND resolved_at IS NOT NULL",
+                profile.tenant_id,
+                subjects,
+                seeder,
+            )
+        return {r["id"]: r["breached"] for r in rows if (r["subject"], r["created_at"]) in planned}
+    finally:
+        await conn.close()
+
+
+# An invite is sent a few minutes after its record resolved; its answer comes hours later. Only
+# invites still dated after this much past their record are placed, so a re-run moves none.
+CSAT_SENT_AFTER = timedelta(minutes=5)
+CSAT_PLACED_WITHIN = timedelta(days=2)
+
+
+async def _place_csat(migrator_url: str, profile: Profile, records: Sequence[uuid.UUID]) -> int:
+    """Date the history's invites and answers by their record, not by when the seed ran.
+
+    The invite's expiry stays (step 5's reason for leaving survey_invites alone): only when it
+    was sent and answered move. Returns the invites and answers placed now.
+    """
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT set_config('app.tenant_id', $1, true)", str(profile.tenant_id)
+            )
+            # Sent: once, while still dated by the seed's run (an invite may come before or
+            # after its record was placed, as the consumer gets to it).
+            sent = await conn.execute(
+                "UPDATE survey_invites i SET sent_at = w.resolved_at + $3::interval"
+                " FROM work_items w WHERE w.tenant_id = $1 AND i.tenant_id = $1"
+                " AND w.id = i.work_item_id AND w.id = ANY($2::uuid[])"
+                " AND i.sent_at > w.resolved_at + $4::interval",
+                profile.tenant_id,
+                list(records),
+                CSAT_SENT_AFTER,
+                CSAT_PLACED_WITHIN,
+            )
+            # Answered: in the run after (pass 2), so on its own; 2 to 47 hours after resolving.
+            invites = await conn.execute(
+                "UPDATE survey_invites i SET answered_at = w.resolved_at"
+                " + make_interval(hours => 2 + (abs(hashtext(i.id::text)::bigint) % 46)::int)"
+                " FROM work_items w WHERE w.tenant_id = $1 AND i.tenant_id = $1"
+                " AND w.id = i.work_item_id AND w.id = ANY($2::uuid[])"
+                " AND i.answered_at > w.resolved_at + $3::interval",
+                profile.tenant_id,
+                list(records),
+                CSAT_PLACED_WITHIN,
+            )
+            answers = await conn.execute(
+                "UPDATE survey_responses r SET answered_at = i.answered_at"
+                " FROM survey_invites i WHERE r.tenant_id = $1 AND i.tenant_id = $1"
+                " AND r.invite_id = i.id AND i.work_item_id = ANY($2::uuid[])"
+                " AND i.answered_at IS NOT NULL AND r.answered_at <> i.answered_at",
+                profile.tenant_id,
+                list(records),
+            )
+        return sum(int(done.split()[-1]) for done in (sent, invites, answers))
+    finally:
+        await conn.close()
+
+
+# Haider, 12-25: every record the history makes is logged (display ID, seed key, id), so it can
+# be found later. One tab-separated line each, appended to this file by the CLI (add-only).
+RUN_NOTES_ENV = "SUPPORTX_SHOWCASE_RUN_NOTES"
+RUN_NOTES_DEFAULT = "showcase-history-records.tsv"
+RUN_NOTES_HEADER = "display_id\tkind\tmonth\tseed_key\tid"
+
+
+async def fill_history(  # noqa: PLR0913 - the step's lookups, explicit
+    settings: Settings,
+    client: httpx.AsyncClient,
+    *,
+    people: Mapping[str, str],
+    groups: Mapping[str, str],
+    signed_in: Mapping[str, uuid.UUID],
+    report: "Report",
+    profile: Profile = SHOWCASE,
+    months: int = history.MONTHS_DEFAULT,
+    now: datetime | None = None,
+) -> history.HistoryMade:
+    """The history step: make and work each planned record, age it, resolve it, place it.
+
+    Its own API helper (its own list of what it made now), so step 5 never moves a history
+    record; only the ids made in this run are aged and placed.
+    """
+    migrator = settings.migration_database_url
+    database = Database.from_settings(settings)
+    if migrator is None or database is None:
+        msg = "SUPPORTX_MIGRATION_DATABASE_URL and SUPPORTX_DATABASE_URL must be set"
+        raise SeedError(msg)
+    moment = now or datetime.now(UTC)
+    admin_id = signed_in[profile.admin.email]
+    api = Api(client, admin_id, [])
+    technicians: dict[str, list[str]] = {name: [] for name in groups}
+    for person in profile.people:
+        for group in person.groups:
+            technicians[group].append(people[person.email])
+    for email, gs in profile.sign_in_groups.items():
+        for group in gs:
+            technicians[group].append(str(signed_in[email]))
+    personas = [str(signed_in[p.email]) for p in (profile.requester, profile.new_starter)]
+    cast = history.Cast(
+        requesters=[people[p.email] for p in profile.people if p.user_type == "requester"],
+        personas=personas,
+        technicians={name: pool for name, pool in technicians.items() if pool},
+        groups=groups,
+        signed_in=frozenset(str(u) for u in signed_in.values()),
+        approver=str(signed_in[profile.technician.email]),
+    )
+    incident_rules = await catalogue(api)
+    request_rules = await catalogue(api, lane_a.SR)
+    change_rules = await catalogue(api, history.CHANGES)
+    # Pass 1 of satisfaction: the survey sends from here on, so the history's closures get invites.
+    surveyed = await history.ensure_csat(api, profile.key("history", "csat"))
+    made = await history.ensure_history(
+        api,
+        approver=api.as_user(signed_in[profile.technician.email]),
+        rules=incident_rules,
+        request_rules=request_rules,
+        change_rules=change_rules,
+        cast=cast,
+        plans=history.plan(moment, months),
+        key=profile.key,
+    )
+    worked = [*made.incidents, *made.requests]
+    url = migrator.get_secret_value()
+    # Aged by their planned time, so resolving now takes that long; clocks set from their start.
+    await _move_each(url, {i: -timedelta(hours=p.hours) for i, p in worked}, profile)
+    try:
+        for record_id, planned in worked:
+            code = "incident" if planned.kind == "incident" else "service_request"
+            async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
+                await _rebase_and_stamp(
+                    session, code, record_id, now=moment, tenant_id=profile.tenant_id
+                )
+    finally:
+        await database.dispose()
+    await history.resolve_incidents(api, incident_rules, made.incidents)
+    await history.resolve_requests(api, request_rules, made.requests)
+    # Placed in their months: each creation lands on its planned start, its life with it.
+    created = await _created_at(url, [i for i, _ in made.all], profile)
+    placed = await _move_each(
+        url, {i: p.start - created[i] for i, p in made.all if i in created}, profile
+    )
+    # Pass 2: the invites the last run's closures got are answered now, and placed in time.
+    sign_in = [api.as_user(signed_in[p.email]) for p in (profile.requester, profile.new_starter)]
+    breached = await _history_records(url, profile, history.plan(moment, months), admin_id)
+    answered = await history.answer_csat(sign_in, breached)
+    csat_placed = await _place_csat(url, profile, list(breached))
+    shown = await _display_ids(url, [i for i, _ in made.all], profile)
+    report.history_records = [
+        f"{shown.get(i, '?')}\t{p.kind}\t{p.month}\t{profile.key(*p.key)}\t{i}" for i, p in made.all
+    ]
+    report.history = [
+        f"{len(made.incidents)} incidents ({made.majors} major)",
+        f"{len(made.requests)} service requests",
+        f"{len(made.changes)} changes",
+        f"{placed} placed in their months",
+        f"satisfaction survey published now: {surveyed}",
+        f"{len(answered)} satisfaction answers (the next run answers this run's invites)",
+        f"{csat_placed} invites and answers placed after their record",
+    ]
+    return made
 
 
 # --- 7. Fresh dates (Haider, 2026-11-10) ------------------------------------------------------
@@ -2162,29 +2555,8 @@ async def freshen(
             # an earlier move is finished by the next run; on clocks already right it changes
             # nothing.
             for record_id, code in owned:
-                stamp = await sla.rebase(session, code, record_id, now=now)
-                await session.execute(
-                    text(
-                        "UPDATE work_items SET first_response_due_at = :frd,"
-                        " resolution_due_at = :rd, first_response_sla_state = :frs,"
-                        " resolution_sla_state = :rs, first_response_breached = :frb,"
-                        " resolution_breached = :rb, updated_at = :now, version = version + 1"
-                        " WHERE tenant_id = :t AND id = :id"
-                        " AND (first_response_due_at, resolution_due_at, first_response_sla_state,"
-                        "      resolution_sla_state, first_response_breached, resolution_breached)"
-                        "     IS DISTINCT FROM (:frd, :rd, :frs, :rs, :frb, :rb)"
-                    ),
-                    {
-                        "frd": stamp.first_response_due_at,
-                        "rd": stamp.resolution_due_at,
-                        "frs": stamp.first_response_sla_state,
-                        "rs": stamp.resolution_sla_state,
-                        "frb": stamp.first_response_breached,
-                        "rb": stamp.resolution_breached,
-                        "now": now,  # stamped again now (QA WP-029 BUG-05: every write)
-                        "t": profile.tenant_id,
-                        "id": record_id,
-                    },
+                await _rebase_and_stamp(
+                    session, code, record_id, now=now, tenant_id=profile.tenant_id
                 )
     finally:
         await database.dispose()
@@ -2234,6 +2606,8 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f"  incidents made now: {report.incidents}; dashboard made now: {report.dashboard}\n"
         f"  articles made now: {report.articles}; releases made now: {report.releases}\n"
         f"  assets made now (products, assets, holders, a loan, a group): {report.assets}\n"
+        f"  assets left alone (their serial is someone else's asset):"
+        f" {', '.join(report.asset_clashes) or 'none'}\n"
         f"  stock made now (consumables, movements, a minimum, a booking): {report.stock}\n"
         f"  CMDB made now (types, CIs, relationships, views, subscribers, a rule): {report.cmdb}\n"
         f"  purchase order numbering set now (PO-YYYY-NNNN): {report.po_numbering}\n"
@@ -2243,12 +2617,29 @@ def main(argv: Sequence[str]) -> int:  # pragma: no cover - thin CLI over the te
         f" {report.problems}; rules made now: {report.rules}; managers set now:"
         f" {report.managers}; catalog items featured now: {report.featured}\n"
         f"  incidents moved into the past 30 days now: {report.backdated}\n"
+        f"  history made now: {'; '.join(report.history) or 'nothing (all present)'}\n"
         f"  sign in as {profile.admin.email} or {profile.technician.email}"
         f" with ${profile.password_env}\n"
     )
     for line in report.enrolment:
         sys.stdout.write(f"  quick sign-in authenticator: {line}\n")
+    if report.history_records:
+        notes = Path(os.environ.get(RUN_NOTES_ENV) or RUN_NOTES_DEFAULT)
+        write_run_notes(notes, report.history_records, datetime.now(UTC))
+        sys.stdout.write(
+            f"  history records logged ({len(report.history_records)}): {notes.resolve()}\n"
+        )
     return 0
+
+
+def write_run_notes(path: Path, records: Sequence[str], at: datetime) -> None:
+    """Append this run's history records to the run notes (never rewritten: add-only)."""
+    fresh = not path.exists()
+    with path.open("a", encoding="utf-8") as notes:
+        if fresh:
+            notes.write(RUN_NOTES_HEADER + "\n")
+        notes.write(f"# run {at.isoformat(timespec='seconds')}\n")
+        notes.writelines(line + "\n" for line in records)
 
 
 if __name__ == "__main__":  # pragma: no cover - CLI entry point

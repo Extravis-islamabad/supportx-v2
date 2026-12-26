@@ -49,6 +49,7 @@ from app.shared.imports.domain import (
     READER_MISSING,
     ImportActorType,
     ImportDecision,
+    ImportOutcome,
     ImportRowState,
     ImportRunMode,
     ImportRunStatus,
@@ -438,6 +439,28 @@ async def decide(  # noqa: PLR0913 - the row, the decision and its version, expl
             decision=decision,
             merge_into=merge_into,
         )
+        if result.outcome is ImportOutcome.FAILED:
+            # The target refused (lane A's review, 12-25): nothing is decided. The transaction
+            # rolls back, so the row stays open at its version and in the review queue, and the
+            # person reads why, by its label, never the cell's text.
+            raise ValidationFailed(
+                errors=[
+                    FieldError(
+                        field=f"values.{problem.field}",
+                        code=problem.code,
+                        message_key=f"errors.field.{problem.code}",
+                        params=dict(problem.params),
+                    )
+                    for problem in result.problems
+                ]
+                or [
+                    FieldError(
+                        field="decision",
+                        code="invalid_value",
+                        message_key="errors.field.invalid_value",
+                    )
+                ]
+            )
         row.record_id = result.record_id
         row.state = (
             ImportRowState.MERGED if decision is ImportDecision.MERGE else ImportRowState.ACCEPTED

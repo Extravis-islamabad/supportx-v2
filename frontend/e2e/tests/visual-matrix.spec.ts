@@ -1546,9 +1546,10 @@ async function findRecords(page: Page): Promise<Records> {
       (await first('/api/v1/cmdb/business-views?limit=1', firstItem)) ??
       (await showcaseView(page, ci)),
     consumable: await first('/api/v1/assets/consumables', firstOfList),
-    // WP-049b s3: the showcase's running audit, and its laptop with scans (SX-LAP-001).
+    // WP-049b s3: the showcase's running audit, and its laptop with scans (found by its serial:
+    // the server numbers its tag, VMQA-33).
     audit: await first('/api/v1/assets/audits', firstOfList),
-    scannedAsset: await first('/api/v1/assets?search=SX-LAP-001&limit=1', firstItem),
+    scannedAsset: await first('/api/v1/assets?search=5CG3471KQ2&limit=1', firstItem),
     catalogItem: await first('/api/v1/catalog/items', firstOfList),
     workflow:
       (await first('/api/v1/automation/workflows?record_type=incident', firstOfList)) ??
