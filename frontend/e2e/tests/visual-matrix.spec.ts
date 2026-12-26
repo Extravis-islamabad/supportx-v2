@@ -221,6 +221,85 @@ const ADMIN_SECTIONS: Record<string, string[]> = {
 
 const incident = (r: Records) => (r.incident ? `/incidents/${r.incident}` : undefined);
 
+// VMQA-67: the "Receive goods" list with orders waiting, answered in the browser (made-up orders,
+// no money, as the receive-only read): the CI seed orders nothing, so the same list is shot
+// before and after a change. Nothing is received on any server.
+const RECEIVABLE = [
+  [
+    'PO-2026-0142',
+    'Branch laptops and Office licences',
+    'partly_received',
+    'Dell Technologies',
+    'Lahore store',
+    '2027-01-06',
+    3,
+    66,
+  ],
+  [
+    'PO-2026-0150',
+    'Toner for the Karachi branches',
+    'ordered',
+    'Toner House',
+    'Karachi store',
+    null,
+    1,
+    24,
+  ],
+  [
+    'PO-2026-0151',
+    'Docking stations for the finance floor',
+    'ordered',
+    'Dell Technologies',
+    'Head office',
+    '2027-01-12',
+    2,
+    40,
+  ],
+  ['PO-2026-0153', 'Spare keyboards and mice', 'ordered', 'Office Mart', null, null, 2, 120],
+  [
+    'PO-2026-0157',
+    'PowerEdge disks',
+    'partly_received',
+    'Dell Technologies',
+    'Data centre',
+    '2027-01-20',
+    1,
+    8,
+  ],
+] as const;
+const receivableOrders = {
+  name: 'orders',
+  open: async (page: Page) => {
+    // The list only (with or without a query), never one order's detail.
+    const list = (url: URL) => url.pathname === '/api/v1/procurement/receivable-orders';
+    await page.route(list, (route) =>
+      route.fulfill({
+        json: {
+          items: RECEIVABLE.map(([id, title, status, vendor, site, needed, lines, units], n) => ({
+            id: `0190e2e0-0000-7000-8000-0000000c${String(n).padStart(4, '0')}`,
+            display_id: id,
+            title,
+            status,
+            version: 1,
+            vendor_name: vendor,
+            deliver_site_id:
+              site === null
+                ? null
+                : `0190e2e0-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`,
+            deliver_site_name: site,
+            needed_by: needed,
+            open_lines: lines,
+            open_units: units,
+          })),
+          next_cursor: null,
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByTestId('receive-order-card').first().waitFor({ timeout: STATE_TIMEOUT });
+    await page.waitForTimeout(400);
+  },
+};
 // ADR-052 erasure screens: answered in the browser (erasureMocks.ts), made-up people only.
 // Nothing is requested, redacted or approved on any server (the coordinator's condition 2).
 const ERASURE_PATH = `/admin/erasures/${FAKE.erasure}`;
@@ -816,6 +895,13 @@ export const SCREENS: Screen[] = [
     key: 'problem',
     path: (r) => (r.problem ? `/problems/${r.problem}` : undefined),
     app: 'console',
+  },
+  // Receive goods (item 22, VMQA-67): the orders waiting, in cards (mocked: receivableOrders).
+  {
+    key: 'purchasing-receive',
+    path: '/purchasing/receive',
+    app: 'console',
+    state: receivableOrders,
   },
   // Assets (WP-049a, D-155 template A; lane B): the list, one asset, vendors, loans, groups.
   { key: 'assets', path: '/assets', app: 'console' },
