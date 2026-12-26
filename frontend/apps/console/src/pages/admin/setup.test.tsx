@@ -178,6 +178,44 @@ describe('Licence and plan', () => {
   });
 });
 
+describe('Licence and plan, QA 12-14 (R4-22, R4-23, admin V1)', () => {
+  it("counts read in the locale's grouping, and the term shows days, never a clock time", async () => {
+    window.history.pushState({}, '', '/admin/licence');
+    api({
+      'GET /api/v1/entitlements': {
+        body: fakeEntitlements({
+          limits: [{ key: 'technicians', limit: 50000, used: 7, remaining: 49993 }],
+        }),
+      },
+    });
+    render(<App />);
+    const page = await screen.findByTestId('licence-page');
+    expect(within(page).getByTestId('licence-limits').textContent).toContain('7 of 50,000');
+    // The term starts on 1 Jan 2026 (UTC midnight): a day, not "05:00" in the reader's zone.
+    expect(page.textContent).toContain('Valid from1 Jan 2026Valid until');
+  });
+
+  it('a plan change elsewhere shows live (entitlements.changed)', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    window.history.pushState({}, '', '/admin/licence');
+    let edition: 'enterprise' | 'professional' = 'enterprise';
+    api({ 'GET /api/v1/entitlements': () => ({ body: fakeEntitlements({ edition }) }) });
+    render(<App />);
+    expect((await screen.findByTestId('licence-edition')).textContent).toBe('Enterprise');
+    edition = 'professional';
+    await waitFor(() => {
+      expect(realtime.channels().some((name) => name.endsWith(':broadcast'))).toBe(true);
+    });
+    act(() => {
+      realtime.publish(':broadcast', { type: 'entitlements.changed', ids: [] });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('licence-edition').textContent).toBe('Professional');
+    });
+  });
+});
+
 describe('Setup in the command palette (REQ-ADM-107)', () => {
   it('finds a setup page by a keyword once something is typed', async () => {
     window.history.pushState({}, '', '/');
