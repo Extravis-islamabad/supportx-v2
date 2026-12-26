@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from app.modules.discovery.domain import file_drop, rest_pull
+from app.modules.discovery.domain import file_drop, pickup, rest_pull
 
 NAME_MAX = 100  # identity_access's service identity name length: the two stay in step
 IDENTITY_PREFIX = "Import: "  # the run-as identity's name (lane B's condition a)
@@ -36,6 +36,7 @@ class ConnectorKind(StrEnum):
 
     FILE_DROP = "file_drop"  # a scheduled CSV/XLSX from an HTTPS address (I2; SFTP waits, 12-24)
     REST = "rest"  # a JSON API pulled through app/shared/egress (I3)
+    FOLDER = "folder"  # CSV/XLSX files an operator lets arrive in a server folder (D-248)
 
 
 # What an admin changes that steers what a run can touch (lane B's I1 condition 2): every
@@ -97,7 +98,11 @@ def shape_problems(
     in it: a secret goes through the credential, write-only. Scope is bounded in size and depth.
     """
     found: list[FieldProblem] = []
-    rules = {ConnectorKind.FILE_DROP: file_drop.problems, ConnectorKind.REST: rest_pull.problems}
+    rules = {
+        ConnectorKind.FILE_DROP: file_drop.problems,
+        ConnectorKind.REST: rest_pull.problems,
+        ConnectorKind.FOLDER: pickup.problems,
+    }
     known = {kind.value for kind in ConnectorKind}
     check = rules.get(ConnectorKind(connector)) if connector in known else None
     if check is not None:
