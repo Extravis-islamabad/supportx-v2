@@ -75,15 +75,10 @@ jobs:
           (cd backend && nohup uv run python -m workers.outbox_relay > ../relay.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
-          for _ in $(seq 1 60); do
-            curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
-            sleep 2
-          done
-          curl -fsS http://localhost:5173/api/v1/ready
-          curl -fsS http://localhost:5174/api/v1/ready
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
+          # On 127.0.0.1 and demo.localhost, as the Playwright container reaches them (PLAT-e2e-1).
+          deploy/scripts/ci-vite-ready.sh
       - name: Screens settings (this shard)
         run: |
           # Masked when the .env was generated; through GITHUB_ENV so the image gets it by name.
@@ -119,7 +114,7 @@ jobs:
       - name: API still up after the screens
         if: ${{ always() }}
         run: |
-          curl -fsS --max-time 10 http://localhost:5174/api/v1/ready >/dev/null && exit 0
+          curl -fsS --max-time 10 http://127.0.0.1:5174/api/v1/ready >/dev/null && exit 0
           echo "::warning::the API stopped answering during the screens; its last warnings follow"
           deploy/scripts/ci-log-lines.sh api.log
       - name: Diagnostics on failure

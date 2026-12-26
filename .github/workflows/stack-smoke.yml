@@ -184,16 +184,11 @@ jobs:
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
           # Custom field indexes on request (D-088): the index worker, as the migrator role.
           (cd backend && nohup uv run python -m workers.custom_field_indexes > ../indexes.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
           # The portal (WP-012: requesters' announcements and banners) on its own port.
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
-          for _ in $(seq 1 60); do
-            curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
-            sleep 2
-          done
-          curl -fsS http://localhost:5173/api/v1/ready
-          curl -fsS http://localhost:5174/api/v1/ready
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
+          # On 127.0.0.1 and demo.localhost, as the Playwright container reaches them (PLAT-e2e-1).
+          deploy/scripts/ci-vite-ready.sh
       - name: This shard's spec files
         if: ${{ steps.changes.outputs.run == 'true' }}
         id: specs
@@ -360,15 +355,10 @@ jobs:
           (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.custom_field_indexes > ../indexes.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
-          for _ in $(seq 1 60); do
-            curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
-            sleep 2
-          done
-          curl -fsS http://localhost:5173/api/v1/ready
-          curl -fsS http://localhost:5174/api/v1/ready
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
+          # On 127.0.0.1 and demo.localhost, as the Playwright container reaches them (PLAT-e2e-1).
+          deploy/scripts/ci-vite-ready.sh
       # The same command as `make e2e-smoke`, in the pinned image. The JSON report feeds the job
       # summary; it is written beside playwright-report/, which the HTML reporter empties first.
       - name: Playwright (@smoke journeys, in Chromium)

@@ -81,15 +81,10 @@ jobs:
           (cd backend && nohup uv run python -m workers.outbox_relay > ../relay.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
-          for _ in $(seq 1 60); do
-            curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
-            sleep 2
-          done
-          curl -fsS http://localhost:5173/api/v1/ready
-          curl -fsS http://localhost:5174/api/v1/ready
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
+          # On 127.0.0.1 and demo.localhost, as the Playwright container reaches them (PLAT-e2e-1).
+          deploy/scripts/ci-vite-ready.sh
       - name: Playwright (@signin journeys, in Chromium)
         if: ${{ steps.changes.outputs.run == 'true' }}
         timeout-minutes: 8
