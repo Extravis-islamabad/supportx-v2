@@ -1,6 +1,6 @@
 import { CalendarOutlined, EnvironmentOutlined, ShopOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Empty, Flex, Spin, Typography, theme } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ApiError } from '@supportx/api-client';
@@ -20,6 +20,11 @@ import { useReceivableOrders, type ReceivableOrder } from './receiving';
 
 const orderPath = (id: string) => `/purchasing/receive/${id}`;
 
+// Typing filters once the keys pause: a handheld scanner types a whole number in a few
+// milliseconds, so filtering per key would flicker and ask the server once per character
+// (lane A's #1107 review). A scan (Enter) never waits.
+export const FILTER_PAUSE_MS = 200;
+
 /**
  * "To receive" (Annexure B item 22; desktop layout VMQA-67, Haider 12-25): the orders waiting for
  * goods as cards in the purchase order page's style, and ONE field that both finds and scans.
@@ -33,6 +38,13 @@ export function ReceiveList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [scanned, setScanned] = useState<string | null>(null);
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(pending.current);
+    },
+    [],
+  );
   const list = useReceivableOrders(search);
   usePageCrumbs([{ label: t('nav.purchasing_receive') }]);
 
@@ -63,9 +75,13 @@ export function ReceiveList() {
           keepAfterScan
           onType={(text) => {
             setScanned(null);
-            setSearch(text);
+            clearTimeout(pending.current);
+            pending.current = setTimeout(() => {
+              setSearch(text);
+            }, FILTER_PAUSE_MS);
           }}
           onScan={(code) => {
+            clearTimeout(pending.current); // the scan decides now, not the last key's timer
             setSearch(code);
             setScanned(code);
           }}

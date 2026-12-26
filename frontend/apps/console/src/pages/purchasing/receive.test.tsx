@@ -276,6 +276,28 @@ describe('phone receiving: the list', () => {
     expect(within(nav).getByText('Receive goods')).toBeDefined();
   });
 
+  it('a scanner typing fast asks the server once, after the keys pause; Enter never waits', async () => {
+    const fake = api();
+    window.history.pushState({}, '', '/purchasing/receive');
+    render(<Shown />);
+    await screen.findAllByTestId('receive-order-card');
+    const field = screen.getByTestId('receive-scan-order');
+    const asked = () => fake.find('GET', LIST).map((r) => r.url.searchParams.get('q') ?? '');
+    // A wedge scanner's burst: one change per character, well inside the pause.
+    for (const typed of ['k', 'ka', 'kar', 'kara', 'karac', 'karach', 'karachi']) {
+      fireEvent.change(field, { target: { value: typed } });
+    }
+    await waitFor(() => {
+      expect(asked()).toContain('karachi');
+    });
+    expect(asked().filter((q) => q !== '' && q !== 'karachi')).toEqual([]); // no per-key reads
+    // A scan right after typing acts at once: the order opens, no pause, no stale filter.
+    fireEvent.change(field, { target: { value: 'po-14' } });
+    scan(field, 'po-142');
+    await screen.findByTestId('receive-order');
+    expect(asked()).not.toContain('po-14');
+  });
+
   it('a scanned PO number opens that order; an unknown one says so', async () => {
     api();
     window.history.pushState({}, '', '/purchasing/receive');
