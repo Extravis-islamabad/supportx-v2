@@ -361,10 +361,19 @@ async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     """Lane B: assets to show (the visual matrix's asset screen), as the first run made them."""
     # The types' tag patterns (VMQA-33), the products, the assets, three holders (a person, a
     # department, the monitor's desktop), the loanable mark, the loan, the group and its members.
+    # BID-055 seeds: two cost centres (each asset is made charged to its own: no later save).
     assert (
         first.assets
-        == len(assets.TAG_PATTERNS) + len(assets.PRODUCTS) + len(assets.ASSETS) + 3 + 1 + 1 + 1 + 3
-        == 27
+        == len(assets.TAG_PATTERNS)
+        + len(assets.PRODUCTS)
+        + len(assets.ASSETS)
+        + 3
+        + 1
+        + 1
+        + 1
+        + 3
+        + len(assets.SHOWCASE_COST_CENTRES)
+        == 29
     )
     found = await _seed_assets(url)
     assert found.products == {p.name for p in assets.PRODUCTS} | {
@@ -962,6 +971,96 @@ def test_seed_assets_changed_by_hand_stay_as_the_person_left_them(
     assert (again.assets, again.stock) == (0, 0)
     assert asyncio.run(_seed_assets(database.migrator_url)) == by_hand
     assert asyncio.run(_seed_stock(database.migrator_url)) == stock  # the booking stays too
+
+
+async def _charged(url: str) -> dict[str, str | None]:
+    """BID-055 seeds: each asset's cost centre code, by serial (the seed's and a person's own)."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        rows = await conn.fetch(
+            "SELECT a.serial_number, c.code FROM assets a"
+            " LEFT JOIN cost_centres c ON c.tenant_id = a.tenant_id AND c.id = a.cost_centre_id"
+            " WHERE a.tenant_id = $1 AND a.deleted_at IS NULL",
+            seed.TENANT_ID,
+        )
+    finally:
+        await conn.close()
+    return {r["serial_number"]: r["code"] for r in rows if r["serial_number"]}
+
+
+async def _costs_by_hand(database: db_testing.ThrowawayDatabase) -> None:
+    """A person charges the service desk workstation to finance, and adds an asset of their own."""
+    conn = await asyncpg.connect(database.migrator_url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        admin: uuid.UUID = await conn.fetchval(
+            "SELECT id FROM users WHERE email = $1", seed.ADMIN.email
+        )
+    finally:
+        await conn.close()
+    settings = make_settings(
+        database_url=database.app_url, migration_database_url=database.migrator_url
+    )
+    contexts = {admin: TenantContext(seed.TENANT_ID, admin, roles=frozenset(seed.ADMIN.roles))}
+    async with seed.console_api(settings, contexts) as client:
+        person = seed.Api(client, admin)  # its own helper: nothing it does is the seed's
+        centres = {
+            c["code"]: c["id"]
+            for c in await person.call("GET", "/api/v1/organization/cost-centres")
+        }
+        rows = {
+            a["serial_number"]: a
+            for a in await person.all_pages("/api/v1/assets")
+            if a.get("serial_number")
+        }
+        desk = rows[SERIALS["SX-DSK-001"]]
+        await person.call(
+            "PATCH",
+            f"/api/v1/assets/{desk['id']}",
+            json={"cost_centre_id": centres["SX-FIN"]},
+            version=desk["version"],
+        )
+        product = rows[SERIALS["SX-LAP-003"]]["product_id"]
+        await person.call(
+            "POST",
+            "/api/v1/assets",
+            json={"name": "Hand-made laptop", "product_id": product, "serial_number": "HAND-1"},
+            idempotency=str(uuid.uuid4()),
+        )
+
+
+async def _as_before_cost_centres(database: db_testing.ThrowawayDatabase, serial: str) -> None:
+    """A seed asset as a stack seeded before cost centres has it: none (this test's own copy)."""
+    conn = await asyncpg.connect(database.migrator_url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        await conn.execute(
+            "UPDATE assets SET cost_centre_id = NULL, cost_centre = NULL"
+            " WHERE tenant_id = $1 AND serial_number = $2",
+            seed.TENANT_ID,
+            serial,
+        )
+    finally:
+        await conn.close()
+
+
+def test_seed_cost_centres_fill_only_its_own_empty_assets_and_never_a_person_s(
+    seeded_copy: tuple[db_testing.ThrowawayDatabase, FakeKeycloak],
+) -> None:
+    """BID-055 seeds (the coordinator, 12-26): only an empty field, only the seed's own assets."""
+    database, keycloak = seeded_copy
+    first = asyncio.run(_charged(database.migrator_url))
+    assert {first[SERIALS[ref]] for ref in assets.CHARGED_TO} == {"SX-FIN"}
+    assert first[SERIALS["SX-DSK-001"]] == "SX-IT"
+    asyncio.run(_costs_by_hand(database))
+    asyncio.run(_as_before_cost_centres(database, SERIALS["SX-PHN-001"]))
+    again = asyncio.run(_run(database, keycloak))
+    assert again.assets == 1  # only the phone, seeded before cost centres, is filled
+    after = asyncio.run(_charged(database.migrator_url))
+    assert after[SERIALS["SX-PHN-001"]] == "SX-IT"
+    assert after[SERIALS["SX-DSK-001"]] == "SX-FIN"  # the person's choice stays
+    assert after["HAND-1"] is None  # a person's own asset is never the seed's to fill
 
 
 # --- step 6: SLAs from creation for incidents made before any SLA (Haider, 2026-11-09) --------

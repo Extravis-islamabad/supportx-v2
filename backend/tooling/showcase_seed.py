@@ -1896,7 +1896,17 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 admin, str(signed_in[profile.admin.email]), profile
             )
         if Step.ASSETS in steps:
-            report.assets = await assets.ensure_assets(
+            # BID-055 seeds: two cost centres with their financial owners, before the assets,
+            # so each new asset is made charged to its own (and keeps the seed's version).
+            centres, made_centres = await assets.ensure_cost_centres(
+                admin,
+                profile.key,
+                {
+                    "it": signed_in[profile.admin.email],
+                    "finance": signed_in[profile.purchasing_people[procurement.FINANCE].email],
+                },
+            )
+            report.assets = made_centres + await assets.ensure_assets(
                 admin,
                 profile.key,
                 sites,
@@ -1904,6 +1914,11 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 signed_in[profile.new_starter.email],
                 seeder=signed_in[profile.admin.email],
                 clashes=report.asset_clashes,
+                centres=centres,
+            )
+            # A stack seeded before cost centres: fill the seed's own assets that lack one.
+            report.assets += await assets.ensure_owners_and_sites(
+                admin, sites, centres, seeder=signed_in[profile.admin.email]
             )
         if Step.STOCK in steps:
             report.stock = await assets.ensure_stock(
