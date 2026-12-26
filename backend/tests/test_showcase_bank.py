@@ -17,6 +17,7 @@ from typing import Any
 
 from app.modules.procurement.domain import contracts as rules
 from tooling import showcase_bank as bank
+from tooling import showcase_branding as branding
 from tooling import showcase_seed as seed
 
 TOOLING = Path(__file__).resolve().parents[1] / "tooling"
@@ -49,6 +50,8 @@ def _bank_text() -> str:
     texts += [profile.org_description, *list(profile.sign_in_titles.values())]
     texts += [f"{p.first_name} {p.last_name} {p.email}" for p in profile.sign_ins]
     texts += [d for d, _, _ in profile.departments]
+    # Haider 12-25: the brand's texts too (the logo's words, the product and portal names).
+    texts += [branding.LOGO_TEXT, *branding.NAMES.values()]
     return "\n".join(texts)
 
 
@@ -90,7 +93,9 @@ def test_the_seed_never_makes_the_demos_order_or_receipt() -> None:
     assert "/receipts" not in source
     # PURCHASING would add the showcase's contracts; the bank's run only its own steps.
     assert seed.Step.PURCHASING not in seed.BANK.steps
-    assert seed.BANK.steps == frozenset({seed.Step.PO_NUMBERING, seed.Step.BANK})
+    assert seed.BANK.steps == frozenset(
+        {seed.Step.PO_NUMBERING, seed.Step.BANK, seed.Step.BRANDING}
+    )
 
 
 def test_the_storekeeper_receives_but_never_approves() -> None:
@@ -225,3 +230,27 @@ def test_a_tenant_with_its_own_pkr_bands_keeps_them() -> None:
     # A band in another currency doesn't stop the PKR ones.
     other = _FakeAdmin([{"currency": "USD", "min_total": "0.00", "max_total": None}])
     assert len(asyncio.run(bank.ensure_approval_limits(other, seed.BANK.key, PEOPLE))) == 2
+
+
+def test_the_brand_is_an_invented_png_that_passes_contrast_and_the_pdf_logo_rules() -> None:
+    """Haider 12-25 and lane B's note: a PNG the brand images and the PDF reports both take."""
+    import io  # noqa: PLC0415 - this test only
+
+    from PIL import Image  # noqa: PLC0415
+
+    from app.modules.organization.domain.branding import contrast, parse_hex  # noqa: PLC0415
+    from app.modules.organization.infra import brand_images  # noqa: PLC0415
+
+    logo = branding.logo_png()
+    brand_images.check_image(logo)  # the server's own check on save
+    # The PDF reports' inline-logo rules (lane C's #1090): PNG by its magic bytes, at most 2 MiB
+    # and 4096 x 4096. Checked here directly until app.shared.pdf.inline_image is on main.
+    assert logo.startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(logo) <= 2 * 1024 * 1024
+    with Image.open(io.BytesIO(logo)) as image:
+        assert image.format == "PNG"
+        assert image.size == branding.LOGO_SIZE
+        assert max(image.size) <= 4096
+    # White header text on the brand colour: WCAG AA's 4.5:1, by the server's own formula.
+    assert contrast(parse_hex(branding.COLOUR), (255, 255, 255)) >= 4.5
+    assert seed.BANK.name == branding.LOGO_TEXT
