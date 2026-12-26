@@ -1129,6 +1129,8 @@ export const en = {
   'errors.field.record_not_found': 'No record you can see has this ID.',
   'errors.field.replies_are_public':
     'Replies go to people outside the team, so they are always public.',
+  'errors.field.report_footer_one_line': 'Keep the footer on one line.',
+  'errors.field.report_footer_too_long': 'The footer can be at most {{max}} characters.',
   'errors.field.report_not_found': 'This report does not exist or is not shared with you.',
   'errors.field.requester_always_needed':
     'Subject and requester are always seen and filled in by requesters.',

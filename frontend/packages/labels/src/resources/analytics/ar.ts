@@ -1008,6 +1008,9 @@ export const ar: LabelResource = {
   'reports.folder_name': 'اسم المجلد',
   'reports.folder_shared_hint':
     'التقارير المحفوظة في مجلد مشترك مرئية لكل من يمكنه تشغيل التقارير.',
+  'reports.footer_text': 'تذييل التقرير',
+  'reports.footer_text_help':
+    'سطر واحد يُطبع أسفل كل صفحة من تقارير PDF. اتركه فارغًا لاستخدام السطر القياسي الظاهر هنا.',
   'reports.group_by': 'تجميع حسب',
   'reports.in_hours': '{{name}} (بالساعات)',
   'reports.last_run': 'الأخير: {{time}} · {{result}}',

@@ -1943,6 +1943,16 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
             report.purchasing += await procurement.ensure_contracts(
                 admin, profile.key, signed_in[profile.admin.email], datetime.now(UTC).date()
             )
+            # VMQA-83: the support and warranty contracts cover the seed's own laptops.
+            own = await assets.seen(admin, signed_in[profile.admin.email])
+            report.purchasing += await procurement.ensure_coverage(
+                admin,
+                {
+                    spec.serial: str(own.rows[spec.ref]["id"])
+                    for spec in assets.ASSETS
+                    if spec.ref in own.rows
+                },
+            )
         if Step.BANK in steps:
             # D-242: Northwind's purchasing and assets data for the 8 Jan demo (never an order
             # or a receipt: PO-2027-0001 and RCV-1 are the demo's own).

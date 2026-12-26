@@ -252,3 +252,16 @@ def test_the_run_time_reads_as_the_app_writes_it() -> None:
     assert app_moment(moment, zone, "en") == "24 Dec 2026, 17:38 (Asia/Karachi)"
     assert app_moment(moment, zone, "ar").startswith("24 ديسمبر 2026، 17:38")
     assert list_comma("ur") == "، "
+
+
+def test_vmqa_55_the_footer_line_is_the_tenant_s_own_when_it_wrote_one() -> None:
+    """PR B (0289): the tenant's line replaces the shipped confidentiality line on every page."""
+    from app.modules.analytics.service.exports import report_footer  # noqa: PLC0415 - one test
+
+    own = report_footer("en", "Internal use only, Finance")
+    assert own.confidential == "Internal use only, Finance"
+    assert own.generated_by  # the fixed notes stay
+    shipped = report_footer("en", None)
+    assert shipped.confidential == report_footer("en").confidential != own.confidential
+    html = report_html(compose(_inputs(footer=own)))
+    assert "Internal use only" in html

@@ -935,3 +935,37 @@ async def test_req_rpt_005_ac3_an_empty_value_is_grouped_as_not_set_in_the_users
     await _build(migrated_db, storage, a, requested.json()["id"])
     cells = _summary_cells(await _file(world, a, a.admin, requested.json()["id"]))
     assert label("reports.not_set", "ar") in cells  # "غير محدد"
+
+
+async def test_vmqa_55_the_report_footer_is_a_tenant_setting(reports: World) -> None:
+    """VMQA-55 PR B (0289): an admin writes the PDF page's footer line; empty puts the shipped
+    line back; it stays one line of at most 200 characters (the page writes it as a CSS string)."""
+    world = reports
+    a = world.a
+
+    async def patch(body: dict[str, object]) -> Any:  # noqa: ANN401 - the test client's response
+        version = (await world.call("GET", "/reports/settings", a, a.admin)).json()["version"]
+        return await world.call(
+            "PATCH",
+            "/reports/settings",
+            a,
+            a.admin,
+            json=body,
+            headers={**CONSOLE, "If-Match": f'"{version}"'},
+        )
+
+    assert (await world.call("GET", "/reports/settings", a, a.tech_a)).json()["footer_text"] is None
+    saved = await patch({"footer_text": "  Internal use only, Finance  "})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["footer_text"] == "Internal use only, Finance"  # trimmed
+    two_lines = await patch({"footer_text": "Line one\nline two"})
+    assert problem(two_lines)[0] == 422
+    assert two_lines.json()["errors"][0]["code"] == "report_footer_one_line"
+    # A bidi override could reverse the printed line; C1 controls are refused too (lane A).
+    for sneaky in ("Internal \u202eesu", "Internal \u2066use\u2069", "Internal\x85use"):
+        refused = await patch({"footer_text": sneaky})
+        assert refused.json()["errors"][0]["code"] == "report_footer_one_line", sneaky
+    long = await patch({"footer_text": "x" * 201})
+    assert long.json()["errors"][0]["code"] == "report_footer_too_long"
+    cleared = await patch({"footer_text": "   "})
+    assert cleared.json()["footer_text"] is None  # the shipped line again

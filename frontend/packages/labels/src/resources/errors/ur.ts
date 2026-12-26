@@ -1132,6 +1132,8 @@ export const ur: LabelResource = {
   'errors.field.record_not_found': 'آپ کے دیکھنے کے قابل کسی ریکارڈ کی یہ شناخت نہیں۔',
   'errors.field.replies_are_public':
     'جوابات ٹیم سے باہر کے لوگوں کو جاتے ہیں، اس لیے وہ ہمیشہ عوامی ہوتے ہیں۔',
+  'errors.field.report_footer_one_line': 'فوٹر ایک ہی سطر میں رکھیں۔',
+  'errors.field.report_footer_too_long': 'فوٹر زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.report_not_found': 'یہ رپورٹ موجود نہیں یا آپ کے ساتھ شیئر نہیں۔',
   'errors.field.requester_always_needed':
     'درخواست گزار موضوع اور درخواست گزار ہمیشہ دیکھتے اور بھرتے ہیں۔',
