@@ -796,6 +796,64 @@ describe('Reports', () => {
       expect(await screen.findByTitle('Reason for change')).toBeDefined();
     });
 
+    it('VMQA-88: an asset built-in as the server sends it enables Schedule, Email and Add to dashboard', async () => {
+      // The server's shape: no filter (null), its defaults spelled out, keys in its own order.
+      const byType = {
+        code: BUILTIN.code,
+        folder: 'assets',
+        definition: {
+          entity: 'asset',
+          schema_version: 1,
+          chart: 'bar',
+          group_by: [{ bucket: null, field: 'product_type_id' }],
+          filter: null,
+          measures: ['count'],
+          order: 'value_desc',
+          limit: null,
+          percent: false,
+          columns: null,
+          sort: [],
+          flow: null,
+        },
+      };
+      window.history.pushState({}, '', `/reports/builtin/${BUILTIN.code}`);
+      api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }), // may schedule and e-mail
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [byType], folders: [], reports: [], favourites: [] },
+          },
+          'GET /api/v1/reports/entities/asset': {
+            body: {
+              ...ENTITY,
+              entity: 'asset',
+              list_path: 'assets',
+              fields: [
+                {
+                  name: 'product_type_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: { ...PRIORITY_GROUP, field: 'product_type_id', kind: 'reference' },
+                },
+              ],
+            },
+          },
+          'POST /api/v1/reports/run': {
+            body: { ...RESULT, entity: 'asset', list_path: 'assets', rows: [], totals: [0] },
+          },
+        }),
+      });
+      render(<App />);
+      // Re-read each time: a button is wrapped for its tooltip once its state is known.
+      for (const id of ['report-schedule', 'report-email', 'report-add-to-dashboard']) {
+        await screen.findByTestId(id);
+        await waitFor(() => {
+          expect(screen.getByTestId(id).hasAttribute('disabled'), id).toBe(false);
+        });
+      }
+    });
+
     it('exports to a file in the background and lists my exports (REQ-RPT-058)', async () => {
       const ready = {
         id: '01900000-0000-7000-8000-00000000e001',

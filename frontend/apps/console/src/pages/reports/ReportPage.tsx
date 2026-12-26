@@ -258,6 +258,8 @@ function ReportView({ latest }: { latest: Base }) {
     setModel(fromDsl(next.definition.filter) ?? { join: 'and', rows: [] });
     setView(tabular(next.definition.chart) ? 'table' : 'chart');
   };
+  // VMQA-88: the one test of unsaved changes, for every action (Schedule, Email and Add to
+  // dashboard compared raw JSON, so a report as the server sends it always looked changed).
   const edited = !sameDefinition(definition, base.definition);
   // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
   // (to the copy just saved, back to the list after deleting) go without asking.
@@ -354,21 +356,9 @@ function ReportView({ latest }: { latest: Base }) {
         actions={
           <>
             <ExportButton title={base.name} definition={definition} canRun={problems.size === 0} />
-            <ScheduleButton
-              reportRef={base.ref}
-              title={base.name}
-              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
-            />
-            <EmailButton
-              reportRef={base.ref}
-              title={base.name}
-              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
-            />
-            <AddToDashboardButton
-              reportRef={base.ref}
-              title={base.name}
-              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
-            />
+            <ScheduleButton reportRef={base.ref} title={base.name} changed={edited} />
+            <EmailButton reportRef={base.ref} title={base.name} changed={edited} />
+            <AddToDashboardButton reportRef={base.ref} title={base.name} changed={edited} />
             <MyExportsButton />
             <Actions
               copying={copying}
