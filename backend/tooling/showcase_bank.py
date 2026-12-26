@@ -23,6 +23,7 @@ from decimal import Decimal
 from typing import Any
 
 from tooling import showcase_procurement as procurement
+from tooling import showcase_software as software
 from tooling.showcase_procurement import DemoContract
 
 DOMAIN = "northwind-bank.test"
@@ -241,7 +242,7 @@ async def ensure_products(
             idempotency=key("asset", "product", LAPTOP.name),
         )
         made.append(f"product {LAPTOP.name} {row['id']}")
-    maker, maker_made = await _ensure_manufacturer(admin, key, OFFICE.manufacturer)
+    maker, maker_made = await software.ensure_manufacturer(admin, key, OFFICE.manufacturer)
     made += maker_made
     titles = {t["name"]: t for t in await admin.all_pages("/api/v1/software/titles")}
     title = titles.get(OFFICE.name)
@@ -269,25 +270,6 @@ async def ensure_products(
         )
         made.append(f"software title {OFFICE.name} {title['id']} given its maker")
     return made
-
-
-async def _ensure_manufacturer(
-    admin: Any,  # noqa: ANN401 - the seed's Api helper
-    key: Callable[..., str],
-    name: str,
-) -> tuple[str, list[str]]:
-    """The software maker's ID, added once; one already there by name (any case) is reused."""
-    have = await admin.call("GET", "/api/v1/software/manufacturers")
-    for row in have:
-        if row["name"].casefold() == name.casefold():
-            return str(row["id"]), []
-    row = await admin.call(
-        "POST",
-        "/api/v1/software/manufacturers",
-        json={"name": name},
-        idempotency=key("software", "manufacturer", name),
-    )
-    return str(row["id"]), [f"software manufacturer {name} {row['id']}"]
 
 
 @dataclass(frozen=True, slots=True)
