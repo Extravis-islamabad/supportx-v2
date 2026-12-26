@@ -49,6 +49,7 @@ import { Problems } from '../admin/incidents/shared';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
+import { licenceEnds } from './licenceEnds';
 import { LicenceDocuments } from './LicenceDocuments';
 import { LicenceRenewal } from './LicenceRenewal';
 import { LicenceRights } from './LicenceRights';
@@ -314,10 +315,21 @@ export function LicencesTab() {
           {
             key: 'ends',
             title: t('software.licences.col.ends'),
-            render: (_: unknown, row: SoftwareLicenceRow) =>
-              row.expires_on === null
-                ? t('software.licences.perpetual')
-                : formatDay(row.expires_on),
+            render: (_: unknown, row: SoftwareLicenceRow) => {
+              const ends = licenceEnds(
+                row.expires_on,
+                byType.get(row.licence_type_id),
+                t,
+                formatDay,
+              );
+              return ends.tone === null ? (
+                ends.text
+              ) : (
+                <ToneTag tone={ends.tone} testId={`licence-ends-${row.id}`}>
+                  {ends.text}
+                </ToneTag>
+              );
+            },
           },
           {
             key: 'keys',
