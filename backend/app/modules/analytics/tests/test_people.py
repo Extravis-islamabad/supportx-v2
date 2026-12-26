@@ -4,7 +4,7 @@ import uuid
 from typing import Any
 
 from app.core.modules import discover_modules
-from app.modules.analytics.domain.builtin import BUILTIN_REPORTS
+from app.modules.analytics.domain.builtin import BUILTIN_REPORTS, PERSON_GROUPINGS
 from app.modules.analytics.domain.people import (
     NOT_ABOUT_PEOPLE,
     PROTECTED,
@@ -109,7 +109,9 @@ def test_vmqa_55_the_open_workload_reports_stay_open_to_everyone() -> None:
     performance figure, and so is open age: those two groupings keep the count only, so the
     workload report never becomes per-person (and never drops out of a technician's widget
     catalogue)."""
-    persons = frozenset({"technician_id", "requester_id"})
+    # The built-ins' own set, held to the incident source's people by
+    # tests/test_builtin_person_groupings.py (this module may not read work_items' source).
+    persons = PERSON_GROUPINGS
     open_by = [r for r in BUILTIN_REPORTS if r.code.startswith("incidents_open_by_")]
     assert {r.code for r in open_by} >= {
         "incidents_open_by_technician",
