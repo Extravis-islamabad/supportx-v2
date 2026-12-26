@@ -452,6 +452,9 @@ function ReportView({ latest }: { latest: Base }) {
                 setGroup(0, value);
               }}
               options={groupable.map((f) => ({ value: f.name, label: words.field(f.name) }))}
+              // VMQA-76: a grouping not among the options (a saved report's, or still loading)
+              // reads as its name, never as its code.
+              labelRender={({ value }) => words.field(String(value))}
               style={{ minWidth: 220 }}
               data-testid="report-group"
             />
@@ -479,6 +482,7 @@ function ReportView({ latest }: { latest: Base }) {
                 onChange={(value?: string) => {
                   setGroup(1, value);
                 }}
+                labelRender={({ value }) => words.field(String(value))}
                 options={groupable
                   // A date may come twice, with two buckets (a weekday by hour, S4b).
                   .filter((f) => f.name !== group.field || isDate(f.name))
