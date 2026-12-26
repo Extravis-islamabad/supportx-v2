@@ -6,7 +6,7 @@
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
 	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test frontend-test-console frontend-test-others \
-	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
+	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync keycloak-trust-apply sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
 	deploy-dev cluster-test cluster-tls-check encryption-check cluster-e2e cluster-down
 
 BACKEND := cd backend &&
@@ -382,6 +382,11 @@ mobile-test: generated-frontend
 $(DEV_ENV):
 	@echo "deploy/compose/.env is missing; run 'make dev-init' first." && exit 1
 
+keycloak-trust-apply: ## DEV ONLY: the trusted CA certificates (D-250) into the local Keycloak's trust store, then restart it (about a minute with no new sign-ins)
+	@cd backend && uv run python -m workers.trusted_certificates bundle < /dev/null \
+		| uv run python -c 'import json, pathlib, sys; pem = json.load(sys.stdin)["pem"]; f = pathlib.Path("../$(DEV_DIR)/trust/trusted-cas.pem"); f.write_text(pem) if pem else f.unlink(missing_ok=True); print("trust store:", pem.count("BEGIN CERTIFICATE"), "certificate(s)")'
+	$(COMPOSE) restart keycloak
+
 dev-init: ## Create deploy/compose/.env with random dev secrets (never overwrites it)
 	@bash $(DEV_DIR)/scripts/dev-init.sh
 
@@ -496,6 +501,7 @@ installer-test: ## The offline installer and the release scripts (WP-014c): ruff
 		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py \
 		deploy/installer/install_steps.py deploy/installer/install_cluster.py \
 		deploy/installer/install_licence.py deploy/installer/tests/test_install.py \
+		deploy/installer/install_trust.py deploy/installer/tests/test_trust.py \
 		deploy/installer/support_bundle.py deploy/installer/tests/test_support_bundle.py \
 		deploy/installer/tests/test_build_bundle.py deploy/installer/tests/test_release_scripts.py \
 		deploy/release/build_bundle.py deploy/release/install_licence_core.py \

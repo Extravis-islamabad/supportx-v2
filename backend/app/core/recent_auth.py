@@ -52,6 +52,9 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "POST /api/v1/identity/group-mappings",
     "DELETE /api/v1/identity/group-mappings/{mapping_id}",
     "PUT /api/v1/identity/group-mappings/settings",
+    # D-250: which CA certificates every outbound connection trusts.
+    "POST /api/v1/integrations/trusted-certificates",
+    "DELETE /api/v1/integrations/trusted-certificates/{certificate_id}",
     # Where audit and sign-in entries stream, and its signing secret (WP-057 S5a).
     "POST /api/v1/audit/siem/destinations",
     "PATCH /api/v1/audit/siem/destinations/{destination_id}",
