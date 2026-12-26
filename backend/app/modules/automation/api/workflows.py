@@ -53,6 +53,7 @@ from app.modules.identity_access import (
     Subject,
     get_policy,
     service_roles_out,
+    user_names,
 )
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
@@ -765,7 +766,28 @@ async def _steps_of(session: TenantSession, instance_id: uuid.UUID) -> list[Step
         .order_by(WorkflowStep.seq.desc())
         .limit(STEPS_MAX)
     )
-    return [StepOut.model_validate(r, from_attributes=True) for r in reversed(list(rows))]
+    shown = [StepOut.model_validate(r, from_attributes=True) for r in reversed(list(rows))]
+    return await _named_skips(session, shown)
+
+
+async def _named_skips(session: TenantSession, steps: list[StepOut]) -> list[StepOut]:
+    """A notice's skipped people by name (VMQA-44, D-247): the log keeps IDs, the view names.
+
+    Names only (D-180), read now, so a renamed person shows their current name; an ID no longer
+    in the tenant is counted, never shown.
+    """
+    wanted = {str(i) for s in steps if s.detail for i in s.detail.get("skipped") or []}
+    if not wanted:
+        return steps
+    names = await user_names(session, sorted(wanted))
+    for step in steps:
+        if step.detail and step.detail.get("skipped"):
+            ids = [str(i) for i in step.detail["skipped"]]
+            step.detail = {
+                **step.detail,
+                "skipped_names": sorted(names[i] for i in ids if i in names),
+            }
+    return steps
 
 
 @router.get("/instances/{instance_id}/steps", summary="An instance's log")

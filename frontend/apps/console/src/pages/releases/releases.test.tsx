@@ -1226,6 +1226,42 @@ describe('console: releases', () => {
       ).toBe('"4"');
     });
 
+    it('VMQA-44 (b): a notice step says who it skipped (by name) and which roles named nobody', async () => {
+      window.history.pushState({}, '', `/releases/${REL_ID}`);
+      const told = {
+        seq: 3,
+        node: 'call',
+        node_type: 'notify',
+        result: 'next',
+        at: '2026-11-11T10:00:08Z',
+        detail: {
+          told: 1,
+          skipped: ['01a1a2b3-0000-7000-8000-0000000e0f09', '01a1a2b3-0000-7000-8000-0000000e0f0a'],
+          skipped_names: ['Bilal Ahmed', 'Sana Iqbal'],
+          nobody_for: ['group_head'],
+        },
+      };
+      const unnamed = { ...told, seq: 4, detail: { told: 0, skipped: ['x'], skipped_names: [] } };
+      const run = { ...failedRun, steps: [...failedRun.steps, told, unnamed] };
+      api(
+        { [`GET /api/v1/automation/workflows/records/release/${REL_ID}`]: { body: [run] } },
+        PERMS,
+      );
+      render(<App />);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Workflows' }));
+      const reach = await screen.findByTestId('record-workflow-reach-3');
+      expect(reach.textContent).toContain(
+        'Not sent to Bilal Ahmed and Sana Iqbal: no access to this record.',
+      );
+      expect(reach.textContent).toContain('Nobody to tell for: Group lead and department head.');
+      expect(reach.textContent).not.toContain('0e0f09'); // names, never IDs
+      // A person no longer in the tenant is counted, never shown by ID.
+      expect(screen.getByTestId('record-workflow-reach-4').textContent).toBe(
+        'Not sent to 1 person: no access to this record.',
+      );
+      expect(screen.queryByTestId('record-workflow-reach-1')).toBeNull(); // nothing to add
+    });
+
     it('REQ-REL-021 AC1: a failed step shows on the header, with Retry and a way to the tab', async () => {
       window.history.pushState({}, '', `/releases/${REL_ID}`);
       const fake = api(
