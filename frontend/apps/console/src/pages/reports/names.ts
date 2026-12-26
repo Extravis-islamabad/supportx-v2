@@ -213,9 +213,10 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
   // decimals only when the amount has them, never a symbol; isolated so right to left keeps
   // the code and the number together.
   const currency = useTenantSettings().data?.base_currency;
-  const money = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 });
-  const moneyText = (value: number) =>
-    currency ? `\u2068${currency} ${money.format(value)}\u2069` : money.format(value);
+  const moneyText = (value: number) => {
+    const amount = moneyAmount(intlLocale, currency, value);
+    return currency ? `\u2068${currency} ${amount}\u2069` : amount;
+  };
 
   const named = (rows: { id: string; name: string }[] | undefined, id: string) =>
     rows?.find((row) => row.id === id)?.name;
@@ -404,6 +405,39 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
     ready: !groups.isLoading && !sites.isLoading && !categories.isLoading && !users.isLoading,
     customFields,
   };
+}
+
+// D-251 rule 2: currencies written without decimals in practice (PKR), beside those ISO gives
+// no minor unit (Intl knows them: JPY, KRW, …). Replaced by VMQA-60's one money helper.
+const WHOLE_CURRENCIES = new Set(['PKR']);
+
+/**
+ * An amount as D-251 writes it: thousands separators; no decimals for a currency used without
+ * them; otherwise exactly two, and only when the amount has a fraction ("1,350", "1,350.50").
+ */
+export function moneyAmount(locale: string, currency: string | undefined, value: number): string {
+  const isoDigits =
+    currency === undefined
+      ? 2
+      : (() => {
+          try {
+            return (
+              new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+                .maximumFractionDigits ?? 2
+            );
+          } catch {
+            return 2; // a code the browser doesn't know: as most currencies
+          }
+        })();
+  const whole =
+    (currency !== undefined && WHOLE_CURRENCIES.has(currency)) ||
+    isoDigits === 0 ||
+    Number.isInteger(Math.round(value * 100) / 100);
+  const digits = whole ? 0 : 2;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 /** A count as a share of the total, one decimal place; a dash when there is no share to give. */

@@ -533,7 +533,7 @@ describe('Reports', () => {
       await waitFor(() => {
         expect(table.textContent).toContain('PKR 391,720');
       });
-      expect(table.textContent).toContain('PKR 1,250.5');
+      expect(table.textContent).toContain('PKR 1,251'); // PKR: no decimals (D-251 rule 2)
       expect(table.textContent).not.toContain('$');
       expect(table.textContent).not.toContain('391720'); // thousands separators
     });
