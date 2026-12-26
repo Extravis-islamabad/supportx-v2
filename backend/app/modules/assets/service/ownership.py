@@ -21,7 +21,9 @@
 """
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +59,7 @@ from app.modules.assets.service.assets import (
 from app.modules.assets.service.moves import move_asset, move_quietly
 from app.modules.assets.service.ticket_access import refuse_field, ticket_grants
 from app.modules.identity_access import Subject, active_user_ids, person_placement
-from app.modules.organization import existing_departments
+from app.modules.organization import existing_departments, existing_unit_ids
 from app.shared.clock import system_clock
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.history import Change, Source
@@ -67,7 +69,13 @@ from app.shared.tenants import Keep
 
 NOT_A_COMPONENT = "asset_not_a_component"  # D-157: the narrow path fits components only
 _HOLDER = "holder"  # how a refused holder change names the field (D-157)
-_HOLDER_FIELD = {"user": "owner_user_id", "department": "department_id", "asset": "parent_asset_id"}
+_HOLDER_FIELD = {
+    "user": "owner_user_id",
+    "department": "department_id",
+    "asset": "parent_asset_id",
+    "location": "held_at_site_id",  # BID-011 (0294): a site, and where in it
+}
+PLACE_FIELDS = ("building", "floor", "room")  # where in a location's site (0293)
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,11 +100,8 @@ async def _holder_problems(
 ) -> list[Problem]:
     if holder.kind not in HOLDER_KINDS:
         return [Problem("holder_kind", "invalid_choice")]
-    if holder.kind == "user":
-        found = await active_user_ids(session, [holder.id])
-        return [] if holder.id in found else [Problem("holder_id", "asset_holder_not_found")]
-    if holder.kind == "department":
-        found = await existing_departments(session, [holder.id])
+    if holder.kind in {"user", "department", "location"}:
+        found = await _live_holders(session, holder)
         return [] if holder.id in found else [Problem("holder_id", "asset_holder_not_found")]
     # Fitted to another asset: one the person may see, never itself or one of its children.
     try:
@@ -108,6 +113,15 @@ async def _holder_problems(
     if would_nest_in_itself(str(row.id), str(holder.id), links):
         return [Problem("holder_id", "asset_nested_in_itself")]
     return []
+
+
+async def _live_holders(session: AsyncSession, holder: Holder) -> frozenset[uuid.UUID]:
+    """Which of the holder's IDs is a live person, department or site (BID-011) of the tenant."""
+    if holder.kind == "user":
+        return frozenset(await active_user_ids(session, [holder.id]))
+    if holder.kind == "department":
+        return frozenset(await existing_departments(session, [holder.id]))
+    return await existing_unit_ids(session, "site", [holder.id])
 
 
 async def _end_current(session: AsyncSession, asset_id: uuid.UUID) -> AssetAssignment | None:
@@ -129,7 +143,26 @@ async def _follows_site(session: AsyncSession) -> bool:
     return settings is not None and settings.site_follows_owner
 
 
-async def _apply_holder(session: AsyncSession, row: Asset, holder: Holder | None) -> list[Change]:
+def _apply_place(row: Asset, holder: Holder, place: Mapping[str, str | None]) -> list[Change]:
+    """A location holder puts the asset at its site, and where in it the request says (BID-011)."""
+    changes: list[Change] = []
+    wanted: dict[str, Any] = {"site_id": holder.id, **{k: place[k] for k in place}}
+    for field, new in wanted.items():
+        old = getattr(row, field)
+        if old != new:
+            changes.append(
+                Change(field, None if old is None else str(old), None if new is None else str(new))
+            )
+            setattr(row, field, new)
+    return changes
+
+
+async def _apply_holder(
+    session: AsyncSession,
+    row: Asset,
+    holder: Holder | None,
+    place: Mapping[str, str | None] | None = None,
+) -> list[Change]:
     """Set the holder columns (and the person's site, when assets follow it); the changes."""
     changes: list[Change] = []
     for kind, field in _HOLDER_FIELD.items():
@@ -140,6 +173,8 @@ async def _apply_holder(session: AsyncSession, row: Asset, holder: Holder | None
                 Change(field, None if old is None else str(old), None if new is None else str(new))
             )
             setattr(row, field, new)
+    if holder is not None and holder.kind == "location":
+        changes += _apply_place(row, holder, place or {})
     if holder is not None and holder.kind == "user" and await _follows_site(session):
         site = (await person_placement(session, holder.id)).site_id
         if site is not None and site != row.site_id:
@@ -219,8 +254,12 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
     follow_state: bool = True,
     then_state_id: uuid.UUID | None = None,
     then_reason: str | None = None,
+    place: Mapping[str, str | None] | None = None,
 ) -> Asset:
     """Give the asset to `holder` (None: back to no one), with history and one holding row.
+
+    `place` (BID-011): for a location holder, the building, floor and room in its site to set;
+    a key left out keeps what the asset has.
 
     `reason`: kept in the history (WP-047a S5: a fulfilment hand-over names its request).
     `follow_state` False: no automatic state move (REQ-AST-015), for an asset a merge is about to
@@ -245,8 +284,11 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
     if then_state_id is not None:
         _refuse(await _take_back_problems(session, previous, holder, then_state_id))
     if previous == holder:
-        return row  # already held so: nothing to record
-    changes = await _apply_holder(session, row, holder)
+        # Already held so; for a location, maybe somewhere else in it (BID-011).
+        return await _moved_within(
+            session, subject, row, holder, place=place, source=source, reason=reason
+        )
+    changes = await _apply_holder(session, row, holder, place)
     # Assets that follow their holder's site move with the new holder: never out of the giver's
     # reach (lane B's #423, the same stored-scope check as create and update).
     await _site_change_within_scope(session, subject, row, changes)
@@ -284,6 +326,30 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
     if not follow_state:
         return row
     return await _state_follows_holder(session, subject, row, previous, holder)
+
+
+async def _moved_within(  # noqa: PLR0913 - the asset, where to, and the save's context
+    session: AsyncSession,
+    subject: Subject,
+    row: Asset,
+    holder: Holder | None,
+    *,
+    place: Mapping[str, str | None] | None,
+    source: Source,
+    reason: str | None,
+) -> Asset:
+    """The same holder: a location's building, floor or room may still change (BID-011).
+
+    The holding stays as it is (no new history row of who holds it); the asset's own fields
+    change, with field history, its event and the scope check of any save.
+    """
+    if holder is None or not place:
+        return row  # nothing to record
+    changes = await _apply_holder(session, row, holder, place)
+    if changes:
+        await _site_change_within_scope(session, subject, row, changes)
+        await _saved(session, subject, row, changes, action="updated", source=source, reason=reason)
+    return row
 
 
 async def _picked_state(  # noqa: PLR0913 - the asset, the pick, its reason and the source

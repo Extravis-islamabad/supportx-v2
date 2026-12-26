@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
-from app.core.errors import NotFound, ProblemDetail
+from app.core.errors import FieldError, NotFound, ProblemDetail, ValidationFailed
 from app.modules import metadata
 from app.modules.assets.domain.assets import (
     BUILDING_MAX,
@@ -115,6 +115,9 @@ class AssetOut(BaseModel):
     owner_user_id: uuid.UUID | None = Field(default=None, description="Held by this person.")
     department_id: uuid.UUID | None = Field(default=None, description="Held by a department.")
     parent_asset_id: uuid.UUID | None = Field(default=None, description="Fitted to this asset.")
+    held_at_site_id: uuid.UUID | None = Field(
+        default=None, description="Held by a location: this site (BID-011)."
+    )
     location: str | None
     building: str | None = None
     floor: str | None = None
@@ -163,6 +166,7 @@ class AssetOut(BaseModel):
             owner_user_id=row.owner_user_id,
             department_id=row.department_id,
             parent_asset_id=row.parent_asset_id,
+            held_at_site_id=row.held_at_site_id,
             location=row.location,
             building=row.building,
             floor=row.floor,
@@ -1010,12 +1014,43 @@ async def get_disposal(
 
 
 class AssetHolderIn(BaseModel):
-    """Who holds the asset now: a person, a department or the asset it is fitted to."""
+    """Who holds the asset now: a person, a department, the asset it is fitted to, or a location.
+
+    A location (BID-011) is a site (`id`), and where in it: a building, floor and room, each
+    optional; a field left out keeps the asset's own. Only with `kind` location.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["user", "department", "asset"]
+    kind: Literal["user", "department", "asset", "location"]
     id: uuid.UUID
+    building: str | None = Field(default=None, max_length=BUILDING_MAX)
+    floor: str | None = Field(default=None, max_length=FLOOR_MAX)
+    room: str | None = Field(default=None, max_length=ROOM_MAX)
+
+    def place(self) -> dict[str, str | None]:
+        """The building, floor and room sent (trimmed; blank clears), for a location holder."""
+        sent = self.model_dump(include={"building", "floor", "room"}, exclude_unset=True)
+        return {k: (v.strip() or None) if isinstance(v, str) else None for k, v in sent.items()}
+
+
+def _place_of(body: AssetHolderIn) -> dict[str, str | None] | None:
+    """The place for a location holder; a building, floor or room with another kind is refused."""
+    place = body.place()
+    if body.kind == "location":
+        return place
+    if place:
+        raise ValidationFailed(
+            errors=[
+                FieldError(
+                    field=f"body.{k}",
+                    code="invalid_choice",
+                    message_key="errors.field.invalid_choice",
+                )
+                for k in place
+            ]
+        )
+    return None
 
 
 class AssetHoldingOut(BaseModel):
@@ -1073,6 +1108,7 @@ async def set_holder(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         ownership.Holder(body.kind, body.id),
         expected_version=version,
         source=source_of(request),
+        place=_place_of(body),
     )
     set_etag(response, row.version)
     return AssetOut.of(row, subject)

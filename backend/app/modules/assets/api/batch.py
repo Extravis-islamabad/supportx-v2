@@ -89,7 +89,7 @@ class AssetBulkChanges(BaseModel):
     expires_on: date | None = None
     to_state_id: uuid.UUID | None = None
     reason: str | None = Field(default=None, max_length=1000)
-    holder_kind: Literal["user", "department"] | None = None
+    holder_kind: Literal["user", "department", "location"] | None = None  # BID-011: a location
     holder_id: uuid.UUID | None = None
 
 

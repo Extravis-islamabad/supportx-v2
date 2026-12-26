@@ -33,6 +33,7 @@ from app.modules.assets.domain.batch import (
     BULK_BATCH,
     BULK_TOO_MANY,
     MAX_BULK,
+    PLACE_FIELDS,
     AssetBulkAction,
     AssetBulkOutcome,
     AssetBulkStatus,
@@ -349,6 +350,8 @@ async def _apply(
                 None if kind is None else ownership.Holder(str(kind), uuid.UUID(str(holder))),
                 expected_version=version,
                 source=source,
+                # BID-011: where in a location's site, as the job's changes name it.
+                place={k: changes[k] for k in PLACE_FIELDS if k in changes} or None,
             )
         case AssetBulkAction.DELETE:
             await records.delete_asset(

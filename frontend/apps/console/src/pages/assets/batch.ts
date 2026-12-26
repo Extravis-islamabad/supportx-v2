@@ -79,7 +79,7 @@ export function bulkChanges(
     siteId?: string;
     stateId?: string;
     reason: string;
-    holderKind: 'none' | 'user' | 'department';
+    holderKind: 'none' | 'user' | 'department' | 'location';
     holderId?: string | null;
   },
 ): AssetBulkChanges | null {
@@ -104,7 +104,19 @@ export function bulkChanges(
     case 'assign':
       if (form.holderKind === 'none') return {};
       if (form.holderId == null) return null;
-      return { holder_kind: form.holderKind, holder_id: form.holderId };
+      if (form.holderKind !== 'location') {
+        return { holder_kind: form.holderKind, holder_id: form.holderId };
+      }
+      // BID-011: a location, and where in its site (only what was typed).
+      return {
+        holder_kind: form.holderKind,
+        holder_id: form.holderId,
+        ...Object.fromEntries(
+          (['building', 'floor', 'room'] as const)
+            .map((field) => [field, (form[field] ?? '').trim()] as const)
+            .filter(([, value]) => value !== ''),
+        ),
+      };
     case 'delete':
       return {};
   }

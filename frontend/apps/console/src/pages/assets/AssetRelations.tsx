@@ -43,10 +43,13 @@ import {
 
 import { useDebounced } from '../../useDebounced';
 import { nameOf } from '../admin/assets/shared';
-import { DepartmentPicker, UserPicker } from '../incidents/pickers';
+import { DepartmentPicker, SitePicker, UserPicker } from '../incidents/pickers';
+import { useSiteNames } from './live';
 import { okFooter } from './dialogOk';
 
-type HolderKind = 'user' | 'department' | 'asset';
+type HolderKind = 'user' | 'department' | 'asset' | 'location';
+// BID-011: the server's limits for where in a location's site (0293).
+const PLACE_MAX = { building: 100, floor: 40, room: 60 } as const;
 const LINK_KINDS: AssetLinkKind[] = ['connected_to', 'depends_on', 'runs_on', 'backs_up'];
 
 function problemText(t: ReturnType<typeof useLabel>, error: unknown): string | null {
@@ -107,8 +110,28 @@ export function AssetPicker({
   );
 }
 
+/** Where in a location's site (BID-011): building, floor and room, as typed. */
+function whereText(asset: Pick<AssetRecord, 'building' | 'floor' | 'room'>): string {
+  return [asset.building, asset.floor, asset.room].filter((v) => v != null && v !== '').join(' · ');
+}
+
 function Holder({ asset }: { asset: AssetRecord }) {
   const t = useLabel();
+  const siteName = useSiteNames();
+  if (asset.held_at_site_id != null) {
+    const where = whereText(asset);
+    return (
+      <Typography.Text data-testid="asset-holder-location">
+        <bdi dir="auto">{siteName(asset.held_at_site_id)}</bdi>
+        {where !== '' && (
+          <>
+            {' · '}
+            <bdi dir="auto">{where}</bdi>
+          </>
+        )}
+      </Typography.Text>
+    );
+  }
   if (asset.owner_user_id != null) return <PersonName id={asset.owner_user_id} />;
   if (asset.department_id != null) return <DepartmentName id={asset.department_id} />;
   if (asset.parent_asset_id != null) {
@@ -134,6 +157,12 @@ function HolderDialog({
   const [target, setTarget] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [repairOk, setRepairOk] = useState(false);
+  // BID-011: where in the location's site, starting from where the asset is now.
+  const [place, setPlace] = useState({
+    building: asset.building ?? '',
+    floor: asset.floor ?? '',
+    room: asset.room ?? '',
+  });
   // REQ-AST-015 AC3: giving an asset in repair to a person or department asks first, and its
   // state stays in repair (the server never moves it; fitting it into an asset moves nothing).
   const inRepair =
@@ -162,7 +191,20 @@ function HolderDialog({
         onOk: () => {
           if (target === null) return;
           setHolder.mutate(
-            { id: asset.id, version: asset.version, holder: { kind, id: target } },
+            {
+              id: asset.id,
+              version: asset.version,
+              holder:
+                kind === 'location'
+                  ? {
+                      kind,
+                      id: target,
+                      building: place.building.trim() || null,
+                      floor: place.floor.trim() || null,
+                      room: place.room.trim() || null,
+                    }
+                  : { kind, id: target },
+            },
             {
               onSuccess: close,
               onError: (error) => {
@@ -186,7 +228,7 @@ function HolderDialog({
               setKind(next);
               setTarget(null);
             }}
-            options={(['user', 'department', 'asset'] as const).map((k) => ({
+            options={(['user', 'department', 'location', 'asset'] as const).map((k) => ({
               value: k,
               label: t(`asset_holder_kind.${k}`),
             }))}
@@ -208,6 +250,13 @@ function HolderDialog({
               testId="asset-holder-department"
               ariaLabel={t('assets.holder.who')}
             />
+          ) : kind === 'location' ? (
+            <SitePicker
+              value={target}
+              onChange={setTarget}
+              testId="asset-holder-site"
+              ariaLabel={t('assets.holder.who')}
+            />
           ) : (
             <AssetPicker
               value={target ?? undefined}
@@ -220,6 +269,28 @@ function HolderDialog({
             />
           )}
         </Form.Item>
+        {kind === 'location' && (
+          // BID-011: where in the site, each optional (blank clears it).
+          <Flex gap="small" wrap>
+            {(['building', 'floor', 'room'] as const).map((field) => (
+              <Form.Item
+                key={field}
+                label={t(`assets.record.${field}`)}
+                style={{ flex: '1 1 120px' }}
+              >
+                <Input
+                  dir="auto"
+                  value={place[field]}
+                  count={lengthLimit(PLACE_MAX[field])}
+                  onChange={(event) => {
+                    setPlace((now) => ({ ...now, [field]: event.target.value }));
+                  }}
+                  data-testid={`asset-holder-${field}`}
+                />
+              </Form.Item>
+            ))}
+          </Flex>
+        )}
         {inRepair && (
           <Alert
             type="warning"
@@ -520,6 +591,7 @@ export function AssetRelations({
   const t = useLabel();
   const { format } = useDateTime();
   const holdings = useAssetHoldings(asset.id);
+  const siteName = useSiteNames(); // a location holder's site (BID-011)
   const links = useAssetLinks(asset.id);
   const components = useAssetComponents(asset.id);
   const { setHolder, removeLink } = useAssetRelations();
@@ -574,6 +646,8 @@ export function AssetRelations({
                   <PersonName id={h.holder_id} />
                 ) : h.holder_kind === 'department' ? (
                   <DepartmentName id={h.holder_id} />
+                ) : h.holder_kind === 'location' ? (
+                  <bdi dir="auto">{siteName(h.holder_id)}</bdi>
                 ) : (
                   <Link to={`/assets/${h.holder_id}`}>{t('assets.holder.fitted_to_open')}</Link>
                 )}

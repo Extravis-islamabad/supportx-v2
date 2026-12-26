@@ -39,7 +39,7 @@ import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import { lengthLimit, useAppearance, useDateTime, useLabel } from '@supportx/ui';
 
 import { nameOf } from '../admin/assets/shared';
-import { DepartmentPicker, UserPicker } from '../incidents/pickers';
+import { DepartmentPicker, SitePicker, UserPicker } from '../incidents/pickers';
 import { okFooter } from './dialogOk';
 import { BOOKINGS_CHANGED, useSiteNames } from './live';
 import {
@@ -201,7 +201,7 @@ export function BulkActionsDialog({
   const [siteId, setSiteId] = useState<string>();
   const [stateId, setStateId] = useState<string>();
   const [reason, setReason] = useState('');
-  const [holderKind, setHolderKind] = useState<'none' | 'user' | 'department'>('none');
+  const [holderKind, setHolderKind] = useState<'none' | 'user' | 'department' | 'location'>('none');
   const [holderId, setHolderId] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string>();
   const [problem, setProblem] = useState<string | null>(null);
@@ -394,13 +394,16 @@ export function BulkActionsDialog({
                 <Radio.Group
                   value={holderKind}
                   onChange={(event) => {
-                    setHolderKind(event.target.value as 'none' | 'user' | 'department');
+                    setHolderKind(
+                      event.target.value as 'none' | 'user' | 'department' | 'location',
+                    );
                     setHolderId(null);
                   }}
                   options={[
                     { value: 'none', label: t('assets.bulk.holder_none') },
                     { value: 'user', label: t('assets.bulk.holder_user') },
                     { value: 'department', label: t('assets.bulk.holder_department') },
+                    { value: 'location', label: t('assets.bulk.holder_location') },
                   ]}
                   data-testid="asset-bulk-holder-kind"
                 />
@@ -414,6 +417,13 @@ export function BulkActionsDialog({
                       testId="asset-bulk-holder-user"
                       ariaLabel={t('assets.bulk.holder')}
                     />
+                  ) : holderKind === 'location' ? (
+                    <SitePicker
+                      value={holderId}
+                      onChange={setHolderId}
+                      testId="asset-bulk-holder-site"
+                      ariaLabel={t('assets.bulk.holder')}
+                    />
                   ) : (
                     <DepartmentPicker
                       value={holderId}
@@ -423,6 +433,28 @@ export function BulkActionsDialog({
                     />
                   )}
                 </Form.Item>
+              )}
+              {holderKind === 'location' && (
+                // BID-011: where in the site, for every chosen asset (each optional).
+                <Flex gap="small" wrap>
+                  {(['building', 'floor', 'room'] as const).map((field) => (
+                    <Form.Item
+                      key={field}
+                      label={t(`assets.record.${field}`)}
+                      style={{ flex: '1 1 140px' }}
+                    >
+                      <Input
+                        dir="auto"
+                        value={where[field]}
+                        count={lengthLimit(WHERE_MAX[field])}
+                        onChange={(event) => {
+                          setWhere((now) => ({ ...now, [field]: event.target.value }));
+                        }}
+                        data-testid={`asset-bulk-holder-${field}`}
+                      />
+                    </Form.Item>
+                  ))}
+                </Flex>
               )}
             </>
           )}

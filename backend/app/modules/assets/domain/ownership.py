@@ -7,7 +7,8 @@ from collections.abc import Mapping
 
 from app.modules.assets.domain.catalogue import AssetStateCategory
 
-HOLDER_KINDS = ("user", "department", "asset")
+# BID-011 (0294): a location, a site with an optional building, floor and room (0293).
+HOLDER_KINDS = ("user", "department", "asset", "location")
 RELATIONSHIP_KINDS = ("connected_to", "depends_on", "runs_on", "backs_up")
 
 
@@ -31,7 +32,8 @@ def would_nest_in_itself(
 
 # Who puts an asset to use when they hold it (REQ-AST-015): a person or a department. A part
 # fitted into another asset is not "given" to anyone, so it never moves the state.
-USING_HOLDERS = frozenset({"user", "department"})
+# A location (BID-011) puts it to use there too: a meeting room's screen, a branch's printer.
+USING_HOLDERS = frozenset({"user", "department", "location"})
 # Where a person may send an asset they take back, instead of the automatic in stock (REQ-AST-015
 # AC2: "unless the user picks in repair"); a specific in-stock state is allowed too.
 TAKE_BACK_STATES = frozenset({AssetStateCategory.IN_STOCK, AssetStateCategory.IN_REPAIR})

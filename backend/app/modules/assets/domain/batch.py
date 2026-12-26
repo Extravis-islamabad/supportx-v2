@@ -79,11 +79,13 @@ EDIT_FIELDS = frozenset(
         "expires_on",
     }
 )
-HOLDER_KINDS = ("user", "department")
+HOLDER_KINDS = ("user", "department", "location")  # BID-011: a location too
+# Where in a location's site a bulk assignment puts the assets (BID-011, 0293).
+PLACE_FIELDS = ("building", "floor", "room")
 _KEYS: Mapping[AssetBulkAction, frozenset[str]] = {
     AssetBulkAction.EDIT: EDIT_FIELDS,
     AssetBulkAction.MOVE: frozenset({"to_state_id", "reason"}),
-    AssetBulkAction.ASSIGN: frozenset({"holder_kind", "holder_id"}),
+    AssetBulkAction.ASSIGN: frozenset({"holder_kind", "holder_id", *PLACE_FIELDS}),
     AssetBulkAction.DELETE: frozenset(),
 }
 
@@ -103,6 +105,12 @@ def bulk_change_problems(action: AssetBulkAction, changes: Mapping[str, Any]) ->
             problems.append(Problem("changes.holder_kind", "invalid_choice"))
         if (kind is None) != (changes.get("holder_id") is None):
             problems.append(Problem("changes.holder_id", "required"))
+        if kind != "location":  # a building, floor or room only with a location
+            problems += [
+                Problem(f"changes.{name}", "invalid_choice")
+                for name in PLACE_FIELDS
+                if changes.get(name) is not None
+            ]
     return problems
 
 

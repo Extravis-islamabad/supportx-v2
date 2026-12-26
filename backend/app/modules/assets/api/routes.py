@@ -858,7 +858,7 @@ async def delete_product(
 async def held_by(
     session: TenantSession,
     subject: Annotated[Subject, Depends(require_permission("assets.view"))],
-    kind: Annotated[Literal["user", "department"], Query()],
+    kind: Annotated[Literal["user", "department", "location"], Query()],
     holder_id: Annotated[uuid.UUID, Query(alias="id")],
     current: Annotated[bool, Query(description="Only what they hold now.")] = False,  # noqa: FBT002 - a query flag (FastAPI)
 ) -> list[HeldAssetOut]:

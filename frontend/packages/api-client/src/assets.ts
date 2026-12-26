@@ -739,7 +739,14 @@ export function useAssetRelations() {
     mutationFn: (input: {
       id: string;
       version: number;
-      holder: { kind: 'user' | 'department' | 'asset'; id: string } | null;
+      /** BID-011: a location is a site (`id`), and where in it (each optional). */
+      holder: {
+        kind: 'user' | 'department' | 'asset' | 'location';
+        id: string;
+        building?: string | null;
+        floor?: string | null;
+        room?: string | null;
+      } | null;
       /** Taking back only (REQ-AST-015 AC2): an in-stock or in-repair state picked instead of
        * the automatic one, with the move's reason where it asks for one. */
       then?: { stateId: string; reason?: string };

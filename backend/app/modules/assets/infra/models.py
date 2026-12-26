@@ -323,6 +323,7 @@ class Asset(TenantEntity):
         Index("ix_assets_owner_user", "tenant_id", "owner_user_id"),
         Index("ix_assets_department", "tenant_id", "department_id"),
         Index("ix_assets_parent", "tenant_id", "parent_asset_id"),
+        Index("ix_assets_held_at_site", "tenant_id", "held_at_site_id"),  # 0294
         Index("ix_assets_search_vector", "search_vector", postgresql_using="gin"),
         Index(
             "ix_assets_search_text",
@@ -363,6 +364,8 @@ class Asset(TenantEntity):
     building: Mapped[str | None] = mapped_column(String(100))
     floor: Mapped[str | None] = mapped_column(String(40))
     room: Mapped[str | None] = mapped_column(String(60))
+    # 0294 (BID-011): held by a location (this site, and where in it above); one holder at a time.
+    held_at_site_id: Mapped[uuid.UUID | None] = mapped_column()
     purchase_order_id: Mapped[uuid.UUID | None] = mapped_column()  # WP-054
     # 0277: set only on assets a purchase order receipt made (receipt, line, unit 1..quantity).
     receipt_key: Mapped[str | None] = mapped_column(String(64))

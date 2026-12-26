@@ -39,4 +39,31 @@ describe('where an asset is', () => {
     });
     expect(changes).toEqual({ building: 'Annex', floor: '1' });
   });
+
+  it('BID-011: a bulk assignment to a location sends where in its site, and only that', () => {
+    expect(
+      bulkChanges('assign', {
+        location: '',
+        building: 'HQ',
+        floor: '',
+        room: ' 204 ',
+        costCentre: '',
+        glCode: '',
+        reason: '',
+        holderKind: 'location',
+        holderId: 's1',
+      }),
+    ).toEqual({ holder_kind: 'location', holder_id: 's1', building: 'HQ', room: '204' });
+    expect(
+      bulkChanges('assign', {
+        location: '',
+        building: 'HQ',
+        costCentre: '',
+        glCode: '',
+        reason: '',
+        holderKind: 'user',
+        holderId: 'u1',
+      }),
+    ).toEqual({ holder_kind: 'user', holder_id: 'u1' });
+  });
 });
