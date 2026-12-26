@@ -6,6 +6,7 @@ import {
   useReportEntity,
   useSlaBreachReasons,
   useStructure,
+  useTenantSettings,
   useUsers,
   type CustomField,
   type ReportField,
@@ -146,7 +147,7 @@ export interface ReportWords {
   key: (group: ReportGroup, key: unknown) => string;
   /** A measure's name and help text. */
   measure: (entity: string, code: string) => { name: string; help: string };
-  /** A value in the measure's unit (count, duration, percent, number), in the UI language. */
+  /** A value in the measure's unit (count, duration, percent, number, money), in the UI language. */
   value: (measure: Pick<ReportMeasure, 'unit'>, value: number | null | undefined) => string;
   /**
    * The values a filter on `field` offers, named; undefined when the field has no fixed list
@@ -208,6 +209,13 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
   const customFields = custom.data ?? [];
   const number = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(intlLocale, { style: 'percent', maximumFractionDigits: 1 });
+  // VMQA-77: money reads as its code and amount, "PKR 391,720" (D-251): thousands separators,
+  // decimals only when the amount has them, never a symbol; isolated so right to left keeps
+  // the code and the number together.
+  const currency = useTenantSettings().data?.base_currency;
+  const money = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 });
+  const moneyText = (value: number) =>
+    currency ? `\u2068${currency} ${money.format(value)}\u2069` : money.format(value);
 
   const named = (rows: { id: string; name: string }[] | undefined, id: string) =>
     rows?.find((row) => row.id === id)?.name;
@@ -387,6 +395,8 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
           return duration(value);
         case 'percent':
           return percent.format(value / 100);
+        case 'money':
+          return moneyText(value);
         default:
           return number.format(value);
       }
