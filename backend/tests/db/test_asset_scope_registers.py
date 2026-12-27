@@ -340,12 +340,15 @@ async def test_a_relationship_line_names_only_an_asset_the_viewer_may_see(world:
     seen = await world.call("GET", f"/assets/{near['id']}/history", a, viewer)
     assert seen.status_code == 200, seen.text
     (change,) = [c for c in seen.json()["items"][0]["changes"] if c["field"] == "relationship"]
-    assert change["new"] == f"runs_on:out:{far['id']}"
-    assert change["new_name"] is None  # another site's asset: "another asset" on screen
+    # Neither its name nor its ID (which would say it exists): "another asset" on screen.
+    assert change["new"] == "runs_on:out:"
+    assert change["new_name"] is None
+    assert far["id"] not in seen.text
     assert f"Link far {tag}" not in seen.text
     if far.get("tag"):
         assert far["tag"] not in seen.text
     admin = await world.call("GET", f"/assets/{near['id']}/history", a, a.admin)
     (named,) = [c for c in admin.json()["items"][0]["changes"] if c["field"] == "relationship"]
+    assert named["new"] == f"runs_on:out:{far['id']}"
     assert named["new_name"] is not None
     assert f"Link far {tag}" in named["new_name"]

@@ -669,13 +669,14 @@ def _change_out(
     if not money and field in service.MONEY_FIELDS:
         return AssetChangeOut(field=field, hidden=True)
     named = names or {}
-    return AssetChangeOut(
-        field=field,
-        old=old,
-        new=new,
-        old_name=None if old is None else named.get((field, str(old))),
-        new_name=None if new is None else named.get((field, str(new))),
-    )
+    old_name = None if old is None else named.get((field, str(old)))
+    new_name = None if new is None else named.get((field, str(new)))
+    if field == RELATIONSHIP:
+        # An asset this reader may not see: neither its name nor its ID, which would tell them
+        # it exists (lane A's #1129 note). `<kind>:<end>:` still reads "another asset".
+        old = old if old is None or old_name else _without_asset(old)
+        new = new if new is None or new_name else _without_asset(new)
+    return AssetChangeOut(field=field, old=old, new=new, old_name=old_name, new_name=new_name)
 
 
 def _ids(entries: Sequence[HistoryEntry], field: str) -> list[uuid.UUID]:
@@ -758,6 +759,11 @@ _NAMERS: tuple[tuple[str, Loader], ...] = (
 
 
 RELATIONSHIP = "relationship"  # service/relationships.py: `<kind>[:out|:in]:<asset id>`
+
+
+def _without_asset(value: object) -> str:
+    """A relationship line's value with the far asset's ID taken off (`<kind>:<end>:`)."""
+    return str(value).rsplit(":", 1)[0] + ":"
 
 
 def _far_asset(value: object) -> uuid.UUID | None:

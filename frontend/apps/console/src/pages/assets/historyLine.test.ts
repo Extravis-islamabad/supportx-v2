@@ -140,6 +140,10 @@ describe('historyLine (VMQA-79)', () => {
     expect(historyLine({ field: 'relationship', old: `runs_on:in:${ID}`, new: null }, words)).toBe(
       'Relationship removed: Runs another asset',
     );
+    // An asset the reader may not see comes without its ID (`<kind>:<end>:`): still read.
+    expect(historyLine({ field: 'relationship', old: null, new: 'runs_on:out:' }, words)).toBe(
+      'Relationship added: Runs on another asset',
+    );
     // Made before the end was recorded: no kind (its direction is unknown), never an ID.
     const older = historyLine(
       { field: 'relationship', old: null, new: `runs_on:${ID}`, new_name: 'SX-SRV-1 Host' },
