@@ -22,12 +22,13 @@ on:
         default: ""
       full:
         description: >-
-          Every combination (3 layouts x 2 themes x 2 languages x 3 widths) instead of the
-          nightly set, for a check before a release. Only with a screens filter: the whole list
-          at full size takes hours.
+          With a screens filter: every combination (3 layouts x 2 themes x 2 languages x 3
+          widths), as before/after shots and pre-release checks need. Off: the nightly set (no
+          1280; side_compact and top only at 1440 in light). Ignored without a filter: the whole
+          list at full size takes hours, so an unfiltered run is always the nightly set.
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: read

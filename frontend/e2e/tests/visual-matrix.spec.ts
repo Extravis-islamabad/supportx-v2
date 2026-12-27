@@ -2749,6 +2749,8 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
             layout === 'none' ? { ui_locale: lang } : { nav_layout: layout, ui_locale: lang },
           );
           for (const theme of THEMES) {
+            // A theme none of whose widths is shot tonight is not set up at all (lane B, #1132).
+            if (!WIDTHS.some((width) => nightly({ layout, theme, width }))) continue;
             await page.goto('/');
             await page.evaluate((mode) => {
               window.localStorage.setItem('supportx.theme_mode', mode);
