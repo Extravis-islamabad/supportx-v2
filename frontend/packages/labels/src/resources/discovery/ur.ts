@@ -2,6 +2,7 @@ import type { LabelResource } from '../en';
 
 // discovery labels (see ../README.md).
 export const ur: LabelResource = {
+  'audit.action.discovery.pickup_file': 'فولڈر سے فائل اٹھائی',
   'audit.action.discovery.source_changed': 'امپورٹ سورس تبدیل کیا',
   'audit.action.discovery.source_created': 'امپورٹ سورس شامل کیا',
   'audit.action.discovery.source_credential_set': 'امپورٹ سورس کی اسناد مقرر کیں',
@@ -38,6 +39,9 @@ export const ur: LabelResource = {
   'discovery.field.encoding': 'ٹیکسٹ انکوڈنگ',
   'discovery.field.file_help':
     'Excel فائل کی پہلی شیٹ پڑھی جاتی ہے۔ CSV فائل کا علیحدہ کار (کوما، سیمی کولن یا ٹیب) خود بخود معلوم ہو جاتا ہے۔',
+  'discovery.field.folder': 'فولڈر',
+  'discovery.field.folder_help':
+    'فائلیں اس فولڈر سے اٹھائی جاتی ہیں جو آپ کے ایڈمنسٹریٹر نے اس نام سے سیٹ اپ کیا ہے۔',
   'discovery.field.format': 'فائل کی قسم',
   'discovery.field.header_row': 'ہیڈر والی قطار',
   'discovery.field.items_path': 'ریکارڈ یہاں ہیں',
@@ -54,6 +58,14 @@ export const ur: LabelResource = {
   'discovery.field.url': 'فائل کا پتہ',
   'discovery.field.url_help':
     'https:// سے شروع ہونے والا پتہ۔ اسے کسی اور میزبان پر منتقل کرنے سے محفوظ اسناد ختم ہو جاتی ہیں۔',
+  'discovery.files.archived': 'آرکائیو میں منتقل',
+  'discovery.files.error': 'اٹھائی گئی فائلیں لوڈ نہیں ہو سکیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'discovery.files.name': 'فائل',
+  'discovery.files.none': 'ابھی تک کوئی فائل نہیں اٹھائی گئی',
+  'discovery.files.outcome': 'کیا ہوا',
+  'discovery.files.title': 'اٹھائی گئی فائلیں',
+  'discovery.folder.none':
+    'اس انسٹالیشن پر کوئی فولڈر سیٹ اپ نہیں ہے۔ اپنے ایڈمنسٹریٹر سے فولڈر سیٹ اپ کرنے کو کہیں۔',
   'discovery.mapping.add': 'کالم شامل کریں',
   'discovery.mapping.column': 'کالم {{n}}',
   'discovery.mapping.help': 'ترتیب سے: ہر آنے والا کالم کون سا فیلڈ بھرتا ہے۔',
@@ -81,6 +93,7 @@ export const ur: LabelResource = {
   'discovery.runs.none': 'ابھی کوئی رن نہیں۔',
   'discovery.runs.status': 'حالت',
   'discovery.runs.title': 'حالیہ رنز',
+  'discovery.runs.waiting_folder': 'فولڈر کی جانچ کا انتظار',
   'discovery.runs.when': 'شروع ہوا',
   'discovery.saved': 'سورس محفوظ ہو گیا۔',
   'discovery.schedule.custom': 'اپنے شیڈول پر',
@@ -90,12 +103,19 @@ export const ur: LabelResource = {
   'discovery.schedule.every_60': 'ہر گھنٹے',
   'discovery.schedule.manual': 'صرف کہنے پر',
   'event_type.discovery.import_source.changed': 'امپورٹ سورس تبدیل ہوا',
+  'event_type.discovery.pickup_file.changed': 'فولڈر سے فائل اٹھائی گئی',
   'import_file_encoding.iso-8859-1': 'مغربی یورپی (ISO-8859-1)',
   'import_file_encoding.utf-8': 'UTF-8',
   'import_file_encoding.utf-8-sig': 'BOM کے ساتھ UTF-8',
   'import_file_encoding.windows-1256': 'عربی (Windows-1256)',
   'import_file_format.csv': 'CSV',
   'import_file_format.xlsx': 'Excel (.xlsx)',
+  'import_pickup_outcome.checked': 'صرف جانچی گئی',
+  'import_pickup_outcome.claimed': 'امپورٹ ہو رہی ہے',
+  'import_pickup_outcome.duplicate': 'پہلے سے امپورٹ شدہ',
+  'import_pickup_outcome.failed': 'امپورٹ نہیں ہوئی',
+  'import_pickup_outcome.imported': 'امپورٹ ہو گئی',
+  'import_pickup_outcome.refused': 'پڑھی نہیں گئی',
   'import_rest_api_key_header.authorization_bearer': 'Authorization: Bearer',
   'import_rest_api_key_header.x_api_key': 'X-API-Key ہیڈر',
   'import_rest_auth.api_key': 'API کلید',
@@ -103,6 +123,7 @@ export const ur: LabelResource = {
   'import_rest_paging.next_link': 'اگلے صفحے کے پتے پر جائیں',
   'import_rest_paging.none': 'صرف ایک صفحہ',
   'import_source_connector.file_drop': 'شیڈول شدہ فائل',
+  'import_source_connector.folder': 'سرور پر فولڈر',
   'import_source_connector.rest': 'REST API',
   'import_target.assets.asset': 'اثاثے',
   'import_target.assets.consumable': 'استعمال کی اشیاء',

@@ -614,11 +614,13 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/discovery/sources` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
 | POST | `/api/v1/discovery/sources` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/pickup-folders` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | DELETE | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | GET | `/api/v1/discovery/sources/{source_id}` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
 | PUT | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | GET | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | PUT | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/pickup-files` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
 | POST | `/api/v1/discovery/sources/{source_id}/restore` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | GET | `/api/v1/discovery/sources/{source_id}/run-as` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | DELETE | `/api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |

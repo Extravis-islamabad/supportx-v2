@@ -39,7 +39,9 @@ async def _run_changed(envelope: EventEnvelope, session: AsyncSession) -> Realti
 
 
 ROUTES = [
-    RealtimeRoute(("discovery.import_source.changed",), _source_changed),
+    RealtimeRoute(
+        ("discovery.import_source.changed", "discovery.pickup_file.changed"), _source_changed
+    ),
     RealtimeRoute(("system.import_run.changed",), _run_changed),
 ]
 
