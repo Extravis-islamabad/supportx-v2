@@ -11,6 +11,7 @@ from app.modules.identity_access.domain.identity import (
     safe_return_to,
     validate_claims,
 )
+from app.modules.identity_access.domain.quick_sign_in import QUICK_SIGN_IN_CLIENT
 from app.modules.identity_access.domain.session import ExpiryReason, Session, TenantChoice
 
 NOW = datetime(2026, 5, 1, 12, 0, tzinfo=UTC)
@@ -133,9 +134,6 @@ def test_safe_return_to_keeps_relative_paths(value: str) -> None:
 )
 def test_safe_return_to_blocks_open_redirects(value: str | None) -> None:
     assert safe_return_to(value) == "/"
-
-
-from app.modules.identity_access.domain.quick_sign_in import QUICK_SIGN_IN_CLIENT  # noqa: E402
 
 
 def session(**overrides: object) -> Session:

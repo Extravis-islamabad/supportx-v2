@@ -1016,7 +1016,8 @@ def without(profile: Profile, emails: Sequence[str]) -> Profile:
         sign_in_places={k: v for k, v in profile.sign_in_places.items() if k not in gone},
         sign_in_roles={k: v for k, v in profile.sign_in_roles.items() if k not in gone},
         sign_in_titles={k: v for k, v in profile.sign_in_titles.items() if k not in gone},
-        group_leads={k: v for k, v in profile.group_leads.items() if k not in gone},
+        # Group name to its lead's e-mail: the lead is what may be left out (lane A's note).
+        group_leads={k: v for k, v in profile.group_leads.items() if v not in gone},
     )
 
 
