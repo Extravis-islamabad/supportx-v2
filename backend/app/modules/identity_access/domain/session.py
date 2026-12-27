@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from app.modules.identity_access.domain import quick_sign_in as quick
+
 REFRESH_MARGIN = timedelta(seconds=30)
 
 
@@ -108,7 +110,14 @@ class Session:
     oidc_client: str | None = None
 
     def limits(self, *, idle: timedelta, absolute: timedelta) -> tuple[timedelta, timedelta]:
-        """The (idle, absolute) limits of the session; `idle` and `absolute` when it has none."""
+        """The (idle, absolute) limits of the session; `idle` and `absolute` when it has none.
+
+        D-255: a quick sign-in (demo) session's are the demo's, 2 hours idle and 8 in all, over
+        its own (the tenant's, copied at sign-in) and the installation's: every path (a new
+        session, a tenant switch, the store's TTL, expiry) reads them here (lane A's #1128 note).
+        """
+        if self.oidc_client == quick.QUICK_SIGN_IN_CLIENT:
+            return quick.DEMO_IDLE, quick.DEMO_ABSOLUTE
         return (
             idle if self.idle_seconds is None else timedelta(seconds=self.idle_seconds),
             absolute if self.absolute_seconds is None else timedelta(seconds=self.absolute_seconds),

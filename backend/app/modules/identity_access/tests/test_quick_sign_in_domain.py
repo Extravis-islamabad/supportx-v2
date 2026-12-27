@@ -1,6 +1,6 @@
 """Dev-only quick sign-in's pure rules (D-151)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 
@@ -18,7 +18,6 @@ from app.modules.identity_access.domain.quick_sign_in import (
     persona,
     personas_for,
     refusal,
-    session_limits,
     sign_in_time,
     tenant_for_host,
     time_step,
@@ -219,14 +218,3 @@ def test_a_quick_sign_in_without_auth_time_takes_the_grants_moment() -> None:
     assert sign_in_time(None, now) == int(now.timestamp())
     # A token that carries it keeps its own.
     assert sign_in_time(1_700_000_000, now) == 1_700_000_000
-
-
-def test_a_demo_session_gets_two_hours_idle_and_eight_in_all() -> None:
-    """D-255: whatever the installation's limits, a quick sign-in session's are the demo's."""
-    idle, absolute = timedelta(minutes=30), timedelta(hours=12)
-    assert session_limits(QUICK_SIGN_IN_CLIENT, idle, absolute) == (
-        timedelta(hours=2),
-        timedelta(hours=8),
-    )
-    assert session_limits(None, idle, absolute) == (idle, absolute)
-    assert session_limits("console", idle, absolute) == (idle, absolute)

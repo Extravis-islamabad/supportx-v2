@@ -1503,21 +1503,11 @@ class AuthService:
         if self.sessions_changed is not None:
             await self.sessions_changed(tenant_id, user_id)
 
-    def _limits(self, session: Session) -> tuple[timedelta, timedelta]:
-        """How long a session may sit idle and live in all.
-
-        D-255: a quick sign-in (demo) session gets 2 hours idle and 8 in all, whatever the
-        installation's own limits, so a demo's pauses never sign the persona out. The dev-only
-        gates decide whether such a session can exist at all (bff/quick.py).
-        """
-        return quick.session_limits(session.oidc_client, self.idle, self.absolute)
-
     async def _save(
         self, session_id: str, session: Session, *, only_if_present: bool = False
     ) -> bool:
         """Store the session; with `only_if_present`, False (nothing written) if it is gone."""
-        idle, absolute = self._limits(session)
-        ttl = session.ttl(self.clock.now(), idle=idle, absolute=absolute)
+        ttl = session.ttl(self.clock.now(), idle=self.idle, absolute=self.absolute)
         return await self.store.put_session(
             session_id, session.to_dict(), ttl, only_if_present=only_if_present
         )
@@ -1551,8 +1541,7 @@ class AuthService:
             return None
         session = Session.from_dict(data)
         now = self.clock.now()
-        idle, absolute = self._limits(session)
-        if session.expiry(now, idle=idle, absolute=absolute) is not None:
+        if session.expiry(now, idle=self.idle, absolute=self.absolute) is not None:
             await self.store.delete_session(session_id)
             raise Unauthenticated(code="session_expired")
         await self._refuse_ended(session_id, session)

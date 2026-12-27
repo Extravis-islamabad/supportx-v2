@@ -73,8 +73,15 @@ def test_a_user_the_seed_did_not_make_is_left_alone() -> None:
     assert sum(u["email"] == REQ.email for u in keycloak.users.values()) == 1
     assert keycloak.roles[theirs] == {"tenant_admin"}  # no role added or taken
     assert theirs not in keycloak.passwords  # no password set
-    assert result.subjects[REQ.email] == theirs
+    assert result.left_alone == [REQ.email]
+    assert REQ.email not in result.subjects  # never linked, placed, grouped or titled later
     assert f"{REQ.email}: exists and is not the seed's, left alone (D-255)" in result.enrolment
+    # Lane A's #1128 note: the later steps run on the profile without them.
+    rest = seed.without(seed.BANK, result.left_alone)
+    assert REQ.email not in {p.email for p in rest.sign_ins}
+    assert REQ.email not in rest.sign_in_places
+    assert REQ.email not in rest.sign_in_titles
+    assert TECH.email in rest.sign_in_titles  # only the one left alone goes
 
 
 def test_the_admins_seed_authenticator_goes_and_a_persons_own_stays() -> None:
@@ -82,11 +89,13 @@ def test_the_admins_seed_authenticator_goes_and_a_persons_own_stays() -> None:
     _run(keycloak)
     admin = _user(keycloak, seed.BANK_ADMIN.email)
     keycloak.otp[admin] = [
-        {"id": "seed", "type": "otp", "userLabel": f"{seed.TOTP_LABEL} 1a2b3c"},
+        {"id": "seed", "type": "otp", "userLabel": f"{seed.TOTP_LABEL} 1a2b3c4d5e6f7a8b"},
         {"id": "phone", "type": "otp", "userLabel": "Haider's phone"},
+        # A person's own device named like the seed's: never the seed's (lane C's #1128 note).
+        {"id": "lookalike", "type": "otp", "userLabel": f"{seed.TOTP_LABEL} phone"},
     ]
     removed = _run(keycloak)
-    assert [c["id"] for c in keycloak.otp[admin]] == ["phone"]
+    assert [c["id"] for c in keycloak.otp[admin]] == ["phone", "lookalike"]
     assert removed.unenrolled == [seed.BANK_ADMIN.email]
     assert f"{seed.BANK_ADMIN.email}: the seed's authenticator removed (D-255)" in removed.enrolment
     assert _run(keycloak).unenrolled == []  # once: the person's own is never touched

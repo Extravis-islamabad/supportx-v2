@@ -96,15 +96,6 @@ DEMO_IDLE = timedelta(hours=2)
 DEMO_ABSOLUTE = timedelta(hours=8)
 
 
-def session_limits(
-    issued_by: str | None, idle: timedelta, absolute: timedelta
-) -> tuple[timedelta, timedelta]:
-    """A session's idle and total limits: the demo's for a quick sign-in session (D-255)."""
-    if issued_by == QUICK_SIGN_IN_CLIENT:
-        return DEMO_IDLE, DEMO_ABSOLUTE
-    return idle, absolute
-
-
 def accepted_client_id(
     issued_by: str | None,
     *,

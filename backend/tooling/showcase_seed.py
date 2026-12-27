@@ -50,11 +50,12 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import sys
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
@@ -140,6 +141,9 @@ TOTP_KEY_ENV = "SUPPORTX_SHOWCASE_TOTP_KEY"
 # changed key in the dev .env re-enrols on the next run. A label, as Keycloak's user profile
 # keeps no attribute it does not define.
 TOTP_LABEL = "Dev quick sign-in"
+# Exactly the label `_ensure_totp` writes (the label, a space, 16 hex of the key's fingerprint):
+# D-255 removes only these, never a device a person happened to name like it (lane C's #1128 note).
+SEED_TOTP_LABEL = re.compile(rf"{re.escape(TOTP_LABEL)} [0-9a-f]{{16}}")
 
 SITES = (
     ("Islamabad headquarters", "Asia/Karachi"),
@@ -818,6 +822,8 @@ class KeycloakResult:
     # D-255: sign-ins that lost the seed's authenticator in this run (no longer a persona, such
     # as the bank's admin): SupportX forgets their enrolment, so the schedule asks for a real one.
     unenrolled: list[str] = field(default_factory=list)
+    # D-255: add-only sign-ins whose user is someone else's: no later step touches them.
+    left_alone: list[str] = field(default_factory=list)
 
 
 async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and the person, explicit
@@ -955,7 +961,6 @@ async def ensure_keycloak(
     pre_enrolled: list[str] = []
     unenrolled: list[str] = []
     left_alone = await _left_alone(client, realm, headers, profile)
-    subjects.update(left_alone)
     enrolment += [f"{e}: exists and is not the seed's, left alone (D-255)" for e in left_alone]
     for person in (p for p in profile.sign_ins if p.email not in left_alone):
         user_id, done = await _ensure_user(
@@ -991,7 +996,28 @@ async def ensure_keycloak(
             )
             pre_enrolled.append(person.email)
         subjects[person.email] = user_id
-    return KeycloakResult(subjects, made, enrolment, pre_enrolled, unenrolled)
+    return KeycloakResult(subjects, made, enrolment, pre_enrolled, unenrolled, list(left_alone))
+
+
+def without(profile: Profile, emails: Sequence[str]) -> Profile:
+    """The profile without some sign-ins (D-255: someone else's user, left alone).
+
+    The later steps (first sign-in, places, groups, titles, roles) then never touch them. Only
+    add-only sign-ins can be left out, and none of them is the profile's admin, technician,
+    requester, new starter or a purchasing role holder.
+    """
+    if not emails:
+        return profile
+    gone = set(emails)
+    return replace(
+        profile,
+        sign_ins=tuple(p for p in profile.sign_ins if p.email not in gone),
+        sign_in_groups={k: v for k, v in profile.sign_in_groups.items() if k not in gone},
+        sign_in_places={k: v for k, v in profile.sign_in_places.items() if k not in gone},
+        sign_in_roles={k: v for k, v in profile.sign_in_roles.items() if k not in gone},
+        sign_in_titles={k: v for k, v in profile.sign_in_titles.items() if k not in gone},
+        group_leads={k: v for k, v in profile.group_leads.items() if k not in gone},
+    )
 
 
 async def _seed_totp(
@@ -1003,7 +1029,7 @@ async def _seed_totp(
     return [
         c
         for c in found.json()
-        if c.get("type") == "otp" and str(c.get("userLabel") or "").startswith(TOTP_LABEL)
+        if c.get("type") == "otp" and SEED_TOTP_LABEL.fullmatch(str(c.get("userLabel") or ""))
     ]
 
 
@@ -2133,7 +2159,12 @@ async def run(settings: Settings, keycloak: KeycloakTarget, profile: Profile = S
     report.keycloak = found.made
     report.enrolment = found.enrolment
     await fill(
-        settings, found.subjects, report, found.pre_enrolled, profile, unenrolled=found.unenrolled
+        settings,
+        found.subjects,
+        report,
+        found.pre_enrolled,
+        without(profile, found.left_alone),
+        unenrolled=found.unenrolled,
     )
     if Step.BACKDATE in profile.steps:
         report.backdated = await backdate(migrator.get_secret_value(), report.made, profile)
