@@ -115,13 +115,14 @@ export const ar: LabelResource = {
   'dev.write_button': 'تعديل (إجراء كتابة)',
   'dev_persona.admin': 'المسؤول',
   'dev_persona.approver': 'المعتمِد',
-  'dev_persona.bank_admin': 'حنا راشد — مسؤولة أنظمة تقنية المعلومات',
   'dev_persona.bank_approver': 'مريم جاويد — رئيسة تقنية المعلومات (المعتمِدة)',
   'dev_persona.bank_asset_manager': 'سعدية برويز — مديرة أصول تقنية المعلومات',
   'dev_persona.bank_buyer': 'عثمان صديقي — مسؤول المشتريات (المشتري)',
   'dev_persona.bank_contract_manager': 'عديل خواجة — مدير عقود الموردين',
   'dev_persona.bank_finance': 'رخسانة طاهر — مراقِبة مالية',
+  'dev_persona.bank_requester': 'صائمة قريشي — موظفة مالية (مقدمة طلبات)',
   'dev_persona.bank_storekeeper': 'فيصل بت — أمين مخزن تقنية المعلومات',
+  'dev_persona.bank_technician': 'كامران أسلم — فني مكتب خدمة تقنية المعلومات',
   'dev_persona.lead': 'قائد الفريق',
   'dev_persona.new_starter': 'موظف جديد',
   'dev_persona.requester': 'مقدّم الطلب',
@@ -143,11 +144,10 @@ export const ar: LabelResource = {
   'dev_sign_in.sets_up_mfa': 'يُعدّ تسجيل الدخول بخطوتين',
   'dev_sign_in.setup_link_sent':
     'أرسلنا إلى {{email}} رابطًا لإعداد تسجيل الدخول بخطوتين. افتحه في صندوق البريد المحلي (Mailpit) خلال 15 دقيقة.',
-  'dev_sign_in.title': 'تسجيل الدخول السريع (للتطوير فقط)',
+  'dev_sign_in.title': 'تسجيل الدخول التجريبي',
   'dev_sign_in.unavailable':
     'تسجيل الدخول السريع هذا غير متاح هنا. يعمل فقط على بيئة التطوير المحلية مع make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'لبيئة التطوير المحلية فقط، بشخصية من مستأجر تجريبي. لا يُستخدم أبدًا على تثبيت حقيقي.',
+  'dev_sign_in.warning': 'لبيئات العرض التجريبي والاختبار فقط.',
   'entitlement_reason.expired': 'انتهت صلاحية الترخيص أو الاشتراك.',
   'entitlement_reason.licence_binding':
     'تعذر تأكيد ارتباط الترخيص بهذا التثبيت، لذا أصبح SupportX للقراءة فقط. تواصل مع Extravis لإعادة إصدار الترخيص.',
@@ -1238,7 +1238,7 @@ export const ar: LabelResource = {
   'setup.title': 'الإعداد',
   'shell.breadcrumbs': 'أنت هنا',
   'shell.coming_soon': 'هذا القسم قيد الإنشاء وسيتوفر في إصدار قادم.',
-  'shell.demo_session': 'جلسة تجريبية',
+  'shell.demo_session': 'وضع العرض التجريبي',
   'shell.go_home': 'الذهاب إلى الرئيسية',
   'shell.loading': 'جارٍ التحميل…',
   'shell.locale_unavailable':

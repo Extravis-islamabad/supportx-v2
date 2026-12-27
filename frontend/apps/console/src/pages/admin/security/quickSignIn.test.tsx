@@ -69,7 +69,7 @@ describe('the Demo session tag (D-245)', () => {
     restore = consoleApi({ me: { ...ADMIN, demo_session: true } }).restore;
     window.history.pushState({}, '', '/');
     const { unmount } = render(<App />);
-    expect((await screen.findByTestId('demo-session-tag')).textContent).toBe('Demo session');
+    expect((await screen.findByTestId('demo-session-tag')).textContent).toBe('Demo mode'); // D-255
     unmount();
     restore();
     restore = consoleApi({ me: ADMIN }).restore;

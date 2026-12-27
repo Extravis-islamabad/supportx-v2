@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ConsoleMessage, type Page, type Route } from '@playwright/test';
 
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
+import { markDemoSession, mockPersonas } from './demoSignInMocks';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
 import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
@@ -311,6 +312,20 @@ const erasureState = (name: string, testId: string, after?: (page: Page) => Prom
     await page.reload();
     await page.getByTestId(testId).first().waitFor({ timeout: STATE_TIMEOUT });
     if (after) await after(page);
+    await page.waitForTimeout(400);
+  },
+});
+// D-255: the demo sign-in page (its list answered in the browser) and the "Demo mode" tag.
+const demoState = (name: 'personas' | 'demo-mode') => ({
+  name,
+  open: async (page: Page) => {
+    if (name === 'personas') await mockPersonas(page);
+    else await markDemoSession(page);
+    await page.reload();
+    await page
+      .getByTestId(name === 'personas' ? 'dev-sign-in-bank_buyer' : 'demo-session-tag')
+      .first()
+      .waitFor({ timeout: STATE_TIMEOUT });
     await page.waitForTimeout(400);
   },
 });
@@ -1328,6 +1343,9 @@ export const SCREENS: Screen[] = [
     app: 'console',
     state: purchaseOrderState('add-line'),
   },
+  // D-255: the demo sign-in page and a signed-in page with the "Demo mode" tag.
+  { key: 'demo-signin', path: '/demo-signin', app: 'console', state: demoState('personas') },
+  { key: 'demo-mode', path: '/', app: 'console', state: demoState('demo-mode') },
   {
     key: 'erasure-approve',
     path: ERASURE_PATH,

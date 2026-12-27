@@ -116,13 +116,14 @@ export const ur: LabelResource = {
   'dev.write_button': 'ترمیم کریں (لکھنے کی کارروائی)',
   'dev_persona.admin': 'منتظم',
   'dev_persona.approver': 'منظوری دینے والا',
-  'dev_persona.bank_admin': 'حنا راشد — آئی ٹی سسٹمز ایڈمنسٹریٹر',
   'dev_persona.bank_approver': 'مریم جاوید — سربراہ آئی ٹی (منظوری دینے والی)',
   'dev_persona.bank_asset_manager': 'سعدیہ پرویز — آئی ٹی اثاثہ جات مینیجر',
   'dev_persona.bank_buyer': 'عثمان صدیقی — پروکیورمنٹ آفیسر (خریدار)',
   'dev_persona.bank_contract_manager': 'عدیل خواجہ — وینڈر کنٹریکٹ مینیجر',
   'dev_persona.bank_finance': 'رخسانہ طاہر — فنانس کنٹرولر',
+  'dev_persona.bank_requester': 'صائمہ قریشی — فنانس آفیسر (درخواست گزار)',
   'dev_persona.bank_storekeeper': 'فیصل بٹ — آئی ٹی اسٹور کیپر',
+  'dev_persona.bank_technician': 'کامران اسلم — آئی ٹی سروس ڈیسک ٹیکنیشن',
   'dev_persona.lead': 'ٹیم لیڈ',
   'dev_persona.new_starter': 'نیا ملازم',
   'dev_persona.requester': 'درخواست گزار',
@@ -145,11 +146,10 @@ export const ur: LabelResource = {
   'dev_sign_in.sets_up_mfa': 'دو مرحلہ سائن اِن سیٹ اپ کرتا ہے',
   'dev_sign_in.setup_link_sent':
     'ہم نے {{email}} کو دو مرحلہ سائن اِن سیٹ اپ کرنے کا لنک ای میل کیا ہے۔ اسے 15 منٹ کے اندر مقامی میل کیچر (Mailpit) میں کھولیں۔',
-  'dev_sign_in.title': 'فوری سائن اِن (صرف ڈیولپمنٹ)',
+  'dev_sign_in.title': 'ڈیمو سائن اِن',
   'dev_sign_in.unavailable':
     'یہ فوری سائن اِن یہاں دستیاب نہیں۔ یہ صرف مقامی ڈیولپمنٹ اسٹیک پر make dev-quick-sign-in کے ساتھ کام کرتا ہے۔',
-  'dev_sign_in.warning':
-    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، کسی ڈیمو ٹیننٹ کے کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
+  'dev_sign_in.warning': 'صرف ڈیمو اور ٹیسٹ ماحول کے لیے۔',
   'entitlement_reason.expired': 'لائسنس یا سبسکرپشن کی میعاد ختم ہو گئی ہے۔',
   'entitlement_reason.licence_binding':
     'اس انسٹالیشن کے لائسنس کی وابستگی کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ لائسنس دوبارہ جاری کروانے کے لیے Extravis سے رابطہ کریں۔',
@@ -1214,7 +1214,7 @@ export const ur: LabelResource = {
   'setup.title': 'سیٹ اپ',
   'shell.breadcrumbs': 'آپ یہاں ہیں',
   'shell.coming_soon': 'یہ حصہ تیار کیا جا رہا ہے اور جلد دستیاب ہوگا۔',
-  'shell.demo_session': 'ڈیمو سیشن',
+  'shell.demo_session': 'ڈیمو موڈ',
   'shell.go_home': 'ہوم پر جائیں',
   'shell.loading': 'لوڈ ہو رہا ہے…',
   'shell.locale_unavailable':

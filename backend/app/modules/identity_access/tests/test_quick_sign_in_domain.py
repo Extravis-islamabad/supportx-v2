@@ -124,7 +124,8 @@ def test_each_tenant_lists_only_its_own_personas() -> None:
     bank = personas_for(BANK_SLUG)
     showcase = personas_for(SHOWCASE_SLUG)
     assert [p.code for p in bank] == [
-        "bank_admin",
+        "bank_technician",  # D-255: no admin; a technician and a requester
+        "bank_requester",
         "bank_buyer",
         "bank_approver",
         "bank_storekeeper",
@@ -132,7 +133,8 @@ def test_each_tenant_lists_only_its_own_personas() -> None:
         "bank_contract_manager",
         "bank_finance",
     ]
-    assert all(p.app == "console" and p.enrolled for p in bank)
+    assert all(p.enrolled for p in bank)
+    assert [p.code for p in bank if p.app == "portal"] == ["bank_requester"]
     assert all(p.email.endswith("@northwind-bank.test") for p in bank)
     assert all(p.email.endswith("@showcase.test") for p in showcase)
     assert len(bank) + len(showcase) == len(PERSONAS)

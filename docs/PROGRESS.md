@@ -938,6 +938,11 @@ Lane B, demo slice first:
   four gates hold, a "Demo session" tag, `make qa-tenants`. PR 2 (after lane A's SEED-HIST, before
   30 Jan): the personas' credentials sealed with the ADR-048 key ring, not env; CI seals them in
   one step and the visual matrix signs in through the quick sign-in.
+- [ ] D-255 Demo sign-in page (Haider 12-27): `/demo-signin` (the quick sign-in, never linked),
+  the bank's personas by role with a new Technician and Requester (made once, add-only), the
+  admin kept on real two-step (the seed's authenticator removed), "Demo mode" in the header,
+  demo sessions 2 h idle and 8 h in all; the dev-only, QA-list, switch and loopback guards
+  unchanged. Built 2026-12-27 (draft PR); on main by 2 Jan.
 - [ ] D-250 Trusted CA certificates (DIBPL bid items 47 and 61; 0291). Built 2026-12-25/26
   (draft PR): one installation-wide list of the organisation's own CAs (a platform table),
   checked (a CA, in date, strong key, no SHA-1, no private key, 20 at most), trusted by every

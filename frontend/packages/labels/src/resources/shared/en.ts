@@ -114,13 +114,14 @@ export const en = {
   'dev.write_button': 'Edit (write action)',
   'dev_persona.admin': 'Administrator',
   'dev_persona.approver': 'Approver',
-  'dev_persona.bank_admin': 'Hina Rashid — IT systems administrator',
   'dev_persona.bank_approver': 'Mariam Javed — Head of IT (approver)',
   'dev_persona.bank_asset_manager': 'Sadia Pervez — IT asset manager',
   'dev_persona.bank_buyer': 'Usman Siddiqui — Procurement officer (buyer)',
   'dev_persona.bank_contract_manager': 'Adeel Khawaja — Vendor contract manager',
   'dev_persona.bank_finance': 'Rukhsana Tahir — Finance controller',
+  'dev_persona.bank_requester': 'Saima Qureshi — Finance officer (requester)',
   'dev_persona.bank_storekeeper': 'Faisal Butt — IT storekeeper',
+  'dev_persona.bank_technician': 'Kamran Aslam — IT service desk technician',
   'dev_persona.lead': 'Team lead',
   'dev_persona.new_starter': 'New starter',
   'dev_persona.requester': 'Requester',
@@ -143,11 +144,10 @@ export const en = {
   'dev_sign_in.sets_up_mfa': 'sets up two-step sign-in',
   'dev_sign_in.setup_link_sent':
     'We e-mailed {{email}} a link to set up two-step sign-in. Open it in the local mail catcher (Mailpit) within 15 minutes.',
-  'dev_sign_in.title': 'Quick sign-in (dev only)',
+  'dev_sign_in.title': 'Demo sign-in',
   'dev_sign_in.unavailable':
     'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'For the local dev stack only, as a demo tenant’s persona. Never on a real installation.',
+  'dev_sign_in.warning': 'For demonstration and test environments only.',
   'entitlement_reason.expired': 'The licence or subscription has expired.',
   'entitlement_reason.licence_binding':
     "This installation's licence binding could not be confirmed, so SupportX is read-only. Contact Extravis to re-issue the licence.",
@@ -1236,7 +1236,7 @@ export const en = {
   'setup.title': 'Setup',
   'shell.breadcrumbs': 'You are here',
   'shell.coming_soon': 'This area is being built and will be available in a coming release.',
-  'shell.demo_session': 'Demo session',
+  'shell.demo_session': 'Demo mode',
   'shell.go_home': 'Go to home',
   'shell.loading': 'Loading…',
   'shell.locale_unavailable':
