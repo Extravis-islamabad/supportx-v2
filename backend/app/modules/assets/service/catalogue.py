@@ -1067,7 +1067,9 @@ async def _product_problems(
             await base_currency(session),
             values,
             before_currency=None if row is None else row.currency,
-            before_priced=row is not None and (row.price is not None or row.tax is not None),
+            before_prices=frozenset(
+                k for k in ("price", "tax") if row is not None and getattr(row, k) is not None
+            ),
             prices=("price", "tax"),
         )
     method = values.get("depreciation_method")

@@ -646,6 +646,16 @@ function ReportView({ latest }: { latest: Base }) {
               data-testid="report-periods-capped"
             />
           )}
+          {/* D-253: never a silent zero: assets with no price are counted out loud. */}
+          {result.unpriced != null && result.unpriced > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              message={t('reports.unpriced', { count: result.unpriced })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-unpriced"
+            />
+          )}
           {(result.withheld_groups > 0 || result.totals_withheld) && (
             <Alert
               type="info"

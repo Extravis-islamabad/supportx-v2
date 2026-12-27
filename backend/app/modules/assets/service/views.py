@@ -12,7 +12,18 @@ import uuid
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ColumnElement, Select, and_, exists, func, literal, or_, select, true
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    and_,
+    exists,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import metadata
@@ -34,7 +45,14 @@ from app.modules.assets.infra.models import (
     AssetSettings,
     AssetState,
 )
-from app.modules.assets.service.assets import ASSET_FIELDS, ENTITY, VIEW, _tenant, staff_rows
+from app.modules.assets.service.assets import (
+    ASSET_FIELDS,
+    ENTITY,
+    VIEW,
+    _tenant,
+    sees_money,
+    staff_rows,
+)
 from app.modules.assets.service.merge import alias_survivors
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FilterField, ResourceFields
@@ -102,6 +120,9 @@ async def view_condition(
         return Asset.warranty_expires_on.between(today, today + timedelta(days=days))
     if view is AssetView.MINE:
         return Asset.owner_user_id == subject.user_id
+    if view is AssetView.PRICE_NEEDED:
+        # D-253: whether a price is missing is money too (D-157): without the right, nothing.
+        return Asset.purchase_price.is_(None) if sees_money(subject) else false()
     conditions: dict[AssetView, Callable[[], ColumnElement[bool]]] = {
         AssetView.ALL: true,
         AssetView.LOANABLE: lambda: Asset.loanable.is_(True),
