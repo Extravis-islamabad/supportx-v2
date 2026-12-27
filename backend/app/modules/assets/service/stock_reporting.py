@@ -17,7 +17,7 @@ product and site" are built on it (analytics/domain/builtin.py).
 """
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import Select, and_, case, or_, select
 
@@ -85,9 +85,22 @@ DIMENSIONS: Mapping[str, Dimension] = {
 
 
 def stock_rows(subject: Subject) -> Select[Any]:
-    """The stock rows the subject may see, of live consumables (the stock list's own)."""
-    return (
-        select(AssetConsumableStock)
+    """The stock rows the subject may see, of live consumables (the stock list's own).
+
+    Only the columns 0295 grants the reporting role: it reads by column (never a whole row), and
+    PostgreSQL checks every column a subquery selects, even ones the outer query never uses
+    (test_reporting_role_grants counts over `rows` as the reporting role, #1123's ready run).
+    """
+    query = (
+        select(
+            AssetConsumableStock.id,
+            AssetConsumableStock.consumable_id,
+            AssetConsumableStock.site_id,
+            AssetConsumableStock.quantity,
+            AssetConsumableStock.low_alerted_at,
+            AssetConsumable.product_id,
+        )
+        .select_from(AssetConsumableStock)
         .join(AssetConsumable, AssetConsumable.id == AssetConsumableStock.consumable_id)
         .where(
             AssetConsumable.deleted_at.is_(None),
@@ -95,6 +108,9 @@ def stock_rows(subject: Subject) -> Select[Any]:
             visible_stock(subject),
         )
     )
+    # The port types `rows` as one entity's Select; this one reads named columns (any row shape
+    # works: the compiler narrows it with with_only_columns).
+    return cast("Select[Any]", query)
 
 
 class StockSource:
