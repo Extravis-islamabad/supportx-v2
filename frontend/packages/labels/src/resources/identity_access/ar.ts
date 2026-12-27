@@ -946,6 +946,9 @@ export const ar: LabelResource = {
   'permission.integrations.manage_identity': 'إعداد موصلات الأدلة',
   'permission.integrations.manage_identity.description':
     'ربط Microsoft Entra ID أو Active Directory واختيار من تتم مزامنتهم.',
+  'permission.integrations.manage_trusted_certificates': 'إدارة الشهادات الموثوقة',
+  'permission.integrations.manage_trusted_certificates.description':
+    'إضافة شهادات جهات الإصدار التي يثق بها كل اتصال خارجي أو إزالتها. لمسؤولي التثبيت فقط، حتى لو منحها دور.',
   'permission.integrations.view': 'عرض كتالوج التكاملات',
   'permission.integrations.view.description': 'عرض كل الموصلات وحالاتها دون تغييرها.',
   'permission.knowledge.approve': 'الاعتماد والنشر',

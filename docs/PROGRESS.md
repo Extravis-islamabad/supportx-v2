@@ -943,6 +943,16 @@ Lane B, demo slice first:
   admin kept on real two-step (the seed's authenticator removed), "Demo mode" in the header,
   demo sessions 2 h idle and 8 h in all; the dev-only, QA-list, switch and loopback guards
   unchanged. Built 2026-12-27 (draft PR); on main by 2 Jan.
+- [ ] D-250 Trusted CA certificates (DIBPL bid items 47 and 61; 0291). Built 2026-12-25/26
+  (draft PR): one installation-wide list of the organisation's own CAs (a platform table),
+  checked (a CA, in date, strong key, no SHA-1, no private key, 20 at most), trusted by every
+  outbound connection (the egress client, SMTP, IMAP, SIEM syslog-TLS) within a minute, never
+  "skip checks"; installation admins on Admin › Integrations (recent sign-in, the 30-day
+  warning), the operator's `supportx-install trust add --file` and `trust apply` (the sign-in
+  server's trust store + restart: about a minute with no new sign-ins); audited on the platform
+  chain and the admin's log; LDAPS to a directory signed by a private CA tested against a real
+  Keycloak. After 30 Jan (allowed to slip): the removal dialog's connection list, the 7- and
+  1-day notices, the per-certificate sign-in server status; per-company lists.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import

@@ -72,6 +72,7 @@ def test_showcase_profile_holds_the_values_the_constants_had() -> None:
         "audit",
         "scans",
         "cmdb",
+        "software",  # VMQA-85
         "po_numbering",
         "purchasing",
         "bank",

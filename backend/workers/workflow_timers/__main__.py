@@ -13,7 +13,7 @@ from temporalio.worker import Worker
 from app.core.database import Database, create_engine, database_ssl
 from app.core.logging import get_logger
 from app.core.modules import discover_modules
-from app.modules import licensing
+from app.modules import integrations, licensing
 from app.modules.automation.infra.temporal import WorkflowInstanceWaker, connect, workflow_runner
 from workers import runtime
 from workers.workflow_timers.activities import WorkflowActivities
@@ -40,6 +40,7 @@ async def main(stop: asyncio.Event) -> None:
         ),
         settings,  # its own settings on each session (is outgoing mail set up?)
     )
+    integrations.register_trust(database)  # D-250: outbound calls trust the installation's CAs
     # The activities ask whether the tenant may write (ADR-055): the entitlement service has to
     # be installed here, as in the consumers worker.
     stop_entitlements = await licensing.start_worker_service(settings, database, modules)

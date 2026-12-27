@@ -16,10 +16,11 @@ import re
 import socket
 import ssl
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.modules.integrations.domain.mailboxes import AfterFetch, ConnectionSecurity
+from app.shared.egress import trust
 
 TIMEOUT_SECONDS = 30.0
 IMAP_LOGIN_FAILED = "imap_login_failed"
@@ -49,6 +50,9 @@ class ImapSettings:
     # The address `host` was checked to be (audit #3): connected to instead of the name, so DNS
     # cannot change between the check and the connection. TLS still checks the name.
     pinned: str | None = None
+    # D-250: the trusted CA certificates (PEM) beside the system's, read by the async caller
+    # (`trust.bundle`) before this reader's threads open the connection; None for none.
+    trusted_pem: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -117,7 +121,7 @@ class ImapReader:
 
     def _connect(self) -> imaplib.IMAP4:
         s = self.settings
-        context = ssl.create_default_context()
+        context = trust.context(s.trusted_pem)  # D-250: system CAs plus the trusted ones
         try:
             client: imaplib.IMAP4
             if s.security is ConnectionSecurity.TLS:
