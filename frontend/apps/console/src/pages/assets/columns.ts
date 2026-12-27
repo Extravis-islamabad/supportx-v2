@@ -26,6 +26,9 @@ export const OPTIONAL_COLUMNS = [
   // Not in the spec's default set (REQ-AST-047); kept one click away (QA 12-14 R4-17).
   'serial',
   'barcode',
+  'hostname',
+  'mac_address',
+  'ip_address',
   'location',
   'acquired_on',
   'warranty_expires_on',

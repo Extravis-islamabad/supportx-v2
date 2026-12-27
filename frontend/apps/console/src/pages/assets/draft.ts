@@ -7,6 +7,10 @@ export interface AssetDraft {
   tag: string;
   serial_number: string;
   barcode: string;
+  /** BID-007: the device identity, kept normalised by the server. */
+  hostname: string;
+  mac_address: string;
+  ip_address: string;
   vendor_id: string | null;
   /** The support group managing it (0183, D-172): its `group` scope. */
   managed_by_group_id: string | null;
@@ -31,6 +35,9 @@ export function draftOf(asset: AssetRecord | null): AssetDraft {
     tag: asset?.tag ?? '',
     serial_number: asset?.serial_number ?? '',
     barcode: asset?.barcode ?? '',
+    hostname: asset?.hostname ?? '',
+    mac_address: asset?.mac_address ?? '',
+    ip_address: asset?.ip_address ?? '',
     vendor_id: asset?.vendor_id ?? null,
     managed_by_group_id: asset?.managed_by_group_id ?? null,
     location: asset?.location ?? '',
@@ -55,6 +62,9 @@ export function bodyOf(draft: AssetDraft, before?: AssetDraft): Record<string, u
     tag: blank(draft.tag),
     serial_number: blank(draft.serial_number),
     barcode: blank(draft.barcode),
+    hostname: blank(draft.hostname),
+    mac_address: blank(draft.mac_address),
+    ip_address: blank(draft.ip_address),
     vendor_id: draft.vendor_id,
     managed_by_group_id: draft.managed_by_group_id,
     location: blank(draft.location),

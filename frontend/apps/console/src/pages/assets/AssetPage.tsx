@@ -170,6 +170,9 @@ const HISTORY_FIELDS = new Set([
   'tag',
   'serial_number',
   'barcode',
+  'hostname',
+  'mac_address',
+  'ip_address',
   'vendor_id',
   'site_id',
   'location',
@@ -418,6 +421,25 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       t('assets.record.barcode'),
       <bdi dir="ltr">{asset.barcode}</bdi>,
       asset.barcode !== null,
+    ),
+    // BID-007: the device identity, left to right.
+    property(
+      'hostname',
+      t('assets.record.hostname'),
+      <bdi dir="ltr">{asset.hostname}</bdi>,
+      asset.hostname !== null,
+    ),
+    property(
+      'mac_address',
+      t('assets.record.mac_address'),
+      <bdi dir="ltr">{asset.mac_address}</bdi>,
+      asset.mac_address !== null,
+    ),
+    property(
+      'ip_address',
+      t('assets.record.ip_address'),
+      <bdi dir="ltr">{asset.ip_address}</bdi>,
+      asset.ip_address !== null,
     ),
     property(
       'location',

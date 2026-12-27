@@ -160,4 +160,19 @@ describe('historyLine (VMQA-79)', () => {
   it('says a scan was recorded', () => {
     expect(historyLine({ field: 'scan', old: null, new: ID }, words)).toBe('Scan recorded');
   });
+
+  it('BID-007: a device identity change reads from what to what, as kept', () => {
+    expect(
+      historyLine(
+        { field: 'mac_address', old: 'aa:bb:cc:dd:ee:0f', new: 'aa:bb:cc:dd:ee:10' },
+        words,
+      ),
+    ).toBe('mac_address: aa:bb:cc:dd:ee:0f → aa:bb:cc:dd:ee:10');
+    expect(historyLine({ field: 'ip_address', old: null, new: '10.0.4.17' }, words)).toBe(
+      'ip_address set to 10.0.4.17',
+    );
+    expect(historyLine({ field: 'hostname', old: 'lap-42', new: null }, words)).toBe(
+      'hostname cleared',
+    );
+  });
 });

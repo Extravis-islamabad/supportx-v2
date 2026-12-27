@@ -112,7 +112,15 @@ export function AssetFields({
     onChange({ ...draft, ...patch });
   };
   const text = (
-    field: 'tag' | 'serial_number' | 'barcode' | 'location' | 'gl_code',
+    field:
+      | 'tag'
+      | 'serial_number'
+      | 'barcode'
+      | 'hostname'
+      | 'mac_address'
+      | 'ip_address'
+      | 'location'
+      | 'gl_code',
     max: number,
   ) => (
     <Form.Item label={t(`assets.record.${field}`)} htmlFor={`asset-${field}`}>
@@ -219,6 +227,12 @@ export function AssetFields({
         {text('tag', 120)}
         {text('serial_number', 120)}
         {text('barcode', 120)}
+      </Flex>
+      {/* BID-007: the device identity, typed left to right in either language. */}
+      <Flex gap={16} wrap>
+        {text('hostname', 253)}
+        {text('mac_address', 40)}
+        {text('ip_address', 60)}
       </Flex>
       <Form.Item label={t('assets.record.vendor')} htmlFor="asset-vendor">
         <Select
