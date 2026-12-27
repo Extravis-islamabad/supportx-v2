@@ -31,6 +31,12 @@ import {
 // by name, date buckets), field names and measure values. Report results carry codes and ids;
 // the names come from the lists the console already has, so no code ever reaches the screen.
 
+// The empty group of a field that reads better in its own words than "Not set" (BID-055).
+const NOT_SET_BY_FIELD: Readonly<Record<string, string>> = {
+  department_id: 'reports.not_set_department',
+  cost_centre_id: 'reports.not_set_cost_centre',
+};
+
 /**
  * The label of a shipped field: the record's own field name where it has one, otherwise the
  * report's (QA WP-035 BUG-01). Same rule as the server's `field_label` (exports, emails).
@@ -306,7 +312,11 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
   };
 
   const key = (group: ReportGroup, value: unknown): string => {
-    if (value === null || value === undefined || value === '') return t('reports.not_set');
+    if (value === null || value === undefined || value === '') {
+      // BID-055: an asset with no department or cost centre says so in its own words.
+      const own = NOT_SET_BY_FIELD[group.field];
+      return t(own ?? 'reports.not_set');
+    }
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     if (group.kind === 'datetime') return bucket(group, text);
     if (group.kind === 'code') return t(`${group.label_prefix ?? group.field}.${text}`);
