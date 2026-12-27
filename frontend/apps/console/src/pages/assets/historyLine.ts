@@ -9,6 +9,9 @@
  * actor's name is, so a Latin serial or name never reorders around the arrow in Arabic or Urdu.
  */
 
+/** An asset relationship's kinds (the server's RELATIONSHIP_KINDS), in the picker's order. */
+export const LINK_KINDS = ['connected_to', 'depends_on', 'runs_on', 'backs_up'] as const;
+
 export interface HistoryChange {
   field: string;
   old?: unknown;
@@ -16,6 +19,9 @@ export interface HistoryChange {
   old_name?: string | null;
   new_name?: string | null;
   hidden?: boolean;
+  /** A money change: the currency each side was in, when the page knows it (never guessed). */
+  old_currency?: string | null;
+  new_currency?: string | null;
 }
 
 export interface LineWords {
@@ -25,8 +31,10 @@ export interface LineWords {
   t: (key: string, values?: Record<string, string>) => string;
   /** A calendar day as the app writes it. */
   day: (iso: string) => string;
-  /** An amount as the app writes it (no currency: the asset's currency is its own line). */
+  /** An amount as the app writes it (the currency, when known, is put before it). */
   amount: (value: number) => string;
+  /** A relationship kind as read from this asset's end ("Runs on" / "Runs"); undefined if unknown. */
+  linkKind: (kind: string, end: 'out' | 'in') => string | undefined;
   /** A state's or a product type's name, in the reader's language; undefined when unknown. */
   stateName: (id: string) => string | undefined;
   typeName: (id: string) => string | undefined;
@@ -72,6 +80,7 @@ function side(
   value: unknown,
   name: string | null | undefined,
   words: LineWords,
+  currency?: string | null,
 ): string | null {
   if (!present(value)) return words.t('assets.history.not_set');
   const text = String(value);
@@ -84,7 +93,9 @@ function side(
   if (DAYS.has(change.field)) return words.day(text);
   if (AMOUNTS.has(change.field)) {
     const number = Number(text);
-    return Number.isFinite(number) ? words.amount(number) : null;
+    if (!Number.isFinite(number)) return null;
+    // "USD 1,450.00 → PKR 406,000.00": a currency change never reads as a price rise.
+    return currency ? `${currency} ${words.amount(number)}` : words.amount(number);
   }
   if (change.field === 'depreciation_method') return words.t(`asset_depreciation.${text}`);
   if (TEXTS.has(change.field)) return text;
@@ -92,16 +103,38 @@ function side(
 }
 
 /**
+ * A relationship line (service/relationships.py: `<kind>:out|in:<asset id>`): "Relationship
+ * added: Runs on SX-LAP-002". The far asset by name only when the reader may see it (the server
+ * names it), else "another asset"; an older line, made before the end was recorded, without kind.
+ */
+function relationshipLine(change: HistoryChange, words: LineWords): string {
+  const added = present(change.new);
+  const raw = added ? change.new : change.old;
+  const value = typeof raw === 'string' ? raw : '';
+  const name = added ? change.new_name : change.old_name;
+  const asset = isolate(name ?? words.t('assets.history.another_asset'));
+  const parts = value.split(':');
+  const end = parts.length === 3 && (parts[1] === 'out' || parts[1] === 'in') ? parts[1] : null;
+  const link = end === null ? undefined : words.linkKind(parts[0] ?? '', end);
+  const key = added ? 'link_added' : 'link_removed';
+  return link === undefined
+    ? words.t(`assets.history.${key}_plain`, { asset })
+    : words.t(`assets.history.${key}`, { link, asset });
+}
+
+/**
  * "Field: old → new", "Field: set to new", "Field: cleared", or "Field changed" when its values
  * have no words (hidden money, long text, a custom field, anything unknown).
  */
 export function historyLine(change: HistoryChange, words: LineWords): string {
+  if (change.field === 'relationship') return relationshipLine(change, words);
+  if (change.field === 'scan') return words.t('assets.history.scan_recorded');
   const label = words.field(change.field);
   if (change.hidden === true || LONG.has(change.field) || change.field.startsWith('custom.')) {
     return words.t('assets.history.changed', { field: label });
   }
-  const before = side(change, change.old, change.old_name, words);
-  const after = side(change, change.new, change.new_name, words);
+  const before = side(change, change.old, change.old_name, words, change.old_currency);
+  const after = side(change, change.new, change.new_name, words, change.new_currency);
   if (before === null || after === null) return words.t('assets.history.changed', { field: label });
   if (!present(change.old)) {
     return words.t('assets.history.set', { field: label, value: isolate(after) });

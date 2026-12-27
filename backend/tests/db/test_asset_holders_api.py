@@ -187,9 +187,12 @@ async def test_a_link_shows_from_both_ends_and_in_both_histories(world: World) -
     assert [(x["kind"], x["outgoing"], x["other"]["id"]) for x in seen] == [
         ("connected_to", False, workstation["id"])
     ]
-    for asset, far in ((workstation, switch), (switch, workstation)):
+    # Which end each asset is, so each page reads it the right way round (VMQA-79 polish).
+    for asset, far, end in ((workstation, switch, "out"), (switch, workstation, "in")):
         history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
-        assert history["items"][0]["changes"][0]["new"] == f"connected_to:{far['id']}"
+        change = history["items"][0]["changes"][0]
+        assert change["new"] == f"connected_to:{end}:{far['id']}"
+        assert change["new_name"] == " ".join(x for x in (far.get("tag"), far["name"]) if x)
     again = await world.call(
         "POST", f"{BASE}/{workstation['id']}/links", a, a.admin,
         json={"to_asset_id": switch["id"], "kind": "connected_to"},

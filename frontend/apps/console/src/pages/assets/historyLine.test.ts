@@ -10,6 +10,12 @@ const labels: Record<string, string> = {
   'assets.history.not_set': 'Not set',
   'assets.history.set': '{{field}} set to {{value}}',
   'assets.history.unnamed': 'Not shown to you',
+  'assets.history.another_asset': 'another asset',
+  'assets.history.link_added': 'Relationship added: {{link}} {{asset}}',
+  'assets.history.link_added_plain': 'Relationship added: {{asset}}',
+  'assets.history.link_removed': 'Relationship removed: {{link}} {{asset}}',
+  'assets.history.link_removed_plain': 'Relationship removed: {{asset}}',
+  'assets.history.scan_recorded': 'Scan recorded',
   'asset_depreciation.straight_line': 'Straight line',
   'asset_depreciation.declining_balance': 'Declining balance',
 };
@@ -22,6 +28,10 @@ const words: LineWords = {
   amount: (value) => value.toFixed(2),
   stateName: (id) => ({ s1: 'In stock', s2: 'In use' })[id],
   typeName: () => undefined,
+  linkKind: (kind, end) =>
+    (({ runs_on: { out: 'Runs on', in: 'Runs' } }) as Record<string, Record<string, string>>)[
+      kind
+    ]?.[end],
 };
 // The lines as read, without the direction isolates (tested on their own below).
 const historyLine = (...args: Parameters<typeof isolated>) =>
@@ -99,5 +109,51 @@ describe('historyLine (VMQA-79)', () => {
     expect(isolated({ field: 'location', old: null, new: 'Floor 3' }, words)).toBe(
       'Location set to \u2068Floor 3\u2069',
     );
+  });
+
+  it('puts each amount’s currency before it, so a currency change never reads as a price rise', () => {
+    expect(
+      historyLine(
+        {
+          field: 'purchase_price',
+          old: '1450',
+          new: '406000',
+          old_currency: 'USD',
+          new_currency: 'PKR',
+        },
+        words,
+      ),
+    ).toBe('purchase_price: USD 1450.00 → PKR 406000.00');
+    // Unknown (a filtered list): the amount alone, never a guessed currency.
+    expect(historyLine({ field: 'purchase_price', old: '1', new: '2' }, words)).toBe(
+      'purchase_price: 1.00 → 2.00',
+    );
+  });
+
+  it('reads a relationship from this asset’s end, naming the other only when it may be seen', () => {
+    expect(
+      historyLine(
+        { field: 'relationship', old: null, new: `runs_on:out:${ID}`, new_name: 'SX-SRV-1 Host' },
+        words,
+      ),
+    ).toBe('Relationship added: Runs on SX-SRV-1 Host');
+    expect(historyLine({ field: 'relationship', old: `runs_on:in:${ID}`, new: null }, words)).toBe(
+      'Relationship removed: Runs another asset',
+    );
+    // Made before the end was recorded: no kind (its direction is unknown), never an ID.
+    const older = historyLine(
+      { field: 'relationship', old: null, new: `runs_on:${ID}`, new_name: 'SX-SRV-1 Host' },
+      words,
+    );
+    expect(older).toBe('Relationship added: SX-SRV-1 Host');
+    expect(older).not.toContain(ID);
+    // A kind it does not know: no code on screen.
+    expect(historyLine({ field: 'relationship', old: null, new: `mystery:out:${ID}` }, words)).toBe(
+      'Relationship added: another asset',
+    );
+  });
+
+  it('says a scan was recorded', () => {
+    expect(historyLine({ field: 'scan', old: null, new: ID }, words)).toBe('Scan recorded');
   });
 });

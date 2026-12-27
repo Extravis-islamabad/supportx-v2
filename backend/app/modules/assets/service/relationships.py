@@ -42,9 +42,14 @@ async def _note_on_both(  # noqa: PLR0913 - both assets, the link, who and where
     added: bool,
     source: Source,
 ) -> None:
-    """History on each asset, naming the kind and the asset at the other end (AC1)."""
-    for row, far in ((one, other), (other, one)):
-        shown = f"{link.kind}:{far.id}"
+    """History on each asset, naming the kind, the asset at the other end, and which end it is.
+
+    `<kind>:out:<id>` on the asset the link goes from, `<kind>:in:<id>` on the one it goes to, so
+    each page reads it the right way round ("Runs on X" / "Runs X"; VMQA-79 polish). Entries made
+    before carry `<kind>:<id>`, which reads without the kind (its direction is unknown).
+    """
+    for row, far, end in ((one, other, "out"), (other, one, "in")):
+        shown = f"{link.kind}:{end}:{far.id}"
         change = (
             Change("relationship", None, shown) if added else Change("relationship", shown, None)
         )
