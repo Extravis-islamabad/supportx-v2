@@ -11,6 +11,7 @@ import {
 } from '@supportx/api-client';
 import { useRecordChannel, useTenantChannel } from '@supportx/realtime';
 import { useAccess, useDateTime, useLabel } from '@supportx/ui';
+import { SectionTitle } from './SectionTitle';
 
 /**
  * What came in against the order (WP-065; demo step 5, the coordinator's option 2): its receipts,
@@ -60,7 +61,7 @@ export function ReceivedCard({ order }: { order: PurchaseOrder }) {
     // A section of the record's main card (QA-1222-3): a title and plain rows, no nested card and
     // no list indent, so the receipts line up with "Licences from this order".
     <Flex vertical gap={8} data-testid="purchase-order-received">
-      <Typography.Text strong>{t('purchase_order.section.received')}</Typography.Text>
+      <SectionTitle>{t('purchase_order.section.received')}</SectionTitle>
       <Flex vertical gap={4}>
         {rows.map((receipt) => (
           <Flex key={receipt.id} gap={8} wrap align="baseline" data-testid="purchase-order-receipt">

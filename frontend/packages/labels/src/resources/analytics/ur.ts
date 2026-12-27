@@ -1172,6 +1172,8 @@ export const ur: LabelResource = {
   'reports.title': 'رپورٹس',
   'reports.total': 'کل',
   'reports.unknown_value': 'نامعلوم قدر',
+  'reports.unpriced_one': 'قیمت کے بغیر {{count}} اثاثہ شامل نہیں۔',
+  'reports.unpriced_other': 'قیمت کے بغیر {{count}} اثاثے شامل نہیں۔',
   'reports.unstar': 'پسندیدہ سے ہٹائیں',
   'reports.view': 'بطور دکھائیں',
   'reports.view_chart': 'چارٹ',

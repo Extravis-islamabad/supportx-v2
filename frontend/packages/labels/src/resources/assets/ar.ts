@@ -202,6 +202,7 @@ export const ar: LabelResource = {
   'asset_view.in_stock': 'أصول في المخزون',
   'asset_view.loanable': 'أصول قابلة للإعارة',
   'asset_view.mine': 'أصولي',
+  'asset_view.price_needed': 'تحتاج إلى سعر',
   'asset_view.recently_discovered': 'مكتشفة حديثًا',
   'asset_view.scan_failures': 'إخفاقات الفحص',
   'asset_view.warranty_expiring': 'ضمان ينتهي قريبًا',

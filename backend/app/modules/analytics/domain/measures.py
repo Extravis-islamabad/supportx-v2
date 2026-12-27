@@ -70,6 +70,9 @@ class MeasureSpec:
     # RATE only: the records the share is of (default: all). A group with none of them has no
     # rate (shown as no data), never 0% (WP-045d S4c: success rate is of changes with an outcome).
     of: Any = None
+    # D-253, MONEY only: the field that is empty on a record with no amount at all (an asset
+    # with no purchase price); the run counts those so the screen says so. Default: `field`.
+    priced_by: str | None = None
 
 
 _OPEN = {"field": "status_category", "op": "in", "value": ["open", "paused"]}
@@ -274,8 +277,21 @@ SURVEY_INVITE_MEASURES: tuple[MeasureSpec, ...] = (
 ASSET_MEASURES: tuple[MeasureSpec, ...] = (
     *COUNT_ONLY,
     # Both are kept in the tenant's base currency (WP-049b S2), so they read as money.
-    MeasureSpec("book_value_total", MeasureKind.TOTAL, Unit.MONEY, field="book_value"),
-    MeasureSpec("total_cost_total", MeasureKind.TOTAL, Unit.MONEY, field="total_cost"),
+    # An asset with no purchase price is left out of both (its cost lines alone are no total).
+    MeasureSpec(
+        "book_value_total",
+        MeasureKind.TOTAL,
+        Unit.MONEY,
+        field="book_value",
+        priced_by="purchase_price",
+    ),
+    MeasureSpec(
+        "total_cost_total",
+        MeasureKind.TOTAL,
+        Unit.MONEY,
+        field="total_cost",
+        priced_by="purchase_price",
+    ),
 )
 
 # Changes (WP-045d S4c, REQ-CHG-116): how they went. Every field is part of what a viewer of the

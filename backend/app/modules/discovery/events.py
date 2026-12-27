@@ -32,6 +32,25 @@ class ImportSourceChanged(DomainEvent):
     version: int
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (ImportSourceChanged,)
+PickupOutcome = Literal["claimed", "imported", "failed", "checked", "duplicate", "refused"]
 
-__all__ = ["EVENTS", "ImportSourceChanged", "SourceChange"]
+
+class PickupFileChanged(DomainEvent):
+    """A folder source's file was claimed, finished, found a duplicate or refused (D-248).
+
+    IDs and the outcome code only: never the file's name, size or content.
+    """
+
+    event_type: ClassVar[str] = "discovery.pickup_file.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "import_source"
+
+    source_id: uuid.UUID
+    file_id: uuid.UUID
+    outcome: PickupOutcome
+    version: int
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (ImportSourceChanged, PickupFileChanged)
+
+__all__ = ["EVENTS", "ImportSourceChanged", "PickupFileChanged", "PickupOutcome", "SourceChange"]
