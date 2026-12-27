@@ -144,11 +144,10 @@ export const en = {
   'dev_sign_in.sets_up_mfa': 'sets up two-step sign-in',
   'dev_sign_in.setup_link_sent':
     'We e-mailed {{email}} a link to set up two-step sign-in. Open it in the local mail catcher (Mailpit) within 15 minutes.',
-  'dev_sign_in.title': 'Quick sign-in (dev only)',
+  'dev_sign_in.title': 'Demo sign-in',
   'dev_sign_in.unavailable':
     'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'For the local dev stack only, as a demo tenant’s persona. Never on a real installation.',
+  'dev_sign_in.warning': 'For demonstration and test environments only.',
   'entitlement_reason.expired': 'The licence or subscription has expired.',
   'entitlement_reason.licence_binding':
     "This installation's licence binding could not be confirmed, so SupportX is read-only. Contact Extravis to re-issue the licence.",

@@ -92,7 +92,14 @@ export function DevSignInPage() {
             <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
               {t('dev_sign_in.title')}
             </Typography.Title>
-            <Alert type="warning" showIcon message={t('dev_sign_in.warning')} />
+            {/* D-255 (Haider 12-27): one small grey line, no warning box, as the bank sees it. */}
+            <Typography.Text
+              type="secondary"
+              style={{ fontSize: 12 }}
+              data-testid="dev-sign-in-note"
+            >
+              {t('dev_sign_in.warning')}
+            </Typography.Text>
             {personas === undefined && <Spin />}
             {personas === null && (
               <Typography.Paragraph data-testid="dev-sign-in-unavailable" style={{ margin: 0 }}>

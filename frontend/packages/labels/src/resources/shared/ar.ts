@@ -144,11 +144,10 @@ export const ar: LabelResource = {
   'dev_sign_in.sets_up_mfa': 'يُعدّ تسجيل الدخول بخطوتين',
   'dev_sign_in.setup_link_sent':
     'أرسلنا إلى {{email}} رابطًا لإعداد تسجيل الدخول بخطوتين. افتحه في صندوق البريد المحلي (Mailpit) خلال 15 دقيقة.',
-  'dev_sign_in.title': 'تسجيل الدخول السريع (للتطوير فقط)',
+  'dev_sign_in.title': 'تسجيل الدخول التجريبي',
   'dev_sign_in.unavailable':
     'تسجيل الدخول السريع هذا غير متاح هنا. يعمل فقط على بيئة التطوير المحلية مع make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'لبيئة التطوير المحلية فقط، بشخصية من مستأجر تجريبي. لا يُستخدم أبدًا على تثبيت حقيقي.',
+  'dev_sign_in.warning': 'لبيئات العرض التجريبي والاختبار فقط.',
   'entitlement_reason.expired': 'انتهت صلاحية الترخيص أو الاشتراك.',
   'entitlement_reason.licence_binding':
     'تعذر تأكيد ارتباط الترخيص بهذا التثبيت، لذا أصبح SupportX للقراءة فقط. تواصل مع Extravis لإعادة إصدار الترخيص.',
