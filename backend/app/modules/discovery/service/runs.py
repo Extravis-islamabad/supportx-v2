@@ -13,13 +13,18 @@ The reader re-checks at run start, never only at save (lane B's I1 condition 1):
 Any of these fails the run before a row is read; nothing is applied.
 
 A file drop (I2) is then fetched, scanned and parsed in `infra.file_drop`, its failures labelled.
+A folder source (D-248) is read only in the worker, which has the folder mounted; the API never
+touches it. Its schedule claims the next file when it starts the run, in the same transaction
+(no new file, no run); "run now" starts the run alone and the reader claims the file into it (or
+ends the run "no new file"). The reader reads the claimed file again and sends it through the
+file drop's chain.
 The file is read inside the reader call, so the run's row lock is held for the download (60 s at
 most); a core prepare() step before the lock is lane C's agreed follow-up.
 """
 
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -34,7 +39,9 @@ from app.modules.discovery.domain import file_drop as drop_rules
 from app.modules.discovery.domain import rest_pull as rest_rules
 from app.modules.discovery.domain import sources as rules
 from app.modules.discovery.infra import file_drop, rest_pull
+from app.modules.discovery.infra import pickup as disk
 from app.modules.discovery.infra.models import ImportSource
+from app.modules.discovery.service import pickup
 from app.modules.discovery.service.sources import (
     FEATURE,
     SourceRepository,
@@ -58,6 +65,7 @@ SOURCE_PAUSED = "import_source_paused"
 # catches up on restore (ADR-061 §7, as the MonetX topology import, D-201).
 WHEN_READ_ONLY = Skip(PausedCategory.TOPOLOGY_IMPORT)
 DUE_PER_TICK = 50
+FOLDER_AGAIN = timedelta(minutes=1)  # a folder with files waiting drains one file per tick
 
 
 def _tenant(session: AsyncSession) -> uuid.UUID:
@@ -91,7 +99,33 @@ async def run_now(session: AsyncSession, source_id: uuid.UUID, *, dry_run: bool)
     row = await SourceRepository(session).get(source_id)
     if not row.enabled:
         raise Conflict(code=SOURCE_PAUSED)
+    # A folder source's run starts without its file: the API never touches the folder (the
+    # coordinator's D-248 review). The worker's reader claims the next file into this run, or
+    # ends it "no new file in the folder".
     return await _start(session, row, dry_run=dry_run)
+
+
+async def _start_folder(
+    session: AsyncSession, row: ImportSource, *, dry_run: bool, now: datetime
+) -> tuple[ImportRun | None, bool]:
+    """Claim the next file and start its run together; (None, more) when there is none.
+
+    One savepoint holds both: a start refused (busy, a mapping gone) takes the claim back, so a
+    file is never left claimed by a run that never began.
+    """
+    savepoint = await session.begin_nested()
+    try:
+        claim = await pickup.claim_next(session, row, now=now)
+        if claim.file is None:
+            await savepoint.commit()  # duplicates and refusals found on the way are kept
+            return None, claim.more
+        run = await _start(session, row, dry_run=dry_run)
+        await pickup.attach(session, claim.file, run)
+    except BaseException:
+        await savepoint.rollback()
+        raise
+    await savepoint.commit()
+    return run, claim.more
 
 
 async def runs_of(
@@ -124,15 +158,27 @@ async def queue_due(session: AsyncSession, now: datetime) -> int:
     )
     queued = 0
     for row in due:
+        again = False  # a folder with more files waiting is due again at the next tick
         try:
-            await _start(session, row, dry_run=False)
-            queued += 1
+            if row.connector == rules.ConnectorKind.FOLDER:
+                run, again = await _start_folder(session, row, dry_run=False, now=now)
+                queued += run is not None
+            else:
+                await _start(session, row, dry_run=False)
+                queued += 1
         except scheduling.ImportSourceBusy:
             log.info("import_source_busy", source_id=str(row.id))
+            again = row.connector == rules.ConnectorKind.FOLDER  # its files still wait
         except (NotFound, Conflict) as refused:  # the target gone or its mapping refused
             log.warning("import_source_not_started", source_id=str(row.id), code=refused.code)
+        except disk.PickupRefused as refused:  # the folder gone from the list or unreadable
+            log.warning("import_source_not_started", source_id=str(row.id), code=refused.code)
         # A scheduler's own bookkeeping: no version bump, so an admin's open edit stays valid.
-        row.next_run_at = rules.next_run_at(now, row.schedule_minutes, enabled=row.enabled)
+        row.next_run_at = (
+            now + FOLDER_AGAIN
+            if again
+            else rules.next_run_at(now, row.schedule_minutes, enabled=row.enabled)
+        )
     await session.flush()
     return queued
 
@@ -179,6 +225,15 @@ async def read_source(session: AsyncSession, run: ImportRun) -> core.RowReader:
         return await _read_drop(session, row)
     if row.connector == rules.ConnectorKind.REST:
         return await _read_rest(session, row, run.id)
+    if row.connector == rules.ConnectorKind.FOLDER:
+        settings = get_settings()
+        return await pickup.read_claimed(
+            session,
+            row,
+            run,
+            scanner=_scanner(settings),
+            scan_required=settings.files_scan_required,
+        )
     raise core.ReaderRefused(rules.CONNECTOR_UNAVAILABLE)
 
 

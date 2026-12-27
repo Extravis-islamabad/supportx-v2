@@ -6,6 +6,7 @@ import { expect, test, type ConsoleMessage, type Page, type Route } from '@playw
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
 import { markDemoSession, mockPersonas } from './demoSignInMocks';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
+import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
 
 // The daily visual review (product owner, 2026-11-04): every console and portal screen in every
@@ -326,6 +327,86 @@ const demoState = (name: 'personas' | 'demo-mode') => ({
       .first()
       .waitFor({ timeout: STATE_TIMEOUT });
     await page.waitForTimeout(400);
+  },
+});
+// VMQA-61/62: a purchase order answered in the browser (purchaseOrderMocks.ts): the showcase seeds
+// no orders, so the same made-up order is shot before and after a change (lane C, 12-25).
+const purchaseOrderState = (name: 'approved' | 'receive' | 'add-line') => ({
+  name,
+  open: async (page: Page) => {
+    // A crash names its cause in the shot's error (the error page alone said nothing: #1104's
+    // first runs). The UI's error boundary logs "[ui] crash", and anything uncaught is a pageerror.
+    const crashes: string[] = [];
+    const logged = (message: ConsoleMessage) => {
+      if (message.type() === 'error' && message.text().startsWith('[ui] crash')) {
+        crashes.push(message.text().slice(0, 600));
+      }
+    };
+    const uncaught = (error: Error) => {
+      crashes.push(`pageerror: ${error.message}`.slice(0, 600));
+    };
+    page.on('console', logged);
+    page.on('pageerror', uncaught);
+    try {
+      await mockPurchaseOrder(
+        page,
+        name === 'receive' ? 'ordered' : name === 'add-line' ? 'draft' : 'approved',
+      );
+      await page.reload();
+      await page
+        .getByTestId('purchase-order-record')
+        .waitFor({ timeout: STATE_TIMEOUT })
+        .catch((error: unknown) => {
+          throw crashes.length > 0 ? new Error(`crashed: ${crashes.join(' | ')}`) : error;
+        });
+      if (name === 'receive') {
+        // Each step says which one failed and what the page showed (#1104: a bare waitFor
+        // timeout on every receive shot).
+        const step = async (what: string, act: () => Promise<unknown>) => {
+          try {
+            await act();
+          } catch (error) {
+            const shown = (
+              await page
+                .locator('main')
+                .first()
+                .innerText()
+                .catch(() => '')
+            )
+              .replace(/\s+/g, ' ')
+              .slice(0, 300);
+            const why = error instanceof Error ? error.message.split('\n')[0] : String(error);
+            throw new Error(`${what}: ${why ?? ''} | page: ${shown}`, { cause: error });
+          }
+        };
+        await step('receive button', () =>
+          page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT }),
+        );
+        await step('receive dialog', () =>
+          page
+            .locator('.ant-modal')
+            .filter({ has: page.getByTestId('purchase-order-receive-line') })
+            .first()
+            .waitFor({ timeout: STATE_TIMEOUT }),
+        );
+      }
+      if (name === 'add-line') {
+        // VMQA-62 A: the line dialog's product picker, open, with the warning until one is picked.
+        await page.getByTestId('purchase-order-line-add').click({ timeout: STATE_TIMEOUT });
+        const dialog = page
+          .locator('.ant-modal')
+          .filter({ has: page.getByTestId('purchase-order-line-item') })
+          .first();
+        await dialog.waitFor({ timeout: STATE_TIMEOUT });
+        await dialog.locator('.ant-select').last().click({ timeout: STATE_TIMEOUT });
+        await page.locator('.ant-select-item-option').first().waitFor({ timeout: STATE_TIMEOUT });
+      }
+      await page.waitForTimeout(400);
+      if (crashes.length > 0) throw new Error(`crashed: ${crashes.join(' | ')}`);
+    } finally {
+      page.off('console', logged);
+      page.off('pageerror', uncaught);
+    }
   },
 });
 const privacyTab = async (page: Page, held: boolean, reasonShown = true) => {
@@ -1247,6 +1328,20 @@ export const SCREENS: Screen[] = [
     app: 'console',
     sideOnly: true,
     state: erasureState('history', 'erasure-page', tab('history')),
+  },
+  // VMQA-61/62: the purchase order page (approved: its next step) and the receive dialog.
+  { key: 'purchase-order', path: PO_PATH, app: 'console', state: purchaseOrderState('approved') },
+  {
+    key: 'purchase-order-receive',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('receive'),
+  },
+  {
+    key: 'purchase-order-add-line',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('add-line'),
   },
   // D-255: the demo sign-in page and a signed-in page with the "Demo mode" tag.
   { key: 'demo-signin', path: '/demo-signin', app: 'console', state: demoState('personas') },

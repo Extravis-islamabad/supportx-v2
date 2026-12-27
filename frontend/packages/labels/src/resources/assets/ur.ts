@@ -206,6 +206,7 @@ export const ur: LabelResource = {
   'asset_view.in_stock': 'اسٹاک میں اثاثے',
   'asset_view.loanable': 'ادھار دینے کے قابل اثاثے',
   'asset_view.mine': 'میرے اثاثے',
+  'asset_view.price_needed': 'قیمت درکار',
   'asset_view.recently_discovered': 'حال ہی میں دریافت شدہ',
   'asset_view.scan_failures': 'اسکین کی ناکامیاں',
   'asset_view.warranty_expiring': 'جلد ختم ہونے والی وارنٹی',

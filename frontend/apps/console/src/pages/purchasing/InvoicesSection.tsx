@@ -41,6 +41,7 @@ import {
 } from '@supportx/ui';
 
 import { formatMoney } from './look';
+import { SectionTitle } from './SectionTitle';
 
 // Invoices are money (D-164): the section exists only for readers holding the cost right, as the
 // server answers 404 without it (lane B's B5; rights interim until Haider's 24 Dec answer).
@@ -106,20 +107,23 @@ function Invoices({ order, manage }: { order: PurchaseOrder; manage: boolean }) 
   };
   return (
     <Flex vertical gap={8} data-testid="purchase-order-invoices">
-      <Flex justify="space-between" align="center" gap={8} wrap>
-        <Typography.Text strong>{t('purchase_order.section.invoices')}</Typography.Text>
-        {manage && (
-          <WriteButton
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setDialog({ kind: 'edit' });
-            }}
-            data-testid="purchase-order-invoice-add"
-          >
-            {t('purchase_order.invoice.add')}
-          </WriteButton>
-        )}
-      </Flex>
+      <SectionTitle
+        extra={
+          manage && (
+            <WriteButton
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setDialog({ kind: 'edit' });
+              }}
+              data-testid="purchase-order-invoice-add"
+            >
+              {t('purchase_order.invoice.add')}
+            </WriteButton>
+          )
+        }
+      >
+        {t('purchase_order.section.invoices')}
+      </SectionTitle>
       {data !== undefined && (
         <Flex gap={16} wrap data-testid="purchase-order-invoiced">
           <Typography.Text type="secondary">

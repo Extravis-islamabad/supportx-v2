@@ -19,7 +19,7 @@ def money_currency_problems(  # noqa: PLR0913 - the record's money before and af
     sent: Mapping[str, Any],
     *,
     before_currency: str | None,
-    before_priced: bool,
+    before_prices: frozenset[str],
     prices: tuple[str, ...],
     received: bool = False,
 ) -> list[Problem]:
@@ -28,8 +28,11 @@ def money_currency_problems(  # noqa: PLR0913 - the record's money before and af
     - A currency changed to another than the base is refused, naming the base.
     - A price sent while the currency (as it will be) is another is refused: a foreign price is
       never summed as if it were the base one.
-    - Moving a priced record from another currency to the base needs its price in the same
-      save (lane A's #1117 review): otherwise USD 1,200 would become PKR 1,200 unchanged.
+    - Moving a priced record from another currency to the base (or clearing its currency, which
+      reads as the base) needs EACH amount it had sent again in the same save, a new value or
+      null (lane A's #1117 reviews): otherwise USD 1,200 would become PKR 1,200 unchanged, and
+      re-sending only the tax would leave the old price behind. `before_prices`: the amount
+      fields the record had a value in.
     - Re-sending the currency a record already has is no change, so never refused; a receipt's
       unpriced assets keep the order's currency to say so ("Bought in USD").
     """
@@ -43,6 +46,10 @@ def money_currency_problems(  # noqa: PLR0913 - the record's money before and af
             return [Problem("currency", CURRENCY_NOT_BASE, (("base", base),))]
         return []
     moved_to_base = changed and before is not None and before != base
-    if moved_to_base and before_priced and not priced_now:
-        return [Problem(prices[0], PRICE_NEEDED_IN_BASE, (("base", base),))]
-    return []
+    if not moved_to_base:
+        return []
+    return [
+        Problem(field, PRICE_NEEDED_IN_BASE, (("base", base),))
+        for field in prices
+        if field in before_prices and field not in sent
+    ]

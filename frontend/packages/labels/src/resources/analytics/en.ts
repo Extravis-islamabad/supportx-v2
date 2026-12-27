@@ -1162,6 +1162,8 @@ export const en = {
   'reports.title': 'Reports',
   'reports.total': 'Total',
   'reports.unknown_value': 'Unknown value',
+  'reports.unpriced_one': '{{count}} asset without a price is not included.',
+  'reports.unpriced_other': '{{count}} assets without a price are not included.',
   'reports.unstar': 'Remove from favourites',
   'reports.view': 'Show as',
   'reports.view_chart': 'Chart',

@@ -203,6 +203,7 @@ export const en = {
   'asset_view.in_stock': 'Assets in stock',
   'asset_view.loanable': 'Loanable assets',
   'asset_view.mine': 'My assets',
+  'asset_view.price_needed': 'Price needed',
   'asset_view.recently_discovered': 'Recently discovered',
   'asset_view.scan_failures': 'Scan failures',
   'asset_view.warranty_expiring': 'Warranty ending soon',
