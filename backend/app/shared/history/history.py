@@ -565,7 +565,16 @@ async def history_page(  # noqa: PLR0913 - the record, the page and the filter, 
                 FieldChange.record_version.in_(versions),
                 *narrowed,
             )
-            .order_by(FieldChange.record_version.desc(), FieldChange.id)
+            # Newest first within a version too (VMQA-79): a scan, a raised record or a rule's
+            # move is saved without bumping the version, so several saves share one; by version
+            # alone they sat oldest-first (a 17:58 entry between 14:59 ones). The version cursor
+            # stays as it is: each page still holds whole versions.
+            .order_by(
+                FieldChange.record_version.desc(),
+                FieldChange.occurred_at.desc(),
+                FieldChange.change_id.desc(),
+                FieldChange.id,
+            )
         )
     ).all()
     entries: dict[uuid.UUID, HistoryEntry] = {}
