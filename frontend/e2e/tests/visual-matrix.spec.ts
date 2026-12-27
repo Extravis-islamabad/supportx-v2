@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ConsoleMessage, type Page, type Route } from '@playwright/test';
 
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
+import { markDemoSession, mockPersonas } from './demoSignInMocks';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
 import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
@@ -392,6 +393,20 @@ const purchaseOrderState = (name: 'approved' | 'receive' | 'add-line') => ({
       page.off('console', logged);
       page.off('pageerror', uncaught);
     }
+  },
+});
+// D-255: the demo sign-in page (its list answered in the browser) and the "Demo mode" tag.
+const demoState = (name: 'personas' | 'demo-mode') => ({
+  name,
+  open: async (page: Page) => {
+    if (name === 'personas') await mockPersonas(page);
+    else await markDemoSession(page);
+    await page.reload();
+    await page
+      .getByTestId(name === 'personas' ? 'dev-sign-in-bank_buyer' : 'demo-session-tag')
+      .first()
+      .waitFor({ timeout: STATE_TIMEOUT });
+    await page.waitForTimeout(400);
   },
 });
 const privacyTab = async (page: Page, held: boolean, reasonShown = true) => {
@@ -1314,6 +1329,9 @@ export const SCREENS: Screen[] = [
     sideOnly: true,
     state: erasureState('history', 'erasure-page', tab('history')),
   },
+  // BEFORE D-255 (never a PR): main's quick sign-in page and its "Demo session" tag.
+  { key: 'demo-signin', path: '/dev/sign-in', app: 'console', state: demoState('personas') },
+  { key: 'demo-mode', path: '/', app: 'console', state: demoState('demo-mode') },
   // VMQA-61/62: the purchase order page (approved: its next step) and the receive dialog.
   { key: 'purchase-order', path: PO_PATH, app: 'console', state: purchaseOrderState('approved') },
   {
