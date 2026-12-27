@@ -39,6 +39,7 @@ from urllib.parse import urlsplit
 import httpcore
 import structlog
 
+from app.shared.egress import trust
 from app.shared.egress.addresses import Allowance, IPAddress
 
 log = structlog.get_logger("app.egress")
@@ -167,22 +168,22 @@ class PinnedBackend(httpcore.AsyncNetworkBackend):
         await self.inner.sleep(seconds)
 
 
-def tls_context(destination: Destination | None) -> ssl.SSLContext:
+def tls_context(destination: Destination | None, trusted: str | None = None) -> ssl.SSLContext:
     """The TLS rules every outbound connection follows: TLS 1.2+, the host name checked.
 
     For a caller that opens its own socket to a pinned address (syslog over TLS, WP-057 S5a).
+    `trusted`: the tenant's trusted CA certificates (D-250, `trust.bundle`), beside the system's.
     """
-    return _ssl_context(destination)
+    return _ssl_context(destination, trusted)
 
 
-def _ssl_context(destination: Destination | None) -> ssl.SSLContext:
-    context = ssl.create_default_context()
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    context.check_hostname = True
-    context.verify_mode = ssl.CERT_REQUIRED
+def _ssl_context(destination: Destination | None, trusted: str | None = None) -> ssl.SSLContext:
+    # D-250: the system's CAs plus the tenant's trusted ones; never verification off.
+    context = trust.context(trusted)
     if destination is None:
         return context
     if destination.ca_pem:
+        # A destination's own bundle stands for it alone, as before (a SIEM's private CA).
         context = ssl.create_default_context(cadata=destination.ca_pem)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
     if destination.client_cert_pem and destination.client_key_pem:
@@ -279,6 +280,7 @@ async def send(  # noqa: PLR0913 - the call and everything that bounds it, expli
         max_bytes,
         backend,
         accept_statuses - frozenset(range(300, 400)),
+        trusted=await trust.bundle(tenant_id),
     )
     try:
         response = await asyncio.wait_for(call.run(resolver), timeout=total_seconds)
@@ -311,6 +313,7 @@ class _Call:
     backend: httpcore.AsyncNetworkBackend | None
     accept_statuses: frozenset[int] = frozenset()
     port: int = 0
+    trusted: str | None = None  # D-250: the tenant's trusted CA certificates, beside the system's
 
     async def run(self, resolver: Resolver) -> OutboundResponse:
         host, self.port = _target(self.request, self.allowance)
@@ -354,7 +357,7 @@ async def _checked_address(
 async def _call(call: _Call, ip: IPAddress, headers: list[tuple[bytes, bytes]]) -> OutboundResponse:
     request, destination, cap, backend = call.request, call.destination, call.cap, call.backend
     pool = httpcore.AsyncConnectionPool(
-        ssl_context=_ssl_context(destination),
+        ssl_context=_ssl_context(destination, call.trusted),
         network_backend=PinnedBackend(ip, backend),
         max_connections=1,
         retries=0,

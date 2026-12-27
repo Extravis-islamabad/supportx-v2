@@ -202,6 +202,7 @@ export const ar: LabelResource = {
   'asset_view.in_stock': 'أصول في المخزون',
   'asset_view.loanable': 'أصول قابلة للإعارة',
   'asset_view.mine': 'أصولي',
+  'asset_view.price_needed': 'تحتاج إلى سعر',
   'asset_view.recently_discovered': 'مكتشفة حديثًا',
   'asset_view.scan_failures': 'إخفاقات الفحص',
   'asset_view.warranty_expiring': 'ضمان ينتهي قريبًا',
@@ -225,6 +226,9 @@ export const ar: LabelResource = {
   'assets.admin.counts_toward_limit':
     'تُحتسب أصول تقنية المعلومات من هذا النوع ضمن حد الأصول في خطتك.',
   'assets.admin.currency': 'العملة',
+  'assets.admin.currency_base_help': 'العملة الأساسية لمؤسستك: يُسعَّر كل أصل بها.',
+  'assets.admin.currency_other': 'مُشترى بعملة {{currency}}: أدخل السعر بعملة {{base}}.',
+  'assets.admin.currency_use_base': 'استخدام {{base}}',
   'assets.admin.default': 'افتراضي',
   'assets.admin.default_for_category': 'الحالة الافتراضية لفئتها',
   'assets.admin.default_life_cycle': 'دورة الحياة الافتراضية',

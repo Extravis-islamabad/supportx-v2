@@ -1,0 +1,4 @@
+# D-250: the local Keycloak trust store (make keycloak-trust-apply). Certificates are public,
+# but they are this machine's, never the repo's.
+*
+!.gitignore

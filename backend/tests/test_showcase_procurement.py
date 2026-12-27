@@ -23,12 +23,14 @@ def test_neither_purchasing_persona_is_the_admin_or_the_approver() -> None:
     assert all("requester" not in person.roles for person in holders)
 
 
-def test_every_right_the_roles_name_exists_and_the_buyer_never_sees_prices() -> None:
+def test_every_right_the_roles_name_exists_and_the_buyer_sees_purchase_costs_only() -> None:
     known = set(build_catalogue(ModuleRegistry.from_specs(discover_modules())).permissions)
     for _, rights in procurement.ROLES.values():
         assert set(rights) <= known, set(rights) - known
     _, buyer = procurement.ROLES[procurement.BUYER]
-    assert "purchase_orders.view_costs" not in buyer
+    # D-254: purchase prices, never asset book values or contract costs.
+    assert "purchase_orders.view_costs" in buyer
+    assert not {"assets.view_financials", "contracts.view_costs"} & set(buyer)
 
 
 def test_the_contracts_show_a_renewal_soon_an_auto_renewal_and_dell() -> None:
@@ -44,5 +46,21 @@ def test_vmqa_65_showcase_contract_costs_are_in_its_base_currency_usd() -> None:
     """A contract's cost is in the tenant's base currency: USD on the showcase, so a support
     contract reads 16,000, never 4,500,000 rupees shown as dollars (VMQA-65, option A)."""
     costs = [Decimal(c.cost) for c in procurement.CONTRACTS]
-    assert costs == [Decimal("16000.00"), Decimal("67000.00"), Decimal("8000.00")]
+    assert costs == [
+        Decimal("16000.00"),
+        Decimal("67000.00"),
+        Decimal("8000.00"),
+        Decimal("900.00"),  # the laptop warranty (VMQA-83)
+    ]
     assert all(cost < Decimal(100_000) for cost in costs)  # sized in USD, not PKR
+
+
+def test_vmqa_83_the_support_and_warranty_contracts_cover_the_seeds_own_laptops() -> None:
+    from tooling import showcase_assets as assets  # noqa: PLC0415 - this test only
+
+    laptops = {a.serial for a in assets.ASSETS if a.product == assets.PRODUCTS[0].name}
+    assert set(procurement.LAPTOPS) == laptops
+    covering = {c.type_api_name: set(c.covers) for c in procurement.CONTRACTS if c.covers}
+    assert covering["support"] == laptops
+    assert covering["warranty"]
+    assert covering["warranty"] <= laptops

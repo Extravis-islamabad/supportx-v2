@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Card,
   Checkbox,
@@ -17,6 +18,7 @@ import { useMemo, useState } from 'react';
 
 import {
   useAssetProducts,
+  useTenantSettings,
   type AssetDepreciationMethod,
   type AssetProduct,
   type AssetProductInput,
@@ -110,6 +112,8 @@ export function ProductsTab({ types }: { types: AssetProductType[] }) {
   // D-157 2b: list prices and default depreciation are money (assets.view_financials); the
   // API sends them as null to others, so the screen leaves them out.
   const seesMoney = useAccess().can('assets.view_financials');
+  // D-253: a product's price prefills its assets', so it is in the base currency too.
+  const base = useTenantSettings().data?.base_currency;
   const [typeId, setTypeId] = useState<string>();
   const products = useAssetProducts({ productTypeId: typeId });
   const { run, problems, clear, pending } = useCatalogueSave();
@@ -368,20 +372,43 @@ export function ProductsTab({ types }: { types: AssetProductType[] }) {
             <Flex gap={16} wrap>
               {seesMoney && amount('price', t('assets.admin.price'))}
               {seesMoney && amount('tax', t('assets.admin.tax'))}
-              <Form.Item label={t('assets.admin.currency')} htmlFor="asset-product-currency">
+              <Form.Item
+                label={t('assets.admin.currency')}
+                htmlFor="asset-product-currency"
+                extra={t('assets.admin.currency_base_help')}
+              >
+                {/* D-253: the base currency, shown, never typed. */}
                 <Input
                   id="asset-product-currency"
                   dir="ltr"
-                  count={lengthLimit(3)}
-                  value={draft.currency}
-                  onChange={(event) => {
-                    setDraft({ ...draft, currency: event.target.value.toUpperCase() });
-                  }}
+                  readOnly
+                  value={draft.currency !== '' ? draft.currency : (base ?? '')}
                   style={{ width: 96 }}
                   data-testid="asset-product-currency"
                 />
               </Form.Item>
             </Flex>
+            {base !== undefined && draft.currency !== '' && draft.currency !== base && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBlockEnd: 16 }}
+                message={t('assets.admin.currency_other', { currency: draft.currency, base })}
+                action={
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      // Never relabel the old amount: its price is entered again in the base.
+                      setDraft({ ...draft, currency: base, price: null, tax: null });
+                    }}
+                    data-testid="asset-product-currency-use-base"
+                  >
+                    {t('assets.admin.currency_use_base', { base })}
+                  </Button>
+                }
+                data-testid="asset-product-currency-other"
+              />
+            )}
             {seesMoney && (
               <Flex gap={16} wrap>
                 <Form.Item label={t('assets.admin.depreciation')} htmlFor="asset-product-method">

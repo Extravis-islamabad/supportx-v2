@@ -1024,6 +1024,9 @@ export const en = {
   'reports.folder_name': 'Folder name',
   'reports.folder_shared_hint':
     'Reports saved in a shared folder are visible to everyone who can run reports.',
+  'reports.footer_text': 'Report footer',
+  'reports.footer_text_help':
+    'One line printed at the foot of every PDF report page. Leave it empty for the standard line shown here.',
   'reports.group_by': 'Group by',
   'reports.in_hours': '{{name}} (hours)',
   'reports.last_run': 'Last: {{time}} · {{result}}',
@@ -1159,6 +1162,8 @@ export const en = {
   'reports.title': 'Reports',
   'reports.total': 'Total',
   'reports.unknown_value': 'Unknown value',
+  'reports.unpriced_one': '{{count}} asset without a price is not included.',
+  'reports.unpriced_other': '{{count}} assets without a price are not included.',
   'reports.unstar': 'Remove from favourites',
   'reports.view': 'Show as',
   'reports.view_chart': 'Chart',

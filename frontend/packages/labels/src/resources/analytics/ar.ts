@@ -1008,6 +1008,9 @@ export const ar: LabelResource = {
   'reports.folder_name': 'اسم المجلد',
   'reports.folder_shared_hint':
     'التقارير المحفوظة في مجلد مشترك مرئية لكل من يمكنه تشغيل التقارير.',
+  'reports.footer_text': 'تذييل التقرير',
+  'reports.footer_text_help':
+    'سطر واحد يُطبع أسفل كل صفحة من تقارير PDF. اتركه فارغًا لاستخدام السطر القياسي الظاهر هنا.',
   'reports.group_by': 'تجميع حسب',
   'reports.in_hours': '{{name}} (بالساعات)',
   'reports.last_run': 'الأخير: {{time}} · {{result}}',
@@ -1164,6 +1167,12 @@ export const ar: LabelResource = {
   'reports.title': 'التقارير',
   'reports.total': 'الإجمالي',
   'reports.unknown_value': 'قيمة غير معروفة',
+  'reports.unpriced_few': '{{count}} أصول بلا سعر غير مشمولة.',
+  'reports.unpriced_many': '{{count}} أصلًا بلا سعر غير مشمول.',
+  'reports.unpriced_one': 'أصل واحد بلا سعر غير مشمول.',
+  'reports.unpriced_other': '{{count}} أصل بلا سعر غير مشمول.',
+  'reports.unpriced_two': 'أصلان بلا سعر غير مشمولين.',
+  'reports.unpriced_zero': 'لا أصول بلا سعر.',
   'reports.unstar': 'إزالة من المفضلة',
   'reports.view': 'العرض بشكل',
   'reports.view_chart': 'مخطط',

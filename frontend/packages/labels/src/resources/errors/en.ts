@@ -563,6 +563,8 @@ export const en = {
   'errors.field.asset_batch_required': 'This consumable is tracked in batches: name the batch.',
   'errors.field.asset_booking_ends_before_start': 'The end must be after the start.',
   'errors.field.asset_booking_too_long': 'A booking can last at most {{days}} days.',
+  'errors.field.asset_currency_not_base':
+    "Use {{base}}, your organisation's base currency, so totals never mix currencies.",
   'errors.field.asset_group_static': 'Only a dynamic group has a filter.',
   'errors.field.asset_holder_not_found':
     'Choose an active person, a department or an asset you can see.',
@@ -583,6 +585,8 @@ export const en = {
     'Nobody holds this asset, so there is nothing to take back. Change its state instead.',
   'errors.field.asset_overdue_state_unreachable':
     'No life cycle of these product types moves an asset to this state. Choose one it can reach.',
+  'errors.field.asset_price_needed_in_base':
+    "Enter the price in {{base}}: an amount in another currency isn't converted.",
   'errors.field.asset_product_not_consumable': 'Choose a product of a consumable type.',
   'errors.field.asset_product_not_found': 'This product no longer exists.',
   'errors.field.asset_product_type_cycle':
@@ -867,6 +871,9 @@ export const en = {
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.import_person_needed': 'Only a person can run this import.',
+  'errors.field.import_pickup_folder_not_offered':
+    'Pick one of the folders your administrator set up.',
+  'errors.field.import_pickup_no_credential': "A folder source doesn't use a credential.",
   'errors.field.import_rest_match_key_required':
     'Choose how to match existing records: a REST source needs it so a repeated run never adds a record twice.',
   'errors.field.import_rest_query_not_allowed':
@@ -1129,6 +1136,8 @@ export const en = {
   'errors.field.record_not_found': 'No record you can see has this ID.',
   'errors.field.replies_are_public':
     'Replies go to people outside the team, so they are always public.',
+  'errors.field.report_footer_one_line': 'Keep the footer on one line.',
+  'errors.field.report_footer_too_long': 'The footer can be at most {{max}} characters.',
   'errors.field.report_not_found': 'This report does not exist or is not shared with you.',
   'errors.field.requester_always_needed':
     'Subject and requester are always seen and filled in by requesters.',
@@ -1322,6 +1331,24 @@ export const en = {
   'errors.field.topic_too_deep': 'Topics can be at most {{max}} levels deep.',
   'errors.field.topic_under_itself': 'A topic cannot go under itself or one of its subtopics.',
   'errors.field.trigger_event_not_offered': 'This kind of record does not offer that event.',
+  'errors.field.trusted_certificate_already_trusted':
+    'Certificate {{position}} is already trusted.',
+  'errors.field.trusted_certificate_empty': 'The file is empty.',
+  'errors.field.trusted_certificate_expired': 'Certificate {{position}} has expired.',
+  'errors.field.trusted_certificate_not_ca':
+    "Certificate {{position}} isn't a certificate authority. Upload your organisation's CA certificate, not a server's.",
+  'errors.field.trusted_certificate_not_yet_valid': "Certificate {{position}} isn't valid yet.",
+  'errors.field.trusted_certificate_private_key':
+    'This file contains a private key. Upload only the CA certificate, and keep the key safe.',
+  'errors.field.trusted_certificate_too_large': 'The file is larger than 64 KB.',
+  'errors.field.trusted_certificate_too_many':
+    'The list holds 20 certificates at most. Remove one first.',
+  'errors.field.trusted_certificate_unreadable':
+    "This file isn't a certificate SupportX can read. Use a PEM or DER file.",
+  'errors.field.trusted_certificate_weak_key':
+    'Certificate {{position}} has a weak key. Use RSA 2048 bits or more, or EC P-256 or stronger.',
+  'errors.field.trusted_certificate_weak_signature':
+    "Certificate {{position}} is signed with SHA-1 or MD5, which aren't safe.",
   'errors.field.trusted_servers_too_many': 'Name 5 servers at most.',
   'errors.field.type_cannot_change':
     "A field's type cannot change. Add a new field and retire this one.",
@@ -1468,6 +1495,17 @@ export const en = {
   'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
   'errors.import_identity_inactive':
     "This source's run-as identity is switched off, so nothing was imported.",
+  'errors.import_pickup_changed':
+    'The file changed after it was picked up. The next run reads it again.',
+  'errors.import_pickup_folder_invalid':
+    "The folder can't be opened. Ask your administrator to check it.",
+  'errors.import_pickup_folder_not_offered':
+    "This folder isn't available. Pick one of the listed folders.",
+  'errors.import_pickup_no_file': 'There is no new file in the folder.',
+  'errors.import_pickup_not_regular': 'The entry is not a plain file and was not read.',
+  'errors.import_pickup_too_large': 'The file is larger than an import allows and was not read.',
+  'errors.import_pickup_unavailable': "Folder pickup isn't set up on this installation.",
+  'errors.import_pickup_unreadable': "The folder or file couldn't be read.",
   'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
   'errors.import_rest_blocked': "The API's address is on a network imports may not reach.",
   'errors.import_rest_credential_missing': "Set the source's secret before it runs.",
@@ -2104,6 +2142,11 @@ export const en = {
     'This status change is not available to you on this record now.',
   'errors.transition_not_allowed': 'This status change is not available to you on this record.',
   'errors.transition_not_found': 'That status change is not part of the life cycle.',
+  'errors.trusted_certificate_not_found': 'That certificate is no longer in the list.',
+  'errors.trusted_certificates_installation_admin_only':
+    "Only this installation's admins can manage its trusted certificates.",
+  'errors.trusted_certificates_operator_only':
+    "This installation's trusted certificates are managed by its operator on the server.",
   'errors.unauthenticated': 'Please sign in to continue.',
   'errors.unknown_article_type': 'This article type does not exist or is retired.',
   'errors.unknown_record_type': 'Automation is not available for this kind of record.',

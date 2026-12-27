@@ -202,7 +202,7 @@ async def test_products_keep_price_and_tax_apart(world: World) -> None:
         "manufacturer": "Lenovo",
         "price": "1000.00",
         "tax": "170.00",
-        "currency": "PKR",
+        "currency": "USD",  # the tenant's base currency (D-253)
         "depreciation_method": "straight_line",
         "useful_life_years": 3,
     }
@@ -504,3 +504,45 @@ async def test_catalogue_changes_reach_every_screen_without_ids(world: World) ->
     assert publication.type == CATALOGUE_CHANGED
     assert publication.channel == broadcast(a.tenant)
     assert not publication.ids
+
+
+async def test_d253_a_product_s_price_is_in_the_base_currency(world: World) -> None:
+    """D-253 (Haider 12-26): a product's price prefills its assets', so another currency is
+    refused, naming the base one; a product already in another currency can still be edited."""
+    a = world.a
+    types = _by(await _get(world, a, "/product-types"), "api_name")
+    body = {"product_type_id": types["laptop"]["id"], "name": f"D-253 {uuid.uuid4().hex[:6]}"}
+    refused = await _post(world, a, "/products", {**body, "price": "10.00", "currency": "PKR"})
+    assert refused.status_code == 422, refused.text
+    (error,) = refused.json()["errors"]
+    assert (error["field"], error["code"], error["params"]) == (
+        "body.currency",
+        "asset_currency_not_base",
+        {"base": "USD"},
+    )
+    made = await _post(world, a, "/products", {**body, "price": "10.00", "currency": "USD"})
+    assert made.status_code == 201, made.text
+    product = made.json()
+    # A product priced before D-253 in another currency (by SQL, as an older stack has it).
+    await world.sql(
+        "UPDATE asset_products SET currency = 'PKR' WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(product["id"]),
+    )
+    renamed = await _patch(
+        world, a, f"/products/{product['id']}", product["version"], {"name": "Renamed"}
+    )
+    assert renamed.status_code == 200, renamed.text  # the currency wasn't sent: kept, not refused
+    relabel = await _patch(
+        world, a, f"/products/{product['id']}", renamed.json()["version"], {"currency": "USD"}
+    )
+    assert relabel.status_code == 422, relabel.text  # its PKR price is never relabelled USD
+    assert relabel.json()["errors"][0]["code"] == "asset_price_needed_in_base"
+    repriced = await _patch(
+        world,
+        a,
+        f"/products/{product['id']}",
+        renamed.json()["version"],
+        {"currency": "USD", "price": "0.04"},
+    )
+    assert repriced.status_code == 200, repriced.text

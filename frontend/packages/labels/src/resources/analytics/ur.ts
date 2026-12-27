@@ -1018,6 +1018,9 @@ export const ur: LabelResource = {
   'reports.folder_name': 'فولڈر کا نام',
   'reports.folder_shared_hint':
     'مشترکہ فولڈر میں محفوظ رپورٹس رپورٹس چلانے والے ہر شخص کو نظر آتی ہیں۔',
+  'reports.footer_text': 'رپورٹ فوٹر',
+  'reports.footer_text_help':
+    'ایک سطر جو PDF رپورٹ کے ہر صفحے کے نیچے چھپتی ہے۔ یہاں دکھائی گئی معیاری سطر کے لیے اسے خالی چھوڑ دیں۔',
   'reports.group_by': 'گروپ بندی',
   'reports.in_hours': '{{name}} (گھنٹوں میں)',
   'reports.last_run': 'پچھلا: {{time}} · {{result}}',
@@ -1153,6 +1156,8 @@ export const ur: LabelResource = {
   'reports.title': 'رپورٹس',
   'reports.total': 'کل',
   'reports.unknown_value': 'نامعلوم قدر',
+  'reports.unpriced_one': 'قیمت کے بغیر {{count}} اثاثہ شامل نہیں۔',
+  'reports.unpriced_other': 'قیمت کے بغیر {{count}} اثاثے شامل نہیں۔',
   'reports.unstar': 'پسندیدہ سے ہٹائیں',
   'reports.view': 'بطور دکھائیں',
   'reports.view_chart': 'چارٹ',
