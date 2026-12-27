@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { historyLine, type LineWords } from './historyLine';
+import { historyLine as isolated, type LineWords } from './historyLine';
 
 // VMQA-79 (BID-009): what changed, from what to what, in words; never an ID or a code.
 const labels: Record<string, string> = {
@@ -23,6 +23,9 @@ const words: LineWords = {
   stateName: (id) => ({ s1: 'In stock', s2: 'In use' })[id],
   typeName: () => undefined,
 };
+// The lines as read, without the direction isolates (tested on their own below).
+const historyLine = (...args: Parameters<typeof isolated>) =>
+  isolated(...args).replace(/[\u2068\u2069]/g, '');
 const ID = '01a2a77d-61bd-7480-ba9e-43712c8d9cd4';
 
 describe('historyLine (VMQA-79)', () => {
@@ -87,5 +90,14 @@ describe('historyLine (VMQA-79)', () => {
         words,
       ),
     ).toBe('depreciation_method: Straight line → Declining balance');
+  });
+
+  it('isolates each value, so a Latin serial keeps its place around the arrow in Arabic', () => {
+    expect(isolated({ field: 'serial_number', old: 'SN-100 A', new: 'SN-200 B' }, words)).toBe(
+      'serial_number: \u2068SN-100 A\u2069 → \u2068SN-200 B\u2069',
+    );
+    expect(isolated({ field: 'location', old: null, new: 'Floor 3' }, words)).toBe(
+      'Location set to \u2068Floor 3\u2069',
+    );
   });
 });

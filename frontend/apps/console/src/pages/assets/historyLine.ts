@@ -5,7 +5,8 @@
  * (a person, a department, a site, a group, a vendor, a product, the asset it is fitted to, a
  * cost centre). States and product types are named here from the lists the page already has, in
  * the reader's language. Never an ID or a code on screen (rule 5d): an ID without a name reads
- * "Someone you can't see" or "Removed", and empty reads "Not set".
+ * "Not shown to you", and empty reads "Not set". Each value is isolated (U+2068 … U+2069), as the
+ * actor's name is, so a Latin serial or name never reorders around the arrow in Arabic or Urdu.
  */
 
 export interface HistoryChange {
@@ -58,6 +59,9 @@ const TEXTS = new Set([
 // Long text: only that it changed (a description can be pages long).
 const LONG = new Set(['description', 'note']);
 
+// First-strong isolate: the value keeps its own direction inside a right-to-left line.
+const isolate = (text: string): string => `\u2068${text}\u2069`;
+
 function present(value: unknown): boolean {
   return value !== null && value !== undefined && value !== '';
 }
@@ -99,7 +103,13 @@ export function historyLine(change: HistoryChange, words: LineWords): string {
   const before = side(change, change.old, change.old_name, words);
   const after = side(change, change.new, change.new_name, words);
   if (before === null || after === null) return words.t('assets.history.changed', { field: label });
-  if (!present(change.old)) return words.t('assets.history.set', { field: label, value: after });
+  if (!present(change.old)) {
+    return words.t('assets.history.set', { field: label, value: isolate(after) });
+  }
   if (!present(change.new)) return words.t('assets.history.cleared', { field: label });
-  return words.t('assets.history.from_to', { field: label, from: before, to: after });
+  return words.t('assets.history.from_to', {
+    field: label,
+    from: isolate(before),
+    to: isolate(after),
+  });
 }
