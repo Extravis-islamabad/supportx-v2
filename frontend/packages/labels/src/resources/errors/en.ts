@@ -121,7 +121,20 @@ export const en = {
   'errors.asset_consumable_not_found': 'This consumable no longer exists.',
   'errors.asset_copy_limit': 'Make between 1 and {{max}} copies at once.',
   'errors.asset_cost_not_found': 'This cost line no longer exists.',
+  'errors.asset_disposal_approval_not_required':
+    'This asset can be disposed of directly: its disposal needs no approval.',
+  'errors.asset_disposal_needs_approval':
+    'Disposing of this asset needs an approved disposal request first.',
+  'errors.asset_disposal_no_stages':
+    'Disposal approval has no approval stages. Ask an administrator to set them.',
   'errors.asset_disposal_not_found': 'This asset has no disposal record.',
+  'errors.asset_disposal_request_closed': 'This disposal request is already closed.',
+  'errors.asset_disposal_request_not_approved':
+    "This disposal request is not approved, so the asset can't be disposed of yet.",
+  'errors.asset_disposal_request_not_found': 'This asset has no disposal request.',
+  'errors.asset_disposal_request_open': 'This asset already has an open disposal request.',
+  'errors.asset_disposal_too_many_approvers':
+    'Approval stage {{stage}} names more than {{max}} people. Ask an administrator to narrow it.',
   'errors.asset_disposed_read_only':
     'This asset is disposed, so it is read-only. Changing it needs the permission to change disposed assets.',
   'errors.asset_field_not_allowed':
@@ -565,6 +578,10 @@ export const en = {
   'errors.field.asset_booking_too_long': 'A booking can last at most {{days}} days.',
   'errors.field.asset_currency_not_base':
     "Use {{base}}, your organisation's base currency, so totals never mix currencies.",
+  'errors.field.asset_disposal_no_product_types': 'Choose at least one product type.',
+  'errors.field.asset_disposal_no_stages': 'Add at least one approval stage.',
+  'errors.field.asset_disposal_stage_no_approvers':
+    'Name at least one person, group or role in this stage.',
   'errors.field.asset_group_static': 'Only a dynamic group has a filter.',
   'errors.field.asset_holder_not_found':
     'Choose an active person, a department or an asset you can see.',

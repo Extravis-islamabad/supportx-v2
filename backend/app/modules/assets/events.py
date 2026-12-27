@@ -539,7 +539,58 @@ class SoftwareLicenceExpiryDue(DomainEvent):
     days: int
 
 
+class DisposalRequestEvent(DomainEvent):
+    """A disposal request's step (WP-065 B9; D-232). IDs and its status code only (§8.2)."""
+
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "asset_disposal_request"
+
+    request_id: uuid.UUID
+    asset_id: uuid.UUID
+    status: str  # the request's status after the step (pending, approved, rejected, ...)
+
+
+class DisposalRequestRaised(DisposalRequestEvent):
+    """An asset manager asked to dispose of an asset; its approval round opened."""
+
+    event_type: ClassVar[str] = "assets.disposal_request.raised"
+
+
+class DisposalRequestDecided(DisposalRequestEvent):
+    """The approvers approved or rejected the request (the engine's decision, applied)."""
+
+    event_type: ClassVar[str] = "assets.disposal_request.decided"
+
+
+class DisposalRequestWithdrawn(DisposalRequestEvent):
+    """An asset manager withdrew the request (its open approval ended)."""
+
+    event_type: ClassVar[str] = "assets.disposal_request.withdrawn"
+
+
+class DisposalRequestCompleted(DisposalRequestEvent):
+    """The approved request was carried out: the asset is disposed of with its values."""
+
+    event_type: ClassVar[str] = "assets.disposal_request.completed"
+
+
+class DisposalRequestVoided(DisposalRequestEvent):
+    """The request no longer applies: the asset was disposed another way, trashed or restored."""
+
+    event_type: ClassVar[str] = "assets.disposal_request.voided"
+
+
+DISPOSAL_REQUEST_EVENTS: tuple[type[DisposalRequestEvent], ...] = (
+    DisposalRequestRaised,
+    DisposalRequestDecided,
+    DisposalRequestWithdrawn,
+    DisposalRequestCompleted,
+    DisposalRequestVoided,
+)
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
+    *DISPOSAL_REQUEST_EVENTS,
     SoftwareAllocationChanged,
     SoftwareInstallationChanged,
     SoftwareLicenceChanged,

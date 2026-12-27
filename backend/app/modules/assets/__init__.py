@@ -41,6 +41,7 @@ from app.core.modules import ModuleSpec
 from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
 from app.modules.assets.api.compliance import router as compliance_router
+from app.modules.assets.api.disposal_requests import router as disposal_requests_router
 from app.modules.assets.api.financials import router as financials_router
 from app.modules.assets.api.installations import router as installations_router
 from app.modules.assets.api.labels import router as labels_router
@@ -53,6 +54,7 @@ from app.modules.assets.domain.scans import ScanFailure, ScanResult, ScanSource,
 from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
+    disposal_requests,
     erasure_mentions,
     goods_receiving,
     import_target,
@@ -242,6 +244,8 @@ module = ModuleSpec(
         labels_router,
         financials_router,
         batch_router,
+        # WP-065 B9: /assets/settings/disposal-approval is not an asset ID (before the record).
+        disposal_requests_router,
         records_router,
         software_router,  # /software/... (WP-065 L1): its own prefix
         licences_router,  # /software/licences, /software/licence-types (WP-065 L2)
@@ -265,6 +269,15 @@ module = ModuleSpec(
             handler=on_label_requested,
             ack_wait_seconds=600,
             when_read_only=Keep("D-201: output someone asked for, like exports"),
+        ),
+        # WP-065 B9 (D-232): the approvers' decision comes back as work_items' event, by its
+        # type string (assets never import work_items), and moves the disposal request, once
+        # per round.
+        ConsumerSpec(
+            name="assets__disposal_approvals",
+            event_types=(disposal_requests.DECIDED,),
+            handler=disposal_requests.on_decided,
+            when_read_only=Keep("D-201: consistency, the request follows an approver's decision"),
         ),
         # REQ-AST-045: a work item raised with an asset adds a line to the asset's history.
         ConsumerSpec(
@@ -322,6 +335,10 @@ register_owner_access(FILE_ACCESS)
 register_owner_access(LICENCE_DOCUMENTS)
 # An asset on loan is not disposed of (REQ-AST-017 AC1).
 register_disposal_guard(on_loan_guard)
+# WP-065 B9 (D-232): disposal requests are a money kind of the approvals engine (never
+# self-approved), with their inbox summary; registered with the engine whenever work_items
+# registers it (procurement's port, as for purchase orders).
+disposal_requests.register()
 # Acknowledgements notify through the engine (REQ-AST-023): at import, for the workers too.
 notifications.register()
 # Each person's columns, saved views and favourites of the asset list (WP-049b s4a,

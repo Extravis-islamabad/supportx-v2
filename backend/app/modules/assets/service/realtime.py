@@ -444,6 +444,37 @@ async def _scan_recorded(envelope: EventEnvelope, session: AsyncSession) -> Real
     )
 
 
+# WP-065 B9 (D-232): a disposal request's step refreshes the asset page's card and history
+# (`fields`: disposal_request). IDs only; the status, values and stages through the API. The
+# approvers' inboxes follow the engine's own events.
+DISPOSAL_REQUEST_FIELD = "disposal_request"
+DISPOSAL_REQUEST_EVENTS = (
+    "assets.disposal_request.raised",
+    "assets.disposal_request.decided",
+    "assets.disposal_request.withdrawn",
+    "assets.disposal_request.completed",
+    "assets.disposal_request.voided",
+)
+
+
+async def _disposal_request_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    del session
+    asset_id = uuid.UUID(str(envelope.payload["asset_id"]))
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, RECORD_KIND, asset_id),
+                ASSET_CHANGED,
+                ids=(str(asset_id), str(envelope.payload["request_id"])),
+                fields=(DISPOSAL_REQUEST_FIELD,),
+                actor_id=_actor(envelope),
+            )
+        ]
+    )
+
+
 # WP-049b s4a (REQ-AST-044): the linked records panel counts live. A link made or removed names
 # the asset; a status change of a linked work item reaches its assets through lane A's port
 # (none registered yet: nothing to send). `fields`: linked. IDs only; counts through the API.
@@ -479,6 +510,7 @@ async def _work_item_moved(envelope: EventEnvelope, session: AsyncSession) -> Re
 
 
 ROUTES = [
+    RealtimeRoute(DISPOSAL_REQUEST_EVENTS, _disposal_request_changed),
     RealtimeRoute(("work_items.asset_link.changed",), _link_changed),
     RealtimeRoute(("work_items.work_item.status_changed",), _work_item_moved),
     RealtimeRoute(("assets.audit.changed", "assets.audit.item_changed"), _audit_changed),
