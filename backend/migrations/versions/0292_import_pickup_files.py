@@ -8,14 +8,14 @@ name and checksum; the checksum decides): one live row per (source, checksum), c
 transaction that starts the run.
 
 `import_sources.connector` gains `folder`. The CHECK is rewritten from 0283's list, the only
-migration that set it (checked against main's live schema at 0288).
+migration that set it (checked against main's live schema at 0291, its parent).
 
 Tenant-scoped with RLS forced, through migrations/helpers.py only; every index starts with
 tenant_id. Rows are never deleted by the app (SELECT, INSERT, UPDATE only). Expand only, no data
 step. The downgrade refuses while any tenant has a folder source or a pickup row (rule 5h).
 
 Revision ID: 0292
-Revises: 0288 (main's head; re-pointed at its queue turn: 0291 = lane B's D-250, #1103)
+Revises: 0291 (main's head at this migration's queue turn: lane B's D-250, #1103)
 Created: 2026-12-26
 """
 
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 revision: str = "0292"
-down_revision: str | None = "0288"  # main's head; re-pointed at its queue turn (after 0291)
+down_revision: str | None = "0291"  # main's head at its queue turn (D-250, #1103)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
