@@ -53,23 +53,31 @@ const WIDTHS = [1440, 1280, 390] as const;
 // The nightly matrix (the coordinator, 12-27): 4284 shots no longer fit six shards' time, so it
 // keeps what finds problems and drops near-duplicates. Kept every night: the side layout in
 // light and dark, English and Arabic, at 1440 and the phone width 390 (8 per console screen);
-// the other layouts at 1440 in light, English and Arabic (4 more: only the navigation differs);
+// the other layouts at 1440 in light and English (2 more: only the navigation differs, and its
+// right-to-left form is shot in the side layout), without an axe scan (the same page content);
 // the portal in both themes and languages at 1440 and 390 (8). Not shot nightly: the 1280
-// width; side_compact and top in dark or at 390. VISUAL_FULL=1 (the workflow's `full` input,
-// with a screens filter) shoots every combination, for a check before a release.
+// width; side_compact and top in dark, in Arabic or at 390. VISUAL_FULL=1 (the workflow's `full`
+// input, the default with a screens filter) shoots every combination, axe on each.
 const FULL = process.env.VISUAL_FULL === '1';
 
 interface Combo {
   layout: Layout | 'none';
   theme: (typeof THEMES)[number];
   width: number;
+  lang?: (typeof LANGS)[number];
 }
 
-function nightly({ layout, theme, width }: Combo): boolean {
+function nightly({ layout, theme, width, lang }: Combo): boolean {
   if (FULL) return true;
   if (width === 1280) return false;
   if (layout === 'side' || layout === 'none') return true;
-  return width === 1440 && theme === 'light';
+  // `lang` unknown (the theme and width loops ask before the language is set): maybe.
+  return width === 1440 && theme === 'light' && (lang === undefined || lang === 'en');
+}
+
+/** Whether a shot gets an axe scan: every one in the full matrix; nightly, not the layout-only. */
+function scanned(layout: Layout | 'none'): boolean {
+  return FULL || layout === 'side' || layout === 'none';
 }
 
 /** How many shots a screen makes in this run (its app's layouts, sideOnly, the nightly rule). */
@@ -79,7 +87,8 @@ function shotsOf(screen: { app: string; sideOnly?: boolean }): number {
   let count = 0;
   for (const layout of layouts)
     for (const theme of THEMES)
-      for (const width of WIDTHS) if (nightly({ layout, theme, width })) count += LANGS.length;
+      for (const width of WIDTHS)
+        for (const lang of LANGS) if (nightly({ layout, theme, width, lang })) count += 1;
   return count;
 }
 
@@ -1618,6 +1627,9 @@ interface Shot {
   axe: string[];
   /** Each serious violation's first node (selector and markup, cut): enough to find it. */
   axe_nodes?: string[];
+  // Nightly layout-only shots (side_compact, top) are not scanned: `axe` empty means not run,
+  // not clean (additive: lane C's QA tooling reads this shape).
+  axe_skipped?: boolean;
   error?: string;
   /** The shot passed SHOT_DEADLINE: its page was replaced and the run went on. */
   timed_out?: boolean;
@@ -2595,7 +2607,7 @@ async function showcaseWorkflow(page: Page): Promise<string | undefined> {
   return flow.id;
 }
 
-async function shoot(main: Page, shot: Shot, screen: Screen): Promise<void> {
+async function shoot(main: Page, shot: Shot, screen: Screen, scan = true): Promise<void> {
   // A loading state is shot on a page of its own, closed afterwards: closing it aborts the
   // requests still held back, so none of them is left hanging on the page every later shot uses
   // (the second full run waited out 75 minutes on such requests).
@@ -2635,7 +2647,8 @@ async function shoot(main: Page, shot: Shot, screen: Screen): Promise<void> {
       quality: 80,
     });
     shot.warnings = await page.evaluate(checks);
-    if (!screen.loading) {
+    if (!scan) shot.axe_skipped = true;
+    if (!screen.loading && scan) {
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -2744,19 +2757,24 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
       const layouts: readonly (Layout | 'none')[] = app === 'portal' ? ['none'] : LAYOUTS;
       for (const layout of layouts) {
         for (const lang of LANGS) {
+          // A language none of whose shots is taken tonight is not set up (side_compact, top: en).
+          if (
+            !THEMES.some((theme) => WIDTHS.some((width) => nightly({ layout, theme, width, lang })))
+          )
+            continue;
           await prefer(
             page,
             layout === 'none' ? { ui_locale: lang } : { nav_layout: layout, ui_locale: lang },
           );
           for (const theme of THEMES) {
             // A theme none of whose widths is shot tonight is not set up at all (lane B, #1132).
-            if (!WIDTHS.some((width) => nightly({ layout, theme, width }))) continue;
+            if (!WIDTHS.some((width) => nightly({ layout, theme, width, lang }))) continue;
             await page.goto('/');
             await page.evaluate((mode) => {
               window.localStorage.setItem('supportx.theme_mode', mode);
             }, theme);
             for (const width of WIDTHS) {
-              if (!nightly({ layout, theme, width })) continue;
+              if (!nightly({ layout, theme, width, lang })) continue;
               await page.setViewportSize({ width, height: 900 });
               for (const screen of screens) {
                 if (screen.sideOnly && layout !== 'side') continue;
@@ -2785,7 +2803,10 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
                 // abandoned shoot() can't be cancelled and fails later on its closed page, so it
                 // must never write into a shot already recorded (lane C's #995 review).
                 const draft: Shot = { ...shot, warnings: [], axe: [] };
-                const outcome = await within(shoot(page, draft, screen), SHOT_DEADLINE);
+                const outcome = await within(
+                  shoot(page, draft, screen, scanned(layout)),
+                  SHOT_DEADLINE,
+                );
                 if (outcome === 'done') Object.assign(shot, draft);
                 if (outcome === 'timed out') {
                   shot.timed_out = true;
