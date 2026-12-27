@@ -1899,3 +1899,52 @@ describe('Reports › grouped by a related field', () => {
     expect(table.textContent).toContain('Sam Lee');
   });
 });
+
+// BID-055: an asset with no department or cost centre is its own group, named in its own words
+// ("No department", "No cost centre"), never a blank or an ID (the coordinator's condition 2).
+describe('Reports › the empty group of a department or cost centre', () => {
+  afterEach(() => {
+    restore();
+  });
+  const groupOf = (field: string, reference: string) => ({
+    field,
+    kind: 'reference',
+    label_prefix: null,
+    reference,
+    bucket: null,
+  });
+  const resultFor = (field: string, reference: string, id: string, name: string) => ({
+    ...RESULT,
+    groups: [groupOf(field, reference)],
+    rows: [
+      { keys: [id], values: [2], drill: null },
+      { keys: [null], values: [1], drill: null },
+    ],
+    totals: [3],
+    names: { [field]: { [id]: name } },
+  });
+
+  beforeEach(() => {
+    window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
+  });
+
+  it.each([
+    ['department_id', 'department', 'Treasury', 'No department'],
+    ['cost_centre_id', 'cost_centre', 'CC-100', 'No cost centre'],
+  ])('names an empty %s group in its own words', async (field, reference, name, empty) => {
+    const id = '01900000-0000-7000-8000-00000000d001';
+    api({
+      me: fakeSession(),
+      routes: routes({
+        'POST /api/v1/reports/run': { body: resultFor(field, reference, id, name) },
+      }),
+    });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain(empty);
+    });
+    expect(table.textContent).not.toContain('Not set');
+    expect(table.textContent).not.toContain(id);
+  });
+});

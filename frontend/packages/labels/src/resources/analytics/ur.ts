@@ -523,6 +523,10 @@ export const ur: LabelResource = {
     'ہر لاگت مرکز کے اثاثوں کی آج کی قیمت، سب سے بڑی پہلے۔',
   'report.assets_by_age': 'عمر کے مطابق اثاثے',
   'report.assets_by_age.description': 'ہر اثاثہ کتنا عرصہ پہلے حاصل کیا گیا۔',
+  'report.assets_by_cost_centre': 'لاگت مرکز کے لحاظ سے اثاثے',
+  'report.assets_by_cost_centre.description': 'ہر لاگت مرکز کے بجٹ پر کتنے اثاثے ہیں۔',
+  'report.assets_by_department': 'شعبے کے لحاظ سے اثاثے',
+  'report.assets_by_department.description': 'ہر شعبے کے پاس کتنے اثاثے ہیں۔',
   'report.assets_by_financial_owner': 'مالیاتی مالک کے لحاظ سے اثاثے',
   'report.assets_by_financial_owner.description':
     'ہر لاگت مرکز کا مالیاتی مالک کتنے اثاثوں کا ذمہ دار ہے، اور ان کی کتابی قیمت۔',
@@ -1068,6 +1072,8 @@ export const ur: LabelResource = {
   'reports.not_editable_hint':
     'اس رپورٹ کو صرف اس کا مالک بدل سکتا ہے۔ تبدیلی کے لیے اسے اپنی رپورٹ کے طور پر محفوظ کریں۔',
   'reports.not_set': 'مقرر نہیں',
+  'reports.not_set_cost_centre': 'کوئی لاگت مرکز نہیں',
+  'reports.not_set_department': 'کوئی شعبہ نہیں',
   'reports.open_dashboard': 'ڈیش بورڈ کھولیں',
   'reports.or': 'یا',
   'reports.others': 'دیگر',

@@ -1022,6 +1022,8 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   It also lets a source apply as its identity: before I3 no source (file drop or REST) could create
   an asset (`import_person_needed`).
 - [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
+- [ ] BID-055 Asset reports by department and by cost centre (no migration), built 2026-12-27
+  (draft PR): counts only, empty groups named; by site and building follow with 0293/0294.
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),

@@ -500,6 +500,27 @@ BUILTIN_REPORTS += (
         chart="bar",
     ),
     # WP-065 B7 (D-231): assets by their cost centre's financial owner, with their book value.
+    # BID-055: whose budget and which department assets sit with, as counts only, so everyone
+    # who may list assets may run them (money stays behind view_financials: the owner's report
+    # below). An empty department or cost centre reads "No department" / "No cost centre".
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_department",
+        group_by=[{"field": "department_id"}],
+        measures=["count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_cost_centre",
+        group_by=[{"field": "cost_centre_id"}],
+        measures=["count"],
+        order="value_desc",
+        chart="bar",
+    ),
     _of(
         "asset",
         ASSETS,

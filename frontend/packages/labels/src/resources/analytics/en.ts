@@ -529,6 +529,10 @@ export const en = {
     'What the assets are worth today, per cost centre, largest first.',
   'report.assets_by_age': 'Assets by age',
   'report.assets_by_age.description': 'How long ago each asset was acquired.',
+  'report.assets_by_cost_centre': 'Assets by cost centre',
+  'report.assets_by_cost_centre.description': "How many assets sit on each cost centre's budget.",
+  'report.assets_by_department': 'Assets by department',
+  'report.assets_by_department.description': 'How many assets each department holds.',
   'report.assets_by_financial_owner': 'Assets by financial owner',
   'report.assets_by_financial_owner.description':
     "How many assets each cost centre's financial owner answers for, and their book value.",
@@ -1075,6 +1079,8 @@ export const en = {
   'reports.not_editable_hint':
     'Only its owner can change this report. Save it as your own to adjust it.',
   'reports.not_set': 'Not set',
+  'reports.not_set_cost_centre': 'No cost centre',
+  'reports.not_set_department': 'No department',
   'reports.open_dashboard': 'Open the dashboard',
   'reports.or': 'or',
   'reports.others': 'Others',
