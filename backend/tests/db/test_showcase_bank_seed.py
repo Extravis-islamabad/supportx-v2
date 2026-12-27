@@ -12,14 +12,17 @@ The demo's tenant must come out demo-ready (Haider 12-21, the coordinator's scri
 import asyncio
 import os
 from collections.abc import Iterator
+from typing import Any
 
 import asyncpg
 import httpx
 import pytest
+from sqlalchemy import select
 
 from app.core.database import Database
 from app.core.modules import ModuleRegistry, discover_modules
 from app.modules.identity_access import build_catalogue
+from app.modules.identity_access.infra.models import User
 from app.modules.system.service import files as system_files
 from app.shared.files.keyring import KeyRing
 from conftest import make_settings
@@ -359,3 +362,144 @@ def test_d254_the_buyer_sees_purchase_costs_only_and_the_storekeeper_no_prices(
     storekeeper = asyncio.run(_role_rights(database.migrator_url, bank.STOREKEEPER.name))
     assert storekeeper
     assert not storekeeper & PRICE_RIGHTS
+
+
+# --- Haider 12-27: the bank's business people have no technician role -------------------------
+
+# The technician screens (D-129: a staff scope opens their menus); a requester's own records
+# (scope `own`) stay, for raising their own requests in the portal.
+ITSM_VIEWS = (
+    "incidents.view",
+    "requests.view",
+    "problems.view",
+    "changes.view",
+    "releases.view",
+    "cmdb.view",
+)
+# What each journey needs (the demo script's steps).
+JOURNEYS = {
+    seed.BANK_BUYER.email: ("purchase_orders.create", "assets.view", "software.view", "sites.view"),
+    seed.BANK_STOREKEEPER.email: (
+        "purchase_orders.receive",
+        "sites.view",
+        "assets.view",
+        "software.view",
+    ),
+    seed.BANK_CONTRACT_MANAGER.email: ("contracts.edit", "assets.view"),
+    seed.BANK_FINANCE.email: ("purchase_orders.view", "purchase_orders.view_costs"),
+}
+
+
+async def _scopes(database: db_testing.ThrowawayDatabase, email: str) -> dict[str, Any]:
+    """The persona's broadest scope for each right that matters here (the API's own compile)."""
+    from app.core.tenancy import TenantContext  # noqa: PLC0415 - this test only
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+
+    settings = make_settings(
+        database_url=database.app_url, migration_database_url=database.migrator_url
+    )
+    db = Database.from_settings(settings)
+    assert db is not None
+    # Inside the app's lifespan: the compile asks the entitlements service it starts.
+    try:
+        async with (
+            seed.console_api(settings, {}),
+            db.tenant_session(TenantContext(seed.BANK.tenant_id)) as session,
+        ):
+            user = await session.scalar(
+                select(User.id).where(User.tenant_id == seed.BANK.tenant_id, User.email == email)
+            )
+            assert user is not None, email
+            subject = await subject_for(session, seed.BANK.tenant_id, user)
+            wanted = {*ITSM_VIEWS, *JOURNEYS[email]}
+            return {p: subject.broadest_scope(p) for p in wanted}
+    finally:
+        await db.dispose()
+
+
+def test_the_business_people_see_no_technician_screens_but_their_own_journey(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    database, _, _ = bank_seeded
+    for person in seed.BANK_BUSINESS_PEOPLE:
+        scopes = asyncio.run(_scopes(database, person.email))
+        staff = {p: s for p in ITSM_VIEWS if (s := scopes[p]) not in (None, "own")}
+        assert staff == {}, (person.email, staff)
+        missing = [p for p in JOURNEYS[person.email] if scopes[p] is None]
+        assert missing == [], (person.email, missing)
+
+
+async def _holders_of(migrator_url: str, key: str) -> set[str]:
+    conn = await _tenant_conn(migrator_url)
+    try:
+        rows = await conn.fetch(
+            "SELECT u.email FROM user_roles ur JOIN roles r ON r.id = ur.role_id"
+            " JOIN users u ON u.id = ur.user_id WHERE r.tenant_id = $1 AND r.key = $2",
+            seed.BANK.tenant_id,
+            key,
+        )
+        return {r["email"] for r in rows}
+    finally:
+        await conn.close()
+
+
+async def _as_before(migrator_url: str) -> None:
+    """The stack as seeded before 12-27: the storekeeper holds the technician role again, and
+    their role lacks assets.view (this test's own copy)."""
+    conn = await _tenant_conn(migrator_url)
+    try:
+        await conn.execute(
+            "INSERT INTO user_roles (tenant_id, user_id, role_id)"
+            " SELECT $1, u.id, r.id FROM users u, roles r"
+            " WHERE u.tenant_id = $1 AND r.tenant_id = $1 AND u.email = $2 AND r.key = 'technician'"
+            " ON CONFLICT DO NOTHING",
+            seed.BANK.tenant_id,
+            seed.BANK_STOREKEEPER.email,
+        )
+        await conn.execute(
+            "DELETE FROM role_permissions p USING roles r WHERE p.role_id = r.id"
+            " AND r.tenant_id = $1 AND r.name = $2 AND p.permission = 'assets.view'",
+            seed.BANK.tenant_id,
+            bank.STOREKEEPER.name,
+        )
+    finally:
+        await conn.close()
+
+
+def test_a_stack_seeded_before_loses_the_technician_role_and_gains_the_rights_once(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    database, keycloak, _ = bank_seeded
+    business = {p.email for p in seed.BANK_BUSINESS_PEOPLE}
+    assert not asyncio.run(_holders_of(database.migrator_url, "technician")) & business
+    asyncio.run(_as_before(database.migrator_url))
+    again = asyncio.run(_run(database, keycloak))
+    assert f"technician role removed from {seed.BANK_STOREKEEPER.email}" in again.purchasing
+    assert any(line.startswith(f"role {bank.STOREKEEPER.name} gained") for line in again.purchasing)
+    assert not asyncio.run(_holders_of(database.migrator_url, "technician")) & business
+    # The approver, the asset manager and the admin keep theirs.
+    assert {seed.BANK_APPROVER.email, seed.BANK_ASSET_MANAGER.email} <= asyncio.run(
+        _holders_of(database.migrator_url, "technician")
+    )
+    assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
+
+
+async def _visibility(migrator_url: str) -> tuple[str | None, bool]:
+    conn = await _tenant_conn(migrator_url)
+    try:
+        row = await conn.fetchrow(
+            "SELECT technician_scope, answered_at IS NOT NULL AS answered FROM access_settings"
+            " WHERE tenant_id = $1",
+            seed.BANK.tenant_id,
+        )
+        return (None, False) if row is None else (row["technician_scope"], row["answered"])
+    finally:
+        await conn.close()
+
+
+def test_technician_visibility_is_answered_group_once(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    database, _, first = bank_seeded
+    assert asyncio.run(_visibility(database.migrator_url)) == ("group", True)
+    assert "technician visibility: group" in first.placed
