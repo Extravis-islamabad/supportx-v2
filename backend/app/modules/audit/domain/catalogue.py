@@ -403,6 +403,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("directory.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.removed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.sync_requested", AuditCategory.CONFIGURATION, "integrations"),
+    # D-250: the installation's trusted CA certificates (also on the platform chain).
+    ("trusted_certificate.added", AuditCategory.CONFIGURATION, "integrations"),
+    ("trusted_certificate.removed", AuditCategory.CONFIGURATION, "integrations"),
     # Every use of the supportx-federation account (WP-040, D-118; product owner 2026-11-03).
     ("directory.federation_applied", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_failed", AuditCategory.CONFIGURATION, "integrations"),
@@ -419,6 +422,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("discovery.source_removed", AuditCategory.CONFIGURATION, "discovery"),
     ("discovery.source_restored", AuditCategory.CONFIGURATION, "discovery"),
     ("discovery.source_run_requested", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.pickup_file", AuditCategory.CONFIGURATION, "discovery"),  # D-248, per file
     ("discovery.source_credential_set", AuditCategory.CONFIGURATION, "discovery"),
     ("discovery.source_run_as_role_added", AuditCategory.ACCESS, "discovery"),
     ("discovery.source_run_as_role_removed", AuditCategory.ACCESS, "discovery"),

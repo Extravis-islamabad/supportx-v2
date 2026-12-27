@@ -954,6 +954,9 @@ export const ur: LabelResource = {
   'permission.integrations.manage_identity': 'ڈائریکٹری کنیکٹر سیٹ اپ کریں',
   'permission.integrations.manage_identity.description':
     'Microsoft Entra ID یا Active Directory جوڑیں اور منتخب کریں کہ کون ہم آہنگ ہو۔',
+  'permission.integrations.manage_trusted_certificates': 'قابلِ بھروسا سرٹیفکیٹ سنبھالیں',
+  'permission.integrations.manage_trusted_certificates.description':
+    'وہ CA سرٹیفکیٹ شامل کریں یا ہٹائیں جن پر ہر باہر جانے والا کنکشن بھروسا کرتا ہے۔ صرف انسٹالیشن ایڈمن، چاہے کسی رول میں یہ ہو۔',
   'permission.integrations.view': 'انٹیگریشنز کا کیٹلاگ دیکھیں',
   'permission.integrations.view.description': 'ہر کنیکٹر اور اس کی حالت دیکھیں، انہیں بدلے بغیر۔',
   'permission.knowledge.approve': 'منظوری اور اشاعت',

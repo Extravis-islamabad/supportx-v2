@@ -667,6 +667,14 @@ export {
   type VerifiedDomainAdded,
 } from './domains';
 export {
+  trustedCertificateKeys,
+  useAddTrustedCertificate,
+  useRemoveTrustedCertificate,
+  useTrustedCertificates,
+  type TrustedCertificate,
+  type TrustedCertificates,
+} from './trustedCertificates';
+export {
   useAiSettings,
   useAiCall,
   useAiCalls,
@@ -2209,7 +2217,9 @@ export {
   discoveryKeys,
   targetFields,
   useImportSourceChange,
+  useImportPickupFolders,
   useImportSourceCredential,
+  useImportSourcePickupFiles,
   useImportSourceRunAs,
   useImportSourceRuns,
   useImportSources,
@@ -2218,6 +2228,7 @@ export {
   useSetImportSourceCredential,
   useSetImportSourceRunAsRole,
   type ImportSource,
+  type ImportPickupFile,
   type ImportSourceChange,
   type ImportSourceCredential,
   type ImportSourceCredentialInput,

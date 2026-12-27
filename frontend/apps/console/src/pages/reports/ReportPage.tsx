@@ -442,6 +442,9 @@ function ReportView({ latest }: { latest: Base }) {
                 setGroup(0, value);
               }}
               options={groupable.map((f) => ({ value: f.name, label: words.field(f.name) }))}
+              // VMQA-76: a grouping not among the options (a saved report's, or still loading)
+              // reads as its name, never as its code.
+              labelRender={({ value }) => words.field(String(value))}
               style={{ minWidth: 220 }}
               data-testid="report-group"
             />
@@ -469,6 +472,7 @@ function ReportView({ latest }: { latest: Base }) {
                 onChange={(value?: string) => {
                   setGroup(1, value);
                 }}
+                labelRender={({ value }) => words.field(String(value))}
                 options={groupable
                   // A date may come twice, with two buckets (a weekday by hour, S4b).
                   .filter((f) => f.name !== group.field || isDate(f.name))
@@ -630,6 +634,16 @@ function ReportView({ latest }: { latest: Base }) {
               })}
               style={{ marginBottom: SPACE.xs }}
               data-testid="report-periods-capped"
+            />
+          )}
+          {/* D-253: never a silent zero: assets with no price are counted out loud. */}
+          {result.unpriced != null && result.unpriced > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              message={t('reports.unpriced', { count: result.unpriced })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-unpriced"
             />
           )}
           {(result.withheld_groups > 0 || result.totals_withheld) && (

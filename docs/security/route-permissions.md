@@ -614,11 +614,13 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/discovery/sources` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
 | POST | `/api/v1/discovery/sources` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/pickup-folders` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | DELETE | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | GET | `/api/v1/discovery/sources/{source_id}` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
 | PUT | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | GET | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | PUT | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/pickup-files` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
 | POST | `/api/v1/discovery/sources/{source_id}/restore` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | GET | `/api/v1/discovery/sources/{source_id}/run-as` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | DELETE | `/api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
@@ -919,6 +921,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/integrations/mailboxes/{mailbox_id}/waiting/discard` | `integrations.manage_email` or `mailboxes.manage` | integrations.manage_email: all; mailboxes.manage: all | - |
 | POST | `/api/v1/integrations/mailboxes/{mailbox_id}/waiting/release` | `integrations.manage_email` or `mailboxes.manage` | integrations.manage_email: all; mailboxes.manage: all | - |
 | GET | `/api/v1/integrations/oauth/callback` | `integrations.manage_email` or `mailboxes.manage` | integrations.manage_email: all; mailboxes.manage: all | - |
+| GET | `/api/v1/integrations/trusted-certificates` | `integrations.manage_trusted_certificates` | integrations.manage_trusted_certificates: all | - |
+| POST | `/api/v1/integrations/trusted-certificates` | `integrations.manage_trusted_certificates` | integrations.manage_trusted_certificates: all | - |
+| DELETE | `/api/v1/integrations/trusted-certificates/{certificate_id}` | `integrations.manage_trusted_certificates` | integrations.manage_trusted_certificates: all | - |
 | GET | `/api/v1/knowledge/approvals/count` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
@@ -2428,6 +2433,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `incidents.view_costs` | all | all |
 | tenant_admin | `integrations.manage_email` | all | all |
 | tenant_admin | `integrations.manage_identity` | all | all |
+| tenant_admin | `integrations.manage_trusted_certificates` | all | all |
 | tenant_admin | `integrations.view` | all | all |
 | tenant_admin | `knowledge.approve` | all | all |
 | tenant_admin | `knowledge.create` | all | all |

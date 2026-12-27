@@ -371,8 +371,11 @@ async def ensure_assets(  # noqa: PLR0913 - the seed's inputs, explicit
     *,
     seeder: uuid.UUID,
     clashes: list[str] | None = None,
+    centres: Mapping[str, str] | None = None,
 ) -> int:
     """Products, assets, a holder, a component, a loan and a group. Returns things made now.
+
+    `centres` (BID-055 seeds): cost centre IDs by code; a new asset is made charged to its own.
 
     `seeder`: the person the seed acts as (its assets are the ones they made). `clashes` gets
     the refs whose serial someone else's asset already holds: those are never made or touched.
@@ -407,6 +410,11 @@ async def ensure_assets(  # noqa: PLR0913 - the seed's inputs, explicit
                 "purchase_price": spec.price,
                 "currency": "USD",
                 "description": spec.description,
+                **(
+                    {"cost_centre_id": centres[charged_to(spec.ref)]}
+                    if centres and charged_to(spec.ref) in centres
+                    else {}
+                ),
             },
             idempotency=seed_key("asset", spec.ref),
         )
@@ -710,3 +718,83 @@ async def ensure_scans(api: Api, record: Callable[..., Any], *, seeder: uuid.UUI
     await record(row["id"], 9, result="ok", scan_type="hardware", changes=[SCAN_DISK])
     await record(row["id"], 2, result="failed", failure_reason="unreachable")
     return 2
+
+
+# --- cost centres and sites on the seed's own assets (BID-055 seeds; the coordinator, 12-26) ---
+
+# (code, English, Arabic, Urdu, whose budget): two cost centres, so "Assets by financial owner"
+# and the cost-centre reports show more than one row.
+SHOWCASE_COST_CENTRES = (
+    ("SX-IT", "IT services", "خدمات تقنية المعلومات", "آئی ٹی سروسز", "it"),
+    ("SX-FIN", "Finance and administration", "المالية والإدارة", "مالیات اور انتظامیہ", "finance"),
+)
+# Each seeded asset's cost centre (by the seed's ref); the rest are IT's.
+CHARGED_TO = {"SX-LAP-001": "SX-FIN", "SX-PRN-001": "SX-FIN"}
+
+
+async def ensure_cost_centres(
+    api: Api, seed_key: Callable[..., str], owners: Mapping[str, uuid.UUID]
+) -> tuple[dict[str, str], int]:
+    """The showcase's two cost centres once (by code, any case): their IDs, and how many are new.
+
+    `owners`: "it" and "finance", who answer for each budget (the financial owners).
+    """
+    have = {
+        c["code"].casefold(): str(c["id"])
+        for c in await api.call("GET", "/api/v1/organization/cost-centres")
+    }
+    made = 0
+    for code, en, ar, ur, whose in SHOWCASE_COST_CENTRES:
+        if code.casefold() in have:
+            continue
+        row = await api.call(
+            "POST",
+            "/api/v1/organization/cost-centres",
+            json={
+                "code": code,
+                "names": {"en": en, "ar": ar, "ur": ur},
+                "owner_id": str(owners[whose]),
+            },
+            idempotency=seed_key("cost_centre", code),
+        )
+        have[code.casefold()] = str(row["id"])
+        made += 1
+    return {code: have[code.casefold()] for code, *_ in SHOWCASE_COST_CENTRES}, made
+
+
+def charged_to(ref: str) -> str:
+    """The cost centre code a seeded asset is charged to."""
+    return CHARGED_TO.get(ref, "SX-IT")
+
+
+async def ensure_owners_and_sites(
+    api: Api,
+    sites: Mapping[str, str],
+    centres: Mapping[str, str],
+    *,
+    seeder: uuid.UUID,
+) -> int:
+    """A cost centre and a site on the seed's own assets that lack one; how many were filled.
+
+    New assets get theirs when made (`ensure_assets`), so on a new stack this finds nothing: it is
+    for a stack seeded before cost centres were. Only an empty field is filled, with the asset's
+    version: a value a person set is never changed, and an asset someone else made is never
+    touched (`seen` finds the seed's own by serial and creator).
+    """
+    own = await seen(api, seeder)
+    filled = 0
+    for spec in ASSETS:
+        row = own.rows.get(spec.ref)
+        if row is None:
+            continue
+        fill: dict[str, str] = {}
+        centre = centres.get(charged_to(spec.ref))
+        if row.get("cost_centre_id") is None and centre is not None:
+            fill["cost_centre_id"] = centre
+        if row.get("site_id") is None and sites.get(spec.site):
+            fill["site_id"] = sites[spec.site]
+        if not fill:
+            continue
+        await api.call("PATCH", f"{BASE}/{row['id']}", json=fill, version=row["version"])
+        filled += 1
+    return filled

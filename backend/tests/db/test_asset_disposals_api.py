@@ -54,7 +54,9 @@ async def test_disposing_records_how_and_moves_the_asset_in_one_step(world: Worl
     states = await _states(world, a)
     asset = await _retired(world, "Old laptop")
     done = await _dispose(
-        world, asset, {**RECORD, "cost": "12.50", "currency": "PKR", "approved_by": str(a.admin)}
+        world,
+        asset,
+        {**RECORD, "cost": "12.50", "currency": "USD", "approved_by": str(a.admin)},  # base (D-253)
     )
     assert done.status_code == 200, done.text
     record = done.json()
@@ -201,3 +203,11 @@ async def test_disposing_asks_about_fitted_components_first(world: World) -> Non
     assert gone["state_id"] == states["disposed"]
     record = await world.call("GET", f"{BASE}/{shelf['id']}/disposal", a, a.admin)
     assert record.json()["reason"] == RECORD["reason"]
+
+
+async def test_d253_a_disposal_cost_is_in_the_base_currency(world: World) -> None:
+    """D-253 (Haider 12-26): the disposal cost counts in the total cost of ownership."""
+    asset = await _retired(world, "D-253 disposal")
+    refused = await _dispose(world, asset, {**RECORD, "cost": "5.00", "currency": "PKR"})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["errors"][0]["code"] == "asset_currency_not_base"

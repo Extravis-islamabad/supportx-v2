@@ -45,6 +45,7 @@ from app.modules.assets.domain.assets import (
     tag_counter_key,
 )
 from app.modules.assets.domain.catalogue import AssetStateCategory, Problem, amount_problems
+from app.modules.assets.domain.currency import money_currency_problems
 from app.modules.assets.domain.financials import (
     COST_CENTRE_MAX,
     GL_CODE_MAX,
@@ -75,6 +76,7 @@ from app.modules.identity_access import (
 )
 from app.modules.licensing import LimitKey, reserve_capacity
 from app.modules.organization import (
+    base_currency,
     cost_centre_problem,
     cost_centre_refs,
     existing_unit_ids,
@@ -332,6 +334,31 @@ def _salvage_problems(cleaned: Mapping[str, Any], current: Asset | None) -> list
     if after("purchase_price") is None and after("purchase_tax") is None:
         return []
     return terms_problems(None, salvage, cost)
+
+
+_PRICES = ("purchase_price", "purchase_tax")
+
+
+async def currency_problems(
+    session: AsyncSession,
+    cleaned: Mapping[str, Any],
+    row: Asset | None = None,
+    *,
+    received: bool = False,
+) -> list[Problem]:
+    """D-253 for an asset's purchase money (see `money_currency_problems`)."""
+    if "currency" not in cleaned and not any(cleaned.get(k) is not None for k in _PRICES):
+        return []
+    return money_currency_problems(
+        await base_currency(session),
+        cleaned,
+        before_currency=row.currency if row else None,
+        before_prices=frozenset(
+            k for k in _PRICES if row is not None and getattr(row, k) is not None
+        ),
+        prices=_PRICES,
+        received=received,
+    )
 
 
 def _refuse(problems: Sequence[Problem]) -> None:
@@ -832,6 +859,7 @@ async def _create(  # noqa: PLR0913 - the values, and how the asset came to be
     await ensure_defaults(session)
     cleaned, problems = _clean(values)
     problems += _salvage_problems(cleaned, None)
+    problems += await currency_problems(session, cleaned, received=receipt is not None)
     if "name" not in cleaned and not any(p.field == "name" for p in problems):
         problems.append(Problem("name", "required"))
     product = None
@@ -944,6 +972,7 @@ async def update_asset(  # noqa: PLR0913 - the If-Match and the source
         problems.append(Problem("reason", "required"))
     problems += await _product_change(session, cleaned)
     problems += _salvage_problems(cleaned, row)
+    problems += await currency_problems(session, cleaned, row)
     if "tag" in cleaned and cleaned["tag"] is None:
         problems.append(Problem("tag", "required"))  # a tag, once given, stays (AST-008)
     problems += await _link_problems(session, cleaned, row)

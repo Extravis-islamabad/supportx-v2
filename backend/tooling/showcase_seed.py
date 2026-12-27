@@ -92,6 +92,7 @@ from tooling import showcase_cmdb as cmdb
 from tooling import showcase_history as history
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_procurement as procurement
+from tooling import showcase_software as software
 from tooling.keycloak_theme import admin_token
 
 # Every module's tables on the shared metadata before ensure_tenant seeds the catalog: its items
@@ -308,6 +309,7 @@ class Step(StrEnum):
     AUDIT = "audit"
     SCANS = "scans"
     CMDB = "cmdb"
+    SOFTWARE = "software"  # VMQA-85: categories and titles, each with its maker
     PO_NUMBERING = "po_numbering"
     PURCHASING = "purchasing"
     # D-242: Northwind's own data (PKR, its roles, cost centres, products, Dell contract).
@@ -401,12 +403,16 @@ SHOWCASE = Profile(
 # real person), each with their job on their profile; console users all (staff screens).
 _B = bank.DOMAIN
 BANK_ADMIN = SignIn(f"admin@{_B}", "Hina", "Rashid", ("tenant_admin", "technician"))
-BANK_BUYER = SignIn(f"buyer@{_B}", "Usman", "Siddiqui", ("technician",))
+# Haider 12-27: the buyer, storekeeper, contract manager and finance work only in purchasing,
+# stores, contracts and finance: no technician role (their custom roles open the console, D-129,
+# and they raise their own requests in the portal like anyone). See bank.drop_technician.
+BANK_BUYER = SignIn(f"buyer@{_B}", "Usman", "Siddiqui", ())
 BANK_APPROVER = SignIn(f"approver@{_B}", "Mariam", "Javed", ("technician",))
-BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ("technician",))
+BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ())
 BANK_ASSET_MANAGER = SignIn(f"assets@{_B}", "Sadia", "Pervez", ("technician",))
-BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ("technician",))
-BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ("technician",))
+BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ())
+BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ())
+BANK_BUSINESS_PEOPLE = (BANK_BUYER, BANK_STOREKEEPER, BANK_CONTRACT_MANAGER, BANK_FINANCE)
 _IT, _PROC, _FIN = "Information technology", "Procurement", "Finance"
 BANK = Profile(
     slug="bank",
@@ -1340,6 +1346,17 @@ async def ensure_placements(
             version=current["version"],
         )
         done.append("session limits")
+    # Haider 12-27: what technicians see, answered "group" (the default that applies anyway)
+    # while nobody has answered it, so the admin pages stop asking. An answer someone gave stays.
+    visibility = await api.call("GET", "/api/v1/access-settings")
+    if visibility.get("answered_at") is None:
+        await api.call(
+            "PUT",
+            "/api/v1/access-settings",
+            json={"technician_scope": "group"},
+            version=visibility["version"],
+        )
+        done.append("technician visibility: group")
     return done
 
 
@@ -1775,6 +1792,7 @@ class Report:
     cmdb: int = 0  # CI types, CIs, relationships, views, subscribers, a rule (showcase_cmdb)
     po_numbering: bool = False  # D-234: PO-YYYY-NNNN saved now
     purchasing: list[str] = field(default_factory=list)  # roles, vendors, contracts (WP-065)
+    software: list[str] = field(default_factory=list)  # categories, makers, titles (VMQA-85)
     history: list[str] = field(default_factory=list)  # what the history step made and moved
     # One line per record the history made now (RUN_NOTES_HEADER's columns), for the run notes.
     history_records: list[str] = field(default_factory=list, repr=False)
@@ -1893,7 +1911,17 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 admin, str(signed_in[profile.admin.email]), profile
             )
         if Step.ASSETS in steps:
-            report.assets = await assets.ensure_assets(
+            # BID-055 seeds: two cost centres with their financial owners, before the assets,
+            # so each new asset is made charged to its own (and keeps the seed's version).
+            centres, made_centres = await assets.ensure_cost_centres(
+                admin,
+                profile.key,
+                {
+                    "it": signed_in[profile.admin.email],
+                    "finance": signed_in[profile.purchasing_people[procurement.FINANCE].email],
+                },
+            )
+            report.assets = made_centres + await assets.ensure_assets(
                 admin,
                 profile.key,
                 sites,
@@ -1901,6 +1929,11 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
                 signed_in[profile.new_starter.email],
                 seeder=signed_in[profile.admin.email],
                 clashes=report.asset_clashes,
+                centres=centres,
+            )
+            # A stack seeded before cost centres: fill the seed's own assets that lack one.
+            report.assets += await assets.ensure_owners_and_sites(
+                admin, sites, centres, seeder=signed_in[profile.admin.email]
             )
         if Step.STOCK in steps:
             report.stock = await assets.ensure_stock(
@@ -1926,6 +1959,9 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
             report.cmdb = await cmdb.ensure_cmdb(
                 admin, profile.key, sites, groups, seeder=signed_in[profile.admin.email]
             )
+        if Step.SOFTWARE in steps:
+            # VMQA-85: Software > Categories and Titles with something to show (add-only).
+            report.software = await software.ensure_software(admin, profile.key)
         if Step.PO_NUMBERING in steps:
             report.po_numbering = await ensure_po_numbering(admin)
         if Step.PURCHASING in steps:
@@ -1957,6 +1993,9 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
             if await bank.ensure_settings(admin):
                 report.purchasing.append("settings: PKR, Asia/Karachi")
             report.purchasing += await bank.ensure_roles(admin, profile.key, holders)
+            report.purchasing += await bank.drop_technician(
+                admin, {p.email: signed_in[p.email] for p in BANK_BUSINESS_PEOPLE}
+            )
             report.purchasing += await bank.ensure_cost_centres(
                 admin, profile.key, holders[procurement.FINANCE]
             )
