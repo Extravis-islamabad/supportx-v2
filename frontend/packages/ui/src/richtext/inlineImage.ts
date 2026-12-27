@@ -103,9 +103,4 @@ export function insertImages(
   return true;
 }
 
-/** File IDs of the inline images in editor HTML (to attach the drafts when saving). */
-export function inlineImageIds(html: string): string[] {
-  return [...html.matchAll(/<img[^>]*\bdata-file-id="([0-9a-fA-F-]{36})"/g)].flatMap((m) =>
-    m[1] === undefined ? [] : [m[1]],
-  );
-}
+export { inlineImageIds } from './inlineImageIds';

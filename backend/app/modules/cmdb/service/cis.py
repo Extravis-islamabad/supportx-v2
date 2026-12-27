@@ -1154,15 +1154,18 @@ async def sync_create(
     )
 
 
-async def sync_update(
+async def sync_update(  # noqa: PLR0913 - the record, its changes and how they are said
     session: AsyncSession,
     record: Ci,
     changes: Mapping[str, Any],
     *,
     source: Source,
     stamp_as: AttributeSource = AttributeSource.ASSET_SYNC,
+    extra: Sequence[Change] = (),
 ) -> Ci:
     """Change a CI's attributes by the sync identity (core fields and `custom.<key>` values).
+
+    `extra`: history lines of the caller's own, saying why (the MonetX import's restore, 0252).
 
     The same save as a person's (checks, metadata's custom rules, history, version, event), with
     the changed attributes stamped `asset_sync`. The caller decided what wins (domain/sync.py).
@@ -1190,6 +1193,7 @@ async def sync_update(
         columns=columns,
         source=source,
         stamp_as=stamp_as,
+        extra=extra,
     )
 
 
@@ -1261,18 +1265,24 @@ async def from_assets(  # noqa: PLR0913 - the assets and the CIs' shared fields,
 # --- picker (REQ-CMDB-031) ------------------------------------------------------------------------
 
 
-async def picker(
+async def picker(  # noqa: PLR0913 - the reader, then keyword-only filters
     session: AsyncSession,
     subject: Subject,
     *,
     search: str | None,
     type_id: uuid.UUID | None,
     limit: int = 20,
+    include_end_of_life: bool = False,
 ) -> list[Ci]:
-    """CIs to choose from: what the person may see, end-of-life ones left out if the tenant says."""
+    """CIs to choose from: what the person may see, end-of-life ones left out if the tenant says.
+
+    `include_end_of_life`: the merge's duplicate picker (R5-8) offers retired CIs too, since a
+    retired duplicate is exactly what a merge clears away. It widens the setting, never the
+    reader's scope (`visible_rows`).
+    """
     settings = await get_settings(session)
     rows = visible_rows(subject)
-    if settings.exclude_eol_from_pickers:
+    if settings.exclude_eol_from_pickers and not include_end_of_life:
         rows = rows.where(
             Ci.state_id.in_(
                 select(CiState.id).where(CiState.category == domain.CiStateCategory.ACTIVE.value)

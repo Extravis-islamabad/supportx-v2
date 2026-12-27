@@ -2,11 +2,12 @@
 
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
-from app.modules.integrations.domain.directory import AttributeMapping
+from app.modules.integrations.domain.directory import AttributeMapping, group_batches
 from app.modules.integrations.infra.graph_directory import (
     DELTA_EXPIRED,
     GRAPH_SCOPE,
@@ -129,4 +130,35 @@ async def test_group_members_come_by_delta_and_only_real_ids_reach_the_filter() 
     assert removed == [bob]
     assert await client.group_names("fin") == [(finance, "Finance")]
     assert await client.group_names(graph_id()) == []
+    await client.close()
+
+
+async def test_group_delta_uses_graphs_eq_or_filter_and_refuses_more_than_fifty() -> None:
+    fake = FakeDirectory()
+    ada = fake.add_user(mail="ada@alpha.test")
+    groups = [fake.add_group(f"G{n:03}", [ada]) for n in range(120)]
+    client = await _client(fake)
+    found: list[str] = []
+    for batch in group_batches(groups):
+        items, link = await _all(client.groups(None, batch))
+        assert link is not None  # each batch has its own delta link
+        found += [i["id"] for i in items]
+        sent = parse_qs(urlsplit(str(fake.requests[-1].url)).query)["$filter"][0]
+        assert " in (" not in sent
+        assert sent.count(" or ") == len(batch) - 1
+    assert sorted(found) == sorted(groups)
+    assert [len(b) for b in group_batches(groups)] == [50, 50, 20]
+    with pytest.raises(ValueError, match="at most 50"):
+        client.groups(None, groups[:51])
+    await client.close()
+
+
+async def test_a_batch_with_no_real_id_reads_no_group_at_all() -> None:
+    fake = FakeDirectory()
+    fake.add_group("Finance", [fake.add_user(mail="ada@alpha.test")])
+    client = await _client(fake)
+    before = len(fake.requests)
+    items, link = await _all(client.groups(None, ["x') or true or ('"]))
+    assert (items, link) == ([], None)
+    assert len(fake.requests) == before  # an empty filter would have read every group
     await client.close()

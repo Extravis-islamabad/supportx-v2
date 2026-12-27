@@ -425,7 +425,9 @@ async def set_enabled(
     workflow.version += 1
     if workflow.service_identity_id is not None:
         # Deactivated, never deleted: history keeps its name (lane B's conditions).
-        await set_service_identity_active(session, workflow.service_identity_id, active=enabled)
+        await set_service_identity_active(
+            session, workflow.service_identity_id, active=enabled, source="workflow"
+        )
     await session.flush()
     await _changed(session, workflow, "enabled" if enabled else "disabled")
     return workflow
@@ -574,7 +576,9 @@ async def delete_workflow(
     workflow.enabled = False
     workflow.version += 1
     if was_enabled and workflow.service_identity_id is not None:  # as switching it off does
-        await set_service_identity_active(session, workflow.service_identity_id, active=False)
+        await set_service_identity_active(
+            session, workflow.service_identity_id, active=False, source="workflow"
+        )
     await session.flush()
     await record_event(
         session,

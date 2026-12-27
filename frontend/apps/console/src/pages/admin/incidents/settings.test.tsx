@@ -428,7 +428,7 @@ describe('Admin › Incidents', () => {
             ...fakeIncidentCatalogue(),
             transitions: [
               {
-                action: 'pause',
+                action: 'hold',
                 from_status: 'in_progress',
                 lifecycle: 'incident',
                 reason_list: null,

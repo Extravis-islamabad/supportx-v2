@@ -1,4 +1,4 @@
-"""Freeze and maintenance windows over HTTP (WP-045c; REQ-CHG-073..077; ADR-042; D-156).
+"""Freeze and maintenance windows over HTTP (WP-045c; partial REQ-CHG-073..077; ADR-042; D-156).
 
 Real PostgreSQL with RLS. Windows are the change manager's and administrators'; a technician
 reads them but never changes them. A new freeze blocks and a maintenance window warns (D-156
@@ -137,7 +137,14 @@ async def test_a_window_checks_its_own_values(world: World) -> None:
     assert "site_not_found" in unknown_site.text
 
 
-async def test_req_chg_077_a_blocking_freeze_refuses_the_change_s_window_with_why(
+# partial REQ-CHG-076: covers criteria 1, 2, 3; missing: criterion 1: calendar-drag path not tested;
+#   criterion 2: 'overrides freeze' marker on the change not asserted (only
+#   passed_window_ids/history field); criterion 3: audit row asserted by outcome only, not its
+#   user/window/reason (also: schedule.test.tsx:: a window in a blocking freeze is refused, and
+#   without the ov; test_change_windows_api.py::
+#   test_the_freeze_override_is_decided_at_its_scope_audited_and_in_history;
+#   test_change_windows_api.py:: test_a_technician_without_the_permission_cannot_pass_a_freeze)
+async def test_a_blocking_freeze_refuses_the_change_s_window_with_why(
     world: World,
 ) -> None:
     a = world.a
@@ -161,6 +168,9 @@ async def test_req_chg_077_a_blocking_freeze_refuses_the_change_s_window_with_wh
     assert problem(downtime) == (409, "change_window_blocked"), downtime.text
 
 
+# unproven REQ-CHG-075: Only an enum-label mapping cites it. AC1 (next occurrence shown in tenant
+#   time zone), AC2 (service-scoped freeze ignores other services; only group scope is tested) and
+#   AC3 ('type is normal' condition lets a standard change through) have no test.
 async def test_d156_c_a_weekly_freeze_blocks_every_week(world: World) -> None:
     a = world.a
     await a_window(
@@ -179,6 +189,14 @@ async def test_d156_c_a_weekly_freeze_blocks_every_week(world: World) -> None:
     assert afternoon.status_code == 200, afternoon.text
 
 
+# partial REQ-CHG-077: covers criteria 1; missing: The test once named for 077
+#   (test_a_blocking_freeze_refuses_the_change_s_window_with_why) tests a freeze block, not
+#   maintenance windows. AC1 is only partly covered: an outside-maintenance conflict is asserted,
+#   but the setting is tenant-wide or scoped by group, not 'must fall in a maintenance window' on a
+#   change type. AC2 (maintenance windows shown as a calendar layer) is not tested:
+#   calendar.test.tsx shows only the freeze layer. (also: test_change_windows_api.py::
+#   test_d156_the_tenant_can_make_outside_maintenance_block; test_change_windows_domain.py::
+#   test_d156_b_outside_every_maintenance_window_is_a_warning)
 async def test_conflicts_list_the_freeze_the_maintenance_window_and_why(world: World) -> None:
     a = world.a
     sat = SOON + timedelta(days=12, hours=22)  # far from the other tests' times
@@ -282,6 +300,10 @@ async def test_the_freeze_override_is_decided_at_its_scope_audited_and_in_histor
     assert "refused" in outcomes  # the refused attempt is audited too
 
 
+# partial REQ-CHG-038: covers criteria 2, 4; missing: AC1 opening the change manager role and
+#   reading its permissions via the admin API/UI not tested (only domain grant catalogue tests); AC3
+#   a change-manager-only user moving a change to closure not tested; AC4 only that change_manager
+#   is listed among built-in roles (also: test_access_api.py:: test_roles_lifecycle_with_etags)
 async def test_a_technician_without_the_permission_cannot_pass_a_freeze(world: World) -> None:
     a = world.a
     item = await a_group_change(world, a)
@@ -457,6 +479,9 @@ async def test_d156_the_tenant_can_make_outside_maintenance_block(world: World) 
         assert await switch(CHG, on=False) == 200
 
 
+# partial REQ-CHG-067: covers criteria 3; missing: criteria 1-2 (live move/approval marker on open
+#   calendars) not tested; criterion 3 only shows a user without changes.view gets 403, not a scoped
+#   technician excluded from an out-of-scope change
 async def test_the_calendar_lists_the_changes_you_may_see_in_a_range(world: World) -> None:
     """WP-045c S3: implementation windows and planned downtimes in [start, end), visible only."""
     a = world.a
@@ -564,6 +589,9 @@ async def _freeze_gb(world: World, org: Org, name: str, start: datetime) -> dict
     )
 
 
+# partial REQ-CHG-055: covers criteria 2; missing: criterion 1 (every eCAB member notified on all
+#   channels) and 3 (review stage has a CAB review level by default) not tested; criterion 2 only
+#   with the member-less default eCAB routed to an admin, not 'any one of several members'
 async def test_d156_an_emergency_change_in_a_freeze_is_saved_and_its_cab_passes_it(
     world: World,
 ) -> None:
@@ -648,6 +676,10 @@ async def test_d156_a_normal_change_in_a_freeze_is_still_refused(world: World) -
     assert problem(refused) == (409, "change_window_blocked"), refused.text
 
 
+# partial REQ-CHG-074: covers criteria 1; missing: criterion 1 only shows a later freeze then holds
+#   the change (on start), not a conflict appearing within 1 s; criterion 2 ('no conflicts found' +
+#   time) not tested; criterion 3 resolve-on-both-sides only tested between releases in
+#   test_release_conflicts_api.py, not live
 async def test_d156_a_freeze_added_after_the_cab_passed_another_still_holds_the_change(
     world: World,
 ) -> None:

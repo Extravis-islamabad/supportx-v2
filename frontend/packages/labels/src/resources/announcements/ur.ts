@@ -63,6 +63,7 @@ export const ur: LabelResource = {
   'announcements.more': 'مزید دکھائیں',
   'announcements.new': 'نیا اعلان',
   'announcements.none_live': 'اس وقت کوئی اعلان نہیں ہے۔',
+  'announcements.none_live_hint': 'جب سروس ڈیسک کوئی خبر یا بندش شائع کرے گا، یہاں نظر آئے گی۔',
   'announcements.none_yet': 'ابھی کوئی اعلان نہیں۔',
   'announcements.one': 'اعلان',
   'announcements.published_on': '{{time}} کو شائع ہوا',

@@ -18,6 +18,15 @@ export function moneyText(
   return new Intl.NumberFormat(intlLocale, options).format(Number(amount));
 }
 
+/**
+ * The currency an amount is shown in (R5-UX-42): the first one known of the item's (with a
+ * price shown), the request's (with its estimate) and the tenant's base. One helper for every
+ * place that shows money, so none shows an amount without its currency.
+ */
+export function currencyOf(...candidates: (string | null | undefined)[]): string | null {
+  return candidates.find((c): c is string => typeof c === 'string' && c.trim() !== '') ?? null;
+}
+
 /** "40.00 per month" for a recurring price, the amount alone when once (REQ-CAT-020 AC2). */
 export function periodText(t: Translate, amount: string, period: string | null | undefined) {
   return period != null && period !== 'once'

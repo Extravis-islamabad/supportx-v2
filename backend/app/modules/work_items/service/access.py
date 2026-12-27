@@ -474,6 +474,18 @@ RELEASE_FIELDS: Mapping[str, FilterField] = {
         ),
         FieldType.BOOLEAN,
     ),
+    # Ended after its planned end (QA 12-14 R4-20): with `deployed_on_time`, the deployments
+    # that can be judged at all. One with no scheduled end is neither on time nor late.
+    "deployed_late": FilterField(
+        _deployment(
+            and_(
+                WorkItemStageSchedule.actual_end.is_not(None),
+                WorkItemStageSchedule.scheduled_end.is_not(None),
+                WorkItemStageSchedule.actual_end > WorkItemStageSchedule.scheduled_end,
+            )
+        ),
+        FieldType.BOOLEAN,
+    ),
     "stage_overdue": FilterField(_OVERDUE_STAGE, FieldType.BOOLEAN),
     "approval_turnaround_seconds": FilterField(_TURNAROUND, FieldType.INTEGER),
 }

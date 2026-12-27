@@ -11,7 +11,9 @@ approval administrators, the record's own requester), so a requester-only manage
 """
 
 import uuid
+from collections.abc import Mapping, Sequence
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -22,6 +24,8 @@ from app.core.database import TenantSession
 from app.modules.audit import AuditNote, RequestFacts, audited
 from app.modules.audit import record as record_audit
 from app.modules.identity_access import Subject, user_contacts
+from app.modules.organization import base_currency
+from app.modules.service_catalog import ItemFace, item_faces
 from app.modules.work_items.api.people import PersonOut, people_out
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain.change_boards import BoardChoice
@@ -238,8 +242,22 @@ class ApprovalOut(BaseModel):
         )
 
 
+class ItemFaceOut(BaseModel):
+    """The catalogue item a request is for, as its card shows it (names by language, icon)."""
+
+    names: dict[str, str]
+    icon: str | None = None
+
+    @classmethod
+    def of(cls, face: ItemFace) -> "ItemFaceOut":
+        return cls(names=dict(face.names), icon=face.icon)
+
+
 class PendingApprovalOut(BaseModel):
-    """An approval waiting for you, with the request's summary (REQ-SR-025)."""
+    """An approval waiting for you, with the request's summary (REQ-SR-025).
+
+    `created_at` is when it started waiting for you (the inbox's waiting time).
+    """
 
     approval_id: uuid.UUID
     approval_version: int
@@ -257,6 +275,53 @@ class PendingApprovalOut(BaseModel):
     )
     state: rules.ApprovalState = rules.ApprovalState.PENDING
     decided_at: datetime | None = None
+    # Haider's portal pass (12-15): what the card shows. A request's item and, by D-184, the
+    # approver's own request's estimate (this list holds only the caller's own approvals, never a
+    # sibling's). Waiting: the estimate at submission; decided: the estimate as approved (D-189)
+    # when there is one. Base currency (D-164). Null for types without an item or a price.
+    item: ItemFaceOut | None = None
+    estimate: Decimal | None = Field(default=None, description="Base currency (D-164).")
+    estimate_period: str | None = Field(default=None, description="once, month or year.")
+    currency: str | None = Field(default=None, description="With an estimate: the base currency.")
+
+
+async def pending_out(
+    session: TenantSession, found: Sequence[service.PendingApproval], *, decided: bool
+) -> list[PendingApprovalOut]:
+    """The inbox rows: one read for the items' faces, one for the currency."""
+    item_ids = sorted({p.record.catalog_item_id for p in found if p.record.catalog_item_id})
+    faces: Mapping[uuid.UUID, ItemFace] = await item_faces(session, item_ids)
+    priced = any(p.record.estimated_cost is not None for p in found)
+    currency = await base_currency(session) if priced else None
+    rows: list[PendingApprovalOut] = []
+    for p in found:
+        r, a = p.record, p.approval
+        approved = decided and r.approved_estimate is not None
+        amount = r.approved_estimate if approved else r.estimated_cost
+        period = r.approved_estimate_period if approved else r.estimate_period
+        face = faces.get(r.catalog_item_id) if r.catalog_item_id else None
+        rows.append(
+            PendingApprovalOut(
+                approval_id=a.id,
+                approval_version=a.version,
+                record_id=r.id,
+                display_id=r.display_id,
+                subject=r.subject,
+                requester_id=r.requester_id,
+                on_behalf_of_id=r.on_behalf_of_id,
+                catalog_item_id=r.catalog_item_id,
+                comments_required=a.comments_required,
+                created_at=a.created_at,
+                origin=rules.ApproverOrigin(a.origin),
+                state=rules.ApprovalState(a.state) if decided else rules.ApprovalState.PENDING,
+                decided_at=a.decided_at if decided else None,
+                item=ItemFaceOut.of(face) if face else None,
+                estimate=amount,
+                estimate_period=period if amount is not None else None,
+                currency=currency if amount is not None else None,
+            )
+        )
+    return rows
 
 
 class ApprovalsOut(BaseModel):
@@ -328,22 +393,7 @@ def add_approval_routes(router: APIRouter, wtype: WorkItemType, *, withdraw: boo
         found = await service.mine(session, subject, wtype)
         names = {p for f in found for p in (f.record.requester_id, f.record.on_behalf_of_id) if p}
         return MyApprovalsOut(
-            items=[
-                PendingApprovalOut(
-                    approval_id=p.approval.id,
-                    approval_version=p.approval.version,
-                    record_id=p.record.id,
-                    display_id=p.record.display_id,
-                    subject=p.record.subject,
-                    requester_id=p.record.requester_id,
-                    on_behalf_of_id=p.record.on_behalf_of_id,
-                    catalog_item_id=p.record.catalog_item_id,
-                    comments_required=p.approval.comments_required,
-                    created_at=p.approval.created_at,
-                    origin=rules.ApproverOrigin(p.approval.origin),
-                )
-                for p in found
-            ],
+            items=await pending_out(session, found, decided=False),
             people=people_out(await user_contacts(session, sorted(str(n) for n in names))),
         )
 
@@ -353,24 +403,7 @@ def add_approval_routes(router: APIRouter, wtype: WorkItemType, *, withdraw: boo
         found = await service.decided_by_me(session, subject, wtype)
         names = {p for f in found for p in (f.record.requester_id, f.record.on_behalf_of_id) if p}
         return MyApprovalsOut(
-            items=[
-                PendingApprovalOut(
-                    approval_id=p.approval.id,
-                    approval_version=p.approval.version,
-                    record_id=p.record.id,
-                    display_id=p.record.display_id,
-                    subject=p.record.subject,
-                    requester_id=p.record.requester_id,
-                    on_behalf_of_id=p.record.on_behalf_of_id,
-                    catalog_item_id=p.record.catalog_item_id,
-                    comments_required=p.approval.comments_required,
-                    created_at=p.approval.created_at,
-                    origin=rules.ApproverOrigin(p.approval.origin),
-                    state=rules.ApprovalState(p.approval.state),
-                    decided_at=p.approval.decided_at,
-                )
-                for p in found
-            ],
+            items=await pending_out(session, found, decided=True),
             people=people_out(await user_contacts(session, sorted(str(n) for n in names))),
         )
 

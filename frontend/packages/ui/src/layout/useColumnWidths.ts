@@ -2,6 +2,10 @@ import { useState, type HTMLAttributes } from 'react';
 
 import { useListSetting, useSaveListSetting, type ListKind } from '@supportx/api-client';
 
+import { fitColumns } from './fitColumns';
+
+/** What `fit` leaves free of the pane: the table's own borders and the rounding of widths. */
+const FIT_SLACK = 8;
 import { ResizableHeader, type ResizableHeaderProps } from './ResizableHeader';
 
 /**
@@ -23,6 +27,7 @@ export function useColumnWidths({
   defaults = {},
   label,
   enabled = true,
+  fit,
 }: {
   kind: ListKind;
   viewKey: string;
@@ -35,12 +40,38 @@ export function useColumnWidths({
   enabled?: boolean;
   /** The separator's name for one column, e.g. "Width of Subject: use the arrow keys". */
   label: (key: string) => string;
+  /**
+   * Fit the pane (QA 12-14 R5-UX-18): each column's minimum (its common values whole) and its
+   * share of the room left over; `pane` is the box's width (null until measured) and `extra`
+   * what other columns take (the selection boxes). A width someone dragged is kept.
+   */
+  fit?: {
+    pane: number | null;
+    mins: Readonly<Record<string, number>>;
+    grow?: Readonly<Record<string, number>>;
+    extra?: number;
+  };
 }) {
   const setting = useListSetting(viewKey, enabled, kind);
   const save = useSaveListSetting(kind);
   const [dragged, setDragged] = useState<{ key: string; width: number } | null>(null);
   const saved = new Map((setting.data?.columns ?? []).map((c) => [c.key, c.width ?? null]));
-  const savedWidth = (key: string) => saved.get(key) ?? defaults[key];
+  const fitted =
+    fit === undefined
+      ? null
+      : fitColumns(
+          keys.map((key) => ({
+            key,
+            min: fit.mins[key] ?? defaults[key] ?? 120,
+            grow: fit.grow?.[key] ?? 0,
+            fixed: saved.get(key) ?? undefined,
+          })),
+          // A little slack for the table's borders and rounding (lane C's #956 review: the
+          // columns summed to the pane, yet it scrolled 4 px).
+          fit.pane === null ? null : fit.pane - FIT_SLACK,
+          fit.extra ?? 0,
+        );
+  const savedWidth = (key: string) => saved.get(key) ?? fitted?.widths[key] ?? defaults[key];
   const store = (widths: Map<string, number | null>) => {
     save.mutate({
       viewKey,
@@ -78,6 +109,8 @@ export function useColumnWidths({
           } satisfies ResizableHeaderProps as HTMLAttributes<HTMLElement>),
     /** Any width someone set: "Reset widths" is offered only then. */
     changed: [...saved.values()].some((w) => w !== null),
+    /** With `fit`: the table's width (for `scroll.x`) and whether it must scroll at all. */
+    fitted,
     /** Every column back to its automatic width. */
     reset: () => {
       store(new Map());

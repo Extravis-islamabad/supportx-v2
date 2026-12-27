@@ -92,6 +92,23 @@ async def active_for(
     return next((r for r in rows if _window(r).active_at(at)), None)
 
 
+async def delegate_for(
+    session: AsyncSession, approver: uuid.UUID, *, exclude: frozenset[uuid.UUID] | set[uuid.UUID]
+) -> uuid.UUID | None:
+    """The approver's active, eligible delegate, unless excluded (ADR-060: another record's row).
+
+    The same rule as `route`: never the subject's own side or someone already on the stage, and
+    no chains (a delegate's own delegation is never followed).
+    """
+    delegation = await active_for(session, approver)
+    if delegation is None:
+        return None
+    delegate = delegation.delegate_id
+    if delegate in exclude or not await _eligible(session, delegate):
+        return None
+    return delegate
+
+
 async def route(session: AsyncSession, record: WorkItem, rows: Sequence[WorkItemApproval]) -> None:
     """Send each new request approval to its approver's delegate, when one is active (AC1).
 
@@ -383,6 +400,9 @@ async def move_back(
         )
     )
     for row in rows:
+        if row.work_item_id is None:  # ADR-060: another kind's row goes back the same way
+            await _move_subject_row_back(session, row, delegation.delegator_id)
+            continue
         record = await session.get(WorkItem, row.work_item_id, with_for_update=True)
         if record is None:  # pragma: no cover - the foreign key keeps the record
             continue
@@ -419,6 +439,28 @@ async def move_back(
             subtype=record.type,
         )
     return len(rows)
+
+
+async def _move_subject_row_back(
+    session: AsyncSession, row: WorkItemApproval, delegator: uuid.UUID
+) -> None:
+    """Another kind's row (ADR-060) back to its approver.
+
+    The delegate's link revoked, the inboxes told; the subject's history is its module's.
+    """
+    # Imported here: subject_approvals imports this module (its delegate routing).
+    from app.modules.work_items.service import subject_approvals  # noqa: PLC0415 - see above
+
+    await action_links.revoke_for(session, LINK_OBJECT, row.id)
+    await subject_approvals.subject_event(session, row, "closed")
+    await session.execute(
+        update(WorkItemApproval)
+        .where(WorkItemApproval.id == row.id)
+        .values(approver_id=delegator, on_behalf_of_id=None, version=WorkItemApproval.version + 1)
+        .execution_options(synchronize_session="fetch")
+    )
+    await session.refresh(row)
+    await subject_approvals.subject_event(session, row, "opened")
 
 
 async def expire(session: AsyncSession, now: datetime | None = None) -> int:

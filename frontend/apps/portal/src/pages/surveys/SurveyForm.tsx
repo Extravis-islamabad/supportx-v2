@@ -10,6 +10,8 @@ import {
 import { ruleMatches, type RuleCondition } from '@supportx/forms';
 import { describeError, lengthLimit, useLabel } from '@supportx/ui';
 
+import { surveysOwnWords } from './closedWords';
+
 const TEXT_MAX = 2000; // the server's TEXT_ANSWER_MAX
 
 type Value = SurveyAnswers[string];
@@ -174,7 +176,13 @@ export function SurveyForm({
           showIcon
           style={{ marginBottom: 16 }}
           message={
-            error instanceof ApiError ? describeError(error, t).title : t('errors.internal_error')
+            surveysOwnWords(error) !== null ? (
+              <bdi data-testid={`${testId}-own-words`}>{surveysOwnWords(error)}</bdi>
+            ) : error instanceof ApiError ? (
+              describeError(error, t).title
+            ) : (
+              t('errors.internal_error')
+            )
           }
         />
       )}

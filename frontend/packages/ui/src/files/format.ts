@@ -15,10 +15,12 @@ export function formatSize(bytes: number, locale: string): string {
       }).format(bytes / size);
     }
   }
+  // Bytes in full words (QA-1221-4): the short form has no plural ("402 byte") and in Urdu it
+  // even printed the English word; the long form reads "402 bytes", "402 بائٹس".
   return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit: 'byte',
-    unitDisplay: 'short',
+    unitDisplay: 'long',
   }).format(bytes);
 }
 

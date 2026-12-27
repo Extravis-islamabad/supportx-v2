@@ -39,9 +39,31 @@ def document() -> dict[str, object]:
     }
 
 
+def render(content: dict[str, object]) -> str:
+    """The file's text, exactly as Prettier formats it (two-space indent, one pair per line).
+
+    `json.dumps(indent=...)` put each number on a line of its own, which Prettier then rewrote: a
+    fresh `make labels-json` gave a 666-line diff of layout only (#976, LBL-TOOL-1). Written in
+    the committed layout, a fresh run changes nothing unless the ranges do
+    (tests/test_rtl_ranges_file.py checks it byte for byte).
+    """
+    ranges = content["ranges"]
+    assert isinstance(ranges, list)  # noqa: S101 - our own document()
+    pairs = ",\n".join(f"    [{first}, {last}]" for first, last in ranges)
+    return (
+        "{\n"
+        f'  "//": {json.dumps(content["//"])},\n'
+        f'  "unicode": {json.dumps(content["unicode"])},\n'
+        '  "ranges": [\n'
+        f"{pairs}\n"
+        "  ]\n"
+        "}\n"
+    )
+
+
 def main() -> None:
     """Write the ranges file."""
-    Path(sys.argv[1]).write_text(json.dumps(document(), indent=1) + "\n", encoding="utf-8")
+    Path(sys.argv[1]).write_text(render(document()), encoding="utf-8")
 
 
 if __name__ == "__main__":

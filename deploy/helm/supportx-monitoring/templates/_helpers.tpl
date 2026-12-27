@@ -24,7 +24,7 @@ required: the digest is what is pulled, the tag says which release it is.
 {{- $img := index .root.Values.images .name -}}
 {{- $repo := required (printf "images.%s.repository is required" .name) $img.repository -}}
 {{- if .root.Values.images.registry -}}
-{{- $repo = printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^[^/]+\\.[^/]+/" $repo "") -}}
+{{- $repo = printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^([^/]*[.:][^/]*|localhost)/" $repo "") -}}
 {{- end -}}
 {{- $tag := required (printf "images.%s.tag is required" .name) $img.tag -}}
 {{- if not (regexMatch "^sha256:[0-9a-f]{64}$" (toString $img.digest)) -}}

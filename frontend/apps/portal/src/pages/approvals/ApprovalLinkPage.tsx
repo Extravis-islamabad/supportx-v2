@@ -17,7 +17,9 @@ import { ApiError, useActionLink, usePeekActionLink } from '@supportx/api-client
 import { describeError, lengthLimit, useLabel } from '@supportx/ui';
 
 import { HANDOVER_KEY } from './handover';
+import { LinkLines } from './linkLines';
 import { FORM_COLUMN } from '../formColumn';
+import { useCommentGate } from './useCommentGate';
 
 const COMMENT_MAX = 4000;
 
@@ -70,6 +72,7 @@ export function ApprovalLinkPage() {
   const peek = usePeekActionLink(token);
   const act = useActionLink();
   const [comment, setComment] = useState('');
+  const { box, check, message, clear } = useCommentGate();
   const [isPrivate, setPrivate] = useState(false);
   const [done, setDone] = useState<'approve' | 'reject'>();
   const back = <Link to="/approvals">{t('portal.approvals.title')}</Link>;
@@ -98,8 +101,9 @@ export function ApprovalLinkPage() {
   }
   const summary = peek.data?.summary ?? {};
   const commentsRequired = summary.comments_required === true;
-  const reasonMissing = comment.trim() === '';
   const send = (decision: 'approve' | 'reject') => {
+    // Active buttons (Haider, 12-15): a missing comment is asked for, inline, on the click.
+    if (!check(decision, decision === 'reject' || commentsRequired, comment)) return;
     act.mutate(
       { token, body: { decision, comment: comment.trim() || null, private: isPrivate } },
       {
@@ -114,23 +118,26 @@ export function ApprovalLinkPage() {
       <Typography.Title level={1}>{t('requests.approval_by_link')}</Typography.Title>
       <Card data-testid="approval-link-summary">
         <span dir="ltr">{text(summary.display_id)}</span> · <bdi>{text(summary.subject)}</bdi>
+        <LinkLines lines={summary.lines} testId="approval-link-line" />
       </Card>
       <Form layout="vertical">
         <Form.Item
           label={t('requests.decision_comment')}
           htmlFor="approval-link-comment"
           extra={t('requests.reject_needs_reason')}
-          validateStatus={act.error ? 'error' : undefined}
-          help={act.error ? refusalText(t, act.error) : undefined}
+          validateStatus={act.error || message ? 'error' : undefined}
+          help={act.error ? refusalText(t, act.error) : message}
         >
           <Input.TextArea
             id="approval-link-comment"
             data-testid="approval-link-comment"
+            ref={box}
             value={comment}
             count={lengthLimit(COMMENT_MAX)}
             autoSize={{ minRows: 3 }}
             onChange={(e) => {
               setComment(e.target.value);
+              clear();
             }}
           />
         </Form.Item>
@@ -148,7 +155,6 @@ export function ApprovalLinkPage() {
           type="primary"
           size="large"
           loading={act.isPending}
-          disabled={commentsRequired && reasonMissing}
           onClick={() => {
             send('approve');
           }}
@@ -160,7 +166,6 @@ export function ApprovalLinkPage() {
           danger
           size="large"
           loading={act.isPending}
-          disabled={reasonMissing}
           onClick={() => {
             send('reject');
           }}

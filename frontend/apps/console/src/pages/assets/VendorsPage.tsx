@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Checkbox, Flex, Form, Input, Modal, Popconfirm, Table } from 'antd';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { queryKeys, useVendorChange, useVendors, type Vendor } from '@supportx/api-client';
 import { useTenantChannel } from '@supportx/realtime';
@@ -169,9 +169,10 @@ export function VendorsPage() {
             title: t('settings.name'),
             render: (_: unknown, vendor: Vendor) => (
               <Flex gap={8} align="center">
-                <span data-testid={`vendor-name-${vendor.id}`}>
+                {/* Its own page: its contracts and assets (REQ-PUR-001 AC1). */}
+                <Link to={`/assets/vendors/${vendor.id}`} data-testid={`vendor-name-${vendor.id}`}>
                   <CellText title={vendor.name}>{vendor.name}</CellText>
-                </span>
+                </Link>
                 {!vendor.is_active && (
                   <ToneTag tone="default">{t('assets.record.inactive')}</ToneTag>
                 )}

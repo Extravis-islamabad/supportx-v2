@@ -37,7 +37,7 @@ import {
 import { useKnowledgeLive } from './live';
 import { ArticleFlags, VersionStatusTag } from './tags';
 import { DeleteTopicDialog, TopicDialog } from './TopicDialogs';
-import { articleLanguage, topicName, topicTree, typeName } from './model';
+import { articleLanguage, hasArticleFlags, topicName, topicTree, typeName } from './model';
 
 const SEARCH_DELAY_MS = 300;
 // Views for those who work on articles; readers only have "published".
@@ -312,7 +312,9 @@ export function KnowledgePage() {
               key: 'title',
               title: t('knowledge.field.title'),
               render: (_, row) => (
-                <Space direction="vertical" size={2}>
+                // A block flex box with no wrapper items: the link sits on the row's middle line
+                // like the other cells (R4-25).
+                <Flex vertical gap={2} align="flex-start">
                   <Link
                     to={`/knowledge/articles/${row.id}`}
                     data-testid="kb-row-link"
@@ -320,8 +322,8 @@ export function KnowledgePage() {
                   >
                     {row.title}
                   </Link>
-                  <ArticleFlags flags={row} />
-                </Space>
+                  {hasArticleFlags(row) && <ArticleFlags flags={row} />}
+                </Flex>
               ),
             },
             {

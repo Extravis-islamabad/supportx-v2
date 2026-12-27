@@ -59,17 +59,19 @@ export function fromTree(tree: Record<string, unknown> | null | undefined): Cond
 }
 
 /** How a rule field is named on screen. */
-export function useFieldName(): (name: string) => string {
+export function useFieldName(recordType = 'incident'): (name: string) => string {
   const t = useLabel();
   const { locale } = useAppearance();
-  const custom = useCustomFields('incident');
+  // A CI's rules name its own fields and custom fields (R5-14: "Managed By Group Id" read raw).
+  const ci = recordType === 'cmdb_ci';
+  const custom = useCustomFields(ci ? 'ci' : 'incident');
   return (name: string) => {
     if (name.startsWith('custom.')) {
       const found = custom.data?.find((f) => `custom.${f.key}` === name);
       return found === undefined ? t('custom_fields.unknown_field') : fieldName(found, locale);
     }
     if (name.startsWith('requester.')) return t(`automation.field.${name}`);
-    return t(`work_item.field.${name}`);
+    return t(ci ? `cmdb.field.${name}` : `work_item.field.${name}`);
   };
 }
 

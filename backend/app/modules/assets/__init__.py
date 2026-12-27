@@ -40,20 +40,31 @@ from app.core.authorization import ALL_SCOPES, PermissionSpec, Scope
 from app.core.modules import ModuleSpec
 from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
+from app.modules.assets.api.compliance import router as compliance_router
 from app.modules.assets.api.financials import router as financials_router
+from app.modules.assets.api.installations import router as installations_router
 from app.modules.assets.api.labels import router as labels_router
+from app.modules.assets.api.licences import router as licences_router
 from app.modules.assets.api.records import router as records_router
 from app.modules.assets.api.routes import router
+from app.modules.assets.api.software import router as software_router
 from app.modules.assets.api.stock import router as stock_router
 from app.modules.assets.domain.scans import ScanFailure, ScanResult, ScanSource, ScanType
 from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     erasure_mentions,
+    goods_receiving,
+    import_target,
+    licence_notifications,
+    licence_receiving,
+    licences,
     notifications,
     person_data,
     projection,
     reporting,
+    software,
+    stock_reporting,
     type_tree,
 )
 from app.modules.assets.service.approver_owners import owners_of
@@ -63,6 +74,7 @@ from app.modules.assets.service.assets import (
     assets_naming_vendor,
     count_managed_assets,
 )
+from app.modules.assets.service.assets import cost_centre_count_of as asset_cost_centre_count
 from app.modules.assets.service.bulk_jobs import WHEN_READ_ONLY as BULK_JOBS_READ_ONLY
 from app.modules.assets.service.bulk_jobs import run_asset_bulk_jobs
 from app.modules.assets.service.catalogue import CONFIGURE, DELETE, MANAGE, REINSTATE, VIEW
@@ -77,6 +89,15 @@ from app.modules.assets.service.handover import HANDED_OVER, AssetHandover, hand
 from app.modules.assets.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.assets.service.imports import run_asset_imports
 from app.modules.assets.service.labels import on_label_requested
+from app.modules.assets.service.licence_expiry import WHEN_READ_ONLY as LICENCE_EXPIRY_READ_ONLY
+from app.modules.assets.service.licence_expiry import expiry_sweep as licence_expiry_sweep
+from app.modules.assets.service.licence_files import LICENCE_DOCUMENTS
+from app.modules.assets.service.licence_receiving import (
+    PoLicences,
+    ReceivedLicence,
+    licences_for_po,
+    receive_licences,
+)
 from app.modules.assets.service.linked import (
     VISIBLE_IDS_MAX,
     LinkedRecord,
@@ -94,11 +115,13 @@ from app.modules.assets.service.refs import (
     asset_refs,
     assets_of,
     can_see,
+    contract_items,
     email_includes_assets,
 )
 from app.modules.assets.service.scans import CLEANUP_WHEN_READ_ONLY as SCAN_CLEANUP_READ_ONLY
 from app.modules.assets.service.scans import OVERDUE_WHEN_READ_ONLY as OVERDUE_SCANS_READ_ONLY
 from app.modules.assets.service.scans import overdue_sweep, record_scan, scan_cleanup_sweep
+from app.modules.assets.service.software import SoftwareTitleRef, software_title_refs
 from app.modules.assets.service.sync_source import (
     SyncedAsset,
     SyncFieldKind,
@@ -121,7 +144,14 @@ from app.modules.assets.service.ticket_access import (
 from app.modules.assets.service.valuations import WHEN_READ_ONLY as VALUATIONS_READ_ONLY
 from app.modules.assets.service.valuations import valuation_sweep
 from app.modules.assets.service.views import LIST_SPECS
-from app.modules.procurement import register_vendor_usage
+from app.modules.organization import register_cost_centre_usage
+from app.modules.procurement import (
+    register_asset_receiver,
+    register_consumable_receiver,
+    register_item_resolver,
+    register_licence_receiver,
+    register_vendor_usage,
+)
 from app.shared.events import ConsumerSpec
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.list_settings import register_list
@@ -149,25 +179,54 @@ PERMISSIONS = (
     # the administrators' (coordinator, 2026-11-11); custom roles may add it. One scope: it
     # shows the money of the assets its holder may see anyway (assets.view's scope decides).
     PermissionSpec(VIEW_FINANCIALS, FEATURE, defaults=(("asset_manager", "all"),)),
+    # The software catalogue (WP-065 L1; REQ-SAM-001..004): technicians read it; asset managers
+    # keep titles and suites; manufacturers, categories and types are the admins' (and any role
+    # they give it to). Vendor support never holds any of them (support_access.py).
+    PermissionSpec(
+        software.VIEW,
+        FEATURE,
+        defaults=(("technician", "all"), ("asset_manager", "all")),
+    ),
+    PermissionSpec(software.MANAGE, FEATURE, defaults=(("asset_manager", "all"),)),
+    PermissionSpec(software.CONFIGURE, FEATURE),
+    # WP-065 L2 (REQ-SAM-011): seeing licence keys in clear, audited each time. The asset
+    # manager's and the administrators'; never vendor support (support_access.py).
+    PermissionSpec(licences.REVEAL, FEATURE, defaults=(("asset_manager", "all"),)),
 )
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
 register_vendor_usage(assets_naming_vendor)
+# WP-065 L3: procurement's receiving makes licences here (it can't import assets: a cycle).
+register_licence_receiver(licence_receiving.receive_from_po)
+# WP-065 (0277): received asset lines make assets; consumable lines raise the stock.
+register_asset_receiver(goods_receiving.receive_assets)
+register_consumable_receiver(goods_receiving.receive_stock)
+# WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
+register_cost_centre_usage(asset_cost_centre_count)
+# WP-065 L2: a cost centre a software licence names can't be removed either.
+register_cost_centre_usage(licences.cost_centre_count_of)
+# The assets a contract covers, resolved here (WP-054; procurement never reads asset tables).
+register_item_resolver("asset", contract_items)
 # Assets in the reports library, with their states, product types and products named (lane C's
 # P6 review): at import, so the consumers worker that runs report exports has them too.
 reporting.register()
+stock_reporting.register()  # VMQA-87: consumable stock levels in the reports library
 projection.register()  # assets joinable in other modules' reports (ADR-056)
 access_criteria.register()  # what fine-grained access rules may narrow assets to (ADR-053)
+# Assets, consumables and vendors on the shared import core (ADR-061 §9, target-first).
+import_target.register()
 
 
 async def _startup(app: FastAPI) -> None:
     del app
     register_owner_access(FILE_ACCESS)
+    register_owner_access(LICENCE_DOCUMENTS)
 
 
 async def _shutdown(app: FastAPI) -> None:
     del app
     unregister_owner_access(FILE_ACCESS.owner_types)
+    unregister_owner_access(LICENCE_DOCUMENTS.owner_types)
 
 
 module = ModuleSpec(
@@ -184,6 +243,10 @@ module = ModuleSpec(
         financials_router,
         batch_router,
         records_router,
+        software_router,  # /software/... (WP-065 L1): its own prefix
+        licences_router,  # /software/licences, /software/licence-types (WP-065 L2)
+        installations_router,  # installations and allocations (WP-065 L4)
+        compliance_router,  # compliance and downgrade rights (WP-065 L5)
     ],
     events=EVENTS,
     feature=FEATURE,
@@ -232,6 +295,14 @@ module = ModuleSpec(
             "assets__bulk_jobs", 5, run_asset_bulk_jobs, when_read_only=BULK_JOBS_READ_ONLY
         ),
         ScheduleSpec("assets__imports", 5, run_asset_imports, when_read_only=IMPORTS_READ_ONLY),
+        # WP-065 L6 (REQ-SAM-019): licence expiry reminders, hourly so each tenant's midnight
+        # is caught in its own time zone (as contract renewals).
+        ScheduleSpec(
+            "assets__licence_expiry",
+            3600,
+            licence_expiry_sweep,
+            when_read_only=LICENCE_EXPIRY_READ_ONLY,
+        ),
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],
@@ -242,9 +313,13 @@ erasure_mentions.register()
 # GDPR erasure (ADR-052 §4): assets' two ports and what a person still holds, at import too.
 person_data.register()
 type_tree.register()  # custom fields scoped to a product type subtree (0175)
+# WP-065 L6: licence expiry reminders through the notification engine (at import, workers too).
+licence_notifications.register()
 # Disposal certificates (REQ-AST-017): at import, for the workers too; startup registers again
 # after a shutdown (tests start and stop the app), as knowledge does.
 register_owner_access(FILE_ACCESS)
+# WP-065 item 24: a software licence's agreement and terms, likewise.
+register_owner_access(LICENCE_DOCUMENTS)
 # An asset on loan is not disposed of (REQ-AST-017 AC1).
 register_disposal_guard(on_loan_guard)
 # Acknowledgements notify through the engine (REQ-AST-023): at import, for the workers too.
@@ -262,10 +337,14 @@ __all__ = [
     "DraftPurchaseRequests",
     "LinkedRecord",
     "LinkedRecords",
+    # WP-065 L3: procurement's receiving makes licences; its order page lists them.
+    "PoLicences",
+    "ReceivedLicence",
     "ScanFailure",
     "ScanResult",
     "ScanSource",
     "ScanType",
+    "SoftwareTitleRef",
     "SyncFieldKind",
     "SyncedAsset",
     "TicketRequesters",
@@ -275,13 +354,16 @@ __all__ = [
     "check_sync_filter",
     "email_includes_assets",
     "handover_asset",
+    "licences_for_po",
     "module",
     "owners_of",
+    "receive_licences",
     "record_scan",
     "register_disposal_guard",
     "register_draft_purchase_requests",
     "register_linked_records",
     "register_ticket_requesters",
+    "software_title_refs",
     "sync_assets",
     "sync_count",
     "sync_filter_fields",

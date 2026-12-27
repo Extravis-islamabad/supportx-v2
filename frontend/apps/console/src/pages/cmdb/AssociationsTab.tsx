@@ -1,9 +1,18 @@
+import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Alert, Button, Flex, List, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useCiLinkedPage, type CiLinkedKinds } from '@supportx/api-client';
-import { Drawer, EmptyText, reportError, ToneTag, useDateTime, useLabel } from '@supportx/ui';
+import {
+  Drawer,
+  EmptyText,
+  reportError,
+  ToneTag,
+  useAppearance,
+  useDateTime,
+  useLabel,
+} from '@supportx/ui';
 
 import { problemText } from '../assets/problemText';
 
@@ -31,6 +40,7 @@ function isLinkedKind(kind: string): kind is LinkedKind {
 export function AssociationsTab({ ciId, summary }: { ciId: string; summary: CiLinkedKinds }) {
   const t = useLabel();
   const [kind, setKind] = useState<string>();
+  const { direction } = useAppearance();
   const kinds = summary.kinds.filter((k) => k.total > 0);
   return (
     <Flex vertical gap={8} data-testid="ci-associations">
@@ -42,9 +52,11 @@ export function AssociationsTab({ ciId, summary }: { ciId: string; summary: CiLi
       ) : (
         <Flex vertical gap={4}>
           {kinds.map((k) => (
+            // Looks like what it does: opens the list (link colour, a chevron toward the reading
+            // end, R5-12a).
             <Button
               key={k.kind}
-              type="text"
+              type="link"
               onClick={() => {
                 setKind(k.kind);
               }}
@@ -52,9 +64,12 @@ export function AssociationsTab({ ciId, summary }: { ciId: string; summary: CiLi
               data-testid={`ci-associations-${k.kind}`}
             >
               <span>{t(`work_item_type.${k.kind}`)}</span>
-              <Typography.Text type="secondary">
-                {t('cmdb.linked.counts', { open: k.open, total: k.total })}
-              </Typography.Text>
+              <Flex gap={6} align="center">
+                <Typography.Text type="secondary">
+                  {t('cmdb.linked.counts', { open: k.open, total: k.total })}
+                </Typography.Text>
+                {direction === 'rtl' ? <LeftOutlined aria-hidden /> : <RightOutlined aria-hidden />}
+              </Flex>
             </Button>
           ))}
         </Flex>

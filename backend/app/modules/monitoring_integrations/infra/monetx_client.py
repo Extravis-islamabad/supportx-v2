@@ -21,7 +21,9 @@ from urllib.parse import urlencode
 
 from app.modules.monitoring_integrations.domain.monitoring import (
     ADDRESS_BLOCKED,
+    INSECURE,
     INVALID_ANSWER,
+    KIND_MAX,
     REFUSED,
     TOO_LARGE,
     UNREACHABLE,
@@ -61,6 +63,7 @@ class Link:
     id: str
     from_id: str
     to_id: str
+    kind: str | None = None  # ASSUMED (D-172, 0252): the link's kind, for the admin's map
 
 
 @dataclass(frozen=True)
@@ -133,6 +136,8 @@ def _reason(error: EgressError) -> str:
     """
     if error.code == "blocked":
         return ADDRESS_BLOCKED
+    if error.code == "insecure":
+        return INSECURE
     if error.status in _HTTP_REFUSED:
         return REFUSED
     return UNREACHABLE
@@ -209,6 +214,7 @@ class MonetXClient:
                 id=_text(item.get("id"), "id"),
                 from_id=_text(item.get("from"), "from"),
                 to_id=_text(item.get("to"), "to"),
+                kind=item["kind"][:KIND_MAX] if isinstance(item.get("kind"), str) else None,
             )
             for item in await self._pages("/api/v1/links")
         ]
@@ -220,6 +226,15 @@ class MonetXClient:
         stops the rest. Bounded like every list (`MAX_ITEMS`).
         """
         return await self._pages("/api/v1/problems", {"since": since.isoformat()})
+
+    async def device_problems(self, device_id: str) -> list[Mapping[str, Any]]:
+        """One device's problems, as MonetX sent them (REQ-CMDB-012's titles on the CI page).
+
+        ASSUMED (D-172, to confirm with the MonetX team): a `device_ids` filter (a comma-separated
+        list, as Zabbix 7.0's problem.get takes `hostids`; MonetX is built on Zabbix 7.0) on the
+        same list S7a reads, with `since` then optional. Raw items, GET only, bounded.
+        """
+        return await self._pages("/api/v1/problems", {"device_ids": device_id})
 
     async def health(self, device_ids: Sequence[str]) -> dict[str, DeviceHealth]:
         """Health of these devices; a device MonetX doesn't report is left out."""

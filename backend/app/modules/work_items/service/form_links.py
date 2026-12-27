@@ -34,7 +34,9 @@ async def link_form_records(
     """Link the assets and CIs the request's lookup answers name (none: nothing happens)."""
     if record.catalog_item_id is None or not record.answers:
         return
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     if item is None or not item.lookups:
         return
     answers = dict(record.answers)

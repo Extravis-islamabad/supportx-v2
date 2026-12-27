@@ -1,4 +1,5 @@
-import { Tooltip } from 'antd';
+import { InfoCircleOutlined } from '@ant-design/icons';
+import { Tooltip, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { Ci } from '@supportx/api-client';
@@ -20,6 +21,7 @@ export function SourceLabel({
 }) {
   const t = useLabel();
   const dateTime = useDateTime();
+  const { token } = theme.useToken();
   const stamp = ci.sources?.[field];
   if (stamp === undefined) return <>{children}</>;
   const text = t('cmdb.source.hint', {
@@ -32,9 +34,11 @@ export function SourceLabel({
         tabIndex={0}
         aria-label={`${typeof children === 'string' ? children : ''} ${text}`.trim()}
         data-testid={`ci-source-${field}`}
-        style={{ textDecoration: 'underline dotted', textUnderlineOffset: 3, cursor: 'help' }}
+        // A small info mark, not a dotted underline no other panel uses (R5-UX-31).
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'help' }}
       >
         {children}
+        <InfoCircleOutlined aria-hidden style={{ fontSize: 11, color: token.colorTextTertiary }} />
       </span>
     </Tooltip>
   );

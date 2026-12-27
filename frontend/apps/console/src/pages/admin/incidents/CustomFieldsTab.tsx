@@ -601,6 +601,13 @@ const EDITOR_PATHS = [
   'key',
 ];
 
+/** The record type's own words in the editor's help (QA P5-07 changes; R5-2 CIs, which have
+ * no templates). */
+function wordsOf(entity: CustomFieldEntity): 'change' | 'ci' | undefined {
+  if (entity === 'change') return 'change';
+  return entity === 'ci' ? 'ci' : undefined;
+}
+
 function CustomFieldEditor({
   field,
   entity,
@@ -820,9 +827,7 @@ function CustomFieldEditor({
             {t('custom_fields.always_required')}
           </Checkbox>
           <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-            {t('custom_fields.required_help', {
-              context: entity === 'change' ? 'change' : undefined,
-            })}
+            {t('custom_fields.required_help', { context: wordsOf(entity) })}
           </Typography.Paragraph>
           {errors.some((e) => e.field === 'validation') && (
             <Typography.Paragraph type="danger" role="alert" style={{ margin: 0 }}>
@@ -954,7 +959,7 @@ function CustomFieldEditor({
             label={t('custom_fields.default')}
             htmlFor="cf-default"
             validateStatus={at('default') === undefined ? undefined : 'error'}
-            help={at('default') ?? t('custom_fields.default_help')}
+            help={at('default') ?? t('custom_fields.default_help', { context: wordsOf(entity) })}
           >
             <CustomFieldControl
               id="cf-default"

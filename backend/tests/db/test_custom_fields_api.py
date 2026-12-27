@@ -775,6 +775,9 @@ async def test_a_person_field_filters_service_requests_by_the_person(world: Worl
     await person_filter_finds(world, a, SR, key, *made)
 
 
+# partial REQ-PRB-009: covers criteria 1; missing: AC1 only the filter part, with a person field
+#   rather than a pick-list (form and list columns not asserted); AC2 (never shows on incidents) and
+#   AC3 (analysis-section field needs analysis permission) not asserted
 async def test_a_person_field_filters_problems_by_the_person(world: World) -> None:
     a = world.a
     key = await person_field(world, a, "problem")

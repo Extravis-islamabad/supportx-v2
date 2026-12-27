@@ -259,12 +259,19 @@ ACTIONS: dict[str, Action] = _actions(
     ("group.changed", AuditCategory.ORGANISATION, "organization"),
     ("group.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.created", AuditCategory.ORGANISATION, "organization"),
+    # WP-065 B7 (D-231): cost centres and their financial owners.
+    ("cost_centre.created", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.updated", AuditCategory.ORGANISATION, "organization"),
+    ("cost_centre.deleted", AuditCategory.ORGANISATION, "organization"),
     ("department.changed", AuditCategory.ORGANISATION, "organization"),
     ("department.deleted", AuditCategory.ORGANISATION, "organization"),
     ("desk.created", AuditCategory.CONFIGURATION, "organization"),
     ("desk.changed", AuditCategory.CONFIGURATION, "organization"),
     # branding and addresses (WP-017)
     ("identity.settings_changed", AuditCategory.SECURITY, "identity_access"),
+    # D-245: a QA tenant's dev-only quick sign-in switched, and offered at a process start
+    ("identity.quick_sign_in_changed", AuditCategory.SECURITY, "identity_access"),
+    ("identity.quick_sign_in_available", AuditCategory.SECURITY, "identity_access"),
     ("identity.network_rules_changed", AuditCategory.SECURITY, "identity_access"),
     ("identity.site_networks_changed", AuditCategory.SECURITY, "identity_access"),
     ("identity.sign_ins_viewed", AuditCategory.SECURITY, "identity_access"),
@@ -279,6 +286,10 @@ ACTIONS: dict[str, Action] = _actions(
     # catalog administration (WP-031)
     ("catalog.item_deleted", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.item_scheduled", AuditCategory.CONFIGURATION, "service_catalog"),
+    # catalogue item versions (WP-047b S4a, REQ-CAT-025)
+    ("catalog.item_published", AuditCategory.CONFIGURATION, "service_catalog"),
+    ("catalog.item_draft_discarded", AuditCategory.CONFIGURATION, "service_catalog"),
+    ("catalog.item_version_restored", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.category_deleted", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.settings_changed", AuditCategory.CONFIGURATION, "service_catalog"),
     ("catalog.starter_seeded", AuditCategory.CONFIGURATION, "service_catalog"),
@@ -392,6 +403,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("directory.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.removed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.sync_requested", AuditCategory.CONFIGURATION, "integrations"),
+    # D-250: the installation's trusted CA certificates (also on the platform chain).
+    ("trusted_certificate.added", AuditCategory.CONFIGURATION, "integrations"),
+    ("trusted_certificate.removed", AuditCategory.CONFIGURATION, "integrations"),
     # Every use of the supportx-federation account (WP-040, D-118; product owner 2026-11-03).
     ("directory.federation_applied", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_failed", AuditCategory.CONFIGURATION, "integrations"),
@@ -402,6 +416,16 @@ ACTIONS: dict[str, Action] = _actions(
     ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    # Discovery import sources (WP-065 I1; ADR-059): the credential and run-as are never values.
+    ("discovery.source_created", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_changed", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_removed", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_restored", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_run_requested", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.pickup_file", AuditCategory.CONFIGURATION, "discovery"),  # D-248, per file
+    ("discovery.source_credential_set", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_run_as_role_added", AuditCategory.ACCESS, "discovery"),
+    ("discovery.source_run_as_role_removed", AuditCategory.ACCESS, "discovery"),
     # MonetX problems into incidents (WP-053 S7a).
     ("monitoring.policy_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.policy_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
@@ -481,6 +505,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("incident.cancellation_to_managers", AuditCategory.RECORDS, "work_items"),
     # WP-047a S2a: a request stage named its own requester, who was left out (condition 2).
     ("service_request.approver_was_requester", AuditCategory.RECORDS, "work_items"),
+    ("service_request.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("service_request.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     # WP-047a S4 (REQ-SR-038): an approval decided, or not applied, by an e-mail reply.
     ("service_request.approval_mail_decided", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_mail_ignored", AuditCategory.RECORDS, "work_items"),
@@ -494,6 +520,8 @@ ACTIONS: dict[str, Action] = _actions(
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
     ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
+    # ADR-060: any approval decided by its ID (another record's, or a work item's).
+    ("approval.decided", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),
@@ -517,6 +545,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("incident.converted", AuditCategory.RECORDS, "work_items"),  # WP-046b S2, both IDs
     ("service_request.converted", AuditCategory.RECORDS, "work_items"),
     ("problem.approval_decided", AuditCategory.RECORDS, "work_items"),
+    ("problem.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     ("problem.investigator_removed", AuditCategory.RECORDS, "work_items"),
     # WP-044c D16 (REQ-PRB-068): repeat incident rules and what was done with their sets.
     ("problem.repeat_rule_created", AuditCategory.CONFIGURATION, "work_items"),
@@ -550,10 +579,17 @@ ACTIONS: dict[str, Action] = _actions(
     # QA P5-05: a role's new holder joined a level still waiting on it.
     ("change.approver_joined", AuditCategory.RECORDS, "work_items"),
     ("release.approver_joined", AuditCategory.RECORDS, "work_items"),
+    # 0243: a holder who left the role leaves the waiting approval (lane B's plan approval).
+    ("change.approver_removed_from_role", AuditCategory.RECORDS, "work_items"),
+    ("release.approver_removed_from_role", AuditCategory.RECORDS, "work_items"),
     ("change.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("release.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("change.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
     ("release.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
+    ("change.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("change.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
+    ("release.approver_refused_own_group", AuditCategory.RECORDS, "work_items"),  # D-223
+    ("release.approval_self_approved", AuditCategory.RECORDS, "work_items"),  # D-223 answer
     ("change.sent_back_for_approval", AuditCategory.RECORDS, "work_items"),  # WP-045b S4
     ("work_item.notified", AuditCategory.RECORDS, "work_items"),  # REQ-NTF-025, counts only
     ("change.actual_time_corrected", AuditCategory.RECORDS, "work_items"),  # REQ-CHG-016 AC2
@@ -586,6 +622,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("file.uploaded", AuditCategory.RECORDS, "system"),
     ("file.deleted", AuditCategory.RECORDS, "system"),
     ("file.downloaded", AuditCategory.DATA, "system"),
+    # the shared import core (ADR-061): a person starts, confirms or cancels an import
+    ("import.run_started", AuditCategory.DATA, "system"),
+    ("import.run_confirmed", AuditCategory.DATA, "system"),
+    ("import.run_cancelled", AuditCategory.DATA, "system"),
+    ("import.row_decided", AuditCategory.DATA, "system"),
     ("file.archive_downloaded", AuditCategory.DATA, "system"),  # WP-046a S2: a bulk export
     ("file.copied", AuditCategory.RECORDS, "system"),  # WP-046a S5c: onto a copied record
     ("file.blocked", AuditCategory.SECURITY, "system"),
@@ -706,7 +747,58 @@ ACTIONS: dict[str, Action] = _actions(
     ("vendor.created", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # Contracts (REQ-CON-001..005, 012; WP-054 S1).
+    ("contract.created", AuditCategory.RECORDS, "procurement"),
+    ("contract.updated", AuditCategory.RECORDS, "procurement"),
+    ("contract.status_changed", AuditCategory.RECORDS, "procurement"),
+    ("contract.items_changed", AuditCategory.RECORDS, "procurement"),
+    ("contract.deleted", AuditCategory.RECORDS, "procurement"),
+    ("contract.restored", AuditCategory.RECORDS, "procurement"),
+    ("contract.renewed", AuditCategory.RECORDS, "procurement"),  # WP-065 B4
+    ("contract_type.created", AuditCategory.CONFIGURATION, "procurement"),
+    ("contract_type.updated", AuditCategory.CONFIGURATION, "procurement"),
+    ("contract_type.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # WP-065 B1: purchase orders.
+    ("purchase_order.created", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.updated", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.status_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.lines_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    # WP-065 B5: invoices and the three-way match (accept/dispute are money decisions).
+    ("purchase_order.invoice_added", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_removed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_accepted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_disputed", AuditCategory.RECORDS, "procurement"),
+    ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
+    ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
+    ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5
+    ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L1, the software catalogue (REQ-SAM-001..004).
+    ("software.title_saved", AuditCategory.RECORDS, "assets"),
+    ("software.title_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.manufacturer_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.manufacturers_merged", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.category_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
+    # WP-065 L2: licences and their types; every reveal of a licence's keys (REQ-SAM-011 AC2).
+    ("software.licence_saved", AuditCategory.RECORDS, "assets"),
+    ("software.licence_renewed", AuditCategory.RECORDS, "assets"),
+    ("software.licence_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
+    ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),
+    ("software.licence_keys_revealed", AuditCategory.SECURITY, "assets"),
+    # WP-065 L4: installations and licence allocation (REQ-SAM-005, -013).
+    ("software.installation_added", AuditCategory.RECORDS, "assets"),
+    ("software.installation_uninstalled", AuditCategory.RECORDS, "assets"),
+    ("software.licence_allocated", AuditCategory.RECORDS, "assets"),
+    ("software.allocation_released", AuditCategory.RECORDS, "assets"),
+    ("software.auto_allocated", AuditCategory.RECORDS, "assets"),
     ("asset.state_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_saved", AuditCategory.CONFIGURATION, "assets"),
     ("asset.life_cycle_deleted", AuditCategory.CONFIGURATION, "assets"),

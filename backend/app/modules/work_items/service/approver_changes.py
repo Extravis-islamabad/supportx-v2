@@ -63,6 +63,7 @@ FIELD_PROBLEMS = frozenset(
     {
         "approver_already_named",
         "approver_is_requester",
+        "approver_is_you",
         "approver_not_eligible",
         "stage_not_open",
         "too_many_approvers",
@@ -146,7 +147,8 @@ async def _check_person(
     approve a request whose approval they changed (lane B's L1).
     """
     if person == subject.user_id:
-        raise items.field_errors([("approver_id", "approver_not_eligible")])
+        # Its own reason (VMQA-13/14: an admin naming themself read as "without the right").
+        raise items.field_errors([("approver_id", "approver_is_you")])
     if person in {record.requester_id, requested_for(record)}:
         raise items.field_errors([("approver_id", "approver_is_requester")])
     if person in named:

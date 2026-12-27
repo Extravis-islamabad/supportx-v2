@@ -1,5 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Button, Flex, Tooltip } from 'antd';
+import { Button, Flex, Tooltip, theme } from 'antd';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useLabel } from '../appearance';
@@ -31,6 +31,15 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
   // back when a new one appears. Kept for the tab's session (a reload keeps it too).
   const [texts, setTexts] = useState<string[]>([]);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(readDismissed);
+  const { token } = theme.useToken();
+  // The tallest the strip has been while notices show: it never shrinks under the pointer when
+  // a live notice gets shorter (a stalled service recovering), only when the last one goes
+  // (QA 12-13 C-02: a click landed on the row that moved up).
+  const strip = useRef<HTMLDivElement>(null);
+  const [floor, setFloor] = useState(0);
+  // The leading notice's own colour: the band, "N more" and the dismiss sit inside it, never on
+  // the page's white beside a coloured notice (C-02 re-check).
+  const [tone, setTone] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -51,14 +60,37 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
       setTexts(showing.map((child) => child.textContent.trim()));
       setCritical(showing.some((child) => child.querySelector(CRITICAL) !== null));
       setOwnClose(first?.querySelector('.ant-alert-close-icon') != null);
+      // The notice may be the alert itself (a bordered notice), or hold one (a banner).
+      const alert = first?.matches('.ant-alert') ? first : first?.querySelector('.ant-alert');
+      const colour = alert == null ? '' : window.getComputedStyle(alert).backgroundColor;
+      setTone(colour === '' || colour === 'rgba(0, 0, 0, 0)' ? null : colour);
     };
     update();
     const observer = new MutationObserver(update);
-    observer.observe(element, { childList: true, subtree: true, characterData: true });
+    const box = strip.current;
+    const sizes =
+      box === null || typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            const height = box.getBoundingClientRect().height;
+            setFloor((before) => (height > before ? height : before));
+          });
+    if (box !== null) sizes?.observe(box);
+    // Class changes too: a notice changing type (or the theme) changes its colour.
+    observer.observe(element, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['class'],
+    });
     return () => {
       observer.disconnect();
+      sizes?.disconnect();
     };
   }, []);
+  // The floor goes with the last notice: an empty strip takes no room.
+  if (count === 0 && floor !== 0) setFloor(0);
 
   const collapsed = count > 1 && !open;
   // Dismissed until a notice is added: hiding the strip never hides news (D-147 global fix 3).
@@ -69,10 +101,32 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
   return (
     <div data-testid={testId} data-notice-strip="true" hidden={hidden || undefined}>
       {/* Hidden notices stay mounted, so their own live state (and focus order) is kept. A
-          compact strip: the banners lose their tall padding. */}
+          compact strip: the banners lose their tall padding. On a phone the band itself keeps
+          the page's 16 px gutter on both sides, whatever kind of notice it holds (logical
+          padding, so right to left needs no rule of its own; QA 12-15 R5-UX-38 re-check). */}
       <style>{`[${COLLAPSED}="true"] > [${EXTRA}="true"] { display: none; }
-[data-notice-strip] .ant-alert-banner { padding-block: 4px; }`}</style>
-      <Flex align="center" style={{ minWidth: 0 }}>
+[data-notice-strip] .ant-alert-banner { padding-block: 4px; }
+@media (max-width: 575px) {
+  [data-notice-strip] > div { padding-inline: 16px; }
+}`}</style>
+      {/* One band: the notice, "N more" and the dismiss sit together in the leading notice's
+          colour, never loose on white beside a coloured box (C-02). */}
+      <Flex
+        ref={strip}
+        align="center"
+        // The floor holds only while the pointer is on the strip (so a click never lands on a row
+        // that moved up); once it leaves, a band left taller by a notice that went shrinks (C-02
+        // re-check).
+        onPointerLeave={() => {
+          if (floor !== 0) setFloor(0);
+        }}
+        style={{
+          minWidth: 0,
+          minHeight: count > 0 && floor > 0 ? floor : undefined,
+          background: count > 0 ? (tone ?? token.colorBgContainer) : undefined,
+          borderBottom: count > 0 ? `1px solid ${token.colorBorderSecondary}` : undefined,
+        }}
+      >
         <div ref={ref} style={{ flex: 1, minWidth: 0 }} {...{ [COLLAPSED]: String(collapsed) }}>
           {children}
         </div>
@@ -82,6 +136,8 @@ export function NoticeStack({ children, testId }: { children: ReactNode; testId?
             size="small"
             aria-expanded={open}
             onClick={() => {
+              // Folding the others away is the person's own choice: the strip may shrink then.
+              if (open) setFloor(0);
               setOpen(!open);
             }}
             data-testid={testId === undefined ? undefined : `${testId}-toggle`}

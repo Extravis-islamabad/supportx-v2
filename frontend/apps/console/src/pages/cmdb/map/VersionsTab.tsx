@@ -1,3 +1,4 @@
+import { useListFormat } from '@supportx/labels';
 import { Alert, Button, Card, Empty, Flex, List, Select, Skeleton, Space, Typography } from 'antd';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -84,6 +85,8 @@ export function VersionsTab({ ciId }: { ciId: string }) {
     value: v.version,
     label: t('cmdb.versions.option', { version: v.version, at: dates.format(v.saved_at) }),
   }));
+  // The newer side offers only versions after the older one chosen (R5-13).
+  const newer = options.filter((o) => pair.from === undefined || o.value > pair.from);
 
   return (
     <Flex vertical gap={16} data-testid="ci-versions">
@@ -140,7 +143,11 @@ export function VersionsTab({ ciId }: { ciId: string }) {
               placeholder={t('cmdb.versions.compare_from')}
               value={pair.from}
               onChange={(from) => {
-                setPair((p) => ({ ...p, from }));
+                // A newer side no longer after the older one is cleared, never compared backwards.
+                setPair((p) => ({
+                  from,
+                  to: p.to !== undefined && p.to > from ? p.to : undefined,
+                }));
               }}
               options={options}
               style={{ minWidth: 240 }}
@@ -153,7 +160,7 @@ export function VersionsTab({ ciId }: { ciId: string }) {
               onChange={(to) => {
                 setPair((p) => ({ ...p, to }));
               }}
-              options={options}
+              options={newer}
               style={{ minWidth: 240 }}
               data-testid="ci-versions-to"
             />
@@ -254,7 +261,12 @@ function useLinkText(types: readonly RelationshipType[]) {
     <>
       <bdi>{relationshipName(t, locale, byId.get(link.type_id), link.direction)}</bdi>{' '}
       <bdi>
-        {nodeName(t, link.ci)}
+        {/* A trashed or merged CI says so (R5-13), never "a CI you can't open". */}
+        {link.ci.restricted && link.ci_fate === 'trashed'
+          ? t('cmdb.versions.ci_in_trash', { id: link.ci_fate_display_id })
+          : link.ci.restricted && link.ci_fate === 'merged'
+            ? t('cmdb.versions.ci_merged', { into: link.ci_fate_display_id })
+            : nodeName(t, link.ci)}
         {!link.ci.restricted && link.ci.display_id != null ? ` (${link.ci.display_id})` : ''}
       </bdi>
     </>
@@ -320,6 +332,7 @@ function AsOf({ ciId, at }: { ciId: string; at: string }) {
 /** Two versions compared: attributes, then relationships added and removed (condition 13). */
 export function Comparison({ ciId, pair }: { ciId: string; pair: { from: number; to: number } }) {
   const t = useLabel();
+  const list = useListFormat();
   const value = useValueText();
   const label = useFieldLabel();
   const found = useCiCompare(ciId, pair);
@@ -394,6 +407,12 @@ export function Comparison({ ciId, pair }: { ciId: string; pair: { from: number;
           />
         )}
       </section>
+      {(result.merged_in ?? []).length > 0 && (
+        // A version that records a merge names it, not "no changes" (R5-13).
+        <Typography.Text data-testid="ci-compare-merged-in">
+          {t('cmdb.versions.merged_in', { ids: list(result.merged_in ?? []) })}
+        </Typography.Text>
+      )}
       <section aria-label={t('cmdb.field.relationships')} data-testid="ci-compare-relationships">
         <Typography.Title level={5}>{t('cmdb.field.relationships')}</Typography.Title>
         {links.length === 0 ? (

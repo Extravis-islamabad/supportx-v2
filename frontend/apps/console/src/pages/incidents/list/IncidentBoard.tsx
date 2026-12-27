@@ -11,8 +11,10 @@ import {
   type IncidentListItem,
 } from '@supportx/api-client';
 import {
+  PersonValue,
   StageBoard,
   useAppearance,
+  useDateTime,
   useLabel,
   type BoardCard,
   type BoardColumn,
@@ -26,6 +28,7 @@ import { scaleLabel, statusLabel } from '../labels';
 import { useStatusActions } from '../StatusActions';
 import { BOARD_COLUMNS_SHOWN, both, columnCondition } from './boardModel';
 import { PriorityMoveDialog } from './PriorityMoveDialog';
+import { PriorityTag, SlaTag } from '../tags';
 import { shownName, useHiddenPersonLabel } from '../../../maskedPeople';
 
 /** Each column's first page (lane C's condition 1); "Show more" loads the next. */
@@ -178,12 +181,15 @@ function StatusMoveFor({
  * reason. Nothing moves that you could not do on the record; a refused move stays and says why.
  */
 export function IncidentBoard({
+  readable,
   view,
   tag,
   filter,
   groupBy,
   onGroupBy,
 }: {
+  /** The list fields this reader may see (ADR-047): a card shows no other (as the cards do). */
+  readable: ReadonlySet<string>;
   view?: string;
   tag?: string;
   filter?: FilterExpression;
@@ -194,6 +200,7 @@ export function IncidentBoard({
   const t = useLabel();
   const { locale } = useAppearance();
   const navigate = useNavigate();
+  const dates = useDateTime();
   const { token } = theme.useToken();
   const catalogue = useIncidentCatalogue();
   const groups = useUnits('groups');
@@ -353,13 +360,45 @@ export function IncidentBoard({
               </Button>
             ) : null;
           }}
+          moveAs="icon"
+          // As rich as a list row (QA 12-14 R5-UX-11): the priority, the SLA state and who has
+          // it, the same tags the list draws; "Move to" is the icon at the card's end.
           renderCard={(card) => (
-            <Typography.Link onClick={() => void navigate(`/incidents/${card.id}`)}>
-              <bdi dir="ltr" style={{ fontWeight: 600 }}>
-                {card.row.display_id}
-              </bdi>{' '}
-              {card.row.subject}
-            </Typography.Link>
+            <Flex vertical gap={6} style={{ minWidth: 0 }}>
+              <Typography.Link onClick={() => void navigate(`/incidents/${card.id}`)}>
+                <bdi dir="ltr" style={{ fontWeight: 600 }}>
+                  {card.row.display_id}
+                </bdi>{' '}
+                {card.row.subject}
+              </Typography.Link>
+              {(readable.has('priority') || readable.has('resolution_due_at')) && (
+                <Flex gap={6} wrap align="center">
+                  {readable.has('priority') && (
+                    <PriorityTag priority={card.row.priority} source={card.row.priority_source} />
+                  )}
+                  {readable.has('resolution_due_at') && (
+                    <SlaTag
+                      policyId={card.row.sla_policy_id}
+                      dueAt={card.row.resolution_due_at}
+                      state={card.row.resolution_sla_state}
+                      resolvedAt={card.row.resolved_at}
+                      format={dates.format}
+                    />
+                  )}
+                </Flex>
+              )}
+              {readable.has('technician_id') && (
+                <PersonValue
+                  name={
+                    card.row.technician_id === null
+                      ? null
+                      : shownName(people[card.row.technician_id]?.display_name, hiddenPerson) ||
+                        t('incidents.board.unknown_person')
+                  }
+                  nobody={t('incidents.unassigned')}
+                />
+              )}
+            </Flex>
           )}
         />
       </div>

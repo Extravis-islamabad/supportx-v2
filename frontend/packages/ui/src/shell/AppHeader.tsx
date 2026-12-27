@@ -14,6 +14,7 @@ import {
   Layout,
   Popover,
   Select,
+  Tag,
   Tooltip,
   Typography,
   theme,
@@ -31,6 +32,7 @@ import { AppearanceControls } from '../AppearanceControls';
 import { isApplePlatform } from './platform';
 import { AboutDialog } from './AboutDialog';
 import { headerRole } from './headerRole';
+import { HEADER_HEIGHT } from './headerHeight';
 
 export interface AppHeaderProps {
   /** Labels key of the app's name, e.g. `app.console.name`. */
@@ -49,6 +51,11 @@ export interface AppHeaderProps {
   start?: ReactNode;
   /** Phones: the button that opens the navigation drawer, first in the row. */
   menu?: ReactNode;
+  /**
+   * What the header says the person is, in place of their most senior role: the portal names an
+   * approver ("Requester · Approver") while approvals wait for them, as no role says so.
+   */
+  roleText?: string;
   /**
    * Where the user is, in place of the app's name (the console's breadcrumbs); `narrow` is the
    * phone-width header. Omitted: the app's name (the portal).
@@ -120,6 +127,7 @@ export function AppHeader({
   menuItems,
   start,
   menu,
+  roleText,
   context,
   onNavLayoutChange,
   onLocaleChange,
@@ -161,7 +169,7 @@ export function AppHeader({
             <Flex vertical style={{ lineHeight: 1.3 }} data-testid="user-menu-who">
               <Typography.Text strong>{session.user.display_name}</Typography.Text>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {headerRole(t, session.user)}
+                {roleText ?? headerRole(t, session.user)}
               </Typography.Text>
             </Flex>
           ),
@@ -198,7 +206,12 @@ export function AppHeader({
         paddingInline: narrow ? 12 : 24,
         minWidth: 0,
         // The white top bar (UI pass 2): one in every layout, a 1px line below it.
-        minHeight: 56,
+        minHeight: HEADER_HEIGHT,
+        // It stays in view while the page scrolls: search, notifications and the user menu are
+        // always at hand (QA 12-13 C-17; the admin menu already sticks just below it).
+        position: 'sticky',
+        top: 0,
+        zIndex: token.zIndexBase + 10,
         backgroundColor: token.colorBgContainer,
         borderBottom: `1px solid ${mode === 'high_contrast' ? token.colorText : token.colorBorderSecondary}`,
         lineHeight: 'normal',
@@ -209,6 +222,13 @@ export function AppHeader({
         <Typography.Text strong style={{ flex: 1 }}>
           {t(appName)}
         </Typography.Text>
+      )}
+      {/* D-245: a session from the dev-only quick sign-in is a QA tenant's demo persona: every
+          page says so, in the console and the portal alike. */}
+      {session.demo_session && (
+        <Tag color="orange" style={{ marginInlineEnd: 0 }} data-testid="demo-session-tag">
+          {t('shell.demo_session')}
+        </Tag>
       )}
       {onOpenPalette !== undefined &&
         (compact ? (
@@ -357,7 +377,7 @@ export function AppHeader({
                     style={{ fontSize: 12 }}
                     data-testid="user-role"
                   >
-                    {headerRole(t, session.user)}
+                    {roleText ?? headerRole(t, session.user)}
                   </Typography.Text>
                 </Flex>
               )}

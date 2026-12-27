@@ -77,12 +77,20 @@ from app.modules.cmdb.service.linked import (
 )
 from app.modules.cmdb.service.links import CiLinksPort, register_ci_links
 from app.modules.cmdb.service.monitoring_sync import (
+    CHANGED,
+    CURRENT,
+    RESTORED,
     MonitoredUpdate,
+    Retired,
     monitored_ci_create,
     monitored_ci_update,
     monitored_link,
+    monitored_link_seen,
+    monitored_relink,
     monitored_retire,
     monitored_unlink,
+    monitored_unretire,
+    monitoring_targets,
 )
 from app.modules.cmdb.service.open_counts import (
     LINKED_TYPES,
@@ -92,9 +100,18 @@ from app.modules.cmdb.service.open_counts import (
     register_open_counts,
 )
 from app.modules.cmdb.service.realtime import CHANNELS, ROUTES, ci_field_publications
-from app.modules.cmdb.service.refs import CiRef, can_link, can_see, ci_refs, visible_ci_ids
+from app.modules.cmdb.service.refs import (
+    CiRef,
+    business_service_ids,
+    can_link,
+    can_see,
+    ci_refs,
+    contract_items,
+    visible_ci_ids,
+)
 from app.modules.cmdb.service.sync import WHEN_READ_ONLY as SYNC_RUNS_READ_ONLY
 from app.modules.cmdb.service.sync import on_asset_changed, run_sync_rules
+from app.modules.procurement import register_item_resolver
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
 from app.shared.tenants import Keep
@@ -125,6 +142,9 @@ PERMISSIONS = (
     # The type tree, the states and the settings: admins and custom roles.
     PermissionSpec(CONFIGURE, FEATURE),
 )
+
+# The CIs a contract covers, resolved here (WP-054; procurement never reads CMDB tables).
+register_item_resolver("ci", contract_items)
 
 module = ModuleSpec(
     name="cmdb",
@@ -186,7 +206,10 @@ _automation.register()  # CIs as trigger sources and targets (WP-053 S5d)
 _notifications.register()  # a CI's state change, to its owner and groups (S5d)
 
 __all__ = [
+    "CHANGED",
+    "CURRENT",
     "LINKED_TYPES",
+    "RESTORED",
     "AffectedUsers",
     "CiLinkedRecord",
     "CiLinkedRecords",
@@ -201,6 +224,8 @@ __all__ = [
     "OpenCounts",
     "OpenCountsPort",
     "Owner",
+    "Retired",
+    "business_service_ids",
     "can_link",
     "can_see",
     "ci_field_publications",
@@ -211,8 +236,12 @@ __all__ = [
     "monitored_ci_create",
     "monitored_ci_update",
     "monitored_link",
+    "monitored_link_seen",
+    "monitored_relink",
     "monitored_retire",
     "monitored_unlink",
+    "monitored_unretire",
+    "monitoring_targets",
     "owners_of",
     "register_ci_linked_records",
     "register_ci_links",

@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     ForeignKeyConstraint,
     Index,
@@ -429,3 +430,35 @@ class TenantSettings(TenantKeyed, Base):
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None]
+
+
+class CostCentre(TenantEntity):
+    """A cost centre and its financial owner (WP-065 B7; D-231; REQ-PUR-017).
+
+    `origin` `migrated`: made by 0264 from text already on assets and requests; `admin`: since.
+    """
+
+    __tablename__ = "cost_centres"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_cost_centres_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "owner_id"], ["users.tenant_id", "users.id"], name="fk_cost_centres_owner"
+        ),
+        CheckConstraint("length(btrim(code)) BETWEEN 1 AND 60", name="code_length"),
+        CheckConstraint("origin IN ('migrated', 'admin')", name="origin_code"),
+        Index(
+            "uq_cost_centres_code",
+            "tenant_id",
+            text("lower(code)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index("ix_cost_centres_tenant_owner", "tenant_id", "owner_id"),
+    )
+
+    code: Mapped[str] = mapped_column(String(60))
+    # Its name per language ({"en": ..., "ar": ..., "ur": ...}); English required.
+    names: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
+    owner_id: Mapped[uuid.UUID | None]
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    origin: Mapped[str] = mapped_column(String(10), server_default="admin")

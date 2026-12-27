@@ -140,6 +140,12 @@ describe('Admin › CMDB › a type’s fields', () => {
     });
     open();
     fireEvent.click(await screen.findByTestId('cf-new'));
+    // R5-2: the editor speaks of configuration items, never incidents or templates.
+    const required = await screen.findByText(
+      'Required on every new configuration item of this type.',
+    );
+    expect(required).toBeDefined();
+    expect(screen.queryByText(/Required on every new incident/)).toBeNull();
     fireEvent.change(await screen.findByTestId('cf-label-en'), { target: { value: 'Blade slot' } });
     fireEvent.click(screen.getByTestId('cf-save'));
     await waitFor(() => {

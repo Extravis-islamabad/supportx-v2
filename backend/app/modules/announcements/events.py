@@ -5,6 +5,7 @@ Payloads carry IDs, status codes and changed field *names* only, never titles or
 """
 
 import uuid
+from datetime import datetime
 from typing import ClassVar, Literal
 
 from app.shared.events import DomainEvent
@@ -93,6 +94,20 @@ class AnnouncementPersonalChanged(DomainEvent):
     change: Literal["dismissed", "followed", "unfollowed"]
 
 
+class AnnouncementWindowEnded(DomainEvent):
+    """A published announcement's window ran out (WP-062b): raised once per window by the sweep.
+
+    `publish_until` names the window, so a later edit of it is a new window that ends again.
+    """
+
+    event_type: ClassVar[str] = "announcements.announcement.window_ended"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "announcement"
+
+    announcement_id: uuid.UUID
+    publish_until: datetime
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     AnnouncementCreated,
     AnnouncementUpdated,
@@ -101,4 +116,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     AnnouncementRestored,
     AnnouncementSettingsChanged,
     AnnouncementPersonalChanged,
+    AnnouncementWindowEnded,
 )

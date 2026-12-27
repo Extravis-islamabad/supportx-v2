@@ -137,7 +137,13 @@ function api(recordType = 'incident', roleDefs: object = ROLE_DEFS) {
       'GET /api/v1/automation/fields': {
         body: [
           { name: 'priority', kind: 'code', derived: false, settable: true, values: ['p1', 'p2'] },
-          { name: 'due_at', kind: 'datetime', derived: false, settable: true, values: null },
+          {
+            name: 'resolution_due_at',
+            kind: 'datetime',
+            derived: false,
+            settable: true,
+            values: null,
+          },
         ],
       },
       'GET /api/v1/organization/groups': {

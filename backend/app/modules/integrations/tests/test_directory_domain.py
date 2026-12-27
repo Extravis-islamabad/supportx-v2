@@ -8,6 +8,9 @@ from app.modules.integrations.domain.directory import (
     PersonSkipped,
     SkipReason,
     from_graph,
+    group_batches,
+    group_links_from_text,
+    group_links_to_text,
     leaves,
 )
 
@@ -105,3 +108,22 @@ def test_the_select_asks_only_for_what_the_mapping_reads() -> None:
     assert "city" in chosen
     assert "officeLocation" not in chosen
     assert "manager" in chosen
+
+
+def test_groups_batch_by_fifty_the_same_way_every_time() -> None:
+    ids = [f"{n:08x}-0000-0000-0000-000000000000" for n in range(120)]
+    batches = group_batches(reversed(ids + ids[:5]))  # order and repeats don't matter
+    assert [len(b) for b in batches] == [50, 50, 20]
+    assert batches == group_batches(ids)
+    assert [g for b in batches for g in b] == sorted(ids)
+    assert group_batches([]) == []
+
+
+def test_each_batch_keeps_its_own_delta_link() -> None:
+    links = {("a", "b"): "https://graph/one", ("c",): "https://graph/two"}
+    assert group_links_from_text(group_links_to_text(links)) == links
+    assert group_links_to_text({}) is None
+    # Nothing yet, the single link stored before batches, or junk: every batch reads in full.
+    for old in (None, "", "https://graph.microsoft.com/v1.0/groups/delta?$deltatoken=x", "[{"):
+        assert group_links_from_text(old) == {}
+    assert group_links_from_text('[{"ids": "a", "link": 1}, 7]') == {}

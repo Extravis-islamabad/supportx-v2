@@ -1,4 +1,4 @@
-"""Change reports at volume (WP-045d S4c; the coordinator's check on REQ-CHG-116).
+"""Change reports at volume (WP-045d S4c; the coordinator's check on partial REQ-CHG-116).
 
 Opt-in: SUPPORTX_CHANGE_REPORT_SCALE_ROWS sets the number of changes (100,000 for the check the
 coordinator asked for). Without it the test is skipped. The change figures are correlated
@@ -153,7 +153,7 @@ async def _explain(world: World, definition: dict[str, Any]) -> str:
 
 @pytest.mark.timing
 @pytest.mark.skipif(ROWS <= 0, reason="set SUPPORTX_CHANGE_REPORT_SCALE_ROWS to run it")
-async def test_req_chg_116_the_changes_dashboard_at_volume(world: World) -> None:
+async def test_the_changes_dashboard_at_volume(world: World) -> None:
     a = world.a
     started = time.perf_counter()
     await _load(world)

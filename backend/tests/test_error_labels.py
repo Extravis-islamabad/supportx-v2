@@ -92,12 +92,20 @@ def label_keys(locale: str) -> set[str]:
     return set(_KEY.findall(label_text(locale)))
 
 
+def _labelled(key: str, keys: set[str]) -> bool:
+    """A key, or a counted one: i18next resolves `<key>_other` (and the language's other forms)
+    from `count`, and the plurals guard (packages/labels plurals.test.ts) forbids the bare key
+    next to its forms."""
+    return key in keys or f"{key}_other" in keys
+
+
 @pytest.mark.parametrize("locale", ["en", "ar"])
 def test_every_error_code_has_a_label(locale: str) -> None:
+    keys = label_keys(locale)
     missing = sorted(
         errors.message_key_for(code)
         for code in error_codes()
-        if errors.message_key_for(code) not in label_keys(locale)
+        if not _labelled(errors.message_key_for(code), keys)
     )
     assert missing == [], f"add these keys to packages/labels/src/resources/{locale}.ts"
 

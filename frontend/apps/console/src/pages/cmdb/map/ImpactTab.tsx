@@ -167,7 +167,14 @@ function ImpactBody({ impact }: { impact: CiImpact }) {
         />
       </Flex>
       {impact.cis.length === 0 ? (
-        <Empty description={t('cmdb.impact.none')} data-testid="ci-impact-empty" />
+        // A service with subscribers still counts its own users: say so, so "nothing is
+        // reached" never reads as contradicting the count beside it (R4-19).
+        <Empty
+          description={t(
+            (impact.affected_users ?? 0) > 0 ? 'cmdb.impact.none_own_users' : 'cmdb.impact.none',
+          )}
+          data-testid="ci-impact-empty"
+        />
       ) : (
         <>
           {impact.services.length > 0 && (

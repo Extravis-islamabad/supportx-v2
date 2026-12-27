@@ -1572,7 +1572,8 @@ class WorkItemCatalogueOut(BaseModel):
     )
     approvals_require_sign_in: bool = Field(
         default=False,
-        description="E-mailed approval links need the approver signed in (D-132; off).",
+        description="Deprecated, no longer read (D-244): every e-mailed approval link asks for "
+        "sign-in, except on a catalogue item marked link-only. Kept for API compatibility.",
     )
     auto_approve_earlier: bool = Field(
         default=False,
@@ -1595,7 +1596,10 @@ class WorkItemCatalogueOut(BaseModel):
         "the approver's time zone (REQ-SR-034; 600 = 10:00).",
     )
     portal_show_due_time: bool = Field(
-        default=False, description="Requesters see the expected resolution time (REQ-INC-147)."
+        default=False,
+        deprecated=True,
+        description="Deprecated (D-241): requesters always see the expected resolution time. "
+        "Kept as saved; it no longer changes anything.",
     )
     requester_cancel: RequesterCancel = Field(
         default=RequesterCancel.OFF,
@@ -1847,12 +1851,19 @@ class WorkItemSettingsPatch(BaseModel):
     keep_following_on_handover: bool | None = None
     on_behalf_scope: OnBehalfScope | None = None
     approvals_hidden_from_requesters: bool | None = None
-    approvals_require_sign_in: bool | None = None
+    approvals_require_sign_in: bool | None = Field(
+        default=None, description="Deprecated, no longer read (D-244); accepted and ignored."
+    )
     auto_approve_earlier: bool | None = Field(default=None, description="Requests only.")
     approval_reminder_after_days: int | None = Field(default=None, description="Requests only.")
     approval_reminder_count: int | None = Field(default=None, description="Requests only.")
     approval_reminder_minute: int | None = Field(default=None, description="Requests only.")
-    portal_show_due_time: bool | None = None
+    # D-241: accepted and stored so a saved form never errors, but it changes nothing now.
+    portal_show_due_time: bool | None = Field(
+        default=None,
+        deprecated=True,
+        description="Deprecated (D-241): accepted, no longer changes anything.",
+    )
     requester_cancel: RequesterCancel | None = None
     requester_edit_fields: list[str] | None = Field(default=None, max_length=40)
     first_task_starts_work: bool | None = None

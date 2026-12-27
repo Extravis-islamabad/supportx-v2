@@ -1146,6 +1146,36 @@ small searches a day returning only the changed entries. The daily full sync rea
 password sign-in adds one bind, as before. With a groups DN set, a changed person's group
 memberships are looked up too.
 
+## Trusted CA certificates (D-250)
+
+When the organisation's directory (LDAPS), mail relay, internal APIs or monitoring use
+certificates from their own certificate authority, SupportX trusts that CA from one
+installation-wide list. Certificate checks are never turned off.
+
+- **In the console:** Admin › Integrations › Trusted certificates, for installation admins (a
+  single-tenant installation's tenant admins; on a multi-tenant one, the home tenant's, set by
+  `SUPPORTX_HOME_TENANT_ID`). Upload a PEM or DER file of CA certificates; each is checked
+  (a CA, in date, a strong key, no SHA-1, no private key) and shown with its SHA-256 fingerprint.
+  Compare the fingerprint with the one your PKI team gives you.
+- **On the server**, also before the console can be reached:
+
+  ```sh
+  supportx-install trust add --file /secure/bank-root-ca.pem   # checks it, adds it, then applies
+  supportx-install trust add --file ca.pem --no-apply          # add now, apply later
+  supportx-install trust apply                                 # the list into the sign-in server
+  ```
+
+**What needs a restart.** Connections SupportX makes (mail, imports, webhooks, monitoring, SIEM)
+trust a change within a minute on their own. **The sign-in server's LDAPS to your directory
+trusts it only after `supportx-install trust apply`**, which writes the list into the sign-in
+server's trust store and restarts it: **about a minute with no new sign-ins, so run it in a quiet
+window.** People already signed in stay signed in. Run `trust apply` after every change made in
+the console, including a removal.
+
+Removing a certificate is never refused: connections to servers it signed fail their certificate
+check from then on. Every change is audited on the installation's audit chain (and, from the
+console, in the admin's own audit log). The console warns 30 days before a certificate ends.
+
 ## Approximate sign-in place (GeoIP)
 
 Sessions and the sign-in log show roughly where a sign-in came from (WP-057 S2b, D-170). The order
@@ -1414,8 +1444,24 @@ upgrade once with `--set licence.activation.onUpgrade=rebind` (on a single serve
 installation stays read-only until Extravis re-issues the licence for it. Run the next upgrades
 without the setting. `init` never does this by itself: with an installation recorded and no key
 it refuses with `rebind_needed` (a restored database, or a key Secret deleted by mistake), so a
-routine `supportx-install up` never re-binds silently. `onUpgrade=init` resumes a first activation that never
-finished; any other value is refused by the chart.
+routine `supportx-install up` never re-binds silently. A key field that is there but holds no
+valid key (a hand edit, a damaged backup) is not a lost keystore: activation stops with
+`key_corrupt` and never offers a rebind. Change nothing and send a support bundle to Extravis.
+`onUpgrade=init` resumes a first activation that never finished; any other value is refused by the
+chart.
+
+## Release flags (ADR-058)
+
+Release flags hide unfinished work until it ships (architecture.md §16.1). They are never
+licensing: the licence still says everything the edition includes, and Admin › Licence and plan
+shows a flagged-off feature as "coming in a later release".
+
+- Set them in the Helm value `releaseFlags`, as `{code: true|false}`. The API reads them at start,
+  so a change takes effect after the upgrade restarts it.
+- The codes are listed in `backend/app/shared/release_flags/registry.py`, each with its default
+  and owner. An unknown code is ignored (logged once at start).
+- Shipped off: `projects`, `msp`, `sandbox`, `config_as_code`, `custom_functions`,
+  `compliance_packs`, and `esm` (desks, hidden for the POC; D-226).
 
 ## Temporal's shard count is set once
 

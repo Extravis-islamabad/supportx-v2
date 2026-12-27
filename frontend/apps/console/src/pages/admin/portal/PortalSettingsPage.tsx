@@ -129,11 +129,8 @@ export function PortalSettingsPage() {
   const saved = useMemo(
     () => ({
       hideDefault: catalog.data?.hide_default_incident_template ?? false,
-      incidentDue: incidents.data?.portal_show_due_time ?? false,
-      requestDue: requests.data?.portal_show_due_time ?? false,
       onBehalf: requests.data?.on_behalf_scope ?? 'same_department',
       approvalsHidden: requests.data?.approvals_hidden_from_requesters ?? false,
-      approvalsSignIn: requests.data?.approvals_require_sign_in ?? false,
       sources: portal.data?.search_sources ?? [],
       profileEditing: portal.data?.profile_editing ?? false,
       reminders: portal.data?.requester_reminders ?? false,
@@ -184,7 +181,6 @@ export function PortalSettingsPage() {
         done += 1;
       }
       const forIncidents = {
-        ...(changed.incidentDue === undefined ? {} : { portal_show_due_time: changed.incidentDue }),
         ...(changed.cancelMode === undefined ? {} : { requester_cancel: changed.cancelMode }),
         ...(changed.editFields === undefined
           ? {}
@@ -195,14 +191,10 @@ export function PortalSettingsPage() {
         done += 1;
       }
       const forRequests = {
-        ...(changed.requestDue === undefined ? {} : { portal_show_due_time: changed.requestDue }),
         ...(changed.onBehalf === undefined ? {} : { on_behalf_scope: changed.onBehalf }),
         ...(changed.approvalsHidden === undefined
           ? {}
           : { approvals_hidden_from_requesters: changed.approvalsHidden }),
-        ...(changed.approvalsSignIn === undefined
-          ? {}
-          : { approvals_require_sign_in: changed.approvalsSignIn }),
       };
       if (Object.keys(forRequests).length > 0) {
         await requestChange.mutateAsync({ body: forRequests, version: sr.version });
@@ -253,34 +245,6 @@ export function PortalSettingsPage() {
               checked={draft.hideDefault}
               onChange={(on) => {
                 set({ hideDefault: on });
-              }}
-            />
-          </Setting>
-          <Setting
-            name={t('portal_settings.due_incidents')}
-            hint={t('portal_settings.due_incidents_hint')}
-            testId="ps-due-incidents"
-          >
-            <Switch
-              disabled={!writable}
-              aria-label={t('portal_settings.due_incidents')}
-              checked={draft.incidentDue}
-              onChange={(on) => {
-                set({ incidentDue: on });
-              }}
-            />
-          </Setting>
-          <Setting
-            name={t('portal_settings.due_requests')}
-            hint={t('portal_settings.due_requests_hint')}
-            testId="ps-due-requests"
-          >
-            <Switch
-              disabled={!writable}
-              aria-label={t('portal_settings.due_requests')}
-              checked={draft.requestDue}
-              onChange={(on) => {
-                set({ requestDue: on });
               }}
             />
           </Setting>
@@ -361,20 +325,6 @@ export function PortalSettingsPage() {
               checked={draft.approvalsHidden}
               onChange={(on) => {
                 set({ approvalsHidden: on });
-              }}
-            />
-          </Setting>
-          <Setting
-            name={t('portal_settings.approvals_sign_in')}
-            hint={t('portal_settings.approvals_sign_in_hint')}
-            testId="ps-approvals-sign-in"
-          >
-            <Switch
-              disabled={!writable}
-              aria-label={t('portal_settings.approvals_sign_in')}
-              checked={draft.approvalsSignIn}
-              onChange={(on) => {
-                set({ approvalsSignIn: on });
               }}
             />
           </Setting>

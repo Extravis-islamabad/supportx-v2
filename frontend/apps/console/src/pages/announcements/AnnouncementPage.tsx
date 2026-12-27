@@ -47,6 +47,7 @@ import {
   useFormProblem,
   useLabel,
   useAccess,
+  useDateTime,
   useRefetchAfter,
   WriteButton,
   lengthLimit,
@@ -351,14 +352,15 @@ function Audience({ item }: { item: Announcement }) {
 
 function Window({ item }: { item: Announcement }) {
   const t = useLabel();
+  // The shared formatter: the person's zone, language and date format ("14 Dec 2026, 22:00"),
+  // never the browser's default (QA 12-14 R4-28 showed "Dec 14, 2026, 10:00 PM").
+  const { format } = useDateTime();
   if (item.publish_from === null && item.publish_until === null) return null;
-  const format = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <Typography.Paragraph type="secondary" style={{ margin: 0 }} data-testid="ann-window">
-      {item.publish_from !== null &&
-        t('announcements.from', { time: format.format(new Date(item.publish_from)) })}{' '}
+      {item.publish_from !== null && t('announcements.from', { time: format(item.publish_from) })}{' '}
       {item.publish_until !== null &&
-        t('announcements.until', { time: format.format(new Date(item.publish_until)) })}
+        t('announcements.until', { time: format(item.publish_until) })}
     </Typography.Paragraph>
   );
 }

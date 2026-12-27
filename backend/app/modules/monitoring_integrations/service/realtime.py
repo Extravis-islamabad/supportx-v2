@@ -35,7 +35,13 @@ async def _connections_changed(envelope: EventEnvelope, session: AsyncSession) -
 
 
 ROUTES = [
-    RealtimeRoute(("monitoring_integrations.health.changed",), _health_changed),
+    RealtimeRoute(
+        (
+            "monitoring_integrations.health.changed",
+            "monitoring_integrations.device.seen_changed",
+        ),
+        _health_changed,
+    ),
     RealtimeRoute(
         (
             "monitoring_integrations.connection.changed",

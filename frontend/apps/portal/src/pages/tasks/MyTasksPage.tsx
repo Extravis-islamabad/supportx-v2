@@ -6,8 +6,10 @@ import { portalTaskKeys, usePortalTasks } from '@supportx/api-client';
 import { refreshQueries, usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, ToneTag, useDateTime, useLabel } from '@supportx/ui';
 
+import { MY_TASKS_CHANGED } from '../../portalEvents';
+
 // Sent on the person's own channel when a task is given to them, changes or leaves them.
-export const MY_TASKS_CHANGED = 'work_items.my_tasks_changed';
+export { MY_TASKS_CHANGED } from '../../portalEvents';
 
 /**
  * Your tasks (WP-047a S5; REQ-SR-050): the open tasks a request's plan gave you, each on its

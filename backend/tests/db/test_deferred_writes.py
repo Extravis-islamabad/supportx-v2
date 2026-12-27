@@ -228,9 +228,9 @@ async def test_a_batch_writes_what_row_by_row_writes_and_the_dry_run_agrees(
 
     async def row_by_row(
         session: "AsyncSession",
-        how: "imports._How",
+        how: "imports.RowRules",
         plans: "Sequence[imports.Plan]",
-        tally: "imports._Tally",
+        tally: "imports.Tally",
     ) -> int:
         return await one_by_one(session, how, plans, tally)
 

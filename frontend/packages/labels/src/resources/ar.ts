@@ -6,6 +6,7 @@ import { ar as assets } from './assets/ar.ts';
 import { ar as audit } from './audit/ar.ts';
 import { ar as automation } from './automation/ar.ts';
 import { ar as cmdb } from './cmdb/ar.ts';
+import { ar as discovery } from './discovery/ar.ts';
 import { ar as errors } from './errors/ar.ts';
 import { ar as files } from './files/ar.ts';
 import { ar as identityAccess } from './identity_access/ar.ts';
@@ -15,6 +16,7 @@ import { ar as licensing } from './licensing/ar.ts';
 import { ar as metadata } from './metadata/ar.ts';
 import { ar as notifications } from './notifications/ar.ts';
 import { ar as organization } from './organization/ar.ts';
+import { ar as procurement } from './procurement/ar.ts';
 import { ar as sla } from './sla/ar.ts';
 import { ar as workItems } from './work_items/ar.ts';
 import type { LabelResource } from './en';
@@ -30,6 +32,7 @@ export const ar: LabelResource = {
   ...audit,
   ...automation,
   ...cmdb,
+  ...discovery,
   ...errors,
   ...files,
   ...identityAccess,
@@ -39,6 +42,7 @@ export const ar: LabelResource = {
   ...metadata,
   ...notifications,
   ...organization,
+  ...procurement,
   ...sla,
   ...workItems,
 };
@@ -52,6 +56,7 @@ export const arByModule = {
   audit,
   automation,
   cmdb,
+  discovery,
   errors,
   files,
   identity_access: identityAccess,
@@ -61,6 +66,7 @@ export const arByModule = {
   metadata,
   notifications,
   organization,
+  procurement,
   sla,
   work_items: workItems,
 };

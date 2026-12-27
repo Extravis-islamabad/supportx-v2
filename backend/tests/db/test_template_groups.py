@@ -1,4 +1,4 @@
-"""Templates limited to groups (WP-044c S1; REQ-PRB-021; migration 0109)."""
+"""Templates limited to groups (WP-044c S1; partial REQ-PRB-021; migration 0109)."""
 
 import uuid
 from typing import Any
@@ -27,7 +27,12 @@ async def listed(world: World, org: Org, user: uuid.UUID) -> set[str]:
     return {t["id"] for t in found.json()}
 
 
-async def test_req_prb_021_ac1_only_the_groups_members_are_offered_it(world: World) -> None:
+# partial REQ-PRB-021: covers criteria 1, 2; missing: AC1 proven via the template list API and
+#   create refusal; the create form's picker not checked in the UI. AC2 only checked for the admin
+#   (who sees everything), not for a technician outside the group who has problem access. (also:
+#   test_template_groups.py:: test_a_template_for_requesters_is_for_everyone; qa-wp020c.test.tsx::
+#   PRB-021, -022 AC2: a template may be limited to groups, off )
+async def test_ac1_only_the_groups_members_are_offered_it(world: World) -> None:
     a = world.a
     made = await limited(world, a, [a.ga])
     assert made.status_code == 201, made.text
@@ -46,7 +51,7 @@ async def test_req_prb_021_ac1_only_the_groups_members_are_offered_it(world: Wor
     assert seen.status_code == 200, seen.text
 
 
-async def test_req_prb_021_the_groups_are_this_tenants_and_at_most_fifty(world: World) -> None:
+async def test_the_groups_are_this_tenants_and_at_most_fifty(world: World) -> None:
     a, b = world.a, world.b
     # Another tenant's group is not found here (RLS), never used.
     other = await limited(world, a, [b.ga])
@@ -58,7 +63,7 @@ async def test_req_prb_021_the_groups_are_this_tenants_and_at_most_fifty(world: 
     assert made["id"] not in await listed(world, b, b.admin)
 
 
-async def test_req_prb_021_a_template_for_requesters_is_for_everyone(world: World) -> None:
+async def test_a_template_for_requesters_is_for_everyone(world: World) -> None:
     a = world.a
     both = await limited(world, a, [a.ga], for_requesters=True)
     assert set(field_codes(both).values()) == {"limited_template_for_requesters"}

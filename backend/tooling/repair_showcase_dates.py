@@ -353,7 +353,15 @@ async def _judge(  # noqa: C901, PLR0912, PLR0913 - one check per kind of eviden
                 id_time = id_created_at(moved.id)
                 fit = id_time_fit(back, id_time, same_request=moved.at == row["created_at"])
                 if fit is None:
-                    item.skip = f"a {table} row ({moved.id}) does not come back to its id time"
+                    # PLAT-flake-4: say which case it is, so a refusal explains itself: the row's
+                    # time against the record's (same request or a later one), and how far its
+                    # restored time lands from its id time.
+                    item.skip = (
+                        f"a {table} row ({moved.id}) does not come back to its id time"
+                        f" ({table}.{when} {moved.at.isoformat()}, record created"
+                        f" {row['created_at'].isoformat()}, id time"
+                        f" {(id_time - back).total_seconds():+.3f} s from its restored time)"
+                    )
                     return
                 if fit == "window":  # shown in the dry run, so an operator sees each one
                     item.evidence.append(

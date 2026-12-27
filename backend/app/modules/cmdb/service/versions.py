@@ -14,9 +14,9 @@ C's condition 3):
 
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +25,7 @@ from app.core.errors import NotFound
 from app.modules import metadata
 from app.modules.cmdb.domain import field_access as field_rules
 from app.modules.cmdb.domain import relationships as rel
-from app.modules.cmdb.infra.models import Ci, CiVersion
+from app.modules.cmdb.infra.models import Ci, CiAlias, CiVersion
 from app.modules.cmdb.service import ref_names
 from app.modules.cmdb.service.cis import RECORD_TYPE, SNAPSHOT, visible_rows
 from app.modules.cmdb.service.relationships import NodeInfo, node_infos
@@ -43,6 +43,9 @@ class VersionItem:
     saved_by_name: str | None
 
 
+Fate = Literal["trashed", "merged"]
+
+
 @dataclass(frozen=True)
 class LinkView:
     """A relationship as a version holds it, from this CI's side."""
@@ -52,6 +55,11 @@ class LinkView:
     direction: rel.RelationshipDirection
     key: str  # the other CI's ID, or `r<n>`
     other: NodeInfo
+    # Why a placeholder is one (R5-13): "trashed" (in the trash, within the reader's scope) or
+    # "merged" (merged into a CI the reader may see), with the display ID to name; None when the
+    # reader simply may not see it (the placeholder says no more).
+    fate: Fate | None = None
+    fate_display_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +113,11 @@ class Comparison:
     removed: list[LinkView]
     # Masked fields: changed or not, never their values (ADR-047; S7b's baselines show these).
     masked: list[field_rules.MaskedChange] = field(default_factory=list)
+    # Duplicates merged into this CI between the two versions, by their old display IDs (R5-13:
+    # a version that only records a merge compared as "no changes"; it names the event). Shown to
+    # whoever may see this CI, even when a duplicate was outside their scope before the merge: its
+    # display ID is now this CI's alias (REQ-CMDB-017 AC2), so it reveals nothing more (lane C).
+    merged_in: list[str] = field(default_factory=list)
 
 
 async def _visible(session: AsyncSession, subject: Subject, ci_id: uuid.UUID) -> None:
@@ -201,6 +214,7 @@ def _link_views(
     links: Sequence[Mapping[str, Any]],
     infos: Mapping[uuid.UUID, NodeInfo],
     keys: _Placeholders,
+    fates: Mapping[uuid.UUID, tuple[Fate, str]] | None = None,
 ) -> list[LinkView]:
     out: list[LinkView] = []
     for link in links:
@@ -214,7 +228,59 @@ def _link_views(
             direction = rel.RelationshipDirection(str(link.get("direction")))
         except ValueError:
             continue
-        out.append(LinkView(rid, type_id, direction, keys.key(info), info))
+        fate = None if info.visible else (fates or {}).get(other)
+        out.append(
+            LinkView(
+                rid,
+                type_id,
+                direction,
+                keys.key(info),
+                info,
+                fate=fate[0] if fate else None,
+                fate_display_id=fate[1] if fate else None,
+            )
+        )
+    return out
+
+
+async def _fates(
+    session: AsyncSession, subject: Subject, hidden: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, tuple[Fate, str]]:
+    """Why each placeholder is one, when the reader may know (R5-13).
+
+    A CI in the trash that the reader's scope covers (the trash list's own rule) reads as in the
+    trash with its display ID; a CI merged into one the reader may see reads as merged into it.
+    Anything else stays a bare placeholder: a CI outside the reader's scope says nothing.
+    """
+    if not hidden:
+        return {}
+    out: dict[uuid.UUID, tuple[Fate, str]] = {}
+    merged = (
+        await session.execute(
+            select(CiAlias.alias_id, CiAlias.ci_id).where(
+                CiAlias.alias_id.in_(hidden),
+                CiAlias.restored_at.is_(None),
+                CiAlias.deleted_at.is_(None),
+            )
+        )
+    ).tuples()
+    into = dict(merged.all())
+    if into:
+        survivors = await node_infos(session, subject, list(set(into.values())))
+        for alias, survivor in into.items():
+            found = survivors.get(survivor)
+            if found is not None and found.visible and found.display_id is not None:
+                out[alias] = ("merged", found.display_id)
+    rest = [i for i in hidden if i not in out]
+    if rest:
+        trashed = (
+            await session.execute(
+                visible_rows(subject, trash=True)
+                .with_only_columns(Ci.id, Ci.display_id)
+                .where(Ci.id.in_(rest))
+            )
+        ).tuples()
+        out |= {ci_id: ("trashed", display) for ci_id, display in trashed}
     return out
 
 
@@ -235,6 +301,7 @@ async def _views(
 ) -> list[VersionView]:
     others = [i for row in rows for link in _links(row.snapshot) if (i := _ci_id(link))]
     infos = await node_infos(session, subject, others)
+    fates = await _fates(session, subject, [i for i, n in infos.items() if not n.visible])
     names = await user_names(session, sorted({str(r.saved_by) for r in rows if r.saved_by}))
     reader = await _reader(session, subject)
     shown = [_fields(row.snapshot, reader) for row in rows]
@@ -249,7 +316,7 @@ async def _views(
                 saved_by=row.saved_by,
                 saved_by_name=names.get(str(row.saved_by)) if row.saved_by else None,
                 fields=fields,
-                relationships=_link_views(_links(row.snapshot), infos, keys),
+                relationships=_link_views(_links(row.snapshot), infos, keys, fates),
                 masked_fields=masked,
                 names=referred,
             )
@@ -289,7 +356,19 @@ async def compare(
     await _visible(session, subject, ci_id)
     old = await _version(session, ci_id, from_version)
     new = await _version(session, ci_id, to_version)
-    return await compare_saved(session, subject, old, new)
+    found = await compare_saved(session, subject, old, new)
+    merged = await session.scalars(
+        select(CiAlias.alias_display_id)
+        .where(
+            CiAlias.ci_id == ci_id,
+            CiAlias.created_at > old.saved_at,
+            CiAlias.created_at <= new.saved_at,
+            CiAlias.restored_at.is_(None),
+            CiAlias.deleted_at.is_(None),
+        )
+        .order_by(CiAlias.created_at)
+    )
+    return replace(found, merged_in=list(merged))
 
 
 async def compare_saved(
@@ -302,12 +381,13 @@ async def compare_saved(
     infos = await node_infos(
         session, subject, [i for link in (*added_raw, *removed_raw) if (i := _ci_id(link))]
     )
+    fates = await _fates(session, subject, [i for i, n in infos.items() if not n.visible])
     return Comparison(
         from_version=before,
         to_version=after,
         attributes=rel.compare_attributes(before.fields, after.fields, _compared(before, after)),
-        added=_link_views(added_raw, infos, keys),
-        removed=_link_views(removed_raw, infos, keys),
+        added=_link_views(added_raw, infos, keys, fates),
+        removed=_link_views(removed_raw, infos, keys, fates),
         masked=await _masked(session, subject, old.snapshot, new.snapshot),
     )
 

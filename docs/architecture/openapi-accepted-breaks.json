@@ -649,6 +649,42 @@
       "decision": "D-095",
       "date": "2026-12-09",
       "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "GET /api/v1/sla/policies/{policy_id} 200: response.targets[].source changed type",
+      "decision": "D-224",
+      "date": "2026-12-15",
+      "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
+    },
+    {
+      "break": "GET /api/v1/sla/record-types/{record_type}/policies 200: response[].targets[].source changed type",
+      "decision": "D-224",
+      "date": "2026-12-15",
+      "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
+    },
+    {
+      "break": "PATCH /api/v1/sla/policies/{policy_id} 200: response.targets[].source changed type",
+      "decision": "D-224",
+      "date": "2026-12-15",
+      "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
+    },
+    {
+      "break": "POST /api/v1/sla/policies/{policy_id}/history/{version}/restore 200: response.targets[].source changed type",
+      "decision": "D-224",
+      "date": "2026-12-15",
+      "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
+    },
+    {
+      "break": "POST /api/v1/sla/record-types/{record_type}/policies 201: response.targets[].source changed type",
+      "decision": "D-224",
+      "date": "2026-12-15",
+      "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
+    },
+    {
+      "break": "PUT /api/v1/sla/record-types/{record_type}/policies/order 200: response[].targets[].source changed type",
+      "decision": "D-224",
+      "date": "2026-12-15",
+      "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
     }
   ]
 }

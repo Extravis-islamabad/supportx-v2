@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeApi,
+  fakeEntitlements,
+  fakePortalInbox,
+  fakeSession,
+} from '@supportx/api-client/testing';
 
 import { App } from '../../App';
 
@@ -48,11 +53,13 @@ describe('portal approvals inbox (WP-032)', () => {
       'GET /api/v1/auth/me': { body: ME },
       'GET /api/v1/entitlements': { body: fakeEntitlements() },
       'GET /api/v1/announcements/feed': { body: { items: [], next_change_in_seconds: null } },
-      'GET /api/v1/service-requests/my-approvals': {
-        body: {
-          items: [pending(1), pending(2), pending(3, { origin: 'backup' })],
-          people: { [REQUESTER]: { display_name: 'Sara', email: 'sara@example.com' } },
-        },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({
+          service_requests: {
+            items: [pending(1), pending(2), pending(3, { origin: 'backup' })],
+            people: { [REQUESTER]: { display_name: 'Sara', email: 'sara@example.com' } },
+          },
+        }),
       },
       'GET /api/v1/service-requests/my-approvals/decided': { body: { items: [], people: {} } },
       'POST /api/v1/service-requests/approvals/decisions': {
@@ -69,9 +76,9 @@ describe('portal approvals inbox (WP-032)', () => {
     restore = fake.restore;
     render(<App />);
     expect(await screen.findByTestId('portal-approval-delegated-SR-3')).toBeDefined();
-    // QA10-P2-06: what is asked opens read-only before deciding.
+    // QA10-P2-06: what is asked opens read-only before deciding, in the Approvals context (R4-2).
     expect(screen.getByTestId('portal-approval-open-SR-3').getAttribute('href')).toBe(
-      `/service-requests/${pending(3).record_id}`,
+      `/service-requests/${pending(3).record_id}?from=approvals`,
     );
     fireEvent.click(screen.getByTestId('portal-approvals-pick-all'));
     fireEvent.click(screen.getByTestId('portal-approvals-approve-picked'));

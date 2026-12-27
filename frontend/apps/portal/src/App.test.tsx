@@ -43,10 +43,15 @@ describe('portal', () => {
     render(<App />);
     expect((await screen.findByTestId('user-name')).textContent).toBe('Yusra Requester');
     expect(screen.getAllByText('Self-Service Portal').length).toBeGreaterThan(0);
-    // Branding: the logo in the header and the welcome band on the home page.
-    expect(
-      screen.getByRole('banner').querySelector('[data-testid="brand-logo-full"]'),
-    ).not.toBeNull();
+    // Branding: the logo in the navigation, as in the console's shell (R-01, "one design for
+    // all roles"), and the welcome band on the home page.
+    // Where the person's own nav layout puts it (side bar, rail or top band).
+    expect(screen.getAllByTestId(/^brand-logo/).length).toBeGreaterThan(0);
+    // The requester's menu only: never a console section.
+    const items = screen.getByRole('navigation').textContent;
+    expect(items).toContain('My requests');
+    expect(items).not.toContain('Incidents');
+    expect(items).not.toContain('Admin');
     expect(screen.getByTestId('portal-welcome').style.backgroundImage).toContain('linear-gradient');
     fireEvent.click(await screen.findByText('My requests'));
     expect(await screen.findByRole('heading', { name: 'My requests' })).toBeDefined();

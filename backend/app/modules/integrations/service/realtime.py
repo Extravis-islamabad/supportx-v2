@@ -15,6 +15,7 @@ CONNECTORS_CHANGED = "integrations.connectors_changed"
 DIRECTORIES_CHANGED = "integrations.directories_changed"
 CONNECTOR_SETTINGS_CHANGED = "integrations.connector_settings_changed"
 BLOCK_RULES_CHANGED = "integrations.mail_block_rules_changed"
+TRUSTED_CERTIFICATES_CHANGED = "integrations.trusted_certificates_changed"
 
 
 async def _mailboxes_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
@@ -60,7 +61,15 @@ async def _block_rules_changed(envelope: EventEnvelope, session: AsyncSession) -
     )
 
 
+async def _trust_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    return RealtimeEffects(
+        publications=[Publication(broadcast(envelope.tenant_id), TRUSTED_CERTIFICATES_CHANGED)]
+    )
+
+
 ROUTES = [
+    RealtimeRoute(("integrations.trusted_certificates.changed",), _trust_changed),
     RealtimeRoute(("integrations.mail_block_rule.changed",), _block_rules_changed),
     RealtimeRoute(("integrations.connector_settings.changed",), _settings_changed),
     RealtimeRoute(("integrations.directory.changed",), _directories_changed),

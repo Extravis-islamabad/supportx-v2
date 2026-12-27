@@ -23,7 +23,7 @@ function api(extra: Record<string, unknown> = {}) {
   const fake = consoleApi({
     me: ADMIN,
     routes: {
-      'GET /api/v1/identity/settings': { body: {} },
+      'GET /api/v1/identity/settings': { body: { password_policy_state: 'default' } },
       'GET /api/v1/identity/sso': { body: { items: [] } },
       'GET /api/v1/identity/invitations': { body: { items: [] } },
       'GET /api/v1/identity/site-networks': { body: SAVED },

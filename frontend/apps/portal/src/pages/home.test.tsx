@@ -29,6 +29,8 @@ function item(id: string, name: string, extra: Partial<CatalogItem> = {}): Catal
     template_id: null,
     audience: 'everyone',
     status: 'published',
+    unpublished: false,
+    published_version: null,
     enabled: true,
     publish_at: null,
     retire_at: null,
@@ -68,7 +70,9 @@ const LAPTOP = item('01a1a2b3-0000-7000-8000-00000000d001', 'New laptop', {
     rule: 'any',
     self_approval: false,
     escalate_to: 'backup',
+    link_only: false,
   },
+  expected_delivery: { amount: 3, unit: 'business_days', around_the_clock: false, at: null },
 });
 const VPN = item('01a1a2b3-0000-7000-8000-00000000d002', 'VPN access');
 
@@ -86,6 +90,12 @@ function api(routes: Record<string, unknown> = {}) {
         ],
         approvals: 1,
         tasks: 0,
+        due_soon: 2,
+        open_by_type: [
+          { type: 'incident', status: 'in_progress', count: 2 },
+          { type: 'service_request', status: 'awaiting_approval', count: 1 },
+          { type: 'service_request', status: 'in_progress', count: 2 },
+        ],
       },
     },
     'GET /api/v1/catalog/items': { body: [LAPTOP] },
@@ -110,12 +120,25 @@ describe('portal home and search (WP-032)', () => {
     expect(await screen.findByTestId('portal-start-report')).toBeDefined();
     expect(screen.getByTestId('portal-start-request')).toBeDefined();
     expect(screen.getByTestId('portal-start-answer')).toBeDefined();
-    const summary = await screen.findByTestId('portal-summary');
-    expect(within(summary).getByText('3')).toBeDefined(); // open requests
+    // G1: a tile per "My requests" tab, with the tab's own count, opening that tab.
+    const issues = await screen.findByTestId('portal-summary-open-incident');
+    expect(within(issues).getByText('Open issues')).toBeDefined();
+    expect(within(issues).getByText('2')).toBeDefined();
+    expect(issues.getAttribute('href')).toBe('/requests');
+    const requests = screen.getByTestId('portal-summary-open-service_request');
+    expect(within(requests).getByText('3')).toBeDefined();
+    expect(within(requests).getByText('Waiting for approval: 1, In progress: 2')).toBeDefined();
+    expect(requests.getAttribute('href')).toBe('/service-requests');
     expect(within(screen.getByTestId('portal-summary-approvals')).getByText('1')).toBeDefined();
+    // R-04: the console's KPI cards, with what is due in the next 7 days.
+    const dueSoon = screen.getByTestId('portal-summary-due-soon');
+    expect(within(dueSoon).getByText('Due in the next 7 days')).toBeDefined();
+    expect(within(dueSoon).getByText('2')).toBeDefined();
     const featured = await screen.findByTestId('portal-featured');
     expect(within(featured).getByText('New laptop')).toBeDefined();
-    expect(within(featured).getByText('Needs approval')).toBeDefined();
+    // Haider, 12-15: a card says how long it usually takes, not "Needs approval".
+    expect(within(featured).getByText('About 3 working days')).toBeDefined(); // the card's short form
+    expect(within(featured).queryByText('Needs approval')).toBeNull();
     // Most requested leaves out what is already featured.
     const popular = await screen.findByTestId('portal-popular');
     expect(within(popular).queryByText('New laptop')).toBeNull();
@@ -130,7 +153,7 @@ describe('portal home and search (WP-032)', () => {
     api({
       'GET /api/v1/portal/summary': async () => {
         await held;
-        return { body: { open_by_status: [], approvals: 0, tasks: 0 } };
+        return { body: { open_by_status: [], approvals: 0, tasks: 0, open_by_type: [] } };
       },
       'GET /api/v1/catalog/items/popular': async () => {
         await held;

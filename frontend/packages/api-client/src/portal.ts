@@ -170,11 +170,14 @@ export function usePortalOnBehalfPeople(search: string) {
 }
 
 export type PortalRequest = components['schemas']['PortalRequestOut'];
+/** Where a request stands, for its requester (R-08, D-241): names only, no contacts. */
+export type PortalPanel = components['schemas']['PortalPanelOut'];
 export type PortalSteps = components['schemas']['PortalStepsOut'];
 
 export const portalRequestKeys = {
   all: ['portal', 'service-requests'] as const,
-  list: (state: PortalState | undefined) => ['portal', 'service-requests', 'list', state] as const,
+  list: (state: PortalState | undefined, q?: string) =>
+    ['portal', 'service-requests', 'list', state, q ?? ''] as const,
   detail: (id: string) => ['portal', 'service-requests', 'detail', id] as const,
   conversation: (id: string) => ['portal', 'service-requests', 'conversation', id] as const,
 };
@@ -214,11 +217,12 @@ export function usePortalRequestReply(id: string) {
 }
 
 /** The requester's own service requests (WP-030 D9, REQ-SR-062). */
-export function usePortalRequests(state: PortalState | undefined) {
+export function usePortalRequests(state: PortalState | undefined, q?: string) {
   return useQuery({
-    queryKey: portalRequestKeys.list(state),
+    queryKey: portalRequestKeys.list(state, q),
     queryFn: () =>
-      call(api.GET('/api/v1/portal/service-requests', { params: { query: { state } } })),
+      call(api.GET('/api/v1/portal/service-requests', { params: { query: { state, q } } })),
+    placeholderData: keepPreviousData, // the list stays while a search's words are typed
   });
 }
 
@@ -397,6 +401,24 @@ export function usePortalSummary(enabled = true) {
   return useQuery({
     queryKey: [...portalKeys.all, 'summary'],
     queryFn: () => call(api.GET('/api/v1/portal/summary')),
+    enabled,
+  });
+}
+
+/**
+ * Everything waiting for the person's decision: service requests, changes and other records
+ * (ADR-060), from the same service call as the summary's `approvals` (Haider 12-16: one count).
+ * Under `portalKeys.all`, so what refreshes the summary refreshes this too.
+ */
+export function usePortalInbox(enabled = true) {
+  // A page at a time, oldest first across every kind; `fetchNextPage` reaches every approval
+  // (the coordinator, #996 follow-up). Refreshing the key refetches the pages loaded so far.
+  return useInfiniteQuery({
+    queryKey: [...portalKeys.all, 'inbox'],
+    queryFn: ({ pageParam }) =>
+      call(api.GET('/api/v1/portal/approvals', { params: { query: { cursor: pageParam } } })),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled,
   });
 }

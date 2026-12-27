@@ -793,6 +793,49 @@ describe('console: releases', () => {
     });
   });
 
+  it('VMQA-59: the first risk (from none) asks no reason, and Save sends it', async () => {
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    const fake = api({
+      [`PATCH /api/v1/releases/${REL_ID}/details`]: {
+        body: {
+          work_item_id: REL_ID,
+          version: 8,
+          release_type: null,
+          risk: 'low',
+          release_version: null,
+          build_ref: null,
+          release_reason: null,
+          release_notes: null,
+          scheduled_start: null,
+          scheduled_end: null,
+          actual_start: null,
+          actual_end: null,
+          release_manager_id: null,
+          release_engineer_id: null,
+        },
+        headers: { ETag: '"8"' },
+      },
+    });
+    render(<App />);
+    const details = await screen.findByTestId('release-details');
+    const risk = within(details).getByTestId('release-risk');
+    fireEvent.mouseDown(risk.closest('.ant-select')?.querySelector('.ant-select-selector') ?? risk);
+    const low = (await screen.findAllByTitle('Low')).at(-1);
+    if (low === undefined) throw new Error('no Low option');
+    fireEvent.click(low);
+    const footer = await screen.findByTestId('release-details-footer');
+    // No "Why the risk changed": the release had no risk yet.
+    expect(screen.queryByTestId('release-risk-reason')).toBeNull();
+    const save = within(footer).getByTestId('release-details-save');
+    expect(save.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/releases/${REL_ID}/details`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/releases/${REL_ID}/details`);
+    expect(sent?.body).toEqual({ risk: 'low' });
+  });
+
   it('D-155: downtime on one baseline, the zone said once, and Add says what is missing', async () => {
     window.history.pushState({}, '', `/releases/${REL_ID}`);
     api({ [`GET /api/v1/releases/${REL_ID}/downtimes`]: { body: [] } });
@@ -1183,6 +1226,42 @@ describe('console: releases', () => {
       ).toBe('"4"');
     });
 
+    it('VMQA-44 (b): a notice step says who it skipped (by name) and which roles named nobody', async () => {
+      window.history.pushState({}, '', `/releases/${REL_ID}`);
+      const told = {
+        seq: 3,
+        node: 'call',
+        node_type: 'notify',
+        result: 'next',
+        at: '2026-11-11T10:00:08Z',
+        detail: {
+          told: 1,
+          skipped: ['01a1a2b3-0000-7000-8000-0000000e0f09', '01a1a2b3-0000-7000-8000-0000000e0f0a'],
+          skipped_names: ['Bilal Ahmed', 'Sana Iqbal'],
+          nobody_for: ['group_head'],
+        },
+      };
+      const unnamed = { ...told, seq: 4, detail: { told: 0, skipped: ['x'], skipped_names: [] } };
+      const run = { ...failedRun, steps: [...failedRun.steps, told, unnamed] };
+      api(
+        { [`GET /api/v1/automation/workflows/records/release/${REL_ID}`]: { body: [run] } },
+        PERMS,
+      );
+      render(<App />);
+      fireEvent.click(await screen.findByRole('tab', { name: 'Workflows' }));
+      const reach = await screen.findByTestId('record-workflow-reach-3');
+      expect(reach.textContent).toContain(
+        'Not sent to Bilal Ahmed and Sana Iqbal: no access to this record.',
+      );
+      expect(reach.textContent).toContain('Nobody to tell for: Group lead and department head.');
+      expect(reach.textContent).not.toContain('0e0f09'); // names, never IDs
+      // A person no longer in the tenant is counted, never shown by ID.
+      expect(screen.getByTestId('record-workflow-reach-4').textContent).toBe(
+        'Not sent to 1 person: no access to this record.',
+      );
+      expect(screen.queryByTestId('record-workflow-reach-1')).toBeNull(); // nothing to add
+    });
+
     it('REQ-REL-021 AC1: a failed step shows on the header, with Retry and a way to the tab', async () => {
       window.history.pushState({}, '', `/releases/${REL_ID}`);
       const fake = api(
@@ -1434,5 +1513,138 @@ describe('console: the release list (WP-058b S5a)', () => {
       changes: { role: 'release_engineer', user_ids: [MANAGER] },
       record_ids: [REL_ID],
     });
+  });
+});
+
+describe('the release panel (QA 12-12 R2-10, the #914 pattern)', () => {
+  const MANAGER = '01a1a2b3-0000-7000-8000-0000000c0001';
+  const role = (code: string, userIds: string[]) => ({
+    code,
+    disabled: false,
+    from_record: false,
+    group_ids: [],
+    labels: null,
+    single: true,
+    system: true,
+    user_ids: userIds,
+  });
+
+  it('status, priority and approval as tags; risk, type and version with icons; the manager with an avatar', async () => {
+    api({
+      [`GET /api/v1/releases/${REL_ID}/details`]: {
+        body: {
+          work_item_id: REL_ID,
+          version: 7,
+          release_type: 'major',
+          risk: 'low',
+          release_version: '4.2.0',
+          build_ref: null,
+          release_reason: null,
+          release_notes: null,
+          scheduled_start: null,
+          scheduled_end: null,
+          actual_start: null,
+          actual_end: null,
+          release_manager_id: MANAGER,
+          release_engineer_id: null,
+        },
+      },
+      [`GET /api/v1/releases/${REL_ID}/roles`]: {
+        body: {
+          version: 7,
+          people: { [MANAGER]: 'Nadia Iqbal' },
+          roles: [role('release_manager', [MANAGER]), role('release_engineer', [])],
+        },
+      },
+    });
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    render(<App />);
+
+    const status = await screen.findByTestId('release-panel-status');
+    // A pending approval: the status reads amber, as the header's chip.
+    await waitFor(() => {
+      expect(within(status).getByTestId('release-glance-status').getAttribute('data-tone')).toBe(
+        'warning',
+      );
+    });
+    expect(within(status).getByTestId('inc-priority')).toBeDefined();
+
+    const props = await screen.findByTestId('release-props');
+    await waitFor(() => {
+      expect(within(props).getByTestId('release-panel-risk').getAttribute('data-tone')).toBe(
+        'success',
+      );
+    });
+    expect(props.textContent).toContain('4.2.0');
+    const manager = await within(props).findByTestId('release-panel-release_manager');
+    expect(manager.textContent).toContain('Nadia Iqbal');
+    // No engineer named: no row, never "Not set" (D-155).
+    expect(within(props).queryByTestId('release-panel-release_engineer')).toBeNull();
+  });
+});
+
+describe('the release Roles tab (QA 12-14 R4-13)', () => {
+  it("shows a role holder's name before the picker opens, never their ID (rule 5d)", async () => {
+    const HOLDER = '01a2078c-f92d-7169-b185-81b91e6010c9';
+    api({
+      [`GET /api/v1/releases/${REL_ID}/roles`]: {
+        body: {
+          version: 7,
+          people: { [HOLDER]: 'Nadia Iqbal' },
+          roles: [
+            {
+              code: 'release_manager',
+              disabled: false,
+              from_record: false,
+              group_ids: [],
+              labels: null,
+              single: true,
+              system: true,
+              user_ids: [HOLDER],
+            },
+          ],
+        },
+      },
+    });
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Roles' }));
+    const picker = await screen.findByTestId('role-release_manager');
+    await waitFor(() => {
+      expect(picker.textContent).toContain('Nadia Iqbal');
+    });
+    expect(picker.textContent).not.toContain(HOLDER);
+  });
+
+  it('VMQA-51: the requester is the release\'s own, named and read-only, never "Nobody yet"', async () => {
+    const SANA = '01a2078c-f92d-7169-b185-81b91e6010d1';
+    api({
+      [`GET /api/v1/releases/${REL_ID}/roles`]: {
+        body: {
+          version: 7,
+          people: { [SANA]: 'Sana Malik' },
+          roles: [
+            {
+              code: 'requester',
+              disabled: false,
+              from_record: true,
+              group_ids: [],
+              labels: null,
+              single: true,
+              system: true,
+              user_ids: [SANA],
+            },
+          ],
+        },
+      },
+    });
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Roles' }));
+    const holder = await screen.findByTestId('release-role-requester-holder');
+    expect(holder.textContent).toContain('Sana Malik');
+    expect(holder.textContent).not.toContain('Nobody yet');
+    // Changed where the field is (Properties), so no picker here.
+    expect(screen.queryByTestId('role-requester')).toBeNull();
   });
 });

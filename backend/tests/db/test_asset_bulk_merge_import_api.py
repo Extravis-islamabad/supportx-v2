@@ -109,6 +109,11 @@ async def test_051_each_asset_is_checked_as_the_requester_and_skipped_with_the_r
     world: World,
 ) -> None:
     a = world.a
+    centre = await world.call(
+        "POST", "/organization/cost-centres", a, a.admin,
+        json={"code": "CC-9", "names": {"en": "CC-9"}}, headers={"Idempotency-Key": "CC-9"},
+    )  # fmt: skip
+    assert centre.status_code in {201, 422}, centre.text  # 422: made by an earlier run
     tech = await _site_manager(world)
     mine = await _asset(world, a, "Bulk near", site_id=str(a.s1))
     other_site = await _asset(world, a, "Bulk far", site_id=str(a.s2))
@@ -118,6 +123,7 @@ async def test_051_each_asset_is_checked_as_the_requester_and_skipped_with_the_r
         {
             "action": "edit",
             "asset_ids": [mine["id"], other_site["id"], also_mine["id"]],
+            # WP-065 B7: a bulk edit names a cost centre by code; it must exist (D-231).
             "changes": {"location": "Shelf 4", "cost_centre": "CC-9"},
         },
     )  # fmt: skip

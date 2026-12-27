@@ -35,6 +35,7 @@ from app.modules.ai import (
 from app.modules.assets import register_linked_records, register_ticket_requesters
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
+from app.modules.organization import register_cost_centre_usage
 from app.modules.work_items.api.access_routes import build_access_router
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
@@ -64,6 +65,7 @@ from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
+from app.modules.work_items.api.subject_approval_routes import router as subject_approval_router
 from app.modules.work_items.api.survey_answer_routes import portal_router as survey_portal_router
 from app.modules.work_items.api.survey_answer_routes import public_router as survey_link_router
 from app.modules.work_items.api.survey_routes import router as survey_router
@@ -91,6 +93,7 @@ from app.modules.work_items.service import (
     bulk,
     change_notifications,
     change_reminders,
+    charge_back,
     checklists,
     ci_linked_port,
     ci_links,
@@ -155,6 +158,12 @@ from app.modules.work_items.service.external_problems import (
     update_from_external_problem,
 )
 from app.modules.work_items.service.file_access import FILE_ACCESS
+from app.modules.work_items.service.incident_counts import (
+    CountsRefused,
+    IncidentCount,
+    incident_counts,
+    incident_counts_by_group,
+)
 from app.modules.work_items.service.kept_informed import KEPT_INFORMED
 from app.modules.work_items.service.person_records import records_requested_by
 from app.modules.work_items.service.realtime import CHANNELS, ROUTES
@@ -176,7 +185,9 @@ from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISS
 from app.modules.work_items.service.task_reminders import WHEN_READ_ONLY as TASK_REMINDERS_READ_ONLY
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.view_audit import WHEN_READ_ONLY as VIEW_AUDIT_READ_ONLY
+from app.modules.work_items.service.visible_incidents import TooManyIds, visible_incidents
 from app.modules.work_items.service.work_items import labels_of
+from app.modules.work_items.service.worklog_minutes import MinutesRefused, worklog_minutes
 from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
@@ -303,6 +314,8 @@ person_mentions.register()
 
 # PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
 tenant_defaults.register("work_items", _seed_defaults)
+# WP-065 B7 (D-231): a cost centre a request was charged to can't be removed.
+register_cost_centre_usage(charge_back.cost_centre_count_of)
 
 module = ModuleSpec(
     name="work_items",
@@ -319,6 +332,7 @@ module = ModuleSpec(
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
+        subject_approval_router,  # ADR-060: approvals of other records, and any approval by ID
         survey_router,  # the survey engine SV1: definitions for lane C's designer
         delegation_router,  # WP-047a S3b (REQ-SR-035): approval delegations
         change_board_router,  # WP-045b S2
@@ -346,6 +360,7 @@ module = ModuleSpec(
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
         None,  # approval settings: the engine is core, every type with approvals uses them
+        None,  # ADR-060: other records' approvals; each kind's module is licensed on its own
         None,  # surveys: incidents and requests are both Essentials; rights decide
         SERVICE_REQUEST.feature,  # approval delegations (WP-047a S3b): request approvals
         CHANGE.feature,  # change advisory boards
@@ -473,19 +488,73 @@ module = ModuleSpec(
 )
 
 # Ports for other modules (WP-020f): open work on a record, and channels that tell requesters.
+# ADR-060: approvals for other records, the port procurement and assets call.
+from app.modules.work_items.domain.approval_subjects import (  # noqa: E402 - the port, grouped
+    ApprovalSubject,
+    StageSpec,
+    SubjectPolicy,
+)
+
+# ADR-060's wiring note (lane B's B2/B3; lane C OK'd, rule 8): procurement can't import work_items
+# (work_items → assets → procurement), so the approvals engine registers with procurement here:
+# requests, cancels, approvers_of (B3's separation of duties) and kind registration.
+from app.modules.work_items.service import procurement_port  # noqa: E402 - after the port
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - the port, grouped
+    ApprovalSummary,
+    SubjectOutcome,
+    register_subject_kind,
+    unregister_subject_kind,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    RoundRow as ApprovalRoundRow,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    SubjectRound as ApprovalSubjectRound,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B3 (lane B)
+    approvers_of as approval_approvers_of,
+)
+from app.modules.work_items.service.subject_approvals import (  # noqa: E402 - B2-UI (lane B)
+    rows_of as approval_rows_of,
+)
+
+procurement_port.register()
+from app.modules.work_items.service.subject_approvals import cancel as cancel_approval  # noqa: E402
+from app.modules.work_items.service.subject_approvals import request as request_approval  # noqa: E402
+from app.modules.work_items.service.subject_approvals import state_of as approval_state_of  # noqa: E402
+
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    "ApprovalRoundRow",
+    "ApprovalSubject",
+    "ApprovalSubjectRound",
+    "ApprovalSummary",
+    # D-229 (WP-065 B8): incidents on linked assets and CIs, for lane B's vendor scorecards.
+    "CountsRefused",
     # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
     "ExternalProblemRefused",
     "ExternalRecordRef",
     "ExternalSource",
+    "IncidentCount",
+    # WP-065 B6 (lane B, lane C reviews): worklog minutes for contract entitlements.
+    "MinutesRefused",
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
+    "StageSpec",
+    "SubjectOutcome",
+    "SubjectPolicy",
+    "TooManyIds",
     "add_requester_reply",
+    "approval_approvers_of",
+    "approval_rows_of",
+    "approval_state_of",
+    "cancel_approval",
     "clear_problem_kind_labels",
     "create_from_external_problem",
     "external_problem_recovered",
+    "incident_counts",
+    "incident_counts_by_group",
     # Display IDs and subjects of records another module already checked (lane B's asset history,
     # WP-049b S4a; the workflow overview).
     "labels_of",
@@ -495,8 +564,14 @@ __all__ = [
     "register_open_work",
     "register_problem_kind_labels",
     "register_requester_channel",
+    "register_subject_kind",
+    "request_approval",
     "resolution_notified",
     "unregister_open_work",
     "unregister_requester_channel",
+    "unregister_subject_kind",
     "update_from_external_problem",
+    # WP-065 B6: the incidents a person may see among some IDs, named (contract line uses).
+    "visible_incidents",
+    "worklog_minutes",
 ]

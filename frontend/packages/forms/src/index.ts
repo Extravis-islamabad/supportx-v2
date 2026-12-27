@@ -25,6 +25,7 @@ export {
   fromDsl,
   needsValue,
   OPERATORS,
+  fitRow,
   rowProblems,
   toDsl,
   type FilterChoice,

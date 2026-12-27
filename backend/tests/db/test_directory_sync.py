@@ -276,6 +276,39 @@ async def test_scope_groups_and_mapped_groups_follow_the_directory(
     assert await world.sql("SELECT user_id FROM group_members WHERE group_id = $1", team) == []
 
 
+async def test_over_fifty_groups_sync_in_batches_each_with_its_own_delta_link(
+    world: World, fake: FakeDirectory
+) -> None:
+    # Graph's group delta takes at most 50 `id eq` terms (the fake refuses more, and `in (...)`),
+    # and a connector may name up to 200 groups: each batch reads alone and keeps its own link.
+    fake.page_size = 50
+    people = [fake.add_user(displayName=f"P{n}", mail=f"p{n}@alpha.test") for n in range(120)]
+    groups = [fake.add_group(f"G{n:03}", [person]) for n, person in enumerate(people)]
+    directory_id = await _create(
+        world,
+        fake,
+        scope="groups",
+        scope_groups=[{"external_id": g, "name": f"G{n:03}"} for n, g in enumerate(groups[:100])],
+    )
+    counts = await _sync(world, directory_id)
+    assert counts.created == 100  # everyone in the 100 scope groups, whichever batch
+    (row,) = await world.sql(
+        "SELECT groups_delta_link FROM directory_connectors WHERE id = $1", directory_id
+    )
+    stored = json.loads(row["groups_delta_link"])
+    assert [len(b["ids"]) for b in stored] == [50, 50]
+    assert sorted(g for b in stored for g in b["ids"]) == sorted(groups[:100])
+    last = max(groups[:100])  # in the second batch: its own link must bring the change
+    leaver = next(p for p, g in zip(people, groups, strict=True) if g == last)
+    fake.set_members(last, [])
+    requests = len(fake.requests)
+    await _sync(world, directory_id)
+    assert (await _person(world, directory_id, leaver))["status"] == "disabled"
+    sent = [str(r.url) for r in fake.requests[requests:] if "/groups/delta" in str(r.url)]
+    assert len(sent) == 2  # one request per batch, each from its stored link
+    assert all("since=" in u for u in sent)
+
+
 async def test_managers_resolve_after_everyone_of_the_round_exists(
     world: World, fake: FakeDirectory
 ) -> None:

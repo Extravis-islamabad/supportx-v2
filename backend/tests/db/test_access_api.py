@@ -580,6 +580,39 @@ async def test_an_audience_profile_is_the_person_s_department_sites_groups_and_r
         assert await audience_profile(session, a.tenant, a.requester) is None
 
 
+async def test_req_adm_031_ac3_joining_a_group_tells_the_member_their_queues_changed(
+    world: World,
+) -> None:
+    """REQ-ADM-031 AC3, the server half (lane C's cite pass): adding a member to a group sends
+    `access.changed` on that person's own channel (and refreshes their connection). The console
+    half: on it, the incidents page recounts every view (qa-wp020d.test.tsx, BUG-01) and every
+    open query refetches (realtime.test.tsx, ADR-047), so the new group's work shows with no
+    reload."""
+    from datetime import UTC, datetime  # noqa: PLC0415 - this test only
+
+    from app.modules.identity_access.service import realtime  # noqa: PLC0415
+    from app.shared.events import Actor, EventEnvelope  # noqa: PLC0415
+    from app.shared.realtime import personal  # noqa: PLC0415
+
+    a = world.a
+    joined = EventEnvelope(
+        event_id=uuid.uuid4(),
+        event_type="organization.membership.changed",
+        schema_version=1,
+        tenant_id=a.tenant,
+        actor=Actor.system("test"),
+        occurred_at=datetime.now(UTC),
+        aggregate_type="membership",
+        aggregate_id=str(a.tech),
+        payload={"user_id": str(a.tech), "unit_id": str(uuid.uuid4()), "kind": "group"},
+    )
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        effects = await realtime._membership_changed(joined, session)  # noqa: SLF001
+    told = [p for p in effects.publications if p.type == "access.changed"]
+    assert [(p.channel, p.ids) for p in told] == [(personal(a.tenant, a.tech), (str(a.tech),))]
+    assert effects.revoke_users == [a.tech]  # rejoins with the group's channels
+
+
 async def test_a_department_change_tells_the_person_their_access_changed(world: World) -> None:
     """CAT-015 AC3: a department decides which catalog items a requester is offered, so moving
     someone sends their personal `access.changed` (the portal catalog refetches on it). Other

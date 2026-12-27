@@ -83,6 +83,44 @@ describe('conflict dialog', () => {
     expect(who).not.toContain('Title، ');
   });
 
+  it('gives the time for a change today and the date too for an older one (#942 follow-up)', () => {
+    const at = (changedAt: string) =>
+      new ApiError(
+        409,
+        problem(409, 'version_conflict', {
+          params: {
+            expected_version: 1,
+            current_version: 2,
+            changed_by: 'Aisha Tech',
+            changed_fields: 'title',
+            changed_at: changedAt,
+          },
+        }),
+        null,
+      );
+    const today = new Date();
+    today.setHours(9, 14, 0, 0);
+    const view = renderUi(
+      <ConflictDialog
+        open
+        error={at(today.toISOString())}
+        onReload={() => undefined}
+        onKeepMine={() => undefined}
+      />,
+    );
+    expect(screen.getByTestId('conflict-who').textContent).not.toMatch(/20\d\d/);
+    view.unmount();
+    renderUi(
+      <ConflictDialog
+        open
+        error={at('2026-10-23T10:15:00Z')}
+        onReload={() => undefined}
+        onKeepMine={() => undefined}
+      />,
+    );
+    expect(screen.getByTestId('conflict-who').textContent).toContain('2026');
+  });
+
   it('without details (an older record) it still explains the conflict', () => {
     renderUi(
       <ConflictDialog

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { ReportDefinition, ReportResult, ReportRow } from '@supportx/api-client';
 import { useJoinParts, useLabels } from '@supportx/labels';
+import { HEADER_HEIGHT } from '@supportx/ui';
 
 import { percentOf, type ReportWords } from './names';
 
@@ -99,7 +100,8 @@ export function MatrixTable({
       dataSource={rows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
       scroll={{ x: 'max-content' }}
-      sticky
+      // The header row sticks below the sticky top bar (QA 12-13 C-17).
+      sticky={{ offsetHeader: HEADER_HEIGHT }}
       columns={[
         {
           key: 'row',

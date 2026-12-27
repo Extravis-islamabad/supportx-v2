@@ -39,6 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
+from app.core.logging import get_logger
 from app.modules import assets, cmdb, licensing, metadata, service_catalog, sla
 from app.modules.audit import WORKER as AUDIT_WORKER
 from app.modules.audit import AuditActorType, RequestFacts
@@ -94,6 +95,8 @@ from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain import kept_informed
 from app.modules.work_items.domain import releases as release_rules
 from app.modules.work_items.domain import service_requests as sr_rules
+from app.modules.work_items.domain.answer_files import UNKNOWN as ANSWER_FILE_UNKNOWN
+from app.modules.work_items.domain.answer_files import answer_files, every_file
 from app.modules.work_items.domain.classification import (
     PRIORITY_REASON_MAX,
     Impact,
@@ -138,7 +141,12 @@ from app.modules.work_items.domain.stages import (
     required_to_leave,
     stages_left,
 )
-from app.modules.work_items.domain.templates import PickList, clean_impact_details, is_custom
+from app.modules.work_items.domain.templates import (
+    REJECTED_BY_APPROVAL,
+    PickList,
+    clean_impact_details,
+    is_custom,
+)
 from app.modules.work_items.domain.types import (
     DESCRIPTION_MAX,
     SERVICE_REQUEST,
@@ -205,6 +213,9 @@ from app.shared.db.display_ids import next_display_number
 from app.shared.db.repository import Repository
 from app.shared.domain import InvalidTransition
 from app.shared.events import record_event
+from app.shared.files.ports import OwnerType
+from app.shared.files.service import uploads
+from app.shared.files.service.core import rules as file_rules
 from app.shared.history import (
     Actors,
     Change,
@@ -262,6 +273,8 @@ ACTION_PERMISSION: Mapping[WorkItemAction, str] = {
 OPERATIONS = ("edit", "assign", "take", "change_priority", "delete")
 # The conversation's actions (WP-020b); allowed on closed records too (a note after closing).
 CONVERSATION_ACTIONS = ("add_note", "reply", "manage_followers")
+
+log = get_logger(__name__)
 
 
 class PermissionHolders(Protocol):
@@ -2799,6 +2812,8 @@ def _item_columns(
         }
     return {
         "catalog_item_id": item.item_id,
+        # WP-047b S4a (REQ-CAT-025 AC1): the item's version it is raised on, kept for good.
+        "catalog_item_version": item.version,
         "answers": ruled_answers(item, values.get("answers")),
         "approval_status": status.value,
         "sla_counts_approval": item.needs_approval and item.count_approval_time,
@@ -2932,6 +2947,72 @@ async def _person_answer_problems(
     return [
         (f"answers.{key}", "user_not_found") for key, person in named.items() if person not in known
     ]
+
+
+async def _file_answer_check(
+    session: AsyncSession,
+    subject: Subject,
+    item: service_catalog.RequestItem | None,
+    values: Mapping[str, Any],
+    *,
+    on_record: uuid.UUID | None = None,
+) -> tuple[list[uuid.UUID], list[tuple[str, str]]]:
+    """The files a request form's answers name, checked before the record is written (D-237).
+
+    Lane B's rules: each must be the person's own live draft (`uploads.own_drafts`, locked until
+    the transaction ends), else the answer's field problem `unknown_value`, worded like not found
+    (never "someone else's"); one file in one place; all of them together within the tenant's
+    files-per-upload limit. Creating is the only path that claims today, besides the missing
+    answers of a request waiting for them (`answers_completed`, `on_record`): there a file
+    already on that same record is accepted too, and nothing else.
+    """
+    if item is None or not (item.attachment_questions or item.attachment_columns):
+        return [], []
+    found, problems = answer_files(
+        values.get("answers") or {}, item.attachment_questions, item.attachment_columns
+    )
+    wanted = every_file(found)
+    if not wanted:
+        return [], problems
+    limit = (await file_rules(session)).max_batch
+    if len(wanted) > limit:
+        raise ValidationFailed(code="too_many_files", params={"max": limit})
+    attached = (
+        frozenset()
+        if on_record is None
+        else await uploads.attached_to(
+            session, uploads.Target(OwnerType.WORK_ITEM, on_record), wanted
+        )
+    )
+    usable = await uploads.own_drafts(session, subject, wanted) | attached
+    problems += [(a.field, ANSWER_FILE_UNKNOWN) for a in found if not set(a.ids) <= usable]
+    return [f for f in wanted if f not in attached], problems  # the drafts to claim
+
+
+class AnswerFilesNotClaimed(RuntimeError):
+    """A checked, locked draft was not moved: never expected; the whole save rolls back."""
+
+
+async def _claim_answer_files(
+    session: AsyncSession, subject: Subject, record_id: uuid.UUID, files: list[uuid.UUID]
+) -> None:
+    """Move the answers' drafts onto the record, in its own transaction (lane B's rule 2)."""
+    if not files:
+        return
+    links = await uploads.attach_drafts(
+        session, subject, files, uploads.Target(OwnerType.WORK_ITEM, record_id)
+    )
+    if {link.file_id for link in links} != set(files):
+        # Checked and locked above, so a mismatch is a bug: refuse the whole request. Counts
+        # only, never the IDs or names (lane B: enough to diagnose a real occurrence).
+        log.error(
+            "answer_files_not_claimed",
+            record_type=RECORD_TYPE,
+            wanted=len(set(files)),
+            moved=len(links),
+        )
+        msg = "answer files changed between the check and the claim"
+        raise AnswerFilesNotClaimed(msg)
 
 
 async def _check_request_details(
@@ -3175,6 +3256,9 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     item_problems, missing = _answers_waiting(item, answers_later=answers_later)
     problems += item_problems
     problems += await _person_answer_problems(session, item, values)
+    # Before the row: an answer's file that is not the person's own draft is its field error.
+    claimed, file_problems = await _file_answer_check(session, subject, item, values)
+    problems += file_problems
     problems += await lookup_answer_problems(session, subject, item, values)
     problems += [
         p
@@ -3334,6 +3418,7 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     for name, value in stamped.items():  # the same insert: the record is still at version 1
         setattr(record, name, value)
     await session.flush()
+    await _claim_answer_files(session, subject, record.id, claimed)
     await custom_values.write_index(session, record_id, new_custom.index)
     await stage_service.start(session, record, now=now)
     if custom:
@@ -4078,8 +4163,12 @@ async def system_stage_move(  # noqa: PLR0913 - the move and its context, explic
     target: str,
     source: Source,
     reason_text: str | None = None,
+    given: closing.MoveInput | None = None,
 ) -> WorkItem:
-    """The approvals code's entry point: the only one that may set a system status (§2)."""
+    """The approvals code's entry point: the only one that may set a system status (§2).
+
+    `given`: what the move closes with; an approval rejection brings its own closure code.
+    """
     return await _stage_move(
         session,
         wtype,
@@ -4090,6 +4179,7 @@ async def system_stage_move(  # noqa: PLR0913 - the move and its context, explic
         reason_text=reason_text,
         source=source,
         subject=None,
+        given=given or closing.MoveInput(),
     )
 
 
@@ -4582,6 +4672,8 @@ async def _detail_problems(  # noqa: PLR0913, PLR0917 - the change and its conte
         spec.risk_from_type
         and "risk" in given
         and given["risk"] != current.get("risk")
+        # VMQA-59: the first risk (from none) is a setting, not a change: no reason asked.
+        and current.get("risk") is not None
         and not risk_reason
     ):
         problems.append(("risk_reason", "reason_required"))
@@ -5981,7 +6073,9 @@ async def refresh_expected_delivery(
     """
     if record.catalog_item_id is None:
         return
-    item = await service_catalog.item_decides(session, record.catalog_item_id)
+    item = await service_catalog.item_decides(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     expected = (
         None
         if item is None
@@ -6285,8 +6379,17 @@ async def decided_move(  # noqa: PLR0913 - the move and what the approval decide
     changes["approval_status"] = approval_status
     if assigning:
         changes["technician_id"] = technician_id
+    closes = (
+        action == WorkItemAction.REJECT
+        and cat.lifecycle_for(record).category(target) == StatusCategory.CLOSED
+    )
+    if closes:  # every closed record says why it closed (the coordinator, 2026-12-11)
+        changes["closure_code"] = REJECTED_BY_APPROVAL
+    old_code = record.closure_code
     updated = await _update(session, record, record.version, changes)
     extra = [Change("approval_status", old_approval, approval_status)]
+    if closes:
+        extra.append(Change("closure_code", old_code, REJECTED_BY_APPROVAL))
     if assigning:
         extra.append(
             Change(
@@ -7459,9 +7562,15 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
     item = await _request_item(session, subject, SERVICE_REQUEST, values)
     problems = [] if item is None else list(item.answer_problems)
     problems += await _person_answer_problems(session, item, values)
+    # The requester's own drafts, or files already on this same request (lane B's rule 1).
+    claimed, file_problems = await _file_answer_check(
+        session, subject, item, values, on_record=record.id
+    )
+    problems += file_problems
     problems += await lookup_answer_problems(session, subject, item, values)
     if problems:
         raise await _value_errors(session, SERVICE_REQUEST, problems)
+    await _claim_answer_files(session, subject, record.id, claimed)
     cat = await config.load(session, SERVICE_REQUEST)
     started = _started(item, cat)
     columns = {k: v for k, v in _item_columns(item, values).items() if k == "approval_status"}

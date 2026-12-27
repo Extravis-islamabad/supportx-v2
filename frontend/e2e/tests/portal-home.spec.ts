@@ -82,7 +82,7 @@ test('the home summary follows a resolve live, and the search box finds or repor
     for (const start of ['report', 'request', 'answer']) {
       await expect(page.getByTestId(`portal-start-${start}`)).toBeVisible();
     }
-    const summary = page.getByTestId('portal-summary-open');
+    const summary = page.getByTestId('portal-summary-open-incident'); // G1: the Issues tab's tile
     await expect(summary).toBeVisible(LIVE);
     const before = (await summary.textContent()) ?? '';
     await expectAccessible(page, 'portal home');

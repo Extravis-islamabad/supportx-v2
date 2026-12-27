@@ -137,6 +137,7 @@ class AssetFinancialsOut(BaseModel):
     total_cost: Decimal = Field(description="Total cost of ownership.")
     book_value: Decimal | None = Field(description="On `on`; None while no purchase cost is known.")
     cost_centre: str | None
+    cost_centre_id: uuid.UUID | None
     gl_code: str | None
     depreciation: DepreciationOut
     costs: list[AssetCostOut]
@@ -161,6 +162,7 @@ def _financials_out(found: service.AssetFinancials) -> AssetFinancialsOut:
         total_cost=figures.summary.total,
         book_value=figures.book_value,
         cost_centre=row.cost_centre,
+        cost_centre_id=row.cost_centre_id,
         gl_code=row.gl_code,
         depreciation=DepreciationOut(
             method=terms.choice,

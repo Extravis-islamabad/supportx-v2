@@ -54,6 +54,8 @@ export const ar: LabelResource = {
   'custom_fields.currency_help': 'رمز من ثلاثة أحرف، مثل USD أو SAR أو PKR.',
   'custom_fields.default': 'القيمة البدئية',
   'custom_fields.default_help': 'تُملأ في الحوادث الجديدة، ويمكن تغييرها.',
+  'custom_fields.default_help_change': 'تُملأ في التغييرات الجديدة، ويمكن تغييرها.',
+  'custom_fields.default_help_ci': 'تُملأ في عناصر التهيئة الجديدة، ويمكن تغييرها.',
   'custom_fields.display': 'طريقة العرض',
   'custom_fields.filter_field': 'الحقل',
   'custom_fields.filter_value': 'قيمة {{field}}',
@@ -105,6 +107,7 @@ export const ar: LabelResource = {
     'مطلوب في كل حادث جديد. ويمكن للقوالب أيضًا جعل الحقل مطلوبًا لحوادثها فقط.',
   'custom_fields.required_help_change':
     'مطلوب في كل تغيير جديد. يمكن للقوالب أيضاً جعل الحقل مطلوباً لتغييراتها فقط.',
+  'custom_fields.required_help_ci': 'مطلوب في كل عنصر تهيئة جديد من هذا النوع.',
   'custom_fields.restore': 'إعادة',
   'custom_fields.retire': 'إيقاف',
   'custom_fields.retire_recommended': 'إيقاف (موصى به)',

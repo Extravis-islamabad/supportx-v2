@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PortalIncident } from '@supportx/api-client';
+import type { PortalIncident, PortalPanel } from '@supportx/api-client';
 import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
 
 import { App } from './App';
@@ -17,6 +17,7 @@ function portalIncident(over: Partial<PortalIncident> = {}): PortalIncident {
     subject: 'Printer jams on tray 2',
     portal_status: 'in_progress',
     reach: 'own',
+    late: false,
     requester_id: '01a1a2b3-0000-7000-8000-0000000000aa',
     created_at: '2026-11-03T09:00:00Z',
     updated_at: '2026-11-03T10:00:00Z',
@@ -75,6 +76,74 @@ describe('portal: my requests', () => {
     const row = await screen.findByTestId('portal-request-INC-43');
     expect(within(row).getByText(/My direct reports/)).toBeDefined();
     expect(screen.getByTestId('portal-requests-reach')).toBeDefined();
+  });
+});
+
+/** A screen `width` px wide, as antd's breakpoints measure it. */
+function screenOf(width: number) {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = /min-width:\s*([\d.]+)px/.exec(query);
+    const max = /max-width:\s*([\d.]+)px/.exec(query);
+    const matches =
+      (min === null || width >= Number(min[1])) && (max === null || width <= Number(max[1]));
+    return {
+      matches,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    };
+  });
+}
+
+describe('portal: my requests on a wide screen (R-07)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is a table: status, expected by (late in words), who has it, last updated', async () => {
+    screenOf(1440);
+    window.history.pushState({}, '', '/requests');
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/portal/incidents': {
+        body: {
+          items: [
+            portalIncident({
+              resolution_due_at: '2026-11-03T12:00:00Z',
+              late: true,
+              technician: 'Nadia Iqbal',
+            }),
+            portalIncident({
+              id: '01a1a2b3-0000-7000-8000-000000000002',
+              display_id: 'INC-43',
+              subject: 'Mouse missing',
+              resolution_due_at: null,
+              technician: null,
+            }),
+          ],
+          next_cursor: null,
+          has_more: false,
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    // antd measures the screen after the first paint: the table follows at once.
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-requests').querySelector('table')).not.toBeNull();
+    });
+    const table = screen.getByTestId('portal-requests');
+    const headers = [...table.querySelectorAll('th')].map((th) => th.textContent);
+    expect(headers).toEqual(['Request', 'Status', 'Expected by', 'Assigned to', 'Last updated']);
+    const late = screen.getByTestId('portal-request-INC-42');
+    expect(within(late).getByText('Nadia Iqbal')).toBeDefined();
+    expect(within(late).getByTestId('portal-request-INC-42-late')).toBeDefined(); // never "overdue by"
+    const fresh = screen.getByTestId('portal-request-INC-43');
+    expect(within(fresh).getByText('Not assigned yet')).toBeDefined();
   });
 });
 
@@ -322,19 +391,64 @@ describe('portal: files on a request', () => {
 });
 
 describe('portal: the expected resolution time', () => {
-  it('shows only when the server sends it (the tenant shows it, D5)', async () => {
+  // R-08 (Haider 12-17, D-241): where it stands, beside the request, for the requester.
+  const PANEL: PortalPanel = {
+    priority: 'p2',
+    due_at: '2026-11-05T14:00:00Z',
+    late: false,
+    technician: 'Omar Farooq',
+    group: 'Service Desk',
+    site: null,
+    raised_at: '2026-11-04T09:00:00Z',
+    raised_for: null,
+  };
+
+  async function openWith(panel: PortalPanel) {
     window.history.pushState({}, '', `/requests/${ID}`);
     const fake = fakeApi({
       ...BASE,
       [`GET /api/v1/portal/incidents/${ID}`]: {
-        body: portalIncident({ resolution_due_at: '2026-11-05T14:00:00Z' }),
+        body: portalIncident({ resolution_due_at: panel.due_at, panel }),
       },
       [`GET /api/v1/portal/incidents/${ID}/conversation`]: { body: { items: [] } },
       [`GET /api/v1/files/records/incident/${ID}`]: { body: [] },
     });
     restore = fake.restore;
     render(<App />);
-    expect((await screen.findByTestId('portal-due')).textContent).toMatch(/^Expected by /);
+    return screen.findByTestId('portal-status-panel');
+  }
+
+  it('R-08: the panel says where it stands: status, priority, due, who has it (names only)', async () => {
+    const panel = await openWith(PANEL);
+    expect(within(panel).getByTestId('portal-panel-priority').textContent).toContain('P2');
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Omar Farooq',
+    );
+    expect(within(panel).getByTestId('portal-panel-group').textContent).toContain('Service Desk');
+    expect(within(panel).queryByTestId('portal-panel-site')).toBeNull(); // none: no row
+    expect(within(panel).getByTestId('portal-panel-due').textContent).not.toContain('longer');
+  });
+
+  it('a name the session may not see reads "Name withheld", never a blank row (D-180)', async () => {
+    // The server's masking sends "" for a withheld name.
+    const panel = await openWith({ ...PANEL, technician: '', raised_for: '' });
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Name withheld',
+    );
+    expect(within(panel).getByTestId('portal-panel-raised_for').textContent).toContain(
+      'Name withheld',
+    );
+  });
+
+  it('D-241: past due it is taking longer than expected, with the original date, never overdue', async () => {
+    const panel = await openWith({ ...PANEL, late: true, technician: null });
+    const due = within(panel).getByTestId('portal-panel-due').textContent;
+    expect(due).toContain('Taking longer than expected');
+    expect(due).toContain('It was expected by');
+    expect(due).not.toMatch(/overdue/i);
+    expect(within(panel).getByTestId('portal-panel-technician').textContent).toContain(
+      'Not assigned yet',
+    );
   });
 
   it('QA6-PRT-02: the report form sits on a card in a centred column', async () => {
@@ -351,8 +465,8 @@ describe('portal: the expected resolution time', () => {
   });
 });
 
-describe('portal: the problem behind an incident (REQ-PRB-075)', () => {
-  it('REQ-PRB-075: says the issue is known and being worked on, never the problem', async () => {
+describe('portal: the problem behind an incident (partial REQ-PRB-075)', () => {
+  it('partial REQ-PRB-075: says the issue is known and being worked on, never the problem', async () => {
     window.history.pushState({}, '', `/requests/${ID}`);
     const fake = fakeApi({
       ...BASE,

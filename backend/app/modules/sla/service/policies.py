@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, null, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -288,7 +288,7 @@ def target_rows(rows: Sequence[SlaPolicyTarget]) -> list[TargetRow]:
             priority=r.priority,
             amount=r.amount,
             unit=TargetUnit(r.unit),
-            source=CalendarSource(r.source),
+            source=CalendarSource(r.source) if r.source else None,
             fixed_calendar_id=r.fixed_calendar_id,
         )
         for r in rows
@@ -506,7 +506,13 @@ async def _targets(
                 priority=priority,
                 amount=item.get("amount"),
                 unit=TargetUnit(item.get("unit") or TargetUnit.HOURS),
-                source=CalendarSource(item.get("source") or CalendarSource.SITE),
+                # D-224: an explicit null is "same as resolution" (update rows; else refused);
+                # a missing key keeps the site default.
+                source=(
+                    CalendarSource(item["source"])
+                    if item.get("source") is not None
+                    else (None if "source" in item else CalendarSource.SITE)
+                ),
                 fixed_calendar_id=item.get("fixed_calendar_id"),
             )
         )
@@ -541,7 +547,8 @@ async def _replace_targets(
                 priority=row.priority,
                 amount=row.amount,
                 unit=row.unit.value,
-                source=row.source.value,
+                # An explicit NULL: with None the column's server default ('site') would win.
+                source=row.source.value if row.source else null(),
                 fixed_calendar_id=row.fixed_calendar_id,
             )
         )
@@ -692,7 +699,7 @@ def _target_snapshot(rows: Sequence[TargetRow]) -> list[dict[str, Any]]:
             "priority": r.priority,
             "amount": r.amount,
             "unit": r.unit.value,
-            "source": r.source.value,
+            "source": r.source.value if r.source else None,
             "fixed_calendar_id": str(r.fixed_calendar_id) if r.fixed_calendar_id else None,
         }
         for r in rows

@@ -27,6 +27,7 @@ import {
 } from '@supportx/api-client';
 import type { Locale } from '@supportx/labels';
 import {
+  HEADER_HEIGHT,
   ConflictDialog,
   FormProblem,
   lengthLimit,
@@ -754,7 +755,7 @@ export function BrandingPage() {
         </Col>
         <Col xs={24} xl={12}>
           {/* The preview follows the form as it scrolls, no empty column beside it. */}
-          <div style={{ position: 'sticky', top: 72 }}>
+          <div style={{ position: 'sticky', top: HEADER_HEIGHT + 16 }}>
             <BrandPreview branding={candidate} />
           </div>
         </Col>

@@ -31,12 +31,13 @@ const IMPACTS = new Set(['business_impact', 'criticality']);
 export function CiMergeDrawer({ ci, onClose }: { ci: Ci; onClose: () => void }) {
   const t = useLabel();
   const { locale } = useAppearance();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const states = useCiStates();
   const custom = useCustomFields('ci', false, true, { typeId: ci.type_id });
   const [search, setSearch] = useState('');
   const typed = useDebounced(search, SEARCH_DELAY_MS);
-  const picker = useCiPicker(typed, ci.type_id);
+  // A retired duplicate is what a merge clears away: end-of-life CIs are offered too (R5-8).
+  const picker = useCiPicker(typed, ci.type_id, true, true);
   const [other, setOther] = useState<string>();
   const [choices, setChoices] = useState<Record<string, CiMergeSide>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -85,26 +86,41 @@ export function CiMergeDrawer({ ci, onClose }: { ci: Ci; onClose: () => void }) 
       ? String(value)
       : t('cmdb.merge.value_set');
   };
-  const submit = () => {
+  // Only the fields whose values differ are a choice; the rest go as the preview suggests
+  // (R5-9: rows of "No value / No value" asked nothing).
+  const differing = fields.filter((f) => shown(f, 'this') !== shown(f, 'duplicate'));
+  const send = async () => {
     if (survivor === undefined || duplicate === undefined) return;
     setProblem(null);
-    merge.mutate(
-      {
+    try {
+      // Awaited, not per-call callbacks: those never fire once the drawer has unmounted, which
+      // lost the toast (R5-9).
+      await merge.mutateAsync({
         key,
         survivor: { id: survivor.id, version: survivor.version },
         merged: { id: duplicate.id, version: duplicate.version },
         choices: Object.fromEntries(fields.map((f) => [f.field, sideOf(f)])),
-      },
-      {
-        onSuccess: () => {
-          void message.success(t('cmdb.merge.done', { id: duplicate.display_id }));
-          onClose();
-        },
-        onError: (error) => {
-          setProblem(problemText(t, error));
-        },
-      },
-    );
+      });
+      void message.success(t('cmdb.merge.done', { id: duplicate.display_id }));
+      onClose();
+    } catch (error: unknown) {
+      setProblem(problemText(t, error));
+    }
+  };
+  // A merge can't be undone from here: it asks first, naming both CIs (R5-9).
+  const submit = () => {
+    if (survivor === undefined || duplicate === undefined) return;
+    modal.confirm({
+      title: t('cmdb.merge.confirm_title', {
+        duplicate: duplicate.display_id,
+        survivor: ci.display_id,
+      }),
+      content: t('cmdb.merge.confirm_body', { duplicate: duplicate.display_id }),
+      okText: t('cmdb.merge.submit'),
+      okButtonProps: { danger: true, 'data-testid': 'ci-merge-confirm' },
+      cancelText: t('actions.cancel'),
+      onOk: send,
+    });
   };
   return (
     <Drawer
@@ -166,12 +182,17 @@ export function CiMergeDrawer({ ci, onClose }: { ci: Ci; onClose: () => void }) 
             data-testid="ci-merge-preview-problem"
           />
         )}
-        {preview.data !== undefined && (
+        {preview.data !== undefined && differing.length === 0 && (
+          <Typography.Text data-testid="ci-merge-all-same">
+            {t('cmdb.merge.all_same')}
+          </Typography.Text>
+        )}
+        {preview.data !== undefined && duplicate !== undefined && differing.length > 0 && (
           <Table<CiMergeField>
             size="small"
             rowKey="field"
             pagination={false}
-            dataSource={fields}
+            dataSource={differing}
             data-testid="ci-merge-fields"
             columns={[
               {
@@ -179,26 +200,34 @@ export function CiMergeDrawer({ ci, onClose }: { ci: Ci; onClose: () => void }) 
                 title: t('cmdb.merge.field'),
                 render: (_, f) => fieldLabel(f.field),
               },
-              {
-                key: 'choice',
-                title: t('cmdb.merge.keep'),
-                render: (_, f) => (
-                  <Radio.Group
-                    value={sideOf(f)}
-                    onChange={(event) => {
-                      setChoices((c) => ({ ...c, [f.field]: event.target.value as CiMergeSide }));
+              // Which side is which, said in the headings (R5-9): this CI stays, the duplicate
+              // goes; a row's choice is which of the two values the CI keeps.
+              ...(
+                [
+                  ['survivor', 'this', t('cmdb.merge.this_ci', { id: ci.display_id })],
+                  [
+                    'merged',
+                    'duplicate',
+                    t('cmdb.merge.the_duplicate', { id: duplicate.display_id }),
+                  ],
+                ] as const
+              ).map(([value, side, title]) => ({
+                key: value,
+                title,
+                render: (_: unknown, f: CiMergeField) => (
+                  <Radio
+                    name={`ci-merge-${f.field}`}
+                    checked={sideOf(f) === value}
+                    onChange={() => {
+                      setChoices((c) => ({ ...c, [f.field]: value }));
                     }}
-                    data-testid={`ci-merge-choice-${f.field}`}
+                    aria-label={`${fieldLabel(f.field)}: ${shown(f, side)}`}
+                    data-testid={`ci-merge-choice-${f.field}-${value}`}
                   >
-                    <Radio value="survivor">
-                      <bdi dir="auto">{shown(f, 'this')}</bdi>
-                    </Radio>
-                    <Radio value="merged">
-                      <bdi dir="auto">{shown(f, 'duplicate')}</bdi>
-                    </Radio>
-                  </Radio.Group>
+                    <bdi dir="auto">{shown(f, side)}</bdi>
+                  </Radio>
                 ),
-              },
+              })),
             ]}
           />
         )}

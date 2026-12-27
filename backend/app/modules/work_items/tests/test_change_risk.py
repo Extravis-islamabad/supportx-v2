@@ -1,4 +1,4 @@
-"""A change's risk, the pure rules (WP-045b S1; REQ-CHG-056..060)."""
+"""A change's risk, the pure rules (WP-045b S1; unproven REQ-CHG-056..060)."""
 
 from app.modules.work_items.domain.change_risk import (
     DEFAULT_QUESTIONNAIRE,
@@ -22,19 +22,22 @@ NINE = {
 }
 
 
-def test_req_chg_056_levels_are_in_their_order() -> None:
+# unproven REQ-CHG-056: AC1 reports grouping/sorting by risk in its defined order not tested (only a
+#   domain rank function). AC2 a level in use cannot be deleted: untested (no admin-defined levels
+#   tested).
+def test_levels_are_in_their_order() -> None:
     assert [rank(level) for level in RiskLevel] == [0, 1, 2, 3]
     assert rank("very_high") > rank("high") > rank(RiskLevel.MEDIUM) > rank("low")
 
 
-def test_req_chg_057_ac1_a_total_of_nine_is_high() -> None:
+def test_ac1_a_total_of_nine_is_high() -> None:
     result, problems = assess(DEFAULT_QUESTIONNAIRE, NINE)
     assert problems == []
     assert result is not None
     assert (result.score, result.level, result.version) == (9, RiskLevel.HIGH, 1)
 
 
-def test_req_chg_057_bands_follow_appendix_a() -> None:
+def test_bands_follow_appendix_a() -> None:
     q = DEFAULT_QUESTIONNAIRE
     assert [q.level_for(s) for s in (0, 3, 4, 7, 8, 11, 12, 20)] == [
         RiskLevel.LOW,
@@ -48,7 +51,7 @@ def test_req_chg_057_bands_follow_appendix_a() -> None:
     ]
 
 
-def test_req_chg_057_ac2_changing_one_answer_recomputes() -> None:
+def test_ac2_changing_one_answer_recomputes() -> None:
     lower, _ = assess(DEFAULT_QUESTIONNAIRE, {**NINE, "affected": "one_team"})  # 9 - 4 = 5
     assert lower is not None
     assert (lower.score, lower.level) == (5, RiskLevel.MEDIUM)
@@ -66,7 +69,10 @@ def test_every_question_needs_one_of_its_answers() -> None:
     assert ("risk_answers.outage", "required") in missing
 
 
-def test_req_chg_058_a_rule_raises_and_never_lowers_unless_allowed() -> None:
+# partial REQ-CHG-058: covers criteria 2; missing: criterion 1: no test of a real rule on a
+#   critical-service change setting high with a history entry naming the rule (domain only shows
+#   raising)
+def test_a_rule_raises_and_never_lowers_unless_allowed() -> None:
     assert raised_by_rule(RiskLevel.MEDIUM, RiskLevel.HIGH) == (RiskLevel.HIGH, None)
     assert raised_by_rule(None, RiskLevel.LOW) == (RiskLevel.LOW, None)
     assert raised_by_rule(RiskLevel.HIGH, RiskLevel.LOW) == (
@@ -78,7 +84,7 @@ def test_req_chg_058_a_rule_raises_and_never_lowers_unless_allowed() -> None:
     assert highest([]) is None
 
 
-def test_req_chg_060_an_override_says_why_and_both_are_kept() -> None:
+def test_an_override_says_why_and_both_are_kept() -> None:
     assert override_problems(RiskLevel.LOW, None) == [("risk_reason", "reason_required")]
     assert override_problems(RiskLevel.LOW, "  ") == [("risk_reason", "reason_required")]
     assert override_problems(RiskLevel.LOW, "Done weekly without issue") == []

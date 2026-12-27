@@ -8,7 +8,7 @@ import { AppearanceProvider, createQueryClient } from '@supportx/ui';
 import { consoleApi } from '../../test/api';
 import { KnownErrorTool } from './KnownErrorTool';
 
-// WP-044b s3 (REQ-PRB-038): known errors suggested in an incident's editor; applying one links
+// WP-044b s3 (partial REQ-PRB-038): known errors suggested in an incident's editor; applying one links
 // the incident to the problem and puts the workaround at the caret, without sending anything.
 
 const INC = '01a1a2b3-0000-7000-8000-00000000c101';

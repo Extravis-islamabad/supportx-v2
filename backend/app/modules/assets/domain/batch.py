@@ -69,6 +69,7 @@ EDIT_FIELDS = frozenset(
         "location",
         "description",
         "cost_centre",
+        "cost_centre_id",  # WP-065 B7: the picker's cost centre
         "gl_code",
         "acquired_on",
         "warranty_expires_on",

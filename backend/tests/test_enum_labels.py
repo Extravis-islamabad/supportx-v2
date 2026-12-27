@@ -18,6 +18,19 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # WP-065 L2: software licences and their types.
+    "SoftwareLicenceOut.kind": "software_licence_kind",
+    "SoftwareInstallationOut.source": "software_installation_source",  # WP-065 L4
+    "ComplianceOut.status": "software_compliance",  # WP-065 L5
+    "TitleComplianceOut.status": "software_compliance",
+    "ReceivedLineOut.made": "receipt_line_made",  # WP-065 B3
+    "ApprovalStageIn.rule": "po_approval_rule",  # WP-065 B2
+    "ApprovalApproverIn.kind": "po_approver_kind",  # WP-065 B2
+    "SoftwareLicenceListItem.kind": "software_licence_kind",
+    "SoftwareLicenceTypeIn.allowance": "software_licence_allowance",
+    "SoftwareLicenceTypeIn.tracked_by": "software_licence_tracked_by",
+    "SoftwareLicenceTypeOut.allowance": "software_licence_allowance",
+    "SoftwareLicenceTypeOut.tracked_by": "software_licence_tracked_by",
     # REQ-DSH-027: who a dashboard is shared with, and with which right.
     "DashboardShareIn.kind": "dashboard_share_kind",
     "DashboardShareOut.kind": "dashboard_share_kind",
@@ -36,8 +49,14 @@ ENUM_PREFIXES: dict[str, str] = {
     # REQ-CAT-022: what happens to a request over its item's limit.
     "CatalogItemIn.over_limit": "catalog_over_limit",
     "CatalogItemOut.over_limit": "catalog_over_limit",
+    # WP-047b S4a (REQ-CAT-025 AC2): how a question, stage or task differs between versions.
+    "CatalogPartDiffOut.kind": "catalog_version_diff",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
+    "ImportRunMode": "import_mode",
+    "ImportDecision": "import_decision",
+    "ImportOutcome": "import_outcome",
+    "ImportRunStatus": "import_status",
     "KbImportStatus": "kb_import_status",
     "KbImportOutcome": "kb_import_outcome",
     "KbImportOut.file_format": "people_import_format",
@@ -220,6 +239,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
     "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
     "ImpactRecordOut.type": "work_item_type",  # REQ-PRB-007 AC2
+    "PortalTypeCount.type": "work_item_type",  # portal pass G1: the home tile per tab
+    "PortalWaitingOut.kind": "portal_waiting",  # portal pass fix 4: a card's "waiting on"
     "SlaPolicyTestCheckedOut.outcome": "sla_test_outcome",  # REQ-SLA-032
     "NotifySet": "notify_set",  # REQ-NTF-025
     "CandidateOut.outcome": "assignment_candidate",  # REQ-ASG-015
@@ -242,6 +263,10 @@ ENUM_PREFIXES: dict[str, str] = {
     "ConnectorCategory": "connector_category",
     "ConnectorStatus": "connector_status",
     "SecretType": "secret_type",
+    # WP-065 I1: an import source's connector, mode and credential type.
+    "ImportSourceIn.connector": "import_source_connector",
+    "ImportSourceIn.mode": "import_mode",
+    "ImportSourceCredentialIn.secret_type": "secret_type",
     # Notifications (WP-023)
     "NotificationCategory": "notification_category",
     # Tasks, worklogs and links (WP-020e)
@@ -335,6 +360,22 @@ ENUM_PREFIXES: dict[str, str] = {
     "AnnouncementAudience": "announcement_audience",
     "AnnouncementSeverity": "announcement_severity",
     "AnnouncementStatus": "announcement_status",
+    # Contracts (WP-054 S1).
+    "ContractStatus": "contract_status",
+    "ContractTerm": "contract_term",
+    "ContractItemKind": "contract_item_kind",
+    "ContractAction": "contract_action",
+    "ContractView": "contract_view",
+    "ContractTypeIn.colour": "contract_type_colour",  # REQ-CON-002
+    # Purchase orders (WP-065 B1).
+    "PoStatus": "purchase_order_status",
+    "PoLineKind": "purchase_order_line_kind",
+    "LinePeriod": "contract_line_period",  # WP-065 B6
+    "EntitlementUnit": "contract_entitlement_unit",
+    "MatchState": "invoice_match_state",  # WP-065 B5
+    "MatchReason": "invoice_match_reason",
+    "PoAction": "purchase_order_action",
+    "PoView": "purchase_order_view",
     "AnnouncementVisibility": "announcement_visibility",
     "HistoryEntryOut.actor_type": "actor_type",
     "KbHistoryEntryOut.actor_type": "actor_type",
@@ -495,6 +536,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ClarificationState": "approval_clarification_state",
     "EscalationTarget": "approval_escalate_to",
     "RestartOn": "restart_on",  # WP-047a S3b (REQ-SR-041)
+    "LinkOnlyRefusal": "errors.field",  # D-244: the editor shows the save refusal's own message
     # catalog administration (WP-031)
     "ItemKind": "catalog_item_kind",
     "ItemStatus": "catalog_item_status",

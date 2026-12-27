@@ -1,4 +1,4 @@
-"""Dev-only quick sign-in (D-151): the showcase personas and the rules around them. Pure, no I/O.
+"""Dev-only quick sign-in (D-151, D-242): the demo tenants' personas and their rules. Pure, no I/O.
 
 One button per persona on the local console and portal (`/dev/sign-in`), so a browser-driving QA
 run signs in without typing a password. The BFF still signs the persona in through Keycloak (the
@@ -12,8 +12,10 @@ import hashlib
 import hmac
 import ipaddress
 import struct
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from types import MappingProxyType
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -26,16 +28,35 @@ LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 # `*.localhost` name always means this machine (RFC 6761), and the client must still be loopback
 # with nothing forwarded; other tenant hosts have no personas and stay unanswered (404).
 SHOWCASE_HOST = f"{SHOWCASE_SLUG}.localhost"
+# D-242: the second demo tenant, Northwind Islamic Bank, on its own dev address.
+BANK_SLUG = "bank"
+BANK_HOST = f"{BANK_SLUG}.localhost"
+# The FIXED allow-list of tenant hosts quick sign-in answers on, and whose personas each offers
+# (D-242, the security owner's condition 1). Never derived from the tenants table or a setting:
+# adding a tenant here is a reviewed code change. Plain localhost (LOCAL_HOSTS) is the showcase's.
+TENANT_HOSTS: Mapping[str, str] = MappingProxyType(
+    {SHOWCASE_HOST: SHOWCASE_SLUG, BANK_HOST: BANK_SLUG}
+)
 
 
 @dataclass(frozen=True, slots=True)
 class Persona:
-    """A showcase sign-in a QA run may use."""
+    """A demo tenant's sign-in a QA run may use."""
 
     code: str  # labels: dev_persona.<code>
     email: str
     app: Literal["console", "portal"]
     enrolled: bool  # a pre-enrolled TOTP authenticator (the server completes the second step)
+    # The slug of the tenant it belongs to (D-242): offered and signed in only on that tenant's
+    # host, with that tenant's own dev-only password and TOTP key.
+    tenant: str = SHOWCASE_SLUG
+
+
+def _bank(code: str, local_part: str) -> Persona:
+    """A Northwind Islamic Bank persona (D-242): a console user, pre-enrolled."""
+    return Persona(
+        code, f"{local_part}@northwind-bank.test", "console", enrolled=True, tenant=BANK_SLUG
+    )
 
 
 PERSONAS: tuple[Persona, ...] = (
@@ -46,7 +67,21 @@ PERSONAS: tuple[Persona, ...] = (
     Persona("requester", "requester@showcase.test", "portal", enrolled=True),
     # Never pre-enrolled: signs in the normal way and sets up two-step sign-in (Haider, D-151).
     Persona("new_starter", "newstarter@showcase.test", "portal", enrolled=False),
+    # D-242: Northwind Islamic Bank (tooling/showcase_seed.py BANK), all staff on the console,
+    # all pre-enrolled from the bank's own key (SUPPORTX_BANK_TOTP_KEY).
+    _bank("bank_admin", "admin"),
+    _bank("bank_buyer", "buyer"),
+    _bank("bank_approver", "approver"),
+    _bank("bank_storekeeper", "storekeeper"),
+    _bank("bank_asset_manager", "assets"),
+    _bank("bank_contract_manager", "contracts"),
+    _bank("bank_finance", "finance"),
 )
+
+
+def personas_for(tenant: str) -> tuple[Persona, ...]:
+    """The personas of one tenant only (D-242: a host never lists another tenant's sign-ins)."""
+    return tuple(p for p in PERSONAS if p.tenant == tenant)
 
 
 # D-200: the quick sign-in has its own dev-only Keycloak client; the console and portal never
@@ -142,21 +177,47 @@ def _loopback(address: str | None) -> bool:
 
 
 def _local_name(name: str) -> bool:
-    """A host name quick sign-in answers on: localhost itself, or the showcase tenant's host."""
-    return name in LOCAL_HOSTS or name == SHOWCASE_HOST
+    """A host name quick sign-in answers on: localhost itself, or a demo tenant's own host."""
+    return name in LOCAL_HOSTS or name in TENANT_HOSTS
+
+
+def _tenant_of_name(name: str) -> str | None:
+    if name in LOCAL_HOSTS:
+        return SHOWCASE_SLUG
+    return TENANT_HOSTS.get(name)
+
+
+def tenant_for_host(host: str | None, forwarded_hosts: list[str] | None = None) -> str | None:
+    """The slug of the tenant whose personas this host offers, or None (D-242).
+
+    Only the fixed allow-list (TENANT_HOSTS, and localhost for the showcase). A forwarded host
+    naming another tenant's host than the Host header is refused (fail closed), so a request can't
+    borrow one tenant's address to reach another's personas. The caller has already checked
+    `is_local`; this only picks the tenant.
+    """
+    tenant = _tenant_of_name(_host_name(host).lower())
+    if tenant is None:
+        return None
+    for value in forwarded_hosts or []:
+        for item in value.split(","):
+            if _tenant_of_name(_host_name(item.strip()).lower()) != tenant:
+                return None
+    return tenant
 
 
 def app_origin_on(app_origin: str, host: str | None) -> str:
     """The app's origin on the host the quick sign-in came from (its scheme and port kept).
 
-    Signed in on the showcase tenant's host, the browser lands there too, where its cookie is
-    (cookies are per host, shared by the console's and the portal's ports); else unchanged.
+    Signed in on a demo tenant's own host (showcase.localhost, bank.localhost: D-242), the browser
+    lands there too, where its cookie is (cookies are per host, shared by the console's and the
+    portal's ports); else unchanged.
     """
-    if _host_name(host).lower() != SHOWCASE_HOST:
+    name = _host_name(host).lower()
+    if name not in TENANT_HOSTS:
         return app_origin
     parts = urlsplit(app_origin)
     port = f":{parts.port}" if parts.port else ""
-    return f"{parts.scheme}://{SHOWCASE_HOST}{port}"
+    return f"{parts.scheme}://{name}{port}"
 
 
 def _host_name(host: str | None) -> str:

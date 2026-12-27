@@ -2,7 +2,7 @@ import { BulbOutlined } from '@ant-design/icons';
 import { Flex, Input, Switch, Table } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import {
   knownErrorKeys,
@@ -44,6 +44,7 @@ export function KnownErrorTag({ item }: { item: Problem }) {
  */
 export function KnownErrorsPage() {
   const t = useLabel();
+  const navigate = useNavigate();
   const { format } = useDateTime();
   const [search, setSearch] = useState('');
   const [retired, setRetired] = useState(true);
@@ -89,13 +90,28 @@ export function KnownErrorsPage() {
           dataSource={found.data ?? []}
           pagination={false}
           locale={{ emptyText: <EmptyText>{t('problems.known_error.none')}</EmptyText> }}
+          // QA-1223-4: the whole row opens the problem; the ID stays a real link.
+          onRow={(row) =>
+            ({
+              onClick: () => void navigate(`/problems/${row.id}`),
+              style: { cursor: 'pointer' },
+              'data-testid': `known-error-tr-${row.display_id}`,
+            }) as React.HTMLAttributes<HTMLElement>
+          }
           columns={[
             {
               key: 'problem',
               title: t('nav.problems'),
               render: (_, row) => (
                 <Flex vertical gap={2}>
-                  <Link to={`/problems/${row.id}`} data-testid={`known-error-${row.display_id}`}>
+                  <Link
+                    to={`/problems/${row.id}`}
+                    className="sx-record-link"
+                    onClick={(event) => {
+                      event.stopPropagation(); // the row's own click would navigate again
+                    }}
+                    data-testid={`known-error-${row.display_id}`}
+                  >
                     <strong dir="ltr">{row.display_id}</strong> <bdi dir="auto">{row.subject}</bdi>
                   </Link>
                   {row.retired_at != null && (

@@ -1,4 +1,4 @@
-"""Re-approval of an approved change over HTTP and under RLS (WP-045b S4; REQ-CHG-053).
+"""Re-approval of an approved change over HTTP and under RLS (WP-045b S4; partial REQ-CHG-053).
 
 Approving a stage keeps the watched values; an edit afterwards is listed field by field with
 what it does (AC3); a raised risk restarts, a lowered one notifies (AC2); the tenant's policy is
@@ -45,7 +45,7 @@ async def since(world: World, org: Org, item: dict[str, Any]) -> list[dict[str, 
     return list(shown.json())
 
 
-async def test_req_chg_053_ac3_changes_since_approval_field_by_field(world: World) -> None:
+async def test_ac3_changes_since_approval_field_by_field(world: World) -> None:
     a = world.a
     item = await accepted(world, a)
     assert await since(world, a, item) == []  # nothing changed yet
@@ -61,7 +61,7 @@ async def test_req_chg_053_ac3_changes_since_approval_field_by_field(world: Worl
     ]
 
 
-async def test_req_chg_053_the_policy_is_a_change_setting(world: World) -> None:
+async def test_the_policy_is_a_change_setting(world: World) -> None:
     a = world.a
     current = (await world.call("GET", f"{CHG}/settings", a, a.admin)).json()
     assert current["reapproval"] is None  # the shipped policy
@@ -108,7 +108,7 @@ async def test_snapshots_are_isolated_by_rls(world: World) -> None:
             )
 
 
-async def test_req_chg_053_ac2_a_raised_risk_sends_the_change_back_for_approval(
+async def test_ac2_a_raised_risk_sends_the_change_back_for_approval(
     world: World,
 ) -> None:
     """Haider: the change goes back to the stage's raising status and its approval reopens."""

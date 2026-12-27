@@ -257,6 +257,9 @@ class CiEdgeOut(BaseModel):
     from_key: str
     to_key: str
     version: int | None
+    stale_since: datetime | None = Field(
+        default=None, description="MonetX's last import missed this link: since when (0252)."
+    )
 
 
 class CiGraphOut(BaseModel):
@@ -284,7 +287,12 @@ def _graph(graph: relationships.Graph) -> CiGraphOut:
         nodes=nodes,
         edges=[
             CiEdgeOut(
-                id=e.id, type_id=e.type_id, from_key=e.from_key, to_key=e.to_key, version=e.version
+                id=e.id,
+                type_id=e.type_id,
+                from_key=e.from_key,
+                to_key=e.to_key,
+                version=e.version,
+                stale_since=e.stale_since,
             )
             for e in graph.edges
         ],
@@ -386,6 +394,14 @@ class CiVersionLinkOut(BaseModel):
     type_id: uuid.UUID
     direction: RelationshipDirection
     ci: CiNodeOut
+    ci_fate: Literal["trashed", "merged"] | None = Field(
+        default=None,
+        description="Why the other CI shows as restricted, when you may know (R5-13): in the "
+        "trash, or merged into another CI; null: you may simply not see it.",
+    )
+    ci_fate_display_id: str | None = Field(
+        default=None, description="The trashed CI's display ID, or the CI it was merged into."
+    )
 
 
 class CiVersionOut(BaseModel):
@@ -427,6 +443,10 @@ class CiComparisonOut(BaseModel):
     attributes: list[CiAttributeChangeOut]
     relationships_added: list[CiVersionLinkOut]
     relationships_removed: list[CiVersionLinkOut]
+    merged_in: list[str] = Field(
+        default_factory=list,
+        description="Duplicates merged into this CI between the two versions (display IDs).",
+    )
 
 
 def _link(link: versions.LinkView) -> CiVersionLinkOut:
@@ -435,6 +455,8 @@ def _link(link: versions.LinkView) -> CiVersionLinkOut:
         type_id=link.type_id,
         direction=link.direction,
         ci=CiNodeOut.of(link.key, link.other),
+        ci_fate=link.fate,
+        ci_fate_display_id=link.fate_display_id,
     )
 
 
@@ -1002,6 +1024,7 @@ async def compare(
         ],
         relationships_added=[_link(link) for link in result.added],
         relationships_removed=[_link(link) for link in result.removed],
+        merged_in=result.merged_in,
     )
 
 

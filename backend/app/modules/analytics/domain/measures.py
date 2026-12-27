@@ -28,15 +28,21 @@ class MeasureKind(StrEnum):
     AVERAGE_DURATION = "average_duration"  # mean seconds from `start` to `end`, minus `minus`
     # The `percentile` (0-1) of those seconds, interpolated (REQ-RPT-031 AC2: the 90th).
     PERCENTILE_DURATION = "percentile_duration"
+    # VMQA-55: how long the matching records have been open by now: the oldest, and the mean.
+    OLDEST_AGE = "oldest_age"
+    AVERAGE_AGE = "average_age"
 
 
 class Unit(StrEnum):
-    """What the number means, so the UI formats it (count, duration, percent)."""
+    """What the number means, so the UI formats it (count, duration, percent, money)."""
 
     COUNT = "count"
     SECONDS = "seconds"
     PERCENT = "percent"
     NUMBER = "number"
+    # An amount in the tenant's base currency (VMQA-77): shown as its code and amount, "PKR
+    # 391,720" (D-251), and on its own axis beside a count.
+    MONEY = "money"
 
 
 class Better(StrEnum):
@@ -64,6 +70,9 @@ class MeasureSpec:
     # RATE only: the records the share is of (default: all). A group with none of them has no
     # rate (shown as no data), never 0% (WP-045d S4c: success rate is of changes with an outcome).
     of: Any = None
+    # D-253, MONEY only: the field that is empty on a record with no amount at all (an asset
+    # with no purchase price); the run counts those so the screen says so. Default: `field`.
+    priced_by: str | None = None
 
 
 _OPEN = {"field": "status_category", "op": "in", "value": ["open", "paused"]}
@@ -83,6 +92,23 @@ INCIDENT_MEASURES: tuple[MeasureSpec, ...] = (
                 {"field": "technician_id", "op": "is_null"},
             ]
         },
+    ),
+    # VMQA-55 (Haider's report page): how long open incidents have waited, by now.
+    MeasureSpec(
+        "oldest_open_age",
+        MeasureKind.OLDEST_AGE,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        where=_OPEN,
+    ),
+    MeasureSpec(
+        "average_open_age",
+        MeasureKind.AVERAGE_AGE,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        where=_OPEN,
     ),
     # D-114 key numbers for dashboards (open records only, like the queue they describe).
     MeasureSpec(
@@ -250,8 +276,22 @@ SURVEY_INVITE_MEASURES: tuple[MeasureSpec, ...] = (
 # alone: `available_measures` drops a measure whose field the source does not have.
 ASSET_MEASURES: tuple[MeasureSpec, ...] = (
     *COUNT_ONLY,
-    MeasureSpec("book_value_total", MeasureKind.TOTAL, Unit.NUMBER, field="book_value"),
-    MeasureSpec("total_cost_total", MeasureKind.TOTAL, Unit.NUMBER, field="total_cost"),
+    # Both are kept in the tenant's base currency (WP-049b S2), so they read as money.
+    # An asset with no purchase price is left out of both (its cost lines alone are no total).
+    MeasureSpec(
+        "book_value_total",
+        MeasureKind.TOTAL,
+        Unit.MONEY,
+        field="book_value",
+        priced_by="purchase_price",
+    ),
+    MeasureSpec(
+        "total_cost_total",
+        MeasureKind.TOTAL,
+        Unit.MONEY,
+        field="total_cost",
+        priced_by="purchase_price",
+    ),
 )
 
 # Changes (WP-045d S4c, REQ-CHG-116): how they went. Every field is part of what a viewer of the
@@ -394,7 +434,14 @@ RELEASE_MEASURES: tuple[MeasureSpec, ...] = (
         Unit.PERCENT,
         Better.UP,
         where={"field": "deployed_on_time", "op": "eq", "value": True},
-        of={"field": "deployment_ended", "op": "eq", "value": True},
+        # Of the deployments that can be judged: ended with a planned end. One with no
+        # scheduled end is neither on time nor late (QA 12-14 R4-20: unplanned ones read as 0%).
+        of={
+            "or": [
+                {"field": "deployed_on_time", "op": "eq", "value": True},
+                {"field": "deployed_late", "op": "eq", "value": True},
+            ]
+        },
     ),
     MeasureSpec(
         "overdue_count",
@@ -490,10 +537,17 @@ PROBLEM_MEASURES: tuple[MeasureSpec, ...] = (
     ),
 )
 
+# Consumable stock levels (VMQA-87): how many stock rows, and how many units in them.
+STOCK_MEASURES: tuple[MeasureSpec, ...] = (
+    *COUNT_ONLY,
+    MeasureSpec("quantity_total", MeasureKind.TOTAL, Unit.NUMBER, field="quantity"),
+)
+
 MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
     {
         "incident": MappingProxyType({m.code: m for m in INCIDENT_MEASURES}),
         "asset": MappingProxyType({m.code: m for m in ASSET_MEASURES}),
+        "consumable_stock": MappingProxyType({m.code: m for m in STOCK_MEASURES}),
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),
         "problem": MappingProxyType({m.code: m for m in PROBLEM_MEASURES}),
@@ -530,5 +584,7 @@ def measure_problems(spec: MeasureSpec) -> list[str]:
         MeasureKind.TOTAL: ("field",),
         MeasureKind.AVERAGE_DURATION: ("start", "end"),
         MeasureKind.PERCENTILE_DURATION: ("start", "end", "percentile"),
+        MeasureKind.OLDEST_AGE: ("start",),
+        MeasureKind.AVERAGE_AGE: ("start",),
     }[spec.kind]
     return [f"{spec.code}: {name} missing" for name in needs if getattr(spec, name) is None]

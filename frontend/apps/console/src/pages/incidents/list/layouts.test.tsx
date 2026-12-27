@@ -145,6 +145,47 @@ describe('Incident list layouts (WP-046b S3b)', () => {
       '1 of 30',
     );
     expect(screen.getByTestId('inc-board-stage-column-resolved')).toBeTruthy();
+    // R5-UX-11: a card is as rich as a list row, but shows only what the reader may see
+    // (ADR-047): this role sees the due time, not the priority or the technician.
+    const card = screen.getByTestId(`inc-board-stage-card-${ITEM.id}`);
+    expect(within(card).queryByTestId('inc-priority')).toBeNull();
+    expect(card.querySelector('[data-person]')).toBeNull();
+    // "Move to" is an icon at the card's end, its name the same as before.
+    const move = within(card).getByTestId(`inc-board-stage-move-${ITEM.id}`);
+    expect(move.getAttribute('aria-label')).toContain('Move to');
+    expect(move.textContent).toBe('');
+  });
+
+  it('R5-UX-11: a reader who sees them gets the priority and the technician on each card', async () => {
+    FIELDS.push(
+      {
+        name: 'priority',
+        type: 'enum',
+        values: [],
+        multiple: false,
+        sortable: true,
+        dimension: null,
+      },
+      {
+        name: 'technician_id',
+        type: 'user',
+        values: [],
+        multiple: false,
+        sortable: false,
+        dimension: null,
+      },
+    );
+    try {
+      api({ routes: routes('board') });
+      render(<App />);
+      const card = await screen.findByTestId(`inc-board-stage-card-${ITEM.id}`);
+      expect(within(card).getByTestId('inc-priority').getAttribute('data-priority')).toBe(
+        ITEM.priority,
+      );
+      expect(card.querySelector('[data-person]')).not.toBeNull();
+    } finally {
+      FIELDS.splice(-2, 2);
+    }
   });
 
   it('a status move with no step to the column says why and runs nothing', async () => {

@@ -44,7 +44,7 @@ from app.modules.analytics.domain.definition import (
     ReportDefinition,
     ResultOrder,
 )
-from app.modules.analytics.domain.measures import FLOW, MeasureKind, MeasureSpec, measures_of
+from app.modules.analytics.domain.measures import FLOW, MeasureKind, MeasureSpec, Unit, measures_of
 from app.modules.analytics.service.related import relation_of, with_joins
 from app.shared.api.filters import FieldType, compile_filter
 from app.shared.reporting import Dimension, DimensionKind, ReportingSource
@@ -87,6 +87,9 @@ class CompiledReport:
     # RPT-033 (S4a): a matrix's column totals, one row per second-grouping value over all of the
     # first ones (k1, measures..., and the D-199 guard column when the source has one).
     column_totals: Select[Any] | None = None
+    # D-253: one row, how many of the records behind a money measure have no amount (an asset
+    # with no price), so the screen says so instead of a silent zero. None: no money measure.
+    missing: Select[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -548,13 +551,34 @@ def _measure_sql(
         return func.avg(_column(source, spec.field, path))
     if spec.kind == MeasureKind.TOTAL:
         return func.sum(_column(source, spec.field, path))
-    if spec.kind in {MeasureKind.AVERAGE_DURATION, MeasureKind.PERCENTILE_DURATION}:
-        return _duration_sql(spec, source, path)
+    if spec.kind in DURATIONS:
+        return _duration_sql(spec, source, now, path)
     return func.count()
 
 
-def _duration_sql(spec: MeasureSpec, source: ReportingSource, path: str) -> ColumnElement[Any]:
-    """Seconds from `start` to `end` less `minus`: their mean, or their percentile."""
+DURATIONS = frozenset(
+    {
+        MeasureKind.AVERAGE_DURATION,
+        MeasureKind.PERCENTILE_DURATION,
+        MeasureKind.OLDEST_AGE,
+        MeasureKind.AVERAGE_AGE,
+    }
+)
+
+
+def _duration_sql(
+    spec: MeasureSpec, source: ReportingSource, now: datetime, path: str
+) -> ColumnElement[Any]:
+    """Seconds from `start` to `end` less `minus` (their mean or percentile), or ages by now."""
+    if spec.kind in {MeasureKind.OLDEST_AGE, MeasureKind.AVERAGE_AGE}:
+        # Seconds each matching record has been open by `now` (VMQA-55): the oldest, or the mean.
+        age = func.extract("epoch", literal(now) - _column(source, spec.start, path))
+        aggregate = func.max(age) if spec.kind == MeasureKind.OLDEST_AGE else func.avg(age)
+        if spec.where is None:
+            return aggregate
+        return aggregate.filter(
+            compile_filter(spec.where, source.fields, now=now, path=f"{path}.where")
+        )
     end = _column(source, spec.end, path)
     seconds: ColumnElement[Any] = func.extract("epoch", end - _column(source, spec.start, path))
     if spec.minus is not None:
@@ -826,6 +850,23 @@ def compile_report(
             if definition.chart == ChartType.MATRIX
             else None
         ),
+        missing=_missing(base, source, specs),
+    )
+
+
+def _missing(
+    base: Select[Any], source: ReportingSource, specs: Sequence[MeasureSpec]
+) -> Select[Any] | None:
+    """D-253: the records with no amount in any money measure's field (one row, one count)."""
+    fields = [
+        _column(source, spec.priced_by or spec.field, f"measures[{i}]")
+        for i, spec in enumerate(specs)
+        if spec.unit == Unit.MONEY and (spec.priced_by or spec.field) is not None
+    ]
+    if not fields:
+        return None
+    return base.with_only_columns(
+        func.count().filter(or_(*[f.is_(None) for f in fields])), maintain_column_froms=True
     )
 
 

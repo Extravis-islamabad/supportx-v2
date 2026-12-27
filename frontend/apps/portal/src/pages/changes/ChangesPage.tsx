@@ -7,6 +7,8 @@ import { portalChangeKeys, usePortalChanges, type PortalState } from '@supportx/
 import { usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, useDateTime, useLabel } from '@supportx/ui';
 
+import { MyRequestsHeader } from '../requests/MyRequestsHeader';
+
 const STATES: (PortalState | 'all')[] = ['open', 'closed', 'all'];
 
 /**
@@ -32,14 +34,13 @@ export function ChangesPage() {
   const items = list.data?.items ?? [];
   return (
     <Flex vertical gap={16}>
-      <Flex justify="space-between" align="center" gap={12} wrap>
-        <Typography.Title level={1} style={{ margin: 0 }}>
-          {t('portal.changes.title')}
-        </Typography.Title>
-        <Link to="/changes/new" data-testid="portal-changes-raise">
-          <Button type="primary">{t('portal.changes.raise')}</Button>
-        </Link>
-      </Flex>
+      <MyRequestsHeader
+        action={
+          <Link to="/changes/new" data-testid="portal-changes-raise">
+            <Button type="primary">{t('portal.changes.raise')}</Button>
+          </Link>
+        }
+      />
       <Segmented
         value={state}
         onChange={(value) => {

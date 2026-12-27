@@ -274,24 +274,31 @@ function ConversationBody({
           }))}
           data-testid="conv-filter"
         />
+        {/* Who is typing, in the filter row: it takes no line of its own, so the first message
+              sits right under the filters (QA 12-14 R5-UX-16: a reserved 22 px line made a 48 px
+              gap), and nothing below moves when someone starts typing. */}
+        <div
+          aria-live="polite"
+          data-testid="conv-typing"
+          style={{ flex: '1 1 160px', minWidth: 0, textAlign: 'center' }}
+        >
+          {writers.length > 0 && (
+            <Typography.Text type="secondary" italic>
+              {writers.length === 1
+                ? t(`conversation.typing.${writers[0]?.[1].kind ?? 'note'}`, {
+                    name: writers[0]?.[1].name ?? '',
+                  })
+                : t('conversation.typing.several', {
+                    names: listFormat(
+                      writers.map(([, w]) => w.name),
+                      'conjunction',
+                    ),
+                  })}
+            </Typography.Text>
+          )}
+        </div>
         <ComposeButtons item={item} onCompose={setDraft} disabled={draft !== null} />
       </Flex>
-      <div aria-live="polite" data-testid="conv-typing" style={{ minHeight: 22 }}>
-        {writers.length > 0 && (
-          <Typography.Text type="secondary" italic>
-            {writers.length === 1
-              ? t(`conversation.typing.${writers[0]?.[1].kind ?? 'note'}`, {
-                  name: writers[0]?.[1].name ?? '',
-                })
-              : t('conversation.typing.several', {
-                  names: listFormat(
-                    writers.map(([, w]) => w.name),
-                    'conjunction',
-                  ),
-                })}
-          </Typography.Text>
-        )}
-      </div>
       {draft !== null && (
         <Composer
           key={draft.kind === 'note' ? 'note' : `reply-${draft.mode}`}

@@ -86,6 +86,12 @@ export function closureCodeLabel(
 export const REQUESTER_ONLY_CLOSURE_CODE = 'confirmed_by_requester';
 
 /**
+ * Set only by an approval rejection that closes the record: never offered when closing, but
+ * shown on the record, in history and in reports.
+ */
+export const APPROVAL_REJECTION_CLOSURE_CODE = 'approval_rejected';
+
+/**
  * The closure codes a technician may choose (REQ-INC-093): retired ones are not offered, and the
  * requester's own code shows as unavailable with the reason, as the server refuses it (QA BUG-04).
  */
@@ -95,7 +101,7 @@ export function closureCodeChoices(
   locale: string,
 ): { value: string; label: string; title: string; 'aria-label': string; disabled: boolean }[] {
   return (catalogue?.closure_codes ?? [])
-    .filter((v) => !v.disabled)
+    .filter((v) => !v.disabled && v.code !== APPROVAL_REJECTION_CLOSURE_CODE)
     .map((v) => {
       const name = listValueLabel(t, 'closure_code', v, locale);
       const requesterOnly = v.code === REQUESTER_ONLY_CLOSURE_CODE;

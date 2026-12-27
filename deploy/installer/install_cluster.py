@@ -42,6 +42,7 @@ import tarfile
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO
 
@@ -767,7 +768,10 @@ def _first_licence_check(answer: st.Answer, run: st.Run) -> bool:
         code, out = run(query)
         if code == 0 and out.strip():
             return answer.add(
-                "licence worker", True, "checked the installation: ready for a licence"
+                # True on a first install and on a licensed re-run alike: up reads no licence state.
+                "licence worker",
+                True,
+                "checked the installation: a licence can be imported (an imported licence is kept)",
             )
         run(["sleep", "10"])
     return answer.add(
@@ -839,6 +843,10 @@ ACTIVATION_REFUSED = {
         "the licence key Secret holds a key that does not match this installation's record "
         f"(another installation's key, or a half-done rebind): don't change anything; {SUPPORT}"
     ),
+    "key_corrupt": (
+        "the licence key Secret's field holds something that is not a valid key (a hand edit or "
+        f"a damaged backup): don't delete or change it, and don't rebind; {SUPPORT}"
+    ),
     "cluster_unverified": (
         "the licence activation could not read this cluster's identity (kube-system), so it "
         "binds nothing: run `supportx-install up` again in a minute; if it repeats, " + SUPPORT
@@ -850,8 +858,23 @@ ACTIVATION_REFUSED = {
 }
 
 
-def _activation_refusal(run: st.Run) -> str | None:
-    """The activation hook's refusal code when its Job failed (kept on failure), else None."""
+def _activation_refusal(run: st.Run, since: datetime) -> str | None:
+    """The activation refusal code of this run's hook Job when it failed (kept), else None.
+
+    Only a Job created since this run's helm call counts (lane C's #913 note b): one kept from an
+    earlier failed `up` would otherwise name a refusal for a run whose helm failed before its
+    hook ran, hiding helm's own error. The kept Job itself is left for the support bundle.
+    """
+    code, out = run(["kubectl", "-n", st.NAMESPACE, "get", "job", ACTIVATION_JOB,
+                     "-o", "jsonpath={.metadata.creationTimestamp}"])  # fmt: skip
+    if code != 0:
+        return None
+    try:  # RFC 3339 in UTC, to the second
+        created = datetime.fromisoformat(out.strip().replace("Z", "+00:00"))  # noqa: FURB162 - 3.9 reads no "Z"
+    except ValueError:
+        return None
+    if created < since:
+        return None
     code, out = run(["kubectl", "-n", st.NAMESPACE, "logs", f"job/{ACTIVATION_JOB}",
                      "--tail=20"])  # fmt: skip
     if code != 0:
@@ -976,8 +999,10 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
             if (args.licence_mode == "licence_file")
             else []
         )
+        # The cluster's clock is this server's: a Job created by this run's hook is never older.
+        since = datetime.now(timezone.utc).replace(microsecond=0)  # noqa: UP017 - runs on 3.9
         code, out = run([*command, *first, "--set", f"clamav.replicas={0}", "--wait"])
-        declined = _activation_refusal(run) if code != 0 and first else None
+        declined = _activation_refusal(run, since) if code != 0 and first else None
         if declined is not None:
             other = f"the licence activation refused ({declined}; deployment.md lists the codes): "
             answer.add("licence key", False, ACTIVATION_REFUSED.get(declined, other + SUPPORT))
@@ -1012,13 +1037,15 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
         if offline
         else "fetching its virus signatures online (freshclam); uploads scan once it is ready",
     )
+    # A re-run on a licensed server prints these too: up reads no licence state, so each line says
+    # when it applies.
     answer.next = [
         (
             "supportx-install activation-request --out activation-request.json"
-            "   (send it to Extravis; you get a signed licence back)"
+            "   (no licence yet: send it to Extravis; you get a signed licence back)"
         ),
-        "supportx-install import-licence licence.json",
-        FIRST_TENANT,
+        "supportx-install import-licence licence.json   (no licence yet, or a renewal)",
+        f"{FIRST_TENANT}   (no tenant yet)",
     ]
     if offline:
         answer.next.append("supportx-install signatures --dir <folder with ClamAV's databases>")

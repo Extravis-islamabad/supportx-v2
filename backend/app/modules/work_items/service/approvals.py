@@ -17,7 +17,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    false,
+    func,
+    not_,
+    or_,
+    select,
+    true,
+    tuple_,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -26,11 +37,15 @@ from app.core.errors import Conflict, NotFound, PermissionDenied
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules import service_catalog
+from app.modules.audit import WORKER
+from app.modules.audit import record as record_audit
 from app.modules.identity_access import Subject, person_placement
+from app.modules.service_catalog import link_only_allowed
 from app.modules.work_items.domain import approval_reminders as rules_reminders
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain import request_stages as progression
 from app.modules.work_items.domain import service_requests as sr_rules
+from app.modules.work_items.domain.approval_subjects import WORK_ITEM as WORK_ITEM_KIND
 from app.modules.work_items.domain.clarifications import ClarificationEnd
 from app.modules.work_items.domain.lifecycle import FINAL_CATEGORIES, StatusCategory, WorkItemAction
 from app.modules.work_items.domain.service_requests import ApprovalStatus
@@ -48,6 +63,7 @@ from app.modules.work_items.service import (
     fulfilment,
     request_stages,
     stage_approvals,
+    subject_approvals,
     workflow_approvals,
 )
 from app.modules.work_items.service import work_items as items
@@ -225,43 +241,100 @@ async def modify_refused(
     return None if running else "approval_not_running"
 
 
-async def mine(
-    session: AsyncSession, subject: Subject, wtype: WorkItemType
-) -> list[PendingApproval]:
-    """The approvals waiting for the subject, oldest first (the console drawer, REQ-SR-025)."""
-    holders = [
-        WorkItemApproval.approver_id == subject.user_id,
-        # WP-047a S3b (REQ-SR-035): what a delegation routed to someone else stays in yours.
-        WorkItemApproval.on_behalf_of_id == subject.user_id,
-    ]
-    if subject.holds(APPROVE_ANY):
-        holders.append(WorkItemApproval.approver_id.is_(None))
-    rows = await session.execute(
-        select(WorkItemApproval, WorkItem)
-        .join(WorkItem, WorkItem.id == WorkItemApproval.work_item_id)
-        .where(
-            or_(*holders),
-            WorkItemApproval.state == rules.ApprovalState.PENDING.value,
-            WorkItemApproval.deleted_at.is_(None),
-            WorkItem.type == wtype.code,
-            WorkItem.deleted_at.is_(None),
-        )
-        .order_by(WorkItemApproval.created_at, WorkItemApproval.id)
-        .limit(200)
+MINE_LIMIT = 200  # the most `mine` lists; `count_mine` counts them all
+
+
+def _mine_where(subject: Subject, wtype: WorkItemType) -> list[ColumnElement[bool]]:
+    """What `mine` lists, as SQL: the same rules `_may_decide` and `blocked_for_self` apply.
+
+    Filtered in the query so a page and its count(*) agree past any limit (the coordinator's
+    total-count rule). Only LISTING and COUNTING use this; deciding keeps its own checks in
+    Python (`_may_decide`, and the engine's at decision time), never this list. The subject's
+    facts (active, approve_any, the type's approve permission) are evaluated here, so only the
+    branches that can hold are built (lane A's review). A parity test holds the two to the same
+    answer over every branch (tests/db/test_approval_list_parity.py).
+    """
+    me = subject.user_id
+    any_ = subject.holds(APPROVE_ANY)
+    typed = subject.holds(wtype.permission(APPROVE))
+    named = or_(WorkItemApproval.approver_id == me, WorkItemApproval.on_behalf_of_id == me)
+    # Who it is shown to at all (unchanged): named, delegated from, or unnamed for approve_any.
+    holders = [named] + ([WorkItemApproval.approver_id.is_(None)] if any_ else [])
+    staged = or_(
+        WorkItemApproval.record_stage.is_not(None),
+        WorkItemApproval.purpose == rules.ApprovalPurpose.WORKFLOW.value,
     )
-    found = [PendingApproval(a, r) for a, r in rows.all()]
-    # QA6-SR-03: never offer your own request (segregation of duties would refuse it on click).
+    # A staged or workflow row: named and active, or approve_any, or the type's permission.
+    staged_ok: list[ColumnElement[bool]] = []
+    if subject.active:
+        staged_ok.append(WorkItemApproval.approver_id == me)
+    if any_ or typed:
+        staged_ok.append(true())
+    # Otherwise: unnamed needs approve_any; named (or delegated from) needs the type's permission.
+    plain_ok: list[ColumnElement[bool]] = []
+    if any_:
+        plain_ok.append(WorkItemApproval.approver_id.is_(None))
+    if typed:
+        plain_ok.append(and_(WorkItemApproval.approver_id.is_not(None), named))
+    decides = or_(
+        and_(staged, or_(*staged_ok)) if staged_ok else false(),
+        and_(not_(staged), or_(*plain_ok)) if plain_ok else false(),
+    )
+    # Not your own request (QA6-SR-03, REQ-SR-027 AC2) unless the row allows self-approval:
+    # NULL-safe, as requested_for is on_behalf_of_id or else requester_id (lane A's trap 1).
+    not_own = or_(
+        WorkItemApproval.self_approval.is_(True),
+        and_(
+            WorkItem.requester_id.is_distinct_from(me),
+            func.coalesce(WorkItem.on_behalf_of_id, WorkItem.requester_id).is_distinct_from(me),
+        ),
+    )
     return [
-        p
-        for p in found
-        if _may_decide(subject, wtype, p.approval)
-        and not rules.blocked_for_self(
-            subject.user_id,
-            requested_by=p.record.requester_id,
-            requested_for=requested_for(p.record),
-            self_approval=p.approval.self_approval,
-        )
+        or_(*holders),
+        WorkItemApproval.state == rules.ApprovalState.PENDING.value,
+        WorkItemApproval.deleted_at.is_(None),
+        WorkItem.type == wtype.code,
+        WorkItem.deleted_at.is_(None),
+        decides,
+        not_own,
     ]
+
+
+async def mine(
+    session: AsyncSession,
+    subject: Subject,
+    wtype: WorkItemType,
+    *,
+    after: tuple[datetime, uuid.UUID] | None = None,
+    limit: int = MINE_LIMIT,
+) -> list[PendingApproval]:
+    """The approvals waiting for the subject, oldest first (the console drawer, REQ-SR-025).
+
+    At most `limit`, filtered in SQL, so they are exactly the oldest ones the subject may decide;
+    `after` (created_at, id) continues past a page (the portal inbox pages through all of them);
+    `count_mine` gives the total.
+    """
+    query = select(WorkItemApproval, WorkItem).join(
+        WorkItem, WorkItem.id == WorkItemApproval.work_item_id
+    )
+    query = query.where(*_mine_where(subject, wtype))
+    if after is not None:
+        query = query.where(tuple_(WorkItemApproval.created_at, WorkItemApproval.id) > after)
+    rows = await session.execute(
+        query.order_by(WorkItemApproval.created_at, WorkItemApproval.id).limit(limit)
+    )
+    return [PendingApproval(a, r) for a, r in rows.all()]
+
+
+async def count_mine(session: AsyncSession, subject: Subject, wtype: WorkItemType) -> int:
+    """How many approvals wait for the subject: the same filter as `mine`, with no limit."""
+    found = await session.scalar(
+        select(func.count())
+        .select_from(WorkItemApproval)
+        .join(WorkItem, WorkItem.id == WorkItemApproval.work_item_id)
+        .where(*_mine_where(subject, wtype))
+    )
+    return int(found or 0)
 
 
 DECIDED_DAYS = 30  # the portal inbox lists what you decided this long ago (WP-032 D6)
@@ -327,6 +400,11 @@ async def decide(  # noqa: PLR0913 - the decision and its context, explicit
     row = _still_open(row)
     if not _may_decide(subject, wtype, row):
         raise PermissionDenied(code="not_an_approver")
+    # D-223: never one's own record through one's own group, also for a row that predates it or
+    # someone who joined the group while the level waited. The refusal rolls this transaction
+    # back; the decision route's error observer audits the attempt in its own (log_refusal).
+    if await stage_approvals.own_group_decider(session, wtype, record, row) is not None:
+        raise PermissionDenied(code="approval_own_request")
     if rules.blocked_for_self(
         subject.user_id,
         requested_by=record.requester_id,
@@ -365,6 +443,20 @@ async def decide(  # noqa: PLR0913 - the decision and its context, explicit
     row.version += 1
     await session.flush()
     await approval_event(session, record, row, "decided")
+    if approved and subject.user_id in {record.requester_id, requested_for(record)}:
+        # D-223 answer (Haider, 2026-12-15): one's own request is approved only where the
+        # catalogue item allows self-approval, directly or through one's own group, and every
+        # such approval is audited as self-approved (an own-side rejection is not one; lane B's
+        # #964 note). Here, so the record page, the inbox, bulk
+        # approval, the mail and the link all tag it the same way.
+        await record_audit(
+            session,
+            action_code=f"{record.type}.approval_self_approved",
+            facts=session.info.get(stage_approvals.REQUEST_FACTS, WORKER),
+            object_type=record.type,
+            object_id=str(record.id),
+            details={"display_id": record.display_id, "approval_id": str(row.id)},
+        )
     await action_links.revoke_for(session, LINK_OBJECT, row.id)  # decided another way
     await clarification_rows.end_open(session, record, [row.id], ClarificationEnd.DECIDED)
     await close_family(session, record, row)  # REQ-SR-036 AC2: the first of them settles it
@@ -375,6 +467,75 @@ async def decide(  # noqa: PLR0913 - the decision and its context, explicit
             session, record, row, decided_by=subject.user_id, source=source
         )
     return _shown(subject, wtype, record, row)
+
+
+@dataclass(frozen=True)
+class SubjectDecision:
+    """Another record's approval as its decider sees it after deciding (ADR-060)."""
+
+    row: WorkItemApproval
+    completed: str | None  # the subject's outcome when this vote completed it
+
+
+async def decide_row(  # noqa: PLR0913 - the decision and its context, explicit
+    session: AsyncSession,
+    subject: Subject,
+    approval_id: uuid.UUID,
+    *,
+    decision: rules.Decision,
+    comment: str | None,
+    private: bool,
+    expected_version: int,
+    channel: rules.DecisionChannel,
+    source: Source,
+) -> ApprovalView | SubjectDecision:
+    """The ONE decision for every kind (ADR-060 §5; lane A's review): the row first.
+
+    A work item's row goes the way it always went (`decide`, unchanged). Another kind's: being
+    its approver, then the kind's policy before any self-approval setting (a money kind's own
+    side, or anyone deciding for them, is refused), then the stage's rule, the next stage or
+    the end (`work_items.approval.decided`).
+    """
+    row = await subject_approvals.row_of(session, approval_id)
+    if row.subject_kind == WORK_ITEM_KIND:
+        record = await session.get(WorkItem, row.work_item_id)
+        if record is None:  # pragma: no cover - the foreign key keeps the record
+            raise NotFound(code="approval_not_found")
+        return await decide(
+            session,
+            subject,
+            TYPES[WorkItemTypeCode(record.type)],
+            record.id,
+            row.id,
+            decision=decision,
+            comment=comment,
+            private=private,
+            expected_version=expected_version,
+            channel=channel,
+            source=source,
+        )
+    del source  # another kind's history is its module's: it moves its record on the event
+    row = _still_open(row)
+    subject_approvals.check_decider(subject, row)
+    if row.version != expected_version:
+        raise Conflict(code="approval_changed", params={"version": row.version})
+    if problems := rules.decision_problems(
+        decision, comment, comments_required=row.comments_required
+    ):
+        raise items.field_errors(problems)
+    approved = decision is rules.Decision.APPROVE
+    row.state = (rules.ApprovalState.APPROVED if approved else rules.ApprovalState.REJECTED).value
+    row.decided_at = items.now()
+    row.decided_by = subject.user_id
+    row.channel = channel.value
+    row.comment = (comment or "").strip() or None
+    row.comment_private = private
+    row.version += 1
+    await session.flush()
+    await subject_approvals.subject_event(session, row, "decided")
+    await action_links.revoke_for(session, LINK_OBJECT, row.id)
+    vote = await subject_approvals.after_vote(session, row)
+    return SubjectDecision(row, None if vote.completed is None else vote.completed.value)
 
 
 async def _after_vote(  # noqa: PLR0913 - the vote and its context, explicit
@@ -544,7 +705,9 @@ async def _finish(
     technician = record.technician_id
     item = None
     if status is ApprovalStatus.APPROVED and record.catalog_item_id is not None:
-        item = await service_catalog.item_decides(session, record.catalog_item_id)
+        item = await service_catalog.item_decides(
+            session, record.catalog_item_id, record.catalog_item_version
+        )
         if item is not None:
             technician = sr_rules.after_approval(
                 sr_rules.ItemDecides(
@@ -700,7 +863,10 @@ __all__ = [
     "ApprovalLinkHandler",
     "ApprovalView",
     "PendingApproval",
+    "SubjectDecision",
+    "count_mine",
     "decide",
+    "decide_row",
     "decided_by_me",
     "inactive_approvers_schedule",
     "issue_links",
@@ -737,6 +903,15 @@ async def reroute_from(
         )
     )
     for row in rows:
+        if row.subject_kind != WORK_ITEM_KIND:  # ADR-060: another kind's row moves the same way
+            await subject_approvals.subject_event(session, row, "closed")
+            row.approver_id = None
+            row.origin = rules.ApproverOrigin.ADMINISTRATORS.value
+            row.route_reason = reason.value
+            row.version += 1
+            await session.flush()
+            await subject_approvals.subject_event(session, row, "opened")
+            continue
         record = await session.get(WorkItem, row.work_item_id)
         if record is None:  # pragma: no cover - the foreign key keeps the record
             continue
@@ -832,15 +1007,49 @@ async def issue_links(session: AsyncSession, rows: list[WorkItemApproval]) -> di
     }
 
 
+async def _link_lines(
+    session: AsyncSession, subject: Subject, row: WorkItemApproval
+) -> list[dict[str, object]]:
+    """Another kind's summary lines for its approval link (key and params), every one.
+
+    The link page is all a no-sign-in approver has (lane B, 12-23), so nothing is cut; the inbox
+    card's two-line limit is the card's, not this page's.
+    """
+    port = subject_approvals.summaries_of(row.subject_kind)
+    if port is None or row.subject_id is None:
+        return []
+    shown = (await port(session, subject, [row.subject_id])).get(row.subject_id)
+    if shown is None:
+        return []
+    return [{"key": line.key, "params": dict(line.params)} for line in shown.lines]
+
+
 class ApprovalLinkHandler:
     """Approve or reject from a link: the same decision as the app, run again now (condition 5)."""
 
     feature = SERVICE_REQUEST.feature
 
-    async def sign_in_required(self, session: AsyncSession) -> bool:
-        """The tenant's "require sign-in for approvals" (D-132; off by default), read now."""
-        cat = await config.load(session, TYPES[WorkItemTypeCode.SERVICE_REQUEST])
-        return cat.approvals_require_sign_in
+    async def sign_in_required(self, session: AsyncSession, object_id: uuid.UUID) -> bool:
+        """Sign-in, unless this is a service request from an item allowed link-only (D-244).
+
+        Haider 12-25: no item is low-risk by default; an admin marks one, and the catalogue
+        refuses the mark on an item that issues an asset, grants access or costs anything, and
+        re-checks the version the request was raised on and the live item now. A purchase order,
+        a disposal, a change, any other kind, and anything missing always ask for sign-in. D-132's
+        `approvals_require_sign_in` is no longer read: a tenant that had it on keeps sign-in, and
+        one that had it off gets sign-in too, except on the items an admin marks.
+        """
+        row = await session.get(WorkItemApproval, object_id)
+        if row is None or row.deleted_at is not None or row.subject_kind != WORK_ITEM_KIND:
+            return True
+        record = await session.get(WorkItem, row.work_item_id)
+        if record is None or record.deleted_at is not None:
+            return True
+        if record.type != WorkItemTypeCode.SERVICE_REQUEST.value:
+            return True
+        return not await link_only_allowed(
+            session, record.catalog_item_id, record.catalog_item_version
+        )
 
     async def version_of(self, session: AsyncSession, object_id: uuid.UUID) -> int | None:
         """The approval's version; None once it is no longer pending or is gone."""
@@ -852,8 +1061,30 @@ class ApprovalLinkHandler:
     async def summary(
         self, session: AsyncSession, subject: Subject, object_id: uuid.UUID
     ) -> dict[str, object]:
-        """The request's summary as its approver sees it in the app (REQ-SR-025)."""
+        """The request's summary as its approver sees it in the app (REQ-SR-025).
+
+        Another kind's row (ADR-060) shows what it stored at request time, and whether this
+        person may decide it under the kind's policy (§5: the same check as the inbox).
+        """
         row = await session.get(WorkItemApproval, object_id)
+        if row is not None and row.subject_kind != WORK_ITEM_KIND:
+            refused = row.state != rules.ApprovalState.PENDING or not (
+                subject_approvals.may_decide(subject, row)
+            )
+            can_decide = not refused and not subject_approvals.own_side_refused(subject, row)
+            return {
+                "subject_kind": row.subject_kind,
+                "record_id": str(row.subject_id),
+                "display_id": row.subject_display_id,
+                "subject": row.subject_title,
+                "approval_id": str(row.id),
+                "approval_version": row.version,
+                "comments_required": row.comments_required,
+                "can_decide": can_decide,
+                # The kind's summary lines (lane B, 12-23): a link's approver may not open the
+                # record, so these are what they decide on. Only for someone who may decide it.
+                "lines": await _link_lines(session, subject, row) if can_decide else [],
+            }
         record = await session.get(WorkItem, row.work_item_id) if row is not None else None
         if row is None or record is None:
             raise NotFound(code="approval_not_found")
@@ -876,20 +1107,21 @@ class ApprovalLinkHandler:
         object_id: uuid.UUID,
         body: Mapping[str, object],
     ) -> dict[str, object]:
-        """Decide with the link's channel; the approval's own rules apply as in the app."""
+        """Decide with the link's channel; the approval's own rules apply as in the app.
+
+        Through the one `decide_row` (ADR-060 §5): another kind's row gets the same policy check
+        as the inbox.
+        """
         row = await session.get(WorkItemApproval, object_id)
-        record = await session.get(WorkItem, row.work_item_id) if row is not None else None
-        if row is None or record is None:
+        if row is None:
             raise NotFound(code="approval_not_found")
         raw = body.get("decision")
         if raw not in set(rules.Decision):
             raise items.field_errors([("decision", "invalid_choice")])
         comment = body.get("comment")
-        view = await decide(
+        decided = await decide_row(
             session,
             subject,
-            TYPES[WorkItemTypeCode(record.type)],
-            record.id,
             row.id,
             decision=rules.Decision(str(raw)),
             comment=comment if isinstance(comment, str) else None,
@@ -898,7 +1130,9 @@ class ApprovalLinkHandler:
             channel=rules.DecisionChannel.EMAIL_LINK,
             source="email",  # history: decided from an e-mail link
         )
-        return {"state": view.row.state, "record_id": str(record.id)}
+        # A work item's row inserted without the model's default has no subject_id: its record.
+        record_id = row.work_item_id if row.subject_kind == WORK_ITEM_KIND else row.subject_id
+        return {"state": decided.row.state, "record_id": str(record_id)}
 
 
 action_links.register_handler(LINK_ACTION, ApprovalLinkHandler())

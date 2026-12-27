@@ -55,6 +55,7 @@ IMPACT_FLOW: Mapping[str, Flow] = {
     "virtualised_by": Flow.TO_FROM,
     "part_of": Flow.FROM_TO,
     "connected_to": Flow.BOTH,
+    "network_link": Flow.BOTH,  # a link both ways (Haider 12-15, MonetX links)
 }
 DEFAULT_FLOW = Flow.TO_FROM  # a tenant's own type: "A <verb> B" reads as A relying on B
 

@@ -10,11 +10,14 @@ export function ToneTag({
   icon,
   children,
   testId,
+  wrap = false,
 }: {
   tone: Tone;
   icon?: ReactNode;
   children: ReactNode;
   testId?: string;
+  /** A long value (a tenant's own state name) wraps inside its card instead of running past it. */
+  wrap?: boolean;
 }) {
   const { mode } = useAppearance();
   // A tone looked up from data (a status the map does not know yet, a partial answer) falls
@@ -31,6 +34,7 @@ export function ToneTag({
         background: colours.background,
         borderColor: colours.border,
         marginInlineEnd: 0,
+        ...(wrap ? { whiteSpace: 'normal', overflowWrap: 'anywhere', maxWidth: '100%' } : {}),
       }}
     >
       {children}

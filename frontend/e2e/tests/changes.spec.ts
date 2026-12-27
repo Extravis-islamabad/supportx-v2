@@ -75,7 +75,7 @@ test('QA flow 4: raise, assess, accept, plan, CAB, implement, review and close a
   await signInAs(page, 'admin', '/changes/new');
   let id = '';
   try {
-    // Raise it for a requester (never the admin: the requester may not approve, REQ-CHG-039).
+    // Raise it for a requester (never the admin: the requester may not approve, partial REQ-CHG-039).
     await expect(page.getByTestId('change-path')).toBeVisible(LIVE);
     await page.getByTestId('change-subject').fill(`E2E change ${String(Date.now())}`);
     const requester = page.getByTestId('change-requester');
@@ -128,7 +128,7 @@ test('QA flow 4: raise, assess, accept, plan, CAB, implement, review and close a
     await expectAccessible(page, 'the change approvals');
 
     // The CAB's approval moves it on to implementation, scheduled; then in progress, and its
-    // outcome before it completes (REQ-CHG-032).
+    // outcome before it completes (partial REQ-CHG-032).
     await stageIs(page, 'implementation');
     await moveTo(page, 'implementation_in_progress');
     await confirmMove(page);

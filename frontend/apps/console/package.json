@@ -4,13 +4,14 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
-  "description": "SupportX v2 technician console (architecture.md \u00a79.1).",
+  "description": "SupportX v2 technician console (architecture.md §9.1).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:first-load": "SX_LABELS=first vitest run"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.1",

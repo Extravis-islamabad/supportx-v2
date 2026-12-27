@@ -111,6 +111,9 @@ class ReportResult:
     matrix_rows: tuple[Any, ...] = ()
     matrix_columns: tuple[Any, ...] = ()
     matrix_empty: tuple[int | None, ...] = ()
+    # D-253: how many records behind a money measure have no amount (an asset with no price,
+    # left out of the sum); None when the report has no money measure.
+    unpriced: int | None = None
 
 
 class TenantSlots:
@@ -348,6 +351,11 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
                 if compiled.column_totals is not None
                 else []
             )
+            unpriced = (
+                int((await rs.execute(compiled.missing)).scalar_one() or 0)
+                if compiled.missing is not None
+                else None
+            )
     except DBAPIError as error:
         if getattr(error.orig, "sqlstate", None) == _QUERY_CANCELED:
             raise ValidationFailed(
@@ -397,6 +405,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         )
         records, periods_capped = filled.rows, filled.capped
     return ReportResult(
+        unpriced=unpriced,
         entity=source.entity,
         list_path=source.list_path,
         as_of=datetime.now(UTC),

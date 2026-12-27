@@ -19,6 +19,7 @@ from app.modules.service_catalog.infra.models import CatalogItem
 from app.modules.service_catalog.service.catalog import (
     ItemRepository,
     facts_of,
+    keep_version,
     record_item_change,
     snapshot,
 )
@@ -71,9 +72,16 @@ async def apply_due(session: AsyncSession, clock: Clock) -> int:
             changes["status"] = target.value
             if target is ItemStatus.PUBLISHED or current is ItemStatus.DRAFT:
                 changes["published_at"] = row.published_at or now
+        # Going live keeps a version (WP-047b S4a, REQ-CAT-025), as a publish by hand does.
+        going_live = target is ItemStatus.PUBLISHED and current is not ItemStatus.PUBLISHED
+        number = (row.published_version or 0) + 1
+        if going_live:
+            changes["published_version"] = number
         updated = await ItemRepository(session).update(
             row.id, expected_version=row.version, changes=changes
         )
+        if going_live:
+            await keep_version(session, None, updated, clock, number=number)
         after = snapshot(updated)
         await record_item_change(
             session,

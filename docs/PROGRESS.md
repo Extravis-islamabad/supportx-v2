@@ -31,7 +31,7 @@
   `frontend/packages/eslint-plugin/channel-covers-pending.json` (93 at merge: lane A 48, lane B 45).
   Each lane removes its files as it converts them, and the list is deleted when it's empty.
   - [x] API, lint rule, package test and lane C's 23 files.
-  - [ ] Lane A's files, including the S3a ServiceRequestPage.
+  - [x] Lane A's files, including the S3a ServiceRequestPage (none left on the pending list, 2026-12-14; the 10 admin and identity files went to lanes B and C).
   - [ ] Lane B's files.
   - [ ] The empty list deleted (its own one-line PR).
 - **Blockers:** None. Homebrew, k3d 5.9.0, kubectl 1.37.1, Helm 4.3.1 and Rust 1.99.1 are installed
@@ -40,6 +40,28 @@
   the account billing problem is fixed; then set back to private (D-015).
 
 ### Known gaps
+
+- **Approvals from before 0243, and owner rows, stay open when their person leaves (lane A,
+  2026-12-11; lane B's plan approval, condition 6).** Since 0243 a change's or release's open
+  approval closes when its person leaves the role that put them there. These rows do not:
+  - rows opened before 0243 carry no source, so a role change never closes them (today's
+    behaviour, until their level is decided or the record moves on);
+  - a workflow approval node's rows (`workflow_approvals`), even when the node names a record
+    role: they record no source yet, so they stay open until the node is decided;
+  - a service request's stage rows other than an owner's (a person, a manager, a group's
+    member, an answer): a request stage names no record roles, so nothing removes them;
+  - a service request's asset-owner and CI-owner rows record their asset or CI (`source_ref`),
+    but nothing closes them when the ownership moves yet: work_items may not query assets or the
+    CMDB (rule e). **Follow-up, lane B:** `assets.owner_changed` and `cmdb.ci_owner_changed`
+    through the outbox (record ID, old and new owner, version; IDs only); then lane A adds the
+    work_items consumer, which opens the new owner's row first and closes the old owner's (or
+    their delegate's) open row, under the same swap rule.
+- **Merged and converted records close with no closure code (the coordinator, 2026-12-11).** An
+  approval rejection that closes a change or a request now closes it with the system code
+  "approval_rejected" (seed v8). A merge or a convert keeps no code on purpose: the status
+  (Merged, Converted) says why. Any future "closed without a code" count must leave those two
+  statuses out; no report counts it today. The change success rate is unaffected: it counts
+  implementation outcomes, which a rejected change never has.
 
 - **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
   console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:
@@ -815,6 +837,191 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 ## Stage 1: planned work packages
 
 Planned ahead of Stage 1 (architecture.md §17); scoped and numbered when Stage 1 starts.
+
+### [ ] WP-065 — DIBPL ITAM bid, part 1 (lanes B and A; D-227..D-233; demo ~8 Jan 2027, done 30 Jan)
+Lane B's plan (coordinator-approved 2026-12-15): `~/Extravis/plans/laneb/wp-065-lane-b-plan.md`;
+lane A's: `~/Extravis/plans/lanea/wp-065-lane-a-plan.md`. Every slice ships its own browser
+tests (D-227). Lane A reviews lane B's PRs and lane B lane A's.
+
+Lane B, demo slice first:
+- [ ] B0 Decisions D-227..D-233 and the parity 07 changes (this docs PR).
+- [ ] B1 Purchase orders, core (REQ-PUR-005..007; migration 0258): POs and lines with a kind
+  (asset, consumable, software, service), statuses, `purchase_orders.view_costs` (D-164),
+  screens, and the port lane A builds licences against (`purchase_order_lines`,
+  `contract_refs`). Built 2026-12-15 (PR in review): `purchase_orders` + `purchase_order_lines`,
+  PO-n numbers, sales tax per order (rate %, totals kept on the row), the rights view, create,
+  edit, cancel, delete and view_costs (no built-in role; support Never), the Purchasing screens
+  (list with views, the record as mock 09: items with "x of y" received, Order and Totals,
+  line editing on a draft; money hidden without view_costs), the Playwright journey. Submit
+  approves at once until B2 brings stages (recorded as a system step). Left for later slices:
+  the approval card and approve/reject (B2), receiving (B3), the PO PDF, a catalogue product
+  picker on lines (the API takes `product_id`), and a year in the number (mock "PO-2026-0142"
+  vs PO-n; kept PO-n like every other record unless Haider asks).
+- [ ] B2 PO approvals with limits (REQ-PUR-008) on ADR-060, approvals for other records (0259);
+  if the port isn't on main by ~30 Dec, one stage first.
+  - [ ] ADR-060 PR 1 (0259; lane B, 2026-12-15): the port (request, cancel, state_of), the one
+    decide (`decide_row`) with the money policy complete (own side dropped at open and refused
+    at decide, the actual decider and delegates included; a step of only the own side goes to
+    the administrators, recorded `self_approval_blocked`; nothing approved automatically),
+    the inbox (pending and decided), links, delegation, reroute, bulk skipping other kinds.
+    Groups are expanded to people at request time, so someone joining a group later never gets
+    a row (D-223's "joined while waiting" can't arise for these rows).
+  - [ ] ADR-060 PR 2 (no migration; before 8 Jan; the coordinator's OK 2026-12-15): for other
+    kinds, the approval mail and mail replies, reminders and expiry, the tie chair, and D-223's
+    team-lead fallback in place of the administrators once #964 is on main. Until then a
+    waiting approval is bounded by the inbox and its counts, the record's page, the
+    requester's withdraw and leavers' rows going to the administrators.
+- [ ] B3 Receiving (REQ-PUR-010, REQ-PUR-021; 0260): into assets, consumables and lane A's
+  licences in one transaction; the receiving API and the phone-friendly page.
+- [ ] B4 Contract screens and renewal reminders (REQ-CON-006..008; 0261). Built 2026-12-15 (PR
+  in review):
+  - the contract screens from WP-054 S1b: list, record, form, types, a vendor's page, and covered and covering items on asset and CI pages;
+  - the form sends a cost only with contracts.view_costs;
+  - reminders at 90/60/30/7 by default, editable per contract (D-230), to the owner and up to 10 named people who can read contracts, through the notification engine; each lead time is sent once per period, and longer ones reached in the same step are passed over (no flood); a renewed contract gets no more;
+  - Renew (a new period linked to the old, covered items kept, a renewals tab);
+  - auto-renewal at the end for a set number of months, recorded as automatic; switched off, the contract expires;
+  - mock 11's "Renews in N days" tag and the reminder chips (✓ sent).
+  Still to build in V1, built and QA-passed by 30 Jan 2027 (the coordinator, 12-15: not in the
+  8 Jan demo slice, never "later"):
+  - [ ] the renewal request from a template at its lead time (REQ-CON-006 AC2; a work-items port);
+  - [ ] telling free e-mail addresses besides people (REQ-CON-006).
+  Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
+- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0285). Built 2026-12-23 (PR waits for 0284):
+  invoices on an order (number once per order, dates, amount in the order's currency, comments,
+  files, a payment reminder 3 days before due, sent once); a received order moves to
+  invoice_received; the three-way match flags over-invoiced lines, prices and amounts outside the
+  tenant's tolerance (0 by default); a flagged invoice is accepted or disputed with a reason, never
+  by who entered it (`purchase_orders.match_invoices`, interim: Haider, 24 Dec). Payments LATER.
+- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0286). Built 2026-12-24
+  (PR on 0283, main's head after #1069; work_items' worklog port): lines (description, quantity,
+  unit cost under contracts.view_costs, a period: the term, each year or each month), each
+  optionally with an entitlement in hours or call-outs; use fed from linked incidents, never typed
+  (a call-out is one linked incident; hours are its worklog minutes through work_items'
+  `worklog_minutes`); the owner told at 80 % once per line and period. The incident-side contract
+  link is DIBPL item 35, built with B9.
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the usage bar live when a linked incident's worklog changes (today it refreshes on the
+    contract's own events and on reload; lane A's #1073 review).
+- [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
+  Built 2026-12-15 (PR in review):
+  - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
+  - assets and charged requests name one by ID beside the kept code (dual write); the asset form picks one; imports, bulk edits and older clients name it by code or name, and an unknown one is refused;
+  - a request's charge resolves its answer to a cost centre once, at charge time;
+  - 0264 folds existing texts (trimmed, case aside) into cost centres per tenant, idempotently; a text too long for a code is left unmapped with a NOTICE; the downgrade is guarded (refuses once admins entered any);
+  - reports group assets by cost centre and by financial owner (money withheld without view_financials).
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the purchase order's cost centre to an ID (after #968 merges);
+  - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
+- [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
+- [ ] B9 Disposal approval (REQ-AST-064; 0266).
+- [ ] D-234 Purchase order number format as a tenant setting (0270; built 2026-12-16): prefix,
+  the year (raised, in the tenant's time zone), padding, and "restart each year" (only with the
+  year); one continuous counter by default, a counter per year when restarting; switching
+  mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
+  numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
+- [ ] Item 44 Contract documents (DIBPL Annexure B item 44; 0284), built 2026-12-23 (draft PR):
+  a contract holds its agreement and signed copies through the shared files service (scanned,
+  previews and short-lived links once clean), on its Details tab. An agreement shows the price,
+  so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
+  (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
+  `contracts.delete` holders. Live through the contract's channel.
+- [ ] D-244 Approval links ask for sign-in (Haider 12-24/25; no migration). Built 2026-12-25
+  (draft PR): every e-mailed approval link asks for sign-in; link-only only on a service request
+  item an admin marks, refused unless it has no fulfilment step or workflow, costs nothing and
+  each approver is one person, and checked again on the request's version and the live item
+  when the link is used. Never a PO, a disposal or a change. A link lives 72 hours at most. The
+  approval mails say which; D-132's switch is no longer read and its two settings switches are
+  gone. Follow-up: a bundle or bundled item refuses the mark (lane C carries it in #981).
+- [ ] D-245 Quick sign-in for QA tenants only (Haider 12-24/25). PR 1 built 2026-12-25 (0288):
+  the QA list by tenant ID (dev only, the chart refuses it), a per-tenant switch off by default
+  and refused outside the list, every switch and each start audited, no persona button unless all
+  four gates hold, a "Demo session" tag, `make qa-tenants`. PR 2 (after lane A's SEED-HIST, before
+  30 Jan): the personas' credentials sealed with the ADR-048 key ring, not env; CI seals them in
+  one step and the visual matrix signs in through the quick sign-in.
+- [ ] D-250 Trusted CA certificates (DIBPL bid items 47 and 61; 0291). Built 2026-12-25/26
+  (draft PR): one installation-wide list of the organisation's own CAs (a platform table),
+  checked (a CA, in date, strong key, no SHA-1, no private key, 20 at most), trusted by every
+  outbound connection (the egress client, SMTP, IMAP, SIEM syslog-TLS) within a minute, never
+  "skip checks"; installation admins on Admin › Integrations (recent sign-in, the 30-day
+  warning), the operator's `supportx-install trust add --file` and `trust apply` (the sign-in
+  server's trust store + restart: about a minute with no new sign-ins); audited on the platform
+  chain and the admin's log; LDAPS to a directory signed by a private CA tested against a real
+  Keycloak. After 30 Jan (allowed to slip): the removal dialog's connection list, the 7- and
+  1-day notices, the per-certificate sign-in server status; per-company lists.
+
+Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
+through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
+(D-233).
+- [ ] L1 Software catalogue (REQ-SAM-001..003; migration 0253): titles (name, version,
+  manufacturer, category, type with fixed meanings, suite), manufacturers with merge, categories,
+  built-in and own types, the views (all, suites, unidentified, prohibited), live; the
+  `software_title_refs` port for lane B's PO lines. Built 2026-12-16 (draft PR); the suite
+  members screen is not in this slice.
+- [ ] L2 Licence types and records (REQ-SAM-009..011; 0254): PO and contract links through lane
+  B's port, keys sealed, masked, revealed with a right and audited. Built 2026-12-16 (#993,
+  lane B approved the backend): the 11 built-in types, licences with keys sealed (the audited
+  reveal behind `software.reveal_keys` and a recent sign-in), the licences tab with its PO
+  picker, and the cost centre through lane B's organisation port (D-231). Follow-ups: the licence
+  types admin screen (built-in types cover the demo); the cost centre's default from the PO after
+  lane B's 0271.
+- [ ] L3 Receiving from a PO line (REQ-SAM-010 AC3; 0275): `assets.receive_licences` inside lane B's
+  receiving; the PO, contract and vendor pages show their licences. The port is built (2026-12-17):
+  one licence per receipt line, idempotent on the receipt, procurement passing every field (rule
+  5e); `assets.licences_for_po` for the order page. The demo journey (PO received → licence) lands
+  with lane B's B3 receiving.
+- [ ] L3b Assets and stock received from a PO line (the bid's "receive into assets and
+  consumables"; 0277), built 2026-12-17 (PR in review): assets' receivers for lane B's B3-1. An
+  asset line makes one asset per unit (serials in order, in stock, with the order, cost, cost
+  centre and site); a consumable line raises the stock at the receipt's site. Idempotent per
+  receipt line (and unit), made whatever the receiver's asset rights, nothing for a free-text
+  line. Lot-tracked consumables are refused for now (LATER, the coordinator 12-17).
+- [ ] Item 24 Licence agreements and terms (DIBPL Annexure B item 24; D-240; 0279), built
+  2026-12-21 (PR in review): a licence holds its agreement and terms and conditions through the
+  shared files service (scanned, previews and short-lived links once clean). `software.view` sees
+  them, `software.manage` adds and removes, and another tenant's licence is out of reach. Live
+  through the licence's own channel.
+- [ ] L4 Installations and allocation (REQ-SAM-005, 013; 0255), built 2026-12-21 (PR in review):
+  installations by hand (imports with I4), never refused for want of a seat (unallocated =
+  over-deployed for L5); allocation capped at the licence's allowed uses under its row lock;
+  auto-allocate the site's licence first, then the department's, then the organisation's;
+  uninstalling frees the seat. Screens: the Software page's Installations tab, "Allocated n of
+  m" in the licence dialog, the asset's Software tab. The licences list's Installed column comes
+  with L5's compliance.
+- [ ] L5 Compliance per title, site and organisation, live (REQ-SAM-014, 015; 0281), built
+  2026-12-21 (on 0255, after #1016 merged): computed live, one query a page (installed, own uses
+  and downgrade seats given and received); a site counts its own licences plus the
+  organisation's, never another site's; imported installations count. Downgrade rights per
+  licence (`software_licence_rights`): a downgrade use takes one seat of the licence's own cap,
+  and a right in use can't be removed. A licence holding seats can't be trashed (release them
+  first). Screens: the Software page's Compliance tab (status and site filters; Installed,
+  Allowed and Gap per title, so the licences list keeps no Installed column), the licence
+  dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
+- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282 on 0269, after #988), built 2026-12-21:
+  reminders 60, 30 and 7 days before expiry, once each per expiry date, through the one
+  notification engine to the licence's owner, or with none its software managers (the
+  coordinator); the lead-time rule shared with contract renewals (app/shared/reminders.py, #1023).
+  Renewal moves the date on (by the renewal period, or to a chosen date), the history keeps the
+  previous one and reminders start afresh; compliance counts a renewed licence again at once.
+  Screens: "Ending within" on the licences list, the licence dialog's renewal, next date,
+  reminders sent and Renew. Not in R1: a renewal request raised from a licence.
+- [x] I1 Import sources: the `discovery` module (ADR-059 on ADR-061's import core; 0283), merged
+  2026-12-23 (#1069): sources with a schedule, run now and dry run, one active run per source, a
+  run-as service identity, a write-only credential and run history.
+- [x] I2 Scheduled file drops (CSV/XLSX over HTTPS), merged 2026-12-24 (#1074): a closed settings list
+  (address, type, header row, encoding), the credential bound to the address's origin, the fetch
+  through `app/shared/egress` (a download's explicit 25 MiB / 120 s ceilings), scanned before it
+  is read, decoded strictly, parsed by `app/shared/sheets`; a removed source's runs stop between
+  batches (`cancel_source_runs`). SFTP waits for the product owner (an SSH library outside §3).
+  Follow-up (lane C): a reader `prepare()` step the core calls before it locks the run, so the
+  download no longer holds the run's row lock.
+- [ ] I3 Generic REST pull, built 2026-12-24 on Graph's documented device-list shape (D-243:
+  not a recording; REQ-INT-074 and REQ-DSC-013 stay partly done until the bank's samples pass the
+  contract test): a closed settings list (the address with only the allowed OData options, an API
+  key or OAuth client credentials, records and next-page paths), the pull through
+  `app/shared/egress` with lane B's bounds, a match key required (a restart reads from page 1).
+  It also lets a source apply as its identity: before I3 no source (file drop or REST) could create
+  an asset (`import_person_needed`).
+- [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),
@@ -2218,6 +2425,25 @@ with lane C's WP-034.
     under the table in the forms (today the server's codes map to the table as a whole); table
     column titles in Arabic and Urdu in the editor, and `quantity` as a rule condition in the
     editor (the API takes both; lane C's #659 notes 5 and 6).
+- [x] **S3, business and technical views** (REQ-CAT-029, migration 0249, merged #936; lane B blocks the
+  cmdb and visibility parts, lane C the UI): an item's business service (a business-service CI
+  the editor may see, through cmdb's public `business_service_ids`; end-of-life follows the
+  pickers when newly set); the console's Technical catalogue with each item's service and the
+  service's CIs; the portal stays the business view and never sees a service or a CI.
+- [~] **S4a, item versions** (REQ-CAT-025, Professional; migration 0250, draft; lane B reviews
+  the migration and the port, lane C the Versions tab). Plan approved by the coordinator on
+  2026-12-14, in the lower-risk shape:
+  - **The live row is unchanged.** The item row stays the live, published item, so requesters
+    and every request path read it as before. A published item's edits wait in its draft
+    (`catalog_items.draft`).
+  - **Publish** (If-Match) re-runs the full save checks on the merged item (an invalid draft is
+    refused and kept) and keeps a version. Discard and restore (as a new draft) are the other
+    actions. Each is audited and evented.
+  - **Requests keep their version.** A request keeps `catalog_item_version`, and its later steps
+    (fulfilment, the form view, D-192) read that version.
+  - **Compare** lists the questions, stages and tasks that were added, removed or changed.
+  - REQ-CAT-022 (request limits) was already built in WP-047a/S1 with both ACs tested; S4 adds
+    nothing for it.
 - [~] **D-189 + D-192, the charge is the approved estimate; material edits go back** (migration
   0212):
   - `approved_estimate` is fixed when the approval completes (at submission without one) and
@@ -3902,7 +4128,7 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
 - **Follow-ups noted:** a workflow note in the recipient's language (S2 note templates); the
   `users.preview` test once that permission lands (lane B).
 
-### [~] WP-053 — CMDB (lane B; plan wp-053-cmdb-plan-lane-b.md; session 1 built 2026-11-16)
+### [~] WP-053 — CMDB (lane B; plan wp-053-cmdb-plan-lane-b.md; built 2026-11-16 to 12-08; REQ-CMDB-022 waits for WP-054)
 
 - [x] **Session 1, the foundation (migration 0173, down revision 0169; REQ-CMDB-001..005, 031,
   024's write side; D-172):**
@@ -3925,15 +4151,39 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   - Erasure port `cmdb` (band 500): owned CIs move to the successor; in `REQUIRED_PORTS`.
   - Console: CMDB home (template C, type tree filter), CI record (A), new CI (B), setup page
     for types, states and settings (E, `/admin/cmdb`).
-- [ ] Open from S1:
-  - the CMDB mentions port (snapshots keep description text: a definer redaction like 0167),
-    the next PR, before the erasure screens; until then erasure approval is refused;
-  - CI custom fields through metadata (a type-subtree scope; lane A reviews metadata);
-  - the ADR-047 field catalogue (once every CI read path withholds fields);
-  - a person picker for the CI owner in the form; list followers are not told when a CI leaves
-    their site or group.
-- [ ] Sessions 2+: relationships, impact maps, baselines, retention setting (D-172 c), MonetX on
-  a fixture (D-172 d), the custom rule builder (`fine_grained_access`, Enterprise).
+- [x] Open from S1, since closed: the CMDB mentions port, with snapshots redacted by a definer
+  (0176, #533); CI custom fields through metadata's type-subtree scope (0175, #535); the ADR-047
+  field catalogue for CIs (#550). The CI's "owned by" is its owner group (REQ-CMDB-002), so no
+  person picker is needed.
+- [ ] Still open from S1: list followers aren't told when a CI leaves their site or group.
+- [x] **WP-053 close-out (lane B, 2026-12-14; audited against parity file 07).** Every V1 CMDB
+  requirement is built except REQ-CMDB-022, with the PR that built it:
+  - REQ-CMDB-001..005 (types, records, states, create/copy/change, lists and views), 024
+    (version history) and 031 (permissions): #524 (S1);
+  - 006..009 (relationship types, add/remove, the map, business views): #546 (S2);
+  - 010, 011 and 030 (impact by depth and direction, one impact service, restricted items on maps
+    and paths): #563 (S3b);
+  - 012 (live health from MonetX): #640 (S6) and #746 (chips on CIs and maps);
+  - 013 and 014 (topology import; what disappears is stale, then ended, never deleted): #640;
+  - 015 and 016 (sync rules from assets and discovery; the source of each attribute): #574 (S4a);
+  - 017 and 018 (merge duplicates; import CIs and relationships): #577 (S4b);
+  - 019 (associations with counters): #605; 020 (downtime records): #608 (S5b);
+  - 023 (rules, triggers and notifications on CIs): #615 (S5d);
+  - 025 and 026 (baselines, compare): #641 (S7b);
+  - 029 (fine-grained access): #560 (S3a) and #753 (the state criterion);
+  - 032 (report sources): #606 (S5a);
+  - monitoring problems into incidents (REQ-INT, through cmdb): #660, #680.
+  - **Not built:** REQ-CMDB-022 (contracts on CIs). It needs contracts, so it's built in WP-054.
+    021, 027 and 028 are LATER.
+  - Built isn't counted as done until a QA round passes it (the coordinator, 2026-12-14). Round 4
+    (12-12) covered the CMDB list and a CI's Details, Map and Impact tabs only. **Not yet
+    QA-covered:** 001 (CI types admin), 003 (states admin, and end-of-life hidden from pickers),
+    004 (copy a CI), 006 and 007 (relationship types, adding and removing relationships), 009
+    (business views), 012 to 014 (MonetX health, topology runs, a CI going stale and ended: on the
+    fixture), 015 and 016 (sync rules, the source of an attribute), 017 (merge), 018 (import), 019
+    (associations), 020 (downtimes), 023 (rules and triggers on CIs), 024 (the history tab), 025
+    and 026 (baselines and compare), 029 and 030 (access rules, restricted items on the map and
+    impact), 032 (CMDB reports), and the monitoring problems admin page.
 - [x] **S5a's reports home (lane C, after #606; REQ-CMDB-032, REQ-RPT-015):**
   - a CMDB tab on the reports home, holding both sources' built-in and saved reports;
   - two built-ins, "CIs by type and state" and "CI relationships";
@@ -4065,6 +4315,20 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   `.signal` list channel for narrowed people came with #752. **Open:** an admin guide for the
   rules (none covers them yet).
 
+### [~] WP-054 — Contracts and procurement (lane B; S1a #934, migration 0246)
+
+- [x] S1a (#934): contracts (REQ-CON-001), their types with a colour (REQ-CON-002), covered
+  items, parents and renewals, expiry, the erasure port, rights `contracts.view` (technicians),
+  `create`, `edit`, `cancel`, `delete`, `configure` (admin side), and `contracts.view_costs`
+  (D-164 item 1, the coordinator 2026-12-15: admin side only, as contracts have no manager role
+  and their writes are admin-only; without it the cost is absent on read, refused on write and
+  never filtered or sorted on). Vendor support never holds any of them (lane C's seven entries).
+- [ ] S1b: the contracts screens (the console), after #934.
+- **Follow-up (tied to the contract history route):** a contract's cost changes are recorded in
+  `field_changes`; there is no contract history read route yet. When one is built it must
+  withhold `cost` without `contracts.view_costs`, as the record does (D-164). Exports and
+  reports of contracts (none yet) follow the same rule.
+
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
 Full-build plan (docs/specs/parity/full-build-plan.md): REQ-REL-001..037 (file 06 §1-7). Order agreed
@@ -4163,6 +4427,10 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   followers are not told; it needs a timer (Temporal or a sweep) to raise "ended" at
   `publish_until`.
 - **Release import (REQ-REL-010)**, from WP-058a S2.
+- [ ] **ADR-061 S2 (lane C): retire the old asset import run loop.** S1 adds the assets Target
+  on the shared import core (target-first, ADR-061 §9) while `/assets/imports` keeps its own job
+  and screen. S2's Admin › Data import replaces that screen; the old loop then goes, and a later
+  migration contracts `asset_imports`. Two run loops must not outlive S2 (lane A's condition).
 
 ### [~] WP-058b — Releases: changes, calendar, guard, stage work, closure, lists, notices, DevOps (lane C; plan approved 2026-11-11; 7 sessions)
 - [x] Session 1 (2026-11-11): changes in a release and the shared calendar. Migration 0138.

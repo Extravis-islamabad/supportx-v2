@@ -845,7 +845,11 @@ class SlaTargetRow(BaseModel):
         default=None, ge=1, le=100_000, description="None: no target of this kind."
     )
     unit: TargetUnit = TargetUnit.HOURS
-    source: CalendarSource = CalendarSource.SITE
+    source: CalendarSource | None = Field(
+        default=CalendarSource.SITE,
+        description="Where the calendar comes from. None (update rows only, D-224): the same "
+        "calendar as the priority's resolution target.",
+    )
     fixed_calendar_id: uuid.UUID | None = Field(
         default=None, description="Only with source `fixed`."
     )
@@ -1027,7 +1031,7 @@ class SlaPolicyOut(BaseModel):
                     priority=t.priority,
                     amount=t.amount,
                     unit=TargetUnit(t.unit),
-                    source=CalendarSource(t.source),
+                    source=CalendarSource(t.source) if t.source else None,
                     fixed_calendar_id=t.fixed_calendar_id,
                 )
                 for t in view.targets

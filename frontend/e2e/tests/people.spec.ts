@@ -30,6 +30,12 @@ test('people: a contact is added, shows live elsewhere and is deactivated', asyn
   const a = first.page;
   const b = second.page;
 
+  // REQ-ADM-001 AC3: the other admin's list is already open and searched BEFORE the person
+  // exists, so the row can only arrive live (a search typed afterwards would re-query).
+  await b.getByRole('searchbox', { name: 'Search by name or email' }).fill(name);
+  const row = b.getByTestId('users-table').locator('tbody tr', { hasText: name });
+  await expect(row).toHaveCount(0);
+
   await a.getByTestId('people-add').click();
   await a.getByTestId('person-first-name').fill(name);
   await a.getByTestId('person-can-sign-in').click(); // a contact: no sign-in, no email needed
@@ -38,8 +44,6 @@ test('people: a contact is added, shows live elsewhere and is deactivated', asyn
   await expect(a.getByText(`${name} added`)).toBeVisible();
 
   // The other admin's list (default view: active people) shows the new contact without reload.
-  await b.getByRole('searchbox', { name: 'Search by name or email' }).fill(name);
-  const row = b.getByTestId('users-table').locator('tbody tr', { hasText: name });
   await expect(row).toBeVisible(LIVE);
   await expect(row).toContainText('Contact'); // a label, never can_sign_in=false
 

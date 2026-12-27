@@ -76,15 +76,13 @@ describe('console: portal settings', () => {
     const fake = api();
     render(<App />);
     expect(await screen.findByTestId('portal-settings')).toBeDefined();
-    for (const id of [
-      'ps-hide-default-form',
-      'ps-due-requests',
-      'ps-on-behalf',
-      'ps-approvals-hidden',
-    ]) {
+    for (const id of ['ps-hide-default-form', 'ps-on-behalf', 'ps-approvals-hidden']) {
       expect(screen.getByTestId(id)).toBeDefined();
     }
     expect(screen.getByTestId('ps-later-guest_requests')).toBeDefined(); // shown as later
+    // D-241: requesters always see the due date; the two switches that hid it are gone.
+    expect(screen.queryByTestId('ps-due-requests')).toBeNull();
+    expect(screen.queryByTestId('ps-due-incidents')).toBeNull();
     fireEvent.click(within(screen.getByTestId('ps-profile-editing')).getByRole('switch'));
     // One save bar (template E): a switch changes the draft; Save sends it.
     expect(fake.find('PATCH', '/api/v1/portal/settings')).toHaveLength(0);

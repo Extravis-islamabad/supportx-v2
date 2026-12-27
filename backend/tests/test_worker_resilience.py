@@ -286,3 +286,98 @@ async def test_handling_binds_the_events_correlation_as_request_id() -> None:
     assert acked == [True]
     assert structlog.contextvars.get_contextvars() == {"request_id": None}  # restored
     structlog.contextvars.clear_contextvars()
+
+
+# PLAT-flake-1 (#968, CI 2026-12-16): an error the classifier did not know took the relay down
+# with PostgreSQL. A made-up class stands in for it: whatever it is, the database decides.
+class _UnknownShutdownError(Exception):
+    pass
+
+
+def _probing_relay(*, database_answers: bool) -> tuple[OutboxRelay, list[str]]:
+    connectivity = Connectivity(give_up_after=60)
+    setattr(connectivity, "delay", lambda _dependency: 0.0)  # noqa: B010 - no real waits
+    relay = OutboxRelay(
+        dsn="postgresql://unused",
+        js=None,  # type: ignore[arg-type]
+        names=BusNames(""),
+        batch_size=10,
+        poll_interval=1,
+        publish_timeout=1,
+        retention=timedelta(hours=1),
+        purge_interval=60,
+        connectivity=connectivity,
+    )
+    probes: list[str] = []
+
+    async def answers() -> bool:
+        probes.append("probe")
+        return database_answers
+
+    relay.database_answers = answers  # type: ignore[method-assign]
+    return relay, probes
+
+
+async def test_an_unknown_error_with_the_database_away_is_ridden_out() -> None:
+    relay, probes = _probing_relay(database_answers=False)
+    stop = asyncio.Event()
+    attempts: list[int] = []
+
+    async def connect() -> None:
+        attempts.append(1)
+        if len(attempts) == 3:
+            stop.set()
+        raise _UnknownShutdownError(BUG)
+
+    relay.connect = connect  # type: ignore[method-assign]
+    await asyncio.wait_for(relay.run(stop), 5)  # returns: no crash
+    assert len(attempts) == 3
+    assert len(probes) == 3  # asked each time, never assumed
+    assert relay.connectivity.snapshot()["unavailable"] == ["database"]
+    assert relay.metrics.snapshot()["unrecognised_outages_total"] == 3
+
+
+async def test_the_same_unknown_error_with_the_database_up_still_crashes() -> None:
+    relay, probes = _probing_relay(database_answers=True)
+
+    async def connect() -> None:
+        raise _UnknownShutdownError(BUG)
+
+    relay.connect = connect  # type: ignore[method-assign]
+    with pytest.raises(_UnknownShutdownError, match=BUG):
+        await asyncio.wait_for(relay.run(asyncio.Event()), 5)
+    assert probes == ["probe"]
+    assert relay.metrics.snapshot()["unrecognised_outages_total"] == 0
+
+
+class _UnknownErrorPool:
+    def acquire(self) -> "_UnknownErrorPool":
+        return self
+
+    async def __aenter__(self) -> None:
+        raise _UnknownShutdownError(BUG)
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+
+@pytest.mark.parametrize("database_answers", [False, True])
+async def test_the_backlog_reading_asks_the_database_about_an_unknown_error(
+    database_answers: bool,
+) -> None:
+    relay, probes = _probing_relay(database_answers=database_answers)
+    relay._pool = _UnknownErrorPool()  # type: ignore[assignment]  # noqa: SLF001
+    relay.metrics.oldest_unpublished_age_seconds = 7.0
+    if database_answers:
+        with pytest.raises(_UnknownShutdownError):
+            await relay.refresh_backlog_age()
+    else:
+        assert await relay.refresh_backlog_age() == 7.0  # the last age kept
+    assert probes == ["probe"]
+
+
+async def test_the_probe_says_away_when_nothing_answers() -> None:
+    relay, _ = _probing_relay(database_answers=True)
+    del relay.database_answers  # the real one, against a port nothing listens on
+    relay.dsn = "postgresql://nobody@127.0.0.1:1/none"
+    assert await relay.database_answers() is False

@@ -71,6 +71,16 @@ async def test_the_estimate_is_taken_at_submission_and_on_changed_answers_only(
         headers={"If-Match": f'"{item["version"]}"', **CONSOLE},
     )
     assert edited.status_code == 200, edited.text
+    # A published item's edit goes live when published (WP-047b S4a, REQ-CAT-025 AC3).
+    published = await world.call(
+        "POST",
+        f"/catalog/items/{item['id']}/publish",
+        a,
+        a.admin,
+        json={},
+        headers={"If-Match": f'"{edited.json()["version"]}"', **CONSOLE},
+    )
+    assert published.status_code == 200, published.text
     assert Decimal((await fresh(world, a, record))["estimated_cost"]) == Decimal("1200.00")
     current = await fresh(world, a, record)
     changed = await world.call(
@@ -118,11 +128,25 @@ async def test_d184_who_sees_the_estimate(world: World) -> None:
     hidden = await world.call("GET", portal, a, a.requester)
     assert hidden.status_code == 200, hidden.text
     assert hidden.json()["estimated_cost"] is None  # off by default
+    assert hidden.json()["currency"] is None  # no estimate, no currency
+    # R5-UX-42: the approver sees the estimate in the portal with its currency, even while the
+    # tenant hides item prices (so the item itself carries none).
+    # tech_b is the requester's manager and the approver: reached another way too, they still
+    # see the estimate they approve, with its currency (D-184; lane C's #972 review).
+    in_portal = await world.call("GET", portal, a, a.tech_b)
+    assert in_portal.status_code == 200, in_portal.text
+    assert Decimal(in_portal.json()["estimated_cost"]) == Decimal("500.00")
+    assert in_portal.json()["currency"] == "USD"
+    # Someone else who reaches it but approves nothing on it: neither (lane C's condition 3).
+    not_approver = await world.call("GET", portal, a, a.tech_a)
+    assert not_approver.status_code == 200, not_approver.text
+    assert (not_approver.json()["estimated_cost"], not_approver.json()["currency"]) == (None, None)
     on = await _show_prices(world, a, show=True)
     assert on.status_code == 200, on.text
     try:
         shown = await world.call("GET", portal, a, a.requester)
         assert Decimal(shown.json()["estimated_cost"]) == Decimal("500.00")
+        assert shown.json()["currency"] == "USD"  # R5-UX-42: never an amount without it
         card = await world.call("GET", f"/catalog/items/{item['id']}", a, a.requester)
         assert Decimal(card.json()["price"]) == Decimal("500.00")
         assert card.json()["internal_cost"] is None

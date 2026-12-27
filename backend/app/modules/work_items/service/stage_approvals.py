@@ -19,12 +19,13 @@ and refuses a person's move to a completing status while that stage still needs 
 """
 
 import uuid
-from collections.abc import Collection, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules import organization
 from app.modules.audit import WORKER
 from app.modules.audit import record as record_audit
 from app.modules.identity_access import active_user_ids
@@ -32,6 +33,7 @@ from app.modules.organization import users_in_groups
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain.change_boards import BoardRule
 from app.modules.work_items.domain.stages import Move, SetBy
+from app.modules.work_items.domain.templates import REJECTED_BY_APPROVAL
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
 from app.modules.work_items.infra.models import (
     WorkItem,
@@ -40,9 +42,9 @@ from app.modules.work_items.infra.models import (
     WorkItemStage,
     WorkItemStageEntry,
 )
-from app.modules.work_items.service import catalogue, change_boards, record_roles
+from app.modules.work_items.service import catalogue, change_boards, closing, record_roles
 from app.modules.work_items.service import stages as stage_service
-from app.modules.work_items.service.approval_stage import approval_event
+from app.modules.work_items.service.approval_stage import approval_event, requested_for
 from app.shared.history import Source
 
 APPROVALS_PENDING = "approvals_pending"  # a guard refusal code (labels: action_reason.*)
@@ -82,22 +84,59 @@ async def _rows(session: AsyncSession, record: WorkItem, stage: str) -> list[Wor
     )
 
 
+Sourced = tuple[rules.ApprovalSource, str | None]  # why a person is on a level, and the role
+NAMED_SOURCE: Sourced = (rules.ApprovalSource.NAMED, None)
+
+
 async def _candidates(
     session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
 ) -> tuple[list[uuid.UUID], bool]:
     """The level's people now (in order, once each), and whether a named role had no holder."""
+    people, unheld, _sources = await _sourced_candidates(session, record, level)
+    return people, unheld
+
+
+async def _sourced_candidates(
+    session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
+) -> tuple[list[uuid.UUID], bool, dict[uuid.UUID, Sourced]]:
+    """`_candidates`, with why each person is there (0243).
+
+    Named directly (a person or a group's member) wins over a role: such a row is never closed
+    by a role change. Otherwise the first role, in the level's order, that names them.
+    """
+    # The order is today's: people, role holders, then every group's members.
     people: list[uuid.UUID] = list(level.user_ids)
     groups = set(level.group_ids)
     unheld = False
+    role_of: dict[uuid.UUID, str] = {}  # a person's first role, in the level's order
+    role_groups: list[tuple[str, frozenset[uuid.UUID]]] = []
     if level.roles:
         # Through the record-roles overlay: a change's owner is its technician (F-02).
         held = await record_roles.role_holders(session, record, level.roles)
         unheld = any(held.get(r, ([], [])) == ([], []) for r in level.roles)
-        people += [u for users, _ in held.values() for u in users]
-        groups |= {g for _, grps in held.values() for g in grps}
+        for role in level.roles:
+            users, grps = held.get(role, ([], []))
+            people += users
+            for person in users:
+                role_of.setdefault(person, role)
+            if grps:
+                role_groups.append((role, frozenset(grps)))
+            groups |= set(grps)
     if groups:
         people += list(await session.scalars(users_in_groups(frozenset(groups))))
-    return list(dict.fromkeys(people)), unheld
+    named = set(level.user_ids)
+    if level.group_ids:
+        named |= set(await session.scalars(users_in_groups(frozenset(level.group_ids))))
+    for role, of_role in role_groups:
+        for person in await session.scalars(users_in_groups(of_role)):
+            role_of.setdefault(person, role)
+    sources: dict[uuid.UUID, Sourced] = {
+        p: NAMED_SOURCE
+        if p in named or p not in role_of
+        else (rules.ApprovalSource.ROLE, role_of[p])
+        for p in people
+    }
+    return list(dict.fromkeys(people)), unheld, sources
 
 
 async def level_people(
@@ -105,6 +144,50 @@ async def level_people(
 ) -> tuple[list[uuid.UUID], bool]:
     """A level's people now and whether a named role had no holder (a workflow's node too)."""
     return await _candidates(session, record, level)
+
+
+async def own_group_only(
+    session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
+) -> dict[uuid.UUID, uuid.UUID]:
+    """The record's own side reached only through a group they belong to: person -> group.
+
+    The requester or the person it is for, a member of one of the level's groups (named, or a
+    role's holder group), and not named in person or holding one of its roles in person.
+    """
+    own_side = {record.requester_id, requested_for(record)}
+    groups = set(level.group_ids)
+    in_person: set[uuid.UUID] = set(level.user_ids)
+    if level.roles:
+        held = await record_roles.role_holders(session, record, level.roles)
+        in_person |= {u for users, _ in held.values() for u in users}
+        groups |= {g for _, grps in held.values() for g in grps}
+    found: dict[uuid.UUID, uuid.UUID] = {}
+    for group in sorted(groups, key=str):
+        members = set(await session.scalars(users_in_groups(frozenset({group}))))
+        for person in (members & own_side) - in_person:
+            found.setdefault(person, group)
+    return found
+
+
+async def own_group_decider(
+    session: AsyncSession, wtype: WorkItemType, record: WorkItem, row: WorkItemApproval
+) -> uuid.UUID | None:
+    """D-223 at decision time: the group through which the record's own side holds this row.
+
+    A stage row decided by the requester or requested-for person who reached it only through a
+    group they belong to (a row from before D-223, or someone who joined the group while the
+    level waited): the group, else None. A stage's self-approval setting never opens the group path:
+    Haider (2026-12-15) keeps D-223's "the flag wins" to catalogue items only.
+    """
+    if row.record_stage is None or row.approver_id is None:
+        return None
+    if row.approver_id not in {record.requester_id, requested_for(record)}:
+        return None
+    settings = await settings_of(session, wtype, record, row.record_stage)
+    if settings is None or not 1 <= row.stage <= len(settings.levels):
+        return None
+    found = await own_group_only(session, record, settings.levels[row.stage - 1])
+    return found.get(row.approver_id)
 
 
 async def self_named(
@@ -178,6 +261,11 @@ class PlannedLevel:
     board_of: dict[uuid.UUID, change_boards.Reviewing]
     empty_board: change_boards.Reviewing | None
     advisory: tuple[uuid.UUID, ...] = ()  # optional board members: shown, never counted
+    source_of: dict[uuid.UUID, Sourced] = field(default_factory=dict)  # 0243: why each is named
+
+    def source(self, person: uuid.UUID) -> Sourced:
+        """Why this person is on the level (a board member is named directly)."""
+        return self.source_of.get(person, NAMED_SOURCE)
 
 
 async def plan_level(
@@ -185,7 +273,7 @@ async def plan_level(
 ) -> PlannedLevel:
     """Level `index` (0-based) as it would open now; changes nothing."""
     level = settings.levels[index]
-    people, unheld = await _candidates(session, record, level)
+    people, unheld, sources = await _sourced_candidates(session, record, level)
     boards = await _boards(session, record, level)
     board_of = {p: b for b in reversed(boards) for p in b.people}  # a person's first board
     people = list(dict.fromkeys([*people, *(p for b in boards for p in b.people)]))
@@ -194,6 +282,7 @@ async def plan_level(
     barred = await segregated(session, record)
     # Item 87 (a): their own naming is not a way to approve; shown as segregation of duties.
     barred |= await self_named(session, record, level.roles)
+    own_group = await own_group_only(session, record, level)
     named: list[uuid.UUID] = []
     left_out: list[tuple[uuid.UUID, rules.RouteReason]] = []
     reason: rules.RouteReason | None = rules.RouteReason.NO_HOLDER if unheld else None
@@ -201,13 +290,9 @@ async def plan_level(
     if empty is not None:  # REQ-CHG-040: a board with no members yet
         reason = rules.RouteReason.BOARD_HAS_NO_MEMBERS
     for person in people:
-        why: rules.RouteReason | None = None
-        if person not in active:
-            why = rules.RouteReason.APPROVER_INACTIVE
-        elif not settings.self_approval and person == record.requester_id:
-            why = rules.RouteReason.SELF_APPROVAL_BLOCKED
-        elif person in barred:
-            why = rules.RouteReason.SEGREGATION_OF_DUTIES
+        why = _left_out_why(
+            person, record, settings, active=active, own_group=own_group, barred=barred
+        )
         if why is None:
             named.append(person)  # named: decides by being named, no extra permission needed
             continue
@@ -215,6 +300,11 @@ async def plan_level(
         reason = reason or why
     if not people and reason is None:
         reason = rules.RouteReason.NO_HOLDER
+    # D-223: a group whose only members were the record's own side asks its lead, never
+    # approves automatically; with no lead to ask, the administrators' fallback.
+    if own_group and not named:
+        named += await _own_group_leads(session, record, own_group, barred)
+        reason = rules.RouteReason.OWN_REQUEST_VIA_GROUP
     active |= await active_user_ids(session, [p for b in boards for p in b.advisory])
     advisory = [
         p
@@ -233,7 +323,50 @@ async def plan_level(
         board_of,
         empty,
         tuple(dict.fromkeys(advisory)),
+        sources,
     )
+
+
+def _left_out_why(  # noqa: PLR0913 - the person and what decides, explicit
+    person: uuid.UUID,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    *,
+    active: Collection[uuid.UUID],
+    own_group: Mapping[uuid.UUID, uuid.UUID],
+    barred: Collection[uuid.UUID],
+) -> rules.RouteReason | None:
+    """Why a level's candidate is left out, or None when they approve."""
+    if person not in active:
+        return rules.RouteReason.APPROVER_INACTIVE
+    if person in own_group:  # D-223: their own record, through their group
+        return rules.RouteReason.OWN_REQUEST_VIA_GROUP
+    if not settings.self_approval and person == record.requester_id:
+        return rules.RouteReason.SELF_APPROVAL_BLOCKED
+    if person in barred:
+        return rules.RouteReason.SEGREGATION_OF_DUTIES
+    return None
+
+
+async def _own_group_leads(
+    session: AsyncSession,
+    record: WorkItem,
+    own_group: Mapping[uuid.UUID, uuid.UUID],
+    barred: Collection[uuid.UUID],
+) -> list[uuid.UUID]:
+    """The leads who decide instead for the groups refused under D-223, once each.
+
+    A lead is asked when active, not barred and not the record's own side.
+    """
+    own_side = {record.requester_id, requested_for(record), *own_group}
+    leads: list[uuid.UUID] = []
+    for group in dict.fromkeys(own_group.values()):
+        lead, _ = await organization.unit_heads(session, group, None)
+        if lead is None or lead in own_side or lead in barred or lead in leads:
+            continue
+        if lead in await active_user_ids(session, [lead]):
+            leads.append(lead)
+    return leads
 
 
 async def open_level(
@@ -249,6 +382,7 @@ async def open_level(
     await _refuse_self_named(  # D-216: each self-named holder refused, audited as it opens
         session, record, settings, index=index, people=None, source="level_opened"
     )
+    await _refuse_own_group(session, record, settings, index=index, source="level_opened")
     rows = [
         _row(
             record,
@@ -259,6 +393,7 @@ async def open_level(
             origin=rules.ApproverOrigin.NAMED,
             reason=None,
             board=plan.board_of.get(p),
+            source=plan.source(p),
         )
         for p in plan.named
     ]
@@ -364,8 +499,13 @@ def _row(  # noqa: PLR0913 - one approval row, explicit
     origin: rules.ApproverOrigin,
     reason: rules.RouteReason | None,
     board: change_boards.Reviewing | None = None,
+    source: Sourced = NAMED_SOURCE,
 ) -> WorkItemApproval:
+    if origin is rules.ApproverOrigin.ADMINISTRATORS:
+        source = (rules.ApprovalSource.FALLBACK, None)
     return WorkItemApproval(
+        source_kind=source[0].value,
+        source_role=source[1],
         board_id=board.board_id if board else None,
         board_reason=board.reason if board else None,
         tenant_id=record.tenant_id,
@@ -438,7 +578,15 @@ async def after_decision(
         from app.modules.work_items.service import reapproval  # noqa: PLC0415 - as above
 
         await reapproval.take(session, record, stage)
-    await items.system_stage_move(session, wtype, record, target=target, source=source)
+    rejection = (
+        None
+        if outcome is rules.LevelOutcome.APPROVED
+        # A rejection that closes the record closes with "approval_rejected" (closure rules apply).
+        else closing.MoveInput(closure_code=REJECTED_BY_APPROVAL, approval_rejection=True)
+    )
+    await items.system_stage_move(
+        session, wtype, record, target=target, source=source, given=rejection
+    )
 
 
 class StagedApprovalGuard:
@@ -553,14 +701,104 @@ async def join_new_holders(
             session, record, settings, index=waiting[0].stage - 1, people=newly_named,
             source=source,
         )  # fmt: skip
-    admins = [r for r in waiting if r.origin == rules.ApproverOrigin.ADMINISTRATORS.value]
-    if not admins:
-        return []  # only a level that found nobody (or not everyone) gains people later
-    level_no = admins[0].stage  # the engine's levels count from 1
-    opened = min(r.created_at for r in waiting if r.stage == level_no)
-    this_round = [r for r in rows if r.stage == level_no and r.created_at >= opened]
+    if not waiting:
+        return []
+    level_no, admins, this_round = _waiting_level(rows, waiting)
     plan = await plan_level(session, record, settings, index=level_no - 1)
-    have = {r.approver_id for r in this_round}
+    leaving = await _left_their_role(session, record, plan, this_round)
+    if not admins and not leaving:
+        return []  # a full level gains people only when someone on it left their role
+    # A delegated row is its principal's: they never get a second one (the coordinator).
+    have = {r.approver_id for r in this_round} | {r.on_behalf_of_id for r in this_round}
+    added = await _join(
+        session, record, settings, plan, stage=stage, level_no=level_no, have=have, source=source
+    )
+    # 0243: the new holder joined first (the coordinator's swap rule: a level never looks
+    # empty in between, so no fallback opens by mistake); now the one who left goes.
+    return await _settle(
+        session,
+        wtype,
+        record,
+        settings,
+        plan,
+        level=_Level(stage, level_no, admins, this_round, added, leaving),
+        source=source,
+    )
+
+
+@dataclass(frozen=True)
+class _Level:
+    """The waiting level as a role change found it."""
+
+    stage: str
+    number: int  # the engine counts from 1
+    admins: list[WorkItemApproval]  # its open fallback rows
+    this_round: list[WorkItemApproval]
+    added: list[WorkItemApproval]  # people who joined it just now
+    leaving: list[WorkItemApproval]  # open rows of people who left their role (locked)
+
+
+async def _settle(  # noqa: PLR0913 - the change and its context, explicit
+    session: AsyncSession,
+    wtype: WorkItemType,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    plan: PlannedLevel,
+    *,
+    level: _Level,
+    source: str,
+) -> list[WorkItemApproval]:
+    """After the joiners: those who left go, then the fallback and the level's rule (0243)."""
+    added, admins, leaving = list(level.added), level.admins, level.leaving
+    await _close(session, record, leaving)
+    for row in leaving:
+        await _audit(session, record, row, f"{record.type}.approver_removed_from_role", source)
+    if leaving and not admins and not any(_counts(r) for r in [*level.this_round, *added]):
+        # Nobody is left who decides it: the administrators do, as when a level opens empty.
+        added.append(
+            await _fall_back(
+                session, record, settings, plan, stage=level.stage, level_no=level.number
+            )
+        )
+        return added
+    rejudge = leaving[0] if leaving else None
+    if plan.reason is None and admins:
+        settled = await _withdraw_fallback(session, record, admins, level.this_round, source)
+        if not added and settled is not None:
+            rejudge = settled
+    if rejudge is not None:
+        # Lane B (0243): one who left no longer counts, so an "all" level may be complete and
+        # a majority's count changes (the tie rule unchanged); applied once, as a decision is.
+        await after_decision(session, wtype, record, rejudge, source="system")
+    return added
+
+
+def _waiting_level(
+    rows: Sequence[WorkItemApproval], waiting: Sequence[WorkItemApproval]
+) -> tuple[int, list[WorkItemApproval], list[WorkItemApproval]]:
+    """The waiting level (the engine counts from 1), its open fallback rows and this round."""
+    level_no = min(r.stage for r in waiting)
+    admins = [
+        r
+        for r in waiting
+        if r.stage == level_no and r.origin == rules.ApproverOrigin.ADMINISTRATORS.value
+    ]
+    opened = min(r.created_at for r in waiting if r.stage == level_no)
+    return level_no, admins, [r for r in rows if r.stage == level_no and r.created_at >= opened]
+
+
+async def _join(  # noqa: PLR0913 - the level and its context, explicit
+    session: AsyncSession,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    plan: PlannedLevel,
+    *,
+    stage: str,
+    level_no: int,
+    have: Collection[uuid.UUID | None],
+    source: str,
+) -> list[WorkItemApproval]:
+    """Each person the level names today without a row in this round gets one, audited."""
     added = [
         _row(
             record,
@@ -571,6 +809,7 @@ async def join_new_holders(
             origin=rules.ApproverOrigin.NAMED,
             reason=None,
             board=plan.board_of.get(person),
+            source=plan.source(person),
         )
         for person in plan.named
         if person not in have
@@ -582,30 +821,128 @@ async def join_new_holders(
     for row in added:
         await approval_event(session, record, row, "opened")
         await _audit(session, record, row, f"{record.type}.approver_joined", source)
-    if plan.reason is None:
-        # Only a pending fallback row (the coordinator): one an administrator already decided
-        # stands and counts, and `admins` holds pending rows only.
-        fallback = [r for r in admins if r.stage == level_no]
-        await _close(session, record, fallback)
-        for row in fallback:
-            await _audit(
-                session, record, row, f"{record.type}.approval_fallback_not_needed", source
-            )
-        # Nobody new, but the gap is filled by people already on it (one who approved now also
-        # holds the role): the level may be complete with no further decision, so its rule is
-        # applied now, as a decision would, never left waiting on the withdrawn row.
-        settled = next(
-            (
-                r
-                for r in this_round
-                if not r.advisory
-                and r.state in {rules.ApprovalState.APPROVED, rules.ApprovalState.REJECTED}
-            ),
-            None,
-        )
-        if not added and settled is not None:
-            await after_decision(session, wtype, record, settled, source="system")
     return added
+
+
+async def _fall_back(  # noqa: PLR0913 - the level and its context, explicit
+    session: AsyncSession,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    plan: PlannedLevel,
+    *,
+    stage: str,
+    level_no: int,
+) -> WorkItemApproval:
+    """The administrators' row on a level everyone left (0243), as on one that opens empty."""
+    row = _row(
+        record,
+        stage=stage,
+        index=level_no - 1,
+        level=plan.level,
+        approver=None,
+        origin=rules.ApproverOrigin.ADMINISTRATORS,
+        reason=rules.RouteReason.NO_HOLDER,
+    )
+    row.self_approval = settings.self_approval
+    session.add(row)
+    await session.flush()
+    await approval_event(session, record, row, "opened")
+    return row
+
+
+async def _withdraw_fallback(
+    session: AsyncSession,
+    record: WorkItem,
+    admins: Sequence[WorkItemApproval],
+    this_round: Sequence[WorkItemApproval],
+    source: str,
+) -> WorkItemApproval | None:
+    """The gap is filled: the administrators' open row goes; a decided row to re-judge by."""
+    # Only a pending fallback row (the coordinator): one an administrator already decided
+    # stands and counts, and `admins` holds pending rows only.
+    await _close(session, record, admins)
+    for row in admins:
+        await _audit(session, record, row, f"{record.type}.approval_fallback_not_needed", source)
+    # Nobody new, but the gap is filled by people already on it (one who approved now also
+    # holds the role): the level may be complete with no further decision, so its rule is
+    # applied now, as a decision would, never left waiting on the withdrawn row.
+    return next(
+        (
+            r
+            for r in this_round
+            if not r.advisory
+            and r.state in {rules.ApprovalState.APPROVED, rules.ApprovalState.REJECTED}
+        ),
+        None,
+    )
+
+
+def _counts(row: WorkItemApproval) -> bool:
+    """A row that decides its level: open or decided, never an optional member's vote."""
+    return not row.advisory and row.state in {
+        rules.ApprovalState.PENDING,
+        rules.ApprovalState.APPROVED,
+        rules.ApprovalState.REJECTED,
+    }
+
+
+async def _left_their_role(
+    session: AsyncSession,
+    record: WorkItem,
+    plan: PlannedLevel,
+    this_round: Sequence[WorkItemApproval],
+) -> list[WorkItemApproval]:
+    """Open role rows of the waiting level whose person no longer holds that role (0243).
+
+    Only rows a role opened (`source_kind` role): one named directly, a fallback, or a row opened
+    before 0243 (NULL) is never closed here. The person is the one the row is for: a delegate's
+    row goes when the person they act for left, and stays while that person still holds it.
+    Someone who left one role but is still on the level another way (another role, named
+    directly) keeps their row. Decided rows are never touched. The rows are locked first, as a
+    decision locks its row, so a decision and a removal never both win (lane B: a decision on a
+    closed row is refused, 409).
+    """
+    open_role_rows = [
+        r
+        for r in this_round
+        if r.state == rules.ApprovalState.PENDING
+        and not r.advisory
+        and r.source_kind == rules.ApprovalSource.ROLE
+        and r.source_role
+    ]
+    if not open_role_rows:
+        return []
+    holders = await _holders(session, record, {str(r.source_role) for r in open_role_rows})
+    still_named = set(plan.named)
+    gone = [
+        r
+        for r in open_role_rows
+        if (person := r.on_behalf_of_id or r.approver_id) not in still_named
+        and person not in holders.get(str(r.source_role), set())
+    ]
+    if not gone:
+        return []
+    locked = await session.scalars(
+        select(WorkItemApproval)
+        .where(WorkItemApproval.id.in_([r.id for r in gone]))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return [r for r in locked if r.state == rules.ApprovalState.PENDING]
+
+
+async def _holders(
+    session: AsyncSession, record: WorkItem, roles: Collection[str]
+) -> dict[str, set[uuid.UUID]]:
+    """Each role's people now: its holders and its holder groups' members."""
+    held = await record_roles.role_holders(session, record, sorted(roles))
+    found: dict[str, set[uuid.UUID]] = {}
+    for role, (users, groups) in held.items():
+        people = set(users)
+        if groups:
+            people |= set(await session.scalars(users_in_groups(frozenset(groups))))
+        found[role] = people
+    return found
 
 
 async def _audit(
@@ -660,6 +997,33 @@ async def _refuse_self_named(  # noqa: PLR0913 - the refusal and its context, ex
             details={
                 "approver_id": str(person),
                 "roles": sorted(level.roles),
+                "stage": str(record.stage),
+                "level": index + 1,
+                "source": source,
+            },
+        )
+
+
+async def _refuse_own_group(
+    session: AsyncSession,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    *,
+    index: int,
+    source: str,
+) -> None:
+    """Audit each own-side person refused through their group as the level opens (D-223)."""
+    level = settings.levels[index]
+    for person, group in sorted((await own_group_only(session, record, level)).items(), key=str):
+        await record_audit(
+            session,
+            action_code=f"{record.type}.approver_refused_own_group",
+            facts=session.info.get(REQUEST_FACTS, WORKER),
+            object_type=record.type,
+            object_id=record.id,
+            details={
+                "approver_id": str(person),
+                "group_id": str(group),
                 "stage": str(record.stage),
                 "level": index + 1,
                 "source": source,

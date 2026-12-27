@@ -1,16 +1,16 @@
-import { CheckOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
   Card,
+  Col,
   Descriptions,
   Flex,
   Input,
-  List,
   Modal,
-  Progress,
+  Steps,
   Result,
+  Row,
   Skeleton,
   Tooltip,
   Typography,
@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
+  useMyApprovals,
   portalRequestKeys,
   serviceRequestKeys,
   useAnswerRequest,
@@ -34,6 +35,7 @@ import {
 import { useListFormat } from '@supportx/labels';
 import { refreshQueries, useRecordEvents } from '@supportx/realtime';
 import {
+  questionLabel,
   reportError,
   RichTextView,
   LookupAnswer,
@@ -48,8 +50,11 @@ import {
 } from '@supportx/ui';
 
 import { PortalStatusTag } from '../requests/PortalStatusTag';
+import { StatusPanel } from '../requests/StatusPanel';
+import { ApprovalsCard } from './ApprovalsCard';
 import { RequestConversation } from './RequestConversation';
-import { moneyText, periodText } from '../catalog/price';
+import { DecisionDialog } from '../approvals/DecisionDialog';
+import { currencyOf, moneyText, periodText } from '../catalog/price';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
@@ -64,6 +69,10 @@ export function ServiceRequestPage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const submitted = params.get('submitted') === '1';
+  // Opened from Approvals: the approver decides here and goes back there (QA 12-14 R4-2).
+  const fromApprovals = params.get('from') === 'approvals';
+  const myApprovals = useMyApprovals();
+  const [deciding, setDeciding] = useState<'approve' | 'reject'>();
   const listFormat = useListFormat();
   const { format } = useDateTime();
   const { locale, intlLocale } = useAppearance();
@@ -117,9 +126,12 @@ export function ServiceRequestPage() {
   const r = record.data;
   const questions = item.data?.questions ?? [];
   const mine = me !== undefined && [r.requester_id, r.on_behalf_of_id].includes(me);
+  // This person's own approval still waiting on the request: they decide it here (R4-2).
+  const pending = myApprovals.data?.items.find((a) => a.record_id === r.id);
+  const waitingForMe =
+    pending === undefined ? undefined : { ...pending, type: 'service-requests' as const };
   const total = steps.data?.total ?? 0;
   const done = steps.data?.done ?? 0;
-  const decided = (approvals.data?.items ?? []).filter((a) => a.state !== 'pending');
   const waitingOn = (approvals.data?.items ?? [])
     .filter((a) => a.state === 'pending')
     .map((a) => {
@@ -168,7 +180,11 @@ export function ServiceRequestPage() {
           }
         />
       )}
-      <Link to="/service-requests">{t('portal.service_requests.back')}</Link>
+      {fromApprovals ? (
+        <Link to="/approvals">{t('portal.approvals.title')}</Link>
+      ) : (
+        <Link to="/service-requests">{t('portal.service_requests.back')}</Link>
+      )}
       <Flex justify="space-between" align="center" gap={12} wrap>
         <Typography.Title level={1} style={{ margin: 0 }}>
           <span dir="ltr" data-testid="portal-service-request-id">
@@ -178,6 +194,28 @@ export function ServiceRequestPage() {
         </Typography.Title>
         <Flex gap={8} align="center" wrap>
           <PortalStatusTag status={r.portal_status} />
+          {waitingForMe !== undefined && (
+            <>
+              <Button
+                type="primary"
+                onClick={() => {
+                  setDeciding('approve');
+                }}
+                data-testid="portal-sr-approve"
+              >
+                {t('requests.approve')}
+              </Button>
+              <Button
+                danger
+                onClick={() => {
+                  setDeciding('reject');
+                }}
+                data-testid="portal-sr-reject"
+              >
+                {t('requests.reject')}
+              </Button>
+            </>
+          )}
           {again.data !== undefined &&
             (again.data.available ? (
               <Button
@@ -198,172 +236,218 @@ export function ServiceRequestPage() {
             ))}
         </Flex>
       </Flex>
-      {r.portal_status === 'resolved' && mine && (
-        <Card title={t('portal.service_requests.received_title')} data-testid="portal-receipt">
-          {r.resolution != null && <RichTextView html={r.resolution} />}
-          {notDone ? (
-            <Flex vertical gap={8}>
-              <Input.TextArea
-                aria-label={t('portal.fix.why')}
-                value={why}
-                autoSize={{ minRows: 2 }}
-                onChange={(e) => {
-                  setWhy(e.target.value);
-                }}
-                data-testid="portal-receipt-why"
-              />
-              <Button
-                danger
-                disabled={why.trim() === ''}
-                loading={answer.isPending}
-                onClick={() => {
-                  answer.mutate(
-                    { confirmed: false, comment: why.trim() },
-                    { onError: reportError },
-                  );
-                }}
+      {/* R-08: the console's two columns: the request, and where it stands beside it (on a
+          phone, where it stands comes first). */}
+      <Row gutter={[24, 16]}>
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 16, order: 1 }}>
+          <Flex vertical gap={16}>
+            {r.portal_status === 'resolved' && mine && (
+              <Card
+                title={t('portal.service_requests.received_title')}
+                data-testid="portal-receipt"
               >
-                {t('portal.fix.reject_send')}
-              </Button>
-            </Flex>
-          ) : (
-            <Flex gap={8} wrap>
-              <PreviewLocked>
-                <Button
-                  type="primary"
-                  loading={answer.isPending}
-                  onClick={() => {
-                    answer.mutate({ confirmed: true }, { onError: reportError });
-                  }}
-                  data-testid="portal-receipt-confirm"
-                >
-                  {t('portal.service_requests.received_yes')}
-                </Button>
-              </PreviewLocked>
-              <PreviewLocked>
-                <Button
-                  onClick={() => {
-                    setNotDone(true);
-                  }}
-                  data-testid="portal-receipt-reject"
-                >
-                  {t('portal.service_requests.received_no')}
-                </Button>
-              </PreviewLocked>
-            </Flex>
-          )}
-        </Card>
-      )}
-      {r.approval_status === 'pending' && mine && (
-        <PreviewLocked>
-          <Button
-            // Its own width, not the column's (QA6-SR-04).
-            style={{ alignSelf: 'flex-start' }}
-            onClick={() => {
-              setAsking(true);
-            }}
-            data-testid="portal-withdraw"
-          >
-            {t('requests.withdraw')}
-          </Button>
-        </PreviewLocked>
-      )}
-      <Modal
-        open={asking}
-        title={t('requests.withdraw')}
-        okText={t('requests.withdraw')}
-        okButtonProps={{ danger: true, loading: withdraw.isPending }}
-        cancelText={t('actions.cancel')}
-        onCancel={() => {
-          setAsking(false);
-        }}
-        onOk={() => {
-          withdraw.mutate(
-            { recordId: r.id, version: r.version },
-            {
-              onSuccess: () => {
-                setAsking(false);
-                void queryClient.invalidateQueries({ queryKey: portalRequestKeys.all });
-              },
-              onError: reportError,
-            },
-          );
-        }}
-      >
-        {t('requests.withdraw_confirm')}
-      </Modal>
-      {/* On a white card, labels beside their answers, no grey label cells (QA6-SR-04). */}
-      <Card title={t('requests.item_details')} data-testid="portal-service-request-details">
-        <Descriptions size="small" column={1} data-testid="portal-service-request-answers">
-          {/* WP-047b S1 (D-184): the estimate, when the server sends it (approver, or shown). */}
-          {r.estimated_cost != null && (
-            <Descriptions.Item label={t('work_item.field.estimated_cost')}>
-              <span data-testid="portal-sr-estimate">
-                {periodText(
-                  t,
-                  moneyText(r.estimated_cost, item.data?.currency, intlLocale) ?? '',
-                  r.estimate_period,
-                )}
-              </span>
-            </Descriptions.Item>
-          )}
-          {questions.map((q) => (
-            <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
-              {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
-                <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
-              ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
-                <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
-              ) : (
-                answerWords(q, r.answers?.[q.key]) || (
-                  <Typography.Text type="secondary">
-                    {t('catalog.answer.not_given')}
-                  </Typography.Text>
-                )
-              )}
-            </Descriptions.Item>
-          ))}
-        </Descriptions>
-      </Card>
-      {decided.length > 0 && (
-        <List
-          header={<Typography.Text strong>{t('requests.approvals')}</Typography.Text>}
-          bordered
-          dataSource={decided}
-          data-testid="portal-service-request-approvals"
-          renderItem={(a) => (
-            <List.Item key={a.id}>
-              <Flex vertical gap={4}>
-                <Typography.Text>{t(`approval_state.${a.state}`)}</Typography.Text>
-                {a.comment != null && <bdi>{a.comment}</bdi>}
-              </Flex>
-            </List.Item>
-          )}
-        />
-      )}
-      {total > 0 && (
-        <Card title={t('requests.tasks')} data-testid="portal-service-request-steps">
-          <Progress percent={Math.round((done / total) * 100)} />
-          <List
-            size="small"
-            dataSource={steps.data?.items ?? []}
-            renderItem={(s) => (
-              <List.Item key={s.position}>
-                {s.title === null ? (
-                  t('portal.service_requests.step', { n: s.position, total })
+                {r.resolution != null && <RichTextView html={r.resolution} />}
+                {notDone ? (
+                  <Flex vertical gap={8}>
+                    <Input.TextArea
+                      aria-label={t('portal.fix.why')}
+                      value={why}
+                      autoSize={{ minRows: 2 }}
+                      onChange={(e) => {
+                        setWhy(e.target.value);
+                      }}
+                      data-testid="portal-receipt-why"
+                    />
+                    <Button
+                      danger
+                      disabled={why.trim() === ''}
+                      loading={answer.isPending}
+                      onClick={() => {
+                        answer.mutate(
+                          { confirmed: false, comment: why.trim() },
+                          { onError: reportError },
+                        );
+                      }}
+                    >
+                      {t('portal.fix.reject_send')}
+                    </Button>
+                  </Flex>
                 ) : (
-                  <bdi>{s.title}</bdi>
-                )}{' '}
-                {s.done && <CheckOutlined aria-label={t('portal.service_requests.step_done')} />}
-              </List.Item>
+                  <Flex gap={8} wrap>
+                    <PreviewLocked>
+                      <Button
+                        type="primary"
+                        loading={answer.isPending}
+                        onClick={() => {
+                          answer.mutate({ confirmed: true }, { onError: reportError });
+                        }}
+                        data-testid="portal-receipt-confirm"
+                      >
+                        {t('portal.service_requests.received_yes')}
+                      </Button>
+                    </PreviewLocked>
+                    <PreviewLocked>
+                      <Button
+                        onClick={() => {
+                          setNotDone(true);
+                        }}
+                        data-testid="portal-receipt-reject"
+                      >
+                        {t('portal.service_requests.received_no')}
+                      </Button>
+                    </PreviewLocked>
+                  </Flex>
+                )}
+              </Card>
             )}
-          />
-        </Card>
-      )}
-      {/* WP-047a S3a (REQ-SR-037): an approver's question arrives here; a reply answers it. */}
-      <RequestConversation
-        id={id}
-        canReply={r.reach === 'own' && !['closed', 'canceled'].includes(r.portal_status)}
-      />
+            {r.approval_status === 'pending' && mine && (
+              <PreviewLocked>
+                <Button
+                  // Its own width, not the column's (QA6-SR-04).
+                  style={{ alignSelf: 'flex-start' }}
+                  onClick={() => {
+                    setAsking(true);
+                  }}
+                  data-testid="portal-withdraw"
+                >
+                  {t('requests.withdraw')}
+                </Button>
+              </PreviewLocked>
+            )}
+            <Modal
+              open={asking}
+              title={t('requests.withdraw')}
+              okText={t('requests.withdraw')}
+              okButtonProps={{ danger: true, loading: withdraw.isPending }}
+              cancelText={t('actions.cancel')}
+              onCancel={() => {
+                setAsking(false);
+              }}
+              onOk={() => {
+                withdraw.mutate(
+                  { recordId: r.id, version: r.version },
+                  {
+                    onSuccess: () => {
+                      setAsking(false);
+                      void queryClient.invalidateQueries({ queryKey: portalRequestKeys.all });
+                    },
+                    onError: reportError,
+                  },
+                );
+              }}
+            >
+              {t('requests.withdraw_confirm')}
+            </Modal>
+            {/* On a white card, labels beside their answers, no grey label cells (QA6-SR-04). */}
+            <Card title={t('requests.item_details')} data-testid="portal-service-request-details">
+              <Descriptions size="small" column={1} data-testid="portal-service-request-answers">
+                {/* WP-047b S1 (D-184): the estimate, when the server sends it (approver, or shown). */}
+                {r.estimated_cost != null && (
+                  <Descriptions.Item label={t('work_item.field.estimated_cost')}>
+                    <span data-testid="portal-sr-estimate">
+                      {periodText(
+                        t,
+                        moneyText(
+                          r.estimated_cost,
+                          currencyOf(item.data?.currency, r.currency),
+                          intlLocale,
+                        ) ?? '',
+                        r.estimate_period,
+                      )}
+                    </span>
+                  </Descriptions.Item>
+                )}
+                {questions.map((q) => (
+                  <Descriptions.Item
+                    key={q.key}
+                    label={questionLabel(q.label[locale] ?? q.label.en ?? q.key)}
+                  >
+                    {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
+                      <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
+                    ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
+                      <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
+                    ) : (
+                      (answerWords(q, r.answers?.[q.key]) && (
+                        // Typed text keeps its own direction (QA 12-14 R4-12: "Notepad++" in Arabic).
+                        <bdi>{answerWords(q, r.answers?.[q.key])}</bdi>
+                      )) || (
+                        <Typography.Text type="secondary">
+                          {t('catalog.answer.not_given')}
+                        </Typography.Text>
+                      )
+                    )}
+                  </Descriptions.Item>
+                ))}
+              </Descriptions>
+            </Card>
+            {/* R-09: who decided, when and why; and who it still waits for. */}
+            {approvals.data !== undefined && <ApprovalsCard approvals={approvals.data} />}
+            {total > 0 && (
+              // R-10 (Haider 12-17): the steps as a list of done, the one being worked on, and
+              // what comes next. While it waits for approval no step is being worked on yet.
+              <Card title={t('requests.tasks')} data-testid="portal-service-request-steps">
+                <Steps
+                  direction="vertical"
+                  size="small"
+                  current={-1}
+                  items={(steps.data?.items ?? []).map((s, n, all) => {
+                    const firstOpen = all.findIndex((x) => !x.done);
+                    const working = !s.done && n === firstOpen && r.portal_status === 'in_progress';
+                    const state = s.done ? 'finish' : working ? 'process' : 'wait';
+                    return {
+                      status: state,
+                      title:
+                        s.title === null ? (
+                          t('portal.service_requests.step', { n: s.position, total })
+                        ) : (
+                          <bdi dir="auto">{s.title}</bdi>
+                        ),
+                      description: (
+                        <span data-testid={`portal-step-${String(s.position)}-${state}`}>
+                          {t(
+                            s.done
+                              ? 'portal.service_requests.step_done'
+                              : working
+                                ? 'portal.service_requests.step_now'
+                                : 'portal.service_requests.step_next',
+                          )}
+                        </span>
+                      ),
+                    };
+                  })}
+                />
+                <Typography.Text type="secondary">
+                  {t('portal.service_requests.steps_done', { done, total })}
+                </Typography.Text>
+              </Card>
+            )}
+            {/* WP-047a S3a (REQ-SR-037): an approver's question arrives here; a reply answers it. */}
+            <RequestConversation
+              id={id}
+              canReply={r.reach === 'own' && !['closed', 'canceled'].includes(r.portal_status)}
+            />
+            {deciding !== undefined && waitingForMe !== undefined && (
+              <DecisionDialog
+                item={waitingForMe}
+                decision={deciding}
+                onClose={() => {
+                  setDeciding(undefined);
+                }}
+                // The page's status and approvals change with the decision; refetch them now rather
+                // than wait for the record channel (lane C's #930 review).
+                onDecided={() => {
+                  void queryClient.invalidateQueries({ queryKey: portalRequestKeys.detail(id) });
+                  void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
+                  void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.detail(id) });
+                }}
+              />
+            )}
+          </Flex>
+        </Col>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 8, order: 2 }}>
+          {r.panel != null && <StatusPanel status={r.portal_status} panel={r.panel} />}
+        </Col>
+      </Row>
     </Flex>
   );
 }

@@ -5,6 +5,7 @@ import { expect, test, type ConsoleMessage, type Page, type Route } from '@playw
 
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
+import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
 
 // The daily visual review (product owner, 2026-11-04): every console and portal screen in every
@@ -162,6 +163,12 @@ interface Screen {
 const STATE_TIMEOUT = 10_000;
 // Every action and navigation of a shot, so nothing waits forever.
 const SHOT_TIMEOUT = 30_000;
+// One shot, end to end (the page, its state, the checks and axe), may take this long. Past it the
+// shot is recorded `timed_out` and the run goes on with a fresh page (the nightly ran its one test
+// silently into the step's 75-minute limit from 2026-11-21, so a stuck screen hid every other).
+const SHOT_DEADLINE = 60_000;
+// The index is written every this many shots too, so a run cut off still keeps what it shot.
+const INDEX_EVERY = 25;
 
 const click = (testId: string) => async (page: Page) => {
   await page.getByTestId(testId).first().click({ timeout: STATE_TIMEOUT });
@@ -215,6 +222,85 @@ const ADMIN_SECTIONS: Record<string, string[]> = {
 
 const incident = (r: Records) => (r.incident ? `/incidents/${r.incident}` : undefined);
 
+// VMQA-67: the "Receive goods" list with orders waiting, answered in the browser (made-up orders,
+// no money, as the receive-only read): the CI seed orders nothing, so the same list is shot
+// before and after a change. Nothing is received on any server.
+const RECEIVABLE = [
+  [
+    'PO-2026-0142',
+    'Branch laptops and Office licences',
+    'partly_received',
+    'Dell Technologies',
+    'Lahore store',
+    '2027-01-06',
+    3,
+    66,
+  ],
+  [
+    'PO-2026-0150',
+    'Toner for the Karachi branches',
+    'ordered',
+    'Toner House',
+    'Karachi store',
+    null,
+    1,
+    24,
+  ],
+  [
+    'PO-2026-0151',
+    'Docking stations for the finance floor',
+    'ordered',
+    'Dell Technologies',
+    'Head office',
+    '2027-01-12',
+    2,
+    40,
+  ],
+  ['PO-2026-0153', 'Spare keyboards and mice', 'ordered', 'Office Mart', null, null, 2, 120],
+  [
+    'PO-2026-0157',
+    'PowerEdge disks',
+    'partly_received',
+    'Dell Technologies',
+    'Data centre',
+    '2027-01-20',
+    1,
+    8,
+  ],
+] as const;
+const receivableOrders = {
+  name: 'orders',
+  open: async (page: Page) => {
+    // The list only (with or without a query), never one order's detail.
+    const list = (url: URL) => url.pathname === '/api/v1/procurement/receivable-orders';
+    await page.route(list, (route) =>
+      route.fulfill({
+        json: {
+          items: RECEIVABLE.map(([id, title, status, vendor, site, needed, lines, units], n) => ({
+            id: `0190e2e0-0000-7000-8000-0000000c${String(n).padStart(4, '0')}`,
+            display_id: id,
+            title,
+            status,
+            version: 1,
+            vendor_name: vendor,
+            deliver_site_id:
+              site === null
+                ? null
+                : `0190e2e0-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`,
+            deliver_site_name: site,
+            needed_by: needed,
+            open_lines: lines,
+            open_units: units,
+          })),
+          next_cursor: null,
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByTestId('receive-order-card').first().waitFor({ timeout: STATE_TIMEOUT });
+    await page.waitForTimeout(400);
+  },
+};
 // ADR-052 erasure screens: answered in the browser (erasureMocks.ts), made-up people only.
 // Nothing is requested, redacted or approved on any server (the coordinator's condition 2).
 const ERASURE_PATH = `/admin/erasures/${FAKE.erasure}`;
@@ -226,6 +312,86 @@ const erasureState = (name: string, testId: string, after?: (page: Page) => Prom
     await page.getByTestId(testId).first().waitFor({ timeout: STATE_TIMEOUT });
     if (after) await after(page);
     await page.waitForTimeout(400);
+  },
+});
+// VMQA-61/62: a purchase order answered in the browser (purchaseOrderMocks.ts): the showcase seeds
+// no orders, so the same made-up order is shot before and after a change (lane C, 12-25).
+const purchaseOrderState = (name: 'approved' | 'receive' | 'add-line') => ({
+  name,
+  open: async (page: Page) => {
+    // A crash names its cause in the shot's error (the error page alone said nothing: #1104's
+    // first runs). The UI's error boundary logs "[ui] crash", and anything uncaught is a pageerror.
+    const crashes: string[] = [];
+    const logged = (message: ConsoleMessage) => {
+      if (message.type() === 'error' && message.text().startsWith('[ui] crash')) {
+        crashes.push(message.text().slice(0, 600));
+      }
+    };
+    const uncaught = (error: Error) => {
+      crashes.push(`pageerror: ${error.message}`.slice(0, 600));
+    };
+    page.on('console', logged);
+    page.on('pageerror', uncaught);
+    try {
+      await mockPurchaseOrder(
+        page,
+        name === 'receive' ? 'ordered' : name === 'add-line' ? 'draft' : 'approved',
+      );
+      await page.reload();
+      await page
+        .getByTestId('purchase-order-record')
+        .waitFor({ timeout: STATE_TIMEOUT })
+        .catch((error: unknown) => {
+          throw crashes.length > 0 ? new Error(`crashed: ${crashes.join(' | ')}`) : error;
+        });
+      if (name === 'receive') {
+        // Each step says which one failed and what the page showed (#1104: a bare waitFor
+        // timeout on every receive shot).
+        const step = async (what: string, act: () => Promise<unknown>) => {
+          try {
+            await act();
+          } catch (error) {
+            const shown = (
+              await page
+                .locator('main')
+                .first()
+                .innerText()
+                .catch(() => '')
+            )
+              .replace(/\s+/g, ' ')
+              .slice(0, 300);
+            const why = error instanceof Error ? error.message.split('\n')[0] : String(error);
+            throw new Error(`${what}: ${why ?? ''} | page: ${shown}`, { cause: error });
+          }
+        };
+        await step('receive button', () =>
+          page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT }),
+        );
+        await step('receive dialog', () =>
+          page
+            .locator('.ant-modal')
+            .filter({ has: page.getByTestId('purchase-order-receive-line') })
+            .first()
+            .waitFor({ timeout: STATE_TIMEOUT }),
+        );
+      }
+      if (name === 'add-line') {
+        // VMQA-62 A: the line dialog's product picker, open, with the warning until one is picked.
+        await page.getByTestId('purchase-order-line-add').click({ timeout: STATE_TIMEOUT });
+        const dialog = page
+          .locator('.ant-modal')
+          .filter({ has: page.getByTestId('purchase-order-line-item') })
+          .first();
+        await dialog.waitFor({ timeout: STATE_TIMEOUT });
+        await dialog.locator('.ant-select').last().click({ timeout: STATE_TIMEOUT });
+        await page.locator('.ant-select-item-option').first().waitFor({ timeout: STATE_TIMEOUT });
+      }
+      await page.waitForTimeout(400);
+      if (crashes.length > 0) throw new Error(`crashed: ${crashes.join(' | ')}`);
+    } finally {
+      page.off('console', logged);
+      page.off('pageerror', uncaught);
+    }
   },
 });
 const privacyTab = async (page: Page, held: boolean, reasonShown = true) => {
@@ -811,6 +977,13 @@ export const SCREENS: Screen[] = [
     path: (r) => (r.problem ? `/problems/${r.problem}` : undefined),
     app: 'console',
   },
+  // Receive goods (item 22, VMQA-67): the orders waiting, in cards (mocked: receivableOrders).
+  {
+    key: 'purchasing-receive',
+    path: '/purchasing/receive',
+    app: 'console',
+    state: receivableOrders,
+  },
   // Assets (WP-049a, D-155 template A; lane B): the list, one asset, vendors, loans, groups.
   { key: 'assets', path: '/assets', app: 'console' },
   // WP-049b s4a (lane B): the product type tree with a node chosen, the views drawer, and the
@@ -1141,6 +1314,20 @@ export const SCREENS: Screen[] = [
     sideOnly: true,
     state: erasureState('history', 'erasure-page', tab('history')),
   },
+  // VMQA-61/62: the purchase order page (approved: its next step) and the receive dialog.
+  { key: 'purchase-order', path: PO_PATH, app: 'console', state: purchaseOrderState('approved') },
+  {
+    key: 'purchase-order-receive',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('receive'),
+  },
+  {
+    key: 'purchase-order-add-line',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('add-line'),
+  },
   {
     key: 'erasure-approve',
     path: ERASURE_PATH,
@@ -1376,6 +1563,8 @@ interface Shot {
   /** Each serious violation's first node (selector and markup, cut): enough to find it. */
   axe_nodes?: string[];
   error?: string;
+  /** The shot passed SHOT_DEADLINE: its page was replaced and the run went on. */
+  timed_out?: boolean;
 }
 
 /** Cheap visual checks, in the page: findings only, never failures. */
@@ -1538,9 +1727,10 @@ async function findRecords(page: Page): Promise<Records> {
       (await first('/api/v1/cmdb/business-views?limit=1', firstItem)) ??
       (await showcaseView(page, ci)),
     consumable: await first('/api/v1/assets/consumables', firstOfList),
-    // WP-049b s3: the showcase's running audit, and its laptop with scans (SX-LAP-001).
+    // WP-049b s3: the showcase's running audit, and its laptop with scans (found by its serial:
+    // the server numbers its tag, VMQA-33).
     audit: await first('/api/v1/assets/audits', firstOfList),
-    scannedAsset: await first('/api/v1/assets?search=SX-LAP-001&limit=1', firstItem),
+    scannedAsset: await first('/api/v1/assets?search=5CG3471KQ2&limit=1', firstItem),
     catalogItem: await first('/api/v1/catalog/items', firstOfList),
     workflow:
       (await first('/api/v1/automation/workflows?record_type=incident', firstOfList)) ??
@@ -2416,6 +2606,21 @@ async function shoot(main: Page, shot: Shot, screen: Screen): Promise<void> {
   }
 }
 
+/** `work`, or `'timed out'` once `ms` pass (the work itself is not cancelled: its page is replaced). */
+async function within(work: Promise<void>, ms: number): Promise<'done' | 'timed out'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'timed out'>((resolve) => {
+    timer = setTimeout(() => {
+      resolve('timed out');
+    }, ms);
+  });
+  try {
+    return await Promise.race([work.then(() => 'done' as const), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 test.skip(!RUN, 'the visual matrix runs in its own workflow (VISUAL_MATRIX=1)');
 
 // The second person's context (S3a's unread row), closed once the shard is done (lane C).
@@ -2423,6 +2628,30 @@ test.afterAll(async () => {
   await replier?.context().close();
   replier = undefined;
 });
+
+/** This shard's index; `done` false while it runs (written every INDEX_EVERY shots, then at the end). */
+function writeIndex(shots: readonly Shot[], skipped: readonly string[], done: boolean): void {
+  writeFileSync(
+    `${OUT}/index-${String(SHARD)}.json`,
+    JSON.stringify(
+      {
+        shard: `${String(SHARD)}/${String(SHARDS)}`,
+        done,
+        shots,
+        skipped: [...new Set(skipped)],
+        summary: {
+          shots: shots.length,
+          errors: shots.filter((s) => s.error).length,
+          timed_out: shots.filter((s) => s.timed_out).map((s) => s.file),
+          with_warnings: shots.filter((s) => s.warnings.length > 0).length,
+          with_axe: shots.filter((s) => s.axe.length > 0).length,
+        },
+      },
+      null,
+      2,
+    ),
+  );
+}
 
 test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser }) => {
   test.setTimeout(3 * 60 * 60_000);
@@ -2438,7 +2667,7 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
     const context = await browser.newContext({
       baseURL: app === 'portal' ? PORTAL_URL : test.info().project.use.baseURL,
     });
-    const page = await context.newPage();
+    let page = await context.newPage();
     page.setDefaultTimeout(SHOT_TIMEOUT);
     if (app === 'console') {
       expect(SHOWCASE_PASSWORD, 'SUPPORTX_SHOWCASE_PASSWORD').not.toBe('');
@@ -2490,8 +2719,31 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
                   warnings: [],
                   axe: [],
                 };
-                await shoot(page, shot, screen);
+                // Named before it starts (lane C): a hang still says which shot it was.
+                console.log(`visual-matrix: shooting ${shot.file}`);
+                const started = Date.now();
+                // shoot() fills a draft; it reaches `shot` only if it finished in time. An
+                // abandoned shoot() can't be cancelled and fails later on its closed page, so it
+                // must never write into a shot already recorded (lane C's #995 review).
+                const draft: Shot = { ...shot, warnings: [], axe: [] };
+                const outcome = await within(shoot(page, draft, screen), SHOT_DEADLINE);
+                if (outcome === 'done') Object.assign(shot, draft);
+                if (outcome === 'timed out') {
+                  shot.timed_out = true;
+                  shot.error = `timed out after ${String(SHOT_DEADLINE / 1000)} s`;
+                  console.log(`visual-matrix: TIMED OUT ${shot.file}`);
+                  // The stuck page is dropped; the context keeps the sign-in and preferences.
+                  await page.close().catch(() => undefined);
+                  page = await context.newPage();
+                  page.setDefaultTimeout(SHOT_TIMEOUT);
+                  await page.setViewportSize({ width, height: 900 });
+                } else {
+                  console.log(
+                    `visual-matrix: ${shot.error ? 'error' : 'ok'} ${shot.file} in ${String(Math.round((Date.now() - started) / 1000))} s`,
+                  );
+                }
                 shots.push(shot);
+                if (shots.length % INDEX_EVERY === 0) writeIndex(shots, skipped, false);
               }
             }
           }
@@ -2507,22 +2759,5 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
       await context.close();
     }
   }
-  writeFileSync(
-    `${OUT}/index-${String(SHARD)}.json`,
-    JSON.stringify(
-      {
-        shard: `${String(SHARD)}/${String(SHARDS)}`,
-        shots,
-        skipped: [...new Set(skipped)],
-        summary: {
-          shots: shots.length,
-          errors: shots.filter((s) => s.error).length,
-          with_warnings: shots.filter((s) => s.warnings.length > 0).length,
-          with_axe: shots.filter((s) => s.axe.length > 0).length,
-        },
-      },
-      null,
-      2,
-    ),
-  );
+  writeIndex(shots, skipped, true);
 });

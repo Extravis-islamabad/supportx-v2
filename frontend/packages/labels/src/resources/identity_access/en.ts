@@ -1,6 +1,7 @@
 // identity_access labels (see ../README.md). English is the reference.
 export const en = {
   'access.ask_admin': 'Ask your administrator for access.',
+  'access.grant_in_roles': 'Access is managed in Admin › Roles.',
   'access.groups': 'Support groups',
   'access.new_groups': 'New support group name',
   'access.new_sites': 'New site name',
@@ -93,12 +94,6 @@ export const en = {
     'Optional for your roles, and recommended: a code from an authenticator app keeps your account safe even if your password leaks.',
   'account.mfa.policy.required':
     'Required for your roles: after your password, you enter a code from an authenticator app.',
-  'account.mfa.reminder':
-    'Your organisation requires two-step sign-in. Set it up by {{date}}; after that you will be asked to before anything else.',
-  'account.mfa.reminder_close': 'Hide this reminder until you next sign in',
-  'account.mfa.reminder_short': 'Two-step sign-in due {{date}}',
-  'account.mfa.set_up': 'Set up two-step sign-in',
-  'account.mfa.set_up_short': 'Set up',
   'account.mfa.title': 'Two-step sign-in',
   'account.password': 'Password',
   'account.recent': 'Recent sign-ins',
@@ -201,15 +196,6 @@ export const en = {
   'api_keys.title': 'API keys',
   'api_keys.unused': 'Unused',
   'api_keys.used_from': '{{when}} from {{address}}',
-  'auth.checking_session': 'Checking your session…',
-  'auth.redirecting_to_login': 'Redirecting to sign in…',
-  'auth.retry': 'Try again',
-  'auth.session_error': 'We could not load your session.',
-  'auth.sign_in_again': 'Sign in again',
-  'auth.sign_out': 'Sign out',
-  'auth.switch_tenant': 'Switch organisation',
-  'auth.switch_to': 'Switch to {{tenant}}',
-  'auth.tenant_switched': 'You are now working in {{tenant}}.',
   'availability.available': 'Available',
   'availability.away': 'Away',
   'availability.group_members': 'Members and availability',
@@ -220,33 +206,6 @@ export const en = {
   'availability.no_members': 'No technicians in this group.',
   'availability.set_available_by': 'Set Available by {{name}} at {{time}}',
   'availability.set_away_by': 'Set Away by {{name}} at {{time}}',
-  'dev_persona.admin': 'Administrator',
-  'dev_persona.approver': 'Approver',
-  'dev_persona.lead': 'Team lead',
-  'dev_persona.new_starter': 'New starter',
-  'dev_persona.requester': 'Requester',
-  'dev_persona.technician': 'Technician',
-  'dev_sign_in.app_console': 'Console',
-  'dev_sign_in.app_portal': 'Portal',
-  'dev_sign_in.as': 'Sign in as {{persona}}',
-  'dev_sign_in.reason.account_locked':
-    'Keycloak has locked this account for a few minutes after failed attempts.',
-  'dev_sign_in.reason.credentials_refused':
-    'The password or authenticator key in the dev .env doesn’t match the seed: run make showcase-seed.',
-  'dev_sign_in.reason.grant_not_allowed':
-    'Keycloak doesn’t allow this sign-in here: the realm isn’t the dev realm.',
-  'dev_sign_in.reason.keycloak_refused': 'Keycloak refused for another reason: see its log.',
-  'dev_sign_in.reason.mfa_setup_required':
-    'This persona must set up two-step sign-in first: run make showcase-seed to pre-enrol it.',
-  'dev_sign_in.reason.not_showcase': 'This persona isn’t a member of Showcase Company.',
-  'dev_sign_in.sets_up_mfa': 'sets up two-step sign-in',
-  'dev_sign_in.setup_link_sent':
-    'We e-mailed {{email}} a link to set up two-step sign-in. Open it in the local mail catcher (Mailpit) within 15 minutes.',
-  'dev_sign_in.title': 'Quick sign-in (dev only)',
-  'dev_sign_in.unavailable':
-    'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
-  'dev_sign_in.warning':
-    'For the local dev stack only, as a Showcase Company persona. Never on a real installation.',
   'domain_check.dns_check_unavailable':
     "This installation has no DNS server configured, so the domain can't be checked automatically.",
   'domain_check.dns_unreachable':
@@ -278,6 +237,8 @@ export const en = {
   'erasure_count.groups_led': 'Groups handed to the successor',
   'erasure_count.holder_notices_sent': 'Asset team told what they still hold',
   'erasure_count.idp_group_attributes_cleared': 'Sign-in group details cleared',
+  'erasure_count.import_files_deleted': 'Import files deleted',
+  'erasure_count.import_rows_blanked': 'Imported rows cleared',
   'erasure_count.invitation_addresses_cleared': 'Invitation addresses cleared',
   'erasure_count.invitations_revoked': 'Invitations revoked',
   'erasure_count.kb_articles_moved': 'Knowledge articles handed to the successor',
@@ -357,29 +318,9 @@ export const en = {
   'invitation_status.expired': 'Expired',
   'invitation_status.pending': 'Waiting',
   'invitation_status.revoked': 'Withdrawn',
-  'invite_page.again': 'Type it again',
-  'invite_page.done_body': 'Sign in with your e-mail address and the password you just chose.',
-  'invite_page.done_title': 'Your password is set',
-  'invite_page.intro':
-    "You were invited to SupportX. Choose a password; you'll sign in with it and your e-mail address. Your password needs:",
-  'invite_page.mismatch': 'The two passwords are not the same.',
-  'invite_page.password': 'New password',
-  'invite_page.rule_digit': 'a digit',
-  'invite_page.rule_length_one': 'at least {{count}} character',
-  'invite_page.rule_length_other': 'at least {{count}} characters',
-  'invite_page.rule_lower': 'a lower-case letter',
-  'invite_page.rule_special': 'a symbol, such as ! or #',
-  'invite_page.rule_upper': 'a capital letter',
-  'invite_page.sign_in': 'Sign in',
-  'invite_page.submit': 'Set password',
-  'invite_page.title': 'Set your password',
-  // WP-039 session 3: MFA, my account
   'mfa_mode.off': 'Off',
   'mfa_mode.optional': 'Optional',
   'mfa_mode.required': 'Required',
-  'nav_layout.side': 'Side bar',
-  'nav_layout.side_compact': 'Compact side bar',
-  'nav_layout.top': 'Top bar',
   'password_policy_error.password_policy_keycloak_unavailable':
     'The sign-in service could not be reached. Apply again in a moment.',
   'password_policy_error.password_policy_not_configured':
@@ -809,9 +750,9 @@ export const en = {
   'permission.branding.manage': 'Manage branding',
   'permission.branding.manage.description':
     "Change the logo, colours and names shown on the console, portal, sign-in page and emails, and the organisation's own addresses.",
-  'permission.catalog_items.manage': 'Manage the service catalog',
+  'permission.catalog_items.manage': 'Manage the service catalogue',
   'permission.catalog_items.manage.description':
-    'Add and change catalog categories and items: their forms, approval and fulfilment.',
+    'Add and change catalogue categories and items: their forms, approval and fulfilment.',
   'permission.changes.add_note': 'Add private notes on changes',
   'permission.changes.add_note.description': 'Write staff-only notes on changes.',
   'permission.changes.approve': 'Approve changes',
@@ -892,6 +833,26 @@ export const en = {
   'permission.config.service_desk': 'Configure the service desk',
   'permission.config.service_desk.description':
     'Incident levels, categories, templates, reply templates and custom fields.',
+  'permission.contracts.cancel': 'Cancel contracts',
+  'permission.contracts.cancel.description': 'Cancel a contract, with a reason.',
+  'permission.contracts.configure': 'Configure contracts',
+  'permission.contracts.configure.description':
+    'Keep the contract types: add, rename, colour, retire and remove.',
+  'permission.contracts.create': 'Add contracts',
+  'permission.contracts.create.description': 'Add a contract as a draft.',
+  'permission.contracts.delete': 'Delete contracts',
+  'permission.contracts.delete.description': 'Move contracts to the trash and restore them.',
+  'permission.contracts.edit': 'Edit contracts',
+  'permission.contracts.edit.description':
+    'Change a contract, activate a draft and change what it covers.',
+  'permission.contracts.view': 'See contracts',
+  'permission.contracts.view.description': 'See contracts, what they cover and their history.',
+  'permission.contracts.view_costs': 'See contract costs',
+  'permission.contracts.view_costs.description':
+    "See and set a contract's cost. Without it the cost is never shown or sent.",
+  'permission.cost_centres.manage': 'Manage cost centres',
+  'permission.cost_centres.manage.description':
+    'Add, rename, retire and remove cost centres and set their financial owners.',
   'permission.dashboards.create': 'Create dashboards',
   'permission.dashboards.create.description':
     'Make your own dashboards and copy ready-made or shared ones.',
@@ -992,6 +953,9 @@ export const en = {
   'permission.integrations.manage_identity': 'Set up directory connectors',
   'permission.integrations.manage_identity.description':
     'Connect Microsoft Entra ID or Active Directory and choose who is synchronised.',
+  'permission.integrations.manage_trusted_certificates': 'Manage trusted certificates',
+  'permission.integrations.manage_trusted_certificates.description':
+    'Add or remove the CA certificates every outbound connection trusts. Installation admins only, even when a role holds it.',
   'permission.integrations.view': 'See the integrations catalogue',
   'permission.integrations.view.description':
     'See every connector and its status, without changing them.',
@@ -1107,6 +1071,32 @@ export const en = {
     'Read the root cause of problems, which may describe a security weakness.',
   'permission.profile.edit': 'Edit own profile',
   'permission.profile.edit.description': 'Change your own reply signature and time zone.',
+  'permission.purchase_orders.cancel': 'Cancel purchase orders',
+  'permission.purchase_orders.cancel.description':
+    'Cancel a purchase order before anything arrives, with a reason.',
+  'permission.purchase_orders.configure': 'Set purchase order numbering',
+  'permission.purchase_orders.configure.description':
+    'Choose how new purchase orders are numbered: prefix, year and digits, and whether numbering restarts each year. Existing numbers never change.',
+  'permission.purchase_orders.create': 'Raise purchase orders',
+  'permission.purchase_orders.create.description': 'Raise a purchase order as a draft.',
+  'permission.purchase_orders.delete': 'Delete purchase orders',
+  'permission.purchase_orders.delete.description':
+    'Move draft or cancelled purchase orders to the trash and restore them.',
+  'permission.purchase_orders.edit': 'Edit purchase orders',
+  'permission.purchase_orders.edit.description':
+    'Change a draft and its lines, submit it, mark it ordered and close it.',
+  'permission.purchase_orders.match_invoices': 'Accept or dispute invoices',
+  'permission.purchase_orders.match_invoices.description':
+    "Decide invoices that don't match their purchase order: accept the differences or send them back to the vendor, always with a reason. Never an invoice you entered yourself.",
+  'permission.purchase_orders.receive': 'Receive goods against purchase orders',
+  'permission.purchase_orders.receive.description':
+    'Record deliveries against ordered purchase orders: quantities, serial numbers and the site. Software lines become licences.',
+  'permission.purchase_orders.view': 'See purchase orders',
+  'permission.purchase_orders.view.description':
+    'See purchase orders, their lines and their history.',
+  'permission.purchase_orders.view_costs': 'See purchase order prices',
+  'permission.purchase_orders.view_costs.description':
+    'See and set unit prices, line totals, tax and totals. Without it they are never shown or sent.',
   'permission.releases.add_note': 'Add private notes on releases',
   'permission.releases.add_note.description': 'Write staff-only notes on releases.',
   'permission.releases.approve': 'Approve releases',
@@ -1249,6 +1239,18 @@ export const en = {
     'Create and change working calendars, holidays and SLA policies.',
   'permission.sla.view': 'View SLA set-up',
   'permission.sla.view.description': 'See working calendars, holidays and SLA policies.',
+  'permission.software.configure': 'Configure the software catalogue',
+  'permission.software.configure.description':
+    'Keep software manufacturers (and merge them), categories and types.',
+  'permission.software.manage': 'Manage software titles',
+  'permission.software.manage.description':
+    'Add, change and remove software titles, change their type and make suites.',
+  'permission.software.reveal_keys': 'Reveal software licence keys',
+  'permission.software.reveal_keys.description':
+    'See licence keys in clear. Every reveal is recorded in the audit log.',
+  'permission.software.view': 'View the software catalogue',
+  'permission.software.view.description':
+    'See software titles, their manufacturers, categories and types.',
   'permission.surveys.manage': 'Design surveys',
   'permission.surveys.manage.description':
     'Create, edit, publish, enable and retire customer surveys.',
@@ -1295,10 +1297,12 @@ export const en = {
   'permission_module.audit': 'Audit log',
   'permission_module.automation': 'Automation',
   'permission_module.branding': 'Branding',
-  'permission_module.catalog_items': 'Service catalog',
+  'permission_module.catalog_items': 'Service catalogue',
   'permission_module.changes': 'Changes',
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'Configuration',
+  'permission_module.contracts': 'Contracts',
+  'permission_module.cost_centres': 'Cost centres',
   'permission_module.dashboards': 'Dashboards',
   'permission_module.departments': 'Departments',
   'permission_module.files': 'Files',
@@ -1314,6 +1318,7 @@ export const en = {
   'permission_module.people': 'Personal data',
   'permission_module.problems': 'Problems',
   'permission_module.profile': 'Profile',
+  'permission_module.purchase_orders': 'Purchase orders',
   'permission_module.releases': 'Releases',
   'permission_module.reports': 'Reports',
   'permission_module.requests': 'Service requests',
@@ -1321,6 +1326,7 @@ export const en = {
   'permission_module.settings': 'Settings',
   'permission_module.sites': 'Sites',
   'permission_module.sla': 'SLA',
+  'permission_module.software': 'Software',
   'permission_module.surveys': 'Surveys',
   'permission_module.users': 'Users',
   'permission_module.vendors': 'Vendors',
@@ -1364,16 +1370,6 @@ export const en = {
   'readiness_check.session_keys': 'Sign-in keys',
   'readiness_status.not_ready': 'Not ready',
   'readiness_status.ready': 'Ready',
-  'reauth.back': 'Back to SupportX',
-  'reauth.body':
-    'This change needs a recent sign-in. Sign in again in a new window, and the change goes ahead as soon as you are done.',
-  'reauth.close_window': 'You can close this window.',
-  'reauth.confirm': 'Sign in again',
-  'reauth.done_failed': 'We could not confirm it is you. Nothing was changed.',
-  'reauth.done_ok': 'Thank you, you are confirmed.',
-  'reauth.title': 'Confirm it is you',
-  'reauth.waiting':
-    'Finish signing in in the window that opened. This message closes by itself when you are done.',
   'resource_access.add': 'Add rule',
   'resource_access.add_title': 'New rule for {{resource}}',
   'resource_access.all_must_hold': 'A record passes when it matches everything you choose here.',
@@ -1407,69 +1403,6 @@ export const en = {
   'resource_access_criterion.type_ids': 'CI types (and their subtypes)',
   'resource_access_resource.asset': 'Assets',
   'resource_access_resource.ci': 'Configuration items',
-  'role.asset_manager': 'Asset manager',
-  'role.asset_manager.description':
-    'Manages assets, the CMDB, software licences and discovery results for the whole organisation.',
-  'role.asset_manager.scope': 'Every asset',
-  'role.auditor': 'Auditor',
-  'role.auditor.description':
-    'Reads, searches, exports and verifies the audit log and reads access settings; changes nothing.',
-  'role.auditor.scope': 'The audit log, read-only',
-  'role.change_manager': 'Change manager',
-  'role.change_manager.description':
-    'Runs changes from request to review and schedules the change advisory board.',
-  'role.change_manager.scope': 'Every change',
-  'role.department_viewer': 'Department viewer',
-  'role.department_viewer.description':
-    'Sees their own department’s requests in the portal, read-only and without technician details.',
-  'role.department_viewer.scope': 'Their own department',
-  'role.knowledge_manager': 'Knowledge manager',
-  'role.knowledge_manager.description':
-    'Writes, reviews and publishes knowledge articles for the whole organisation.',
-  'role.knowledge_manager.scope': 'All knowledge articles',
-  'role.problem_manager': 'Problem manager',
-  'role.problem_manager.description':
-    'Runs problem management: sees, works, assigns, approves and closes every problem, including its root cause and known errors, and reads the incidents they are about.',
-  'role.problem_manager.scope': 'Every problem',
-  'role.purchase_manager': 'Purchase and contract manager',
-  'role.purchase_manager.description': 'Looks after purchases, vendors and contracts.',
-  'role.purchase_manager.scope': 'Every purchase and contract',
-  'role.release_manager': 'Release manager',
-  'role.release_manager.description':
-    'Runs releases through their stages and assigns the stage roles.',
-  'role.release_manager.scope': 'Every release',
-  'role.report_viewer': 'Report viewer',
-  'role.report_viewer.description':
-    'Reads every incident and request and their reports, without changing anything.',
-  'role.report_viewer.scope': 'Every incident and request, read-only',
-  'role.requester': 'Requester',
-  'role.requester.description':
-    'Raises and follows their own requests and reads the knowledge base.',
-  'role.requester.scope': 'Their own requests',
-  'role.security_admin': 'Security administrator',
-  'role.security_admin.description':
-    'Sign-in and security: single sign-on, passwords, MFA, sessions and invitations; no access to records.',
-  'role.security_admin.scope': 'Sign-in and security settings',
-  'role.service_desk_manager': 'Service desk manager',
-  'role.service_desk_manager.description':
-    'Runs the service desk: every incident and request, the desk’s SLAs, automation, reports and announcements.',
-  'role.service_desk_manager.scope': 'Every desk record',
-  'role.site_admin': 'Site administrator',
-  'role.site_admin.description':
-    'Looks after one site: its incidents and requests, people, assets and announcements.',
-  'role.site_admin.scope': 'One site',
-  'role.team_lead': 'Team lead',
-  'role.team_lead.description':
-    'Works the incidents, requests and problems of their groups and manages only the groups they lead; views changes, assets and the CMDB.',
-  'role.team_lead.scope': 'The groups they lead',
-  'role.technician': 'Technician',
-  'role.technician.description':
-    'Works requests, problems, changes and assets; reads the knowledge base.',
-  'role.technician.scope': 'Their groups and their own records',
-  'role.tenant_admin': 'Tenant administrator',
-  'role.tenant_admin.description':
-    'Full access to everything in the plan, including users, roles and settings.',
-  'role.tenant_admin.scope': 'Everything',
   'roles.col.name': 'Role',
   'roles.col.type': 'Type',
   'roles.col.users': 'Users',
@@ -1931,11 +1864,6 @@ export const en = {
   'service_accounts.owner_help': 'An active technician who answers for this account.',
   'service_accounts.saved': 'Saved.',
   'service_accounts.title': 'Service accounts',
-  'session.idle.body':
-    'You will be signed out in {{time}} because nothing happened for a while. Anything you typed is kept and comes back when you sign in again.',
-  'session.idle.sign_out': 'Sign out now',
-  'session.idle.stay': 'Stay signed in',
-  'session.idle.title': 'Are you still there?',
   'session_client.console': 'Console in a browser',
   'session_client.mobile': 'SupportX app',
   'session_client.portal': 'Portal in a browser',
@@ -2055,10 +1983,6 @@ export const en = {
     'Records of their own groups, records assigned to them, and new unassigned records at their sites.',
   'user_status.active': 'Active',
   'user_status.disabled': 'Disabled',
-  'user_type.requester': 'Requester',
-  'user_type.service': 'Integration',
-  'user_type.technician': 'Technician',
-  'user_type.vendor_support': 'Extravis support',
   'users.any': 'Any',
   'users.col.email': 'Email',
   'users.col.last_login': 'Last sign-in',

@@ -164,6 +164,9 @@ export const en = {
     'Limit it to these sites; a site with its own policies checks them first.',
   'sla.policy.field.targets': 'Targets',
   'sla.policy.field.unit': 'Unit',
+  'sla.policy.follows_resolution': 'Uses the resolution target’s calendar: {{calendar}}.',
+  'sla.policy.follows_site': 'There is no resolution target, so the site’s calendar is used.',
+  'sla.policy.same_as_resolution': 'Same as resolution',
   'sla.reapply.confirm_body':
     'Each open record on an older version is recalculated from its start, and a target already passed is breached at once. Each record gets a history entry.',
   'sla.reapply.confirm_count_one':
@@ -185,7 +188,7 @@ export const en = {
   'sla.reapply.running': 'Re-applying: {{processed}} of {{total}}',
   'sla.reapply.start': 'Re-apply to open records',
   'sla.reapply.title': 'Open records',
-  'sla.settings.item_policy_wins': "The catalog item's SLA wins over conditions",
+  'sla.settings.item_policy_wins': "The catalogue item's SLA wins over conditions",
   'sla.settings.item_policy_wins_help':
     "Off: a policy whose conditions match wins, and the item's SLA applies only when none does.",
   'sla.settings.merge_takes_strictest': 'Merging takes the earlier due date',
@@ -265,7 +268,7 @@ export const en = {
   'sla_calendar_source.fixed': 'A fixed calendar',
   'sla_calendar_source.group': 'Support group calendar',
   'sla_calendar_source.site': 'Site calendar',
-  'sla_chosen_by.catalog_item': "The catalog item's SLA",
+  'sla_chosen_by.catalog_item': "The catalogue item's SLA",
   'sla_chosen_by.conditions': 'A policy whose conditions matched',
   'sla_chosen_by.default': 'The default policy',
   'sla_holiday_origin.copy': 'Copied from last year',

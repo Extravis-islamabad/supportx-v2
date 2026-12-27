@@ -26,6 +26,8 @@ const base: Omit<CatalogItem, 'id' | 'names' | 'kind'> = {
   template_id: null,
   audience: 'everyone',
   status: 'published',
+  unpublished: false,
+  published_version: null,
   enabled: true,
   publish_at: null,
   retire_at: null,
@@ -371,6 +373,21 @@ describe('portal catalog', () => {
     expect(await screen.findByTestId(`portal-cat-item-${ITEM}`)).toBeDefined();
   });
 
+  it('a search that finds nothing says so and offers to report an issue', async () => {
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items/search': { body: [] } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('portal-cat-search'), {
+      target: { value: 'zz-nothing' },
+    });
+    const empty = await screen.findByTestId('portal-cat-no-match');
+    expect(empty.textContent).toContain('Try other words');
+    fireEvent.click(within(empty).getByTestId('portal-cat-report'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/requests/new');
+    });
+  });
+
   it('an item shows its description before the form and sends only the requester’s answers', async () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     const fake = api({
@@ -397,6 +414,28 @@ describe('portal catalog', () => {
       answers: { account: 'sara@demo.test' },
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+
+  it('QA 12-13 P-09: Cancel leaves at once when nothing was typed, and asks first when it was', async () => {
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    api({ [`GET /api/v1/catalog/items/${ITEM}`]: { body: reset } });
+    render(<App />);
+    // The lazy item route and the item's read can pass the default 1 s on a busy runner (#985's
+    // ready run): the first render gets 5 s.
+    fireEvent.click(await screen.findByTestId('portal-cat-cancel', {}, { timeout: 5000 }));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/catalog');
+    });
+
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    const subject = await screen.findByTestId('portal-cat-subject', {}, { timeout: 5000 });
+    fireEvent.change(subject, { target: { value: 'Locked out again' } });
+    fireEvent.click(screen.getByTestId('portal-cat-cancel'));
+    const dialog = await screen.findByRole('dialog');
+    expect(window.location.pathname).toBe(`/catalog/items/${ITEM}`); // still here, asked first
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(window.location.pathname).toBe(`/catalog/items/${ITEM}`);
   });
 
   it('Haider 2026-11-10 (F): the item says what is included and who approves; Cancel then Send, Send says why it is off', async () => {
@@ -428,14 +467,52 @@ describe('portal catalog', () => {
     expect(screen.getByTestId('portal-cat-delivery').textContent).toBe(
       'Usually delivered within 4 working hours',
     );
+    // R-13: what to expect sits in its own panel beside the form, ending with what happens next.
+    const context = screen.getByTestId('portal-cat-context');
+    expect(within(context).getByTestId('portal-cat-delivery')).toBeDefined();
+    expect(within(context).getByTestId('portal-cat-next').textContent).toContain(
+      'What happens next',
+    );
     const footer = screen.getByTestId('portal-cat-footer');
-    const buttons = [...footer.querySelectorAll('button')].map((b) =>
-      b.getAttribute('data-testid'),
-    );
+    const buttons = [...footer.querySelectorAll('button')]
+      .map((b) => b.getAttribute('data-testid'))
+      .filter((id) => !id?.startsWith('portal-cat-missing-'));
     expect(buttons).toEqual(['portal-cat-cancel', 'portal-cat-send']);
-    expect(screen.getByTestId('portal-cat-why').textContent).toBe(
-      'Answer the questions marked as required.',
-    );
+    // R-14 (Haider 12-17): the notice names what is missing, and each name goes to its field.
+    const why = screen.getByTestId('portal-cat-why');
+    expect(why.textContent).toContain('Still needed:');
+    const missing = within(why).getByTestId('portal-cat-missing-account');
+    expect(missing.textContent).toBe('Which account');
+    fireEvent.click(missing);
+    expect(document.activeElement?.id).toBe('sr-q-account');
+  });
+
+  it('G7: an item card shows its summary on up to two lines, the whole text kept for readers', async () => {
+    const long = {
+      ...reset,
+      summaries: {
+        en: 'Work from outside the office over a secure connection, with the same apps and files as at your desk.',
+      },
+    };
+    window.history.pushState({}, '', '/catalog');
+    api({ 'GET /api/v1/catalog/items': { body: [long, printer] } });
+    render(<App />);
+    // A first render: 5 s under a loaded run (as P-09).
+    const summary = await screen.findByTestId(`portal-cat-summary-${ITEM}`, {}, { timeout: 5000 });
+    expect(summary.textContent).toBe(long.summaries.en); // all of it, never cut in the page
+    // The two-line limit is the card's own CSS clamp, never antd's timing-dependent ellipsis
+    // (which flipped under CI load, #1006). jsdom drops `-webkit-line-clamp` (a property it
+    // does not know), so the box and overflow that the clamp needs are what is checked here.
+    expect(summary.style.display).toBe('-webkit-box');
+    expect(summary.style.getPropertyValue('-webkit-box-orient')).toBe('vertical');
+    expect(summary.style.overflow).toBe('hidden');
+    expect(summary.className).not.toContain('ant-typography-ellipsis');
+    // QA-1221-3: the tenant's text reads in its own direction inside the page's (an English
+    // summary on an Arabic page keeps its full stop at its end); the block keeps its alignment.
+    const own = summary.querySelector('bdi');
+    expect(own?.getAttribute('dir')).toBe('auto');
+    expect(own?.textContent).toBe(long.summaries.en);
+    expect(summary.getAttribute('dir')).toBeNull();
   });
 
   it('QA6-PRT-01: category tiles show their icon and item count; items show their icon', async () => {

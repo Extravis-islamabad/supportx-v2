@@ -47,6 +47,7 @@ import { ProblemList } from './ProblemList';
 import { useAutomationAccess } from './automationTypes';
 import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 import { TableRegion } from '../../../TableRegion';
+import { stateHelp } from './stateHelp';
 
 type TriggerEvent = TriggerOut['events'][number];
 // The order the editor lists events in (lane A's nit): the life of a record, not the alphabet.
@@ -480,6 +481,7 @@ function TriggerEditor({
                 edit({ conditions });
               }}
               allowOp={triggerOp}
+              recordType={recordType}
             />
           </Form.Item>
           <Form.Item
@@ -516,7 +518,7 @@ function TriggerEditor({
             <Form.Item
               label={t('automation.field_state')}
               validateStatus={issues.status('state')}
-              extra={t('automation.field_state.help')}
+              extra={t(stateHelp(draft.state))}
             >
               <Select
                 value={draft.state}

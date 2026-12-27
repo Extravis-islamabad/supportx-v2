@@ -1,4 +1,4 @@
-import { App as AntApp, ConfigProvider, theme as antdTheme } from 'antd';
+import { App as AntApp, ConfigProvider, Grid, theme as antdTheme } from 'antd';
 import dayjs from 'dayjs';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import 'dayjs/locale/ar';
@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { isRtlLocale, LabelsProvider, type Locale } from '@supportx/labels';
 
 import { ANT_LOCALES } from './antdLocales';
+import { TABLE_FADE_CSS } from './tableFade';
 import { fontFaces, type UrduScript } from './fonts/fonts';
 import {
   AppearanceContext,
@@ -74,6 +75,9 @@ function useFavicon(brand: Branding): void {
 // A table wider than the screen scrolls inside its own box, never the page (QA BUG-03, 390 px).
 const PAGE_CSS =
   'html { scrollbar-gutter: stable; } body { margin: 0; } ' +
+  // A record's ID that opens it reads as a link: underlined on hover and keyboard focus
+  // (QA-1223-4: "I can't click any problem"). Its colour is the theme's link colour, set inline.
+  '.sx-record-link:hover, .sx-record-link:focus-visible { text-decoration: underline; } ' +
   // Messages hold text only: clicks pass through to the page header under them, and resting
   // the pointer there no longer keeps them open (QA10-P4-19). Notifications keep their close.
   '.ant-message .ant-message-notice-content { pointer-events: none; } ' +
@@ -95,14 +99,19 @@ const PAGE_CSS =
   // Text for screen readers only (a name where the screen shows initials or an icon).
   '.sx-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; ' +
   'clip: rect(0 0 0 0); white-space: nowrap; } ' +
-  // An in-place edit button (template A): out of sight until it has keyboard focus.
-  '.sx-edit-trigger { position: absolute; width: 1px; height: 1px; overflow: hidden; ' +
-  'clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; background: none; } ' +
-  '.sx-edit-trigger:focus-visible { position: static; width: auto; height: auto; overflow: visible; ' +
-  'clip: auto; margin-inline-start: 6px; cursor: pointer; color: inherit; } ' +
+  // An in-place edit (template A; QA 12-14 R5-UX-13): the value's pencil, at its end. Shown on
+  // hover and while anything in the value has focus, and always where there is no hover
+  // (touch); at rest the value's light edge (EditableValue) says it can be edited.
+  '.sx-edit-trigger { border: 0; padding: 0 2px; background: none; cursor: pointer; ' +
+  'color: inherit; opacity: 0; flex: none; line-height: 1; } ' +
+  '.sx-editable:hover .sx-edit-trigger, .sx-editable:focus-within .sx-edit-trigger { opacity: 1; } ' +
+  '@media (hover: none), (pointer: coarse) { .sx-edit-trigger { opacity: 1; } } ' +
   // No space before a label's colon (en typography; D-147 polish).
   '.ant-descriptions-item-label::after { margin-inline-start: 0 !important; } ' +
   '.ant-table-content { overflow-x: auto; } ' +
+  // A table that scrolls sideways fades out at the edge its rows go under, in the table's own
+  // colour (--sx-table-fade, set from the theme), in both directions (tableFade.ts).
+  TABLE_FADE_CSS +
   // Printing a record (WP-044c S1): the page's content only, without the navigation, the
   // header, the actions and anything marked not for print.
   '@media print { .ant-layout-sider, .ant-layout-header, [data-sx-no-print], ' +
@@ -253,27 +262,40 @@ export function AppearanceProvider({
     }),
     [mode, direction, locale, brand, setBranding, urduScript, textScale, digits, dates, setDates],
   );
+  // Touch targets stay 40 px+ on phones in every app (R-03, the coordinator 12-21): the dense
+  // console scale is for a mouse; below `md` (as AppShell decides a phone) controls are the
+  // comfortable scale at the large size.
+  const screens = Grid.useBreakpoint();
+  const phone = screens.md === false && (screens.xs === true || screens.sm === true);
+  const shownDensity: Density = phone ? 'comfortable' : density;
   const themeConfig = useMemo(
-    () => buildTheme(mode, brand, locale, density, textScale, urduScript),
-    [mode, brand, locale, density, textScale, urduScript],
+    () => buildTheme(mode, brand, locale, shownDensity, textScale, urduScript),
+    [mode, brand, locale, shownDensity, textScale, urduScript],
   );
   // The page itself takes the theme, not only Ant Design's boxes: the background behind
   // everything (the loading screen, a short page) and the browser's own parts, its scrollbars
   // and form controls (QA 2026-11-12 V-01: a white splash in dark; V-02: a white scrollbar strip).
-  const pageBackground = useMemo(
-    () => antdTheme.getDesignToken(themeConfig).colorBgLayout,
-    [themeConfig],
-  );
+  const { pageBackground, tableBackground } = useMemo(() => {
+    const token = antdTheme.getDesignToken(themeConfig);
+    return { pageBackground: token.colorBgLayout, tableBackground: token.colorBgContainer };
+  }, [themeConfig]);
   useEffect(() => {
     document.documentElement.style.colorScheme = mode === 'dark' ? 'dark' : 'light';
     document.body.style.background = pageBackground;
-  }, [mode, pageBackground]);
+    // The colour a wide table fades into at its scrolling edge (R5-UX-18).
+    document.documentElement.style.setProperty('--sx-table-fade', tableBackground);
+  }, [mode, pageBackground, tableBackground]);
 
   return (
     <AppearanceContext.Provider value={appearance}>
       <style>{fontFaces(urduScript) + PAGE_CSS}</style>
       <LabelsProvider locale={locale}>
-        <ConfigProvider direction={direction} locale={ANT_LOCALES[locale]} theme={themeConfig}>
+        <ConfigProvider
+          direction={direction}
+          locale={ANT_LOCALES[locale]}
+          theme={themeConfig}
+          componentSize={phone ? 'large' : undefined}
+        >
           {/* Messages start below the header, never over its search field (UI pass 2, agreed
               with lane B); the header grows with the text size. Notifications stay top-right. */}
           <AntApp

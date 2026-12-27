@@ -5,9 +5,11 @@ import {
   TagOutlined,
 } from '@ant-design/icons';
 import { Select } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
+  stagedKeys,
   useAssignStaged,
   useChangeDetails,
   useIncidentAssignees,
@@ -16,38 +18,27 @@ import {
 } from '@supportx/api-client';
 import {
   ChipValue,
-  FormProblem,
+  InlineField,
   PersonValue,
   PropertiesPanel,
   PropertyList,
-  useFormProblem,
   ToneTag,
   useAppearance,
   useDateTime,
   useLabel,
   type PropertyItem,
-  type Tone,
 } from '@supportx/ui';
 
 import { StatusSlaCard } from '../incidents/RecordGlance';
 import { personName } from '../incidents/labels';
 import { riskTone } from './labels';
-import { listValueName, statusName } from '../staged/labels';
+import { listValueName, statusName, statusTone } from '../staged/labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 
 /**
  * The change's properties on the end side (template A): where it is, what kind it is, its risk
  * and its people. Only the fields that hold a value (D-155); editing stays in the tabs.
  */
-// A staged status's tone from its fixed meaning (open, waiting, resolved, finished).
-const CATEGORY_TONES: Record<string, Tone> = {
-  open: 'info',
-  paused: 'warning',
-  resolved: 'success',
-  closed: 'default',
-  canceled: 'default',
-};
-
 export function ChangeProperties({
   change,
   awaitingApproval = false,
@@ -75,6 +66,16 @@ export function ChangeProperties({
         )
       : null;
   const assignable = change.operations.find((o) => o.action === 'assign')?.allowed === true;
+  const assign = useAssignStaged('changes');
+  const queryClient = useQueryClient();
+  // The version after a refetch (a conflict's "keep mine" saves on top of it).
+  const reloadVersion = async () => {
+    await queryClient.invalidateQueries({ queryKey: stagedKeys('changes').detail(change.id) });
+    return (
+      queryClient.getQueryData<{ version: number }>(stagedKeys('changes').detail(change.id))
+        ?.version ?? null
+    );
+  };
   const items: PropertyItem[] = [
     {
       key: 'path',
@@ -116,14 +117,43 @@ export function ChangeProperties({
       key: 'owner',
       label: t('work_item_role.change_owner'),
       // Set here (QA P5-05: the Roles tab sent people to this panel, which had no control).
-      content: assignable ? (
-        <OwnerPicker change={change} />
-      ) : change.technician_id ? (
-        <PersonValue
-          name={person(change.technician_id)}
-          email={change.people[change.technician_id]?.email}
-        />
-      ) : null,
+      // Edited in place like every other panel value (R5-UX-13/22: it was the one live select
+      // among display-only values), through the change's assign action.
+      content: (
+        <InlineField<string | null>
+          field="technician_id"
+          label={t('work_item_role.change_owner')}
+          value={change.technician_id}
+          version={change.version}
+          testIdPrefix="change-panel"
+          empty={change.technician_id === null}
+          save={
+            assignable
+              ? (changes, version) =>
+                  assign.mutateAsync({
+                    id: change.id,
+                    version,
+                    groupId: change.group_id,
+                    technicianId: (changes.technician_id as string | null) ?? null,
+                  })
+              : undefined
+          }
+          reload={reloadVersion}
+          conflictLabel={(name) => t(`work_item.field.${name}`)}
+          control={({ value, set, id }) => (
+            <OwnerSelect change={change} id={id} value={value} onChange={set} />
+          )}
+        >
+          {change.technician_id ? (
+            <PersonValue
+              name={person(change.technician_id)}
+              email={change.people[change.technician_id]?.email}
+            />
+          ) : (
+            t('staged.roles.nobody')
+          )}
+        </InlineField>
+      ),
       filled: assignable || Boolean(change.technician_id),
     },
     {
@@ -153,11 +183,7 @@ export function ChangeProperties({
               item={change}
               statusTag={
                 <ToneTag
-                  tone={
-                    awaitingApproval
-                      ? 'warning'
-                      : (CATEGORY_TONES[change.status_category] ?? 'default')
-                  }
+                  tone={statusTone(change.status_category, awaitingApproval)}
                   testId="change-glance-status"
                 >
                   {statusName(t, change.status)}
@@ -179,48 +205,46 @@ export function ChangeProperties({
 }
 
 /** The change owner: someone from the change's group, as its assign offers (REQ-CHG-034). */
-function OwnerPicker({ change }: { change: Change }) {
+function OwnerSelect({
+  change,
+  id,
+  value,
+  onChange,
+}: {
+  change: Change;
+  id: string;
+  value: string | null;
+  onChange: (next: string | null) => void;
+}) {
   const t = useLabel();
   const hidden = useHiddenPersonLabel();
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const people = useIncidentAssignees(change.group_id, search, open, 'changes');
-  const assign = useAssignStaged('changes');
-  const problem = useFormProblem();
-  const current = change.technician_id ?? undefined;
   const options = new Map<string, string>();
-  if (current !== undefined) options.set(current, personName(change.people, current, hidden));
+  if (change.technician_id !== null)
+    options.set(change.technician_id, personName(change.people, change.technician_id, hidden));
   for (const p of people.data ?? []) options.set(p.id, p.display_name);
   return (
-    <>
-      <Select
-        showSearch
-        allowClear
-        filterOption={false}
-        size="small"
-        // The value column's width (QA 12-13: a 200 px minimum ran past the panel's edge).
-        style={{ width: '100%', minWidth: 0 }}
-        aria-label={t('work_item_role.change_owner')}
-        placeholder={t('staged.roles.nobody')}
-        value={current}
-        onOpenChange={setOpen}
-        onSearch={setSearch}
-        loading={people.isFetching}
-        options={[...options].map(([value, label]) => ({ value, label }))}
-        data-testid="change-owner"
-        onChange={(technician: string | undefined) => {
-          assign.mutate(
-            {
-              id: change.id,
-              version: change.version,
-              groupId: change.group_id,
-              technicianId: technician ?? null,
-            },
-            { onError: problem.show },
-          );
-        }}
-      />
-      <FormProblem problem={problem} />
-    </>
+    <Select
+      id={id}
+      showSearch
+      allowClear
+      filterOption={false}
+      size="small"
+      // The value column's width (QA 12-13: a 200 px minimum ran past the panel's edge).
+      style={{ width: '100%', minWidth: 0 }}
+      aria-label={t('work_item_role.change_owner')}
+      placeholder={t('staged.roles.nobody')}
+      value={value ?? undefined}
+      onOpenChange={setOpen}
+      onSearch={setSearch}
+      loading={people.isFetching}
+      options={[...options].map(([key, label]) => ({ value: key, label }))}
+      data-testid="change-owner"
+      onChange={(next: string | undefined) => {
+        onChange(next ?? null);
+      }}
+    />
   );
 }

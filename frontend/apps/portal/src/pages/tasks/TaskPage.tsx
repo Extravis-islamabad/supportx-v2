@@ -24,7 +24,7 @@ import {
 
 import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
-import { MY_TASKS_CHANGED } from './MyTasksPage';
+import { MY_TASKS_CHANGED } from '../../portalEvents';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 
 type TaskField = NonNullable<PortalTask['fields']>[number];

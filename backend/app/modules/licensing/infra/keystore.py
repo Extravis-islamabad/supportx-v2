@@ -38,9 +38,13 @@ HEAD_FIELD = "chain_head"
 STAMP_FIELD = "licence_stamp"  # the accepted licence's order stamp (S2b-3; lane C's anti-rollback)
 MAX_FIELD_BYTES = 512  # a seal or a chain head is short; anything larger is not ours
 
+# `field_missing`: the key Secret is there but its key field is absent or empty (deployment.md's
+# rebind deletes only the field). `corrupt`: the field holds something that is not a 32-byte
+# base64 key: never ours to replace, so never "gone".
 ReadError = Literal[
-    "missing", "forbidden", "timeout", "unreachable", "bad_answer", "bad_name", "exists", "conflict"
-]
+    "missing", "field_missing", "corrupt", "forbidden", "timeout", "unreachable", "bad_answer",
+    "bad_name", "exists", "conflict",
+]  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -89,11 +93,13 @@ class SecretStore:
         if data is None:
             return KeyRead(None, error)
         encoded = data.get(KEY_FIELD)
+        if encoded is None or encoded == "":
+            return KeyRead(None, "field_missing")
         try:
             key = base64.b64decode(encoded, validate=True) if isinstance(encoded, str) else b""
         except (binascii.Error, ValueError):
-            return KeyRead(None, "bad_answer")
-        return KeyRead(key, None) if len(key) == KEY_LENGTH else KeyRead(None, "bad_answer")
+            return KeyRead(None, "corrupt")
+        return KeyRead(key, None) if len(key) == KEY_LENGTH else KeyRead(None, "corrupt")
 
     async def read_seal(self) -> SealRead:
         """The seal Secret's fields."""

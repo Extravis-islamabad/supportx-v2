@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Profile = Literal["dev", "test", "production"]
@@ -50,6 +50,20 @@ PORTAL_CLIENT_UUID = uuid.UUID("b54a904d-5704-4fca-85ac-b41fa0814172")
 # internal ID; `make keycloak-dev-sync` adds it to an older dev realm with the same ID.
 DEV_QUICK_SIGN_IN_CLIENT_ID = "supportx-quick-sign-in"
 DEV_QUICK_SIGN_IN_CLIENT_UUID = uuid.UUID("41dd38b4-1b6e-4477-813b-de9079909fd4")
+
+
+class PickupFolder(BaseModel):
+    """One folder an operator lets a tenant's folder sources read (D-248; ADR-059).
+
+    `path` is relative to `import_pickup_root`; discovery checks the list (no climbing, no
+    overlap between folders, one name per tenant) and refuses to use a list that fails.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(min_length=1, max_length=60)
+    tenant: uuid.UUID
+    path: str = Field(min_length=1, max_length=1024)
 
 
 class Settings(BaseSettings):
@@ -185,10 +199,25 @@ class Settings(BaseSettings):
     # (cloud metadata), multicast and unspecified addresses stay closed whatever is listed.
     egress_allow: list[str] = Field(default_factory=list)
     egress_extra_ports: list[int] = Field(default_factory=list)
+    # Folder pickup (D-248): files an operator lets arrive on the server, for import sources with
+    # the `folder` connector. Only the operator sets these (Helm `imports.pickup`), never a tenant:
+    # a source names one of its tenant's folders and never a path. No folders listed, nothing is
+    # offered (configuration, never a deployment-mode branch). The root is mounted read-only by
+    # default; `archive` moves imported files into `.archive/<day>/` only on a writable mount.
+    import_pickup_root: str | None = None
+    import_pickup_folders: list[PickupFolder] = Field(default_factory=list)
+    import_pickup_settle_seconds: int = Field(default=60, ge=10, le=3600)
+    import_pickup_per_day: int = Field(default=50, ge=1, le=1000)
+    import_pickup_archive: bool = False
     # Several tenants share this installation's realm (the SaaS cell, WP-014d). A security guard,
     # not a feature switch (D-098): single sign-on may then route only email domains whose
     # ownership the tenant proved. Off for single-tenant installations (on-prem, D-070).
     multi_tenant: bool = False
+    # The organisation that runs this installation (D-250, Haider 12-25): on a multi-tenant
+    # installation only its tenant admins change installation-wide settings in the console (the
+    # trusted CA certificates). Unset there: operator commands on the server only. A single-tenant
+    # installation needs none (its one organisation is the installation's).
+    home_tenant_id: uuid.UUID | None = None
     # Vendor support grants (WP-057 S4c, D-173): an engineer's address must be at one of these
     # domains (or a subdomain), checked on the real address. Each grant's account gets a
     # plus-address of it (name+sx-<grant>@domain), so every domain listed here must accept
@@ -279,6 +308,12 @@ class Settings(BaseSettings):
     relay_poll_interval_seconds: float = Field(default=2.0, gt=0, le=60)
     relay_publish_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     outbox_retention_hours: int = Field(default=72, ge=1)
+    # ADR-061 §10 B6: an import's uploaded file (raw personal data) is deleted this many days
+    # after its run ends; a row left in review expires (unreviewed) after this many days; a run
+    # and its kept rows go after this many days.
+    imports_file_retention_days: int = Field(default=30, ge=1, le=3650)
+    imports_review_days: int = Field(default=90, ge=1, le=3650)
+    imports_run_retention_days: int = Field(default=365, ge=30, le=3650)
     outbox_purge_interval_seconds: int = Field(default=3600, ge=10)
     # Consumer idempotency records (processed_events) are kept this long, then the relay deletes
     # them (WP-012). Never below 7 days, the event stream's maximum age: a redelivery could still
@@ -387,6 +422,11 @@ class Settings(BaseSettings):
     # licensing.entitlement.changed event, the TTL only bounds staleness if an event is lost.
     entitlement_cache_ttl_seconds: int = Field(default=300, ge=0, le=86400)
 
+    # Release flags (ADR-058, §16.1): which unfinished work is shown yet, as a JSON object of
+    # {code: bool} from the Helm value `releaseFlags`. Never licensing, never deployment-mode
+    # branching; codes the registry doesn't know are ignored (app/shared/release_flags).
+    release_flags: dict[str, bool] = Field(default_factory=dict)
+
     # Realtime (WP-011, docs/architecture/realtime.md). The API signs Centrifugo connection and
     # subscription tokens with `centrifugo_token_secret` (HS256, same key Centrifugo verifies);
     # the fan-out worker and revocation call Centrifugo's server API at `centrifugo_api_url`.
@@ -481,11 +521,20 @@ class Settings(BaseSettings):
     # The dev-only key the personas' authenticator secrets are derived from (D-151): in the dev
     # .env only, never committed, never logged or shown.
     showcase_totp_key: SecretStr | None = None
+    # D-242: the second demo tenant's (Northwind Islamic Bank, bank.localhost) persona password and
+    # TOTP key, under the same dev-only rules. Optional even with the quick sign-in on: without
+    # both, the bank's personas are simply not offered (never the showcase's key instead).
+    bank_password: SecretStr | None = None
+    bank_totp_key: SecretStr | None = None
     # The quick sign-in's own dev-only Keycloak client (D-200): only the dev realm file has it,
     # and only it allows the password grant (the console and portal never do). Its secret is the
     # dev .env's (make dev-init), never committed. Refused outside the dev profile.
     dev_quick_sign_in_client_id: str = DEV_QUICK_SIGN_IN_CLIENT_ID
     dev_quick_sign_in_client_secret: SecretStr | None = None
+    # D-245 (Haider 12-25): the QA tenants, an explicit list of non-production tenant IDs, never
+    # matched by name. Only these may turn the quick sign-in on (each its own audited switch).
+    # Dev profile only, like the quick sign-in itself; the chart refuses to render it.
+    qa_tenant_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _signature_ages_in_order(self) -> Self:
@@ -512,6 +561,12 @@ class Settings(BaseSettings):
                 f"stack only: not with the {self.profile} profile (D-151)"
             )
             raise ValueError(msg)
+        if self.profile != "dev" and (self.bank_totp_key or self.bank_password):
+            msg = (
+                "SUPPORTX_BANK_PASSWORD and SUPPORTX_BANK_TOTP_KEY are for the local dev stack "
+                f"only: not with the {self.profile} profile (D-151, D-242)"
+            )
+            raise ValueError(msg)
         if self.profile != "dev" and (
             self.dev_quick_sign_in_client_secret is not None
             or self.dev_quick_sign_in_client_id != DEV_QUICK_SIGN_IN_CLIENT_ID
@@ -519,6 +574,12 @@ class Settings(BaseSettings):
             msg = (
                 "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID and SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET "
                 f"are for the local dev stack only: not with the {self.profile} profile (D-200)"
+            )
+            raise ValueError(msg)
+        if self.profile != "dev" and self.qa_tenant_ids:
+            msg = (
+                "SUPPORTX_QA_TENANT_IDS is for the local dev stack only: not with the "
+                f"{self.profile} profile (D-245)"
             )
             raise ValueError(msg)
         if self.dev_quick_sign_in_client_id in {

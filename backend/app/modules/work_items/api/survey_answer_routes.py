@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from app.core.authorization import public_route, require_signed_in
 from app.core.database import Database, TenantSession, get_database
 from app.core.entitlements import entitlement_exempt
-from app.core.errors import Conflict, ReadOnlyMode
+from app.core.errors import ReadOnlyMode
 from app.core.tenancy import TenantContext
 from app.modules import licensing
 from app.modules.identity_access import Subject
@@ -90,6 +90,7 @@ class SurveyShownOut(BaseModel):
     language: str
     name: str
     intro: str
+    thanks: str = Field(description="Shown once answered (ADM-072); empty: the screen's own words.")
     scale: list[SurveyChoiceOut]
     questions: list[SurveyQuestionOut]
 
@@ -146,11 +147,20 @@ async def pending_surveys(
 
 @portal_router.post("/{invite_id}/answer", summary="Answer one of your surveys", status_code=204)
 async def answer_survey(
-    invite_id: uuid.UUID, body: SurveyAnswerIn, session: TenantSession, subject: SignedIn
+    invite_id: uuid.UUID,
+    body: SurveyAnswerIn,
+    session: TenantSession,
+    subject: SignedIn,
+    language: Annotated[str, Query(max_length=5, description="For the survey's own words.")] = "en",
 ) -> None:
-    """Once; another person's survey reads as not found."""
+    """Once; another person's survey reads as not found. A closed one says so in its own words."""
     await service.answer(
-        session, invite_id, body.answers, channel="portal", requester_id=subject.user_id
+        session,
+        invite_id,
+        body.answers,
+        channel="portal",
+        requester_id=subject.user_id,
+        language=_language(language),
     )
 
 
@@ -169,8 +179,8 @@ async def peek(
     tenant_id = await GUARD.tenant(request, response, database, payload.tenant)
     async with database.tenant_session(TenantContext(tenant_id)) as session:
         invite = await service.invite_for_token(session, payload.token)
-        if invite.answered_at is not None:
-            raise Conflict(code=service.ANSWERED)
+        if invite.answered_at is not None:  # in the survey's own words when it has some (ADM-072)
+            await service.refuse_answered(session, invite, _language(payload.language))
         found = await service.render_invite(session, invite, _language(payload.language))
         return SurveyLinkOut(
             survey=SurveyShownOut.model_validate(found.survey), expires_at=invite.expires_at
@@ -198,7 +208,14 @@ async def answer_by_link(
         if not state.allows_writes:  # the gate's own refusal and reason (licensing's codes)
             reason = state.reason.value if state.reason is not None else "no_entitlement"
             raise ReadOnlyMode(params={"reason": reason})
-        await service.answer(session, invite.id, payload.answers, channel="mail", requester_id=None)
+        await service.answer(
+            session,
+            invite.id,
+            payload.answers,
+            channel="mail",
+            requester_id=None,
+            language=_language(payload.language),
+        )
 
 
 __all__ = ["portal_router", "public_router"]

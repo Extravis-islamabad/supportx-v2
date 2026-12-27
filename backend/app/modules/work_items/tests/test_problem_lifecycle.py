@@ -1,4 +1,4 @@
-"""The problem life cycle (WP-044a s1; REQ-PRB-023, Appendix A; no I/O)."""
+"""The problem life cycle (WP-044a s1; partial REQ-PRB-023, Appendix A; no I/O)."""
 
 import pytest
 
@@ -47,6 +47,9 @@ def test_the_appendix_statuses_and_categories() -> None:
     assert life.statuses["merged"].system  # set by merge only
 
 
+# partial REQ-PRB-058: covers criteria 1; missing: AC1 only at domain level (cancel transition
+#   reason_mode is required), no API refusal asserted; AC2 (move incidents to another problem on
+#   cancel) not asserted
 def test_the_appendix_transitions() -> None:
     life = problem_lifecycle()
 

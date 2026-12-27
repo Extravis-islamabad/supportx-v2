@@ -190,8 +190,26 @@ button per Showcase Company persona, so a browser-driving QA run signs in with o
    `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` in `deploy/compose/.env` (only if it has none; never
    shown), switches the quick sign-in on in `backend/.env` with that client secret, and runs
    `make keycloak-dev-sync` (below).
-3. `make showcase-seed`: adds the personas and enrols their authenticators.
-4. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
+3. `make showcase-seed`: adds the personas and enrols their authenticators. (`make
+   dev-quick-sign-in` runs it, and then `make qa-tenants`.)
+4. `make qa-tenants` (D-245): the showcase and the bank, when seeded, become **QA tenants** by ID
+   (`SUPPORTX_QA_TENANT_IDS` in `backend/.env`, a JSON list) and each one's own quick sign-in
+   switch is turned on, audited. `make qa-tenants TENANTS=showcase` names just one.
+5. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
+
+**Moving an existing stack past D-245 (a stack-move step):** after pulling main with D-245 part 1,
+the stack's quick sign-in is **off for every tenant** (no tenant is on the QA list yet, and every
+switch starts off). Run `make qa-tenants` once (it needs the tenants seeded), then restart the API
+(`make backend-dev`); `/dev/sign-in` offers the personas again. On the shared stack and the test
+VM, the coordinator runs it.
+
+**D-245 (Haider 12-25):** only a tenant on the QA list may have the quick sign-in, and only while
+its own switch is on (off by default). An admin switches it on the tenant's **Sign-in and
+security** page ("Quick sign-in (QA only)"), shown on the dev stack only; every switch is in the
+audit log. Switched off, `/dev/sign-in` shows no persona for that tenant at all: that is how the
+live 8 Jan demo hides the bank's. A quick sign-in session shows a **Demo session** tag in the
+header. Until D-245's second part, the personas' passwords and keys still sit in `.env` files on
+dev stacks; they move into the encrypted store next.
 
 How it works:
 - Each button signs the persona in through Keycloak (the password grant) and then the normal
@@ -202,7 +220,15 @@ How it works:
 - The second step's code comes from the persona's authenticator secret, derived from
   `SHOWCASE_TOTP_KEY`.
 - Every quick sign-in is in the audit log ("Signed in with the dev quick sign-in").
-- It works only from `localhost` and only for the showcase tenant.
+- It works only from this machine (loopback, nothing forwarded), and each host offers only its
+  own tenant's personas, from a fixed list: `localhost` and `showcase.localhost` the showcase's,
+  `bank.localhost` Northwind Islamic Bank's (D-242). A persona is refused on another tenant's host.
+- **Northwind Islamic Bank (D-242):** `make dev-quick-sign-in` also puts a random `BANK_PASSWORD`
+  and `BANK_TOTP_KEY` in `deploy/compose/.env` (only if empty; never shown) and copies them into
+  `backend/.env` as `SUPPORTX_BANK_PASSWORD` and `SUPPORTX_BANK_TOTP_KEY`. Then `make bank-seed`
+  adds the bank's seven console personas and enrols them from the bank's own key, and
+  <http://bank.localhost:5173/dev/sign-in> shows their buttons after an API restart. Without both
+  bank settings the bank host offers nothing (never the showcase's key).
 - **Every persona refused with `mfa_not_used`?** The realm has no `amr` references yet: a freshly
   imported or reset dev realm gets them only from `make keycloak-identity` (the sign-in steps'
   `amr` values and the app clients' `amr` mapper). Run it after any realm import or reset. A

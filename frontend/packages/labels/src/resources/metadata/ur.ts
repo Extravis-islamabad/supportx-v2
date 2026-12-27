@@ -54,6 +54,8 @@ export const ur: LabelResource = {
   'custom_fields.currency_help': 'تین حرفی کوڈ، جیسے USD، SAR یا PKR۔',
   'custom_fields.default': 'ابتدائی قدر',
   'custom_fields.default_help': 'نئے واقعات میں بھری جاتی ہے؛ لوگ اسے بدل سکتے ہیں۔',
+  'custom_fields.default_help_change': 'نئی تبدیلیوں میں بھری جاتی ہے؛ لوگ اسے بدل سکتے ہیں۔',
+  'custom_fields.default_help_ci': 'نئے کنفیگریشن آئٹمز میں بھری جاتی ہے؛ لوگ اسے بدل سکتے ہیں۔',
   'custom_fields.display': 'دکھانے کا طریقہ',
   'custom_fields.filter_field': 'خانہ',
   'custom_fields.filter_value': '{{field}} کی قدر',
@@ -105,6 +107,7 @@ export const ur: LabelResource = {
     'ہر نئے واقعے پر ضروری۔ سانچے بھی کسی خانے کو صرف اپنے واقعات کے لیے ضروری بنا سکتے ہیں۔',
   'custom_fields.required_help_change':
     'ہر نئی تبدیلی میں لازمی۔ سانچے بھی کسی فیلڈ کو صرف اپنی تبدیلیوں کے لیے لازمی بنا سکتے ہیں۔',
+  'custom_fields.required_help_ci': 'اس قسم کے ہر نئے کنفیگریشن آئٹم پر لازمی۔',
   'custom_fields.restore': 'واپس لائیں',
   'custom_fields.retire': 'ریٹائر کریں',
   'custom_fields.retire_recommended': 'ریٹائر کریں (تجویز کردہ)',

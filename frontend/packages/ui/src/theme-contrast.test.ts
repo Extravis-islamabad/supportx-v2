@@ -34,6 +34,8 @@ const TEXT = [
   'colorTextPlaceholder',
   'colorLink',
   'colorError',
+  // Warning TEXT (Typography type="warning", Alert text): QA-1221-6, antd's #faad14 read 1.9:1.
+  'colorWarningText',
 ] as const;
 const SURFACES = ['colorBgContainer', 'colorBgLayout', 'colorBgElevated'] as const;
 
@@ -70,6 +72,19 @@ describe.each(THEME_MODES)('V5: empty tables and lists, %s', (mode) => {
         `${name} empty text`,
       ).toBeGreaterThanOrEqual(AA);
     }
+  });
+});
+
+describe.each(THEME_MODES)('table scroll edge, %s', (mode) => {
+  it('R5-UX-18: the edge a wide table scrolls under shows (antd draws it in colorSplit)', () => {
+    const config = buildTheme(mode);
+    const token = antdTheme.getDesignToken(config);
+    const edge = config.components?.Table?.colorSplit;
+    expect(edge, 'Table sets its scroll-edge colour').toBeDefined();
+    const background = flat(token.colorBgContainer, '#ffffff');
+    // Antd's default is about 1.1:1 (unseen); the same palette serves Arabic, where the pin and
+    // shadow sit on the left and axe cannot measure (docs/architecture/testing.md).
+    expect(contrastRatio(flat(edge ?? '', background), background)).toBeGreaterThanOrEqual(1.5);
   });
 });
 

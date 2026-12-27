@@ -14,7 +14,7 @@ staff-only field, is absent, never null-with-a-value-elsewhere.
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
 from app.modules.identity_access import PolicyService, Subject, get_policy
+from app.modules.work_items.api.portal_panel_out import PortalPanelOut, panel_out
 from app.modules.work_items.api.routes import RESOLUTION_MAX, RESPONSES
 from app.modules.work_items.api.settings_routes import FormRuleIO
 from app.modules.work_items.domain.classification import Impact, Urgency
@@ -44,6 +45,7 @@ from app.modules.work_items.domain.types import DESCRIPTION_MAX, INCIDENT, SUBJE
 from app.modules.work_items.infra.models import WorkItemTemplate
 from app.modules.work_items.service import asset_links, requester_requests
 from app.modules.work_items.service import portal as service
+from app.modules.work_items.service.portal_panel import standing_of
 from app.shared.api.concurrency import ExpectedVersion
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, list_query
@@ -88,6 +90,18 @@ class PortalIncidentOut(BaseModel):
     )
     cancellation: PortalCancellationOut | None = Field(
         default=None, description="Your waiting ask to cancel, if any."
+    )
+    # R-08: the record page's status panel (one record only; never on the list).
+    panel: PortalPanelOut | None = None
+    # R-07 (Haider 12-17): the list's own columns, as the record page's panel names them
+    # (lists only; D-241, D-180/181: a name only, masked where names are masked).
+    technician: str | None = Field(
+        default=None, description="Who has it: a name only, or none yet (lists only)."
+    )
+    late: bool = Field(
+        default=False,
+        description="Past its due time and still open (lists only): the page says it is taking "
+        "longer than expected.",
     )
     requester_id: uuid.UUID
     on_behalf_of_id: uuid.UUID | None = None
@@ -307,8 +321,17 @@ async def list_portal_incidents(  # noqa: PLR0913, PLR0917 - FastAPI dependencie
     rows, page = await service.list_records(
         session, subject, query, only=reach, state=state, search=q
     )
+    standing = await standing_of(session, [r.record for r in rows], now=datetime.now(UTC))
     return PortalIncidentPage(
-        items=[_out(r) for r in rows],
+        items=[
+            _out(r).model_copy(
+                update={
+                    "technician": standing[r.record.id].technician,
+                    "late": standing[r.record.id].late,
+                }
+            )
+            for r in rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -386,7 +409,10 @@ async def get_portal_incident(
     session: TenantSession, subject: SignedIn, record_id: uuid.UUID
 ) -> PortalIncidentOut:
     """The record as the requester's side sees it; 404 when out of reach."""
-    return await _with_options(session, await service.get_record(session, subject, record_id))
+    found = await service.get_record(session, subject, record_id)
+    out = await _with_options(session, found)
+    out.panel = await panel_out(session, found.record)  # R-08: the record page's side panel
+    return out
 
 
 @router.get("/{record_id}/conversation", summary="The public conversation of your incident")

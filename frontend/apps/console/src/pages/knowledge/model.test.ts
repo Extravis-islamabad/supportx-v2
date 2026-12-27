@@ -6,6 +6,7 @@ import type { KbTopic, KbVersion } from '@supportx/api-client';
 import {
   articleLanguage,
   audienceWords,
+  hasArticleFlags,
   headings,
   historyField,
   historyLine,
@@ -232,5 +233,14 @@ describe('QA 12-09 P6-01: every history line in plain words, never a code or an 
       'history.change(knowledge.history.version_status(knowledge.language.en),' +
         'kb_version_status.draft,kb_version_status.in_review)',
     );
+  });
+});
+
+describe('hasArticleFlags (R4-25)', () => {
+  it('is false for a row with no flag, so no empty line sits under its title', () => {
+    expect(hasArticleFlags({ expired: false, withdrawn: false, review_due: false })).toBe(false);
+    expect(hasArticleFlags({ expired: true, withdrawn: false, review_due: false })).toBe(true);
+    expect(hasArticleFlags({ expired: false, withdrawn: true, review_due: false })).toBe(true);
+    expect(hasArticleFlags({ expired: false, withdrawn: false, review_due: true })).toBe(true);
   });
 });

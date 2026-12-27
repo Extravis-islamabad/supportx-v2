@@ -221,8 +221,8 @@ jobs:
             echo "SPECS_EOF"
           } >> "$GITHUB_OUTPUT"
       # In the Playwright image, on the host's network (.github/actions/playwright-in-image/run.sh
-      # says what is mounted and why). The report (frontend/e2e/playwright-report) and the UI
-      # screenshots (frontend/e2e/ui-screens) land in the mounted workspace for the uploads below.
+      # says what is mounted and why). The failure screenshots (frontend/e2e/test-results) and the
+      # UI screenshots (frontend/e2e/ui-screens) land in the mounted workspace for the uploads below.
       - name: Playwright (console and portal journeys, accessibility, in Chromium)
         if: ${{ steps.changes.outputs.run == 'true' }}
         timeout-minutes: 40
@@ -261,20 +261,29 @@ jobs:
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
           docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
-      - name: Upload Playwright report
+      - name: Upload failure screenshots
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.shard }}
-          path: frontend/e2e/playwright-report
-          retention-days: 7
+          name: playwright-screens-${{ matrix.shard }}
+          # Failure screenshots only (Haider 12-25, option A): a Playwright report holds every
+          # typed value, and the repo is public. For a full report, run the suite locally.
+          path: |
+            frontend/e2e/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Upload UI screenshots
         # UI pass 2's views (e2e/tests/ui-pass-2.spec.ts): the PR's before and after images.
         if: ${{ always() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-screens-${{ matrix.shard }}
-          path: frontend/e2e/ui-screens
+          path: |
+            frontend/e2e/ui-screens
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
           if-no-files-found: ignore
           retention-days: 7
       - name: Tear down
@@ -421,18 +430,18 @@ jobs:
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
           docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
-      # Always, not only on failure: the report shows each journey's time, so the suite's size
-      # stays visible.
-      - name: Upload Playwright report
-        if: ${{ always() }}
+      # Failure screenshots only, 3 days (Haider 12-25, option A): a Playwright report holds every
+      # typed value, and the repo is public. Each journey's time stays in the job summary (above);
+      # for a full report, run the suite locally.
+      - name: Upload failure screenshots
+        if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-smoke
+          name: playwright-screens-smoke
           path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/smoke-results.json
+            frontend/e2e/test-results/**/*.png
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Tear down
         if: ${{ always() }}
         run: |

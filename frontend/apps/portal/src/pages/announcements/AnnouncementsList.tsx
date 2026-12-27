@@ -1,9 +1,9 @@
-import { BellFilled, BellOutlined } from '@ant-design/icons';
+import { BellFilled, BellOutlined, NotificationOutlined } from '@ant-design/icons';
 import { Alert, Button, Flex, Typography } from 'antd';
 
 import { useFollowAnnouncement } from '@supportx/api-client';
 import { useLabels } from '@supportx/labels';
-import { useAppearance, useLicence, useLiveAnnouncementFeed } from '@supportx/ui';
+import { EmptyState, useAppearance, useLicence, useLiveAnnouncementFeed } from '@supportx/ui';
 
 const ALERT_TYPE = { info: 'info', warning: 'warning', critical: 'error' } as const;
 
@@ -25,9 +25,12 @@ export function AnnouncementsList({ level }: { level: 1 | 2 }) {
         {t('announcements.title')}
       </Typography.Title>
       {items.length === 0 ? (
-        <Typography.Paragraph type="secondary" data-testid="portal-announcements-empty">
-          {t('announcements.none_live')}
-        </Typography.Paragraph>
+        <EmptyState
+          icon={<NotificationOutlined />}
+          title={t('announcements.none_live')}
+          hint={t('announcements.none_live_hint')}
+          testId="portal-announcements-empty"
+        />
       ) : (
         <Flex vertical gap={12}>
           {items.map((item) => (

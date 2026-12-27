@@ -149,6 +149,15 @@ describe('Admin › Incidents › Business rules (WP-029)', () => {
     expect((sent?.body as { name: string }).name).toBe('VIP first!');
   });
 
+  it('VMQA-40: an On rule never says drafts never run', async () => {
+    routes({});
+    open('/admin/automation/business-rules');
+    fireEvent.click(await screen.findByText('VIP first'));
+    await screen.findByTestId('rule-name');
+    expect(screen.getByText('On: runs when its events happen.')).toBeTruthy();
+    expect(screen.queryByText('Drafts are saved but never run.')).toBeNull();
+  });
+
   it('BUG-05: a stale save says who saved it, when, and which fields changed', async () => {
     let saved = false;
     routes({

@@ -25,7 +25,8 @@ import { UserPicker } from './pickers';
 // so a rule that needs another field refuses it and the dialog names that field (AC2) with a way
 // to the full form. The new row appears in the list live, like any other new incident (AC1).
 
-const PRIORITIES = ['p1', 'p2', 'p3', 'p4', 'p5'] as const;
+// The server's priorities (classification.py Priority): P1 to P4.
+const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
 const OWN = new Set(['subject', 'requester_id', 'priority', 'priority_reason']);
 
 /** The template's starting values as the create takes them (custom ones under `custom`). */

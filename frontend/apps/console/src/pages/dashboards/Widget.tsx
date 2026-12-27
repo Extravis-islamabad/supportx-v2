@@ -50,6 +50,8 @@ import { useReportWords, type ReportWords } from '../reports/names';
 import { Results } from '../reports/ReportPage';
 import { BusyHoursHeatmap } from './BusyHours';
 import { isBusyHours } from './heatmapData';
+import { useWidgetFreshness } from './freshness';
+import { useHeight } from './useHeight';
 import { kpiPeriod, previousPeriod, sparkline, trend, visibleTrend } from './kpi';
 import { ROW_PX, widgetTitle } from './layout';
 
@@ -91,6 +93,11 @@ export interface WidgetProps {
   /** Free-form edit mode: the title is where a widget is grabbed to drag it. */
   dragHandle?: boolean;
 }
+
+// What a chart's region holds besides the chart: its padding (2 × 12) and the "Show the numbers"
+// disclosure below it (about 40). A line of notes above it is `NOTE_LINE`.
+const CHART_CHROME = 64;
+const NOTE_LINE = 26;
 
 /** One widget: a KPI tile or a chart, live, in the viewer's scope (REQ-DSH-007..016, 024). */
 // A field or figure the viewer's roles withhold (ADR-047 §5): said as such, never blank or zero.
@@ -183,6 +190,9 @@ export function Widget({
   const matrix = definition?.chart === 'matrix';
   const words = useReportWords(result);
   const title = widgetTitle(widget, t);
+  const [regionRef, region] = useHeight();
+  // On a dashboard its time is said once for all (R5-UX-1); its own shows only when it is behind.
+  const freshness = useWidgetFreshness(widget.id, result?.as_of ?? null, result?.time_zone ?? null);
   // A cell of an hour, a weekday or a related field drills by the cell, as on the report page (S4b): its row has
   // no list filter of its own. The drawer keeps the report's columns, so it needs their fields.
   const fields = useReportEntity(shown?.entity).data?.fields ?? [];
@@ -218,6 +228,14 @@ export function Widget({
       ? ''
       : t('dashboards.widget_updated', { title }) + (updates % 2 === 0 ? '\u200b' : '');
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
+  // A line of notes (the time, "Now", filters) above the chart takes its height from the chart.
+  const noteRoom =
+    (asOf !== null && freshness.showOwn) ||
+    (now && (!freshness.onDashboard || unfiltered.length > 0)) ||
+    filtered.length > 0 ||
+    unfiltered.length > 0
+      ? NOTE_LINE
+      : 0;
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
   const ref = widget.report_ref;
@@ -248,6 +266,8 @@ export function Widget({
       )
     ) : kpi ? (
       <KpiTile
+        title={title}
+        narrowed={widget.report?.filter != null}
         definition={shown}
         result={result}
         words={words}
@@ -271,7 +291,12 @@ export function Widget({
         definition={shown}
         words={words}
         view={both ? 'both' : shown.chart === 'table' ? 'table' : 'chart'}
-        chartHeight={Math.max(140, widget.place.h * ROW_PX - 110)}
+        // The room the card really has (R5-UX-2: a card stretched to its row's height kept a
+        // small chart over ~60 px of nothing); the planned height until it is measured.
+        chartHeight={Math.max(
+          140,
+          region === null ? widget.place.h * ROW_PX - 110 : region - CHART_CHROME - noteRoom,
+        )}
         compact={widget.place.w <= 4}
         onDrill={(row, rowTitle) => {
           const drill = drillRow(row, rowTitle ?? rowName(row));
@@ -363,12 +388,13 @@ export function Widget({
       {/* The content scrolls in a region named by the widget, so a keyboard can reach and
           scroll it (QA WP-036 BUG-05, axe scrollable-region-focusable). */}
       <div
+        ref={regionRef}
         role="region"
         aria-label={title}
         tabIndex={0}
         style={{ height: '100%', overflow: 'auto', padding: 12 }}
       >
-        {asOf && (
+        {asOf && freshness.showOwn && (
           <Typography.Text
             type="secondary"
             style={{ fontSize: 12, marginInlineEnd: 8 }}
@@ -378,7 +404,21 @@ export function Widget({
             {t('reports.as_of', { time: isolateTime(asOf.short) })}
           </Typography.Text>
         )}
-        {now && <Tag data-testid={`widget-now-${widget.id}`}>{t('dashboards.now')}</Tag>}
+        {/* D-253: assets with no price are counted out loud, never a silent zero. */}
+        {result?.unpriced != null && result.unpriced > 0 && (
+          <Typography.Text
+            type="warning"
+            style={{ fontSize: 12, marginInlineEnd: 8 }}
+            data-testid={`widget-unpriced-${widget.id}`}
+          >
+            {t('reports.unpriced', { count: result.unpriced })}
+          </Typography.Text>
+        )}
+        {/* "Now" matters beside a filter it ignores (D-119); on a dashboard with none set, every
+            open count is of now and the tag only repeated (R5-UX-1). */}
+        {now && (!freshness.onDashboard || unfiltered.length > 0) && (
+          <Tag data-testid={`widget-now-${widget.id}`}>{t('dashboards.now')}</Tag>
+        )}
         {filtered.length > 0 && (
           <Tag data-testid={`widget-filtered-${widget.id}`}>
             {t('dashboards.filtered_by', {
@@ -463,11 +503,17 @@ export function Widget({
 
 /** A KPI tile: the value, its trend against the previous period and a sparkline (REQ-DSH-008). */
 function KpiTile({
+  title,
+  narrowed,
   definition,
   result,
   words,
   onDrill,
 }: {
+  /** The card's title: the measure's own name is not said a second time under it. */
+  title: string;
+  /** The widget's own filter counts only part of the measure (not the bar's filters). */
+  narrowed: boolean;
   definition: ReportDefinition;
   result: ReportResult;
   words: ReportWords;
@@ -493,6 +539,8 @@ function KpiTile({
   );
   const moved = visibleTrend(raw, (n) => words.value(measure, n));
   const points = spark.data?.rows.map((r) => r.values[0] ?? null) ?? [];
+  const measureName = words.measure(result.entity, measure.code).name;
+  const hideMeasure = measureName === title || narrowed;
   // The target's tile (UI pass 2): the measure on top, a 30 px number with its sparkline beside
   // it, and the change against the previous period below.
   const sparkColour =
@@ -503,8 +551,21 @@ function KpiTile({
         : token.colorPrimary;
   return (
     <Flex vertical gap={6} style={{ width: '100%' }}>
-      <span style={{ fontSize: TYPE.meta, fontWeight: 600, color: token.colorTextSecondary }}>
-        {words.measure(result.entity, measure.code).name}
+      {/* The measure's name, unless the card's title is already it (R5-UX-1) or the tile counts
+          only part of it: "Open major incidents" never says "Open incidents" inside (VMQA-56).
+          Its line is kept either way, so every tile's number sits at the same height (lane C's
+          #940 review). */}
+      <span
+        aria-hidden={hideMeasure || undefined}
+        style={{
+          fontSize: TYPE.meta,
+          fontWeight: 600,
+          color: token.colorTextSecondary,
+          visibility: hideMeasure ? 'hidden' : undefined,
+        }}
+        data-testid="widget-kpi-measure"
+      >
+        {measureName}
       </span>
       <Flex align="flex-end" justify="space-between" gap={8}>
         <Typography.Link

@@ -1,70 +1,139 @@
 import {
+  AppstoreOutlined,
+  BranchesOutlined,
+  NumberOutlined,
+  SafetyOutlined,
+  TagOutlined,
+} from '@ant-design/icons';
+
+import {
   useReleaseChanges,
   useReleaseDetails,
+  useReleaseRoles,
   useSubReleases,
   type Release,
 } from '@supportx/api-client';
 import {
+  ChipValue,
+  PersonValue,
   PropertiesPanel,
   PropertyList,
+  ToneTag,
   useAppearance,
   useDateTime,
   useLabel,
   type PropertyItem,
 } from '@supportx/ui';
 
+import { riskTone } from '../changes/labels';
+import { StatusSlaCard } from '../incidents/RecordGlance';
+import { personName } from '../incidents/labels';
+import { PriorityTag } from '../incidents/tags';
+import { statusTone } from '../staged/labels';
+import { useHiddenPersonLabel } from '../../maskedPeople';
 import { listValueName, statusName } from './labels';
 import { useOwnList } from './lists';
 
+/** The two roles a release always names (REQ-REL-023), shown with their holder in the panel. */
+const PANEL_ROLES = ['release_manager', 'release_engineer'] as const;
+
 /**
- * The release's properties on the end side (UI pass 2's record layout; QA6-REL-01): where it is,
- * what kind it is and when it is planned. Editing stays in the Details tab; this panel reads,
- * so fields change only through the edit form (REQ-REL-058 AC2). Its association counts follow
- * the record channel: a change linked from the change's own page shows here at once (AC3).
+ * The release's properties on the end side (template A, as changes since #914): a first card with
+ * its status, priority and approval as tags; then where it is, what kind it is, its risk, version
+ * and people, each value with its icon or avatar; its schedule and associations. Editing stays in
+ * the Details and Roles tabs, so fields change only through them (REQ-REL-058 AC2). The
+ * association counts follow the record channel: a change linked from its own page shows here at
+ * once (AC3). Only the fields that hold a value (D-155).
  */
-export function ReleaseProperties({ id, release }: { id: string; release: Release }) {
+export function ReleaseProperties({
+  id,
+  release,
+  awaitingApproval = false,
+}: {
+  id: string;
+  release: Release;
+  /** Approvals are pending: the status reads amber, as the header's chip (QA 12-12 R2-10). */
+  awaitingApproval?: boolean;
+}) {
   const t = useLabel();
+  const hidden = useHiddenPersonLabel();
   const { locale } = useAppearance();
   const { format } = useDateTime();
   const details = useReleaseDetails(id).data;
+  const roles = useReleaseRoles(id).data;
   const types = useOwnList('release_type');
   const changes = useReleaseChanges(id).data;
   const subReleases = useSubReleases(id).data;
   const type = types.find((v) => v.code === details?.release_type);
-  // D-155: only the fields that hold a value, then "Add details (n)"; never rows of "Not set".
-  // The stage is the stage bar's, so it is not repeated here.
+  // The roles' holders, named by the roles view (it masks as every people map does, D-180).
+  const holder = (code: string): string | null => {
+    const role = roles?.roles.find((r) => r.code === code);
+    const user = role?.user_ids[0];
+    return user === undefined ? null : (roles?.people[user] ?? null);
+  };
   const items: PropertyItem[] = [
-    {
-      key: 'status',
-      label: t('work_item.field.status'),
-      content: statusName(t, release.status),
-      filled: true,
-    },
     {
       key: 'path',
       label: t('releases.path'),
-      content: release.stage_path ? t(`stage_path.${release.stage_path}`) : null,
+      content: release.stage_path ? (
+        <ChipValue icon={<BranchesOutlined />}>{t(`stage_path.${release.stage_path}`)}</ChipValue>
+      ) : null,
       filled: Boolean(release.stage_path),
     },
     {
       key: 'type',
       label: t('work_item.field.release_type'),
-      content: details?.release_type
-        ? listValueName(t, locale, 'release_type', type, details.release_type)
-        : null,
+      content: details?.release_type ? (
+        <ChipValue icon={<AppstoreOutlined />}>
+          {listValueName(t, locale, 'release_type', type, details.release_type)}
+        </ChipValue>
+      ) : null,
       filled: Boolean(details?.release_type),
     },
     {
       key: 'risk',
       label: t('work_item.field.risk'),
-      content: details?.risk ? t(`release_risk.${details.risk}`) : null,
+      content: details?.risk ? (
+        <ToneTag
+          tone={riskTone(details.risk)}
+          icon={<SafetyOutlined />}
+          testId="release-panel-risk"
+        >
+          {t(`release_risk.${details.risk}`)}
+        </ToneTag>
+      ) : null,
       filled: Boolean(details?.risk),
     },
     {
       key: 'version',
       label: t('work_item.field.release_version'),
-      content: details?.release_version ? <bdi>{details.release_version}</bdi> : null,
+      content: details?.release_version ? (
+        <ChipValue icon={<TagOutlined />}>
+          <bdi dir="ltr">{details.release_version}</bdi>
+        </ChipValue>
+      ) : null,
       filled: Boolean(details?.release_version),
+    },
+    ...PANEL_ROLES.map((code) => {
+      const name = holder(code);
+      return {
+        key: code,
+        label: t(`work_item_role.${code}`),
+        content:
+          name === null ? null : <PersonValue name={name} testId={`release-panel-${code}`} />,
+        filled: name !== null,
+      };
+    }),
+    {
+      key: 'requester',
+      label: t('work_item.field.requester_id'),
+      content: (
+        <PersonValue
+          name={personName(release.people, release.requester_id, hidden)}
+          email={release.people[release.requester_id]?.email}
+        />
+      ),
+      filled: true,
     },
   ];
   const scheduled = Boolean(details?.scheduled_start) || Boolean(details?.scheduled_end);
@@ -87,13 +156,19 @@ export function ReleaseProperties({ id, release }: { id: string; release: Releas
     {
       key: 'changes',
       label: t('releases.tab.changes'),
-      content: changes === undefined ? null : String(changes.length),
+      content:
+        changes === undefined ? null : (
+          <ChipValue icon={<NumberOutlined />}>{String(changes.length)}</ChipValue>
+        ),
       filled: changes !== undefined,
     },
     {
       key: 'sub-releases',
       label: t('releases.tab.sub_releases'),
-      content: subReleases === undefined ? null : String(subReleases.length),
+      content:
+        subReleases === undefined ? null : (
+          <ChipValue icon={<NumberOutlined />}>{String(subReleases.length)}</ChipValue>
+        ),
       filled: subReleases !== undefined,
     },
   ];
@@ -101,6 +176,31 @@ export function ReleaseProperties({ id, release }: { id: string; release: Releas
     <PropertiesPanel
       testId="release-properties"
       sections={[
+        // Status, priority, approval and service level at a glance, as on every record (#914).
+        {
+          key: 'status',
+          title: t('incidents.panel.status'),
+          testId: 'release-panel-status',
+          children: (
+            <StatusSlaCard
+              testId="release-glance"
+              item={release}
+              statusTag={
+                <ToneTag
+                  tone={statusTone(release.status_category, awaitingApproval)}
+                  testId="release-glance-status"
+                >
+                  {statusName(t, release.status)}
+                </ToneTag>
+              }
+              priorityTag={
+                <PriorityTag priority={release.priority} source={release.priority_source} />
+              }
+              approval={release.approval_status}
+              format={format}
+            />
+          ),
+        },
         {
           key: 'release',
           title: t('releases.properties'),

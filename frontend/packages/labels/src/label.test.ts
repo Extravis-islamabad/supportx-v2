@@ -19,6 +19,18 @@ describe('label', () => {
     expect(label('module.incident_management', 'ur')).toBe('Incident Management');
   });
 
+  it('a plural-only key with a count finds its label and warns nothing', () => {
+    // Only `_one`/`_other` exist: probing the template without the count must not report it
+    // missing (the polish bundle's labels nit).
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const text = label('purchase_order.receive_page.open_lines', 'en', { count: 3 });
+    expect(text.replace(/[\u2066-\u2069]/g, '')).toBe('3 lines to receive');
+    expect(label('purchase_order.receive_page.open_lines', 'ar', { count: 1 })).toBe(
+      'بند واحد للاستلام',
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('humanizes unknown codes and warns once', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 

@@ -28,3 +28,9 @@ overrides:
   # two-week age rule (8.23.1 is not yet). Dev tooling only, never in the app bundle.
   'ws@>=7.0.0 <7.5.14': 7.5.14
   'ws@>=8.0.0 <8.23.0': 8.23.0
+  # plist (CVE-2026-124078 / GHSA-rwwr-mcmf-whxp, high; fixed in 5.0.1, 6 Nov, past the two-week
+  # age rule): 3.1.1 via simple-plist 1.3.1 (Expo's iOS project tooling, never in the app bundle).
+  # A major jump: plist 5 is ESM-only, which simple-plist's require() loads on Node >= 20.19 / 22.12
+  # (.nvmrc: 24). Its parse/build API is unchanged; XML, file and binary round-trips through
+  # simple-plist were checked on 12-22.
+  'plist@<5.0.1': 5.0.1

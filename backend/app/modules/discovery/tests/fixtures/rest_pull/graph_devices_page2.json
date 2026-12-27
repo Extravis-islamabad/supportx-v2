@@ -1,0 +1,25 @@
+{
+  "@odata.context": "https://graph.example.test/v1.0/$metadata#deviceManagement/managedDevices",
+  "value": [
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "deviceName": "FAKE-PHONE-003",
+      "managedDeviceOwnerType": "personal",
+      "enrolledDateTime": "2026-08-14T12:30:00Z",
+      "lastSyncDateTime": "2026-12-22T17:12:09Z",
+      "operatingSystem": "Android",
+      "osVersion": "15",
+      "complianceState": "inGracePeriod",
+      "manufacturer": "Example Mobile",
+      "model": "Example Phone 9",
+      "serialNumber": "FAKE-SN-0003",
+      "userPrincipalName": "user.three@contoso.example.test",
+      "wiFiMacAddress": "00005E005303",
+      "ethernetMacAddress": null,
+      "totalStorageSpaceInBytes": 128000000000,
+      "freeStorageSpaceInBytes": 64000000000,
+      "isEncrypted": true,
+      "azureADDeviceId": "00000000-0000-4000-8000-0000000000a3"
+    }
+  ]
+}

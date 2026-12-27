@@ -5,7 +5,7 @@ import {
   MenuOutlined,
   RightOutlined,
 } from '@ant-design/icons';
-import { Button, ConfigProvider, Grid, Layout, Menu, Tooltip, type MenuProps } from 'antd';
+import { Button, ConfigProvider, Grid, Layout, Menu, Tooltip, theme, type MenuProps } from 'antd';
 import { Drawer } from '../Drawer';
 import { useContext, useState, type ReactNode } from 'react';
 
@@ -34,6 +34,11 @@ export interface AppShellProps {
    * with labels (D-124).
    */
   layout?: NavLayout;
+  /**
+   * Make each item a real link (open in a new tab, copy the address, read as a link): the app
+   * passes its router's Link (the portal, QA 12-13 P-01). Without it items navigate on click.
+   */
+  linkTo?: (path: string, children: ReactNode) => ReactNode;
   children: ReactNode;
 }
 
@@ -57,9 +62,11 @@ export function AppShell({
   header,
   banners,
   layout = 'side',
+  linkTo,
   children,
 }: AppShellProps) {
   const t = useLabel();
+  const { token } = theme.useToken();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const compact = layout === 'side_compact';
@@ -73,6 +80,31 @@ export function AppShell({
 
   const items: MenuProps['items'] = nav.map((item) => {
     const text = t(item.labelKey);
+    // A plain count, never antd's Badge (its animation grew the portal's first load, #973).
+    const counted =
+      item.count !== undefined && item.count > 0 ? (
+        <>
+          {text}
+          <span
+            style={{
+              marginInlineStart: 6,
+              padding: '0 6px',
+              borderRadius: 10,
+              fontSize: 12,
+              lineHeight: '18px',
+              display: 'inline-block',
+              background: token.colorError,
+              color: token.colorTextLightSolid,
+            }}
+            data-testid={`nav-${item.key}-count`}
+            aria-label={item.countText}
+          >
+            {item.count}
+          </span>
+        </>
+      ) : (
+        text
+      );
     return {
       key: item.key,
       icon: item.icon,
@@ -85,11 +117,16 @@ export function AppShell({
             {text} <LockOutlined aria-label={t('licence.locked')} />
           </span>
         </Tooltip>
+      ) : linkTo === undefined ? (
+        counted
       ) : (
-        text
+        linkTo(item.path, counted)
       ),
-      onClick: () => {
+      onClick: ({ domEvent }) => {
         setDrawer(false);
+        // A click on the link itself is the link's (new tab, middle click): never twice. Enter
+        // on the menu item (the focus stop) still goes there.
+        if (domEvent.target instanceof Element && domEvent.target.closest('a') !== null) return;
         onNavigate(item.path);
       },
     };

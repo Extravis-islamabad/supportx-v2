@@ -23,8 +23,12 @@ from app.core.recent_auth import RecentAuth
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
 from app.modules.monitoring_integrations.domain.links import TEMPLATE_MAX
-from app.modules.monitoring_integrations.domain.monitoring import HEALTH_IDS_MAX
+from app.modules.monitoring_integrations.domain.monitoring import (
+    BUILT_IN_DEVICE_KINDS,
+    HEALTH_IDS_MAX,
+)
 from app.modules.monitoring_integrations.infra.models import TopologyRun
+from app.modules.monitoring_integrations.service import ci_problems as ci_problems_service
 from app.modules.monitoring_integrations.service import connections as service
 from app.modules.monitoring_integrations.service import health as health_service
 from app.modules.monitoring_integrations.service import links as links_service
@@ -88,6 +92,20 @@ class MonitoringConnectionIn(BaseModel):
     site_map: dict[str, uuid.UUID] = Field(
         default_factory=dict, description="MonetX group → SupportX site."
     )
+    device_kinds: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "MonetX device kind (lowercase) → CI type API name; empty uses the built-in map "
+            "(`built_in_device_kinds`). Applies from the next import only."
+        ),
+    )
+    link_kinds: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "MonetX link kind (lowercase) → relationship type code; unmapped or missing is "
+            "`network_link`. Applies from the next import only."
+        ),
+    )
     problem_url_template: str | None = Field(
         default=None,
         max_length=TEMPLATE_MAX,
@@ -114,6 +132,11 @@ class MonitoringConnectionIn(BaseModel):
             "site_map": {k: str(v) for k, v in self.site_map.items()},
             "problem_url_template": self.problem_url_template,
             "device_url_template": self.device_url_template,
+        } | {
+            # Only when sent: a form that doesn't show the maps never clears them on save.
+            field: dict(getattr(self, field))
+            for field in ("device_kinds", "link_kinds")
+            if field in self.model_fields_set
         }
 
 
@@ -130,6 +153,11 @@ class MonitoringConnectionOut(BaseModel):
         description="Where MonetX posts problems (S7a). Not a secret; the signing secret is."
     )
     site_map: dict[str, str]
+    device_kinds: dict[str, str] = Field(description="The admin's device kind map (overrides).")
+    link_kinds: dict[str, str] = Field(description="The admin's link kind map (overrides).")
+    built_in_device_kinds: dict[str, str] = Field(
+        description="The built-in device kind map an empty admin map means (others: hardware)."
+    )
     last_run_at: datetime | None
     last_error_code: str | None
     problem_url_template: str | None = Field(description="Link to a problem; null: no link.")
@@ -140,7 +168,11 @@ class MonitoringConnectionOut(BaseModel):
     def of(cls, view: service.ConnectionView, settings: Settings) -> "MonitoringConnectionOut":
         """From the service's view, with the webhook's address."""
         fields = {k: v for k, v in view.__dict__.items() if k != "tenant_id"}
-        return cls(**fields, webhook_url=service.webhook_url(settings, view.tenant_id, view.id))
+        return cls(
+            **fields,
+            webhook_url=service.webhook_url(settings, view.tenant_id, view.id),
+            built_in_device_kinds=dict(BUILT_IN_DEVICE_KINDS),
+        )
 
 
 class MonitoringConnectionTestOut(BaseModel):
@@ -189,6 +221,14 @@ class CiHealthOut(BaseModel):
     since: datetime | None
     problem_count: int
     reason: str | None
+    not_seen_since: datetime | None = Field(
+        default=None,
+        description="While MonetX's last import missed this CI's device: when it was last seen.",
+    )
+    seen_again_since: datetime | None = Field(
+        default=None,
+        description="MonetX reports the device again but its CI stays ended: since when (0252).",
+    )
 
 
 class CiHealthList(BaseModel):
@@ -383,6 +423,46 @@ async def list_unmapped_groups(
     ]
 
 
+class CiProblemOut(BaseModel):
+    """One open MonetX problem of a CI. `title` is MonetX's own text: show it as plain text."""
+
+    external_id: str
+    severity: str = Field(description="critical, major, minor or warning (monitoring_severity).")
+    state: str = Field(description="open or updated (monitoring_problem_state).")
+    opened_at: datetime | None
+    title: str | None = Field(description="Read live, never stored; null when unavailable.")
+
+
+class CiProblemsOut(BaseModel):
+    """A CI's open MonetX problems (REQ-CMDB-012), newest first."""
+
+    items: list[CiProblemOut]
+    titles_unavailable: bool = Field(
+        description="MonetX couldn't be read now: the problems show without their titles."
+    )
+
+
+@health_router.get("/problems", summary="Open MonetX problems of a CI")
+async def get_ci_problems(
+    session: TenantSession, subject: Viewer, settings: AppSettings, ci_id: uuid.UUID
+) -> CiProblemsOut:
+    """Read-only. A CI you may not see is 404; MonetX unreachable is never an error."""
+    found = await ci_problems_service.ci_problems(session, subject, settings, ci_id)
+    return CiProblemsOut(
+        items=[
+            CiProblemOut(
+                external_id=p.external_id,
+                severity=p.severity,
+                state=p.state,
+                opened_at=p.opened_at,
+                title=p.title,
+            )
+            for p in found.items
+        ],
+        titles_unavailable=found.titles_unavailable,
+    )
+
+
 @health_router.get("", summary="Health of CIs from MonetX")
 async def get_health(
     session: TenantSession,
@@ -392,6 +472,8 @@ async def get_health(
 ) -> CiHealthList:
     """Up to 200 CIs. A CI you may not see is absent; one MonetX doesn't watch is `unmonitored`."""
     found = await health_service.health_for(session, subject, settings, ci_ids)
+    unseen = await health_service.not_seen_since(session, list(found))
+    again = await health_service.seen_again_since(session, list(found))
     return CiHealthList(
         items=[
             CiHealthOut(
@@ -400,6 +482,8 @@ async def get_health(
                 since=h.since,
                 problem_count=h.problem_count,
                 reason=h.reason,
+                not_seen_since=unseen.get(ci_id),
+                seen_again_since=again.get(ci_id),
             )
             for ci_id, h in found.items()
         ]

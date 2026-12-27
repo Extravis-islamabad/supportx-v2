@@ -27,7 +27,7 @@ from app.modules.integrations.service.connections import key_ring
 from app.modules.integrations.service.mailboxes import KeyRingMissing
 
 # The owner kinds another module may keep secrets for here (closed; add one per new module).
-EXTERNAL_OWNER_KINDS = frozenset({"monitoring_connection"})
+EXTERNAL_OWNER_KINDS = frozenset({"monitoring_connection", "import_source"})
 
 
 @dataclass(frozen=True, slots=True)

@@ -9,7 +9,9 @@ A service identity is a user row of type `service`:
 - it holds only the roles given to it (none by default), so its scope is its own;
 - what it changes carries `source = integration` in history (the caller passes it).
 
-Only the integrations module calls this, when it creates, pauses or removes a connector.
+Three modules call this: integrations (a connector), automation (a workflow's run-as identity,
+WP-048b) and discovery (an import source's run-as identity, WP-065 I1), each when it creates,
+renames, pauses or removes what runs as the identity.
 """
 
 import uuid
@@ -23,7 +25,12 @@ from app.core.authorization import access_changed
 from app.core.errors import PermissionDenied
 from app.modules.identity_access.domain.identity import UserType
 from app.modules.identity_access.domain.policy import Subject
-from app.modules.identity_access.events import UserCreatedV3, UserCreatedV4, UserStatusChanged
+from app.modules.identity_access.events import (
+    UserCreatedV3,
+    UserCreatedV4,
+    UserStatusChanged,
+    UserUpdated,
+)
 from app.modules.identity_access.infra.models import User
 from app.modules.identity_access.service.directory import USER_RECORD_TYPE, UserRepository
 from app.modules.identity_access.service.policy import PolicyService
@@ -40,7 +47,7 @@ from app.shared.history import Change, record_changes
 NAME_MAX = 100
 
 
-Purpose = Literal["integration", "workflow"]
+Purpose = Literal["integration", "workflow", "import"]
 
 
 async def create_service_identity(
@@ -48,8 +55,9 @@ async def create_service_identity(
 ) -> uuid.UUID:
     """A new, active service identity named after what runs as it (shown in history).
 
-    `source` says what it is for: a connector (`integration`) or a workflow's run-as identity
-    (`workflow`, WP-048b), so history names it truly.
+    `source` says what it is for: a connector (`integration`), a workflow's run-as identity
+    (`workflow`, WP-048b) or an import source's (`import`, WP-065 I1), so history names
+    it truly.
     """
     shown = name.strip()[:NAME_MAX] or source
     identity = await UserRepository(session).add(
@@ -85,9 +93,13 @@ async def create_service_identity(
 
 
 async def set_service_identity_active(
-    session: AsyncSession, identity_id: uuid.UUID, *, active: bool
+    session: AsyncSession,
+    identity_id: uuid.UUID,
+    *,
+    active: bool,
+    source: Purpose = "integration",
 ) -> None:
-    """Pause or resume what the identity may do (its connector was removed or restored).
+    """Pause or resume what the identity may do (what runs as it was removed or restored).
 
     Only service identities: a person is changed through the people screens.
     """
@@ -109,7 +121,7 @@ async def set_service_identity_active(
         version=identity.version,
         kind="status",
         changes=[Change("status", before, status)],
-        source="integration",
+        source=source,
     )
     await record_event(
         session,
@@ -118,6 +130,47 @@ async def set_service_identity_active(
         aggregate_version=identity.version,
     )
     access_changed(session)
+
+
+async def rename_service_identity(
+    session: AsyncSession, identity_id: uuid.UUID, *, name: str, source: Purpose
+) -> None:
+    """Rename the identity with what runs as it (lane B's I1 condition a).
+
+    History keeps the old name; `UserUpdated` (names of fields only) lets the places that show
+    it as "changed by" refresh live.
+    """
+    shown = name.strip()[:NAME_MAX]
+    if not shown:
+        msg = "a service identity needs a name"  # a programming error, never user input
+        raise ValueError(msg)
+    identity = await UserRepository(session).get(identity_id)
+    if identity.user_type != UserType.SERVICE.value:
+        msg = "not a service identity"  # a programming error, never user input
+        raise ValueError(msg)
+    before = identity.display_name
+    if before == shown:
+        return
+    identity = await UserRepository(session).update(
+        identity_id,
+        expected_version=identity.version,
+        changes={"display_name": shown, "first_name": shown},
+    )
+    await record_changes(
+        session,
+        record_type=USER_RECORD_TYPE,
+        record_id=identity.id,
+        version=identity.version,
+        kind="updated",
+        changes=[Change("display_name", before, shown)],
+        source=source,
+    )
+    await record_event(
+        session,
+        UserUpdated(user_id=identity.id, changed_fields=["display_name"]),
+        aggregate_id=identity.id,
+        aggregate_version=identity.version,
+    )
 
 
 async def _service_only(session: AsyncSession, identity_id: uuid.UUID) -> None:

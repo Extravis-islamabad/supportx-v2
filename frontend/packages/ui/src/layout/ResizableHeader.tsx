@@ -56,6 +56,18 @@ export function ResizableHeader({
   // (QA10V-04, axe aria-required-attr: a separator that can be focused needs aria-valuenow).
   const [drawn, setDrawn] = useState<number | null>(null);
   const resizable = onResize !== undefined;
+  // The last column's handle stays inside its cell (lane C's #956 review): centred on the edge it
+  // hung 4 px past the table's end, so a list that fits its pane still scrolled 4 px and faded
+  // over its last column. Between columns it straddles the border as before. Read from the DOM,
+  // as the columns can be reordered and hidden.
+  // Written on the handle after each render: no state, so no second render.
+  const handle = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const next = cell.current?.nextElementSibling;
+    const last =
+      next === null || next === undefined || next.classList.contains('ant-table-cell-scrollbar');
+    if (handle.current) handle.current.style.insetInlineEnd = last ? '0px' : '-4px';
+  });
   useLayoutEffect(() => {
     const element = cell.current;
     if (element === null) return;
@@ -143,6 +155,7 @@ export function ResizableHeader({
         aria-valuemin={least}
         aria-valuemax={COLUMN_MAX_WIDTH}
         tabIndex={0}
+        ref={handle}
         data-testid="column-resize"
         onMouseDown={onMouseDown}
         onKeyDown={onKeyDown}
@@ -156,7 +169,6 @@ export function ResizableHeader({
         style={{
           position: 'absolute',
           insetBlock: 0,
-          insetInlineEnd: -4,
           width: 8,
           cursor: 'col-resize',
           zIndex: 1,

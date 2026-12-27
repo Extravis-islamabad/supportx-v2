@@ -471,7 +471,15 @@ jobs:
     # coordinator: about 1.5x the p95): over the last 19 green runs every shard's median was 20-24
     # min but its p95 30-33 min (slow runners), and #633's shard 1 was cut off at 35 min 9 s. The
     # shards are balanced (they follow the nightly's timings), so the limit, not the split, moved.
-    timeout-minutes: 50
+    # 60 minutes since 2026-12-16 (PLAT-ci-1, a stopgap): over 21 runs the shards' means were
+    # 32-35 min and their maxes 44-49 (the pytest step about 43 min), so #985's shard 6 timed out
+    # in coverage with every test passed. Back to 50 once coverage's cost is cut (PLAT-ci-1 (1)).
+    # 75 minutes since 2026-12-26 (PLAT-ci-1, stopgap #2; the coordinator): the suite reached
+    # about 1,428 min (the 12-25 nightly), about 178 min a shard, about 45 min on 4 workers
+    # before setup and coverage, and slow runners cut shards off at 60 (shard 6 on #1095, #1098
+    # and #1101; shard 2 on #1083 in the queue). The shards were balanced: the total, not the
+    # split. Back down once coverage's cost is cut or the shard count changes (Haider, after 8 Jan).
+    timeout-minutes: 75
     strategy:
       fail-fast: false # every shard reports its failures in one run
       matrix:
@@ -654,13 +662,15 @@ jobs:
           include-hidden-files: true
           retention-days: 1
           if-no-files-found: error
+      # Only the nightly combines them (below), so only the nightly keeps them: every shard of
+      # every PR and queue run uploading one filled the artifact store (Haider, 12-25).
       - name: Keep this shard's file timings (to refresh tests/shard_weights.json)
-        if: ${{ steps.changes.outputs.run == 'true' && (!cancelled()) }}
+        if: ${{ github.event_name == 'schedule' && steps.changes.outputs.run == 'true' && (!cancelled()) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-timings-${{ matrix.shard }}
           path: ${{ runner.temp }}/timings.json
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: warn
       - name: NATS logs on failure
         if: ${{ steps.changes.outputs.run == 'true' && (failure()) }}
@@ -853,12 +863,13 @@ jobs:
         if: ${{ steps.changes.outputs.run == 'true' && steps.app.outputs.present == 'true' }}
         run: make mobile-test
 
-  # Lint, types and Vitest (about 6.5 min on a normal runner; a slow one ran them 4x slower in
-  # merge-group run 45258067785, which cut off the builds after them at the old single job's 25).
+  # Lint and types (a slow runner ran the old lint+types+Vitest job 4x slower in merge-group run
+  # 45258067785, which cut off the builds after them at the old single job's 25). Vitest is its own
+  # job since #1031's queue group hit this job's 35 min: the console's suite alone took 19 min.
   frontend-checks:
     name: frontend checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -916,9 +927,35 @@ jobs:
       - name: Type-check (tsc strict)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make frontend-typecheck
-      - name: Test (Vitest)
+
+  # Vitest in two parts side by side, beside the checks and the builds: the console's suite
+  # (1,632 tests; 19 min on the slow runner of #1031's queue group, 870 s of it module import) and
+  # every other package's. No job-level `if:` and no `needs:`, like the checks: a docs-only or
+  # mobile-only PR skips the steps and the job still ends `success` for the required check.
+  frontend-tests:
+    name: frontend tests (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [console, others]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Changes (docs-only PRs skip)
+        id: changes
+        uses: ./.github/actions/changes
+        with:
+          light: '^(docs/|mobile/|.*\.(md|mdx)$)'
+      - uses: ./.github/actions/setup-backend
         if: ${{ steps.changes.outputs.run == 'true' }}
-        run: make frontend-test
+      - uses: ./.github/actions/setup-frontend
+        if: ${{ steps.changes.outputs.run == 'true' }}
+      - name: Test (Vitest, ${{ matrix.part }})
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: make frontend-test-${{ matrix.part }}
 
   # The production builds in parallel with the checks (about 20 s plus setup on a normal runner),
   # so a slow runner on the checks can never cut them off again.
@@ -942,18 +979,19 @@ jobs:
       - name: Production builds (console, portal)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make build
-      # REQ-PRT-023: the portal's first load (index.html's scripts and preloads, gzip) stays
-      # within its budget; raise it only on purpose (backend/tooling/bundle_budget.py).
-      - name: Portal first-load budget
+      # REQ-PRT-023, WP-066: the portal's and the console's first loads (index.html's scripts and
+      # preloads, gzip) stay within their budgets; raise one only on purpose
+      # (backend/tooling/bundle_budget.py).
+      - name: First-load budgets (portal, console)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make bundle-budget
 
   frontend:
     name: frontend
     # The one required check for the frontend and the mobile app (see mobile): it carries the
-    # results of both frontend jobs and of `mobile`. Always runs, so a failed, cancelled or timed-out
+    # results of the three frontend jobs and of `mobile`. Always runs, so a failed, cancelled or timed-out
     # job fails this check instead of skipping it (a skipped required check would count as passed).
-    needs: [mobile, frontend-checks, frontend-builds]
+    needs: [mobile, frontend-checks, frontend-tests, frontend-builds]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -962,19 +1000,20 @@ jobs:
         env:
           MOBILE: ${{ needs.mobile.result }}
           CHECKS: ${{ needs.frontend-checks.result }}
+          TESTS: ${{ needs.frontend-tests.result }}
           BUILDS: ${{ needs.frontend-builds.result }}
-        # Only `mobile` may be skipped (its own path filter). The two frontend jobs have no job-level
+        # Only `mobile` may be skipped (its own path filter). The three frontend jobs have no job-level
         # `if:` and no `needs:`, so they always run: a docs-only or mobile-only PR skips their
         # steps and they still end `success`. Anything else from them, skipped included (in the
         # queue or anywhere), fails this check (the coordinator's condition on #591).
         run: |
-          echo "mobile: $MOBILE, frontend checks: $CHECKS, frontend builds: $BUILDS"
+          echo "mobile: $MOBILE, frontend checks: $CHECKS, frontend tests: $TESTS, frontend builds: $BUILDS"
           failed=0
           case "$MOBILE" in
             success|skipped) ;;
             *) echo "::error title=mobile::the mobile job $MOBILE"; failed=1 ;;
           esac
-          for pair in "frontend checks=$CHECKS" "frontend builds=$BUILDS"; do
+          for pair in "frontend checks=$CHECKS" "frontend tests=$TESTS" "frontend builds=$BUILDS"; do
             if [ "${pair#*=}" != success ]; then
               echo "::error title=${pair%%=*}::the ${pair%%=*} job ${pair#*=}"
               failed=1
@@ -1049,9 +1088,10 @@ jobs:
           fi
           echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  $tarball" | sha256sum -c -
           sudo tar -xzf "$tarball" -C /usr/local/bin kubeconform
-      # kubeconform's schemas (Kubernetes and the pinned CRD catalog), downloaded from
-      # raw.githubusercontent.com, are kept between runs: a download that gave up after three
-      # tries dropped merge-group run 45238820139 (#582). Keyed on the script that pins them.
+      # kubeconform's built-in Kubernetes schemas, downloaded from raw.githubusercontent.com, are
+      # kept between runs: a download that gave up after three tries dropped merge-group run
+      # 45238820139 (#582). The CRDs' schemas are vendored (deploy/helm/schemas), never downloaded
+      # (queue run 51748847710, #1079). Keyed on the script that pins them.
       - name: kubeconform schemas (cached by the pins in chart-lint.sh)
         if: ${{ steps.changes.outputs.run == 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1100,4 +1140,8 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: All pre-commit hooks on all files
         if: ${{ steps.changes.outputs.run == 'true' }}
+        # ESLint is the frontend job's (`make frontend-lint`, the whole tree). Here, given every
+        # file by name, it could split into several full type-checked runs past this job's limit.
+        env:
+          SKIP: eslint
         run: make precommit

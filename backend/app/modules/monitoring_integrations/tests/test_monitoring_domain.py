@@ -63,6 +63,36 @@ def test_a_device_is_stale_after_one_missed_run_and_ended_after_three() -> None:
             assert (state, found.retire) == (DeviceState.ENDED, False)  # never twice
     back = after_run(seen=True, missed_runs=missed, state=state)
     assert (back.state, back.missed_runs, back.retire) == (DeviceState.SEEN, 0, False)
+    assert back.restore  # seen again after it ended: the same record comes back
+
+
+def test_a_link_missed_one_two_three_times_then_back(  # REQ-CMDB-014 AC1 (lane C, 12-15)
+) -> None:
+    state, missed = DeviceState.SEEN, 0
+    seen = []
+    for _ in range(ENDED_AFTER):
+        found = after_run(seen=False, missed_runs=missed, state=state)
+        state, missed = found.state, found.missed_runs
+        seen.append((state, missed))
+    assert seen == [(DeviceState.STALE, 1), (DeviceState.STALE, 2), (DeviceState.ENDED, 3)]
+    back = after_run(seen=True, missed_runs=missed, state=state)
+    assert (back.state, back.missed_runs, back.restore) == (DeviceState.SEEN, 0, True)
+
+
+def test_a_blip_shorter_than_three_runs_never_ends_and_resets() -> None:
+    first = after_run(seen=False, missed_runs=0, state=DeviceState.SEEN)
+    second = after_run(seen=False, missed_runs=first.missed_runs, state=first.state)
+    back = after_run(seen=True, missed_runs=second.missed_runs, state=second.state)
+    assert (back.state, back.missed_runs, back.restore) == (DeviceState.SEEN, 0, False)
+    again = after_run(seen=False, missed_runs=back.missed_runs, state=back.state)
+    assert (again.state, again.missed_runs) == (DeviceState.STALE, 1)  # counted from zero
+
+
+def test_a_device_and_a_link_missing_in_the_same_run_count_independently() -> None:
+    device = after_run(seen=False, missed_runs=2, state=DeviceState.STALE)  # its third miss
+    link = after_run(seen=False, missed_runs=0, state=DeviceState.SEEN)  # its first
+    assert (device.state, device.missed_runs) == (DeviceState.ENDED, 3)
+    assert (link.state, link.missed_runs) == (DeviceState.STALE, 1)
 
 
 def test_the_site_map_maps_a_group_or_nothing() -> None:
@@ -121,3 +151,46 @@ def test_unmapped_groups_are_capped() -> None:
     found = unmapped_groups({}, devices, {}, limit=200)
     assert len(found) == 200
     assert found[0].name == "g000"
+
+
+# --- the admin's kind maps (REQ-CMDB-013, 0252) ---------------------------------------------------
+
+
+def test_an_empty_device_map_is_the_built_in_one() -> None:
+    from app.modules.monitoring_integrations.domain.monitoring import (  # noqa: PLC0415 - local
+        BUILT_IN_DEVICE_KINDS,
+        ci_type_for,
+    )
+
+    for kind, ci_type in BUILT_IN_DEVICE_KINDS.items():
+        assert ci_type_for(kind, {}) == ci_type == ci_type_for(kind)
+    assert ci_type_for("printer", {}) == "hardware"
+    assert ci_type_for(" Router ", {"router": "router_ci"}) == "router_ci"  # the admin's wins
+    assert ci_type_for("switch", {"router": "router_ci"}) == "network_device"  # others built in
+
+
+def test_a_link_with_no_kind_or_an_unknown_kind_is_a_network_link() -> None:
+    from app.modules.monitoring_integrations.domain.monitoring import (  # noqa: PLC0415 - local
+        relationship_type_for,
+    )
+
+    mapped = {"uplink": "depends_on"}
+    assert relationship_type_for(mapped, None) == "network_link"  # MonetX sent no kind
+    assert relationship_type_for(mapped, "lacp") == "network_link"  # a kind nobody mapped
+    assert relationship_type_for(mapped, "UPLINK") == "depends_on"
+    assert relationship_type_for({}, "uplink") == "network_link"
+
+
+def test_a_kind_map_is_checked_before_it_is_saved() -> None:
+    from app.modules.monitoring_integrations.domain.monitoring import (  # noqa: PLC0415 - local
+        kind_map_problems,
+    )
+
+    allowed = frozenset({"server", "network_device"})
+    assert kind_map_problems({"router": "network_device"}, allowed) == []
+    assert kind_map_problems([], allowed) == ["monitoring_kind_map_invalid"]
+    assert kind_map_problems({"Router": "server"}, allowed) == ["monitoring_kind_not_lowercase"]
+    assert kind_map_problems({"router": "toaster"}, allowed) == ["monitoring_kind_target_unknown"]
+    assert kind_map_problems({"": "server"}, allowed) == ["monitoring_kind_invalid"]
+    many = {f"k{i}": "server" for i in range(101)}
+    assert kind_map_problems(many, allowed) == ["monitoring_kind_map_too_large"]

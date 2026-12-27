@@ -94,4 +94,25 @@ describe('ResizableHeader', () => {
     fireEvent.mouseUp(window);
     expect(onResize).toHaveBeenCalledWith(180); // dragged far past it: stops at the minimum
   });
+
+  it("keeps the last column's handle inside the table, and straddles the border between columns (lane C, #956)", () => {
+    renderUi(
+      <table>
+        <thead>
+          <tr>
+            <ResizableHeader width={200} onResize={vi.fn()} resizeLabel="Width of Subject">
+              Subject
+            </ResizableHeader>
+            <ResizableHeader width={160} onResize={vi.fn()} resizeLabel="Width of Updated">
+              Updated
+            </ResizableHeader>
+          </tr>
+        </thead>
+      </table>,
+    );
+    const between = screen.getByRole('separator', { name: 'Width of Subject' });
+    const last = screen.getByRole('separator', { name: 'Width of Updated' });
+    expect(between.style.insetInlineEnd).toBe('-4px');
+    expect(last.style.insetInlineEnd).toBe('0px');
+  });
 });

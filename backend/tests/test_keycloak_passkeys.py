@@ -19,12 +19,14 @@ import pytest
 from tooling import keycloak_identity
 from tooling.keycloak_identity import (
     AMR_MAPPER,
+    AMR_MAX_AGE_KEY,
     AMR_REFERENCE_KEY,
     AMR_REFERENCES,
     APP_CLIENTS,
     PASSWORDLESS_POLICY,
     RP_ID,
     RP_ID_KEY,
+    SSO_MAX_SECONDS,
     WEBAUTHN_ACTIONS,
     WEBAUTHN_STEP,
     RealmSettingIgnoredError,
@@ -33,6 +35,8 @@ from tooling.keycloak_identity import (
     _ensure_amr_references,
     _ensure_passwordless_policy,
     _ensure_webauthn_actions,
+    amr_counts,
+    amr_window,
 )
 
 CAPTURE = json.loads(
@@ -285,16 +289,57 @@ async def test_each_steps_amr_reference_is_set_and_put_back() -> None:
     assert kc.reference("direct-grant-validate-password") == "pwd"
     assert kc.reference("direct-grant-validate-otp") == "otp"
     otp = str(kc.step("auth-otp-form")["authenticationConfig"])
-    kc.configs[otp]["config"] = {AMR_REFERENCE_KEY: "pwd", "default.reference.maxAge": "300"}
+    kc.configs[otp]["config"] = {AMR_REFERENCE_KEY: "pwd", "keep": "me"}
     kc.writes.clear()
-    assert await _run(kc) == ["auth-otp-form: amr otp set back"]
+    assert await _run(kc) == [
+        "auth-otp-form: amr otp set back",
+        "auth-otp-form: amr kept for the session",
+    ]
     assert kc.configs[otp]["config"] == {
         AMR_REFERENCE_KEY: "otp",
-        "default.reference.maxAge": "300",
+        AMR_MAX_AGE_KEY: str(SSO_MAX_SECONDS),
+        "keep": "me",  # any other setting on the step's config is kept
     }
     kc.writes.clear()
     assert await _run(kc) == []
     assert kc.writes == []
+
+
+async def test_each_step_counts_in_amr_for_the_whole_session() -> None:
+    """The amr flake (2026-12-15): Keycloak's maxAge defaulted to 0, so a step counted only in
+    the second it finished; a code exchange a second later carried `amr: []`."""
+    kc = Keycloak()
+    await _run(kc)
+    for provider in AMR_REFERENCES:
+        config = kc.configs[str(kc.step(provider)["authenticationConfig"])]["config"]
+        assert config[AMR_MAX_AGE_KEY] == str(SSO_MAX_SECONDS)
+    # Keycloak's rule: with the default 0 a step one second old is gone; with ours it stays.
+    finished = 1_765_800_000
+    assert amr_counts(finished, finished, 0)
+    assert not amr_counts(finished, finished + 1, 0)
+    assert amr_counts(finished, finished + 1, SSO_MAX_SECONDS)
+    assert amr_counts(finished, finished + SSO_MAX_SECONDS, SSO_MAX_SECONDS)
+
+
+async def test_a_short_amr_max_age_is_raised_and_a_longer_one_kept() -> None:
+    """Realms set up before the fix (no maxAge, or a short one) get the session's at the next
+    deploy; a longer one someone set is left."""
+    kc = Keycloak()
+    await _run(kc)
+    otp = str(kc.step("auth-otp-form")["authenticationConfig"])
+    code = str(kc.step("auth-recovery-authn-code-form")["authenticationConfig"])
+    del kc.configs[otp]["config"][AMR_MAX_AGE_KEY]  # as before the fix
+    kc.configs[code]["config"][AMR_MAX_AGE_KEY] = "300"
+    pwd = str(kc.step("auth-username-password-form")["authenticationConfig"])
+    longer = str(SSO_MAX_SECONDS * 2)
+    kc.configs[pwd]["config"][AMR_MAX_AGE_KEY] = longer
+    assert sorted(await _run(kc)) == [
+        "auth-otp-form: amr kept for the session",
+        "auth-recovery-authn-code-form: amr kept for the session",
+    ]
+    assert kc.configs[otp]["config"][AMR_MAX_AGE_KEY] == str(SSO_MAX_SECONDS)
+    assert kc.configs[code]["config"][AMR_MAX_AGE_KEY] == str(SSO_MAX_SECONDS)
+    assert kc.configs[pwd]["config"][AMR_MAX_AGE_KEY] == longer
 
 
 async def test_a_keycloak_that_refuses_a_steps_config_warns_and_goes_on(
@@ -401,3 +446,20 @@ async def test_a_custom_or_missing_direct_grant_flow_is_left_alone(
     missing.direct_grant = False
     await _run(missing)
     assert missing.reference("auth-otp-form") == "otp"
+
+
+async def test_the_amr_window_follows_a_longer_realm_session() -> None:
+    """Lane A's #967 review: a realm whose sessions live longer than SupportX's maximum (or
+    remember-me's, when on) keeps each step in `amr` for that long."""
+    assert amr_window({}) == SSO_MAX_SECONDS
+    assert amr_window({"ssoSessionMaxLifespan": 3600}) == SSO_MAX_SECONDS
+    longer = SSO_MAX_SECONDS * 2
+    assert amr_window({"ssoSessionMaxLifespan": longer}) == longer
+    remember = {"rememberMe": True, "ssoSessionMaxLifespanRememberMe": longer}
+    assert amr_window(remember) == longer
+    assert amr_window({**remember, "rememberMe": False}) == SSO_MAX_SECONDS
+    kc = Keycloak()
+    kc.realm["ssoSessionMaxLifespan"] = longer
+    await _run(kc)
+    otp = str(kc.step("auth-otp-form")["authenticationConfig"])
+    assert kc.configs[otp]["config"][AMR_MAX_AGE_KEY] == str(longer)

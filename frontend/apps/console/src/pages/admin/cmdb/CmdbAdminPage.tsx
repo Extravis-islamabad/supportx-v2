@@ -22,6 +22,7 @@ import {
   useCiTypes,
   useCmdbSettings,
   useCreateCiState,
+  useUpdateCiState,
   useCreateCiType,
   useDeleteCiState,
   useDeleteCiType,
@@ -381,21 +382,43 @@ function StatesBlock() {
   const states = useCiStates();
   const { message, modal } = App.useApp();
   const create = useCreateCiState();
+  const update = useUpdateCiState();
   const remove = useDeleteCiState();
-  const [adding, setAdding] = useState(false);
-  const [form] = Form.useForm<{
-    api_name: string;
-    name_en: string;
-    category: 'active' | 'end_of_life';
-  }>();
+  // The form's subject: a new state, or a tenant's own state being edited (R5-3: a typo in a
+  // state's name could only be fixed by removing it).
+  const [editing, setEditing] = useState<CiState | 'new' | null>(null);
+  const [form] = Form.useForm<
+    Pick<TypeDraft, 'name_en' | 'name_ar' | 'name_ur'> & {
+      api_name: string;
+      category: 'active' | 'end_of_life';
+    }
+  >();
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const close = () => {
+    setEditing(null);
+    form.resetFields();
+  };
+  const open = (row: CiState | 'new') => {
+    setEditing(row);
+    form.setFieldsValue(
+      row === 'new'
+        ? { api_name: '', name_en: '', name_ar: '', name_ur: '', category: 'active' }
+        : {
+            api_name: row.api_name,
+            name_en: row.names.en ?? '',
+            name_ar: row.names.ar ?? '',
+            name_ur: row.names.ur ?? '',
+            category: row.category,
+          },
+    );
+  };
   return (
     <SettingsCard title={t('cmdb.title.states')} testId="cmdb-states">
       <Flex vertical gap={12}>
         <Flex justify="end">
           <WriteButton
             onClick={() => {
-              setAdding(true);
+              open('new');
             }}
             data-testid="cmdb-state-new"
           >
@@ -424,39 +447,48 @@ function StatesBlock() {
               title: t('cmdb.field.actions'),
               render: (_, row) =>
                 !row.built_in && (
-                  <Button
-                    size="small"
-                    danger
-                    onClick={() => {
-                      const shown = nameOf(t, locale, row, 'cmdb_ci_state');
-                      modal.confirm({
-                        title: t('cmdb.state_delete_confirm', { name: shown }),
-                        okText: t('cmdb.action.remove'),
-                        okButtonProps: { danger: true },
-                        cancelText: t('actions.cancel'),
-                        onOk: () =>
-                          remove.mutateAsync({ id: row.id, version: row.version }).then(() => {
-                            void message.success(t('cmdb.state_removed', { name: shown }));
-                          }, reportError),
-                      });
-                    }}
-                  >
-                    {t('cmdb.action.remove')}
-                  </Button>
+                  <Flex gap={8}>
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        open(row);
+                      }}
+                      data-testid={`cmdb-state-edit-${row.api_name}`}
+                    >
+                      {t('actions.edit')}
+                    </Button>
+                    <Button
+                      size="small"
+                      danger
+                      onClick={() => {
+                        const shown = nameOf(t, locale, row, 'cmdb_ci_state');
+                        modal.confirm({
+                          title: t('cmdb.state_delete_confirm', { name: shown }),
+                          okText: t('cmdb.action.remove'),
+                          okButtonProps: { danger: true },
+                          cancelText: t('actions.cancel'),
+                          onOk: () =>
+                            remove.mutateAsync({ id: row.id, version: row.version }).then(() => {
+                              void message.success(t('cmdb.state_removed', { name: shown }));
+                            }, reportError),
+                        });
+                      }}
+                    >
+                      {t('cmdb.action.remove')}
+                    </Button>
+                  </Flex>
                 ),
             },
           ]}
         />
       </Flex>
-      {adding && (
+      {editing !== null && (
         <Modal
           open
-          title={t('cmdb.action.new_state')}
-          onCancel={() => {
-            setAdding(false);
-          }}
+          title={editing === 'new' ? t('cmdb.action.new_state') : t('cmdb.action.edit_state')}
+          onCancel={close}
           okText={t('actions.save')}
-          okButtonProps={{ loading: create.isPending }}
+          okButtonProps={{ loading: create.isPending || update.isPending }}
           onOk={() => {
             form.submit();
           }}
@@ -464,29 +496,41 @@ function StatesBlock() {
           <Form
             form={form}
             layout="vertical"
-            initialValues={{ category: 'active' }}
             onFinish={(draft) => {
-              create.mutate(
-                {
-                  body: {
-                    api_name: draft.api_name.trim(),
-                    names: { en: draft.name_en.trim() },
-                    category: draft.category,
-                    position: 100,
-                  },
-                  key,
+              const done = {
+                onSuccess: () => {
+                  void message.success(t('cmdb.state_saved'));
+                  setKey(crypto.randomUUID());
+                  close();
                 },
-                {
-                  onSuccess: () => {
-                    setAdding(false);
-                    setKey(crypto.randomUUID());
-                    form.resetFields();
-                  },
-                  onError: (error) => {
-                    setKey(crypto.randomUUID());
-                    reportError(error);
-                  },
+                onError: (error: unknown) => {
+                  setKey(crypto.randomUUID());
+                  reportError(error);
                 },
+              };
+              if (editing === 'new') {
+                create.mutate(
+                  {
+                    body: {
+                      api_name: draft.api_name.trim(),
+                      // Arabic and Urdu too, as a type's names (R5-3, rule 5d).
+                      names: names(draft),
+                      category: draft.category,
+                      position: 100,
+                    },
+                    key,
+                  },
+                  done,
+                );
+                return;
+              }
+              update.mutate(
+                {
+                  id: editing.id,
+                  version: editing.version,
+                  changes: { names: names(draft), category: draft.category },
+                },
+                done,
               );
             }}
           >
@@ -495,11 +539,20 @@ function StatesBlock() {
               label={t('cmdb.field.api_name')}
               rules={[{ required: true }]}
             >
-              <Input />
+              {/* The code is the state's stable key: set once, never renamed. */}
+              <Input disabled={editing !== 'new'} />
             </Form.Item>
             <Form.Item name="name_en" label={t('cmdb.field.names_en')} rules={[{ required: true }]}>
               <Input />
             </Form.Item>
+            <Flex gap={12}>
+              <Form.Item name="name_ar" label={t('cmdb.field.names_ar')} style={{ flex: 1 }}>
+                <Input dir="rtl" />
+              </Form.Item>
+              <Form.Item name="name_ur" label={t('cmdb.field.names_ur')} style={{ flex: 1 }}>
+                <Input dir="rtl" />
+              </Form.Item>
+            </Flex>
             <Form.Item name="category" label={t('cmdb.field.category')}>
               <Select
                 options={(['active', 'end_of_life'] as const).map((c) => ({

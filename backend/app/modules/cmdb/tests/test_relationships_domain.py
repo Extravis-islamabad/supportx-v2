@@ -69,7 +69,7 @@ def test_a_stored_loop_in_the_type_tree_is_cut() -> None:
 
 def test_built_in_types_follow_appendix_a() -> None:
     codes = dict(rel.BUILT_IN_TYPES)
-    assert len(codes) == 8
+    assert len(codes) == 9  # Appendix A's eight and network_link (Haider 12-15, MonetX links)
     assert [code for code, impact in rel.BUILT_IN_TYPES if not impact] == [
         "backed_up_by",
         "located_in",
@@ -163,12 +163,24 @@ def test_placeholder_keys_are_opaque_and_per_response() -> None:
     assert all("0190" not in key for key in keys.values())
 
 
+def _tree_walk_seconds(nodes: int) -> float:
+    """Fastest of three walks over a ten-way tree of `nodes` nodes (keeps the least noisy)."""
+    edges = _edges([(f"n{i // 10}", f"n{i}") for i in range(1, nodes)])
+    best = math.inf
+    for _ in range(3):
+        started = time.perf_counter()
+        walk = _run(edges, "n0", 4, node_max=nodes)
+        best = min(best, time.perf_counter() - started)
+        assert len(walk.depth) == nodes
+    return best
+
+
 def test_a_thousand_node_walk_is_quick() -> None:
-    edges = _edges([(f"n{i // 10}", f"n{i}") for i in range(1, 1000)])
-    started = time.perf_counter()
-    walk = _run(edges, "n0", 3, node_max=1000)
-    assert time.perf_counter() - started < 1.0
-    assert len(walk.depth) == 1000
+    # A relative bound, not a flat time: a flat limit flakes on a loaded CI runner. Ten times the
+    # nodes should cost about ten times the time (linear); a quadratic walk would cost about 100.
+    small = _tree_walk_seconds(200)
+    large = _tree_walk_seconds(2000)
+    assert large < max(small, 1e-3) * 40
 
 
 # --- business views (REQ-CMDB-009) ----------------------------------------------------------------

@@ -49,6 +49,7 @@ from app.modules.work_items.infra.models import (
     WorkItemTask,
     WorkItemTimer,
 )
+from app.modules.work_items.service import portal_access
 from app.modules.work_items.service.access import MANAGE_DELEGATIONS, RESOURCE
 from app.modules.work_items.service.surveys import VIEW_RESULTS
 from app.shared.events import EventEnvelope
@@ -125,19 +126,17 @@ async def _record_channel(request: ChannelRequest) -> ChannelAccess | None:
 
 
 async def _portal_channel(request: ChannelRequest) -> ChannelAccess | None:
-    """Only the record's requester or the person it is for; no presence (staff stay unseen)."""
+    """Whoever reads the record on the portal's requester side, by its own read rule.
+
+    Its requester, the person it is for, a reports, department or site viewer whose reach covers
+    it, a named approver: the GET's rule (§11.2; QA 12-13 R4-1). Staff, who read it only through
+    reach `all`, follow the record channel instead (WP-028 D4); no presence here.
+    """
     try:
         record_id = uuid.UUID(request.channel.key or "")
     except ValueError:
         return None
-    row = (
-        await request.session.execute(
-            select(WorkItem.requester_id, WorkItem.on_behalf_of_id).where(
-                WorkItem.id == record_id, WorkItem.deleted_at.is_(None)
-            )
-        )
-    ).one_or_none()
-    if row is None or request.subject.user_id not in {row.requester_id, row.on_behalf_of_id}:
+    if not await portal_access.hears(request.session, request.subject, record_id):
         return None
     return ChannelAccess(presence=False)
 
@@ -827,6 +826,29 @@ async def _approval_changed(envelope: EventEnvelope, session: AsyncSession) -> R
     return RealtimeEffects(publications=publications)
 
 
+async def _subject_approval_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Another record's approval (ADR-060 §9): the approver's inbox, live as a work item's.
+
+    The subject's own page follows its module's event (rule c), never this one.
+    """
+    del session
+    payload = envelope.payload
+    tenant = envelope.tenant_id
+    approval = str(payload["approval_id"])
+    approver = _uuid(payload.get("approver_id"))
+    return RealtimeEffects(
+        publications=[
+            Publication(personal(tenant, approver), MY_APPROVALS_CHANGED, ids=(approval,))
+            if approver is not None
+            else Publication(
+                broadcast(tenant), MY_APPROVALS_CHANGED, ids=(approval,), coalesce=True
+            )
+        ]
+    )
+
+
 DRAFT_CHANGED = "work_items.draft_changed"
 
 
@@ -912,6 +934,7 @@ ROUTES = [
     RealtimeRoute(
         ("work_items.approval.changed", "work_items.approval.clarification"), _approval_changed
     ),
+    RealtimeRoute(("work_items.approval.subject_changed",), _subject_approval_changed),
     RealtimeRoute(
         ("work_items.problem_repeat.detected", "work_items.problem_repeat.changed"),
         _repeats_changed,

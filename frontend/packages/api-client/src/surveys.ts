@@ -30,10 +30,19 @@ export function useAnswerSurvey() {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { silent: true }, // the form says what is wrong
-    mutationFn: ({ inviteId, answers }: { inviteId: string; answers: SurveyAnswers }) =>
+    mutationFn: ({
+      inviteId,
+      answers,
+      language,
+    }: {
+      inviteId: string;
+      answers: SurveyAnswers;
+      /** For a closed survey's own words (ADM-072). */
+      language?: string;
+    }) =>
       call(
         api.POST('/api/v1/portal/surveys/{invite_id}/answer', {
-          params: { path: { invite_id: inviteId } },
+          params: { path: { invite_id: inviteId }, query: { language } },
           body: { answers },
         }),
       ),

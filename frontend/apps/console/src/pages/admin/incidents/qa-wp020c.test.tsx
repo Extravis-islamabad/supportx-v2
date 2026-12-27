@@ -354,7 +354,7 @@ describe('WP-020c QA findings', () => {
     );
   });
 
-  it('REQ-PRB-021, -022 AC2: a template may be limited to groups, off with its reason for requesters', async () => {
+  it('partial REQ-PRB-021, -022 AC2: a template may be limited to groups, off with its reason for requesters', async () => {
     api({ me: ADMIN, routes: COMMON });
     open('/admin/incidents/templates');
     fireEvent.click(await screen.findByTestId('tpl-admin-new'));

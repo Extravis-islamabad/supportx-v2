@@ -429,23 +429,51 @@ async def test_requester_side_messages_name_the_portal_status_only(
     assert context.public_link == f"/requests/{item['id']}"  # e-mails open it in the portal
 
 
-async def test_the_expected_resolution_time_shows_only_if_the_tenant_shows_it(
+async def test_d241_the_expected_resolution_time_always_shows_to_the_requester(
     world: World,
 ) -> None:
-    """REQ-INC-147 (D5): off by default; an admin turns it on for requesters."""
+    """D-241 (Haider 12-17, R-08): always, whatever the tenant's old portal switch says (it was
+    off by default, REQ-INC-147 D5); on the record and on the list's cards."""
     a = world.a
     item = await world.create(a, a.admin)
-    hidden = (await world.call("GET", f"{PORTAL}/{item['id']}", a, a.requester)).json()
-    assert "resolution_due_at" not in hidden
-    shown_on = await admin_write(
-        world, a, "PATCH", "/incidents/settings", {"portal_show_due_time": True}
+    for switch in (False, True):
+        written = await admin_write(
+            world, a, "PATCH", "/incidents/settings", {"portal_show_due_time": switch}
+        )
+        assert written.status_code == 200, written.text
+        shown = (await world.call("GET", f"{PORTAL}/{item['id']}", a, a.requester)).json()
+        assert "resolution_due_at" in shown, switch
+        listed = await mine(world, a, a.requester)
+        assert all("resolution_due_at" in row for row in listed["items"]), switch
+
+
+async def test_r08_the_requester_sees_where_it_stands_names_only(world: World) -> None:
+    """R-08 (D-241): priority, the due time (late once passed and still open), the
+    technician's and group's names, the site; never a contact, never on the list's cards."""
+    a = world.a
+    item = await world.create(
+        a, a.admin, group_id=str(a.ga), technician_id=str(a.tech_a), site_id=str(a.s1)
     )
-    assert shown_on.status_code == 200, shown_on.text
-    assert shown_on.json()["portal_show_due_time"] is True
-    shown = (await world.call("GET", f"{PORTAL}/{item['id']}", a, a.requester)).json()
-    assert "resolution_due_at" in shown
+    got = await world.call("GET", f"{PORTAL}/{item['id']}", a, a.requester)
+    assert got.status_code == 200, got.text
+    panel = got.json()["panel"]
+    [tech] = await world.sql("SELECT display_name, email FROM users WHERE id = $1", a.tech_a)
+    assert panel["technician"] == tech["display_name"]
+    assert panel["group"]
+    assert panel["site"]
+    assert panel["priority"] == item["priority"]
+    assert panel["due_at"] is not None
+    assert panel["late"] is False
+    assert tech["email"] not in got.text  # names only: never a contact (D-180/181)
+    # Past due and still open: late (the page says "taking longer than expected").
+    await world.sql(
+        "UPDATE work_items SET resolution_due_at = now() - interval '2 hours' WHERE id = $1",
+        uuid.UUID(item["id"]),
+    )
+    late = (await world.call("GET", f"{PORTAL}/{item['id']}", a, a.requester)).json()["panel"]
+    assert late["late"] is True
     listed = await mine(world, a, a.requester)
-    assert all("resolution_due_at" in row for row in listed["items"])
+    assert all("panel" not in row for row in listed["items"])  # the record page only
 
 
 async def test_a_requester_reports_for_a_colleague_within_the_scope(world: World) -> None:

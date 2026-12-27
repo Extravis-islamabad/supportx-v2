@@ -24,7 +24,7 @@ app.kubernetes.io/component: {{ .component }}
 {{- if hasKey .Values "devQuickSignIn" }}
 {{- fail "devQuickSignIn is the local dev stack's quick sign-in (D-151): it is never set in the chart" }}
 {{- end }}
-{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" }}
+{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_BANK_PASSWORD" "SUPPORTX_BANK_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" "SUPPORTX_QA_TENANT_IDS" }}
 {{- if hasKey $.Values.app.extraEnv $name }}
 {{- fail (printf "%s is for the local dev stack only (D-151): never set it in the chart" $name) }}
 {{- end }}
@@ -105,11 +105,16 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{/* Image reference for our own images: registry override, tag or digest. */}}
+{{- /*
+With a mirror (images.registry), the source registry is replaced, never kept as a path: the first
+segment is a registry when it has a dot or a port, or is localhost (Docker's own rule), so
+localhost:5000/... and 10.0.0.5:30500/... move too (#926; lane C's review).
+*/ -}}
 {{- define "supportx.image" -}}
 {{- $img := index .root.Values.images .name -}}
 {{- $repo := $img.repository -}}
 {{- if .root.Values.images.registry -}}
-{{- $repo = printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^[^/]+\\.[^/]+/" $repo "") -}}
+{{- $repo = printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^([^/]*[.:][^/]*|localhost)/" $repo "") -}}
 {{- end -}}
 {{- if $img.digest -}}
 {{- printf "%s@%s" $repo $img.digest -}}
@@ -121,7 +126,7 @@ app.kubernetes.io/component: {{ .component }}
 {{/* Third-party image with the registry override applied. */}}
 {{- define "supportx.thirdPartyImage" -}}
 {{- if .root.Values.images.registry -}}
-{{- printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^[^/]+\\.[^/]+/" .image "") -}}
+{{- printf "%s/%s" .root.Values.images.registry (regexReplaceAll "^([^/]*[.:][^/]*|localhost)/" .image "") -}}
 {{- else -}}
 {{- .image -}}
 {{- end -}}
@@ -211,6 +216,9 @@ here so a Secret from before it gets the application's own clear startup refusal
   valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: keycloak-identity-secret}}
 - name: SUPPORTX_MULTI_TENANT
   value: {{ .Values.multiTenant | quote }}
+{{- /* Release flags (ADR-058): which unfinished work is shown yet; never licensing. */}}
+- name: SUPPORTX_RELEASE_FLAGS
+  value: {{ toJson (.Values.releaseFlags | default dict) | quote }}
 {{- if .Values.mail.smtpHost }}
 - {name: SUPPORTX_MAIL_SMTP_HOST, value: {{ .Values.mail.smtpHost | quote }}}
 - {name: SUPPORTX_MAIL_SMTP_PORT, value: {{ .Values.mail.smtpPort | quote }}}
@@ -346,12 +354,17 @@ topologySpreadConstraints:
 {{- end }}
 {{- end -}}
 
+{{/* The bundled Temporal frontend, fully qualified with a trailing dot (see clusterDomain). */}}
+{{- define "supportx.temporalBundledAddress" -}}
+{{- printf "%s-temporal-frontend.%s.svc.%s.:7233" .Release.Name .Release.Namespace .Values.clusterDomain -}}
+{{- end -}}
+
 {{/* Temporal's frontend: the configured address, else this release's bundled one, else empty. */}}
 {{- define "supportx.temporalAddress" -}}
 {{- if .Values.temporal.address -}}
 {{- .Values.temporal.address -}}
 {{- else if .Values.temporal.bundled.enabled -}}
-{{- printf "%s-temporal-frontend:7233" .Release.Name -}}
+{{- include "supportx.temporalBundledAddress" . -}}
 {{- end -}}
 {{- end -}}
 
@@ -487,3 +500,40 @@ strategy:
   type: RollingUpdate
   rollingUpdate: {maxSurge: {{ .Values.rollout.maxSurge }}, maxUnavailable: {{ .Values.rollout.maxUnavailable }}}
 {{- end }}
+
+
+{{/*
+Folder pickup (D-248): "true" when folders are listed and a volume holds them. The volume goes
+only into the consumers worker, read-only unless archive is on (imported files are then moved).
+*/}}
+{{- define "supportx.pickupOn" -}}
+{{- $p := .Values.importPickup -}}
+{{- if $p.folders -}}
+{{- if not (or $p.hostPath $p.existingClaim) -}}
+{{- fail "importPickup.folders needs importPickup.hostPath or importPickup.existingClaim" -}}
+{{- end -}}
+{{- if and $p.hostPath $p.existingClaim -}}
+{{- fail "importPickup: set hostPath or existingClaim, not both" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "supportx.pickupRoot" -}}/var/lib/supportx/pickup{{- end -}}
+
+{{- define "supportx.pickupMount" -}}
+{{- if include "supportx.pickupOn" . }}
+- {name: import-pickup, mountPath: {{ include "supportx.pickupRoot" . }}, readOnly: {{ not .Values.importPickup.archive }}}
+{{- end }}
+{{- end -}}
+
+{{- define "supportx.pickupVolume" -}}
+{{- if include "supportx.pickupOn" . }}
+- name: import-pickup
+  {{- if .Values.importPickup.existingClaim }}
+  persistentVolumeClaim: {claimName: {{ .Values.importPickup.existingClaim | quote }}, readOnly: {{ not .Values.importPickup.archive }}}
+  {{- else }}
+  hostPath: {path: {{ .Values.importPickup.hostPath | quote }}, type: Directory}
+  {{- end }}
+{{- end }}
+{{- end -}}

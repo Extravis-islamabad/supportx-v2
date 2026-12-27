@@ -121,6 +121,7 @@ def test_req_rpt_015_every_builtin_report_is_filed_under_its_module() -> None:
         "problem": "problems",
         "release": "releases",
         "asset": "assets",
+        "consumable_stock": "assets",  # VMQA-87: stock levels sit with the assets' reports
         "change": "changes",
         # One module, two sources: CIs and their relationships (lane B's #606).
         "cmdb_ci": "cmdb",

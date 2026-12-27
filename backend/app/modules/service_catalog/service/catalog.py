@@ -21,10 +21,11 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import Select, or_, select
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
-from app.modules import licensing, sla
+from app.modules import cmdb, licensing, sla
 from app.modules.identity_access import Subject, user_contacts
 from app.modules.organization import existing_unit_ids
 from app.modules.service_catalog.domain import pricing
@@ -57,6 +58,7 @@ from app.modules.service_catalog.domain.items import (
     EscalationTarget,
     ItemAudience,
     ItemRules,
+    LinkOnlyRefusal,
     PlannedTask,
     PlanStepKind,
     Question,
@@ -69,6 +71,7 @@ from app.modules.service_catalog.domain.items import (
     TaskFieldKind,
     TaskOwnerKind,
     answer_problems,
+    link_only_refusals,
     name_problems,
     needs_approval,
     request_again,
@@ -77,7 +80,7 @@ from app.modules.service_catalog.domain.items import (
     uses_stages,
 )
 from app.modules.service_catalog.events import CatalogItemChanged
-from app.modules.service_catalog.infra.models import CatalogItem
+from app.modules.service_catalog.infra.models import CatalogItem, CatalogItemVersion
 from app.modules.service_catalog.service import audiences, categories, ports
 from app.modules.service_catalog.service.common import (
     MANAGE,
@@ -119,6 +122,8 @@ ITEM_FIELDS = (
     # WP-047a S1
     "max_quantity",
     "asks_needed_by",
+    # WP-047b S3 (REQ-CAT-029): the business service the item belongs to (a CI, cmdb's)
+    "business_service_id",
     # REQ-CAT-022
     "request_limit",
     "request_limit_days",
@@ -156,6 +161,7 @@ _IDS = (
     "template_id",
     "owner_id",
     "workflow_id",
+    "business_service_id",
 )
 
 
@@ -265,6 +271,25 @@ def restart_on_of(approval: Mapping[str, Any] | None) -> frozenset[RestartOn]:
         RestartOn(code)
         for code in (approval or {}).get("restart_on") or []
         if code in set(RestartOn)
+    )
+
+
+def link_only_of(approval: Mapping[str, Any] | None) -> bool:
+    """Whether an admin allowed approval from a link without signing in (D-244)."""
+    return (approval or {}).get("link_only") is True
+
+
+def link_only_refusals_of(item: CatalogItem) -> tuple[LinkOnlyRefusal, ...]:
+    """What stops this item allowing link-only approval (D-244): its kind, steps, workflow, cost."""
+    rules = rules_of(item)
+    return link_only_refusals(
+        kind=item.kind,
+        plan_steps=len(rules.plan),
+        has_workflow=item.workflow_id is not None,
+        price=item.price,
+        internal_cost=item.internal_cost,
+        option_prices=[p for q in rules.questions for p in q.option_prices.values()],
+        approvers=[a.kind for stage in rules.stages for a in stage.approvers],
     )
 
 
@@ -404,6 +429,8 @@ def _approval_shape(approval: Mapping[str, Any]) -> list[tuple[str, str]]:
         not isinstance(restart, list) or any(r not in set(RestartOn) for r in restart)
     ):
         return [("approval.restart_on", "invalid_choice")]  # WP-047a S3b
+    if not isinstance(approval.get("link_only", False), bool):
+        return [("approval.link_only", "invalid_value")]  # D-244
     if approval.get("stages") is None:  # today's single stage (or `stages: null`)
         return _stage_shape(approval, "approval")
     stages = approval["stages"]
@@ -504,7 +531,9 @@ def _stored_approval(approval: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C9
 
     # WP-047a S3b (REQ-SR-041): which of the request's own values restart approval, on both shapes.
     restart = sorted({str(c) for c in approval.get("restart_on") or []})
-    extra = {"restart_on": restart} if restart else {}
+    extra: dict[str, Any] = {"restart_on": restart} if restart else {}
+    if approval.get("link_only") is True:  # D-244: kept only when an admin allowed it
+        extra["link_only"] = True
     if approval.get("stages"):
         return {"stages": [stage(s) for s in approval["stages"]], **extra}
     return {**stage(approval), **extra}
@@ -678,6 +707,24 @@ async def _reference_problems(
     return found + [(at, "not_found") for at, person in people.items() if str(person) not in known]
 
 
+async def _business_service_check(
+    session: AsyncSession, subject: Subject, ci_id: uuid.UUID | None
+) -> None:
+    """The item's business service (REQ-CAT-029): a business-service CI the editor may see.
+
+    Checked only when set or changed (an unchanged one stays valid when it later goes end of
+    life, lane B's review). Through cmdb's public interface only (§6.1): a hidden CI, another
+    tenant's, a removed one and a CI of another type are one refusal, never named; and the
+    pickers' rule on end-of-life CIs applies (`can_link`, REQ-CMDB-003 AC1).
+    """
+    if ci_id is None:
+        return
+    if ci_id not in await cmdb.business_service_ids(session, subject, [ci_id]):
+        raise invalid([("business_service_id", "not_a_business_service")])
+    if not await cmdb.can_link(session, subject, ci_id):
+        raise invalid([("business_service_id", "ci_not_linkable")])
+
+
 # --- views ----------------------------------------------------------------------------------------
 
 
@@ -688,6 +735,8 @@ class ItemView:
     item: CatalogItem
     rules: ItemRules
     can_manage: bool
+    # WP-047b S4a: the item shown is the live one plus edits not yet published (managers only).
+    unpublished: bool = False
 
     @property
     def missing_translations(self) -> list[tuple[str, str]]:
@@ -873,6 +922,8 @@ async def _check(session: AsyncSession, item: CatalogItem, clock: Clock) -> None
         + pricing.option_price_problems(rules.questions)
         + _charge_problems(item, rules)
     )
+    if link_only_of(item.approval):  # D-244: refused on anything that isn't low-risk
+        problems += [("approval.link_only", r.value) for r in link_only_refusals_of(item)]
     if item.kind == ItemKind.INCIDENT_TEMPLATE.value and (
         rules.questions or rules.plan or rules.sections or rules.form_rules
     ):
@@ -945,13 +996,16 @@ async def requester_question_keys(
     return await question_keys(session, item_ids, QuestionAudience.REQUESTER)
 
 
-async def requester_questions(session: AsyncSession, item_id: uuid.UUID) -> list[dict[str, Any]]:
+async def requester_questions(
+    session: AsyncSession, item_id: uuid.UUID, version: int | None = None
+) -> list[dict[str, Any]]:
     """An item's questions its requesters see, as stored, in order (WP-047b S2b).
 
     For a request's notices (its answers as a table, REQ-CAT-010 AC2): the same default deny as
     `requester_question_keys`. Read as system data; the caller decided who reads the notice.
+    `version`: the form the request was raised on (WP-047b S4a), else the live item.
     """
-    row = await session.get(CatalogItem, item_id)
+    row = await item_at(session, item_id, version) or await session.get(CatalogItem, item_id)
     if row is None:
         return []
     return [
@@ -1146,7 +1200,12 @@ async def create_item(
         }
     )
     await _check(session, item, clock)
+    await _business_service_check(session, subject, item.business_service_id)
+    if status is ItemStatus.PUBLISHED:
+        item.published_version = 1  # REQ-CAT-025: the first publish keeps version 1
     await ItemRepository(session).add(item)
+    if status is ItemStatus.PUBLISHED:
+        await keep_version(session, subject.user_id, item, clock, number=1)
     after = snapshot(item)
     await record_item_change(
         session,
@@ -1165,6 +1224,15 @@ async def _live(session: AsyncSession, item_id: uuid.UUID) -> CatalogItem:
     if row is None:
         raise NotFound(code="catalog_item_not_found")
     return row
+
+
+def working_copy(row: CatalogItem) -> CatalogItem:
+    """The item as its managers edit it: the live row with its draft on top (WP-047b S4a).
+
+    A detached copy, never added to the session: the live row stays as requesters read it.
+    """
+    fields = {attr.key: getattr(row, attr.key) for attr in sa_inspect(CatalogItem).column_attrs}
+    return CatalogItem(**{**fields, **stored(row.draft or {})})
 
 
 def _status_change(row: CatalogItem, values: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -1193,6 +1261,97 @@ def _status_change(row: CatalogItem, values: Mapping[str, Any], now: datetime) -
     return {"status": wanted.value, "retire_at": None}
 
 
+async def keep_version(
+    session: AsyncSession, by: uuid.UUID | None, item: CatalogItem, clock: Clock, *, number: int
+) -> int:
+    """Write version `number` of `item` as it is now (live; WP-047b S4a); returns it."""
+    session.add(
+        CatalogItemVersion(
+            tenant_id=item.tenant_id,
+            item_id=item.id,
+            number=number,
+            snapshot=snapshot(item),
+            published_at=clock.now(),
+            published_by=by,  # None: the schedule or the starter catalogue
+        )
+    )
+    await session.flush()
+    return number
+
+
+async def _save_draft(  # noqa: PLR0913 - the item, its version and the change
+    session: AsyncSession,
+    subject: Subject,
+    row: CatalogItem,
+    values: Mapping[str, Any],
+    *,
+    expected_version: int,
+    source: Source,
+    clock: Clock,
+) -> ItemView:
+    """A published item's edits, into its draft (WP-047b S4a; AC3).
+
+    Checked as a save of the working copy (the live row plus its draft), so an edit that could
+    never be published is refused now. The live row's columns stay as requesters read them; a
+    status change (retire, re-publish) still applies at once, in the same save. If-Match on the
+    item's version, so two people editing one draft meet a 409 (the coordinator's condition 1).
+    """
+    working = working_copy(row)
+    before = snapshot(working)
+    fields = stored(values)
+    field_changes = {k: v for k, v in fields.items() if getattr(working, k) != v}
+    status_changes = {
+        k: v for k, v in _status_change(row, values, clock.now()).items() if getattr(row, k) != v
+    }
+    if not field_changes and not status_changes:
+        if row.version != expected_version:
+            raise Conflict(
+                code="version_conflict",
+                params={"expected_version": expected_version, "current_version": row.version},
+            )
+        return ItemView(
+            working, rules_of(working), can_manage=True, unpublished=row.draft is not None
+        )
+    probe = CatalogItem(
+        **{
+            **{k: getattr(working, k) for k in (*ITEM_FIELDS, "status", "published_at")},
+            **field_changes,
+            **status_changes,
+        }
+    )
+    await _check(session, probe, clock)
+    # A business service set in a draft is checked now, as a live save is (WP-047b S3, #936);
+    # publishing checks it again with the rest of the draft.
+    if "business_service_id" in field_changes:
+        await _business_service_check(session, subject, field_changes["business_service_id"])
+    pending = {**(row.draft or {}), **{k: values[k] for k in field_changes}}
+    # A field edited back to its live value is no longer a pending change.
+    pending_stored = stored(pending)
+    pending = {k: v for k, v in pending.items() if pending_stored.get(k) != getattr(row, k)}
+    updated = await ItemRepository(session).update(
+        row.id,
+        expected_version=expected_version,
+        changes={**status_changes, "draft": pending or None},
+    )
+    after_working = working_copy(updated)
+    after = snapshot(after_working)
+    changed = [Change(k, before[k], after[k]) for k in after if before[k] != after[k]]
+    changed.append(Change("draft", old=row.draft is not None, new=updated.draft is not None))
+    await record_item_change(
+        session,
+        updated,
+        changed,
+        kind="status" if status_changes else "updated",
+        source=source,
+    )
+    return ItemView(
+        after_working,
+        rules_of(after_working),
+        can_manage=True,
+        unpublished=updated.draft is not None,
+    )
+
+
 async def update_item(  # noqa: PLR0913 - the item, its version and the change
     session: AsyncSession,
     subject: Subject,
@@ -1202,14 +1361,31 @@ async def update_item(  # noqa: PLR0913 - the item, its version and the change
     values: Mapping[str, Any],
     source: Source,
     clock: Clock | None = None,
+    live: bool = False,
+    also: Mapping[str, Any] | None = None,
 ) -> ItemView:
-    """Change an item; unchanged input keeps the version and emits nothing."""
+    """Change an item; unchanged input keeps the version and emits nothing.
+
+    A published item's field edits wait in its draft (WP-047b S4a, AC3: nothing changes until it
+    is published), checked like any save; its status changes (retire, re-publish) apply at once.
+    `live` writes the columns themselves (publishing the draft), with `also` in the same save.
+    """
     require_manage(subject)
     clock = clock or SystemClock()
     row = await _live(session, item_id)
     if problems := _shape_problems(values):
         raise invalid(problems)
     await _quantity_licensed(subject, values)
+    if not live and row.status == ItemStatus.PUBLISHED.value:
+        return await _save_draft(
+            session,
+            subject,
+            row,
+            values,
+            expected_version=expected_version,
+            source=source,
+            clock=clock,
+        )
     before = snapshot(row)
     wanted = {**stored(values), **_status_change(row, values, clock.now())}
     changes = {k: v for k, v in wanted.items() if getattr(row, k) != v}
@@ -1227,9 +1403,23 @@ async def update_item(  # noqa: PLR0913 - the item, its version and the change
         }
     )
     await _check(session, probe, clock)
-    updated = await ItemRepository(session).update(
-        row.id, expected_version=expected_version, changes=changes
+    if "business_service_id" in changes:
+        await _business_service_check(session, subject, changes["business_service_id"])
+    # Going live (first publish, or again after retiring) keeps a version (REQ-CAT-025).
+    going_live = (
+        changes.get("status") == ItemStatus.PUBLISHED.value
+        and row.status != ItemStatus.PUBLISHED.value
     )
+    extra = dict(also or {})
+    if going_live:
+        extra["published_version"] = (row.published_version or 0) + 1
+    updated = await ItemRepository(session).update(
+        row.id, expected_version=expected_version, changes={**changes, **extra}
+    )
+    if going_live:
+        await keep_version(
+            session, subject.user_id, updated, clock, number=extra["published_version"]
+        )
     after = snapshot(updated)
     changed = [Change(k, before[k], after[k]) for k in after if before[k] != after[k]]
     await record_item_change(
@@ -1354,6 +1544,9 @@ class RequestItem:
     item_id: uuid.UUID
     needs_approval: bool
     default_priority: str | None
+    # WP-047b S4a (REQ-CAT-025): the item's version this was read from (a new request keeps it);
+    # None: never published (or a request from before 0250 read the live item).
+    version: int | None
     sla_policy_id: uuid.UUID | None
     group_id: uuid.UUID | None
     technician_id: uuid.UUID | None
@@ -1378,6 +1571,11 @@ class RequestItem:
     # The keys of its "person" questions: each answer must name a live person of the tenant,
     # which work_items checks on the server (lane B's and the coordinator's #582 review).
     person_questions: tuple[str, ...] = ()
+    # Its file answers (D-237): the "attachment" questions' keys, and each table's attachment
+    # columns as (table key, column keys). work_items claims every file named there, in the
+    # request's own transaction, from the requester's own drafts only (lane B's rules).
+    attachment_questions: tuple[str, ...] = ()
+    attachment_columns: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # Whether the stages engine runs it: the catalog's one answer (`uses_stages`), the same one
     # that gates saving, so the save and the raise can never disagree (lane C's #582 review).
     uses_stages: bool = False
@@ -1461,6 +1659,7 @@ def _decides(
     )
     return RequestItem(
         item_id=item.id,
+        version=item.published_version,
         needs_approval=needs_approval(rules),
         default_priority=item.default_priority,
         sla_policy_id=item.sla_policy_id,
@@ -1532,6 +1731,15 @@ def _decides(
         workflow_id=item.workflow_id,
         stages=tuple(_spec(s) for s in (rules.stages or ((stage,) if stage else ()))),
         person_questions=tuple(q.key for q in rules.questions if q.kind is QuestionKind.PERSON),
+        attachment_questions=tuple(
+            q.key for q in rules.questions if q.kind is QuestionKind.ATTACHMENT
+        ),
+        attachment_columns=tuple(
+            (q.key, files)
+            for q in rules.questions
+            if q.kind is QuestionKind.TABLE
+            and (files := tuple(c.key for c in q.columns if c.kind is QuestionKind.ATTACHMENT))
+        ),
         uses_stages=uses_stages(rules.stages),
         restart_keys=tuple(
             sorted(
@@ -1560,6 +1768,27 @@ def _spec(stage: ApprovalStage) -> StageSpec:
     )
 
 
+def _link_only(item: CatalogItem | None) -> bool:
+    return item is not None and link_only_of(item.approval) and not link_only_refusals_of(item)
+
+
+async def link_only_allowed(
+    session: AsyncSession, item_id: uuid.UUID | None, version: int | None
+) -> bool:
+    """Whether a request from this item may be approved from its link without signing in.
+
+    D-244 (Haider 12-25): only when the version the request was raised on AND the live item are
+    both marked and both still pass every rule now: an admin adding a task after the mail went
+    out ends the link (lane C). Anything else, a missing or deleted item included, asks for
+    sign-in. `version` None (a request raised before item versions, 0250, recorded none): the
+    live item alone decides, as everywhere else such a request reads its item.
+    """
+    live = await session.get(CatalogItem, item_id) if item_id is not None else None
+    if live is None or live.deleted_at is not None or not _link_only(live):
+        return False
+    return version is None or _link_only(await item_at(session, live.id, version))
+
+
 async def item_requestable(session: AsyncSession, item_id: uuid.UUID) -> bool:
     """Whether a request can be raised from this item now: published, a service, not deleted.
 
@@ -1575,13 +1804,48 @@ async def item_requestable(session: AsyncSession, item_id: uuid.UUID) -> bool:
     )
 
 
-async def item_decides(session: AsyncSession, item_id: uuid.UUID) -> RequestItem | None:
+async def item_at(
+    session: AsyncSession, item_id: uuid.UUID, number: int | None
+) -> CatalogItem | None:
+    """The item as version `number` went live, detached (a request's form, approval and plan).
+
+    None when the request has no version (raised before 0250) or the version is gone: the caller
+    then reads the live item, as before. A field added to items after this version was kept is
+    not in its snapshot, so it reads from the live item (lane B's #949 note).
+    """
+    if number is None:
+        return None
+    found = await session.scalar(
+        select(CatalogItemVersion).where(
+            CatalogItemVersion.item_id == item_id, CatalogItemVersion.number == number
+        )
+    )
+    live = await session.get(CatalogItem, item_id)
+    if found is None or live is None:
+        return None
+    values = stored({k: found.snapshot[k] for k in ITEM_FIELDS if k in found.snapshot})
+    for name in ("price", "internal_cost"):
+        if isinstance(values.get(name), str):
+            values[name] = Decimal(values[name])
+    return CatalogItem(**{**_fields_of(live), **values, "published_version": number})
+
+
+def _fields_of(item: CatalogItem) -> dict[str, Any]:
+    """The live row's columns, never its draft (a request reads what was published)."""
+    return {attr.key: getattr(item, attr.key) for attr in sa_inspect(CatalogItem).column_attrs}
+
+
+async def item_decides(
+    session: AsyncSession, item_id: uuid.UUID, version: int | None = None
+) -> RequestItem | None:
     """What an existing request's item says, for a step after submission (WP-030 s2).
 
     Read by the system (the technician after approval): no viewer check and deleted or retired
     items included, since the request already exists and its approver may not see the item.
+    `version`: the one the request was raised on (WP-047b S4a, REQ-CAT-025 AC1), so later edits
+    of the item never change it; a request from before 0250 has none and reads the live item.
     """
-    row = await session.get(CatalogItem, item_id)
+    row = await item_at(session, item_id, version) or await session.get(CatalogItem, item_id)
     return None if row is None else _decides(row, {})
 
 
@@ -1591,13 +1855,14 @@ async def item_decides_with(
     answers: Mapping[str, Any],
     *,
     quantity: int | None = None,
+    version: int | None = None,
 ) -> RequestItem | None:
     """As `item_decides`, with `answers` checked against the item's form (`answer_problems`).
 
     WP-047a S3b (REQ-SR-041): changed answers on an existing request are checked as the raise
-    checks them, against the item as it is now (items have no versions yet, the plan's Q8).
+    checks them, against the form of the version it was raised on (WP-047b S4a).
     """
-    row = await session.get(CatalogItem, item_id)
+    row = await item_at(session, item_id, version) or await session.get(CatalogItem, item_id)
     return None if row is None else _decides(row, answers, quantity)
 
 

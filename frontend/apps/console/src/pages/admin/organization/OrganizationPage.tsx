@@ -4,6 +4,7 @@ import {
   Alert,
   App,
   Button,
+  Modal,
   Flex,
   Form,
   Input,
@@ -16,7 +17,7 @@ import {
   Typography,
 } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
 import {
@@ -25,9 +26,12 @@ import {
   useSlaCalendars,
   useStructure,
   useStructureChange,
+  useUser,
   useUsers,
   type StructureKind,
   useSession,
+  groupUsedBy,
+  type GroupUsedBy,
 } from '@supportx/api-client';
 import {
   ConflictDialog,
@@ -49,6 +53,8 @@ import {
 
 import { refreshList, useListChannel } from '@supportx/realtime';
 
+import { useEsm } from '../../../useEsm';
+import { CostCentresTab } from '../../costCentres/CostCentresTab';
 import { GroupMembersAvailability } from '../../../GroupMembersAvailability';
 import { GroupNotificationsSection } from '../notifications/GroupNotificationsSection';
 import { useDiscardGuard } from '../../../discardGuard';
@@ -128,30 +134,43 @@ const KINDS: { kind: StructureKind; view: string; manage: string; feature?: 'esm
 export function OrganizationPage() {
   const t = useLabel();
   const { can } = useAccess();
-  const licence = useLicence();
+  const esm = useEsm();
   const navigate = useNavigate();
   const { section } = useParams();
-  const tabs = KINDS.filter(
-    (k) => can(k.view) && (k.feature === undefined || licence.has(k.feature)),
-  );
-  const first = tabs[0];
+  // Desks need the ESM licence and the `esm` release flag (D-226: hidden for the POC).
+  const tabs = KINDS.filter((k) => can(k.view) && (k.feature === undefined || esm));
+  // WP-065 B7 (D-231): cost centres and their financial owners, for those who keep them.
+  const costCentres = can('cost_centres.manage');
+  const keys = [...tabs.map((k) => k.kind as string), ...(costCentres ? ['cost_centres'] : [])];
+  const first = keys[0];
   if (first === undefined) return <NoAccess titleKey="nav.admin_organization" />;
-  const active = tabs.find((k) => k.kind === section);
-  if (active === undefined) return <Navigate to={`/admin/organization/${first.kind}`} replace />;
+  if (section === undefined || !keys.includes(section))
+    return <Navigate to={`/admin/organization/${first}`} replace />;
   return (
     <Tabs
-      activeKey={active.kind}
+      activeKey={section}
       onChange={(key) => void navigate(`/admin/organization/${key}`)}
-      items={tabs.map((k) => ({
-        key: k.kind,
-        label: t(`organization.${k.kind}`),
-        children: (
-          <UnitsTab
-            kind={k.kind}
-            editable={can(k.manage) || (k.kind === 'desks' && can('settings.manage'))}
-          />
-        ),
-      }))}
+      items={[
+        ...tabs.map((k) => ({
+          key: k.kind,
+          label: t(`organization.${k.kind}`),
+          children: (
+            <UnitsTab
+              kind={k.kind}
+              editable={can(k.manage) || (k.kind === 'desks' && can('settings.manage'))}
+            />
+          ),
+        })),
+        ...(costCentres
+          ? [
+              {
+                key: 'cost_centres',
+                label: t('organization.cost_centres'),
+                children: <CostCentresTab />,
+              },
+            ]
+          : []),
+      ]}
     />
   );
 }
@@ -405,6 +424,18 @@ function initial(kind: StructureKind, row: Row | undefined): Record<string, unkn
   return values;
 }
 
+/**
+ * A unit's form values with every field named: the record's, else empty. The form's store
+ * outlives the drawer's content, and antd merges a remounted form's `initialValues` UNDER what the
+ * store still holds, so a field left out would keep the last record's value (VMQA-45).
+ */
+function formValues(kind: StructureKind, row: Row | undefined): Record<string, unknown> {
+  const empty: Record<string, unknown> = { disabled: false };
+  for (const field of FIELDS[kind]) empty[field.name] = null;
+  if (kind === 'desks') Object.assign(empty, { label_en: '', label_ar: '', label_ur: '' });
+  return { ...empty, ...initial(kind, row) };
+}
+
 /** What a person edits of a unit, by the form's field names, for the conflict dialog. */
 function unitView(kind: StructureKind, row: Row | undefined): object | undefined {
   if (row === undefined) return undefined;
@@ -430,10 +461,14 @@ function UnitEditor({
   const t = useLabel();
   const { can } = useAccess();
   const licence = useLicence();
+  const esm = useEsm();
   // The working calendar (WP-025) only for people who may see SLA set-up; never sent otherwise,
-  // so saving a site cannot clear a calendar someone else chose.
+  // so saving a site cannot clear a calendar someone else chose. A group's desk only while desks
+  // are shown (D-226); hidden, it is never sent, so the group keeps the desk it has.
   const fields = FIELDS[kind].filter(
-    (field) => field.kind !== 'calendar' || (licence.has('sla') && can('sla.view')),
+    (field) =>
+      (field.kind !== 'calendar' || (licence.has('sla') && can('sla.view'))) &&
+      (field.kind !== 'desk' || esm),
   );
   const me = useSession().data?.user.id;
   const { message } = App.useApp();
@@ -443,6 +478,13 @@ function UnitEditor({
   // A refusal with no field to point at (a rule, a limit) is shown above Save (QA WP-029 BUG-02).
   const problem = useFormProblem();
   const [conflict, setConflict] = useState<unknown>();
+  // REQ-ADM-032 (D-236): disabling a group first shows what would still route to it. A warning,
+  // never a refusal: the save waits for the person's yes.
+  const [routing, setRouting] = useState<{
+    found: Record<string, GroupUsedBy>;
+    values: Record<string, unknown>;
+    at: number | undefined;
+  }>();
   const [version, setVersion] = useState<number | undefined>(row?.version);
   const [opened, setOpened] = useState<string | undefined>(row?.id);
   // The unit as this form is based on it: the conflict dialog compares it with the live one
@@ -465,6 +507,12 @@ function UnitEditor({
     setProblems({});
     problem.clear();
   }
+  // Each opening shows its own record (VMQA-45): set before paint, so the last one never shows.
+  useLayoutEffect(() => {
+    if (open)
+      form.setFieldsValue(formValues(kind, row) as Parameters<typeof form.setFieldsValue>[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening of a record, not on every live update of it (the stale banner covers those)
+  }, [open, row?.id, kind, form]);
   const stale = latest !== undefined && version !== undefined && latest.version !== version;
 
   const body = (values: Record<string, unknown>) => {
@@ -506,9 +554,17 @@ function UnitEditor({
     problem.show(error);
   };
 
-  const save = (values: Record<string, unknown>, at = version) => {
+  const save = (values: Record<string, unknown>, at = version, confirmed = false) => {
     setProblems({});
     problem.clear();
+    const disabling = kind === 'groups' && row !== undefined && !row.disabled;
+    if (disabling && values.disabled === true && !confirmed) {
+      groupUsedBy(row.id).then((found) => {
+        if (Object.keys(found).length === 0) save(values, at, true);
+        else setRouting({ found, values, at });
+      }, failed);
+      return;
+    }
     const done = () => {
       void message.success(t('common.saved'));
       closed();
@@ -535,6 +591,61 @@ function UnitEditor({
       title={row === undefined ? t(`organization.${kind}.add`) : t(`organization.${kind}.edit`)}
       data-testid={`${kind}-editor`}
     >
+      <Modal
+        open={routing !== undefined}
+        destroyOnHidden
+        title={t('organization.group.disable.title')}
+        okText={t('organization.group.disable.confirm')}
+        okButtonProps={{ danger: true }}
+        onOk={() => {
+          if (routing !== undefined) save(routing.values, routing.at, true);
+          setRouting(undefined);
+        }}
+        onCancel={() => {
+          setRouting(undefined);
+        }}
+        data-testid="group-disable-warning"
+      >
+        <Flex vertical gap={8}>
+          {Object.entries(routing?.found ?? {}).map(([what, use]) => (
+            <Flex vertical gap={4} key={what}>
+              {use.fallback && (
+                <Typography.Text strong data-testid="group-disable-fallback">
+                  {t('organization.group.disable.fallback')}
+                </Typography.Text>
+              )}
+              {use.count > 0 && (
+                <>
+                  <Typography.Text>{t('organization.group.disable.intro')}</Typography.Text>
+                  {use.names === null ? (
+                    <Typography.Text type="secondary" data-testid="group-disable-hidden">
+                      {t('organization.group.disable.hidden', { count: use.count })}
+                    </Typography.Text>
+                  ) : (
+                    <ul
+                      style={{ margin: 0, paddingInlineStart: 20 }}
+                      data-testid={`group-disable-${what}`}
+                    >
+                      {use.names.map((name) => (
+                        <li key={name}>
+                          <bdi>{name}</bdi>
+                        </li>
+                      ))}
+                      {use.count > use.names.length && (
+                        <li>
+                          {t('organization.group.disable.more', {
+                            count: use.count - use.names.length,
+                          })}
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </>
+              )}
+            </Flex>
+          ))}
+        </Flex>
+      </Modal>
       {stale && (
         <Alert
           type="warning"
@@ -640,6 +751,11 @@ function UnitEditor({
 const ZONES: string[] =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
+/** A person as the pickers name them: the name, with the e-mail so equal names differ. */
+function personLabel(p: { display_name: string; email?: string | null }): string {
+  return p.email == null ? p.display_name : `${p.display_name} (${p.email})`;
+}
+
 function FieldInput({
   field,
   unitId,
@@ -658,6 +774,14 @@ function FieldInput({
   const calendars = useSlaCalendars(field.kind === 'calendar');
   const [search, setSearch] = useState('');
   const people = useUsers({ q: search, limit: 20 }, field.kind === 'person');
+  const found = people.data?.pages.flatMap((page) => page.items) ?? [];
+  // VMQA-54: the chosen person by name when the search page doesn't hold them (never "Current
+  // person"); a person the admin may not see stays the stand-in.
+  const missing =
+    field.kind === 'person' && typeof value === 'string' && !found.some((p) => p.id === value)
+      ? value
+      : undefined;
+  const chosen = useUser(missing, { silent: true });
   const common = { value: value ?? undefined, onChange, 'data-testid': `unit-${field.name}` };
   switch (field.kind) {
     case 'text':
@@ -749,10 +873,12 @@ function FieldInput({
         />
       );
     case 'person': {
-      const found = people.data?.pages.flatMap((page) => page.items) ?? [];
-      const options = found.map((p) => ({ value: p.id, label: p.display_name }));
-      if (typeof value === 'string' && !options.some((o) => o.value === value)) {
-        options.unshift({ value, label: t('organization.current_person') });
+      const options = found.map((p) => ({ value: p.id, label: personLabel(p) }));
+      if (missing !== undefined) {
+        options.unshift({
+          value: missing,
+          label: chosen.data ? personLabel(chosen.data) : t('organization.current_person'),
+        });
       }
       return (
         <Select

@@ -60,6 +60,8 @@ export const en = {
   'automation.field_name': 'Name',
   'automation.field_state': 'State',
   'automation.field_state.help': 'Drafts are saved but never run.',
+  'automation.field_state.help_disabled': 'Off: kept, but never runs.',
+  'automation.field_state.help_enabled': 'On: runs when its events happen.',
   'automation.field_stop_after': 'Stop after this rule',
   'automation.field_stop_after.help': 'When this rule matches, the rules after it do not run.',
   'automation.group_gone': 'A removed group',
@@ -198,6 +200,7 @@ export const en = {
   'automation.triggers.own_change': 'Also run on its own change',
   'automation.triggers.own_change.help': 'Off: a change this trigger made never runs it again.',
   'automation.type_picker': 'Kind of record',
+  'automation.value_pick': 'Choose a value',
   'automation.why.assigned': 'Auto-assigned by {{method}} within the group.',
   'automation.why.assigned_loads':
     'Auto-assigned by {{method}} within the group; loads compared: {{loads}}.',
@@ -310,41 +313,6 @@ export const en = {
   'erasure_count.rules_handed_over': 'Business rules handed to the successor',
   'erasure_count.triggers_handed_over': 'Triggers handed to the successor',
   'erasure_count.workflows_handed_over': 'Workflows handed to the successor',
-  'errors.command_not_pending': 'That step is not waiting for an answer.',
-  'errors.fast_forward_range': 'Move the clock on by between 1 second and {{max}} seconds.',
-  'errors.live_call_needs_record':
-    'A live call needs a test run on a record, not on sample values.',
-  'errors.live_call_not_allowed': 'Only a webhook or notify step can make a live call from a test.',
-  'errors.live_call_used': 'This test run has already made its one live call.',
-  'errors.name_invalid': 'Give it a name of up to 200 characters.',
-  'errors.not_a_service_identity':
-    'Only a workflow’s or connector’s own identity can be changed here.',
-  'errors.record_not_found': 'That record was not found, or you cannot see it.',
-  'errors.sample_too_large': 'Use at most {{max}} sample values.',
-  'errors.service_identity_role_not_allowed':
-    'A workflow or connector cannot hold this role: it would let it change who may do what.',
-  'errors.templates_not_found':
-    'Some of the templates are not templates of this record type here ({{count}}).',
-  'errors.test_answer_one_of': 'Answer one thing at a time: a step, a change or the clock.',
-  'errors.workflow_already_running': 'This workflow is already running on this record.',
-  'errors.workflow_disabled': 'This workflow is switched off, so it cannot start.',
-  'errors.workflow_file_other_tenant':
-    'This file comes from another organisation, so the people, groups and templates it names are not yours. Import it where it was exported.',
-  'errors.workflow_file_too_large': 'This file is too large (the limit is {{max}} bytes).',
-  'errors.workflow_has_problems': 'Fix the workflow’s problems before publishing it.',
-  'errors.workflow_has_running_instances':
-    'This workflow still has live runs ({{count}}). Disable it instead, or stop them first.',
-  'errors.workflow_move_without_action':
-    'This workflow step moves the record but names no status move. Choose one in the workflow.',
-  'errors.workflow_name_taken': 'A workflow with this name already exists for this record type.',
-  'errors.workflow_not_found': 'The workflow was not found.',
-  'errors.workflow_not_published': 'Publish the workflow first.',
-  'errors.workflow_test_run_changed':
-    'This test run moved on since you opened it. Reload and try again.',
-  'errors.workflow_test_run_not_found': 'This test run was not found.',
-  'errors.workflow_unreadable':
-    'This draft cannot be read as a workflow yet. Fix its problems first.',
-  'errors.workflow_wrong_record_type': 'This workflow is for another kind of record.',
   'loop_stop.depth': 'Chain too long',
   'loop_stop.own_change': 'Its own change',
   'loop_stop.rate': 'Too many changes a minute',
@@ -731,6 +699,12 @@ export const en = {
   'workflows.record.failed_banner': 'Workflow {{workflow}} stopped at the step {{node}}.',
   'workflows.record.no_steps': 'No steps have run yet.',
   'workflows.record.none': 'No workflow has run on this record.',
+  'workflows.record.notice_nobody': 'Nobody to tell for: {{roles}}.',
+  'workflows.record.notice_skipped': 'Not sent to {{names}}: no access to this record.',
+  'workflows.record.notice_skipped_count_one':
+    'Not sent to {{count}} person: no access to this record.',
+  'workflows.record.notice_skipped_count_other':
+    'Not sent to {{count}} people: no access to this record.',
   'workflows.record.open_tab': 'Open its workflows',
   'workflows.record.restart': 'Run again',
   'workflows.record.result': 'Result',

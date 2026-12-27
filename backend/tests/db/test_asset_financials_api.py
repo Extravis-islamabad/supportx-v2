@@ -258,9 +258,20 @@ async def test_037_ac2_the_products_settings_apply_to_assets_without_their_own(
 # --- REQ-AST-038 and the permission ---------------------------------------------------------------
 
 
+async def _cost_centres(world: World, org: Any, *codes: str) -> None:  # noqa: ANN401 - an Org
+    """WP-065 B7 (D-231): an asset names a cost centre that exists (an unknown code is refused)."""
+    for code in codes:
+        made = await world.call(
+            "POST", "/organization/cost-centres", org, org.admin,
+            json={"code": code, "names": {"en": code}}, headers={"Idempotency-Key": code},
+        )  # fmt: skip
+        assert made.status_code in {201, 422}, made.text  # 422: made by an earlier test
+
+
 async def test_038_cost_centres_and_a_report_of_book_value_by_cost_centre(world: World) -> None:
     """AC2: book value by cost centre (the reporting source) matches the assets' book values."""
     a = world.a
+    await _cost_centres(world, a, "CC-10", "CC-20")
     bought = str(_today() - timedelta(days=366))
     terms = {"depreciation_method": "straight_line", "useful_life_years": 4}
     one = await _asset(world, a, "CC one", purchase_price="1200", acquired_on=bought,
@@ -299,6 +310,7 @@ async def test_view_financials_guards_costs_depreciation_and_book_value(world: W
     # A technician sees the asset, never its money.
     assert (await world.call("GET", f"{BASE}/{asset['id']}", a, a.tech_a)).status_code == 200
     assert problem(await _money(world, a, asset, a.tech_a)) == (403, "permission_denied")
+    await _cost_centres(world, a, "CC-1")
     # A custom role managing assets without money: changes the asset, never its depreciation.
     manager = await role(world, a, "Assets, no money", [("assets.view", "all"),
                                                         ("assets.manage", "all")])  # fmt: skip

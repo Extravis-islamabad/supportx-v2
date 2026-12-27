@@ -37,7 +37,6 @@ import {
   type AssetHistoryFilters,
   type AssetHistorySource,
   type AssetRecord,
-  type AssetState,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { useRecordChannel } from '@supportx/realtime';
@@ -67,7 +66,6 @@ import {
   type PanelSection,
   type PropertyItem,
   type RecordAction,
-  type Tone,
   Tabs,
 } from '@supportx/ui';
 
@@ -78,7 +76,9 @@ import { fieldName } from '../customFields/values';
 import { UserPicker } from '../incidents/pickers';
 import { CopyAssetDialog, MoveAssetDialog } from './AssetActions';
 import { AssetRelations } from './AssetRelations';
+import { CoveringContracts } from '../contracts/CoveringContracts';
 import { AssetBookings } from './Bookings';
+import { STATE_TONES } from './stateTones';
 import { ageBetween, basisDay } from './age';
 import { okFooter } from './dialogOk';
 import { DisposalCard, DisposeAssetDialog } from './Disposal';
@@ -91,7 +91,9 @@ import { LinkedRecordsPanel } from './LinkedRecords';
 import { RaiseFromAssetDialog } from './RaiseFromAsset';
 import type { RaiseKind } from './raise';
 import { ScansTab } from './Scans';
+import { AssetSoftware } from '../software/AssetSoftware';
 import { bodyOf, draftOf, type AssetDraft } from './draft';
+import { historyLine, type HistoryChange, type LineWords } from './historyLine';
 import { useAssetSaveProblems } from './problems';
 
 // The record's tabs, always in this order (REQ-AST-001 AC3, REQ-AST-048): later sessions add
@@ -105,17 +107,10 @@ const TABS = [
   'notes',
   'scans',
   'labels',
+  'contracts',
   'history',
 ] as const;
 type TabKey = (typeof TABS)[number];
-// The state chip's tone by the state's category (D-155: what needs attention stands out).
-const STATE_TONES: Record<AssetState['category'], Tone> = {
-  in_stock: 'info',
-  in_use: 'success',
-  in_repair: 'warning',
-  retired: 'default',
-  disposed: 'default',
-};
 // REQ-AST-049: what the history can be narrowed to (each a field the asset's history records).
 const FILTER_FIELDS = [
   'name',
@@ -236,8 +231,11 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   usePageCrumbs([{ label: t('nav.assets'), path: '/assets' }, { label: asset.name }]);
   const seesMoney = access.can('assets.view_financials');
   const asked = params.get('tab') as TabKey;
-  const tab: TabKey =
-    TABS.includes(asked) && (asked !== 'financials' || seesMoney) ? asked : 'details';
+  // A hidden tab asked for by a link falls back to the details (lane A, B4).
+  const hidden =
+    (asked === 'financials' && !seesMoney) ||
+    (asked === 'contracts' && !access.can('contracts.view'));
+  const tab: TabKey = TABS.includes(asked) && !hidden ? asked : 'details';
   const types = useAssetProductTypes();
   const states = useAssetStates();
   const change = useAssetRecordChange();
@@ -951,12 +949,32 @@ function AssetView({ asset }: { asset: AssetRecord }) {
             label: t('assets.scans.tab'),
             children: <ScansTab assetId={asset.id} />,
           },
+          ...(access.can('software.view')
+            ? [
+                {
+                  // WP-065 L4 (REQ-SAM-005): the titles installed on it, licensed or not.
+                  key: 'software',
+                  label: t('software.installations.asset_tab'),
+                  children: <AssetSoftware assetId={asset.id} />,
+                },
+              ]
+            : []),
           {
             // WP-049b s3 (REQ-AST-039 AC3): every print and reprint of its label.
             key: 'labels',
             label: t('assets.labels.tab'),
             children: <LabelHistory assetId={asset.id} />,
           },
+          // WP-054 S1: the contracts covering it, from procurement (REQ-CON-004).
+          ...(access.can('contracts.view')
+            ? [
+                {
+                  key: 'contracts',
+                  label: t('nav.contracts'),
+                  children: <CoveringContracts kind="asset" id={asset.id} />,
+                },
+              ]
+            : []),
           {
             key: 'history',
             label: t('assets.record.history'),
@@ -974,15 +992,19 @@ function AssetView({ asset }: { asset: AssetRecord }) {
  * assignment (owner changes and loans), and filters by field, source, person and days. Live:
  * any change of the asset refetches it.
  */
+// Sources where nobody typed the change: a person's save set it off (VMQA-79's wording).
+const AUTOMATIC = new Set(['system', 'rule', 'integration']);
+
 function AssetHistory({ id }: { id: string }) {
   const t = useLabel();
   const dates = useDateTime();
-  const { dates: formats } = useAppearance();
+  const { dates: formats, locale, intlLocale } = useAppearance();
+  const states = useAssetStates();
+  const types = useAssetProductTypes();
   const [filters, setFilters] = useState<AssetHistoryFilters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   const history = useAssetHistory(id, filters);
   const seesMoney = useAccess().can('assets.view_financials');
-  const list = useListFormat();
   const entries = history.data?.pages.flatMap((p) => p.items) ?? [];
   // Field codes never show (§5d): each known one by its label, a custom field as such.
   const field = (name: string) =>
@@ -993,7 +1015,22 @@ function AssetHistory({ id }: { id: string }) {
         : t('assets.record.other_field');
   // REQ-AST-045: "INC-42 raised from this asset" (the record's ID when the event named it).
   // REQ-INC-015 AC3: "INC-42 linked" / "INC-42 unlinked" for links made or removed later.
-  const line = (change: { field: string; old?: unknown; new?: unknown }) => {
+  const amount = new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 2 });
+  const words: LineWords = {
+    field,
+    t: (key, values) => t(key, values),
+    day: (iso) => dates.formatDay(iso),
+    amount: (value) => amount.format(value),
+    stateName: (stateId) => {
+      const found = states.data?.find((s) => s.id === stateId);
+      return found === undefined ? undefined : nameOf(found.names, locale);
+    },
+    typeName: (typeId) => {
+      const found = types.data?.find((s) => s.id === typeId);
+      return found === undefined ? undefined : nameOf(found.names, locale);
+    },
+  };
+  const line = (change: HistoryChange) => {
     if (change.field === 'linked_work_item') {
       const removed = change.new == null;
       const named = ((removed ? change.old : change.new) ?? {}) as { display_id?: string | null };
@@ -1007,7 +1044,10 @@ function AssetHistory({ id }: { id: string }) {
         removed ? 'assets.record.unlinked_record_unnamed' : 'assets.record.linked_record_unnamed',
       );
     }
-    if (change.field !== 'raised_work_item') return field(change.field);
+    if (change.field !== 'raised_work_item') {
+      // VMQA-79 (BID-009): what changed, from what to what, by name (historyLine.ts).
+      return historyLine(change, words);
+    }
     const raised = (change.new ?? {}) as { display_id?: string | null };
     return raised.display_id != null && raised.display_id !== ''
       ? t('assets.record.raised_from', { display_id: raised.display_id })
@@ -1150,15 +1190,31 @@ function AssetHistory({ id }: { id: string }) {
               <Typography.Text type="secondary">
                 {dates.format(entry.occurred_at)}
                 {' · '}
-                <bdi dir="auto">{entry.actor_name ?? t('assets.record.someone')}</bdi>
-                {' · '}
-                {t(`change_source.${entry.source}`)}
+                {/* VMQA-79: an automatic change a person's save set off reads "by the system,
+                    after Sana Malik's change", never "Sana Malik · by the system". */}
+                {AUTOMATIC.has(entry.source) && entry.actor_name != null ? (
+                  t('assets.history.by_on_behalf', {
+                    how: t(`change_source.${entry.source}`),
+                    name: `\u2068${entry.actor_name}\u2069`,
+                  })
+                ) : (
+                  <>
+                    <bdi dir="auto">{entry.actor_name ?? t('assets.record.someone')}</bdi>
+                    {' · '}
+                    {t(`change_source.${entry.source}`)}
+                  </>
+                )}
               </Typography.Text>
-              <span>
-                {entry.kind === 'created'
-                  ? t('assets.record.history_created')
-                  : list([...new Set(entry.changes.map((c) => line(c)))])}
-              </span>
+              {entry.kind === 'created' ? (
+                <span>{t('assets.record.history_created')}</span>
+              ) : (
+                // One line per change, in words: "Location: Floor 2 → Floor 3" (VMQA-79).
+                [...new Set(entry.changes.map((c) => line(c)))].map((text) => (
+                  <span key={text} data-testid="asset-history-change">
+                    {text}
+                  </span>
+                ))
+              )}
               {/* What made it (WP-049b s3): an audit's fix names the audit; or the rule. */}
               {entry.origin != null && (
                 <Typography.Text type="secondary" data-testid="asset-history-origin">

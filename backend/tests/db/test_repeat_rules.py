@@ -1,4 +1,4 @@
-"""Repeat incident rules without AI (WP-044c S3, D16; REQ-PRB-068; migration 0110)."""
+"""Repeat incident rules without AI (WP-044c S3, D16; partial REQ-PRB-068; migration 0110)."""
 
 import asyncio
 import uuid
@@ -47,7 +47,15 @@ async def hits(world: World, org: Org) -> list[Any]:
     )
 
 
-async def test_req_prb_068_ten_in_one_category_and_site_open_one_hit(world: World) -> None:
+# partial REQ-PRB-068: covers criteria 2; missing: AC2 proven. AC1 (default 5-on-same-CI-in-7-days
+#   rule notifying the CI's support group) untested: only the category+site default is exercised
+#   (and the seeded defaults list shows just that one). AC3 not asserted with AI features explicitly
+#   switched off. (also: test_repeat_rules.py::
+#   test_ac2_a_handled_set_opens_again_only_for_new_incidents; test_problem_notifications.py::
+#   test_d16_a_new_set_of_repeated_incidents_tells_their_group; test_repeat_rules.py::
+#   test_admins_manage_rules_the_default_is_only_switched_off; repeat-rules.test.tsx:: PRB-068: the
+#   default rule in words, and a new one is added)
+async def test_ten_in_one_category_and_site_open_one_hit(world: World) -> None:
     a = world.a
     category = await a_category(world, a)
     await incidents(world, a, 9, category_id=category, site_id=str(a.s1))
@@ -70,7 +78,7 @@ async def test_req_prb_068_ten_in_one_category_and_site_open_one_hit(world: Worl
     assert await hits(world, world.b) == []
 
 
-async def test_req_prb_068_two_overlapping_runs_open_one_hit(world: World) -> None:
+async def test_two_overlapping_runs_open_one_hit(world: World) -> None:
     a = world.a
     category = await a_category(world, a)
     await incidents(world, a, 10, category_id=category, site_id=str(a.s1))
@@ -79,7 +87,7 @@ async def test_req_prb_068_two_overlapping_runs_open_one_hit(world: World) -> No
     assert len(await hits(world, a)) == 1  # the open-hit index: never two
 
 
-async def test_req_prb_068_ac2_a_handled_set_opens_again_only_for_new_incidents(
+async def test_ac2_a_handled_set_opens_again_only_for_new_incidents(
     world: World,
 ) -> None:
     a = world.a
@@ -118,7 +126,7 @@ async def test_d140_5_essentials_has_no_repeat_alerts(
     assert await hits(world, a) == []
 
 
-async def test_req_prb_068_admins_manage_rules_the_default_is_only_switched_off(
+async def test_admins_manage_rules_the_default_is_only_switched_off(
     world: World,
 ) -> None:
     a = world.a
@@ -180,7 +188,7 @@ async def test_d140_5_the_server_refuses_repeat_rules_without_the_problem_module
         assert problem(await world.call("GET", path, org, admin)) == (403, "entitlement_required")
 
 
-async def test_req_prb_068_a_set_is_listed_and_dismissed_by_who_may_create_problems(
+async def test_a_set_is_listed_and_dismissed_by_who_may_create_problems(
     world: World,
 ) -> None:
     a = world.a

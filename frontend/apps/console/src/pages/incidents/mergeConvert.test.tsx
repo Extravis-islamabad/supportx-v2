@@ -255,7 +255,7 @@ describe('Convert an incident', () => {
     });
     expect(left.textContent).not.toContain('cost_code'); // a name, never the key
     expect(screen.getByTestId('inc-convert-approvals')).toBeTruthy();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Catalog item' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Catalogue item' }));
     fireEvent.click(await screen.findByTitle('New laptop'));
     await waitFor(() => {
       expect(screen.getByTestId('inc-convert-confirm').hasAttribute('disabled')).toBe(false);

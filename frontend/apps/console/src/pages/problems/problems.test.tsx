@@ -77,7 +77,7 @@ function api(routes: Record<string, unknown> = {}) {
       'GET /api/v1/problem-repeats/hits': { body: [] },
       'GET /api/v1/problems/views': {
         body: [
-          { view: 'all_open', count: 1, capped: false },
+          { view: 'open', count: 1, capped: false },
           { view: 'known_errors', count: 0, capped: false },
           { view: 'accepted_due_review', count: 0, capped: false },
         ],
@@ -101,6 +101,9 @@ function api(routes: Record<string, unknown> = {}) {
 }
 
 describe('console: problems', () => {
+  // partial REQ-PRB-062: covers criteria 2; missing: AC2 only as the list search sending a
+  //   display-number filter for PRB-7, not opening the record; AC1 (root-cause phrase finds the
+  //   problem) and AC3 (no problem results without access) not asserted for search
   it('WP-044c S1: the views with their counts, and a search for words or a PRB number', async () => {
     window.history.pushState({}, '', '/problems');
     const fake = api();
@@ -111,7 +114,7 @@ describe('console: problems', () => {
     expect(
       listCalls(fake, '/api/v1/problems').map((c) => c.url.searchParams.get('view')),
     ).not.toContain(null);
-    expect(listCalls(fake, '/api/v1/problems')[0]?.url.searchParams.get('view')).toBe('all_open');
+    expect(listCalls(fake, '/api/v1/problems')[0]?.url.searchParams.get('view')).toBe('open');
     const selector = screen.getByTestId('prb-view').querySelector('.ant-select-selector');
     if (selector === null) throw new Error('not an Ant Design Select');
     fireEvent.mouseDown(selector);
@@ -177,6 +180,10 @@ describe('console: problems', () => {
     });
   });
 
+  // partial REQ-PRB-004: covers criteria 3; missing: AC1 (department/site + high = P2 in a new
+  //   tenant; only organisation+critical = P1 is seen, in test_known_errors_api.py:242), AC2
+  //   (problem matrix independent of incident matrix); AC3 only the UI marking of a defaulted
+  //   priority from fake data, the server defaulting a problem is not asserted
   it('lists problems with a way to create one', async () => {
     window.history.pushState({}, '', '/problems');
     api();
@@ -192,14 +199,25 @@ describe('console: problems', () => {
     ).toBeDefined();
   });
 
+  it('QA-1223-4: a click anywhere on a row opens the problem, as on incidents and changes', async () => {
+    window.history.pushState({}, '', '/problems');
+    api();
+    render(<App />);
+    const row = await screen.findByTestId('prb-tr-PRB-7');
+    fireEvent.click(within(row).getByText('Mail relay drops messages')); // not the ID's link
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/problems/${PRB_ID}`);
+    });
+  });
+
   it('Haider 2026-11-10: the list is the list template; a column resized by keyboard is kept for this view', async () => {
     window.history.pushState({}, '', '/problems');
     const fake = api({
-      'GET /api/v1/problems/list-settings/all_open': {
-        body: { view_key: 'all_open', columns: [], sort: null, page_size: 50, version: null },
+      'GET /api/v1/problems/list-settings/open': {
+        body: { view_key: 'open', columns: [], sort: null, page_size: 50, version: null },
       },
-      'PUT /api/v1/problems/list-settings/all_open': (call: { body: unknown }) => ({
-        body: { view_key: 'all_open', version: 1, ...(call.body as object) },
+      'PUT /api/v1/problems/list-settings/open': (call: { body: unknown }) => ({
+        body: { view_key: 'open', version: 1, ...(call.body as object) },
         headers: { ETag: '"1"' },
       }),
     });
@@ -212,17 +230,22 @@ describe('console: problems', () => {
     for (let i = 1; i <= 3; i += 1) {
       fireEvent.keyDown(subject, { key: 'ArrowLeft', shiftKey: true });
       await waitFor(() => {
-        expect(fake.find('PUT', '/api/v1/problems/list-settings/all_open')).toHaveLength(i);
+        expect(fake.find('PUT', '/api/v1/problems/list-settings/open')).toHaveLength(i);
       });
     }
-    const last = fake.find('PUT', '/api/v1/problems/list-settings/all_open').at(-1)?.body as {
+    const last = fake.find('PUT', '/api/v1/problems/list-settings/open').at(-1)?.body as {
       columns: { key: string; width: number | null }[];
     };
     // Never narrower than the subject's minimum; saved under this list's own settings.
     expect(last.columns.find((c) => c.key === 'subject')?.width).toBe(180);
-    expect(fake.find('PUT', '/api/v1/incidents/list-settings/all_open')).toHaveLength(0);
+    expect(fake.find('PUT', '/api/v1/incidents/list-settings/open')).toHaveLength(0);
   });
 
+  // partial REQ-PRB-010: covers criteria 1, 2; missing: AC1/AC2 shown only on the from-incident
+  //   path of the create form (reported by = creator, default template sent), not a plain
+  //   title-only console create; AC3 (appears in every open problems list within one second) not
+  //   asserted (also: test_problems_api.py::
+  //   test_a_problem_from_one_incident_is_prefilled_and_linked)
   it('creates one from an incident: prefilled, similar problems shown, linked on save', async () => {
     window.history.pushState({}, '', `/problems/new?incident=${INC_ID}`);
     const fake = api({
@@ -659,6 +682,50 @@ describe('console: problems', () => {
     expect(within(section).getByRole('link').getAttribute('href')).toBe(`/releases/${REL_ID}`);
   });
 
+  it('VMQA-50: "Raise a change" opens the change form prefilled from the problem', async () => {
+    window.history.pushState({}, '', `/problems/${PRB_ID}`);
+    api({
+      'GET /api/v1/changes/prefill': {
+        body: { from_record_id: PRB_ID, subject: record.subject, description: null },
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('prb-record');
+    await clickAction('prb-op-raise-change', 'prb-actions');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/changes/new');
+    });
+    expect(new URLSearchParams(window.location.search).get('from')).toBe(PRB_ID);
+  });
+
+  it('VMQA-50: a change raised from the problem shows in its Changes section', async () => {
+    window.history.pushState({}, '', `/problems/${PRB_ID}`);
+    const CHG_ID = '01a1a2b3-0000-7000-8000-00000000c501';
+    api({
+      [`GET /api/v1/problems/${PRB_ID}/links`]: {
+        body: [
+          {
+            id: crypto.randomUUID(),
+            kind: 'change_for',
+            relation: 'change_raised',
+            other_id: CHG_ID,
+            other_type: 'change',
+            other_display_id: 'CHG-5',
+            other_subject: 'Replace the failing switch',
+            other_known_error: false,
+            comment: null,
+            version: 1,
+            created_at: '2026-12-25T09:00:00Z',
+          },
+        ],
+      },
+    });
+    render(<App />);
+    const section = await screen.findByTestId('prb-changes');
+    expect(section.textContent).toContain('CHG-5');
+    expect(within(section).getByRole('link').getAttribute('href')).toBe(`/changes/${CHG_ID}`);
+  });
+
   it('known error: the marker, one action that flips in place, and removing asks a reason', async () => {
     window.history.pushState({}, '', `/problems/${PRB_ID}`);
     const marked = {
@@ -717,6 +784,32 @@ describe('console: problems', () => {
     expect(row.textContent).toContain('Mail relay drops messages');
     expect(screen.getByText('Error 4.4.2')).toBeDefined();
     expect(screen.getByText('Retired known error')).toBeDefined();
+  });
+
+  it('QA-1223-4: a known error row opens its problem from anywhere on the row', async () => {
+    window.history.pushState({}, '', '/problems/known-errors');
+    api({
+      'GET /api/v1/problems/known-errors': {
+        body: [
+          {
+            id: PRB_ID,
+            display_id: 'PRB-7',
+            subject: 'Mail relay drops messages',
+            status: 'resolved',
+            symptoms: '<p>Error 4.4.2</p>',
+            workaround: '<p>Restart the relay.</p>',
+            known_error_at: '2026-11-01T08:00:00Z',
+            retired_at: null,
+            incidents: 4,
+          },
+        ],
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByText('Restart the relay.'));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/problems/${PRB_ID}`);
+    });
   });
 
   it('approvals: the named approver approves through the decision dialog', async () => {

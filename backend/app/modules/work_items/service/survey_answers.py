@@ -98,11 +98,21 @@ async def open_for(
 
 
 async def render_invite(session: AsyncSession, invite: SurveyInvite, language: str) -> OpenSurvey:
-    """One invite's survey in `language`; an expired one is refused (D-191)."""
-    if invite.expires_at <= datetime.now(UTC):
-        raise Conflict(code=EXPIRED)
+    """One invite's survey in `language`; an expired one is refused (D-191) in its own words."""
     version = await _version(session, invite)
+    if invite.expires_at <= datetime.now(UTC):
+        raise Conflict(
+            code=EXPIRED, params=rules.closed_message(version.content, "expired", language)
+        )
     return OpenSurvey(invite, rules.render(version.content, language))
+
+
+async def refuse_answered(session: AsyncSession, invite: SurveyInvite, language: str) -> None:
+    """An answered invite's refusal (409), in the survey's own words when it has some (ADM-072)."""
+    version = await _version(session, invite)
+    raise Conflict(
+        code=ANSWERED, params=rules.closed_message(version.content, "answered", language)
+    )
 
 
 async def invite_for_token(session: AsyncSession, token: str) -> SurveyInvite:
@@ -115,13 +125,14 @@ async def invite_for_token(session: AsyncSession, token: str) -> SurveyInvite:
     return invite
 
 
-async def answer(
+async def answer(  # noqa: PLR0913 - the answer and its context, explicit
     session: AsyncSession,
     invite_id: uuid.UUID,
     answers: Mapping[str, Any],
     *,
     channel: Channel,
     requester_id: uuid.UUID | None,
+    language: str = "en",
 ) -> SurveyResponse:
     """Record an answer, once.
 
@@ -135,12 +146,16 @@ async def answer(
         raise NotFound(code=NOT_FOUND)
     if requester_id is not None and invite.requester_id != requester_id:
         raise NotFound(code=NOT_FOUND)  # someone else's survey reads as none
+    version = await _version(session, invite)
     if invite.answered_at is not None:
-        raise Conflict(code=ANSWERED)
+        raise Conflict(
+            code=ANSWERED, params=rules.closed_message(version.content, "answered", language)
+        )
     now = datetime.now(UTC)
     if invite.expires_at <= now:
-        raise Conflict(code=EXPIRED)
-    version = await _version(session, invite)
+        raise Conflict(
+            code=EXPIRED, params=rules.closed_message(version.content, "expired", language)
+        )
     problems = sending.answer_problems(version.content, answers)
     if problems:
         raise ValidationFailed(

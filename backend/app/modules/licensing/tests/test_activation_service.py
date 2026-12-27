@@ -269,7 +269,7 @@ class FieldGone(FakeStore):
     """The chart keeps the key Secret; deployment.md's rebind deletes only its field."""
 
     async def read_key(self) -> KeyRead:
-        return KeyRead(self.key, None) if self.key else KeyRead(None, "bad_answer")
+        return KeyRead(self.key, None) if self.key else KeyRead(None, "field_missing")
 
 
 @pytest.mark.parametrize("store_type", [FakeStore, FieldGone], ids=["secret_gone", "field_gone"])
@@ -278,7 +278,7 @@ async def test_init_with_a_recorded_installation_and_no_key_needs_a_rebind(
 ) -> None:
     # Lane C's #913 review: `up` passes init on every run, so a restored database or a deleted
     # key must never get a new key quietly (a silent re-bind, then read-only). The k3d proof
-    # found the real case reads as bad_answer (the Secret kept, its field deleted).
+    # found the real case is the Secret kept with its field deleted (field_missing).
     store = store_type()
     await _run("init", store)
     recorded = db["record"]
@@ -293,17 +293,28 @@ async def test_init_with_a_recorded_installation_and_no_key_needs_a_rebind(
     assert db["record"].public_key != recorded.public_key
 
 
-async def test_a_key_field_that_is_there_but_unusable_is_never_overwritten(
+class Corrupt(FakeStore):
+    """The key field is there but holds no valid key (a hand edit, a damaged backup)."""
+
+    async def read_key(self) -> KeyRead:
+        return KeyRead(self.key, None) if self.key else KeyRead(None, "corrupt")
+
+
+async def test_a_corrupt_key_is_never_gone_never_rebound_never_overwritten(
     db: dict[str, Any],
 ) -> None:
-    store = FieldGone()
+    # Lane C's #913 note: a field that is there but unusable is not a lost keystore. init and
+    # rebind both stop on key_corrupt (support, never a rebind), and nothing is written.
+    store = Corrupt()
     await _run("init", store)
     recorded = db["record"]
     store.key, store.written, store.write = None, b"", "exists"  # a corrupt value, still there
-    with pytest.raises(ActivationError, match=r"^rebind_needed$"):
-        await _run("init", store)
-    with pytest.raises(ActivationError, match=r"^key_bad_answer$"):
-        await _run("rebind", store)  # write_key_if_absent refuses a field that is there
+    with pytest.raises(ActivationError, match=r"^key_corrupt$"):
+        await _run("init", store)  # not rebind_needed: offering a rebind would only fail later
+    with pytest.raises(ActivationError, match=r"^key_corrupt$"):
+        await _run("rebind", store)
+    with pytest.raises(ActivationError, match=r"^key_corrupt$"):
+        await _run("request", store)
     assert store.written == b""
     assert db["record"] is recorded
 

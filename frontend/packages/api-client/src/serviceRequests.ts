@@ -4,6 +4,7 @@ import { api, call } from './client';
 import { ApiError } from './errors';
 import { useSingleFlight, type ActionRun, type AssignChange } from './incidents';
 import type { components } from './schema';
+import { portalKeys } from './portal';
 import type { FilterExpression } from './users';
 
 // Service requests and the catalog they come from (WP-030). A service request is a work item of
@@ -266,6 +267,8 @@ export function useApproveMany() {
     }) => call(api.POST('/api/v1/service-requests/approvals/decisions', { body })),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.myApprovals });
+      // The portal's one inbox list and its count (tile, badge, header) move with it.
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
     },
   });
 }
@@ -308,6 +311,8 @@ export function useDecideApproval() {
       );
     },
     onSettled: (_data, _error, { recordId, type }) => {
+      // The portal's one inbox list and its count (tile, badge, header) move with any decision.
+      void queryClient.invalidateQueries({ queryKey: portalKeys.all });
       if (type === 'changes') {
         void queryClient.invalidateQueries({ queryKey: typeApprovalsKey('changes') });
         return;
@@ -563,6 +568,33 @@ function useRefetchOnConflict(id: string) {
       void queryClient.invalidateQueries({ queryKey: serviceRequestKeys.detail(id) });
     }
   };
+}
+
+/** The PATCH body of a service request's own fields (the type's schema). */
+export type ServiceRequestPatch = Partial<components['schemas']['WorkItemPatch']>;
+
+/**
+ * Edit a request's fields in place (R5-UX-13): the same PATCH and If-Match as the form, so the
+ * server's field access (ADR-047), rules and history apply.
+ */
+export function useUpdateServiceRequest(id: string) {
+  const saved = useSavedRequest();
+  const refetch = useRefetchOnConflict(id);
+  const once = useSingleFlight(
+    ({ changes, version }: { changes: ServiceRequestPatch; version: number }) =>
+      call(
+        api.PATCH('/api/v1/service-requests/{record_id}', {
+          params: { path: { record_id: id }, header: ifMatch(version) },
+          body: { confirm_lose_access: false, ...changes },
+        }),
+      ),
+  );
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: once,
+    onSuccess: saved,
+    onError: refetch,
+  });
 }
 
 /** Give a request to a group and a technician (Haider E2); the same rules as an incident's. */

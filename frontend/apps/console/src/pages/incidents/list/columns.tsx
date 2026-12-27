@@ -72,7 +72,8 @@ const OWN: ColumnSpec[] = [
   {
     key: 'display_id',
     sortField: 'display_number',
-    width: 100,
+    // The channel icon, a four-digit ID and the unread dot's kept place (14 px) whole (R5-UX-9).
+    width: 116,
     title: (c) => c.t('incidents.col.id'),
     // The channel it came from in front of the ID (UI pass 2), named by its label.
     render: (row) => (

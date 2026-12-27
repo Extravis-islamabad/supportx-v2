@@ -90,6 +90,15 @@ WHERE ctid IN (
 """
 PURGE_CHUNK_SIZE = 5000
 _RECOVERABLE = (OSError, asyncpg.PostgresConnectionError, asyncpg.InterfaceError)
+PROBE_TIMEOUT = 3.0  # seconds the database gets to answer before an unknown error counts as away
+
+
+def _type_name(error: BaseException) -> str:
+    """The error's qualified type only (never its text: it can carry data)."""
+    kind = type(error)
+    return (
+        kind.__name__ if kind.__module__ == "builtins" else f"{kind.__module__}.{kind.__qualname__}"
+    )
 
 
 def _describe(error: BaseException) -> str:
@@ -162,6 +171,28 @@ class OutboxRelay:
                 await asyncio.wait_for(self._pool.close(), 5)
             self._pool = None
 
+    async def database_answers(self) -> bool:
+        """Whether PostgreSQL answers `SELECT 1` within PROBE_TIMEOUT, on a connection of its own.
+
+        The relay's own DSN and TLS settings; the connection is closed straight away, never kept.
+        """
+        try:
+            async with asyncio.timeout(PROBE_TIMEOUT):
+                conn = await asyncpg.connect(
+                    self.dsn,
+                    ssl=self.ssl,
+                    timeout=PROBE_TIMEOUT,
+                    server_settings={"application_name": "outbox-relay-probe"},
+                )
+                try:
+                    await conn.fetchval("SELECT 1")
+                finally:
+                    with contextlib.suppress(Exception):
+                        await conn.close(timeout=1)
+        except Exception:  # noqa: BLE001 - any failure to answer means "away"
+            return False
+        return True
+
     def _on_notify(self, *_args: object) -> None:
         self._wake.set()
 
@@ -189,7 +220,18 @@ class OutboxRelay:
                 await self._loop(stop)
             except Exception as exc:
                 if unavailable(exc) != "database" and not isinstance(exc, _RECOVERABLE):
-                    raise
+                    # Unknown to the classifier: ask PostgreSQL itself (workers/resilience.py,
+                    # "callers that need to know ask the dependency"). Away → an outage ridden
+                    # out like any other, logged by type so the classifier can learn it; up → a
+                    # real bug, raised as before (PLAT-flake-1).
+                    if await self.database_answers():
+                        raise
+                    log.warning(
+                        "relay_unrecognised_outage",
+                        error_type=_type_name(exc),
+                        dependency="database",
+                    )
+                    self.metrics.unrecognised_outage(_type_name(exc))
                 self.connectivity.down("database", exc)
                 await self.close()
                 await self.connectivity.wait("database", stop)
@@ -350,7 +392,12 @@ class OutboxRelay:
             # Any outage (also "the database system is shutting down", which is no connection
             # error): keep the last age; the relay loop marks the database down and waits.
             if unavailable(exc) is None and not isinstance(exc, (*_RECOVERABLE, RuntimeError)):
-                raise
+                if await self.database_answers():  # PLAT-flake-1, as in run()
+                    raise
+                log.warning(
+                    "relay_unrecognised_outage", error_type=_type_name(exc), dependency="database"
+                )
+                self.metrics.unrecognised_outage(_type_name(exc))
             return self.metrics.oldest_unpublished_age_seconds
         self.metrics.oldest_unpublished_age_seconds = float(age or 0.0)
         return self.metrics.oldest_unpublished_age_seconds

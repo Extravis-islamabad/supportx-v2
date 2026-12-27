@@ -32,6 +32,7 @@ from app.modules.assets.infra.models import Asset, AssetSettings
 from app.modules.assets.service.assets import VIEW, _tenant, _visible, staff_rows
 from app.modules.assets.service.views import subtree
 from app.modules.identity_access import Subject, person_placement
+from app.modules.procurement import CoveredItem
 from app.shared.search import ENGINE, SearchDocument
 
 PICKER_MAX = 50
@@ -252,3 +253,17 @@ async def picker_page(  # noqa: PLR0913 - the picker's filters, explicit
         items=[_ref(r, mine=r.owner_user_id == subject.user_id) for r in rows],
         next_cursor=_encode(rows[-1].name, rows[-1].id) if more and rows else None,
     )
+
+
+async def contract_items(
+    session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, CoveredItem]:
+    """Assets a contract covers, as procurement shows them (WP-054; registered at import).
+
+    The same rule as `asset_refs`: gone or hidden assets are marked, never named.
+    """
+    refs = await asset_refs(session, subject, ids)
+    return {
+        asset_id: CoveredItem(asset_id, ref.tag, ref.name, gone=ref.gone, hidden=ref.hidden)
+        for asset_id, ref in refs.items()
+    }

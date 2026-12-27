@@ -39,6 +39,7 @@ from urllib.parse import urlsplit
 import httpcore
 import structlog
 
+from app.shared.egress import trust
 from app.shared.egress.addresses import Allowance, IPAddress
 
 log = structlog.get_logger("app.egress")
@@ -46,7 +47,11 @@ log = structlog.get_logger("app.egress")
 TOTAL_SECONDS = 10.0
 CONNECT_SECONDS = 5.0
 READ_SECONDS = 8.0
-MAX_RESPONSE_BYTES = 1 << 20
+MAX_RESPONSE_BYTES = 1 << 20  # what a call gets unless it asks for more
+# A download's ceiling (a file drop, WP-065 I2): reached only by passing max_bytes explicitly, and
+# sized by the caller from its own import limit. Held in worker memory while it arrives.
+MAX_DOWNLOAD_BYTES = 25 << 20
+MAX_TOTAL_SECONDS = 120.0
 MAX_BODY_BYTES = 1 << 20
 MAX_HEADERS = 50
 MAX_HEADER_BYTES = 8 << 10
@@ -163,22 +168,22 @@ class PinnedBackend(httpcore.AsyncNetworkBackend):
         await self.inner.sleep(seconds)
 
 
-def tls_context(destination: Destination | None) -> ssl.SSLContext:
+def tls_context(destination: Destination | None, trusted: str | None = None) -> ssl.SSLContext:
     """The TLS rules every outbound connection follows: TLS 1.2+, the host name checked.
 
     For a caller that opens its own socket to a pinned address (syslog over TLS, WP-057 S5a).
+    `trusted`: the tenant's trusted CA certificates (D-250, `trust.bundle`), beside the system's.
     """
-    return _ssl_context(destination)
+    return _ssl_context(destination, trusted)
 
 
-def _ssl_context(destination: Destination | None) -> ssl.SSLContext:
-    context = ssl.create_default_context()
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    context.check_hostname = True
-    context.verify_mode = ssl.CERT_REQUIRED
+def _ssl_context(destination: Destination | None, trusted: str | None = None) -> ssl.SSLContext:
+    # D-250: the system's CAs plus the tenant's trusted ones; never verification off.
+    context = trust.context(trusted)
     if destination is None:
         return context
     if destination.ca_pem:
+        # A destination's own bundle stands for it alone, as before (a SIEM's private CA).
         context = ssl.create_default_context(cadata=destination.ca_pem)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
     if destination.client_cert_pem and destination.client_key_pem:
@@ -247,12 +252,24 @@ async def send(  # noqa: PLR0913 - the call and everything that bounds it, expli
     resolver: Resolver = system_resolver,
     backend: httpcore.AsyncNetworkBackend | None = None,
     accept_statuses: frozenset[int] = frozenset(),
+    total_seconds: float = TOTAL_SECONDS,
 ) -> OutboundResponse:
     """Make one guarded call; any 2xx is the response, anything else an `EgressError`.
 
     `accept_statuses` are other statuses the caller reads the body of (a token endpoint's 401
     says whether a client was refused); a redirect is never one of them.
+
+    `max_bytes` defaults to MAX_RESPONSE_BYTES; a download asks for more explicitly, up to
+    MAX_DOWNLOAD_BYTES, and `total_seconds` (default TOTAL_SECONDS) up to MAX_TOTAL_SECONDS.
+    Asking past either ceiling is a bug in the caller and raises ValueError, never a silent clamp
+    (lane B's I2 review). Connect and per-read timeouts stay the same for every call.
     """
+    if not 0 < max_bytes <= MAX_DOWNLOAD_BYTES:
+        msg = f"max_bytes must be within 1..{MAX_DOWNLOAD_BYTES}"
+        raise ValueError(msg)
+    if not 0 < total_seconds <= MAX_TOTAL_SECONDS:
+        msg = f"total_seconds must be within (0, {MAX_TOTAL_SECONDS}]"
+        raise ValueError(msg)
     started = time.monotonic()
     where = urlsplit(request.url)
     host = where.hostname or ""
@@ -260,12 +277,13 @@ async def send(  # noqa: PLR0913 - the call and everything that bounds it, expli
         request,
         allowance,
         destination,
-        min(max_bytes, MAX_RESPONSE_BYTES),
+        max_bytes,
         backend,
         accept_statuses - frozenset(range(300, 400)),
+        trusted=await trust.bundle(tenant_id),
     )
     try:
-        response = await asyncio.wait_for(call.run(resolver), timeout=TOTAL_SECONDS)
+        response = await asyncio.wait_for(call.run(resolver), timeout=total_seconds)
     except EgressError as error:
         _record(tenant_id, module, host, call.port, started, status=error.status, code=error.code)
         raise
@@ -295,6 +313,7 @@ class _Call:
     backend: httpcore.AsyncNetworkBackend | None
     accept_statuses: frozenset[int] = frozenset()
     port: int = 0
+    trusted: str | None = None  # D-250: the tenant's trusted CA certificates, beside the system's
 
     async def run(self, resolver: Resolver) -> OutboundResponse:
         host, self.port = _target(self.request, self.allowance)
@@ -338,7 +357,7 @@ async def _checked_address(
 async def _call(call: _Call, ip: IPAddress, headers: list[tuple[bytes, bytes]]) -> OutboundResponse:
     request, destination, cap, backend = call.request, call.destination, call.cap, call.backend
     pool = httpcore.AsyncConnectionPool(
-        ssl_context=_ssl_context(destination),
+        ssl_context=_ssl_context(destination, call.trusted),
         network_backend=PinnedBackend(ip, backend),
         max_connections=1,
         retries=0,

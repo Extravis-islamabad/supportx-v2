@@ -16,7 +16,8 @@ modules are registered, so this module mounts them: files (WP-022, ADR-028, `api
 `service/files.py`): routes, the scan consumer, schedules, events, realtime, the `files.manage`
 permission, the `storage_gb` usage counter and the quota source; action links (WP-030 s3,
 `api/action_links.py`): the peek and use routes; the shared list-settings store (WP-049b s4a,
-`api/list_settings.py`): per-person columns, saved views and favourites of registered lists.
+`api/list_settings.py`): per-person columns, saved views and favourites of registered lists;
+release flags (ADR-058, `api/release_flags.py`): which unfinished work is shown yet.
 """
 
 from datetime import timedelta
@@ -39,7 +40,9 @@ from app.modules.system.api.action_links import public_router as public_links_ro
 from app.modules.system.api.action_links import router as action_links_router
 from app.modules.system.api.files import MANAGE as FILES_MANAGE
 from app.modules.system.api.files import router as files_router
+from app.modules.system.api.imports import router as imports_router
 from app.modules.system.api.list_settings import router as list_settings_router
+from app.modules.system.api.release_flags import router as release_flags_router
 from app.modules.system.api.routes import router
 from app.modules.system.domain.readiness import DependencyProbe
 from app.modules.system.infra.probes import (
@@ -53,14 +56,16 @@ from app.modules.system.infra.probes import (
     ValkeyProbe,
     WorkerHeartbeatProbe,
 )
-from app.modules.system.service import files, list_settings, mail
+from app.modules.system.service import files, imports, list_settings, mail
 from app.modules.system.service.dev_event_log import DEV_EVENT_LOGGER
 from app.modules.system.service.readiness import ReadinessService
+from app.shared import release_flags
 from app.shared.events import BusNames, ConsumerSpec
 from app.shared.files.events import EVENTS as FILE_EVENTS
 from app.shared.files.events import FileUploaded
-from app.shared.files.ports import register_quota
+from app.shared.files.ports import register_owner_access, register_quota
 from app.shared.files.service.core import FileServices
+from app.shared.imports.events import EVENTS as IMPORT_EVENTS
 from app.shared.list_settings.events import EVENTS as LIST_SETTINGS_EVENTS
 from app.shared.mail.events import EVENTS as MAIL_EVENTS
 from app.shared.mail.events import MailQueued
@@ -192,6 +197,8 @@ async def _startup(app: FastAPI) -> None:
     # A malformed files key ring fails startup here, loudly, rather than at the first upload.
     setattr(app.state, files.FILES_STATE, FileServices.from_settings(settings))
     register_quota(files.storage_limit_bytes)
+    # Release flags (ADR-058) from settings; a malformed setting already failed Settings above.
+    release_flags.configure(settings)
     refusal = licence_refusal()  # licensing starts before system (modules start by name)
     if refusal is not None and app.state.db is not None:
         await log_licence_refusal(app.state.db, refusal)
@@ -243,12 +250,21 @@ MAIL_SEND = ConsumerSpec(
 
 module = ModuleSpec(
     name="system",
-    routers=[router, files_router, action_links_router, public_links_router, list_settings_router],
+    routers=[
+        router,
+        files_router,
+        imports_router,
+        action_links_router,
+        public_links_router,
+        list_settings_router,
+        release_flags_router,
+    ],
     on_startup=[_startup],
     consumers=[DEV_EVENT_LOGGER, FILE_SCAN, MAIL_SEND],
-    events=(*FILE_EVENTS, *MAIL_EVENTS, *LIST_SETTINGS_EVENTS),
+    events=(*FILE_EVENTS, *MAIL_EVENTS, *LIST_SETTINGS_EVENTS, *IMPORT_EVENTS),
     permissions=[PermissionSpec(FILES_MANAGE)],
-    realtime=[*files.REALTIME, *list_settings.REALTIME],
+    realtime=[*files.REALTIME, *list_settings.REALTIME, *imports.REALTIME],
+    channels=imports.CHANNELS,  # ADR-061: an import run's page
     schedules=[
         ScheduleSpec(
             "system__files_scan_sweep", 300, files.scan_sweep, when_read_only=_KEEP_SECURITY
@@ -259,8 +275,24 @@ module = ModuleSpec(
         ),
         ScheduleSpec("system__mail_retry", 60, mail.retry, when_read_only=_KEEP_QUEUED_MAIL),
         ScheduleSpec("system__mail_purge", 3600, mail.purge, when_read_only=_KEEP_HOUSEKEEPING),
+        # ADR-061: queued upload imports (a read-only tenant's fail, labelled).
+        ScheduleSpec(
+            "system__imports", 30, imports.run_imports, when_read_only=imports.WHEN_READ_ONLY
+        ),
+        # ADR-061 B6: files, unreviewed rows and old runs go after their retention.
+        ScheduleSpec(
+            "system__imports_purge", 3600, imports.purge, when_read_only=imports.PURGE_READ_ONLY
+        ),
     ],
     usage_counters={"storage_gb": files.storage_gb_used},
 )
+
+# ADR-061 B2: an import's uploaded file opens only for its run's readers (private).
+register_owner_access(imports.IMPORT_RUN_FILE_ACCESS)
+
+# ADR-061 B6: erasure reaches imports, as the run's actor and as a subject.
+from app.modules.system.service import import_erasure as _import_erasure  # noqa: E402
+
+_import_erasure.register()
 
 __all__ = ["module"]

@@ -246,6 +246,49 @@ describe('Admin › SLA › Policies', () => {
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
+
+  it("D-224: a new update target takes the resolution target's calendar unless one is picked", async () => {
+    window.history.pushState({}, '', '/admin/sla/policies');
+    const fake = api({
+      me: ADMIN,
+      routes: { ...ROUTES, [`POST ${POLICIES}`]: { status: 201, body: VIP } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-policy-add'));
+    fireEvent.change(await screen.findByTestId('sla-policy-name'), {
+      target: { value: 'Update cadence' },
+    });
+    fireEvent.change(screen.getByTestId('sla-target-amount-update-p1'), {
+      target: { value: '1' },
+    });
+    expect(screen.getByText('Same as resolution')).toBeTruthy(); // the update row's calendar
+    // Lane C's #958 review: the hint names what it follows; with no resolution target, the site's.
+    expect(screen.getByTestId('sla-follows-p1').textContent).toBe(
+      'There is no resolution target, so the site’s calendar is used.',
+    );
+    fireEvent.change(screen.getByTestId('sla-target-amount-resolution-p1'), {
+      target: { value: '8' },
+    });
+    expect(screen.getByTestId('sla-follows-p1').textContent).toBe(
+      'Uses the resolution target’s calendar: Site calendar.',
+    );
+    fireEvent.click(screen.getByTestId('sla-policy-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', POLICIES)).toHaveLength(1);
+    });
+    expect(fake.find('POST', POLICIES)[0]?.body).toMatchObject({
+      targets: expect.arrayContaining([
+        {
+          kind: 'update',
+          priority: 'p1',
+          amount: 1,
+          unit: 'hours',
+          source: null,
+          fixed_calendar_id: null,
+        },
+      ]) as unknown,
+    });
+  });
 });
 
 describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032)', () => {
@@ -535,7 +578,7 @@ describe('Admin › SLA › Settings', () => {
     render(<App />);
     const toggle = await screen.findByTestId('sla-item-policy-wins');
     expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByLabelText("The catalog item's SLA wins over conditions")).toBe(toggle);
+    expect(screen.getByLabelText("The catalogue item's SLA wins over conditions")).toBe(toggle);
     fireEvent.click(toggle);
     await waitFor(() => {
       expect(fake.find('PATCH', REQUESTS)).toHaveLength(1);
@@ -696,5 +739,52 @@ describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
     const [, inDialog] = screen.getAllByRole('button', { name: 'Re-apply to open records' });
     expect(inDialog?.hasAttribute('disabled')).toBe(true);
     expect(fake.find('POST', REAPPLY)).toHaveLength(0);
+  });
+});
+
+describe('Admin › SLA › Policies › conditions (VMQA-57)', () => {
+  afterEach(() => {
+    restore();
+  });
+
+  it('a saved "Group eq <id>" reads "Group · is one of · Network and access", never a code or ID', async () => {
+    const NET = '01a2a77a-df25-7000-8000-00000000a001';
+    const groupField = {
+      name: 'group_id',
+      type: 'uuid',
+      values: [],
+      multiple: false,
+      sortable: true,
+      dimension: { field: 'group_id', kind: 'reference', label_prefix: null, reference: 'group' },
+    };
+    const faults = policy({
+      id: 'pol-net',
+      name: 'Network and access faults',
+      fallback: false,
+      position: 1,
+      conditions: { field: 'group_id', op: 'eq', value: NET },
+      targets: [],
+    });
+    window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-net');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${POLICIES}`]: { body: [faults, policy()] },
+        'GET /api/v1/incidents/list-fields': { body: [groupField] },
+        'GET /api/v1/organization/groups': {
+          body: [{ id: NET, name: 'Network and access', kind: 'group' }],
+        },
+      },
+    });
+    render(<App />);
+    const editor = await screen.findByTestId('sla-policy-editor');
+    const row = await within(editor).findByTestId('sla-policy-conditions-row-0');
+    await waitFor(() => {
+      expect(row.textContent).toContain('Network and access');
+    });
+    expect(row.textContent).toContain('is one of');
+    expect(row.textContent).not.toContain(NET);
+    expect(row.textContent).not.toMatch(/\beq\b/);
   });
 });

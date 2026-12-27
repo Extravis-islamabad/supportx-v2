@@ -6,15 +6,20 @@ import pytest
 
 from app.modules.identity_access.domain.identity import ClaimsError, validate_claims
 from app.modules.identity_access.domain.quick_sign_in import (
+    BANK_SLUG,
     PERSONAS,
     QUICK_SIGN_IN_CLIENT,
+    SHOWCASE_SLUG,
+    TENANT_HOSTS,
     accepted_client_id,
     app_origin_on,
     candidate_steps,
     is_local,
     persona,
+    personas_for,
     refusal,
     sign_in_time,
+    tenant_for_host,
     time_step,
     totp,
     totp_value,
@@ -36,6 +41,7 @@ def test_each_persona_has_its_own_secret_from_the_key() -> None:
 
 def test_one_persona_is_left_to_set_up_two_step_sign_in() -> None:
     assert [p.code for p in PERSONAS if not p.enrolled] == ["new_starter"]
+    assert [p.code for p in personas_for(SHOWCASE_SLUG) if not p.enrolled] == ["new_starter"]
     assert {p.code for p in PERSONAS} >= {"admin", "technician", "lead", "approver", "requester"}
     assert persona("nobody") is None
 
@@ -89,6 +95,63 @@ def test_a_tunnel_naming_another_host_is_not_local() -> None:
     assert is_local("127.0.0.1", "localhost:5173", [], ["localhost:5173"]) is True
     assert is_local("127.0.0.1", "localhost:5173", [], ["abc.ngrok.example"]) is False
     assert is_local("127.0.0.1", "showcase.localhost:5174", [], ["demo.localhost"]) is False
+
+
+# --- D-242: a second demo tenant, the bank, on bank.localhost ---------------------------------
+
+
+def test_the_host_to_tenant_map_is_a_fixed_allow_list() -> None:
+    """Condition 1: exactly these hosts; plain localhost is the showcase's, as before."""
+    assert dict(TENANT_HOSTS) == {"showcase.localhost": "showcase", "bank.localhost": "bank"}
+    for host in ("localhost:5173", "127.0.0.1:8000", "[::1]:5174", "showcase.localhost:5174"):
+        assert tenant_for_host(host) == SHOWCASE_SLUG
+    assert tenant_for_host("bank.localhost:5173") == BANK_SLUG
+    assert tenant_for_host("BANK.localhost:5173") == BANK_SLUG
+    for other in ("demo.localhost", "other.localhost", "bank.localhost.evil.example", "", None):
+        assert tenant_for_host(other) is None
+
+
+def test_a_forwarded_host_naming_another_tenant_picks_none() -> None:
+    """Fail closed: a forwarded host must name the Host header's own tenant."""
+    assert tenant_for_host("bank.localhost:5173", ["bank.localhost:5173"]) == BANK_SLUG
+    assert tenant_for_host("bank.localhost:5173", ["localhost:5173"]) is None
+    assert tenant_for_host("localhost:5173", ["bank.localhost"]) is None
+    assert tenant_for_host("bank.localhost", ["abc.ngrok.example"]) is None
+
+
+def test_each_tenant_lists_only_its_own_personas() -> None:
+    """Condition 3's data: no persona in two lists, and no other tenant's e-mail in a list."""
+    bank = personas_for(BANK_SLUG)
+    showcase = personas_for(SHOWCASE_SLUG)
+    assert [p.code for p in bank] == [
+        "bank_admin",
+        "bank_buyer",
+        "bank_approver",
+        "bank_storekeeper",
+        "bank_asset_manager",
+        "bank_contract_manager",
+        "bank_finance",
+    ]
+    assert all(p.app == "console" and p.enrolled for p in bank)
+    assert all(p.email.endswith("@northwind-bank.test") for p in bank)
+    assert all(p.email.endswith("@showcase.test") for p in showcase)
+    assert len(bank) + len(showcase) == len(PERSONAS)
+    assert personas_for("demo") == ()
+
+
+def test_bank_localhost_goes_through_the_same_loopback_gate() -> None:
+    """Condition 2: loopback and nothing forwarded from elsewhere, as every other host."""
+    assert is_local("127.0.0.1", "bank.localhost:5173", []) is True
+    assert is_local("10.0.0.5", "bank.localhost:5173", []) is False
+    assert is_local("127.0.0.1", "bank.localhost:5173", ["203.0.113.9"]) is False
+    assert is_local("127.0.0.1", "bank.localhost:5173", [], ["bank.example.com"]) is False
+
+
+def test_on_the_bank_host_the_app_lands_there_on_its_own_port() -> None:
+    assert app_origin_on("http://localhost:5173", "bank.localhost:5174") == (
+        "http://bank.localhost:5173"
+    )
+    assert app_origin_on("https://localhost", "bank.localhost") == "https://bank.localhost"
 
 
 def test_on_the_showcase_host_the_app_lands_there_on_its_own_port() -> None:

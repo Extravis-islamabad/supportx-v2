@@ -209,6 +209,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "sites.manage",
             "departments.manage",
             "config.organisation",
+            # WP-065 B7 (D-231): cost centres and their financial owners (the coordinator).
+            "cost_centres.manage",
         ),
         **_never("costs", "users.view_cost_rates", "users.manage_cost_rates"),
         # --- never ---------------------------------------------------------------------------
@@ -220,6 +222,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "integrations.view",
             "integrations.manage_email",
             "integrations.manage_identity",
+            # D-250: which CAs every outbound connection trusts (installation admins only).
+            "integrations.manage_trusted_certificates",
             "mailboxes.manage",
             "monitoring.manage",  # WP-053 S6: holds the MonetX API token
         ),
@@ -248,6 +252,44 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "config.announcements",
         ),
         **_never("not_desk", "vendors.create", "vendors.manage", "files.manage", "profile.edit"),
+        # WP-054 (contracts, procurement; lane C's #934 review): a contract is commercial and
+        # outside the desk, so support never reads or changes one; its cost is money (D-164).
+        **_never("costs", "contracts.view_costs"),
+        **_never(
+            "not_desk",
+            "contracts.view",
+            "contracts.create",
+            "contracts.edit",
+            "contracts.cancel",
+            "contracts.delete",
+            "contracts.configure",
+        ),
+        # WP-065 B1: a purchase order is commercial too; its prices are money (D-164).
+        **_never("costs", "purchase_orders.view_costs"),
+        # WP-065 B5: an invoice is money; matching it is finance's.
+        **_never("costs", "purchase_orders.match_invoices"),
+        **_never(
+            "not_desk",
+            "purchase_orders.view",
+            "purchase_orders.create",
+            "purchase_orders.edit",
+            "purchase_orders.cancel",
+            "purchase_orders.delete",
+            "purchase_orders.configure",  # D-234: the tenant's numbering
+            "purchase_orders.receive",  # WP-065 B3: goods taken in are the tenant's own
+        ),
+        # WP-065 L1 (the software catalogue): licences and their costs are commercial, outside
+        # the desk; support neither reads nor changes the catalogue.
+        **_never(
+            "not_desk",
+            "software.view",
+            "software.manage",
+            "software.configure",
+            "software.reveal_keys",
+        ),
+        # WP-065 I1 (lane B's review, 12-21): import sources steer what a run's identity writes
+        # and hold a credential, so vendor support never reads or changes one.
+        **_never("not_desk", "discovery.view", "discovery.manage"),
     }
 )
 

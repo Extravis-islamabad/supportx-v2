@@ -133,14 +133,30 @@ test('a message starts below the header, never over its search field, in Arabic 
       const notice = page.locator('.ant-message-notice').first();
       await expect(notice).toBeVisible();
       const header = await page.getByRole('banner').boundingBox();
-      const box = await notice.boundingBox();
       expect(header, 'header').not.toBeNull();
+      const bottom = (header?.y ?? 0) + (header?.height ?? 0);
+      const label = `message below the header (${locale}, ${String(width)} px)`;
+      // Where it rests, not where it passes: antd slides a message in, so a box read as soon as
+      // it shows can be mid-way (QA 12-14: y 45.8 under a 56 px bar in Arabic). Poll, bounded,
+      // until two reads in a row agree, then assert that resting place once more (lane C and the
+      // coordinator: a message that settles over the header must still fail, never time out
+      // green).
+      let previous: number | null = null;
+      await expect
+        .poll(
+          async () => {
+            const y = (await notice.boundingBox())?.y ?? null;
+            const settled = y !== null && previous !== null && Math.abs(y - previous) < 0.5;
+            previous = y;
+            return settled;
+          },
+          { message: `${label}: settles`, timeout: 4_000, intervals: [100, 100, 200] },
+        )
+        .toBe(true);
+      const box = await notice.boundingBox();
       expect(box, 'message').not.toBeNull();
-      // Its top edge is at or under the header's bottom edge.
-      expect(
-        (box?.y ?? 0) + 1,
-        `message below the header (${locale}, ${String(width)} px)`,
-      ).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+      // Its top edge is at or under the header's bottom edge, at rest.
+      expect((box?.y ?? 0) + 1, label).toBeGreaterThanOrEqual(bottom);
       await expect(page.locator('.ant-message-notice')).toHaveCount(0, { timeout: 10_000 });
     }
   } finally {

@@ -16,10 +16,21 @@ export const en = {
   'errors.admin_email_in_use': 'This email address already belongs to another account.',
   'errors.admin_inactive': 'This person is inactive. Reactivate them first.',
   'errors.admin_not_a_technician': 'The administrator must be a technician.',
+  'errors.ai_call_not_found': 'This AI answer does not exist or is not yours.',
+  'errors.ai_feature_off': 'This AI feature is switched off for your organisation.',
   'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
   'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
+  'errors.ai_not_configured':
+    "AI isn't set up on this server. Ask your administrator to connect a model.",
   'errors.ai_output_unsafe':
     "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
+  'errors.ai_record_not_visible': 'You cannot see this record, so AI cannot work on it.',
+  'errors.ai_summary_nothing':
+    'There is nothing to summarise yet: no description, replies or notes.',
+  'errors.ai_unavailable': 'The AI model is not answering. Try again in a moment.',
+  'errors.ai_writing_instruction_required': 'Say what the text should say.',
+  'errors.ai_writing_language_required': 'Choose the language to translate into.',
+  'errors.ai_writing_text_required': 'Write some text first, then ask for help with it.',
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -40,6 +51,8 @@ export const en = {
   'errors.api_key_not_allowed': 'API keys cannot be used here: sign in through the browser.',
   'errors.api_key_not_found': 'This API key does not exist or is not yours.',
   'errors.api_key_owner_inactive': 'The owner of this API key is no longer active.',
+  'errors.api_key_owner_managed':
+    "This key belongs to a connector's, workflow's or import source's identity, which can't hold API keys. Make a key for a service account instead.",
   'errors.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.api_key_revoked': 'This API key has been revoked.',
@@ -52,11 +65,26 @@ export const en = {
   'errors.approval_closed': 'This approval is already decided or no longer needed.',
   'errors.approval_delegation_not_found': 'This delegation no longer exists.',
   'errors.approval_expired': 'This approval expired before it was decided.',
+  'errors.approval_limit_not_found': 'This approval limit no longer exists.',
+  'errors.approval_limit_overlap': 'This overlaps another approval limit for {{currency}}.',
+  'errors.approval_limits_no_band':
+    "This order's total falls outside the approval limits for {{currency}}. Ask an administrator to cover it.",
+  'errors.approval_limits_no_currency':
+    'No approval limits are set for {{currency}} orders. Ask an administrator to add them.',
+  'errors.approval_limits_stage_empty':
+    'Approval stage {{stage}} has nobody who can approve. Ask an administrator to fix the approval limits.',
   'errors.approval_not_found': 'This approval was not found.',
   'errors.approval_not_running':
     '{{display_id}} has no approval waiting, so its approvers can no longer be changed.',
+  'errors.approval_one_by_one':
+    'This one is decided on its own, with its amount in view: open it to approve.',
+  'errors.approval_own_request':
+    'You cannot approve your own request through a group you belong to.',
+  'errors.approval_own_side':
+    "You raised this, or are deciding for the person who did, so you can't approve it.",
   'errors.approval_pending': '{{display_id}} already waits for an approval.',
   'errors.approval_segregation': 'You cannot approve your own request.',
+  'errors.approvals_unavailable': "Approvals can't be requested right now. Try again later.",
   'errors.archive_busy': 'You already have two downloads running. Try again in a minute.',
   'errors.archive_too_large': 'These files come to more than {{max_mb}} MB. Pick fewer files.',
   'errors.archive_too_many_files': 'You can download up to {{max}} files at once.',
@@ -243,9 +271,13 @@ export const en = {
     'This item has requests, so it cannot be deleted. Retire it instead.',
   'errors.catalog_item_incomplete':
     'The item was not complete at its planned publish time, so it stayed a draft.',
-  'errors.catalog_item_not_found': 'This catalog item does not exist or is not open to you.',
+  'errors.catalog_item_not_found': 'This catalogue item does not exist or is not open to you.',
+  'errors.catalog_item_not_published': 'This item is not published yet. Publish it first.',
+  'errors.catalog_item_nothing_to_discard': 'There are no unpublished changes to discard.',
+  'errors.catalog_item_nothing_to_publish': 'There are no unpublished changes to publish.',
   'errors.catalog_item_retired': 'This item is no longer offered, so it cannot be requested again.',
   'errors.catalog_item_unavailable': 'This item is not available to you now.',
+  'errors.catalog_item_version_not_found': 'That version of the item could not be found.',
   'errors.category_not_found': 'This category does not exist.',
   'errors.certificate_invalid':
     'The certificate could not be read. Paste the PEM with its private key.',
@@ -264,8 +296,70 @@ export const en = {
     'A question on this approval is still open. Wait for the answer, or decide.',
   'errors.client_id_invalid': "Enter the sync app's application (client) ID.",
   'errors.closure_rules': 'Some things are needed before this can be done.',
+  'errors.cmdb_asset_has_ci': 'This asset already has another configuration item.',
+  'errors.cmdb_built_in_locked': 'Built-in types and states keep their code, place and category.',
+  'errors.cmdb_business_view_not_found': 'This business view does not exist, or you cannot see it.',
+  'errors.cmdb_business_view_not_owner':
+    "Only the view's owner or a CMDB administrator can change or remove it.",
+  'errors.cmdb_ci_baseline_not_found':
+    'This configuration item has no such baseline, or it has been deleted.',
+  'errors.cmdb_ci_merged': 'This configuration item was merged into another one.',
+  'errors.cmdb_ci_not_found': 'This configuration item does not exist, or you cannot see it.',
+  'errors.cmdb_ci_restore_merged':
+    'This configuration item was merged into another ({{display_id}}). Restoring it brings it back on its own; nothing moves back.',
+  'errors.cmdb_ci_state_in_use': 'Configuration items still hold this state ({{ci_count}}).',
+  'errors.cmdb_ci_state_not_found': 'This CI state does not exist.',
+  'errors.cmdb_ci_type_change_drops_fields':
+    "The new type doesn't have {{field_count}} fields this CI holds values in. Check what would be dropped, then confirm.",
+  'errors.cmdb_ci_type_has_fields':
+    'Custom fields belong to this type ({{field_count}}). Move or remove them first.',
+  'errors.cmdb_ci_type_in_use':
+    'This type is still used by {{ci_count}} configuration items and {{type_count}} types below it.',
+  'errors.cmdb_ci_type_move_drops_fields':
+    'Moving this type would drop custom values held by {{ci_count}} configuration items. Move or widen those fields first.',
+  'errors.cmdb_ci_type_not_found': 'This CI type does not exist.',
+  'errors.cmdb_ci_version_not_found': 'This configuration item has no version for that time.',
+  'errors.cmdb_downtime_not_found': 'This downtime does not exist, or you cannot see it.',
+  'errors.cmdb_downtime_synced': 'This downtime comes from another record. Change it there.',
+  'errors.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.cmdb_import_cell_too_long': 'A cell holds more than 5,000 characters.',
+  'errors.cmdb_import_duplicate_column': 'The file has the same column twice.',
+  'errors.cmdb_import_file_empty': 'The file has no rows.',
+  'errors.cmdb_import_file_not_readable': 'Use a CSV file or an Excel workbook (.xlsx).',
+  'errors.cmdb_import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
+  'errors.cmdb_import_file_too_large': 'The file is larger than {{max_megabytes}} MB.',
+  'errors.cmdb_import_file_unsafe':
+    'The workbook unpacks to far more than its size, so it was not opened.',
+  'errors.cmdb_import_missing_column': 'The file lacks a column this import needs.',
+  'errors.cmdb_import_not_checked': 'Only a checked file can be imported. Check it again.',
+  'errors.cmdb_import_not_found': 'This import was not found.',
+  'errors.cmdb_import_too_many_columns': 'A row has more than 40 columns.',
+  'errors.cmdb_import_too_many_rows': 'The file has more than {{max_rows}} rows.',
+  'errors.cmdb_import_type_required': 'Choose the type of the configuration items in the file.',
+  'errors.cmdb_import_unexpected': 'The import stopped unexpectedly. Try again.',
+  'errors.cmdb_import_unknown_column': "The file has a column this import doesn't know.",
+  'errors.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.cmdb_import_unknown_state': 'No state has this name or code.',
+  'errors.cmdb_merge_both_assets':
+    'Both configuration items are linked to an asset. Merge the assets first.',
+  'errors.cmdb_merge_same': 'Choose two different configuration items.',
+  'errors.cmdb_merge_types_differ': 'Only configuration items of the same type can be merged.',
+  'errors.cmdb_relationship_exists':
+    '{{display_id}} is already linked with this relationship type.',
+  'errors.cmdb_relationship_not_found': 'This relationship does not exist, or you cannot see it.',
+  'errors.cmdb_relationship_self': 'A CI cannot be linked to itself.',
+  'errors.cmdb_relationship_target_denied':
+    'You cannot change {{display_id}}, so it cannot be linked or unlinked here.',
+  'errors.cmdb_relationship_type_in_use':
+    'This relationship type is still used by {{relationship_count}} relationships.',
+  'errors.cmdb_relationship_type_not_found': 'This relationship type does not exist.',
+  'errors.cmdb_sync_author_restricted':
+    'Only someone who sees every asset and every CI can make or change sync rules.',
+  'errors.cmdb_sync_rule_not_found': 'This sync rule does not exist.',
+  'errors.cmdb_sync_run_not_found': 'This sync run does not exist.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
+  'errors.command_not_pending': 'That step is not waiting for an answer.',
   'errors.config_version_not_found': 'That version is no longer kept.',
   'errors.config_version_redacted':
     'That version held a secret, which history never keeps, so it cannot be restored. Change the current version instead.',
@@ -273,8 +367,32 @@ export const en = {
   'errors.console_requester_only': 'This account uses the requester portal, not the console.',
   'errors.contact_editing_off':
     'Your organisation does not let you change your contact details here. Ask your service desk.',
+  'errors.contract_action_not_allowed': "That can't be done to a contract in this status.",
+  'errors.contract_cannot_activate':
+    "This contract can't be activated yet. Check its dates and vendor.",
+  'errors.contract_cannot_renew': 'Only an active or expired fixed-term contract can be renewed.',
+  'errors.contract_closed': "This contract is {{status}} and can't be changed.",
+  'errors.contract_has_children':
+    'Other contracts have this one as their parent ({{children}}). Change them first.',
+  'errors.contract_line_not_found': "This line isn't there any more.",
+  'errors.contract_line_work_not_found': "That work isn't on this line any more.",
+  'errors.contract_not_found': "This contract doesn't exist or was deleted.",
+  'errors.contract_type_built_in': "A built-in contract type can't be removed; retire it instead.",
+  'errors.contract_type_exists': 'A contract type with this code exists already.',
+  'errors.contract_type_in_use_one':
+    "One contract uses this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_in_use_other':
+    "{{count}} contracts use this type, so it can't be removed. Retire it to keep it off new contracts.",
+  'errors.contract_type_not_found': "This contract type doesn't exist or was removed.",
+  'errors.contract_work_unavailable':
+    "Contract usage can't be worked out right now. Try again shortly.",
   'errors.conversation_entry_not_found': 'This reply or note no longer exists.',
   'errors.copy_reference': 'Copy reference',
+  'errors.cost_centre_in_use_one':
+    "One record uses this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_in_use_other':
+    "{{count}} records use this cost centre, so it can't be removed. Retire it instead.",
+  'errors.cost_centre_not_found': "This cost centre doesn't exist or was removed.",
   'errors.cost_rate_date_taken':
     'This person already has a rate from that moment. Change that one instead.',
   'errors.cost_rate_not_found': 'The rate was not found.',
@@ -390,10 +508,12 @@ export const en = {
   'errors.erasure_step_failed': 'A step of the erasure did not work. It will try again.',
   'errors.erasure_storage_unavailable':
     'The file store could not be reached to delete report exports. The erasure will try again.',
+  'errors.fast_forward_range': 'Move the clock on by between 1 second and {{max}} seconds.',
   'errors.field.above_maximum': 'Maximum is {{max}}.',
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_feature_unknown': 'Choose only features from the list.',
   'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
   'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
   'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
@@ -407,6 +527,10 @@ export const en = {
     'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
   'errors.field.ai_mask_pattern_unsupported':
     'Look-behind and inline flags such as (?i) are not allowed.',
+  'errors.field.ai_retention_out_of_range': 'Keep the text between 1 and 365 days.',
+  'errors.field.ai_summary_source_unknown':
+    'Choose from the description, replies, public notes and private notes.',
+  'errors.field.ai_summary_sources_empty': 'Choose at least one part for summaries to read.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
@@ -419,19 +543,28 @@ export const en = {
   'errors.field.api_key_ip_range_required':
     'This organisation asks every new key to name the addresses it may be used from.',
   'errors.field.api_key_name_invalid': 'Enter a name of up to 100 characters.',
+  'errors.field.api_key_owner_managed':
+    "This identity belongs to a connector, workflow or import source and can't hold an API key. Use a service account.",
   'errors.field.api_key_owner_not_service':
     'Keys for someone else can only belong to a service identity.',
   'errors.field.api_key_scope_unknown': 'Choose at least one of the scopes offered.',
+  'errors.field.approval_limit_no_approvers': 'Each stage needs between 1 and 20 approvers.',
+  'errors.field.approval_limit_no_stages': 'Add at least one approval stage.',
+  'errors.field.approval_limit_range': 'The maximum must be more than the minimum.',
   'errors.field.approver_already_named': 'This person is already an approver of this stage.',
   'errors.field.approver_is_requester': 'You cannot approve your own request; name someone else.',
+  'errors.field.approver_is_you':
+    "You can't name yourself: whoever changes an approval can't also approve it.",
   'errors.field.approver_not_active': 'Choose an active person.',
   'errors.field.approver_not_eligible':
-    'Someone named cannot approve this problem (inactive, or without the right).',
+    "A person named can't approve it: they're inactive or don't hold the approving right.",
   'errors.field.asset_api_name_taken': 'Another product type has this API name.',
   'errors.field.asset_batch_expires_before_made': 'The expiry date is before the date it was made.',
   'errors.field.asset_batch_required': 'This consumable is tracked in batches: name the batch.',
   'errors.field.asset_booking_ends_before_start': 'The end must be after the start.',
   'errors.field.asset_booking_too_long': 'A booking can last at most {{days}} days.',
+  'errors.field.asset_currency_not_base':
+    "Use {{base}}, your organisation's base currency, so totals never mix currencies.",
   'errors.field.asset_group_static': 'Only a dynamic group has a filter.',
   'errors.field.asset_holder_not_found':
     'Choose an active person, a department or an asset you can see.',
@@ -452,6 +585,8 @@ export const en = {
     'Nobody holds this asset, so there is nothing to take back. Change its state instead.',
   'errors.field.asset_overdue_state_unreachable':
     'No life cycle of these product types moves an asset to this state. Choose one it can reach.',
+  'errors.field.asset_price_needed_in_base':
+    "Enter the price in {{base}}: an amount in another currency isn't converted.",
   'errors.field.asset_product_not_consumable': 'Choose a product of a consumable type.',
   'errors.field.asset_product_not_found': 'This product no longer exists.',
   'errors.field.asset_product_type_cycle':
@@ -463,6 +598,7 @@ export const en = {
   'errors.field.asset_salvage_above_cost':
     "The salvage value can't be more than what the asset cost.",
   'errors.field.asset_serial_number_taken': 'Asset {{asset}} already has this serial number.',
+  'errors.field.asset_serial_taken': 'Serial number {{serial}} already belongs to another asset.',
   'errors.field.asset_state_code_taken': 'Another state has this code.',
   'errors.field.asset_state_default_needed':
     'Each category needs a default state. Make another state the default instead.',
@@ -488,6 +624,7 @@ export const en = {
     'Only someone who manages all automation can add this step: it can reach beyond this kind of record.',
   'errors.field.automation_field_sealed':
     "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
+  'errors.field.before_acquired': 'The expiry date is before the acquisition date.',
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -513,10 +650,10 @@ export const en = {
     "This item can't be requested for this person right now.",
   'errors.field.catalog_item_not_for_person':
     "This item isn't available to the person you're requesting for.",
-  'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
+  'errors.field.catalog_item_not_found': 'Choose an item from the catalogue that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
-  'errors.field.catalog_too_deep': 'Catalog categories have at most four levels.',
+  'errors.field.catalog_too_deep': 'Catalogue categories have at most four levels.',
   'errors.field.category_disabled': 'This category is no longer in use.',
   'errors.field.category_loop':
     'A category cannot sit inside itself or one of its own subcategories.',
@@ -539,6 +676,30 @@ export const en = {
     'That incident has children of its own, so it cannot become a child.',
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
+  'errors.field.cmdb_ci_type_loop': 'A type cannot sit below itself.',
+  'errors.field.cmdb_ci_type_too_deep': 'The type tree cannot go deeper here.',
+  'errors.field.cmdb_import_ambiguous':
+    'More than one configuration item you can see has this name. Use its CI ID.',
+  'errors.field.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.field.cmdb_import_not_permitted': 'You may not change this configuration item.',
+  'errors.field.cmdb_import_relationship_type_unknown':
+    'There is no relationship type with this code.',
+  'errors.field.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.field.cmdb_import_unknown_state': 'No state has this name or code.',
+  'errors.field.cmdb_not_business_service': 'Only a business service has subscribers.',
+  'errors.field.cmdb_relationship_not_allowed':
+    'This relationship type cannot join these two kinds of CI.',
+  'errors.field.cmdb_relationship_self': 'A CI cannot be linked to itself.',
+  'errors.field.cmdb_source_hand_first': 'Changes made by hand must come first here.',
+  'errors.field.cmdb_source_order_incomplete': 'List every source once.',
+  'errors.field.cmdb_source_too_many_overrides': 'Too many fields have an order of their own.',
+  'errors.field.cmdb_source_unknown_attribute': 'There is no such CI field.',
+  'errors.field.cmdb_sync_field_map_too_long': 'A rule can map at most 50 fields.',
+  'errors.field.cmdb_sync_field_not_syncable': 'This asset field cannot be synced.',
+  'errors.field.cmdb_sync_item_refused': 'The CI could not be saved for this asset.',
+  'errors.field.cmdb_sync_kind_mismatch': 'These two fields hold different kinds of value.',
+  'errors.field.cmdb_sync_name_required': 'Choose the asset field that gives the CI its name.',
+  'errors.field.cmdb_sync_target_unknown': 'This CI field cannot be filled by a sync rule.',
   'errors.field.code_taken': 'Another one already uses this code.',
   'errors.field.column_not_sortable':
     "Records can't be sorted by this column, as it can hold several values.",
@@ -549,6 +710,32 @@ export const en = {
     'A blocking conflict cannot be acknowledged. Choose another time, or someone allowed to may let it go ahead with a reason.',
   'errors.field.conflict_not_found':
     'This conflict is no longer there. The list shows the conflicts now.',
+  'errors.field.contract_auto_renew_fixed_only': 'Only a fixed-term contract renews itself.',
+  'errors.field.contract_end_before_start': 'The end date must be after the start date.',
+  'errors.field.contract_end_required': 'A fixed-term contract needs an end date.',
+  'errors.field.contract_line_call_outs_whole': 'Call-outs are whole numbers.',
+  'errors.field.contract_line_entitlement_without_unit':
+    'Choose what the entitlement counts, or leave the amount empty.',
+  'errors.field.contract_line_work_full':
+    'This line already has {{max}} incidents, the most one line counts. Add another line for more.',
+  'errors.field.contract_line_work_linked': 'That incident is already on this line.',
+  'errors.field.contract_line_work_not_found': 'Choose an incident you can open.',
+  'errors.field.contract_open_term_has_end': 'An open-ended contract has no end date.',
+  'errors.field.contract_parent_loop':
+    "A contract can't be its own parent, directly or through others.",
+  'errors.field.contract_reminder_days_range':
+    'Each reminder is a whole number of days, from 1 to 3650.',
+  'errors.field.contract_reminder_days_repeat': 'Each lead time once only.',
+  'errors.field.contract_reminders_count': 'Set between 1 and {{max}} reminders.',
+  'errors.field.contract_renewal_starts_early':
+    'The new period starts after the current one starts.',
+  'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
+  'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
+  'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
+  'errors.field.cost_centre_code_taken': 'Another cost centre has this code.',
+  'errors.field.cost_centre_inactive': "This cost centre is retired and can't be picked.",
+  'errors.field.cost_centre_unknown':
+    'No cost centre has this code or name. Pick one from the list.',
   'errors.field.country_invalid': 'Choose a country from the list.',
   'errors.field.criteria_required': 'Name at least one thing the rule lets through.',
   'errors.field.criteria_too_large': 'This rule names too much. Split it into smaller rules.',
@@ -596,6 +783,7 @@ export const en = {
     "Addresses under this installation's own domain are given automatically.",
   'errors.field.domain_single_label': 'Enter a full domain, such as example.com.',
   'errors.field.domains_too_many': "You've reached the limit of domains.",
+  'errors.field.downtime_too_long': 'A downtime can last at most a year.',
   'errors.field.draft_not_values': 'A draft keeps form values only.',
   'errors.field.draft_too_large': 'This draft is too large to keep.',
   'errors.field.due_in_past': 'Choose a moment in the future.',
@@ -679,6 +867,36 @@ export const en = {
     'This claim names the person, not their groups. Use the claim that lists their groups, such as groups.',
   'errors.field.idp_groups_saml_unsupported':
     'Following groups works with OpenID Connect set-ups only for now.',
+  'errors.field.import_duplicate_in_file': 'The same value is on an earlier row (row {{row}}).',
+  'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
+  'errors.field.import_not_mapped': 'Choose a column for this field.',
+  'errors.field.import_person_needed': 'Only a person can run this import.',
+  'errors.field.import_pickup_folder_not_offered':
+    'Pick one of the folders your administrator set up.',
+  'errors.field.import_pickup_no_credential': "A folder source doesn't use a credential.",
+  'errors.field.import_rest_match_key_required':
+    'Choose how to match existing records: a REST source needs it so a repeated run never adds a record twice.',
+  'errors.field.import_rest_query_not_allowed':
+    'Only $select, $filter, $top (1 to 1000), $orderby and $count may be in the address. Anything else, such as a key or signature, goes in the credential.',
+  'errors.field.import_rest_setting_not_for_auth':
+    "This setting doesn't apply to the chosen sign-in method.",
+  'errors.field.import_review_no_serial': 'No serial number reported',
+  'errors.field.import_review_serial_name_conflict':
+    'The serial matches one asset but the name matches another',
+  'errors.field.import_source_credential_invalid': "The secret can't contain a line break.",
+  'errors.field.import_source_name_required': 'Give the source a name.',
+  'errors.field.import_source_schedule_range':
+    'Choose a schedule between once an hour and once a week.',
+  'errors.field.import_source_scope_too_large': 'The scope is too large. Keep it short and simple.',
+  'errors.field.import_source_setting_invalid': "This value isn't one of the allowed choices.",
+  'errors.field.import_source_setting_required': 'Fill this in.',
+  'errors.field.import_source_settings_not_allowed':
+    "This source takes no settings yet. Put a secret in the source's credential instead.",
+  'errors.field.import_source_url_invalid':
+    'Enter an https:// address with no user name, password or # part.',
+  'errors.field.import_source_url_query_not_allowed':
+    'Remove the part after ?. Use the credential for any token.',
+  'errors.field.import_target_unknown': "This kind of record can't be imported here.",
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
@@ -708,6 +926,13 @@ export const en = {
   'errors.field.invalid_value': 'This value is not valid for the field.',
   'errors.field.invalid_website': 'Enter a web address starting with http:// or https://.',
   'errors.field.invitation_days_out_of_range': 'Use between {{min}} and {{max}} days.',
+  'errors.field.invoice_due_before_received':
+    "The due date can't be before the date it was received.",
+  'errors.field.invoice_line_not_on_order': 'Choose a line of this purchase order.',
+  'errors.field.invoice_line_twice': 'Each order line can be billed once per invoice.',
+  'errors.field.invoice_no_lines': 'Bill at least one line.',
+  'errors.field.invoice_number_taken': 'This order already has an invoice with this number.',
+  'errors.field.invoice_reminder_needs_due_date': 'Set a due date to get a reminder.',
   'errors.field.ip_allow_everything':
     '“{{entry}}” would allow every address. Leave the list empty to allow everyone.',
   'errors.field.ip_allow_invalid':
@@ -735,6 +960,16 @@ export const en = {
   'errors.field.levels_same_moment': 'Two levels run at the same moment. Give each its own time.',
   'errors.field.limited_template_for_requesters':
     'A template for requesters is offered to everyone: it cannot be limited to groups.',
+  'errors.field.link_only_approvers':
+    "Link-only approval needs approvers who are each one named person, or the requester's manager, their manager or the department head. Change the approvers or switch link-only off.",
+  'errors.field.link_only_fulfilment_steps':
+    'Link-only approval is off because this item has fulfilment tasks. A task may give access or hand over an asset. Remove the tasks or switch link-only off.',
+  'errors.field.link_only_has_cost':
+    'Link-only approval is off because this item has a price, an internal cost or a priced option. Set them to nothing or switch link-only off.',
+  'errors.field.link_only_not_service':
+    'Link-only approval is only for service request items. Switch it off.',
+  'errors.field.link_only_workflow':
+    'Link-only approval is off because this item runs a fulfilment workflow, which may give access. Remove the workflow or switch link-only off.',
   'errors.field.list_too_long': 'Too many values in this list.',
   'errors.field.logo_required': 'Upload a logo first.',
   'errors.field.longer_than_a_month': 'A monthly window can be at most 28 days long.',
@@ -773,8 +1008,15 @@ export const en = {
     'Set both mobile session limits, or neither to use the web limits.',
   'errors.field.mobile_out_of_range': 'Use between 1 and 60 minutes.',
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
+  'errors.field.monitoring_base_url_insecure':
+    'Use an https:// address: the API token is never sent over plain http.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_kind_invalid': 'Each MonetX kind needs 1 to 60 characters.',
+  'errors.field.monitoring_kind_map_invalid': 'Give a list of MonetX kinds and what each becomes.',
+  'errors.field.monitoring_kind_map_too_large': 'At most 100 kinds can be mapped.',
+  'errors.field.monitoring_kind_not_lowercase': 'Write each MonetX kind in lowercase.',
+  'errors.field.monitoring_kind_target_unknown': 'Choose a type that exists.',
   'errors.field.monitoring_link_template_invalid':
     "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
@@ -796,6 +1038,7 @@ export const en = {
     'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
+  'errors.field.not_a_business_service': 'Choose a business service you can see.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
   'errors.field.not_a_form_field': 'This field is not on the form.',
   'errors.field.not_a_person_question': 'Choose a question of this form that asks for a person.',
@@ -826,6 +1069,7 @@ export const en = {
     'The list changed while you were reordering. Reload and try again.',
   'errors.field.order_must_list_every_value': 'The list changed meanwhile. Reload and try again.',
   'errors.field.out_of_range': 'This number is outside the allowed range.',
+  'errors.field.out_of_scope': 'This record is outside what this import may change.',
   'errors.field.owner_not_allowed': 'This person may not manage announcements, so cannot own one.',
   'errors.field.parent_is_a_child': 'This incident is itself a child, so it cannot have children.',
   'errors.field.parent_loop': 'This would make it its own parent.',
@@ -855,11 +1099,18 @@ export const en = {
   'errors.field.plain_connection_refused':
     'A connection without encryption is refused unless you allow it.',
   'errors.field.plan_waits_in_a_loop': 'These steps wait for each other, so none could start.',
+  'errors.field.po_padding_range': 'Choose between 0 and 8 digits.',
+  'errors.field.po_prefix_invalid': 'Use 2 to 6 capital letters, like PO.',
+  'errors.field.po_restart_needs_year':
+    "Turn off 'Restart each year' first. Without the year, numbers would repeat.",
   'errors.field.port_not_allowed': 'Use a mail port: 993 (TLS) or 143.',
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
+  'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    "Only a QA tenant may turn the quick sign-in on. This tenant isn't on the installation's list of non-production tenants.",
   'errors.field.range_end_before_start': 'The end must be after the start.',
   'errors.field.read_category_unknown': 'This kind of read cannot be logged.',
   'errors.field.read_only': 'This field cannot be changed here.',
@@ -867,12 +1118,26 @@ export const en = {
   'errors.field.reason_required': 'Give a reason.',
   'errors.field.reassign_group_required':
     'This person is in several groups: choose the one the record moves to.',
+  'errors.field.receipt_no_lines': 'Add at least one line to receive.',
+  'errors.field.receipt_not_asset_product':
+    'This line’s product is no longer an asset product, so no asset can be made from it.',
+  'errors.field.receipt_not_consumable':
+    'This line’s consumable no longer exists, so its stock cannot be received.',
+  'errors.field.receipt_serial_repeated': 'This serial number is already in this delivery.',
+  'errors.field.receipt_serials_more_than_units': 'More serial numbers than units received.',
+  'errors.field.receipt_site_required':
+    'Choose the site where the goods were taken in: stock is kept per site.',
+  'errors.field.receipt_too_many_assets':
+    'Receive at most {{max}} assets at a time; take the rest in another receipt.',
+  'errors.field.receive_more_than_open': 'Only {{open}} still to come on this line.',
   'errors.field.recipient_shape': 'Choose the person or group for this recipient.',
   'errors.field.recipients_required': 'Choose at least one person or group.',
   'errors.field.record_closed': 'Closed incidents cannot be linked as parent or child.',
   'errors.field.record_not_found': 'No record you can see has this ID.',
   'errors.field.replies_are_public':
     'Replies go to people outside the team, so they are always public.',
+  'errors.field.report_footer_one_line': 'Keep the footer on one line.',
+  'errors.field.report_footer_too_long': 'The footer can be at most {{max}} characters.',
   'errors.field.report_not_found': 'This report does not exist or is not shared with you.',
   'errors.field.requester_always_needed':
     'Subject and requester are always seen and filled in by requesters.',
@@ -892,7 +1157,11 @@ export const en = {
   'errors.field.role_disabled': 'This role is retired: it cannot be given to anyone new.',
   'errors.field.role_held_by_record':
     "This role follows the record's own field. Change it in the details panel.",
+  'errors.field.row_conflict':
+    'This row clashes with an existing configuration item, so it was not added.',
   'errors.field.rule_too_deep': 'Conditions nest at most three levels.',
+  'errors.field.same_as_resolution_update_only':
+    'Only an update target can use the resolution target’s calendar.',
   'errors.field.same_folder': 'Choose a different folder for its reports.',
   'errors.field.schedule_never_runs': 'With these dates the schedule would never run.',
   'errors.field.scope_not_allowed': 'This scope is not available for this permission.',
@@ -922,6 +1191,26 @@ export const en = {
   'errors.field.site_not_found': 'This site does not exist.',
   'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
   'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
+  'errors.field.software_allocation_one_target':
+    'Choose either an installation or a person, not both.',
+  'errors.field.software_installation_uninstalled':
+    'This software was uninstalled, so no licence can be allocated to it.',
+  'errors.field.software_licence_expired': 'This licence has expired, so it cannot be allocated.',
+  'errors.field.software_licence_line_no_title':
+    "This purchase order line doesn't name a software title.",
+  'errors.field.software_licence_line_not_software':
+    'This purchase order line is not for software.',
+  'errors.field.software_licence_line_other_title':
+    'This purchase order line is for a different software title.',
+  'errors.field.software_licence_other_title': 'This licence is for different software.',
+  'errors.field.software_licence_renew_date_required':
+    'This licence has no renewal period: choose the new expiry date.',
+  'errors.field.software_licence_renew_not_later': 'Choose a date after the current expiry date.',
+  'errors.field.software_licence_title_gone':
+    'This software title was removed, so the licence cannot be received against it.',
+  'errors.field.software_licence_wrong_target':
+    'This licence type counts the other way: computers or people.',
+  'errors.field.software_suite_in_suite': 'A suite cannot contain another suite.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
   'errors.field.sso_certificate_missing': 'The metadata has no signing certificate.',
@@ -980,6 +1269,7 @@ export const en = {
     'Choose one survey: reports on anonymous survey results cover one survey at a time.',
   'errors.field.system_calendar_fixed':
     'Around the clock always counts every hour. Only its name can change.',
+  'errors.field.system_only': 'Only an approval rejection sets this code.',
   'errors.field.target_amount_invalid': 'Enter a whole number from 1 to 100,000.',
   'errors.field.target_duplicate': 'This target is already set for this priority.',
   'errors.field.task_field_required': 'Fill this in before completing the task.',
@@ -1012,6 +1302,7 @@ export const en = {
   'errors.field.timezone_required': 'Include a time zone.',
   'errors.field.title_required': 'Enter a title.',
   'errors.field.too_deep': 'Categories have at most three levels.',
+  'errors.field.too_long': 'This is too long.',
   'errors.field.too_many': 'Too many recipients.',
   'errors.field.too_many_actions': 'A rule can have at most {{max}} actions.',
   'errors.field.too_many_addresses': 'Keep at most 20 addresses informed.',
@@ -1023,6 +1314,7 @@ export const en = {
   'errors.field.too_many_copies': 'Make 1 to {{max}} copies at a time.',
   'errors.field.too_many_decimals': 'Use at most {{max}} decimal places.',
   'errors.field.too_many_items': 'There are too many entries.',
+  'errors.field.too_many_keys': 'A licence holds at most 20 keys.',
   'errors.field.too_many_keywords': 'Use at most 20 keywords per language.',
   'errors.field.too_many_levels': 'At most {{max}} escalation levels per target.',
   'errors.field.too_many_options': 'A question can have at most 50 choices.',
@@ -1039,6 +1331,24 @@ export const en = {
   'errors.field.topic_too_deep': 'Topics can be at most {{max}} levels deep.',
   'errors.field.topic_under_itself': 'A topic cannot go under itself or one of its subtopics.',
   'errors.field.trigger_event_not_offered': 'This kind of record does not offer that event.',
+  'errors.field.trusted_certificate_already_trusted':
+    'Certificate {{position}} is already trusted.',
+  'errors.field.trusted_certificate_empty': 'The file is empty.',
+  'errors.field.trusted_certificate_expired': 'Certificate {{position}} has expired.',
+  'errors.field.trusted_certificate_not_ca':
+    "Certificate {{position}} isn't a certificate authority. Upload your organisation's CA certificate, not a server's.",
+  'errors.field.trusted_certificate_not_yet_valid': "Certificate {{position}} isn't valid yet.",
+  'errors.field.trusted_certificate_private_key':
+    'This file contains a private key. Upload only the CA certificate, and keep the key safe.',
+  'errors.field.trusted_certificate_too_large': 'The file is larger than 64 KB.',
+  'errors.field.trusted_certificate_too_many':
+    'The list holds 20 certificates at most. Remove one first.',
+  'errors.field.trusted_certificate_unreadable':
+    "This file isn't a certificate SupportX can read. Use a PEM or DER file.",
+  'errors.field.trusted_certificate_weak_key':
+    'Certificate {{position}} has a weak key. Use RSA 2048 bits or more, or EC P-256 or stronger.',
+  'errors.field.trusted_certificate_weak_signature':
+    "Certificate {{position}} is signed with SHA-1 or MD5, which aren't safe.",
   'errors.field.trusted_servers_too_many': 'Name 5 servers at most.',
   'errors.field.type_cannot_change':
     "A field's type cannot change. Add a new field and retire this one.",
@@ -1149,6 +1459,109 @@ export const en = {
     'Sign-in is temporarily unavailable. Please try again shortly.',
   'errors.idp_groups_unavailable':
     'Your sign-in groups could not be read just now. Try signing in again in a moment.',
+  'errors.import_cell_too_long': 'A cell in the file is too long.',
+  'errors.import_connector_unavailable':
+    "This source's connection can't read yet. Ask an administrator.",
+  'errors.import_file_drop_blocked':
+    "This address isn't allowed from here. Ask the installation's administrator to allow its host.",
+  'errors.import_file_drop_credential_type':
+    'A scheduled file can only use an API token. Set the credential again as an API token.',
+  'errors.import_file_drop_credential_unreadable':
+    "The saved credential couldn't be read here, so the file was not fetched. Set the credential again.",
+  'errors.import_file_drop_empty': 'The file had no rows below its header row.',
+  'errors.import_file_drop_encoded':
+    'The server sent the file compressed. Ask for it to be served uncompressed.',
+  'errors.import_file_drop_encoding': "The file isn't in the text encoding chosen for this source.",
+  'errors.import_file_drop_fetch_failed': 'The file could not be fetched.',
+  'errors.import_file_drop_format_mismatch':
+    "The file isn't the kind chosen for this source (CSV or Excel).",
+  'errors.import_file_drop_http_status': 'The server refused to send the file.',
+  'errors.import_file_drop_infected': 'The file looks unsafe and was not read.',
+  'errors.import_file_drop_insecure': 'The file must come over a secure (https) connection.',
+  'errors.import_file_drop_invalid': "The file's address can't be used.",
+  'errors.import_file_drop_redirect':
+    "The server sent the file somewhere else. Use the file's final address.",
+  'errors.import_file_drop_scanner_unavailable':
+    "The virus scanner couldn't check the file, so it was not read. It will be tried on the next run.",
+  'errors.import_file_drop_timeout': 'The server took too long to send the file.',
+  'errors.import_file_drop_tls': "The server's certificate couldn't be trusted.",
+  'errors.import_file_drop_too_large': 'The file is larger than an import allows.',
+  'errors.import_file_drop_unreachable': "The server couldn't be reached.",
+  'errors.import_file_empty': 'The file has no rows.',
+  'errors.import_file_not_readable':
+    "The file can't be read. Save it as CSV or Excel (.xlsx) and try again.",
+  'errors.import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
+  'errors.import_file_too_large': 'The file is larger than {{max_mb}} MB.',
+  'errors.import_file_unsafe': 'The file looks unsafe and was not read.',
+  'errors.import_identity_inactive':
+    "This source's run-as identity is switched off, so nothing was imported.",
+  'errors.import_pickup_changed':
+    'The file changed after it was picked up. The next run reads it again.',
+  'errors.import_pickup_folder_invalid':
+    "The folder can't be opened. Ask your administrator to check it.",
+  'errors.import_pickup_folder_not_offered':
+    "This folder isn't available. Pick one of the listed folders.",
+  'errors.import_pickup_no_file': 'There is no new file in the folder.',
+  'errors.import_pickup_not_regular': 'The entry is not a plain file and was not read.',
+  'errors.import_pickup_too_large': 'The file is larger than an import allows and was not read.',
+  'errors.import_pickup_unavailable': "Folder pickup isn't set up on this installation.",
+  'errors.import_pickup_unreadable': "The folder or file couldn't be read.",
+  'errors.import_reader_missing': "This import's source can't be read here. Ask an administrator.",
+  'errors.import_rest_blocked': "The API's address is on a network imports may not reach.",
+  'errors.import_rest_credential_missing': "Set the source's secret before it runs.",
+  'errors.import_rest_credential_type':
+    'The saved secret is the wrong kind for this sign-in method.',
+  'errors.import_rest_credential_unreadable':
+    "The saved secret can't be read here, so nothing was asked. Set it again.",
+  'errors.import_rest_deadline': 'The run took longer than 10 minutes and stopped.',
+  'errors.import_rest_encoded': 'The API sent its answer compressed. Ask for it uncompressed.',
+  'errors.import_rest_fetch_failed': "The API couldn't be read.",
+  'errors.import_rest_http_status': 'The API refused the request.',
+  'errors.import_rest_insecure': 'The API must be reached over a secure (https) connection.',
+  'errors.import_rest_invalid': "The API's address can't be used.",
+  'errors.import_rest_items_missing':
+    'No list of records was found where the source says they are.',
+  'errors.import_rest_next_link_invalid': "The API's next page address can't be used.",
+  'errors.import_rest_next_link_loop':
+    'The API sent a page address it had already sent, so the run stopped.',
+  'errors.import_rest_next_link_origin':
+    'The API pointed the next page at another server, so the run stopped without sending the credential there.',
+  'errors.import_rest_not_json': "The API's answer wasn't JSON.",
+  'errors.import_rest_rate_limited':
+    'The API kept asking to slow down, so the run stopped. It runs again at its next time.',
+  'errors.import_rest_redirect': 'The API tried to send the run elsewhere. Use the final address.',
+  'errors.import_rest_timeout': 'The API took too long to answer.',
+  'errors.import_rest_tls': "The API's certificate couldn't be trusted.",
+  'errors.import_rest_token_invalid': "The sign-in server's answer couldn't be used.",
+  'errors.import_rest_token_refused': 'The sign-in server refused the client ID or secret.',
+  'errors.import_rest_too_deep': "The API's answer is nested too deeply to read.",
+  'errors.import_rest_too_large': 'The API sent more data than one run allows.',
+  'errors.import_rest_too_many_columns': 'The records have more fields than an import allows.',
+  'errors.import_rest_too_many_pages': 'The API sent more pages than one run allows.',
+  'errors.import_rest_unauthorized': 'The API refused the credential.',
+  'errors.import_rest_unreachable': "The API couldn't be reached.",
+  'errors.import_restart_needs_match_key':
+    "This import can't start again safely without a match key. Choose a match key and run it again.",
+  'errors.import_row_decided': 'Someone has already decided this row.',
+  'errors.import_row_not_found': 'This row does not exist.',
+  'errors.import_run_finished': 'This import has already finished.',
+  'errors.import_run_not_checked': 'Run a check of this file first.',
+  'errors.import_run_not_found': 'This import does not exist or is not yours to see.',
+  'errors.import_run_not_yours': 'Only the person who started this import can run it for real.',
+  'errors.import_run_stalled': 'This import stopped making progress and was ended.',
+  'errors.import_source_busy':
+    "This source's last import is still running, so this one was skipped.",
+  'errors.import_source_gone': 'This import source was removed, so its run stopped.',
+  'errors.import_source_name_taken': 'Another import source already has this name.',
+  'errors.import_source_no_credential': 'No credential is set for this source yet.',
+  'errors.import_source_not_found': 'This import source no longer exists.',
+  'errors.import_source_paused': 'This source is switched off. Switch it on to run it.',
+  'errors.import_source_setting_invalid':
+    "This source's file settings are no longer valid. Edit the source and save it again.",
+  'errors.import_target_not_found': "You can't import into this here.",
+  'errors.import_target_unavailable': 'This kind of import is no longer available.',
+  'errors.import_too_many_columns': 'The file has too many columns.',
+  'errors.import_too_many_rows': 'The file has too many rows.',
   'errors.incident_has_problem':
     'This incident is already linked to {{display_id}}. Move it to confirm.',
   'errors.insert_too_large':
@@ -1197,6 +1610,9 @@ export const en = {
     'This invitation link does not work. It may have been used, replaced by a newer one, or run out. Ask whoever invited you for a new link.',
   'errors.invite_link_mail_configured':
     'Outgoing mail is set up, so the invitation goes by e-mail. Send it again instead of copying a link.',
+  'errors.invoice_not_flagged': 'Only a flagged invoice can be accepted or disputed.',
+  'errors.invoice_self_accept':
+    'You entered or last changed this invoice, so someone else must accept it.',
   'errors.ip_not_allowed':
     'Your organisation does not allow sign-in from this network. Connect from an allowed network, or ask your administrator.',
   'errors.job_kind_not_available': 'This kind of job is not available yet.',
@@ -1282,6 +1698,10 @@ export const en = {
   'errors.list_body_too_large':
     'This list request is too large. Make the filter shorter and try again.',
   'errors.list_not_found': 'This list does not keep settings.',
+  'errors.live_call_needs_record':
+    'A live call needs a test run on a record, not on sample values.',
+  'errors.live_call_not_allowed': 'Only a webhook or notify step can make a live call from a test.',
+  'errors.live_call_used': 'This test run has already made its one live call.',
   'errors.login_failed': 'Sign-in did not complete. Please try again.',
   'errors.login_not_this_browser':
     'This sign-in was started in another browser or has expired. Please sign in again here.',
@@ -1348,6 +1768,7 @@ export const en = {
   'errors.monitoring_policy_not_found': 'This connection has no problem policy.',
   'errors.monitoring_webhook_body_invalid': "The delivery isn't a list of problems.",
   'errors.monitoring_webhook_refused': "This delivery isn't accepted.",
+  'errors.name_invalid': 'Give it a name of up to 200 characters.',
   'errors.name_taken': 'This name is already used.',
   'errors.network_error':
     'SupportX cannot be reached right now. Check your connection; we will keep trying.',
@@ -1357,8 +1778,10 @@ export const en = {
   'errors.node_not_mapped': 'A step this run is at has no place in the new version: map it to one.',
   'errors.not_a_member': 'You are not a member of that organisation.',
   'errors.not_a_person': 'This is a service identity, not a person: it has no cost per hour.',
+  'errors.not_a_service_identity':
+    'Only a workflow’s or connector’s own identity can be changed here.',
   'errors.not_acceptable': 'The requested format is not supported.',
-  'errors.not_an_approver': 'You are not an approver of this request.',
+  'errors.not_an_approver': 'You are not one of the approvers here, so you can’t decide this.',
   'errors.not_cancelable_from_here': 'It cannot be cancelled from where it is now.',
   'errors.not_closable_from_here': 'It cannot be closed from where it is now. Move it on first.',
   'errors.not_convertible': 'This kind of record cannot be converted.',
@@ -1409,6 +1832,7 @@ export const en = {
   'errors.password_reset_not_signed_in':
     'This person has not signed in yet. Send them an invitation instead.',
   'errors.payload_too_large': 'What was sent is too large to accept. Send less, or a smaller file.',
+  'errors.pdf_not_available': 'PDF export is not available on this server.',
   'errors.people_import_file_not_readable': 'Use a CSV file or an Excel workbook ({{xlsx}}).',
   'errors.people_import_file_too_large': 'The file is larger than 5 MB.',
   'errors.people_import_file_unsafe':
@@ -1439,6 +1863,19 @@ export const en = {
     'The private key cannot be read: paste it unencrypted in PEM format.',
   'errors.privilege_escalation': 'You cannot give access you do not have yourself.',
   'errors.problem_closed': '{{display_id}} is closed, so it cannot be merged.',
+  'errors.purchase_order_action_not_allowed':
+    "That can't be done to a purchase order in this status.",
+  'errors.purchase_order_action_refused': "This purchase order isn't ready for that yet.",
+  'errors.purchase_order_invoice_not_found': "This invoice isn't there any more.",
+  'errors.purchase_order_line_not_found': "This line doesn't exist or was removed.",
+  'errors.purchase_order_not_deletable':
+    'Only a draft or cancelled purchase order can go to the trash.',
+  'errors.purchase_order_not_editable': 'Only a draft purchase order can be changed.',
+  'errors.purchase_order_not_found': "This purchase order doesn't exist or was deleted.",
+  'errors.purchase_order_not_invoiceable':
+    'Invoices can be entered only once goods have been received.',
+  'errors.purchase_order_not_receivable':
+    'Goods can be received only against an ordered purchase order.',
   'errors.quick_sign_in_not_configured':
     'Quick sign-in isn’t set up on this stack: run make dev-quick-sign-in.',
   'errors.quick_sign_in_refused': 'Keycloak refused this quick sign-in.',
@@ -1457,10 +1894,15 @@ export const en = {
   'errors.reauth_required': 'Confirm it is you to continue: sign in again, then try once more.',
   'errors.reauth_unavailable':
     'Your organisation signs you in through a provider that cannot confirm it again on request. Ask an administrator.',
+  'errors.receive_by_approver':
+    'You approved this purchase order, so someone else must receive it.',
+  'errors.receiving_unavailable':
+    "Software can't be received into licences right now. Try again later or ask an administrator.",
   'errors.recipient_deferred': "The recipient's mail server asked to try later.",
   'errors.recipient_refused': 'The mail server refused the recipient.',
   'errors.record_closed': 'Closed and cancelled records cannot be changed.',
   'errors.record_not_editable': 'You need to be able to edit the record to do this.',
+  'errors.record_not_found': 'That record was not found, or you cannot see it.',
   'errors.reference_copied': 'Reference copied',
   'errors.reference_is': 'Reference: {{reference}}',
   'errors.release_not_failed':
@@ -1507,6 +1949,7 @@ export const en = {
   'errors.role_not_found': 'This role was not found.',
   'errors.rule_not_found': 'This rule no longer exists.',
   'errors.rule_refused': '{{message}}',
+  'errors.sample_too_large': 'Use at most {{max}} sample values.',
   'errors.saved_search_limit': 'You have reached the limit of saved searches. Delete one first.',
   'errors.saved_search_not_found': 'This saved search does not exist.',
   'errors.saved_view_not_found': 'This saved view no longer exists, or it is not yours.',
@@ -1518,6 +1961,8 @@ export const en = {
   'errors.service_category_not_found': 'This category does not exist.',
   'errors.service_identity_managed':
     'This is a connector’s own identity. Change it from Admin › Integrations.',
+  'errors.service_identity_role_not_allowed':
+    'A workflow or connector cannot hold this role: it would let it change who may do what.',
   'errors.service_identity_roles_elsewhere':
     'A workflow’s or connector’s own identity gets its roles from its own settings, not here.',
   'errors.service_unavailable': 'The service is temporarily unavailable. Please try again shortly.',
@@ -1548,6 +1993,50 @@ export const en = {
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
   'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
+  'errors.software_allocation_exists': 'This licence is already allocated here.',
+  'errors.software_allocation_not_found': 'This allocation was not found.',
+  'errors.software_category_exists': 'Another category already has this name.',
+  'errors.software_category_in_use_one': '1 software title uses this category. Move it first.',
+  'errors.software_category_in_use_other':
+    '{{count}} software titles use this category. Move them first.',
+  'errors.software_category_not_found': 'This category was not found.',
+  'errors.software_installation_exists': 'This software is already installed on this asset.',
+  'errors.software_installation_not_found': 'This installation was not found.',
+  'errors.software_licence_allocated_one': '1 seat of this licence is allocated. Release it first.',
+  'errors.software_licence_allocated_other':
+    '{{count}} seats of this licence are allocated. Release them first.',
+  'errors.software_licence_full':
+    'All {{allowed}} seats of this licence are in use. Release one or buy more.',
+  'errors.software_licence_keys_unreadable':
+    'These licence keys cannot be read right now. Try again later or contact your administrator.',
+  'errors.software_licence_not_found': 'This licence was not found.',
+  'errors.software_licence_right_in_use':
+    'This right is still used by an allocated seat. Release that seat first.',
+  'errors.software_licence_type_built_in':
+    'A built-in licence type can only change its options, and cannot be removed.',
+  'errors.software_licence_type_exists': 'Another licence type already has this name.',
+  'errors.software_licence_type_in_use_one': '1 licence uses this type. Change it first.',
+  'errors.software_licence_type_in_use_other':
+    '{{count}} licences use this type. Change them first.',
+  'errors.software_licence_type_not_found': 'This licence type was not found.',
+  'errors.software_licence_upgraded_one': '1 upgrade licence names this licence. Remove it first.',
+  'errors.software_licence_upgraded_other':
+    '{{count}} upgrade licences name this licence. Remove them first.',
+  'errors.software_manufacturer_exists': 'Another manufacturer already has this name.',
+  'errors.software_manufacturer_not_found': 'This manufacturer was not found.',
+  'errors.software_merge_same': 'A manufacturer cannot be merged into itself.',
+  'errors.software_merge_title_clash':
+    'Both manufacturers have a title with the same name and version. Rename one first.',
+  'errors.software_title_exists':
+    'A software title with this name and version already exists for this manufacturer.',
+  'errors.software_title_not_a_suite': 'This title is not a suite.',
+  'errors.software_title_not_found': 'This software title was not found.',
+  'errors.software_type_built_in': 'A built-in type cannot be removed.',
+  'errors.software_type_exists': 'Another type already has this name.',
+  'errors.software_type_in_use_one': '1 software title has this type. Change it first.',
+  'errors.software_type_in_use_other':
+    '{{count}} software titles have this type. Change them first.',
+  'errors.software_type_not_found': 'This software type was not found.',
   'errors.special_hours_not_found': 'These special hours do not exist or were removed.',
   'errors.sso_not_tested': 'Test the set-up with a sign-in before switching it on.',
   'errors.sso_provider_limit': 'You can have at most {{max}} single sign-on set-ups.',
@@ -1625,6 +2114,8 @@ export const en = {
     'All technician seats in your organisation’s plan are in use. Ask your administrator to free a seat or add more.',
   'errors.technicians_only': 'Only technicians can see other users.',
   'errors.template_not_found': 'That template no longer exists.',
+  'errors.templates_not_found':
+    'Some of the templates are not templates of this record type here ({{count}}).',
   'errors.tenant_admin_is_technician':
     'A tenant administrator stays a technician. Remove the administrator role first.',
   'errors.tenant_has_an_admin': 'This organisation already has an administrator.',
@@ -1632,6 +2123,7 @@ export const en = {
   'errors.tenant_not_provisioned':
     'Your organisation is not set up in SupportX yet. Please contact your administrator.',
   'errors.tenant_suspended': 'Your organisation’s access is suspended.',
+  'errors.test_answer_one_of': 'Answer one thing at a time: a step, a change or the clock.',
   'errors.timer_not_running': 'You have no timer running on this record.',
   'errors.timer_record_done':
     'This record is resolved or closed. Log the time as a worklog instead.',
@@ -1650,6 +2142,11 @@ export const en = {
     'This status change is not available to you on this record now.',
   'errors.transition_not_allowed': 'This status change is not available to you on this record.',
   'errors.transition_not_found': 'That status change is not part of the life cycle.',
+  'errors.trusted_certificate_not_found': 'That certificate is no longer in the list.',
+  'errors.trusted_certificates_installation_admin_only':
+    "Only this installation's admins can manage its trusted certificates.",
+  'errors.trusted_certificates_operator_only':
+    "This installation's trusted certificates are managed by its operator on the server.",
   'errors.unauthenticated': 'Please sign in to continue.',
   'errors.unknown_article_type': 'This article type does not exist or is retired.',
   'errors.unknown_record_type': 'Automation is not available for this kind of record.',
@@ -1687,11 +2184,30 @@ export const en = {
   'errors.work_item_view_not_found':
     'This saved view no longer exists, or it is not shared with you.',
   'errors.work_item_worklog_not_found': 'This worklog no longer exists.',
+  'errors.workflow_already_running': 'This workflow is already running on this record.',
+  'errors.workflow_disabled': 'This workflow is switched off, so it cannot start.',
+  'errors.workflow_file_other_tenant':
+    'This file comes from another organisation, so the people, groups and templates it names are not yours. Import it where it was exported.',
+  'errors.workflow_file_too_large': 'This file is too large (the limit is {{max}} bytes).',
+  'errors.workflow_has_problems': 'Fix the workflow’s problems before publishing it.',
+  'errors.workflow_has_running_instances':
+    'This workflow still has live runs ({{count}}). Disable it instead, or stop them first.',
   'errors.workflow_instance_changed':
     'This workflow changed since you opened it. Reload and try again.',
   'errors.workflow_instance_not_found': 'This workflow run was not found.',
   'errors.workflow_job_not_found': 'This job was not found.',
+  'errors.workflow_move_without_action':
+    'This workflow step moves the record but names no status move. Choose one in the workflow.',
+  'errors.workflow_name_taken': 'A workflow with this name already exists for this record type.',
+  'errors.workflow_not_found': 'The workflow was not found.',
+  'errors.workflow_not_published': 'Publish the workflow first.',
+  'errors.workflow_test_run_changed':
+    'This test run moved on since you opened it. Reload and try again.',
+  'errors.workflow_test_run_not_found': 'This test run was not found.',
+  'errors.workflow_unreadable':
+    'This draft cannot be read as a workflow yet. Fix its problems first.',
   'errors.workflow_version_not_found': 'That version of the workflow was not found.',
+  'errors.workflow_wrong_record_type': 'This workflow is for another kind of record.',
   'errors.worklog_record_closed': "Time can't be logged or changed on a closed record here.",
   'errors.would_lose_access':
     'After this change you will no longer see {{display_id}}. Confirm to hand it over.',

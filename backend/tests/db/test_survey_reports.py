@@ -215,13 +215,19 @@ SETTINGS = "/surveys/settings"
 
 
 async def _anonymous(
-    world: World, org: Org, channels: list[str], *, days_ago: int = CLOSED_DAYS
+    world: World,
+    org: Org,
+    channels: list[str],
+    *,
+    days_ago: int = CLOSED_DAYS,
+    anonymous: bool = True,
 ) -> uuid.UUID:
     """An anonymous published survey answered once per entry of `channels`, about incidents.
 
-    Sent and answered `days_ago` days ago: by default in a closed week (D-203).
+    Sent and answered `days_ago` days ago: by default in a closed week (D-203). With
+    `anonymous=False` the same answers belong to a named survey (nothing withheld).
     """
-    survey = await _published(world, org, anonymous=True)
+    survey = await _published(world, org, anonymous=anonymous)
     definition = uuid.UUID(survey["id"])
     item = await world.create(org, org.admin)
     for sent, channel in enumerate(channels):

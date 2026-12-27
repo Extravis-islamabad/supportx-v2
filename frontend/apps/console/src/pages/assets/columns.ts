@@ -5,7 +5,10 @@ import type { ListColumn } from '@supportx/api-client';
 // API sends those figures as null to everyone else anyway). A view keeps its columns in the shared
 // list-settings store as an ordered `{key, width}` list; an empty list means the default set.
 
-/** The default set, in order: the tag pinned at the start, the state pinned at the end. */
+/**
+ * The default set, in order: the tag pinned at the start, the state pinned at the end. Exactly the
+ * spec's nine (REQ-AST-047); the serial number moved to the chooser (QA 12-14 R4-17).
+ */
 export const DEFAULT_COLUMNS = [
   'tag',
   'name',
@@ -15,12 +18,13 @@ export const DEFAULT_COLUMNS = [
   'product',
   'type',
   'site',
-  'serial',
   'state',
 ] as const;
 
 /** Columns a person may add to the default set. */
 export const OPTIONAL_COLUMNS = [
+  // Not in the spec's default set (REQ-AST-047); kept one click away (QA 12-14 R4-17).
+  'serial',
   'barcode',
   'location',
   'acquired_on',

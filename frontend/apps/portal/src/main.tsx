@@ -1,3 +1,5 @@
+// WP-066 S2a: only the portal shell's labels in the first load; screens bring their own.
+import '@supportx/labels/first/portal';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 

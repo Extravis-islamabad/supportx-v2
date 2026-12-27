@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeIncident, fakeIncidentCatalogue, fakePermissions } from '@supportx/api-client/testing';
+import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession, problem, listCalls } from '../../test/api';
@@ -162,6 +164,42 @@ describe('Reports', () => {
         fake.find('PUT', '/api/v1/reports/favourites/builtin%3Aincidents_open_by_priority'),
       ).toHaveLength(1);
     });
+  });
+
+  it('VMQA-55 PR B: an admin sets the PDF footer line; empty sends null for the shipped line', async () => {
+    window.history.pushState({}, '', '/reports');
+    const SETTINGS = {
+      week_start: 'monday',
+      interactive_timeout_seconds: 30,
+      export_link_days: 7,
+      max_export_rows: 1000000,
+      footer_text: null,
+      version: 3,
+    };
+    const fake = api({
+      me: fakeSession({}, { permissions: fakePermissions('tenant_admin') }),
+      routes: routes({
+        'GET /api/v1/reports/settings': { body: SETTINGS },
+        'PATCH /api/v1/reports/settings': {
+          body: { ...SETTINGS, footer_text: 'Internal use only, Finance', version: 4 },
+        },
+      }),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('report-settings'));
+    const footer = await screen.findByTestId('report-settings-footer');
+    // The shipped line shows as the placeholder: what the page prints while it's empty.
+    expect(footer.getAttribute('placeholder')).toBe('Confidential – for internal use');
+    fireEvent.change(footer, { target: { value: '  Internal use only, Finance ' } });
+    fireEvent.click(screen.getByTestId('report-settings-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', '/api/v1/reports/settings')).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', '/api/v1/reports/settings')[0];
+    expect((sent?.body as { footer_text: string | null }).footer_text).toBe(
+      'Internal use only, Finance',
+    );
+    expect(sent?.headers.get('If-Match')).toBe('"3"');
   });
 
   it("files the CMDB's built-in and saved reports under its own tab (#606's two sources)", async () => {
@@ -505,7 +543,59 @@ describe('Reports', () => {
       expect(screen.getByTestId('report-drill-count').textContent).toBe('Records: 8');
     });
 
-    it('a change report drills down to the change list (WP-045d S4c, REQ-CHG-116 AC2)', async () => {
+    it('VMQA-77: money reads as its code and amount, never a bare number or a symbol', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/organization/settings': { body: { base_currency: 'PKR', version: 2 } },
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              measures: [
+                { code: 'count', unit: 'count', better: 'neutral' },
+                { code: 'count', unit: 'money', better: 'neutral' },
+              ],
+              rows: RESULT.rows.map((r, i) => ({
+                ...r,
+                values: [r.values[0], [391720, 1250.5][i]],
+              })),
+              totals: [10, 392970.5],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      await waitFor(() => {
+        expect(table.textContent).toContain('PKR 391,720');
+      });
+      expect(table.textContent).toContain('PKR 1,251'); // PKR: no decimals (D-251 rule 2)
+      expect(table.textContent).not.toContain('$');
+      expect(table.textContent).not.toContain('391720'); // thousands separators
+    });
+
+    it('D-253: a money report says how many assets it leaves out, never a silent zero', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({ 'POST /api/v1/reports/run': { body: { ...RESULT, unpriced: 3 } } }),
+      });
+      render(<App />);
+      expect((await screen.findByTestId('report-unpriced')).textContent).toBe(
+        '3 assets without a price are not included.',
+      );
+    });
+
+    it('D-253: a report with nothing unpriced says nothing', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({ 'POST /api/v1/reports/run': { body: { ...RESULT, unpriced: null } } }),
+      });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.queryByTestId('report-unpriced')).toBeNull();
+    });
+
+    it('a change report drills down to the change list (WP-045d S4c, partial REQ-CHG-116 AC2)', async () => {
       const change = { ...fakeIncident({ display_id: 'CHG-4', subject: 'Core switch firmware' }) };
       const fake = api({
         me: fakeSession(),
@@ -605,6 +695,44 @@ describe('Reports', () => {
       expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
     });
 
+    it('REQ-ADM-075 AC1: a new survey answer refreshes the open results report live', async () => {
+      // The results list is the survey report (lane A, 2026-12-16): the server publishes each
+      // answer on the tenant's survey results channel; the open report runs again, no reload.
+      const channel = 't:demo:queue:survey_results';
+      const realtime = scriptedRealtime();
+      setDefaultClientFactory(realtime.factory);
+      try {
+        const survey = {
+          ...RESULT,
+          entity: 'survey_response',
+          list_path: 'survey_results',
+          rows: [{ keys: ['p1'], values: [8], drill: { field: 'survey', op: 'eq', value: 's1' } }],
+          totals: [8],
+        };
+        const fake = api({
+          me: fakeSession(),
+          routes: routes({
+            'POST /api/v1/reports/run': { body: survey },
+            'GET /api/v1/realtime/lists/survey_results': { body: { channels: [channel] } },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-table');
+        await waitFor(() => {
+          expect(realtime.channels()).toContain(channel);
+        });
+        const before = fake.find('POST', '/api/v1/reports/run').length;
+        act(() => {
+          realtime.publish(channel, { type: 'work_items.survey_answered', ids: [] });
+        });
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run').length).toBeGreaterThan(before);
+        });
+      } finally {
+        setDefaultClientFactory(inertClientFactory);
+      }
+    });
+
     it('an asset money bucket says it cannot list yet, never a failed request', async () => {
       const money = {
         ...RESULT,
@@ -627,6 +755,9 @@ describe('Reports', () => {
       expect(fake.find('GET', '/api/v1/assets')).toHaveLength(0);
     });
 
+    // partial REQ-CHG-011: covers criteria 2; missing: AC1 disabled reason not offered but still
+    //   shown on old changes not tested; AC2 only that the report builder offers 'Reason for
+    //   change' as a grouping (mocked API); no backend run grouping changes by reason
     it('QA 2026-11-12 F-02: a change report groups by its own fields, by name', async () => {
       const riskGroup = { ...PRIORITY_GROUP, field: 'risk', label_prefix: 'risk_level' };
       const byRisk = {
@@ -684,6 +815,157 @@ describe('Reports', () => {
       expect(group.textContent).not.toMatch(/\brisk\b/);
       fireEvent.mouseDown(group.querySelector('.ant-select-selector') ?? group);
       expect(await screen.findByTitle('Reason for change')).toBeDefined();
+    });
+
+    it('VMQA-88: an asset built-in as the server sends it enables Schedule, Email and Add to dashboard', async () => {
+      // The server's shape: no filter (null), its defaults spelled out, keys in its own order.
+      const byType = {
+        code: BUILTIN.code,
+        folder: 'assets',
+        definition: {
+          entity: 'asset',
+          schema_version: 1,
+          chart: 'bar',
+          group_by: [{ bucket: null, field: 'product_type_id' }],
+          filter: null,
+          measures: ['count'],
+          order: 'value_desc',
+          limit: null,
+          percent: false,
+          columns: null,
+          sort: [],
+          flow: null,
+        },
+      };
+      window.history.pushState({}, '', `/reports/builtin/${BUILTIN.code}`);
+      api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }), // may schedule and e-mail
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [byType], folders: [], reports: [], favourites: [] },
+          },
+          'GET /api/v1/reports/entities/asset': {
+            body: {
+              ...ENTITY,
+              entity: 'asset',
+              list_path: 'assets',
+              fields: [
+                {
+                  name: 'product_type_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: { ...PRIORITY_GROUP, field: 'product_type_id', kind: 'reference' },
+                },
+              ],
+            },
+          },
+          'POST /api/v1/reports/run': {
+            body: { ...RESULT, entity: 'asset', list_path: 'assets', rows: [], totals: [0] },
+          },
+        }),
+      });
+      render(<App />);
+      // Re-read each time: a button is wrapped for its tooltip once its state is known.
+      for (const id of ['report-schedule', 'report-email', 'report-add-to-dashboard']) {
+        await screen.findByTestId(id);
+        await waitFor(() => {
+          expect(screen.getByTestId(id).hasAttribute('disabled'), id).toBe(false);
+        });
+      }
+    });
+
+    it('VMQA-76: an asset report groups by product type by name, and the picker offers its fields', async () => {
+      const typeGroup = {
+        ...PRIORITY_GROUP,
+        field: 'product_type_id',
+        kind: 'reference',
+        label_prefix: null,
+      };
+      const byType = {
+        ...BUILTIN,
+        code: 'assets_by_product_type',
+        folder: 'assets',
+        definition: {
+          ...BUILTIN.definition,
+          entity: 'asset',
+          group_by: [{ field: 'product_type_id', bucket: null }],
+        },
+      };
+      window.history.pushState({}, '', '/reports/builtin/assets_by_product_type');
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [byType], folders: [], reports: [], favourites: [] },
+          },
+          'GET /api/v1/reports/entities/asset': {
+            body: {
+              ...ENTITY,
+              entity: 'asset',
+              list_path: 'assets',
+              fields: [
+                {
+                  name: 'product_type_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: typeGroup,
+                },
+                {
+                  name: 'site_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: { ...typeGroup, field: 'site_id' },
+                },
+              ],
+            },
+          },
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              entity: 'asset',
+              list_path: 'assets',
+              groups: [typeGroup],
+              rows: [],
+              totals: [0],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      const group = await screen.findByTestId('report-group');
+      await waitFor(() => {
+        expect(group.textContent).toContain('Product type');
+      });
+      expect(group.textContent).not.toContain('product_type_id');
+      fireEvent.mouseDown(group.querySelector('.ant-select-selector') ?? group);
+      expect(await screen.findByTitle('Site')).toBeDefined(); // the asset's own fields are offered
+    });
+
+    it('VMQA-76: a saved grouping by a field with no label reads as unknown, never its code', async () => {
+      // A saved grouping the picker no longer offers (and no label names): the fixture's own
+      // report, grouped by a field that does not exist any more.
+      const old = {
+        ...BUILTIN,
+        definition: { ...BUILTIN.definition, group_by: [{ field: 'retired_field', bucket: null }] },
+      };
+      window.history.pushState({}, '', `/reports/builtin/${BUILTIN.code}`);
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [old], folders: [], reports: [], favourites: [] },
+          },
+        }),
+      });
+      render(<App />);
+      const group = await screen.findByTestId('report-group');
+      await waitFor(() => {
+        expect(group.textContent).toContain('Unknown value');
+      });
+      expect(group.textContent).not.toContain('retired_field');
     });
 
     it('exports to a file in the background and lists my exports (REQ-RPT-058)', async () => {
@@ -1176,6 +1458,44 @@ describe('Reports', () => {
       expect(chart?.getAttribute('dir')).toBe('rtl');
     });
 
+    it('R5-UX-3: the numbers as a table open from a button that names the table, kept in the page', async () => {
+      api({ me: fakeSession(), routes: { ...withFilter(OPEN, 'bar') } });
+      render(<App />);
+      const toggle = await screen.findByTestId('report-data-table-toggle');
+      expect(toggle.tagName).toBe('BUTTON'); // a real control, not a bare <summary> triangle
+      expect(document.querySelector('details')).toBeNull();
+      const table = screen.getByTestId('report-data-table');
+      expect(toggle.getAttribute('aria-controls')).toBe(table.id);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(table.hidden).toBe(true);
+      expect(table.querySelector('table')).not.toBeNull(); // in the page, right after the chart
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(table.hidden).toBe(false);
+    });
+
+    it('QA 12-14 R4-20: a chart with no value at all says so, never a made-up axis', async () => {
+      api({
+        me: fakeSession(),
+        routes: {
+          ...withFilter(OPEN, 'bar'),
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              rows: RESULT.rows.map((row) => ({ ...row, values: [null] })),
+              totals: [null],
+            },
+          },
+        },
+      });
+      render(<App />);
+      const empty = await screen.findByTestId('report-chart-empty');
+      expect(empty.textContent).toContain('Nothing to show yet');
+      expect(
+        document.querySelector('[data-testid="report-result"] [data-testid="chart"]'),
+      ).toBeNull();
+    });
+
     it('BUG-07: every option shows its whole label, in every list of the product', async () => {
       api({ me: fakeSession(), routes: routes() });
       render(<App />);
@@ -1253,8 +1573,11 @@ describe('Reports', () => {
       const away = document.querySelector<HTMLAnchorElement>('a[href="/reports"]');
       expect(away).not.toBeNull();
       fireEvent.click(away ?? document.body);
-      expect(await screen.findAllByText('Leave without saving?')).not.toHaveLength(0);
-      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      // Wait for the confirm dialog itself, not for text with the default 1 s: on a loaded CI
+      // runner the modal can mount later (#964's queue run, 2026-12-15).
+      const ask = await screen.findByRole('dialog', {}, { timeout: 10_000 });
+      expect(within(ask).getAllByText('Leave without saving?')).not.toHaveLength(0);
+      fireEvent.click(within(ask).getByRole('button', { name: 'Stay' }));
       // Stayed: the report and its changes are still on screen.
       expect(window.location.pathname).toBe('/reports/builtin/incidents_open_by_priority');
       expect(screen.getByTestId('report-modified')).toBeDefined();

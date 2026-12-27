@@ -25,6 +25,35 @@ describe('chart kit (REQ-RPT-044)', () => {
     expect(slices[0]).toMatchObject({ name: 'P1', value: 3, itemStyle: { color: '#c00' } });
   });
 
+  it('counts tick in whole numbers; fractional values keep free ticks (QA 12-14 R4-21)', () => {
+    const counts = kitOption({
+      type: 'bar',
+      categories: ['Planning', 'Build', 'Testing'],
+      series: [{ name: 'Releases', values: [1, 2, null] }],
+    }) as Any;
+    expect((counts.yAxis as Any).minInterval).toBe(1);
+    const rates = kitOption({
+      type: 'line',
+      categories: ['Oct', 'Nov'],
+      series: [{ name: 'On time', values: [0.5, 0.75] }],
+    }) as Any;
+    expect((rates.yAxis as Any).minInterval).toBeUndefined();
+  });
+
+  it('keeps a series colour (priority as the second grouping, QA R3-1)', () => {
+    const option = kitOption({
+      type: 'stacked_bar',
+      categories: ['Network team'],
+      series: [
+        { name: 'P1', values: [2], color: '#c00' },
+        { name: 'Other', values: [1] },
+      ],
+    }) as Any;
+    const [p1, other] = option.series as Any[];
+    expect(p1?.color).toBe('#c00');
+    expect(other?.color).toBeUndefined();
+  });
+
   it('stacks, fills areas and samples large line series', () => {
     const stacked = kitOption({
       type: 'stacked_bar',
@@ -56,5 +85,50 @@ describe('chart kit (REQ-RPT-044)', () => {
     const series = first(gauge);
     expect(series.max).toBe(100);
     expect(series.data).toEqual([{ value: 93, name: 'Compliance' }]);
+  });
+
+  it('VMQA-56: a count beside a percentage sits on its own axis, each in its own unit', () => {
+    const percent = (v: number) => `${String(v)}%`;
+    const count = (v: number) => `${String(v)} incidents`;
+    const option = kitOption({
+      type: 'bar',
+      categories: ['Network and access', 'Service desk'],
+      series: [
+        { name: 'Compliance', values: [100, 80], format: percent },
+        { name: 'Incidents', values: [10, 4], format: count, secondary: true },
+      ],
+      format: percent,
+    }) as {
+      yAxis: { axisLabel?: { formatter: (v: number) => string } }[];
+      series: { yAxisIndex: number; tooltip?: { valueFormatter: (v: unknown) => string } }[];
+    };
+    expect(option.yAxis).toHaveLength(2);
+    expect(option.yAxis[0]?.axisLabel?.formatter(50)).toBe('50%');
+    expect(option.yAxis[1]?.axisLabel?.formatter(10)).toBe('10 incidents');
+    expect(option.series.map((s) => s.yAxisIndex)).toEqual([0, 1]);
+    expect(option.series[1]?.tooltip?.valueFormatter(10)).toBe('10 incidents');
+  });
+
+  it('VMQA-56: one unit keeps one axis; long bar labels wrap between words, never cut', () => {
+    const option = kitOption({
+      type: 'bar',
+      categories: ['Islamabad headquarters'],
+      series: [{ name: 'Open', values: [3] }],
+    }) as { yAxis: unknown; xAxis: { axisLabel: { overflow: string } } };
+    expect(Array.isArray(option.yAxis)).toBe(false);
+    expect(option.xAxis.axisLabel.overflow).toBe('break');
+  });
+
+  it("VMQA-56: a second axis's bars never stack onto the first axis's", () => {
+    const option = kitOption({
+      type: 'stacked_bar',
+      categories: ['A'],
+      series: [
+        { name: 'Met', values: [80] },
+        { name: 'Missed', values: [20] },
+        { name: 'Incidents', values: [10], secondary: true },
+      ],
+    }) as { series: { stack?: string }[] };
+    expect(option.series.map((s) => s.stack)).toEqual(['total', 'total', undefined]);
   });
 });

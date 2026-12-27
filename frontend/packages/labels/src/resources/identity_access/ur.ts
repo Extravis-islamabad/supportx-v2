@@ -3,6 +3,7 @@ import type { LabelResource } from '../en';
 // identity_access labels (see ../README.md).
 export const ur: LabelResource = {
   'access.ask_admin': 'رسائی کے لیے اپنے منتظم سے کہیں۔',
+  'access.grant_in_roles': 'رسائی کا انتظام ایڈمن › کردار میں ہوتا ہے۔',
   'access.groups': 'سپورٹ گروپس',
   'access.new_groups': 'نئے سپورٹ گروپ کا نام',
   'access.new_sites': 'نئی سائٹ کا نام',
@@ -97,12 +98,6 @@ export const ur: LabelResource = {
     'آپ کے رولز کے لیے اختیاری، اور تجویز کردہ: تصدیقی ایپ کا کوڈ پاس ورڈ لیک ہونے پر بھی آپ کا اکاؤنٹ محفوظ رکھتا ہے۔',
   'account.mfa.policy.required':
     'آپ کے رولز کے لیے لازمی: پاس ورڈ کے بعد آپ تصدیقی ایپ کا کوڈ درج کرتے ہیں۔',
-  'account.mfa.reminder':
-    'آپ کی تنظیم دو مرحلہ سائن اِن لازمی کرتی ہے۔ اسے {{date}} تک سیٹ اپ کریں؛ اس کے بعد کچھ اور کرنے سے پہلے آپ سے کہا جائے گا۔',
-  'account.mfa.reminder_close': 'اگلے سائن اِن تک یہ یاد دہانی چھپائیں',
-  'account.mfa.reminder_short': 'دو مرحلہ سائن اِن {{date}} تک درکار',
-  'account.mfa.set_up': 'دو مرحلہ سائن اِن سیٹ اپ کریں',
-  'account.mfa.set_up_short': 'سیٹ اپ کریں',
   'account.mfa.title': 'دو مرحلہ سائن اِن',
   'account.password': 'پاس ورڈ',
   'account.recent': 'حالیہ سائن اِن',
@@ -208,15 +203,6 @@ export const ur: LabelResource = {
   'api_keys.title': 'API کلیدیں',
   'api_keys.unused': 'غیر استعمال شدہ',
   'api_keys.used_from': '{{when}}، {{address}} سے',
-  'auth.checking_session': 'آپ کا سیشن چیک کیا جا رہا ہے…',
-  'auth.redirecting_to_login': 'سائن اِن کی طرف بھیجا جا رہا ہے…',
-  'auth.retry': 'دوبارہ کوشش کریں',
-  'auth.session_error': 'ہم آپ کا سیشن لوڈ نہیں کر سکے۔',
-  'auth.sign_in_again': 'دوبارہ سائن اِن کریں',
-  'auth.sign_out': 'سائن آؤٹ',
-  'auth.switch_tenant': 'ادارہ تبدیل کریں',
-  'auth.switch_to': '{{tenant}} پر جائیں',
-  'auth.tenant_switched': 'اب آپ {{tenant}} میں کام کر رہے ہیں۔',
   'availability.available': 'دستیاب',
   'availability.away': 'غیر حاضر',
   'availability.group_members': 'اراکین اور دستیابی',
@@ -227,33 +213,6 @@ export const ur: LabelResource = {
   'availability.no_members': 'اس گروپ میں کوئی ٹیکنیشن نہیں۔',
   'availability.set_available_by': '{{name}} نے {{time}} پر دستیاب کیا',
   'availability.set_away_by': '{{name}} نے {{time}} پر غیر حاضر کیا',
-  'dev_persona.admin': 'منتظم',
-  'dev_persona.approver': 'منظوری دینے والا',
-  'dev_persona.lead': 'ٹیم لیڈ',
-  'dev_persona.new_starter': 'نیا ملازم',
-  'dev_persona.requester': 'درخواست گزار',
-  'dev_persona.technician': 'ٹیکنیشن',
-  'dev_sign_in.app_console': 'کنسول',
-  'dev_sign_in.app_portal': 'پورٹل',
-  'dev_sign_in.as': '{{persona}} کے طور پر سائن اِن کریں',
-  'dev_sign_in.reason.account_locked':
-    'ناکام کوششوں کے بعد Keycloak نے یہ اکاؤنٹ چند منٹ کے لیے مقفل کر دیا ہے۔',
-  'dev_sign_in.reason.credentials_refused':
-    'ڈیولپمنٹ .env میں پاس ورڈ یا تصدیقی کلید سیڈ سے میل نہیں کھاتی: make showcase-seed چلائیں۔',
-  'dev_sign_in.reason.grant_not_allowed':
-    'Keycloak یہاں یہ سائن اِن نہیں ہونے دیتا: یہ ڈیولپمنٹ ریلم نہیں۔',
-  'dev_sign_in.reason.keycloak_refused': 'Keycloak نے کسی اور وجہ سے انکار کیا: اس کا لاگ دیکھیں۔',
-  'dev_sign_in.reason.mfa_setup_required':
-    'اس کردار کو پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہوگا: پہلے سے اندراج کے لیے make showcase-seed چلائیں۔',
-  'dev_sign_in.reason.not_showcase': 'یہ کردار Showcase Company کا رکن نہیں۔',
-  'dev_sign_in.sets_up_mfa': 'دو مرحلہ سائن اِن سیٹ اپ کرتا ہے',
-  'dev_sign_in.setup_link_sent':
-    'ہم نے {{email}} کو دو مرحلہ سائن اِن سیٹ اپ کرنے کا لنک ای میل کیا ہے۔ اسے 15 منٹ کے اندر مقامی میل کیچر (Mailpit) میں کھولیں۔',
-  'dev_sign_in.title': 'فوری سائن اِن (صرف ڈیولپمنٹ)',
-  'dev_sign_in.unavailable':
-    'یہ فوری سائن اِن یہاں دستیاب نہیں۔ یہ صرف مقامی ڈیولپمنٹ اسٹیک پر make dev-quick-sign-in کے ساتھ کام کرتا ہے۔',
-  'dev_sign_in.warning':
-    'صرف مقامی ڈیولپمنٹ اسٹیک کے لیے، Showcase Company کے کسی کردار کے طور پر۔ کسی حقیقی انسٹالیشن پر کبھی نہیں۔',
   'domain_check.dns_check_unavailable':
     'اس انسٹالیشن پر کوئی DNS سرور ترتیب نہیں دیا گیا، اس لیے ڈومین کی خودکار جانچ نہیں ہو سکتی۔',
   'domain_check.dns_unreachable':
@@ -285,6 +244,8 @@ export const ur: LabelResource = {
   'erasure_count.groups_led': 'جانشین کو سونپے گئے گروپ',
   'erasure_count.holder_notices_sent': 'اثاثہ ٹیم کو بتایا گیا کہ ان کے پاس ابھی کیا ہے',
   'erasure_count.idp_group_attributes_cleared': 'سائن اِن گروپ کی تفصیلات صاف کی گئیں',
+  'erasure_count.import_files_deleted': 'درآمد کی فائلیں حذف ہوئیں',
+  'erasure_count.import_rows_blanked': 'درآمد شدہ قطاریں صاف ہوئیں',
   'erasure_count.invitation_addresses_cleared': 'صاف کیے گئے دعوتی پتے',
   'erasure_count.invitations_revoked': 'منسوخ شدہ دعوتیں',
   'erasure_count.kb_articles_moved': 'علمی مضامین جانشین کے حوالے کیے گئے',
@@ -363,29 +324,9 @@ export const ur: LabelResource = {
   'invitation_status.expired': 'میعاد ختم',
   'invitation_status.pending': 'منتظر',
   'invitation_status.revoked': 'واپس لیا گیا',
-  'invite_page.again': 'دوبارہ لکھیں',
-  'invite_page.done_body': 'اپنے ای میل پتے اور ابھی منتخب کیے گئے پاس ورڈ سے سائن اِن کریں۔',
-  'invite_page.done_title': 'آپ کا پاس ورڈ رکھ دیا گیا',
-  'invite_page.intro':
-    'آپ کو SupportX میں مدعو کیا گیا ہے۔ ایک پاس ورڈ منتخب کریں؛ آپ اسی اور اپنے ای میل پتے سے سائن اِن کریں گے۔ پاس ورڈ میں یہ ہونا چاہیے:',
-  'invite_page.mismatch': 'دونوں پاس ورڈ ایک جیسے نہیں ہیں۔',
-  'invite_page.password': 'نیا پاس ورڈ',
-  'invite_page.rule_digit': 'ایک ہندسہ',
-  'invite_page.rule_length_one': 'کم از کم {{count}} حرف',
-  'invite_page.rule_length_other': 'کم از کم {{count}} حروف',
-  'invite_page.rule_lower': 'ایک چھوٹا لاطینی حرف',
-  'invite_page.rule_special': 'کوئی علامت، جیسے ! یا #',
-  'invite_page.rule_upper': 'ایک بڑا لاطینی حرف',
-  'invite_page.sign_in': 'سائن اِن',
-  'invite_page.submit': 'پاس ورڈ رکھیں',
-  'invite_page.title': 'اپنا پاس ورڈ رکھیں',
-  // WP-039 session 3: MFA, my account
   'mfa_mode.off': 'بند',
   'mfa_mode.optional': 'اختیاری',
   'mfa_mode.required': 'لازمی',
-  'nav_layout.side': 'سائیڈ بار',
-  'nav_layout.side_compact': 'مختصر سائیڈ بار',
-  'nav_layout.top': 'اوپری بار',
   'password_policy_error.password_policy_keycloak_unavailable':
     'سائن اِن سروس تک رسائی نہ ہو سکی۔ کچھ دیر بعد دوبارہ لاگو کریں۔',
   'password_policy_error.password_policy_not_configured':
@@ -894,6 +835,26 @@ export const ur: LabelResource = {
   'permission.config.service_desk': 'سروس ڈیسک ترتیب دیں',
   'permission.config.service_desk.description':
     'واقعات کے لیول، زمرے، سانچے، جواب کے سانچے اور حسب ضرورت فیلڈز۔',
+  'permission.contracts.cancel': 'معاہدے منسوخ کریں',
+  'permission.contracts.cancel.description': 'وجہ کے ساتھ معاہدہ منسوخ کریں۔',
+  'permission.contracts.configure': 'معاہدوں کی ترتیب',
+  'permission.contracts.configure.description':
+    'معاہدوں کی اقسام سنبھالیں: شامل، نام، رنگ، ریٹائر اور ہٹائیں۔',
+  'permission.contracts.create': 'معاہدے شامل کریں',
+  'permission.contracts.create.description': 'معاہدہ مسودے کے طور پر شامل کریں۔',
+  'permission.contracts.delete': 'معاہدے حذف کریں',
+  'permission.contracts.delete.description': 'معاہدے ردی کی ٹوکری میں ڈالیں اور واپس لائیں۔',
+  'permission.contracts.edit': 'معاہدوں میں ترمیم کریں',
+  'permission.contracts.edit.description':
+    'معاہدہ تبدیل کریں، مسودہ فعال کریں اور اس کا احاطہ بدلیں۔',
+  'permission.contracts.view': 'معاہدے دیکھیں',
+  'permission.contracts.view.description': 'معاہدے، ان کا احاطہ اور ان کی تاریخ دیکھیں۔',
+  'permission.contracts.view_costs': 'معاہدوں کی لاگت دیکھیں',
+  'permission.contracts.view_costs.description':
+    'معاہدے کی لاگت دیکھیں اور مقرر کریں۔ اس کے بغیر لاگت کبھی دکھائی یا بھیجی نہیں جاتی۔',
+  'permission.cost_centres.manage': 'لاگت مراکز کا انتظام',
+  'permission.cost_centres.manage.description':
+    'لاگت مراکز شامل کریں، نام بدلیں، بند کریں، ہٹائیں اور ان کے مالیاتی مالک مقرر کریں۔',
   'permission.dashboards.create': 'ڈیش بورڈ بنانا',
   'permission.dashboards.create.description':
     'اپنے ڈیش بورڈ بنانا اور تیار شدہ یا شیئر شدہ ڈیش بورڈ کاپی کرنا۔',
@@ -993,6 +954,9 @@ export const ur: LabelResource = {
   'permission.integrations.manage_identity': 'ڈائریکٹری کنیکٹر سیٹ اپ کریں',
   'permission.integrations.manage_identity.description':
     'Microsoft Entra ID یا Active Directory جوڑیں اور منتخب کریں کہ کون ہم آہنگ ہو۔',
+  'permission.integrations.manage_trusted_certificates': 'قابلِ بھروسا سرٹیفکیٹ سنبھالیں',
+  'permission.integrations.manage_trusted_certificates.description':
+    'وہ CA سرٹیفکیٹ شامل کریں یا ہٹائیں جن پر ہر باہر جانے والا کنکشن بھروسا کرتا ہے۔ صرف انسٹالیشن ایڈمن، چاہے کسی رول میں یہ ہو۔',
   'permission.integrations.view': 'انٹیگریشنز کا کیٹلاگ دیکھیں',
   'permission.integrations.view.description': 'ہر کنیکٹر اور اس کی حالت دیکھیں، انہیں بدلے بغیر۔',
   'permission.knowledge.approve': 'منظوری اور اشاعت',
@@ -1103,6 +1067,31 @@ export const ur: LabelResource = {
     'مسائل کی بنیادی وجہ پڑھیں، جو کسی حفاظتی کمزوری کو بیان کر سکتی ہے۔',
   'permission.profile.edit': 'اپنی پروفائل میں ترمیم کریں',
   'permission.profile.edit.description': 'اپنا جوابی دستخط اور ٹائم زون تبدیل کریں۔',
+  'permission.purchase_orders.cancel': 'خریداری آرڈرز منسوخ کریں',
+  'permission.purchase_orders.cancel.description':
+    'کچھ پہنچنے سے پہلے خریداری آرڈر وجہ کے ساتھ منسوخ کریں۔',
+  'permission.purchase_orders.configure': 'خریداری آرڈر کی نمبرنگ طے کریں',
+  'permission.purchase_orders.configure.description':
+    'نئے خریداری آرڈرز کی نمبرنگ کا طریقہ منتخب کریں: سابقہ، سال اور ہندسے، اور کیا نمبرنگ ہر سال نئے سرے سے شروع ہو۔ موجودہ نمبر کبھی نہیں بدلتے۔',
+  'permission.purchase_orders.create': 'خریداری آرڈرز درج کریں',
+  'permission.purchase_orders.create.description': 'خریداری آرڈر بطور مسودہ درج کریں۔',
+  'permission.purchase_orders.delete': 'خریداری آرڈرز حذف کریں',
+  'permission.purchase_orders.delete.description':
+    'مسودہ یا منسوخ خریداری آرڈرز ردی کی ٹوکری میں ڈالیں اور بحال کریں۔',
+  'permission.purchase_orders.edit': 'خریداری آرڈرز میں ترمیم کریں',
+  'permission.purchase_orders.edit.description':
+    'مسودہ اور اس کی سطریں بدلیں، بھیجیں، آرڈر شدہ نشان زد کریں اور بند کریں۔',
+  'permission.purchase_orders.match_invoices': 'انوائس قبول کریں یا اعتراض کریں',
+  'permission.purchase_orders.match_invoices.description':
+    'ان انوائسز کا فیصلہ کریں جو پرچیز آرڈر سے مطابقت نہیں رکھتیں: فرق قبول کریں یا وینڈر کو واپس بھیجیں، ہمیشہ وجہ کے ساتھ۔ اپنی درج کردہ انوائس کبھی نہیں۔',
+  'permission.purchase_orders.receive': 'خریداری آرڈرز کے مقابل سامان وصول کریں',
+  'permission.purchase_orders.receive.description':
+    'آرڈر کیے گئے خریداری آرڈرز کے مقابل ترسیلات درج کریں: مقداریں، سیریل نمبر اور سائٹ۔ سافٹ ویئر کی سطریں لائسنس بن جاتی ہیں۔',
+  'permission.purchase_orders.view': 'خریداری آرڈرز دیکھیں',
+  'permission.purchase_orders.view.description': 'خریداری آرڈرز، ان کی سطریں اور تاریخ دیکھیں۔',
+  'permission.purchase_orders.view_costs': 'خریداری آرڈر کی قیمتیں دیکھیں',
+  'permission.purchase_orders.view_costs.description':
+    'فی اکائی قیمتیں، سطر کے مجموعے، ٹیکس اور کل دیکھیں اور درج کریں۔ اس کے بغیر یہ کبھی دکھائی یا بھیجی نہیں جاتیں۔',
   'permission.releases.add_note': 'ریلیزز پر نجی نوٹس شامل کریں',
   'permission.releases.add_note.description': 'ریلیزز پر صرف عملے کے لیے نوٹس لکھیں۔',
   'permission.releases.approve': 'ریلیزز کی منظوری دیں',
@@ -1245,6 +1234,18 @@ export const ur: LabelResource = {
     'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں بنائیں اور بدلیں۔',
   'permission.sla.view': 'ایس ایل اے سیٹ اپ دیکھیں',
   'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں دیکھیں۔',
+  'permission.software.configure': 'سافٹ ویئر کیٹلاگ ترتیب دیں',
+  'permission.software.configure.description':
+    'سافٹ ویئر مینوفیکچررز (اور انہیں ضم کرنا)، زمرے اور اقسام رکھیں۔',
+  'permission.software.manage': 'سافٹ ویئر ٹائٹلز کا انتظام کریں',
+  'permission.software.manage.description':
+    'سافٹ ویئر ٹائٹلز شامل کریں، بدلیں اور ہٹائیں، ان کی قسم بدلیں اور سوئٹس بنائیں۔',
+  'permission.software.reveal_keys': 'سافٹ ویئر لائسنس کیز ظاہر کریں',
+  'permission.software.reveal_keys.description':
+    'لائسنس کیز صاف دیکھیں۔ ہر بار ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔',
+  'permission.software.view': 'سافٹ ویئر کیٹلاگ دیکھیں',
+  'permission.software.view.description':
+    'سافٹ ویئر ٹائٹلز، ان کے مینوفیکچررز، زمرے اور اقسام دیکھیں۔',
   'permission.surveys.manage': 'سروے ڈیزائن کریں',
   'permission.surveys.manage.description':
     'صارف سروے بنائیں، ترمیم کریں، شائع کریں، فعال کریں اور ریٹائر کریں۔',
@@ -1296,6 +1297,8 @@ export const ur: LabelResource = {
   'permission_module.changes': 'تبدیلیاں',
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'ترتیب',
+  'permission_module.contracts': 'معاہدے',
+  'permission_module.cost_centres': 'لاگت مراکز',
   'permission_module.dashboards': 'ڈیش بورڈ',
   'permission_module.departments': 'شعبے',
   'permission_module.files': 'فائلیں',
@@ -1311,6 +1314,7 @@ export const ur: LabelResource = {
   'permission_module.people': 'ذاتی ڈیٹا',
   'permission_module.problems': 'مسائل',
   'permission_module.profile': 'پروفائل',
+  'permission_module.purchase_orders': 'خریداری آرڈرز',
   'permission_module.releases': 'ریلیزز',
   'permission_module.reports': 'رپورٹس',
   'permission_module.requests': 'سروس درخواستیں',
@@ -1318,6 +1322,7 @@ export const ur: LabelResource = {
   'permission_module.settings': 'ترتیبات',
   'permission_module.sites': 'سائٹس',
   'permission_module.sla': 'ایس ایل اے',
+  'permission_module.software': 'سافٹ ویئر',
   'permission_module.surveys': 'سروے',
   'permission_module.users': 'صارفین',
   'permission_module.vendors': 'وینڈرز',
@@ -1361,16 +1366,6 @@ export const ur: LabelResource = {
   'readiness_check.session_keys': 'سائن اِن کی کلیدیں',
   'readiness_status.not_ready': 'تیار نہیں',
   'readiness_status.ready': 'تیار',
-  'reauth.back': 'SupportX پر واپس جائیں',
-  'reauth.body':
-    'اس تبدیلی کے لیے حال ہی میں سائن اِن ضروری ہے۔ نئی ونڈو میں دوبارہ سائن اِن کریں، آپ کے مکمل کرتے ہی تبدیلی ہو جائے گی۔',
-  'reauth.close_window': 'آپ یہ ونڈو بند کر سکتے ہیں۔',
-  'reauth.confirm': 'دوبارہ سائن اِن کریں',
-  'reauth.done_failed': 'آپ کی شناخت کی تصدیق نہیں ہو سکی۔ کچھ بھی تبدیل نہیں ہوا۔',
-  'reauth.done_ok': 'شکریہ، آپ کی تصدیق ہو گئی۔',
-  'reauth.title': 'تصدیق کریں کہ یہ آپ ہیں',
-  'reauth.waiting':
-    'کھلنے والی ونڈو میں سائن اِن مکمل کریں۔ آپ کے مکمل کرتے ہی یہ پیغام خود بند ہو جائے گا۔',
   'resource_access.add': 'اصول شامل کریں',
   'resource_access.add_title': '{{resource}} کے لیے نیا اصول',
   'resource_access.all_must_hold': 'ریکارڈ تب گزرتا ہے جب وہ یہاں چنی گئی ہر چیز سے ملتا ہو۔',
@@ -1404,69 +1399,6 @@ export const ur: LabelResource = {
   'resource_access_criterion.type_ids': 'کنفیگریشن آئٹم کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_resource.asset': 'اثاثے',
   'resource_access_resource.ci': 'کنفیگریشن آئٹمز',
-  'role.asset_manager': 'اثاثہ مینیجر',
-  'role.asset_manager.description':
-    'پوری تنظیم کے اثاثوں، CMDB، سافٹ ویئر لائسنسوں اور دریافت کے نتائج کا انتظام کرتا ہے۔',
-  'role.asset_manager.scope': 'تمام اثاثے',
-  'role.auditor': 'آڈیٹر',
-  'role.auditor.description':
-    'آڈٹ لاگ پڑھتا، تلاش کرتا، برآمد کرتا اور اس کی تصدیق کرتا ہے اور رسائی کی ترتیبات پڑھتا ہے؛ کچھ تبدیل نہیں کرتا۔',
-  'role.auditor.scope': 'آڈٹ لاگ، صرف پڑھنے کے لیے',
-  'role.change_manager': 'تبدیلی مینیجر',
-  'role.change_manager.description':
-    'تبدیلیوں کو درخواست سے جائزے تک چلاتا ہے اور تبدیلی کے مشاورتی بورڈ کا شیڈول بناتا ہے۔',
-  'role.change_manager.scope': 'تمام تبدیلیاں',
-  'role.department_viewer': 'شعبہ ناظر',
-  'role.department_viewer.description':
-    'پورٹل میں اپنے شعبے کی درخواستیں صرف پڑھنے کے لیے اور تکنیکی تفصیلات کے بغیر دیکھتا ہے۔',
-  'role.department_viewer.scope': 'صرف اپنا شعبہ',
-  'role.knowledge_manager': 'نالج مینیجر',
-  'role.knowledge_manager.description':
-    'پوری تنظیم کے لیے نالج کے مضامین لکھتا، ان کا جائزہ لیتا اور انہیں شائع کرتا ہے۔',
-  'role.knowledge_manager.scope': 'تمام علمی مضامین',
-  'role.problem_manager': 'مسائل کا منتظم',
-  'role.problem_manager.description':
-    'مسائل کا انتظام چلاتا ہے: ہر مسئلہ دیکھتا، اس پر کام کرتا، تفویض کرتا، منظور اور بند کرتا ہے، بشمول بنیادی وجہ اور معلوم خرابیاں، اور متعلقہ واقعات پڑھتا ہے۔',
-  'role.problem_manager.scope': 'تمام مسائل',
-  'role.purchase_manager': 'خریداری اور معاہدہ مینیجر',
-  'role.purchase_manager.description': 'خریداریوں، فروشندگان اور معاہدوں کی دیکھ بھال کرتا ہے۔',
-  'role.purchase_manager.scope': 'تمام خریداریاں اور معاہدے',
-  'role.release_manager': 'ریلیز مینیجر',
-  'role.release_manager.description':
-    'ریلیزز کو ان کے مراحل سے گزارتا ہے اور مراحل کے کردار تفویض کرتا ہے۔',
-  'role.release_manager.scope': 'تمام ریلیزز',
-  'role.report_viewer': 'رپورٹ دیکھنے والا',
-  'role.report_viewer.description':
-    'ہر واقعہ اور درخواست اور ان کی رپورٹس پڑھتا ہے، بغیر کچھ بدلے۔',
-  'role.report_viewer.scope': 'تمام واقعات اور درخواستیں، صرف پڑھنے کے لیے',
-  'role.requester': 'درخواست گزار',
-  'role.requester.description':
-    'اپنی درخواستیں درج کرتا اور ان پر نظر رکھتا ہے، اور علمی ذخیرہ پڑھتا ہے۔',
-  'role.requester.scope': 'اپنی درخواستیں',
-  'role.security_admin': 'سکیورٹی ایڈمنسٹریٹر',
-  'role.security_admin.description':
-    'سائن اِن اور سکیورٹی: سنگل سائن آن، پاس ورڈ، ایم ایف اے، سیشن اور دعوت نامے؛ ریکارڈز تک رسائی نہیں۔',
-  'role.security_admin.scope': 'سائن اِن اور سیکیورٹی کی ترتیبات',
-  'role.service_desk_manager': 'سروس ڈیسک مینیجر',
-  'role.service_desk_manager.description':
-    'سروس ڈیسک چلاتا ہے: ہر واقعہ اور درخواست، ڈیسک کے SLA، آٹومیشن، رپورٹس اور اعلانات۔',
-  'role.service_desk_manager.scope': 'سروس ڈیسک کے تمام ریکارڈ',
-  'role.site_admin': 'سائٹ ایڈمنسٹریٹر',
-  'role.site_admin.description':
-    'ایک سائٹ کی دیکھ بھال کرتا ہے: اس کے واقعات اور درخواستیں، لوگ، اثاثے اور اعلانات۔',
-  'role.site_admin.scope': 'ایک سائٹ',
-  'role.team_lead': 'ٹیم لیڈ',
-  'role.team_lead.description':
-    'اپنے گروپس کے واقعات، درخواستوں اور مسائل پر کام کرتا ہے اور صرف انہی گروپس کا انتظام کرتا ہے جن کی وہ قیادت کرتا ہے؛ تبدیلیاں، اثاثے اور CMDB دیکھتا ہے۔',
-  'role.team_lead.scope': 'وہ گروپس جن کی وہ قیادت کرتا ہے',
-  'role.technician': 'ٹیکنیشن',
-  'role.technician.description':
-    'درخواستوں، مسائل، تبدیلیوں اور اثاثوں پر کام کرتا ہے؛ علمی ذخیرہ پڑھتا ہے۔',
-  'role.technician.scope': 'اپنے گروپس اور اپنے ریکارڈ',
-  'role.tenant_admin': 'ادارہ منتظم',
-  'role.tenant_admin.description':
-    'پلان میں موجود ہر چیز تک مکمل رسائی، بشمول صارفین، کردار اور ترتیبات۔',
-  'role.tenant_admin.scope': 'سب کچھ',
   'roles.col.name': 'کردار',
   'roles.col.type': 'قسم',
   'roles.col.users': 'صارفین',
@@ -1929,11 +1861,6 @@ export const ur: LabelResource = {
   'service_accounts.owner_help': 'ایک فعال ٹیکنیشن جو اس اکاؤنٹ کا ذمہ دار ہو۔',
   'service_accounts.saved': 'محفوظ ہو گیا۔',
   'service_accounts.title': 'سروس اکاؤنٹس',
-  'session.idle.body':
-    'کچھ دیر سے کوئی سرگرمی نہیں ہوئی، اس لیے آپ {{time}} میں سائن آؤٹ ہو جائیں گے۔ جو کچھ آپ نے لکھا وہ محفوظ رہے گا اور دوبارہ سائن اِن کرنے پر واپس آ جائے گا۔',
-  'session.idle.sign_out': 'ابھی سائن آؤٹ کریں',
-  'session.idle.stay': 'سائن اِن رہیں',
-  'session.idle.title': 'کیا آپ ابھی موجود ہیں؟',
   'session_client.console': 'براؤزر میں کنسول',
   'session_client.mobile': 'SupportX ایپ',
   'session_client.portal': 'براؤزر میں پورٹل',
@@ -2053,10 +1980,6 @@ export const ur: LabelResource = {
     'ان کے گروپوں کے ریکارڈ، انہیں تفویض ریکارڈ، اور ان کی سائٹس کے نئے غیر تفویض ریکارڈ۔',
   'user_status.active': 'فعال',
   'user_status.disabled': 'غیر فعال',
-  'user_type.requester': 'درخواست گزار',
-  'user_type.service': 'انٹیگریشن',
-  'user_type.technician': 'ٹیکنیشن',
-  'user_type.vendor_support': 'Extravis سپورٹ',
   'users.any': 'کوئی بھی',
   'users.col.email': 'ای میل',
   'users.col.last_login': 'آخری سائن اِن',

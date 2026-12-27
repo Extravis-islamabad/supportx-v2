@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       rows:
-        description: Number of incidents
+        description: Rows per kind (incidents, service requests and assets each)
         default: "1000000"
 
 permissions:

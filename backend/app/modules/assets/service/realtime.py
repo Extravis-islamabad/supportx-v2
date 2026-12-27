@@ -27,10 +27,11 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.assets.infra.models import Asset, AssetAudit
+from app.modules.assets.infra.models import Asset, AssetAudit, SoftwareLicence
 from app.modules.assets.service.assets import ASSETS, MANAGE, VIEW
 from app.modules.assets.service.audits import is_auditor
 from app.modules.assets.service.linked import assets_of_work_item
+from app.modules.assets.service.software import VIEW as SOFTWARE_VIEW
 from app.modules.identity_access import Subject, authorize_stored
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
@@ -116,10 +117,31 @@ async def _audit_channel(request: ChannelRequest) -> ChannelAccess | None:
     return None
 
 
+# WP-065 item 24: a software licence's own channel, for its files (scan state, live).
+LICENCE_KIND = "software_licence"
+
+
+async def _licence_channel(request: ChannelRequest) -> ChannelAccess | None:
+    """Whoever may read software (software.view) may follow a live licence of their tenant."""
+    try:
+        licence_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    if not request.subject.holds(SOFTWARE_VIEW):
+        return None
+    found = await request.session.scalar(  # RLS: only the subject's tenant's licences
+        select(SoftwareLicence.id).where(
+            SoftwareLicence.id == licence_id, SoftwareLicence.deleted_at.is_(None)
+        )
+    )
+    return None if found is None else ChannelAccess(presence=True)
+
+
 CHANNELS = [
     LIST.spec(),
     ChannelSpec(kind=RECORD_KIND, authorize=_record_channel),
     ChannelSpec(kind=AUDIT_KIND, authorize=_audit_channel),
+    ChannelSpec(kind=LICENCE_KIND, authorize=_licence_channel),
 ]
 
 
@@ -127,6 +149,29 @@ async def _catalogue_changed(envelope: EventEnvelope, session: AsyncSession) -> 
     del session
     return RealtimeEffects(
         publications=[Publication(broadcast(envelope.tenant_id), CATALOGUE_CHANGED)]
+    )
+
+
+# WP-065 L1: the software catalogue (titles, manufacturers, categories, types) is tenant
+# reference data every software screen reads. A change goes to the tenant channel with the
+# title's ID and changed field names (never its cost); open screens refetch through the API.
+SOFTWARE_CHANGED = "assets.software_changed"
+
+
+async def _software_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    # A licence names itself; a title change names the title; a catalogue change names nothing.
+    title = envelope.payload.get("licence_id") or envelope.payload.get("title_id")
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                SOFTWARE_CHANGED,
+                ids=() if title is None else (str(title),),
+                fields=tuple(envelope.payload.get("changed_fields", ())),
+                version=envelope.aggregate_version,
+            )
+        ]
     )
 
 
@@ -455,6 +500,18 @@ ROUTES = [
     RealtimeRoute(("assets.group.changed",), _group_changed),
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
     RealtimeRoute(("assets.asset.changed",), _asset_changed),
+    RealtimeRoute(
+        (
+            "assets.software_title.changed",
+            "assets.software_catalogue.changed",
+            "assets.software_licence.changed",
+            "assets.software_licence_type.changed",
+            # WP-065 L4: installations and allocations change the same screens' counts.
+            "assets.software_installation.changed",
+            "assets.software_allocation.changed",
+        ),
+        _software_changed,
+    ),
     RealtimeRoute(("assets.holder.changed",), _holder_changed),
     RealtimeRoute(("assets.acknowledgement.changed",), _acknowledgement_changed),
 ]

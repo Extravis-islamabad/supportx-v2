@@ -1,5 +1,6 @@
 import { ReadOutlined } from '@ant-design/icons';
 import { Flex, List, Result, Skeleton, Typography, theme } from 'antd';
+import type { ReactNode } from 'react';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 
@@ -56,7 +57,8 @@ export function ArticleList({
 }: {
   rows: KbPortalArticleRow[] | undefined;
   loading: boolean;
-  empty: string;
+  /** What an empty list says: a sentence, or a whole EmptyState. */
+  empty: ReactNode;
   testId: string;
 }) {
   const { format } = useDateTime();
@@ -66,7 +68,7 @@ export function ArticleList({
       bordered
       data-testid={testId}
       dataSource={rows ?? []}
-      locale={{ emptyText: <EmptyText>{empty}</EmptyText> }}
+      locale={{ emptyText: typeof empty === 'string' ? <EmptyText>{empty}</EmptyText> : empty }}
       renderItem={(row) => (
         <List.Item key={row.id} data-testid={`portal-kb-row-${row.id}`}>
           <Flex vertical gap={2} style={{ minWidth: 0 }}>

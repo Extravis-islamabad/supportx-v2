@@ -749,8 +749,13 @@ async def _record(  # noqa: PLR0913 - one ledger line: what, where, how much, to
     work_item_id: uuid.UUID | None = None,
     unit_cost: Decimal | None = None,
     comment: str | None = None,
+    receipt: Mapping[str, Any] | None = None,
 ) -> AssetConsumableMovement:
-    """The ledger line, its event, and what the new balance means for the minimum (035)."""
+    """The ledger line, its event, and what the new balance means for the minimum (035).
+
+    `receipt`: the 0277 columns of a purchase order receipt's movement, set on the INSERT (the
+    ledger is append-only for the application role: it may never UPDATE a movement).
+    """
     line = AssetConsumableMovement(
         id=new_id(), tenant_id=consumable.tenant_id, created_by=subject.user_id,
         consumable_id=consumable.id, stock_id=stock.id, batch_id=batch_id, kind=kind,
@@ -758,7 +763,7 @@ async def _record(  # noqa: PLR0913 - one ledger line: what, where, how much, to
         happened_on=happened_on or system_clock.now().date(),
         recipient_kind=None if recipient is None else recipient.kind,
         recipient_id=None if recipient is None else recipient.id,
-        work_item_id=work_item_id, unit_cost=unit_cost, comment=comment,
+        work_item_id=work_item_id, unit_cost=unit_cost, comment=comment, **(receipt or {}),
     )  # fmt: skip
     session.add(line)
     await session.flush()
@@ -791,6 +796,27 @@ async def receive(  # noqa: PLR0913 - what arrived, where, how many, which lot, 
     """Stock arrived at a site: that site's quantity rises, no other's (033 AC1)."""
     _require(subject, MANAGE)
     consumable = await _live(session, consumable_id)
+    return await _received(
+        session, subject, consumable, site_id=site_id, quantity=quantity, batch=batch,
+        location=location, unit_cost=unit_cost, happened_on=happened_on, comment=comment,
+    )  # fmt: skip
+
+
+async def _received(  # noqa: PLR0913 - as `receive`, after its rights check
+    session: AsyncSession,
+    subject: Subject,
+    consumable: AssetConsumable,
+    *,
+    site_id: uuid.UUID | None,
+    quantity: Decimal,
+    batch: BatchIn | None = None,
+    location: str | None = None,
+    unit_cost: Decimal | None = None,
+    happened_on: date | None = None,
+    comment: str | None = None,
+    receipt: Mapping[str, Any] | None = None,
+) -> AssetConsumableMovement:
+    """`receive` after its rights check; also a purchase order receipt's (goods_receiving.py)."""
     text_, problems = _comment(comment)
     place, found = _text("location", location, LOCATION_MAX)
     problems += found + _quantity("quantity", quantity)
@@ -817,6 +843,7 @@ async def receive(  # noqa: PLR0913 - what arrived, where, how many, which lot, 
         session, subject, consumable, stock, kind="receive", amount=quantity, balance=balance,
         happened_on=happened_on, batch_id=None if lot is None else lot.id,
         unit_cost=unit_cost if unit_cost is not None else consumable.unit_cost, comment=text_,
+        receipt=receipt,
     )  # fmt: skip
 
 

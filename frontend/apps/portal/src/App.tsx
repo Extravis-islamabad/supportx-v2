@@ -60,7 +60,8 @@ export function App({ navigate }: AppProps) {
   const [preview] = useState(currentPreview);
   return (
     <QueryClientProvider client={queryClient}>
-      <AppearanceProvider initialLocale={storedLocale() ?? undefined}>
+      {/* R-03 ("one design for all roles"): the console's density and type scale. */}
+      <AppearanceProvider density="compact" initialLocale={storedLocale() ?? undefined}>
         <AddressBranding />
         <ErrorBoundary>
           <ErrorReporterProvider>

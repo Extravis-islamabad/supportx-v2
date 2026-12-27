@@ -1,5 +1,6 @@
+import { LaptopOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Card, Input, List, Modal, Space, Typography } from 'antd';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -11,7 +12,7 @@ import {
   type MyAsset,
 } from '@supportx/api-client';
 import { usePersonalChannel } from '@supportx/realtime';
-import { EmptyText, lengthLimit, reportError, ToneTag, useDateTime, useLabel } from '@supportx/ui';
+import { EmptyState, lengthLimit, reportError, ToneTag, useDateTime, useLabel } from '@supportx/ui';
 
 import { MyBookings } from './MyBookings';
 
@@ -84,6 +85,7 @@ function DisputeDialog({ row, onClose }: { row: MyAsset | undefined; onClose: ()
  */
 export function MyAssetsPage() {
   const t = useLabel();
+  const navigate = useNavigate();
   const { message } = App.useApp();
   const { format } = useDateTime();
   const queryClient = useQueryClient();
@@ -105,7 +107,21 @@ export function MyAssetsPage() {
         <List
           loading={mine.isPending}
           dataSource={mine.data ?? []}
-          locale={{ emptyText: <EmptyText>{t('my_assets.none')}</EmptyText> }}
+          locale={{
+            emptyText: (
+              <EmptyState
+                icon={<LaptopOutlined />}
+                title={t('my_assets.none')}
+                hint={t('my_assets.none_hint')}
+                action={
+                  <Button onClick={() => void navigate('/catalog')} data-testid="my-assets-request">
+                    {t('portal.home.request')}
+                  </Button>
+                }
+                testId="my-assets-empty"
+              />
+            ),
+          }}
           renderItem={(row) => {
             const ack = row.acknowledgement;
             // REQ-PRT-011 AC1: report an issue about this asset, with the asset filled in.

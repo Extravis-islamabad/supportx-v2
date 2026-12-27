@@ -58,15 +58,12 @@ export function PersonalCounters({
               gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
               gap: 12,
             }
-          : // A phone: one row that scrolls sideways (QA10V-26: five tiles stacked to ~430 px
-            // before the list began).
+          : // A phone: two tiles a row, compact (QA10V-26: one a row stacked to ~430 px; a
+            // sideways row cut the third tile mid-word with no cue, QA 12-14 R5-UX-39).
             {
               display: 'grid',
-              gridAutoFlow: 'column',
-              gridAutoColumns: 'minmax(140px, 1fr)',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               gap: 8,
-              overflowX: 'auto',
-              paddingBlockEnd: 4,
             }
       }
     >

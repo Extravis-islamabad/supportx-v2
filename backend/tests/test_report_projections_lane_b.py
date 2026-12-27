@@ -39,7 +39,12 @@ from app.modules.identity_access.service import person_projection
 from app.shared.reporting import projection_for, registered_projections
 
 MIGRATION = importlib.import_module("migrations.versions.0234_report_projections_lane_b")
-VIEWS: Mapping[str, str] = MIGRATION.VIEWS
+# 0264 (WP-065 B7) redefined the asset view with the cost centre's ID: the latest definition.
+_COST_CENTRES = importlib.import_module("migrations.versions.0264_cost_centres")
+VIEWS: Mapping[str, str] = {
+    **MIGRATION.VIEWS,
+    "rpt_assets_asset": _COST_CENTRES.ASSET_VIEW_SQL,
+}
 
 ROLE = uuid.UUID(int=1)
 STATE = str(uuid.UUID(int=21))

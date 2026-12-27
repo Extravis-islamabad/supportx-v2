@@ -38,6 +38,7 @@ from sqlalchemy.orm import Mapped, Unmapped, mapped_column, unmapped_column
 
 from app.modules.work_items.domain.approvals import (
     ApprovalPurpose,
+    ApprovalSource,
     ApprovalState,
     ApproverOrigin,
     AutoReason,
@@ -632,6 +633,8 @@ class WorkItem(TenantEntity):
 
     __tablename__ = "work_items"
     __table_args__ = (
+        # WP-065 B7 (0264): charge-back reports by cost centre.
+        Index("ix_work_items_charge_cost_centre_id", "tenant_id", "charge_cost_centre_id"),
         UniqueConstraint("tenant_id", "id", name="uq_work_items_tenant_id_id"),
         UniqueConstraint("tenant_id", "display_id", name="uq_work_items_tenant_id_display_id"),
         CheckConstraint("cardinality(notify_emails) <= 20", name="notify_emails_max"),
@@ -940,6 +943,9 @@ class WorkItem(TenantEntity):
     # Service requests (WP-030): the catalog item, the form's answers (Any: JSON values), and
     # the approval status; NULL / empty on incidents.
     catalog_item_id: Mapped[uuid.UUID | None]
+    # WP-047b S4a (0250; REQ-CAT-025): the item's version it was raised on (its form, approval and
+    # plan); NULL on incidents and on requests from before 0250 (they read the live item).
+    catalog_item_version: Mapped[int | None] = mapped_column(Integer)
     answers: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     approval_status: Mapped[str | None] = mapped_column(String(20))
     # WP-047a S3b (0197; REQ-SR-041): the approval round its rows count in; a restart opens the
@@ -958,6 +964,8 @@ class WorkItem(TenantEntity):
     approved_estimate_period: Mapped[str | None] = mapped_column(String(10))
     charge_department_id: Mapped[uuid.UUID | None]
     charge_cost_centre: Mapped[str | None] = mapped_column(String(100))
+    # WP-065 B7 (0264, D-231): the organization's cost centre by ID; the text keeps its code.
+    charge_cost_centre_id: Mapped[uuid.UUID | None]
     charged_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     charged_at: Mapped[datetime | None]
     expected_delivery_at: Mapped[datetime | None]
@@ -2026,6 +2034,12 @@ class WorkItemAlias(TenantEntity):
     work_item_id: Mapped[uuid.UUID]
 
 
+def _subject_default(context: Any) -> uuid.UUID | None:  # noqa: ANN401 - SQLAlchemy's context
+    """A new work item's approval is about the work item (ADR-060): its ID, unless given."""
+    found: uuid.UUID | None = context.get_current_parameters().get("work_item_id")
+    return found
+
+
 class WorkItemApproval(TenantEntity):
     """One approver's entry on a record's approval stage (WP-030 s2, REQ-SR-021..028, -063).
 
@@ -2136,9 +2150,54 @@ class WorkItemApproval(TenantEntity):
             "approver_id",
             postgresql_where=text("deleted_at IS NULL AND state = 'pending'"),
         ),
+        # 0243: what opened the row; a role row names its role, an owner row its asset or CI.
+        CheckConstraint(
+            "source_kind IS NULL OR " + _codes("source_kind", ApprovalSource),
+            name="source_kind_code",
+        ),
+        CheckConstraint(
+            "(source_kind IS NOT DISTINCT FROM 'role') = (source_role IS NOT NULL)",
+            name="source_role_kind",
+        ),
+        CheckConstraint(
+            "(source_kind IS NOT DISTINCT FROM 'owner') = (source_ref IS NOT NULL)",
+            name="source_ref_kind",
+        ),
+        Index("ix_wia_tenant_approver_state", "tenant_id", "approver_id", "state"),
+        # ADR-060 (0259): approvals for other records. A work item's row points at it; another
+        # kind's (a purchase order, an asset disposal) by subject ID only (rule e).
+        CheckConstraint(
+            "(subject_kind = 'work_item') = (work_item_id IS NOT NULL)", name="subject_work_item"
+        ),
+        CheckConstraint("subject_kind ~ '^[a-z][a-z_]{1,39}$'", name="subject_kind_format"),
+        CheckConstraint(
+            "subject_kind = 'work_item' OR subject_id IS NOT NULL", name="subject_id_set"
+        ),
+        CheckConstraint(
+            "subject_title IS NULL OR char_length(subject_title) <= 300",
+            name="subject_title_length",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "requester_id"], ["users.tenant_id", "users.id"], name="fk_wia_requester"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "for_id"], ["users.tenant_id", "users.id"], name="fk_wia_for"
+        ),
+        Index("ix_wia_tenant_subject", "tenant_id", "subject_kind", "subject_id"),
     )
 
-    work_item_id: Mapped[uuid.UUID]
+    # NULL only on another kind's row (ADR-060): every work-item path filters by it.
+    work_item_id: Mapped[uuid.UUID | None]
+    # ADR-060 (0259): what the approval is about. A work item's subject is the work item itself
+    # (its ID, set from work_item_id when not given); another kind's carries its own side and
+    # what the inbox shows, as at request time, and the stages still to open.
+    subject_kind: Mapped[str] = mapped_column(String(40), server_default="work_item")
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(default=_subject_default)
+    requester_id: Mapped[uuid.UUID | None]
+    for_id: Mapped[uuid.UUID | None]
+    subject_title: Mapped[str | None] = mapped_column(String(300))
+    subject_display_id: Mapped[str | None] = mapped_column(String(40))
+    subject_plan: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     # A staged record's approvals (0098): the record stage they belong to, and how the level
     # (`stage`) is decided. NULL for service requests: today's behaviour.
     record_stage: Mapped[str | None] = mapped_column(String(40))
@@ -2191,6 +2250,11 @@ class WorkItemApproval(TenantEntity):
     # only the latest counts, earlier decisions staying in history.
     on_behalf_of_id: Mapped[uuid.UUID | None]
     round: Mapped[int] = mapped_column(Integer, server_default="1")
+    # 0243: what opened it (NULL before 0243: never closed by a role change), the role's code
+    # (codes never change or come back) and the asset or CI by ID only (rule e).
+    source_kind: Mapped[str | None] = mapped_column(String(10))
+    source_role: Mapped[str | None] = mapped_column(String(40))
+    source_ref: Mapped[uuid.UUID | None]
 
 
 class ApprovalDelegation(TenantEntity):

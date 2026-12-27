@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import secrets
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
@@ -21,6 +22,7 @@ from urllib.parse import urlencode, urlsplit
 
 import valkey.exceptions
 from fastapi import Request
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -107,6 +109,7 @@ from app.modules.identity_access.service import (
     identity_settings,
     known_devices,
     previews,
+    quick_sign_in_settings,
     sign_in_log,
     site_networks,
     sso_test,
@@ -403,6 +406,23 @@ class LoginResult:
         self.session = session
         self.redirect_to = redirect_to
         self.mobile = mobile
+
+
+def quick_sign_in_secrets(settings: Settings, tenant: str) -> tuple[SecretStr, SecretStr] | None:
+    """A demo tenant's own dev-only persona password and TOTP key, or None: not offered (D-242).
+
+    Each tenant has its own pair; one tenant's key is never used for another's personas, so a
+    bank without SUPPORTX_BANK_* has no quick sign-in at all rather than the showcase's.
+    """
+    if tenant == quick.SHOWCASE_SLUG:
+        password, key = settings.showcase_password, settings.showcase_totp_key
+    elif tenant == quick.BANK_SLUG:
+        password, key = settings.bank_password, settings.bank_totp_key
+    else:
+        return None
+    if password is None or key is None:
+        return None
+    return password, key
 
 
 class AuthService:
@@ -815,18 +835,20 @@ class AuthService:
     async def quick_sign_in(
         self, who: quick.Persona, tenant_id: uuid.UUID, origin: str | None = None
     ) -> "LoginResult":
-        """Dev-only quick sign-in (D-151): a showcase persona, through Keycloak, then a session.
+        """Dev-only quick sign-in (D-151): a demo tenant's persona, via Keycloak, then a session.
 
-        The caller has checked the dev-only setting, the local address and the showcase tenant.
+        The caller has checked the dev-only setting, the local address and that the host is the
+        persona's own tenant's (D-242); `tenant_id` is that tenant.
         The password grant gives real Keycloak tokens; the TOTP code comes from the persona's
         dev-only authenticator secret (never logged). From there the normal path: the ID token
         is checked, the person provisioned, the MFA policy applied, and a session saved.
         Keycloak's refusal is a 403 naming the reason, never a 500 (the page shows it).
         """
-        password = self.settings.showcase_password
-        key = self.settings.showcase_totp_key
-        if password is None or key is None:
+        # The persona's own tenant's password and key (D-242), never another tenant's.
+        pair = quick_sign_in_secrets(self.settings, who.tenant)
+        if pair is None:
             raise ServiceUnavailable(code="quick_sign_in_not_configured")
+        password, key = pair
         # Its own dev-only client (D-200): the console and portal never allow the password grant.
         client = self._quick_credentials()
         if client is None:
@@ -844,9 +866,11 @@ class AuthService:
             log.warning("quick_sign_in_refused", persona=who.code, reason=reason)
             raise PermissionDenied(code="quick_sign_in_refused", params={"reason": reason}) from exc
         identity = await self._identity(tokens, client, nonce=None)
+        # Not a member of the persona's own tenant (D-242): `not_showcase` or `not_bank`.
+        not_member = {"reason": f"not_{who.tenant}"}
         if not any(m.tenant_id == tenant_id for m in identity.memberships):
             await self._end_keycloak_session(client, tokens.refresh_token)
-            raise PermissionDenied(code="quick_sign_in_refused", params={"reason": "not_showcase"})
+            raise PermissionDenied(code="quick_sign_in_refused", params=not_member)
         try:
             session = await self._new_session(identity, tokens, who.app, active=tenant_id)
         except MfaEnrolmentDue as exc:
@@ -869,7 +893,7 @@ class AuthService:
             raise
         if session.tenant_id != str(tenant_id):
             await self._end_keycloak_session(client, tokens.refresh_token)
-            raise PermissionDenied(code="quick_sign_in_refused", params={"reason": "not_showcase"})
+            raise PermissionDenied(code="quick_sign_in_refused", params=not_member)
         # Refreshed and ended through the client that issued its tokens (D-200). F2: the password
         # grant's ID token has no auth_time, so the session records the grant just made as the
         # sign-in (recent auth, REQ-SEC-027). The session only: the MFA decisions above judged
@@ -1521,6 +1545,7 @@ class AuthService:
             await self.store.delete_session(session_id)
             raise Unauthenticated(code="session_expired")
         await self._refuse_ended(session_id, session)
+        await self._refuse_quick_off(session_id, session)
         if request.method not in SAFE_METHODS:
             self._check_csrf(request, session)
         if session.needs_refresh(now):
@@ -1586,6 +1611,33 @@ class AuthService:
             if self.end_realtime is not None:
                 await self.end_realtime(tenant_id, user_id)
         return ended
+
+    async def end_quick_sign_in_sessions(
+        self, tenant_id: uuid.UUID, user_ids: Sequence[uuid.UUID]
+    ) -> int:
+        """End these people's quick sign-in sessions in the tenant now; how many (D-245).
+
+        Only sessions the quick sign-in's own client issued: the same person signed in the normal
+        way (the 8 Jan demo types its passwords) keeps that session. Each ends as a listed
+        session does: its Keycloak session too, and its live connections are cut.
+        """
+        count = 0
+        for user_id in user_ids:
+            key = user_key(str(tenant_id), str(user_id))
+            for listed in await self.store.listed_by_client(key, quick.QUICK_SIGN_IN_CLIENT):
+                if await self.end_listed_session(tenant_id, user_id, listed):
+                    count += 1
+        return count
+
+    async def _refuse_quick_off(self, session_id: str, session: Session) -> None:
+        """A quick sign-in session whose tenant has it off now ends (D-245: switch, or list)."""
+        if session.oidc_client != quick.QUICK_SIGN_IN_CLIENT or self.database is None:
+            return
+        async with self.database.tenant_session(TenantContext(session.tenant_uuid)) as db:
+            on = await quick_sign_in_settings.enabled_for(db, self.settings, session.tenant_uuid)
+        if not on:
+            await self.store.delete_session(session_id)
+            raise Unauthenticated(code="session_expired")
 
     async def end_other_sessions(self, session_id: str, session: Session) -> int:
         """Sign out everywhere else (REQ-SEC-030 AC2): every other session in this tenant ends.

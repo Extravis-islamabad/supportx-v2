@@ -12,6 +12,10 @@ export interface NavItem {
   feature?: Feature;
   /** Permissions that open the section (any one of them, WP-016); none = everyone. */
   permissions?: readonly string[];
+  /** Things waiting there (the portal's approvals, R-01): a small count after the label. */
+  count?: number;
+  /** What the count means, for screen readers ("3 approvals waiting"); shown with `count`. */
+  countText?: string;
 }
 
 export interface VisibleNavItem extends NavItem {

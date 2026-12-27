@@ -10,15 +10,9 @@ import {
   usePortalChangeReply,
 } from '@supportx/api-client';
 import { refreshQueries, useRecordEvents } from '@supportx/realtime';
-import {
-  EmptyText,
-  reportError,
-  RichTextField,
-  RichTextView,
-  useDateTime,
-  useLabel,
-} from '@supportx/ui';
+import { EmptyText, reportError, RichTextField, useDateTime, useLabel } from '@supportx/ui';
 import { PreviewLocked } from '../../preview/PreviewLocked';
+import { MessageCard } from '../requests/MessageCard';
 
 /**
  * One change as its requester sees it (WP-045d S4a, REQ-CHG-109): its stage and status, the
@@ -125,17 +119,7 @@ export function ChangePage() {
           data-testid="portal-change-conversation"
           renderItem={(entry) => (
             <List.Item key={entry.id} style={{ display: 'block', paddingInline: 0 }}>
-              <Typography.Text strong>
-                {entry.by_you
-                  ? t('portal.conversation.you')
-                  : (entry.author_name ?? t('portal.conversation.service_desk'))}
-              </Typography.Text>{' '}
-              <Typography.Text type="secondary">
-                <time dateTime={entry.created_at} title={format(entry.created_at)}>
-                  {relative(entry.created_at)}
-                </time>
-              </Typography.Text>
-              <RichTextView html={entry.body} />
+              <MessageCard entry={entry} />
             </List.Item>
           )}
         />

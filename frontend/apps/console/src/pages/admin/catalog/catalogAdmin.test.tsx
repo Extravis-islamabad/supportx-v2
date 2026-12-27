@@ -36,6 +36,8 @@ const laptop: CatalogItem = {
   category_id: CAT,
   extra_category_ids: [],
   kind: 'service',
+  unpublished: false,
+  published_version: null,
   template_id: null,
   audience: 'everyone',
   status: 'draft',
@@ -101,23 +103,30 @@ afterEach(() => {
   restore();
 });
 
-function api(routes: Record<string, unknown> = {}) {
-  const fake = consoleApi({
-    me: ADMIN,
-    routes: {
-      'GET /api/v1/catalog/categories': { body: [hardware] },
-      'GET /api/v1/catalog/items': { body: [laptop] },
-      [`GET /api/v1/catalog/items/${ITEM}`]: { body: laptop },
-      'GET /api/v1/catalog/starter': { body: { drafts: 14 } },
-      'GET /api/v1/catalog/settings': {
-        body: { hide_default_incident_template: false, version: 1 },
-      },
-      'GET /api/v1/organization/groups': {
-        body: [{ id: GROUP, name: 'Service desk', member_ids: [], disabled: false, version: 1 }],
-      },
-      ...routes,
+type Routes = NonNullable<Parameters<typeof consoleApi>[0]>['routes'];
+
+function api(routes: Routes = {}) {
+  const all: NonNullable<Routes> = {
+    'GET /api/v1/catalog/categories': { body: [hardware] },
+    'GET /api/v1/catalog/items': { body: [laptop] },
+    [`GET /api/v1/catalog/items/${ITEM}`]: { body: laptop },
+    'GET /api/v1/catalog/starter': { body: { drafts: 14 } },
+    'GET /api/v1/catalog/settings': {
+      body: { hide_default_incident_template: false, version: 1 },
     },
-  });
+    'GET /api/v1/organization/groups': {
+      body: [{ id: GROUP, name: 'Service desk', member_ids: [], disabled: false, version: 1 }],
+    },
+    ...routes,
+  };
+  // The editor reads the working copy (WP-047b S4a): the same item, unless a test says otherwise.
+  for (const [key, value] of Object.entries(all)) {
+    const working = `${key}/working`;
+    if (/^GET \/api\/v1\/catalog\/items\/[^/]+$/.test(key) && !(working in all)) {
+      all[working] = value;
+    }
+  }
+  const fake = consoleApi({ me: ADMIN, routes: all });
   restore = fake.restore;
   return fake;
 }
@@ -661,5 +670,110 @@ describe('Admin › Service catalog › stages without the Professional edition'
     });
     const [sent] = fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`);
     expect(Object.keys(sent?.body as object)).toEqual(['names']);
+  });
+
+  it('WP-047b S4a (REQ-CAT-025): unpublished changes are said, published with If-Match, versions listed', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const live = { ...laptop, status: 'published' as const, enabled: true, published_version: 1 };
+    const working = {
+      ...live,
+      names: { en: 'New laptop (14 inch)' },
+      unpublished: true,
+      version: 5,
+    };
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: live },
+      [`GET /api/v1/catalog/items/${ITEM}/working`]: { body: working },
+      [`POST /api/v1/catalog/items/${ITEM}/publish`]: {
+        body: { ...working, unpublished: false, published_version: 2, version: 6 },
+      },
+      [`GET /api/v1/catalog/items/${ITEM}/versions`]: {
+        body: [{ number: 1, published_at: '2026-12-01T09:00:00Z', published_by: null, live: true }],
+      },
+    });
+    render(<App />);
+    const banner = await screen.findByTestId('cat-unpublished');
+    expect(banner.textContent).toContain('version 1');
+    fireEvent.click(within(banner).getByTestId('cat-publish-changes'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/catalog/items/${ITEM}/publish`)).toHaveLength(1);
+    });
+    const sent = fake.find('POST', `/api/v1/catalog/items/${ITEM}/publish`)[0];
+    expect(sent?.headers.get('If-Match')).toBe('"5"');
+    await waitFor(() => {
+      expect(screen.queryByTestId('cat-unpublished')).toBeNull();
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Versions' }));
+    expect((await screen.findByTestId('cat-version-1')).textContent).toContain('Live');
+  });
+
+  it('S4a (lane C, #949): restoring a version waits while the form has unsaved edits', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const live = { ...laptop, status: 'published' as const, enabled: true, published_version: 2 };
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: live },
+      [`GET /api/v1/catalog/items/${ITEM}/versions`]: {
+        body: [
+          { number: 2, published_at: '2026-12-02T09:00:00Z', published_by: null, live: true },
+          { number: 1, published_at: '2026-12-01T09:00:00Z', published_by: null, live: false },
+        ],
+      },
+    });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('cat-name-en'), {
+      target: { value: 'Laptop, unsaved' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Versions' }));
+    const restore = await screen.findByTestId('cat-version-restore-1');
+    expect(restore.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(restore);
+    expect(fake.find('POST', `/api/v1/catalog/items/${ITEM}/versions/1/restore`)).toHaveLength(0);
+  });
+});
+
+describe('Admin › Service catalog › link-only approval (D-244)', () => {
+  const approval = {
+    approvers: [{ kind: 'requested_for_manager' as const, person_id: null }],
+    comments_required: false,
+    self_approval: false,
+    rule: 'any' as const,
+    escalate_to: 'backup' as const,
+    link_only: false,
+  };
+
+  it('an item the server refuses keeps the switch off and says what to fix', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, approval, link_only_refusals: ['link_only_fulfilment_steps'] },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Approval' }));
+    const toggle = await screen.findByTestId('cat-approval-link-only');
+    expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('cat-link-only-refusal').textContent).toContain(
+      'Has fulfilment tasks: a task may give access or hand over an asset.',
+    );
+    expect(screen.queryByText('link_only_fulfilment_steps')).toBeNull(); // never the raw code
+  });
+
+  it('a low-risk item turns it on and saves it with the approval', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, approval, link_only_refusals: [] },
+      },
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: { body: { ...laptop, version: 4 } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Approval' }));
+    fireEvent.click(await screen.findByTestId('cat-approval-link-only'));
+    fireEvent.click(screen.getByTestId('cat-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`);
+    expect((sent?.body as { approval: { link_only: boolean } }).approval.link_only).toBe(true);
   });
 });

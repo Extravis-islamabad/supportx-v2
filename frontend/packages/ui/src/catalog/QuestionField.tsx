@@ -125,6 +125,7 @@ export function QuestionField({
           onChange={onChange}
           locale={locale}
           disabled={disabled}
+          renderFiles={renderFiles}
         />
       );
     case 'yes_no':

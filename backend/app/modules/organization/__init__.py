@@ -34,6 +34,7 @@ from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.organization.api.branding import public_router as public_branding_router
 from app.modules.organization.api.branding import router as branding_router
+from app.modules.organization.api.cost_centres import router as cost_centre_router
 from app.modules.organization.api.domains import public_router as domain_check_router
 from app.modules.organization.api.domains import router as domains_router
 from app.modules.organization.api.routes import router
@@ -42,7 +43,7 @@ from app.modules.organization.api.units import groups_router, sites_router
 from app.modules.organization.domain.audience import Audience, AudienceKind
 from app.modules.organization.domain.tenant import TenantStatus, TenantView
 from app.modules.organization.events import EVENTS
-from app.modules.organization.service import report_names, report_projections
+from app.modules.organization.service import cost_centres, report_names, report_projections
 from app.modules.organization.service.audience import (
     AudienceResolver,
     count_people,
@@ -57,11 +58,20 @@ from app.modules.organization.service.calendars import (
     register_calendar_check,
     unit_calendars,
 )
+from app.modules.organization.service.cost_centres import (
+    CostCentreRef,
+    cost_centre_problem,
+    cost_centre_refs,
+    find_cost_centre,
+    register_cost_centre_usage,
+)
 from app.modules.organization.service.domains import TenantAddresses, domain_host, tenant_addresses
 from app.modules.organization.service.email_branding import (
     EmailBranding,
+    ReportBrand,
     email_branding,
     header_html,
+    report_brand,
 )
 from app.modules.organization.service.erasure import erase_person_units
 from app.modules.organization.service.file_access import FILE_ACCESS
@@ -131,9 +141,10 @@ from app.modules.organization.service.units import (
     users_in_groups,
     users_in_sites,
 )
-from app.modules.organization.service.usage import register_usage
+from app.modules.organization.service.usage import NamedUse, register_usage, used_by
 from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
+from app.shared.reporting import register_names
 
 PERMISSIONS = (
     PermissionSpec("sites.view"),
@@ -151,6 +162,9 @@ PERMISSIONS = (
     # Per-area configure rights (WP-042, REQ-ADM-019); settings.manage grants every area.
     PermissionSpec("config.organisation"),
     PermissionSpec("branding.manage"),
+    # WP-065 B7 (D-231): keep the cost centres and their owners; admins and the roles they make,
+    # never vendor support (the coordinator, 2026-12-15).
+    PermissionSpec(cost_centres.MANAGE),
 )
 
 
@@ -166,6 +180,8 @@ async def _shutdown(app: FastAPI) -> None:
 
 # Names for report files (WP-035): at import, so the consumers worker has them too.
 report_names.register()
+# WP-065 B7: cost centres named by code and name in report files.
+register_names("cost_centre", cost_centres.cost_centre_report_names)
 # ADR-056: sites, departments and groups joinable in other modules' reports (0233).
 report_projections.register()
 
@@ -187,6 +203,7 @@ module = ModuleSpec(
         public_branding_router,
         domains_router,
         domain_check_router,
+        cost_centre_router,  # WP-065 B7
     ],
     events=EVENTS,
     permissions=PERMISSIONS,
@@ -203,11 +220,14 @@ __all__ = [
     "AudienceResolver",
     "BrandingView",
     "CalendarUsers",
+    "CostCentreRef",
     "EmailBranding",
     "GroupActor",
     "HostTenant",
     "Memberships",
+    "NamedUse",
     "RegionalDefaults",
+    "ReportBrand",
     "SiteDefaults",
     "TenantAddresses",
     "TenantStatus",
@@ -217,6 +237,8 @@ __all__ = [
     "add_member",
     "base_currency",
     "calendar_users",
+    "cost_centre_problem",
+    "cost_centre_refs",
     "count_people",
     "default_desk_id",
     "default_site",
@@ -228,6 +250,7 @@ __all__ = [
     "erase_person_units",
     "existing_departments",
     "existing_unit_ids",
+    "find_cost_centre",
     "find_department",
     "find_group",
     "find_site",
@@ -251,11 +274,13 @@ __all__ = [
     "regional_defaults",
     "register_audience_resolver",
     "register_calendar_check",
+    "register_cost_centre_usage",
     "register_group_disable_guard",
     "register_member_guard",
     "register_site_people_counter",
     "register_usage",
     "remove_member",
+    "report_brand",
     "require_group_manager",
     "site_defaults",
     "site_names",
@@ -270,6 +295,7 @@ __all__ = [
     "unregister_group_disable_guard",
     "unregister_member_guard",
     "unregister_site_people_counter",
+    "used_by",
     "users_in_groups",
     "users_in_sites",
 ]

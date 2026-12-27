@@ -6,7 +6,8 @@ import type { ThemeMode } from './theme';
  * These pairs are at least 4.5:1 in light and dark, and 7:1 in high contrast; tones.test.tsx
  * checks every pair, so a new tone cannot drop below.
  */
-export const TONES = ['default', 'info', 'success', 'warning', 'error', 'purple'] as const;
+// teal: contract types (REQ-CON-002, Appendix A's support colour).
+export const TONES = ['default', 'info', 'success', 'warning', 'error', 'purple', 'teal'] as const;
 export type Tone = (typeof TONES)[number];
 
 export interface ToneColours {
@@ -23,6 +24,7 @@ export const TAG_TONES: Record<ThemeMode, Record<Tone, ToneColours>> = {
     warning: { color: '#874d00', background: '#fffbe6', border: '#ffd666' },
     error: { color: '#a8071a', background: '#fff1f0', border: '#ff7875' },
     purple: { color: '#391085', background: '#f9f0ff', border: '#b37feb' },
+    teal: { color: '#00474f', background: '#e6fffb', border: '#5cdbd3' },
   },
   dark: {
     default: { color: '#e6e6e6', background: '#1f1f1f', border: '#595959' },
@@ -31,6 +33,7 @@ export const TAG_TONES: Record<ThemeMode, Record<Tone, ToneColours>> = {
     warning: { color: '#ffd666', background: '#2b2111', border: '#594214' },
     error: { color: '#ffa39e', background: '#2a1215', border: '#58181c' },
     purple: { color: '#d3adf7', background: '#1a1325', border: '#3e2069' },
+    teal: { color: '#87e8de', background: '#112123', border: '#13524f' },
   },
   high_contrast: {
     default: { color: '#000000', background: '#ffffff', border: '#000000' },
@@ -39,6 +42,7 @@ export const TAG_TONES: Record<ThemeMode, Record<Tone, ToneColours>> = {
     warning: { color: '#613400', background: '#ffffff', border: '#613400' },
     error: { color: '#820014', background: '#ffffff', border: '#820014' },
     purple: { color: '#22075e', background: '#ffffff', border: '#22075e' },
+    teal: { color: '#002329', background: '#ffffff', border: '#002329' },
   },
 };
 

@@ -34,7 +34,8 @@ import {
   type DashboardFilters,
   type DashboardWidget,
 } from '@supportx/api-client';
-import { useLabels } from '@supportx/labels';
+import { useIsolate, useLabels } from '@supportx/labels';
+import { useDateTime } from '@supportx/ui';
 import { useRealtimeStatus } from '@supportx/realtime';
 
 import { DrillDrawer, type Drill } from '../reports/DrillDrawer';
@@ -54,6 +55,7 @@ import {
   type Body,
   type Place,
 } from './layout';
+import { DashboardFreshness } from './DashboardFreshness';
 import { Widget } from './Widget';
 
 const DAYS = [7, 30, 90, 365] as const;
@@ -77,6 +79,8 @@ export function DashboardView({
   onCancel: () => void;
 }) {
   const t = useLabels();
+  const dates = useDateTime();
+  const isolateTime = useIsolate();
   const session = useSession().data;
   const library = useReportLibrary();
   const entity = useReportEntity('incident');
@@ -214,169 +218,194 @@ export function DashboardView({
   };
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
-      <Flex wrap gap={8} align="center">
-        <Select
-          allowClear
-          style={{ minWidth: 180 }}
-          aria-label={t('dashboards.filter_site_id')}
-          placeholder={t('dashboards.all_sites')}
-          value={filters.site_id ?? undefined}
-          onChange={(value?: string) => {
-            setFilters({ ...filters, site_id: value ?? null });
-          }}
-          options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
-          data-testid="dashboard-filter-site"
-        />
-        <Select
-          allowClear
-          style={{ minWidth: 180 }}
-          aria-label={t('dashboards.filter_group_id')}
-          placeholder={t('dashboards.all_groups')}
-          value={filters.group_id ?? undefined}
-          onChange={(value?: string) => {
-            setFilters({ ...filters, group_id: value ?? null });
-          }}
-          options={(groups.data ?? []).map((g) => ({ value: g.id, label: g.name }))}
-          data-testid="dashboard-filter-group"
-        />
-        <Select
-          allowClear
-          style={{ minWidth: 160 }}
-          aria-label={t('dashboards.filter_days')}
-          placeholder={t('dashboards.any_time')}
-          value={filters.days ?? undefined}
-          onChange={(value?: number) => {
-            setFilters({ ...filters, days: value ?? null });
-          }}
-          options={DAYS.map((d) => ({ value: d, label: t('dashboards.last_days', { count: d }) }))}
-          data-testid="dashboard-filter-days"
-        />
-        {status !== 'connected' && (
-          // The live connection is down: numbers refresh on a timer meanwhile (REQ-DSH-017).
-          <Tag color="warning" data-testid="dashboard-connection">
-            {t(`dashboards.connection_${status === 'polling' ? 'polling' : 'reconnecting'}`)}
-          </Tag>
-        )}
-        <Typography.Text type="secondary">{t('reports.scope_note')}</Typography.Text>
-      </Flex>
-      {editing && (
-        <Alert
-          type="info"
-          showIcon
-          message={t('dashboards.editing')}
-          description={t('dashboards.editing_hint')}
-          action={
-            <Space wrap>
-              <AddWidget
-                taken={draft.widgets.map((w) => w.id)}
-                below={Math.max(0, ...draft.widgets.map((w) => w.place.y + w.place.h))}
-                onAdd={(widget) => {
-                  change({ ...draft, widgets: [...draft.widgets, widget] });
+    <DashboardFreshness>
+      {(latest) => (
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Flex wrap gap={8} align="center">
+            <Select
+              allowClear
+              style={{ minWidth: 180 }}
+              aria-label={t('dashboards.filter_site_id')}
+              placeholder={t('dashboards.all_sites')}
+              value={filters.site_id ?? undefined}
+              onChange={(value?: string) => {
+                setFilters({ ...filters, site_id: value ?? null });
+              }}
+              options={(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
+              data-testid="dashboard-filter-site"
+            />
+            <Select
+              allowClear
+              style={{ minWidth: 180 }}
+              aria-label={t('dashboards.filter_group_id')}
+              placeholder={t('dashboards.all_groups')}
+              value={filters.group_id ?? undefined}
+              onChange={(value?: string) => {
+                setFilters({ ...filters, group_id: value ?? null });
+              }}
+              options={(groups.data ?? []).map((g) => ({ value: g.id, label: g.name }))}
+              data-testid="dashboard-filter-group"
+            />
+            <Select
+              allowClear
+              style={{ minWidth: 160 }}
+              aria-label={t('dashboards.filter_days')}
+              placeholder={t('dashboards.any_time')}
+              value={filters.days ?? undefined}
+              onChange={(value?: number) => {
+                setFilters({ ...filters, days: value ?? null });
+              }}
+              options={DAYS.map((d) => ({
+                value: d,
+                label: t('dashboards.last_days', { count: d }),
+              }))}
+              data-testid="dashboard-filter-days"
+            />
+            {/* How fresh the figures are, once for the dashboard (R5-UX-1); a widget that is behind
+            still says its own time. */}
+            {latest !== null && (
+              <Typography.Text
+                type="secondary"
+                style={{ fontSize: 12 }}
+                title={`${dates.formatExact(latest.at)} (${latest.zone})`}
+                data-testid="dashboard-as-of"
+              >
+                {t('reports.as_of', {
+                  time: isolateTime(
+                    dates.isToday(latest.at)
+                      ? dates.formatTime(latest.at)
+                      : dates.format(latest.at),
+                  ),
+                })}
+              </Typography.Text>
+            )}
+            {status !== 'connected' && (
+              // The live connection is down: numbers refresh on a timer meanwhile (REQ-DSH-017).
+              <Tag color="warning" data-testid="dashboard-connection">
+                {t(`dashboards.connection_${status === 'polling' ? 'polling' : 'reconnecting'}`)}
+              </Tag>
+            )}
+            <Typography.Text type="secondary">{t('reports.scope_note')}</Typography.Text>
+          </Flex>
+          {editing && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('dashboards.editing')}
+              description={t('dashboards.editing_hint')}
+              action={
+                <Space wrap>
+                  <AddWidget
+                    taken={draft.widgets.map((w) => w.id)}
+                    below={Math.max(0, ...draft.widgets.map((w) => w.place.y + w.place.h))}
+                    onAdd={(widget) => {
+                      change({ ...draft, widgets: [...draft.widgets, widget] });
+                    }}
+                  />
+                  <Button
+                    disabled={history.length === 0}
+                    onClick={() => {
+                      setDraft(history.at(-1) ?? draft);
+                      setHistory((past) => past.slice(0, -1));
+                    }}
+                    data-testid="dashboard-undo"
+                  >
+                    {t('dashboards.undo')}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setDraft(saved);
+                      setHistory([]);
+                      onCancel();
+                    }}
+                  >
+                    {t('reports.cancel')}
+                  </Button>
+                  <Button
+                    type="primary"
+                    onClick={() => {
+                      onDone(draft);
+                      setHistory([]);
+                    }}
+                    data-testid="dashboard-done"
+                  >
+                    {t('dashboards.done')}
+                  </Button>
+                </Space>
+              }
+            />
+          )}
+          {body.widgets.length === 0 && (
+            // Already editing: point at Add widget, not at Edit (QA10-P4-21).
+            <Typography.Paragraph type="secondary">
+              {t(editing ? 'dashboards.empty_editing' : 'dashboards.empty')}
+            </Typography.Paragraph>
+          )}
+          {editing && !narrow ? (
+            // Edit mode: free-form drag and resize, loaded only now (D-110); the keyboard buttons
+            // stay on every widget (REQ-DSH-019 AC2).
+            <Suspense fallback={<Spin />}>
+              <FreeGrid
+                widgets={body.widgets}
+                rtl={direction === 'rtl'}
+                render={(widget) => renderWidget(widget, true)}
+                onPlaces={(places) => {
+                  const moved = draft.widgets.map((w) => ({
+                    ...w,
+                    place: places.get(w.id) ?? w.place,
+                  }));
+                  if (JSON.stringify(moved) !== JSON.stringify(draft.widgets)) {
+                    change({ ...draft, widgets: moved });
+                  }
                 }}
               />
-              <Button
-                disabled={history.length === 0}
-                onClick={() => {
-                  setDraft(history.at(-1) ?? draft);
-                  setHistory((past) => past.slice(0, -1));
-                }}
-                data-testid="dashboard-undo"
-              >
-                {t('dashboards.undo')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setDraft(saved);
-                  setHistory([]);
-                  onCancel();
-                }}
-              >
-                {t('reports.cancel')}
-              </Button>
-              <Button
-                type="primary"
-                onClick={() => {
-                  onDone(draft);
-                  setHistory([]);
-                }}
-                data-testid="dashboard-done"
-              >
-                {t('dashboards.done')}
-              </Button>
-            </Space>
-          }
-        />
-      )}
-      {body.widgets.length === 0 && (
-        // Already editing: point at Add widget, not at Edit (QA10-P4-21).
-        <Typography.Paragraph type="secondary">
-          {t(editing ? 'dashboards.empty_editing' : 'dashboards.empty')}
-        </Typography.Paragraph>
-      )}
-      {editing && !narrow ? (
-        // Edit mode: free-form drag and resize, loaded only now (D-110); the keyboard buttons
-        // stay on every widget (REQ-DSH-019 AC2).
-        <Suspense fallback={<Spin />}>
-          <FreeGrid
-            widgets={body.widgets}
-            rtl={direction === 'rtl'}
-            render={(widget) => renderWidget(widget, true)}
-            onPlaces={(places) => {
-              const moved = draft.widgets.map((w) => ({
-                ...w,
-                place: places.get(w.id) ?? w.place,
-              }));
-              if (JSON.stringify(moved) !== JSON.stringify(draft.widgets)) {
-                change({ ...draft, widgets: moved });
+            </Suspense>
+          ) : (
+            <div
+              // A 12-column grid; in right to left the columns start on the right (CSS grid follows
+              // the page direction). Narrow screens stack the widgets in reading order (REQ-DSH-019
+              // AC4); editing there uses the buttons.
+              style={
+                narrow
+                  ? { display: 'flex', flexDirection: 'column', gap: 12 }
+                  : {
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${String(COLUMNS)}, minmax(0, 1fr))`,
+                      gridAutoRows: ROW_PX,
+                      gap: 12,
+                    }
               }
+              data-testid="dashboard-grid"
+            >
+              {ordered.map((widget) => {
+                const p = widget.place;
+                return (
+                  <div
+                    key={widget.id}
+                    style={
+                      narrow
+                        ? { height: p.h * ROW_PX }
+                        : {
+                            gridColumn: `${String(p.x + 1)} / span ${String(p.w)}`,
+                            gridRow: `${String(p.y + 1)} / span ${String(p.h)}`,
+                            minWidth: 0,
+                          }
+                    }
+                  >
+                    {renderWidget(widget, false)}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <DrillDrawer
+            drill={drill}
+            onClose={() => {
+              setDrill(null);
             }}
           />
-        </Suspense>
-      ) : (
-        <div
-          // A 12-column grid; in right to left the columns start on the right (CSS grid follows
-          // the page direction). Narrow screens stack the widgets in reading order (REQ-DSH-019
-          // AC4); editing there uses the buttons.
-          style={
-            narrow
-              ? { display: 'flex', flexDirection: 'column', gap: 12 }
-              : {
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${String(COLUMNS)}, minmax(0, 1fr))`,
-                  gridAutoRows: ROW_PX,
-                  gap: 12,
-                }
-          }
-          data-testid="dashboard-grid"
-        >
-          {ordered.map((widget) => {
-            const p = widget.place;
-            return (
-              <div
-                key={widget.id}
-                style={
-                  narrow
-                    ? { height: p.h * ROW_PX }
-                    : {
-                        gridColumn: `${String(p.x + 1)} / span ${String(p.w)}`,
-                        gridRow: `${String(p.y + 1)} / span ${String(p.h)}`,
-                        minWidth: 0,
-                      }
-                }
-              >
-                {renderWidget(widget, false)}
-              </div>
-            );
-          })}
-        </div>
+        </Space>
       )}
-      <DrillDrawer
-        drill={drill}
-        onClose={() => {
-          setDrill(null);
-        }}
-      />
-    </Space>
+    </DashboardFreshness>
   );
 }

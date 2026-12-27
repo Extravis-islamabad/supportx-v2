@@ -15,6 +15,7 @@ export * from './board';
 export * from './brand';
 export * from './dates';
 export { AppearanceControls } from './AppearanceControls';
+export { EmptyState } from './EmptyState';
 export { EmptyText } from './EmptyText';
 export { AiNotice } from './AiNotice';
 export { loadedEmpty } from './loadedEmpty';
@@ -82,3 +83,13 @@ export {
 export { ChannelIcon, ChannelTag, type ChannelIconProps } from './workItems/ChannelIcon';
 export { CHANNEL_LOOKS } from './workItems/channelLooks';
 export * from './catalog';
+export { NotificationBell, type NotificationBellProps } from './notifications/NotificationBell';
+export { usePersonalAppearance } from './personalAppearance';
+export * from './mobile';
+export {
+  PRIORITY_TOKENS,
+  REPORT_INKS,
+  SEMANTIC_TOKENS,
+  STATUS_FALLBACK_COLOUR,
+  type Pattern,
+} from './tokens/semantic';

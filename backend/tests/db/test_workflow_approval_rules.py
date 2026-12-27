@@ -3,7 +3,8 @@
 - The D-146 chair breaks an exact majority split on a workflow's level, but only a chair who
   may: active, not the record's requester (or the person it is for), not in its segregated
   roles. Otherwise there is no chair and the split rejects (lane A's review).
-- Segregation of duties (REQ-CHG-039) holds on a workflow's approval as on a stage's: a change's
+- Segregation of duties (partial REQ-CHG-039) holds on a workflow's approval as on a stage's: a
+change's
   implementer is refused; under strict, every member of an implementing group (lane B's review).
 
 Cast (tests/db/test_incidents_api.py): tech_a in GA, tech_b in GB, tech_c in both.
@@ -162,7 +163,7 @@ async def _change_asking(world: World, org: Org, person: uuid.UUID) -> str:
     return str(change["id"])
 
 
-async def test_req_chg_039_a_change_s_implementer_may_not_approve_its_workflow_approval(
+async def test_a_change_s_implementer_may_not_approve_its_workflow_approval(
     world: World,
 ) -> None:
     a = world.a
@@ -183,7 +184,7 @@ async def test_req_chg_039_a_change_s_implementer_may_not_approve_its_workflow_a
     assert refused.json()["code"] == "approval_segregation"
 
 
-async def test_req_chg_039_strict_bars_the_implementing_group_on_a_workflow_approval(
+async def test_strict_bars_the_implementing_group_on_a_workflow_approval(
     world: World,
 ) -> None:
     a = world.a

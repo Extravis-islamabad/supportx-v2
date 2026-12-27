@@ -169,6 +169,13 @@ indexWorker:
 # - else `address`: the frontend (host:port) of a Temporal the installation runs itself.
 # - neither: no Temporal. The SLA safety net fires every warning, breach and escalation up to two
 #   minutes late (D-115 D5), and the workflow sweep wakes due timers within a minute.
+# The cluster's DNS domain. In-cluster addresses are written fully qualified with a trailing dot
+# (<svc>.<ns>.svc.<clusterDomain>.) so a client never walks the pod's search list (ndots:5):
+# the last search entry is the node's own domain, forwarded upstream, and on an air-gapped node
+# every such lookup waits the forward timeout (PLAT-flake-2). CoreDNS forwarding is left alone:
+# sites forward to their own internal DNS.
+clusterDomain: cluster.local
+
 temporal:
   address: ""
   namespace: supportx
@@ -368,6 +375,22 @@ objectStorage:
 geoip:
   existingClaim: ""                 # a ReadOnlyMany/ReadWriteMany claim holding the file
   file: dbip-city-lite.mmdb         # its name on that volume
+
+# Folder pickup (D-248; ADR-059 "Folder pickup"): import sources read CSV/Excel files that arrive
+# in folders on the server (a share mounted on the node, no inbound internet). Only the operator
+# lists the folders, each bound to one tenant; a tenant picks a folder by name and never sees a
+# path. The volume is mounted only into the consumers worker (the API never touches it),
+# read-only unless `archive` is on, at /var/lib/supportx/pickup. Nothing listed: nothing offered.
+importPickup:
+  folders: []                       # [{name: "EPM exports", tenant: "<tenant UUID>", path: "bank/epm"}]
+  # hostPath is one node's folder: on several nodes (HA) the consumers pod may run where it is
+  # not, so use existingClaim there (a ReadOnlyMany/ReadWriteMany claim), or pin the consumers
+  # worker to the node holding the share.
+  hostPath: ""                      # a node folder (k3s single node: the mounted share)
+  existingClaim: ""                 # or a PersistentVolumeClaim holding the folders
+  settleSeconds: 60                 # a file younger than this may still be written
+  perDay: 50                        # files imported per source per day
+  archive: false                    # true: imported files move to .archive/<day>/ (mounts read-write)
 
 files:
   # Files wait as "scanning" until a scanner has checked them. Off only knowingly: files are then
@@ -691,6 +714,11 @@ multiTenant: false
 directory:
   ldap:
     enabled: false
+
+# Release flags (ADR-058): which unfinished work is shown yet, {code: true|false}. Codes come
+# from the registry (app/shared/release_flags); an unknown code is ignored. Never licensing: the
+# licence still says what the edition includes. Changing one means an API restart.
+releaseFlags: {}
 
 # Outgoing mail (WP-039, D-089 D3, D-099): the one place mail is configured. SupportX sends
 # through it, and the keycloak-identity Job writes the same server into Keycloak's realm (password

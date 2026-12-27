@@ -57,15 +57,15 @@ const MANAGER = fakeSession(
   },
 );
 
-function api() {
+function api(job: typeof checked = checked) {
   const fake = consoleApi({
     me: MANAGER,
     routes: {
       'GET /api/v1/cmdb/ci-types': { body: { items: [] } },
       'GET /api/v1/cmdb/ci-states': { body: { items: [] } },
       'GET /api/v1/cmdb/cis': { body: { items: [], has_more: false, next_cursor: null } },
-      'POST /api/v1/cmdb/imports': { status: 201, body: { ...checked, status: 'queued' } },
-      [`GET /api/v1/cmdb/imports/${JOB}`]: { body: checked },
+      'POST /api/v1/cmdb/imports': { status: 201, body: { ...job, status: 'queued' } },
+      [`GET /api/v1/cmdb/imports/${JOB}`]: { body: job },
     },
   });
   restore = fake.restore;
@@ -107,5 +107,23 @@ describe('CMDB › importing CIs and relationships', () => {
     const download = within(drawer).getByTestId('ci-import-download-problems');
     expect(download.getAttribute('href')).toBe(`/api/v1/cmdb/imports/${JOB}/problems?language=en`);
     expect(within(drawer).getByTestId('ci-import-run')).toBeTruthy();
+  });
+
+  it('R5-11: nothing would be added or changed, so "Import for real" waits and says why', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api({ ...checked, created_count: 0, updated_count: 0, failed_count: 3 });
+    window.history.pushState({}, '', '/cmdb');
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('cmdb-import'));
+    const drawer = await screen.findByTestId('ci-import-drawer');
+    const kind = within(drawer).getByTestId('ci-import-kind');
+    fireEvent.mouseDown(kind.querySelector('input') ?? kind);
+    fireEvent.click(await screen.findByText('Relationships'));
+    const file = new File(['1'], 'links.csv', { type: 'text/csv' });
+    fireEvent.change(within(drawer).getByTestId('ci-import-file'), { target: { files: [file] } });
+    fireEvent.click(within(drawer).getByTestId('ci-import-check'));
+    await within(drawer).findByTestId('ci-import-would');
+    const run = within(drawer).getByTestId('ci-import-run');
+    expect((run.closest('button') ?? run).hasAttribute('disabled')).toBe(true);
   });
 });

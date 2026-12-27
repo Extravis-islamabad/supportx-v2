@@ -39,6 +39,15 @@
   "sites.view": [
    "all"
   ],
+  "software.manage": [
+   "all"
+  ],
+  "software.reveal_keys": [
+   "all"
+  ],
+  "software.view": [
+   "all"
+  ],
   "users.view": [
    "all"
   ]
@@ -81,6 +90,15 @@
    "own"
   ],
   "sites.view": [
+   "all"
+  ],
+  "software.manage": [
+   "all"
+  ],
+  "software.reveal_keys": [
+   "all"
+  ],
+  "software.view": [
    "all"
   ],
   "users.view": [
@@ -2068,6 +2086,9 @@
   "cmdb.view": [
    "all"
   ],
+  "contracts.view": [
+   "all"
+  ],
   "dashboards.create": [
    "own"
   ],
@@ -2288,6 +2309,9 @@
    "all"
   ],
   "sla.view": [
+   "all"
+  ],
+  "software.view": [
    "all"
   ],
   "users.view": [
@@ -2361,6 +2385,9 @@
   "cmdb.view": [
    "all"
   ],
+  "contracts.view": [
+   "all"
+  ],
   "dashboards.create": [
    "own"
   ],
@@ -2583,6 +2610,9 @@
   "sla.view": [
    "all"
   ],
+  "software.view": [
+   "all"
+  ],
   "users.view": [
    "all"
   ],
@@ -2649,6 +2679,9 @@
    "all"
   ],
   "cmdb.view": [
+   "all"
+  ],
+  "contracts.view": [
    "all"
   ],
   "dashboards.create": [
@@ -2859,6 +2892,9 @@
    "all"
   ],
   "sla.view": [
+   "all"
+  ],
+  "software.view": [
    "all"
   ],
   "users.view": [
@@ -2929,6 +2965,9 @@
   "cmdb.view": [
    "all"
   ],
+  "contracts.view": [
+   "all"
+  ],
   "dashboards.create": [
    "own"
   ],
@@ -3137,6 +3176,9 @@
    "all"
   ],
   "sla.view": [
+   "all"
+  ],
+  "software.view": [
    "all"
   ],
   "users.view": [

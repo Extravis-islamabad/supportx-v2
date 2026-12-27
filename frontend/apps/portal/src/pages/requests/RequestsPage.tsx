@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Flex, Input, List, Segmented, Select, Typography } from 'antd';
+import { Button, Card, Flex, Grid, Input, List, Segmented, Select, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -13,7 +13,9 @@ import {
 import { usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, useDateTime, useLabel } from '@supportx/ui';
 
+import { MyRequestsHeader } from './MyRequestsHeader';
 import { PortalStatusTag } from './PortalStatusTag';
+import { RequestTable } from './RequestTable';
 
 // Every page of "My requests", whatever the filters (§8.3).
 const LIST = [...portalKeys.all, 'list'] as const;
@@ -32,6 +34,8 @@ export function RequestsPage() {
   const navigate = useNavigate();
   const { relative, format } = useDateTime();
   const queryClient = useQueryClient();
+  // R-07: the console's table on a wide screen, the cards on a phone.
+  const wide = Grid.useBreakpoint().md === true;
   const [state, setState] = useState<PortalState | 'all'>('open');
   const [reach, setReach] = useState<PortalReach | undefined>(undefined);
   const [search, setSearch] = useState('');
@@ -54,20 +58,19 @@ export function RequestsPage() {
 
   return (
     <Flex vertical gap={16}>
-      <Flex align="center" justify="space-between" gap={12} wrap>
-        <Typography.Title level={1} style={{ margin: 0 }}>
-          {t('nav.my_requests')}
-        </Typography.Title>
-        <Button
-          type="primary"
-          size="large"
-          icon={<PlusOutlined />}
-          onClick={() => void navigate('/requests/new')}
-          data-testid="portal-report"
-        >
-          {t('portal.report.open')}
-        </Button>
-      </Flex>
+      <MyRequestsHeader
+        action={
+          <Button
+            type="primary"
+            size="large"
+            icon={<PlusOutlined />}
+            onClick={() => void navigate('/requests/new')}
+            data-testid="portal-report"
+          >
+            {t('portal.report.open')}
+          </Button>
+        }
+      />
       <Flex gap={8} wrap align="center">
         <Segmented
           value={state}
@@ -110,45 +113,67 @@ export function RequestsPage() {
           data-testid="portal-requests-search"
         />
       </Flex>
-      <List
-        loading={page.isLoading}
-        dataSource={items}
-        locale={{ emptyText: <EmptyText>{t('portal.requests.empty')}</EmptyText> }}
-        data-testid="portal-requests"
-        renderItem={(item) => (
-          <List.Item key={item.id} style={{ paddingInline: 0 }}>
-            <Card
-              size="small"
-              style={{ width: '100%' }}
-              data-testid={`portal-request-${item.display_id}`}
-            >
-              <Flex vertical gap={4}>
-                <Flex justify="space-between" gap={8} wrap align="center">
-                  <Link
-                    to={`/requests/${item.id}`}
-                    style={{
-                      fontWeight: 600,
-                      minHeight: 44,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span dir="ltr">{item.display_id}</span>
-                    <span style={{ marginInlineStart: 8 }}>{item.subject}</span>
-                  </Link>
-                  <PortalStatusTag status={item.portal_status} />
+      {wide ? (
+        <RequestTable
+          rows={items}
+          loading={page.isLoading}
+          linkTo={(item) => `/requests/${item.id}`}
+          below={(item) =>
+            item.reach !== 'own' && (
+              <Typography.Text type="secondary" style={{ display: 'block' }}>
+                {t(`portal_reach.${item.reach}`)}
+              </Typography.Text>
+            )
+          }
+          empty={<EmptyText>{t('portal.requests.empty')}</EmptyText>}
+          testId="portal-requests"
+          rowTestId={(item) => `portal-request-${item.display_id}`}
+        />
+      ) : (
+        <List
+          loading={page.isLoading}
+          dataSource={items}
+          locale={{ emptyText: <EmptyText>{t('portal.requests.empty')}</EmptyText> }}
+          data-testid="portal-requests"
+          renderItem={(item) => (
+            <List.Item key={item.id} style={{ paddingInline: 0 }}>
+              <Card
+                size="small"
+                style={{ width: '100%' }}
+                data-testid={`portal-request-${item.display_id}`}
+              >
+                <Flex vertical gap={4}>
+                  <Flex justify="space-between" gap={8} wrap align="center">
+                    <Link
+                      to={`/requests/${item.id}`}
+                      style={{
+                        fontWeight: 600,
+                        minHeight: 44,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span dir="ltr">{item.display_id}</span>
+                      <span style={{ marginInlineStart: 8 }}>{item.subject}</span>
+                    </Link>
+                    <PortalStatusTag status={item.portal_status} />
+                  </Flex>
+                  <Typography.Text type="secondary">
+                    <time dateTime={item.created_at} title={format(item.created_at)}>
+                      {t('portal.requests.raised', { when: relative(item.created_at) })}
+                    </time>
+                    {' · '}
+                    <time dateTime={item.updated_at} title={format(item.updated_at)}>
+                      {t('portal.requests.updated', { when: relative(item.updated_at) })}
+                    </time>
+                    {item.reach !== 'own' && <> · {t(`portal_reach.${item.reach}`)}</>}
+                  </Typography.Text>
                 </Flex>
-                <Typography.Text type="secondary">
-                  <time dateTime={item.updated_at} title={format(item.updated_at)}>
-                    {t('portal.requests.updated', { when: relative(item.updated_at) })}
-                  </time>
-                  {item.reach !== 'own' && <> · {t(`portal_reach.${item.reach}`)}</>}
-                </Typography.Text>
-              </Flex>
-            </Card>
-          </List.Item>
-        )}
-      />
+              </Card>
+            </List.Item>
+          )}
+        />
+      )}
       {page.hasNextPage && (
         <Button
           size="large"

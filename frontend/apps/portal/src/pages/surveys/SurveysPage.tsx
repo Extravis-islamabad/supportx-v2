@@ -6,10 +6,11 @@ import { surveyKeys, useAnswerSurvey, usePendingSurveys } from '@supportx/api-cl
 import { refreshQueries, usePersonalChannel } from '@supportx/realtime';
 import { EmptyText, reportError, useAppearance, useDateTime, useLabel } from '@supportx/ui';
 
+import { MY_SURVEYS_CHANGED } from '../../portalEvents';
 import { SurveyForm } from './SurveyForm';
 
 // Sent on your own channel when a survey is sent to you or one of yours is answered.
-export const MY_SURVEYS_CHANGED = 'work_items.my_surveys_changed';
+export { MY_SURVEYS_CHANGED } from '../../portalEvents';
 
 /**
  * Your surveys (survey engine SV2c; REQ-PRT-012, ADM-076): the open ones, each answerable here,
@@ -23,7 +24,8 @@ export function SurveysPage() {
   const queryClient = useQueryClient();
   const found = usePendingSurveys(locale);
   const answer = useAnswerSurvey();
-  const [thanked, setThanked] = useState<string>();
+  // The answered survey's own thanks (ADM-072), kept here: its card leaves the list once answered.
+  const [thanked, setThanked] = useState<{ id: string; text: string }>();
   usePersonalChannel(
     (event) => {
       if (event.type === MY_SURVEYS_CHANGED) refreshQueries(queryClient, surveyKeys.all);
@@ -42,7 +44,12 @@ export function SurveysPage() {
       </Typography.Paragraph>
       {thanked !== undefined && (
         <div data-testid="portal-survey-thanks">
-          <Result status="success" title={t('portal.surveys.thanks')} />
+          <Result
+            status="success"
+            title={
+              thanked.text.trim() !== '' ? <bdi>{thanked.text}</bdi> : t('portal.surveys.thanks')
+            }
+          />
         </div>
       )}
       {found.isLoading ? (
@@ -70,10 +77,10 @@ export function SurveysPage() {
               error={answer.variables?.inviteId === row.invite_id ? answer.error : null}
               onSend={(answers) => {
                 answer.mutate(
-                  { inviteId: row.invite_id, answers },
+                  { inviteId: row.invite_id, answers, language: locale },
                   {
                     onSuccess: () => {
-                      setThanked(row.invite_id);
+                      setThanked({ id: row.invite_id, text: row.survey.thanks });
                     },
                   },
                 );

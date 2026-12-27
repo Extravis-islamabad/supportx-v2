@@ -105,4 +105,42 @@ describe('Admin › CMDB › Configuration item triggers (WP-053 S5d)', () => {
     const listed = fake.find('GET', '/api/v1/automation/triggers');
     expect(listed[0]?.url.searchParams.get('record_type')).toBe('cmdb_ci');
   });
+
+  it('R5-14: "Set a field" names CI fields and values in words, never codes', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api();
+    window.history.pushState({}, '', '/admin/cmdb');
+    render(<App />);
+    const block = await screen.findByTestId('cmdb-triggers');
+    fireEvent.click(await within(block).findByTestId('trigger-add'));
+    const kind = await screen.findByTestId('trigger-action-0-kind');
+    fireEvent.mouseDown(kind.querySelector('.ant-select-selector') ?? kind);
+    const set = (await screen.findAllByText('Set a field')).find(
+      (n) => n.closest('.ant-select-item-option') !== null,
+    );
+    if (set === undefined) throw new Error('no "Set a field" option');
+    fireEvent.click(set);
+    const field = await screen.findByTestId('trigger-action-0-field');
+    fireEvent.mouseDown(field.querySelector('.ant-select-selector') ?? field);
+    const options = () =>
+      [...document.querySelectorAll('.ant-select-item-option')].map((o) => o.textContent);
+    await waitFor(() => {
+      expect(options()).toContain('Criticality');
+    });
+    expect(options()).toContain('State');
+    // No option is a code or a humanised code ("State Id", "managed_by_group_id").
+    expect(options().filter((o) => /_|\bId\b/.test(o))).toEqual([]);
+    const criticality = [...document.querySelectorAll('.ant-select-item-option')].find(
+      (o) => o.textContent === 'Criticality',
+    );
+    if (!(criticality instanceof HTMLElement)) throw new Error('no Criticality option');
+    fireEvent.click(criticality);
+    const value = await screen.findByTestId('trigger-action-0-value');
+    expect(value.textContent).toContain('Choose a value');
+    fireEvent.mouseDown(value.querySelector('.ant-select-selector') ?? value);
+    await waitFor(() => {
+      expect(options()).toEqual(expect.arrayContaining(['High', 'Low']));
+    });
+    expect(options()).not.toContain('high');
+  });
 });

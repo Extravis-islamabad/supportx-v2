@@ -6,6 +6,7 @@ import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testin
 import { App } from '../../App';
 import { consoleApi } from '../../test/api';
 import { rememberTab } from './tabs';
+import { clickAction } from '../../test/actions';
 
 // WP-020e: tasks, worklogs and links on the record. Test names cite parity file 01 criteria.
 
@@ -54,6 +55,17 @@ function task(title: string, status: string, position: number) {
 describe('Incident parts (WP-020e)', () => {
   afterEach(() => {
     restore();
+  });
+
+  it('QA 12-14 R5-UX-17: with no tasks, only "No tasks yet" is said, never "Done: 0 of 0"', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'tasks');
+    api({ [`GET ${PATH}/tasks`]: { body: { items: [], done: 0, total: 0 } } });
+    render(<App />);
+    await screen.findByTestId('inc-tasks');
+    // The live region stays (the first task added is announced), saying nothing yet.
+    expect(screen.getByTestId('inc-tasks-count').textContent).toBe('');
+    expect(screen.queryByText(/Done: 0 of 0/)).toBeNull();
   });
 
   it('REQ-INC-072 AC1: the tasks tab says done over total; a task is added', async () => {
@@ -446,6 +458,51 @@ describe('Incident parts (WP-020e)', () => {
     expect(await screen.findByTestId('inc-link-PRB-4')).toBeDefined();
     expect(screen.queryByTestId('inc-link-delete-PRB-4')).toBeNull();
     expect(screen.getByTestId('inc-link-delete-INC-8')).toBeDefined();
+  });
+
+  it('VMQA-50: a change raised from the incident shows in its links, opening the change, no delete', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'links');
+    const CHG = '01900000-0000-7000-8000-0000000009c5';
+    api({
+      [`GET ${PATH}/links`]: {
+        body: [
+          {
+            id: 'l5',
+            kind: 'change_for',
+            relation: 'change_raised',
+            other_id: CHG,
+            other_type: 'change',
+            other_display_id: 'CHG-5',
+            other_subject: 'Replace the switch',
+            comment: null,
+            version: 1,
+            created_at: '2026-12-25T10:00:00Z',
+          },
+        ],
+      },
+    });
+    render(<App />);
+    const shown = await screen.findByTestId('inc-link-CHG-5');
+    expect(shown.textContent).toContain('Change raised');
+    expect(within(shown).getByRole('link').getAttribute('href')).toBe(`/changes/${CHG}`);
+    // The change's own link: removed from the change, never from here.
+    expect(screen.queryByTestId('inc-link-delete-CHG-5')).toBeNull();
+  });
+
+  it('VMQA-50: "Raise a change" from the incident opens the change form prefilled from it', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    api({
+      'GET /api/v1/changes/prefill': {
+        body: { from_record_id: ITEM.id, subject: ITEM.subject, description: null },
+      },
+    });
+    render(<App />);
+    await clickAction('inc-op-raise-change');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/changes/new');
+    });
+    expect(new URLSearchParams(window.location.search).get('from')).toBe(ITEM.id);
   });
 
   it('REQ-INC-071: the Time tab shows open and paused time, per status, in the hours it says', async () => {

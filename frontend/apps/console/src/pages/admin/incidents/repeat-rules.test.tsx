@@ -6,7 +6,7 @@ import { fakeIncidentCatalogue, fakeSession } from '@supportx/api-client/testing
 import { App } from '../../../App';
 import { consoleApi, fakeEntitlements } from '../../../test/api';
 
-// WP-044c D16 (REQ-PRB-068): Admin › Incidents › Repeated incidents.
+// WP-044c D16 (partial REQ-PRB-068): Admin › Incidents › Repeated incidents.
 
 let restore: () => void = () => undefined;
 afterEach(() => {
@@ -42,7 +42,7 @@ function open(routes: Record<string, unknown> = {}) {
 }
 
 describe('Repeated incidents (D16)', () => {
-  it('REQ-PRB-068: the default rule in words, and a new one is added', async () => {
+  it('partial REQ-PRB-068: the default rule in words, and a new one is added', async () => {
     const fake = open({ 'POST /api/v1/problem-repeats/rules': { status: 201, body: DEFAULT } });
     const table = await screen.findByTestId('repeat-rules');
     await waitFor(() => {

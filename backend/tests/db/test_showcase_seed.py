@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import dataclasses
 import json
 import uuid
 from collections import Counter
@@ -25,7 +26,9 @@ from tooling import db_testing
 from tooling import showcase_assets as assets
 from tooling import showcase_cmdb as cmdb
 from tooling import showcase_lane_a as lane_a
+from tooling import showcase_procurement as procurement
 from tooling import showcase_seed as seed
+from tooling import showcase_software as software
 
 # The whole showcase is seeded through the API: about 210 s in CI on a quiet runner (setup
 # included), more under load. The shards' 300 s per-test limit (ci.yml) would cut it off, so these
@@ -174,7 +177,18 @@ async def _without_a_manager(url: str) -> int:
     return found
 
 
-async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -> seed.Report:
+# The history step has its own test (test_showcase_history_seed.py): this file checks the rest
+# of the seed as it was, unchanged and quick.
+WITHOUT_HISTORY = dataclasses.replace(
+    seed.SHOWCASE, steps=seed.SHOWCASE.steps - {seed.Step.HISTORY}
+)
+
+
+async def _run(
+    database: db_testing.ThrowawayDatabase,
+    keycloak: FakeKeycloak,
+    profile: seed.Profile = WITHOUT_HISTORY,
+) -> seed.Report:
     settings = make_settings(
         database_url=database.app_url, migration_database_url=database.migrator_url
     )
@@ -185,7 +199,7 @@ async def _run(database: db_testing.ThrowawayDatabase, keycloak: FakeKeycloak) -
     async with httpx.AsyncClient(base_url="http://kc", transport=transport) as client:
         found = await seed.ensure_keycloak(client, target)
     report.keycloak = found.made
-    await seed.fill(settings, found.subjects, report)
+    await seed.fill(settings, found.subjects, report, profile=profile)
     report.backdated = await seed.backdate(database.migrator_url, report.made)  # step 5
     report.sla_from_creation = await seed.sla_from_creation(  # step 6
         settings, seed.TENANT_ID, report.admin_id, report.without_sla
@@ -227,14 +241,24 @@ async def _by_hand(database: db_testing.ThrowawayDatabase) -> str:
 
 @dataclass(frozen=True)
 class SeedAssets:
-    """The seed's assets as the database has them (lane B's section, tooling/showcase_assets)."""
+    """The seed's assets as the database has them (lane B's section, tooling/showcase_assets).
 
-    holders: dict[str, str | None]  # tag -> "user <email>", "department <name>", "asset <tag>"
+    Keyed by the seed's ref ("SX-LAP-001"), found by serial: the tags are the server's (VMQA-33).
+    """
+
+    holders: dict[str, str | None]  # ref -> "user <email>", "department <name>", "asset <ref>"
     versions: dict[str, int]
     trashed: set[str]
-    loans: dict[str, str]  # tag of an asset out on an open loan -> the borrower's e-mail
-    groups: dict[str, set[str]]  # static group name -> its members' tags
+    loans: dict[str, str]  # ref of an asset out on an open loan -> the borrower's e-mail
+    groups: dict[str, set[str]]  # static group name -> its members' refs
     products: set[str]
+    tags: dict[str, str]  # ref -> the tag the server gave it
+    lives: dict[str, int | None]  # product name -> its default useful life (VMQA-81)
+
+
+# The seed's assets: fixed serial -> the seed's ref.
+REFS = {a.serial: a.ref for a in assets.ASSETS}
+SERIALS = {ref: serial for serial, ref in REFS.items()}
 
 
 async def _seed_assets(url: str) -> SeedAssets:
@@ -242,27 +266,33 @@ async def _seed_assets(url: str) -> SeedAssets:
     try:
         async with conn.transaction():
             await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(seed.TENANT_ID))
+            # VMQA-33: the seed's assets by their fixed serial, named by the seed's ref.
             rows = await conn.fetch(
-                "SELECT a.tag, a.version, a.deleted_at IS NOT NULL AS trashed, u.email,"
-                " d.name AS department, p.tag AS parent FROM assets a"
+                "SELECT a.serial_number AS serial, a.tag, a.version,"
+                " a.deleted_at IS NOT NULL AS trashed, u.email,"
+                " d.name AS department, p.serial_number AS parent FROM assets a"
                 " LEFT JOIN users u ON u.id = a.owner_user_id"
                 " LEFT JOIN departments d ON d.id = a.department_id"
                 " LEFT JOIN assets p ON p.id = a.parent_asset_id"
-                " WHERE a.tag LIKE 'SX-%'"
+                " WHERE a.serial_number = ANY($1::text[])",
+                list(REFS),
             )
             loans = await conn.fetch(
-                "SELECT a.tag, u.email FROM asset_loans l"
+                "SELECT a.serial_number AS serial, u.email FROM asset_loans l"
                 " JOIN asset_loan_items i ON i.loan_id = l.id AND i.returned_at IS NULL"
                 " JOIN assets a ON a.id = i.asset_id JOIN users u ON u.id = l.borrower_id"
-                " WHERE l.closed_at IS NULL"
+                " WHERE l.closed_at IS NULL AND a.serial_number = ANY($1::text[])",
+                list(REFS),
             )
             members = await conn.fetch(
-                "SELECT g.name, a.tag FROM asset_groups g"
+                "SELECT g.name, a.serial_number AS serial FROM asset_groups g"
                 " JOIN asset_group_members m ON m.group_id = g.id"
                 " JOIN assets a ON a.id = m.asset_id"
                 " WHERE g.kind = 'static' AND g.deleted_at IS NULL"
             )
-            products = await conn.fetch("SELECT name FROM asset_products WHERE deleted_at IS NULL")
+            products = await conn.fetch(
+                "SELECT name, useful_life_years FROM asset_products WHERE deleted_at IS NULL"
+            )
     finally:
         await conn.close()
 
@@ -271,30 +301,89 @@ async def _seed_assets(url: str) -> SeedAssets:
             return f"user {r['email']}"
         if r["department"]:
             return f"department {r['department']}"
-        return f"asset {r['parent']}" if r["parent"] else None
+        return f"asset {REFS.get(r['parent'], r['parent'])}" if r["parent"] else None
 
     groups: dict[str, set[str]] = {}
     for m in members:
-        groups.setdefault(m["name"], set()).add(m["tag"])
+        groups.setdefault(m["name"], set()).add(REFS.get(m["serial"], m["serial"]))
     return SeedAssets(
-        holders={r["tag"]: holder(r) for r in rows if not r["trashed"]},
-        versions={r["tag"]: r["version"] for r in rows},
-        trashed={r["tag"] for r in rows if r["trashed"]},
-        loans={r["tag"]: r["email"] for r in loans},
+        holders={REFS[r["serial"]]: holder(r) for r in rows if not r["trashed"]},
+        versions={REFS[r["serial"]]: r["version"] for r in rows},
+        trashed={REFS[r["serial"]] for r in rows if r["trashed"]},
+        loans={REFS[r["serial"]]: r["email"] for r in loans},
         groups=groups,
         products={r["name"] for r in products},
+        tags={REFS[r["serial"]]: r["tag"] for r in rows},
+        lives={r["name"]: r["useful_life_years"] for r in products},
     )
+
+
+async def _titles(url: str) -> dict[str, tuple[str, str]]:
+    """VMQA-85: the showcase's titles with their maker's and category's names."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        rows = await conn.fetch(
+            "SELECT t.name, m.name AS maker, c.name AS category FROM software_titles t"
+            " JOIN software_manufacturers m"
+            " ON m.tenant_id = t.tenant_id AND m.id = t.manufacturer_id"
+            " JOIN software_categories c ON c.tenant_id = t.tenant_id AND c.id = t.category_id"
+            " WHERE t.tenant_id = $1",
+            seed.TENANT_ID,
+        )
+    finally:
+        await conn.close()
+    return {r["name"]: (r["maker"], r["category"]) for r in rows}
+
+
+async def _covered(url: str) -> dict[str, set[str]]:
+    """VMQA-83: each showcase contract's covered assets, by serial number."""
+    conn = await asyncpg.connect(url)
+    try:
+        tenant = seed.TENANT_ID
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant))
+        rows = await conn.fetch(
+            "SELECT c.name, a.serial_number FROM contract_items i"
+            " JOIN contracts c ON c.tenant_id = i.tenant_id AND c.id = i.contract_id"
+            " JOIN assets a ON a.tenant_id = i.tenant_id AND a.id = i.item_id"
+            " WHERE i.tenant_id = $1 AND i.kind = 'asset'",
+            tenant,
+        )
+    finally:
+        await conn.close()
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        found.setdefault(row["name"], set()).add(row["serial_number"])
+    return found
 
 
 async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     """Lane B: assets to show (the visual matrix's asset screen), as the first run made them."""
-    # The products, the assets, three holders (a person, a department, the monitor's desktop),
-    # the loanable mark, the loan, the group and its three members.
-    assert first.assets == len(assets.PRODUCTS) + len(assets.ASSETS) + 3 + 1 + 1 + 1 + 3 == 22
+    # The types' tag patterns (VMQA-33), the products, the assets, three holders (a person, a
+    # department, the monitor's desktop), the loanable mark, the loan, the group and its members.
+    # BID-055 seeds: two cost centres (each asset is made charged to its own: no later save).
+    assert (
+        first.assets
+        == len(assets.TAG_PATTERNS)
+        + len(assets.PRODUCTS)
+        + len(assets.ASSETS)
+        + 3
+        + 1
+        + 1
+        + 1
+        + 3
+        + len(assets.SHOWCASE_COST_CENTRES)
+        == 29
+    )
     found = await _seed_assets(url)
     assert found.products == {p.name for p in assets.PRODUCTS} | {
         c.product.name for c in assets.CONSUMABLES
     }
+    # VMQA-81: every hardware product carries a useful life, so its assets depreciate.
+    assert {p.name: found.lives[p.name] for p in assets.PRODUCTS} == {
+        p.name: p.life_years for p in assets.PRODUCTS
+    }
+    assert all(p.life_years for p in assets.PRODUCTS)
     assert found.holders == {
         "SX-LAP-001": f"user {seed.REQUESTER.email}",
         "SX-DSK-001": f"department {assets.DEPARTMENT}",
@@ -309,6 +398,18 @@ async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
     assert found.groups == {assets.GROUP: set(assets.GROUP_MEMBERS)}
     assert found.trashed == set()
     assert found.versions["SX-PRN-001"] == assets.CREATED  # the seed's own, never saved again
+    # VMQA-33: the server numbered them by each type's own pattern, in the order they were made.
+    assert found.tags == {
+        "SX-LAP-001": "SX-LAP-1",
+        "SX-DSK-001": "SX-DSK-1",
+        "SX-MON-001": "SX-MON-1",
+        "SX-LAP-002": "SX-LAP-2",
+        "SX-LAP-003": "SX-LAP-3",
+        "SX-PHN-001": "SX-PHN-1",
+        "SX-PRN-001": "SX-PRN-1",
+        "SX-MON-002": "SX-MON-2",
+    }
+    assert first.asset_clashes == []
     return found
 
 
@@ -323,7 +424,7 @@ class SeedStock:
     lots: dict[str, tuple[str, int, date]]
     movements: dict[tuple[str, str], int]  # (product, kind) -> how many
     rules: dict[str, tuple[str, str]]  # product -> (site, minimum)
-    bookings: dict[str, tuple[str, str, datetime]]  # asset tag -> (borrower, status, starts at)
+    bookings: dict[str, tuple[str, str, datetime]]  # asset ref -> (borrower, status, starts at)
 
 
 def _qty(value: Any) -> str:  # noqa: ANN401 - asyncpg's Decimal
@@ -373,7 +474,7 @@ async def _seed_stock(url: str) -> SeedStock:
                 seed.TENANT_ID,
             )
             bookings = await conn.fetch(
-                "SELECT a.tag, u.email, b.status,"
+                "SELECT a.serial_number AS serial, u.email, b.status,"
                 # The stored start itself, not "days from now": the seed books 09:00 UTC on a
                 # day ahead, so a count from now() changed as the clock passed 09:00 between
                 # the reads before and after a re-run (flake, 2026-11-12, lane A's review).
@@ -390,7 +491,10 @@ async def _seed_stock(url: str) -> SeedStock:
         lots={r["name"]: (r["lot_number"], r["days"], r["expires_on"]) for r in lots},
         movements={(r["name"], r["kind"]): r["n"] for r in movements},
         rules={r["name"]: (r["site"], _qty(r["min_quantity"])) for r in rules},
-        bookings={r["tag"]: (r["email"], r["status"], r["starts_at"]) for r in bookings},
+        bookings={
+            REFS.get(r["serial"], r["serial"]): (r["email"], r["status"], r["starts_at"])
+            for r in bookings
+        },
     )
 
 
@@ -410,8 +514,8 @@ async def _seed_audit(url: str) -> tuple[str, int, list[str], int]:
             )
             scans = await conn.fetchval(
                 "SELECT count(*) FROM asset_scans s JOIN assets a ON a.id = s.asset_id"
-                " WHERE a.tag = $1",
-                assets.SCANNED,
+                " WHERE a.serial_number = $1",
+                SERIALS[assets.SCANNED],
             )
     finally:
         await conn.close()
@@ -505,7 +609,11 @@ async def _assets_by_hand(database: db_testing.ThrowawayDatabase) -> None:
     contexts = {admin: TenantContext(seed.TENANT_ID, admin, roles=frozenset(seed.ADMIN.roles))}
     async with seed.console_api(settings, contexts) as client:
         person = seed.Api(client, admin)  # its own helper: nothing it does is the seed's
-        tags = {a["tag"]: a for a in await person.all_pages("/api/v1/assets")}
+        tags = {
+            REFS[a["serial_number"]]: a
+            for a in await person.all_pages("/api/v1/assets")
+            if a.get("serial_number") in REFS
+        }
         laptop = tags["SX-LAP-001"]
         await person.call(
             "DELETE", f"/api/v1/assets/{laptop['id']}/holder", version=laptop["version"]
@@ -523,6 +631,21 @@ async def _assets_by_hand(database: db_testing.ThrowawayDatabase) -> None:
         )
         printer = tags["SX-PRN-001"]
         await person.call("DELETE", f"/api/v1/assets/{printer['id']}", version=printer["version"])
+        # VMQA-33: a laptop added by hand follows on from the seed's three (SX-LAP-4), never
+        # the tenant's AST-{n}, and the next run never takes it for one of its own.
+        laptops = await person.all_pages("/api/v1/assets/products")
+        product = next(p for p in laptops if p["name"] == assets.PRODUCTS[0].name)
+        added = await person.call(
+            "POST",
+            "/api/v1/assets",
+            json={
+                "name": "Hand-added laptop",
+                "product_id": product["id"],
+                "serial_number": "HAND-1",
+            },
+            idempotency=str(uuid.uuid4()),
+        )
+        assert added["tag"] == "SX-LAP-4"
 
 
 async def _times_of(url: str, record_id: str) -> tuple[Any, ...]:
@@ -718,6 +841,23 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
     # QA6-DATA-01: knowledge and releases to show, not empty modules.
     assert first.articles == len(seed.KB_ARTICLES) == 5
     assert first.releases == len(seed.RELEASES) == 2
+    assert first.po_numbering  # D-234: PO-YYYY-NNNN saved for the showcase
+    # VMQA-85: four categories, one maker, four titles, each title in its category.
+    kinds = [" ".join(line.split(" ", 2)[:2]) for line in first.software]
+    assert kinds.count("software category") == len(software.CATEGORIES)
+    assert kinds.count("software manufacturer") == 1
+    assert kinds.count("software title") == len(software.TITLES)
+    assert asyncio.run(_titles(database.migrator_url)) == {
+        t.name: (t.manufacturer, t.category) for t in software.TITLES
+    }
+    # WP-065's purchasing demo: two roles on their people, two vendors, four contracts, and
+    # (VMQA-83) the support and warranty contracts covering the seed's laptops.
+    made = [line.split(" ", 1)[0] for line in first.purchasing]
+    assert (made.count("role"), made.count("vendor"), made.count("contract")) == (2, 2, 4)
+    assert made.count("coverage") == 2
+    assert asyncio.run(_covered(database.migrator_url)) == {
+        c.name: set(c.covers) for c in procurement.CONTRACTS if c.covers
+    }
     found = asyncio.run(_first_assets(first, database.migrator_url))
     stock = asyncio.run(_first_stock(first, database))
     audit = _first_audit(first, database)
@@ -792,6 +932,9 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
         second.scans,
         second.cmdb,
     ) == ([], [], 0, False, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    assert not second.po_numbering  # already chosen: left as it is
+    assert second.purchasing == []  # roles, vendors and contracts found, none made again
+    assert second.software == []  # VMQA-85: categories, the maker and titles found by name
     assert asyncio.run(_seed_audit(database.migrator_url)) == audit
     assert second.backdated == 0  # nothing made now, so nothing moved
     assert asyncio.run(_seed_assets(database.migrator_url)) == found
@@ -828,6 +971,153 @@ def test_seed_assets_changed_by_hand_stay_as_the_person_left_them(
     assert (again.assets, again.stock) == (0, 0)
     assert asyncio.run(_seed_assets(database.migrator_url)) == by_hand
     assert asyncio.run(_seed_stock(database.migrator_url)) == stock  # the booking stays too
+
+
+async def _rule_watchers(url: str) -> list[list[str]]:
+    """VMQA-87: who each showcase minimum-stock rule tells, by e-mail."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        rules = await conn.fetch(
+            "SELECT notify_user_ids FROM asset_stock_rules"
+            " WHERE tenant_id = $1 AND deleted_at IS NULL",
+            seed.TENANT_ID,
+        )
+        emails = {
+            str(r["id"]): r["email"]
+            for r in await conn.fetch(
+                "SELECT id, email FROM users WHERE tenant_id = $1", seed.TENANT_ID
+            )
+        }
+    finally:
+        await conn.close()
+    # asyncpg hands JSONB back as its text.
+    lists = [json.loads(r["notify_user_ids"] or "[]") for r in rules]
+    return [sorted(emails[str(u)] for u in ids) for ids in lists]
+
+
+async def _set_rule_watchers(url: str, emails: list[str]) -> None:
+    """The rule's list as a person (or an older seed) left it (this test's own copy)."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        people = await conn.fetch(
+            "SELECT id FROM users WHERE tenant_id = $1 AND email = ANY($2::text[])",
+            seed.TENANT_ID,
+            emails,
+        )
+        await conn.execute(
+            "UPDATE asset_stock_rules SET notify_user_ids = $2::jsonb WHERE tenant_id = $1",
+            seed.TENANT_ID,
+            json.dumps([str(r["id"]) for r in people]),
+        )
+    finally:
+        await conn.close()
+
+
+def test_vmqa_87_low_stock_tells_the_asset_manager_and_never_overrides_a_person(
+    seeded_copy: tuple[db_testing.ThrowawayDatabase, FakeKeycloak],
+) -> None:
+    """The seed's rule tells the admin; an empty list is filled; a person's list stays."""
+    database, keycloak = seeded_copy
+    assert asyncio.run(_rule_watchers(database.migrator_url)) == [[seed.ADMIN.email]]
+    asyncio.run(_set_rule_watchers(database.migrator_url, []))  # as an older seed left it
+    again = asyncio.run(_run(database, keycloak))
+    assert again.stock == 1
+    assert asyncio.run(_rule_watchers(database.migrator_url)) == [[seed.ADMIN.email]]
+    asyncio.run(_set_rule_watchers(database.migrator_url, [seed.LEAD.email]))  # a person's
+    assert asyncio.run(_run(database, keycloak)).stock == 0
+    assert asyncio.run(_rule_watchers(database.migrator_url)) == [[seed.LEAD.email]]
+
+
+async def _charged(url: str) -> dict[str, str | None]:
+    """BID-055 seeds: each asset's cost centre code, by serial (the seed's and a person's own)."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        rows = await conn.fetch(
+            "SELECT a.serial_number, c.code FROM assets a"
+            " LEFT JOIN cost_centres c ON c.tenant_id = a.tenant_id AND c.id = a.cost_centre_id"
+            " WHERE a.tenant_id = $1 AND a.deleted_at IS NULL",
+            seed.TENANT_ID,
+        )
+    finally:
+        await conn.close()
+    return {r["serial_number"]: r["code"] for r in rows if r["serial_number"]}
+
+
+async def _costs_by_hand(database: db_testing.ThrowawayDatabase) -> None:
+    """A person charges the service desk workstation to finance, and adds an asset of their own."""
+    conn = await asyncpg.connect(database.migrator_url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        admin: uuid.UUID = await conn.fetchval(
+            "SELECT id FROM users WHERE email = $1", seed.ADMIN.email
+        )
+    finally:
+        await conn.close()
+    settings = make_settings(
+        database_url=database.app_url, migration_database_url=database.migrator_url
+    )
+    contexts = {admin: TenantContext(seed.TENANT_ID, admin, roles=frozenset(seed.ADMIN.roles))}
+    async with seed.console_api(settings, contexts) as client:
+        person = seed.Api(client, admin)  # its own helper: nothing it does is the seed's
+        centres = {
+            c["code"]: c["id"]
+            for c in await person.call("GET", "/api/v1/organization/cost-centres")
+        }
+        rows = {
+            a["serial_number"]: a
+            for a in await person.all_pages("/api/v1/assets")
+            if a.get("serial_number")
+        }
+        desk = rows[SERIALS["SX-DSK-001"]]
+        await person.call(
+            "PATCH",
+            f"/api/v1/assets/{desk['id']}",
+            json={"cost_centre_id": centres["SX-FIN"]},
+            version=desk["version"],
+        )
+        product = rows[SERIALS["SX-LAP-003"]]["product_id"]
+        await person.call(
+            "POST",
+            "/api/v1/assets",
+            json={"name": "Hand-made laptop", "product_id": product, "serial_number": "HAND-1"},
+            idempotency=str(uuid.uuid4()),
+        )
+
+
+async def _as_before_cost_centres(database: db_testing.ThrowawayDatabase, serial: str) -> None:
+    """A seed asset as a stack seeded before cost centres has it: none (this test's own copy)."""
+    conn = await asyncpg.connect(database.migrator_url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        await conn.execute(
+            "UPDATE assets SET cost_centre_id = NULL, cost_centre = NULL"
+            " WHERE tenant_id = $1 AND serial_number = $2",
+            seed.TENANT_ID,
+            serial,
+        )
+    finally:
+        await conn.close()
+
+
+def test_seed_cost_centres_fill_only_its_own_empty_assets_and_never_a_person_s(
+    seeded_copy: tuple[db_testing.ThrowawayDatabase, FakeKeycloak],
+) -> None:
+    """BID-055 seeds (the coordinator, 12-26): only an empty field, only the seed's own assets."""
+    database, keycloak = seeded_copy
+    first = asyncio.run(_charged(database.migrator_url))
+    assert {first[SERIALS[ref]] for ref in assets.CHARGED_TO} == {"SX-FIN"}
+    assert first[SERIALS["SX-DSK-001"]] == "SX-IT"
+    asyncio.run(_costs_by_hand(database))
+    asyncio.run(_as_before_cost_centres(database, SERIALS["SX-PHN-001"]))
+    again = asyncio.run(_run(database, keycloak))
+    assert again.assets == 1  # only the phone, seeded before cost centres, is filled
+    after = asyncio.run(_charged(database.migrator_url))
+    assert after[SERIALS["SX-PHN-001"]] == "SX-IT"
+    assert after[SERIALS["SX-DSK-001"]] == "SX-FIN"  # the person's choice stays
+    assert after["HAND-1"] is None  # a person's own asset is never the seed's to fill
 
 
 # --- step 6: SLAs from creation for incidents made before any SLA (Haider, 2026-11-09) --------

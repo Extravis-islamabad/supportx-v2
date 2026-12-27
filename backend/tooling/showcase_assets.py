@@ -2,7 +2,7 @@
 
 Called from tooling/showcase_seed.py's `fill`, through the public API as the showcase admin
 (P2), like tooling/showcase_lane_a.py. Products of the default product types; eight assets with
-fixed `SX-` tags and filled properties (one named in Arabic, one in Urdu, for right-to-left
+`SX-` tags and filled properties (one named in Arabic, one in Urdu, for right-to-left
 records); a laptop held by a person, a desktop held by a department with its monitor fitted to
 it (a component), a laptop out on a loan, and a static group. Then (WP-049b s1) three
 consumables with stock at both sites, a lot with an expiry date, receipts and issues, a minimum
@@ -14,15 +14,22 @@ port discovery will use (scans have no API of their own).
 The seed rules (lanes A and C):
 
 - **A stable key per thing.** Every create sends `seed_key("asset", ...)`, the seed's uuid5.
-- **Idempotent.** What exists is found first (products by name, assets by their fixed tag, the
-  group by name, the loan by its asset) and left alone; the count returned is what this run made.
+- **Idempotent.** What exists is found first (products by name, assets by their fixed serial
+  number, the group by name, the loan by its asset) and left alone; the count returned is what
+  this run made.
+- **Tags the server numbers (VMQA-33).** Each showcase type gets its own pattern (SX-LAP-{n}, ...)
+  only where it has none, and the seed's assets are made without a tag, so the next laptop
+  someone adds by hand follows on (SX-LAP-4) instead of taking the tenant's AST-{n}. A typed tag
+  never advances a type's counter, so the seed never types one. An asset is the seed's only if
+  its history says the seed's own person made it: a hand-made asset with the same serial is
+  left alone and reported, never taken over (lane B, 12-25).
 - **Never someone else's work.** The holder, loanable mark and loan go only on an asset the seed
-  made (its fixed tag) and only while it is exactly as the seed left it: the version the seed's
-  last step left, with no holder. Any change by hand (a holder, a move, a disposal, an edit)
-  raises the version, so the seed leaves it as it is. An asset in the trash is never made again;
-  a product is made only for an asset made now, and the group only in the run that made its
-  members, so one deleted by hand is not made again. Likewise a consumable is made only with
-  its product, its movements and minimum only while its ledger is empty, and the booking only
+  made (its fixed serial, made by the seed's person) and only while it is exactly as the seed left
+  it: the version the seed's last step left, with no holder. Any change by hand (a holder, a move, a
+  disposal, an edit) raises the version, so the seed leaves it as it is. An asset in the trash is
+  never made again; a product is made only for an asset made now, and the group only in the run that
+  made its members, so one deleted by hand is not made again. Likewise a consumable is made only
+  with its product, its movements and minimum only while its ledger is empty, and the booking only
   while the laptop never had one.
 """
 
@@ -48,14 +55,17 @@ class Product:
     manufacturer: str
     part_number: str
     price: str
+    # Its assets' default useful life (they inherit it, REQ-AST-037 AC2), so the Depreciation
+    # tab shows a schedule and book value falls with time (VMQA-81); None: not depreciated.
+    life_years: int | None = None
 
 
 PRODUCTS = (
-    Product("Latitude 7440 laptop", "laptop", "Dell", "LAT-7440", "1450.00"),
-    Product("OptiPlex 7010 desktop", "workstation", "Dell", "OPT-7010", "980.00"),
-    Product("P2423D 24-inch monitor", "monitor", "Dell", "P2423D", "260.00"),
-    Product("LaserJet Pro M404dn printer", "printer", "HP", "W1A53A", "420.00"),
-    Product("Galaxy A55 phone", "phone", "Samsung", "SM-A556E", "450.00"),
+    Product("Latitude 7440 laptop", "laptop", "Dell", "LAT-7440", "1450.00", life_years=4),
+    Product("OptiPlex 7010 desktop", "workstation", "Dell", "OPT-7010", "980.00", life_years=5),
+    Product("P2423D 24-inch monitor", "monitor", "Dell", "P2423D", "260.00", life_years=5),
+    Product("LaserJet Pro M404dn printer", "printer", "HP", "W1A53A", "420.00", life_years=5),
+    Product("Galaxy A55 phone", "phone", "Samsung", "SM-A556E", "450.00", life_years=3),
 )
 
 
@@ -63,7 +73,7 @@ PRODUCTS = (
 class Seeded:
     """One asset; `holder`: what the seed gives it once (see `_follow_up`)."""
 
-    tag: str
+    ref: str  # the seed's own name for it (its tag on stacks seeded before VMQA-33), never sent
     name: str
     product: str
     serial: str
@@ -73,7 +83,7 @@ class Seeded:
     warranty_expires_on: str
     price: str
     description: str
-    holder: str | None = None  # "user", "department", "asset:<tag>" or "loan"
+    holder: str | None = None  # "user", "department", "asset:<ref>" or "loan"
 
 
 HQ, DUBAI = "Islamabad headquarters", "Dubai office"
@@ -127,7 +137,7 @@ LOAN_DAYS = 7
 
 @dataclass(frozen=True)
 class Run:
-    """One run: the API, the seed's keys, who the assets go to, and the assets by tag."""
+    """One run: the API, the seed's keys, who the assets go to, and the seed's assets by ref."""
 
     api: Api
     key: Callable[..., str]
@@ -135,6 +145,72 @@ class Run:
     borrower: str
     departments: Mapping[str, str]
     rows: Mapping[str, dict[str, Any]]
+
+
+# VMQA-33: each showcase type's own tag pattern, by the default type's api_name.
+TAG_PATTERNS = {
+    "laptop": "SX-LAP-{n}",
+    "workstation": "SX-DSK-{n}",
+    "monitor": "SX-MON-{n}",
+    "printer": "SX-PRN-{n}",
+    "phone": "SX-PHN-{n}",
+}
+
+
+async def _patterns(api: Api) -> int:
+    """Give each showcase type its pattern, only where it has none (an admin's own is kept)."""
+    made = 0
+    for row in await api.call("GET", f"{BASE}/product-types"):
+        pattern = TAG_PATTERNS.get(row["api_name"])
+        if pattern is None or row.get("tag_pattern"):
+            continue
+        await api.call(
+            "PATCH",
+            f"{BASE}/product-types/{row['id']}",
+            json={"tag_pattern": pattern},
+            version=row["version"],
+        )
+        made += 1
+    return made
+
+
+@dataclass(frozen=True)
+class Seen:
+    """The seed's assets found by serial: its own by ref, the trashed, and serials others hold."""
+
+    rows: dict[str, dict[str, Any]]
+    trashed: frozenset[str]
+    clashes: tuple[str, ...]
+
+
+async def _made_by(api: Api, asset_id: str, seeder: uuid.UUID) -> bool:
+    """Whether the seed's own person made the asset (its "created" history entry)."""
+    page = await api.call(
+        "GET", f"{BASE}/{asset_id}/history", params={"actor_id": str(seeder), "limit": 100}
+    )
+    return any(entry["kind"] == "created" for entry in page["items"])
+
+
+async def seen(api: Api, seeder: uuid.UUID) -> Seen:
+    """The seed's assets by their fixed serial; one made by someone else is a clash, left alone."""
+
+    def by_serial(found: list[Any]) -> dict[str, dict[str, Any]]:
+        return {r["serial_number"].casefold(): r for r in found if r.get("serial_number")}
+
+    live = by_serial(await api.all_pages(BASE))
+    trash = by_serial(await api.all_pages(f"{BASE}/trash"))
+    rows: dict[str, dict[str, Any]] = {}
+    clashes: list[str] = []
+    for spec in ASSETS:
+        row = live.get(spec.serial.casefold())
+        if row is None:
+            continue
+        if await _made_by(api, row["id"], seeder):
+            rows[spec.ref] = row
+        else:
+            clashes.append(spec.ref)
+    trashed = frozenset(s.ref for s in ASSETS if s.serial.casefold() in trash)
+    return Seen(rows, trashed, tuple(clashes))
 
 
 async def _products(
@@ -162,12 +238,38 @@ async def _products(
                 "part_number": product.part_number,
                 "price": product.price,
                 "currency": "USD",
+                **({"useful_life_years": product.life_years} if product.life_years else {}),
             },
             idempotency=seed_key("asset", "product", product.name),
         )
         have[product.name] = row["id"]
         made += 1
     return have, made
+
+
+async def product_lives(api: Api, products: tuple[Product, ...] = PRODUCTS) -> int:
+    """A useful life on the seed's products that have none yet (VMQA-81). Returns lives set.
+
+    Products made before lives were seeded get only that empty field, with their version; one
+    that has any life (a person may have set it) is left alone. Their assets inherit it.
+    """
+    wanted = {p.name: p.life_years for p in products if p.life_years}
+    filled = 0
+    for row in await api.all_pages(f"{BASE}/products"):
+        life = wanted.get(row["name"])
+        # Money fields (the price and the life) read as null without assets.view_financials:
+        # a hidden life is not an empty one, so a product whose price is hidden is skipped
+        # rather than overwritten (the seed's products always have a price; lane C, #1114).
+        if life is None or row.get("price") is None or row.get("useful_life_years") is not None:
+            continue
+        await api.call(
+            "PATCH",
+            f"{BASE}/products/{row['id']}",
+            json={"useful_life_years": life},
+            version=row["version"],
+        )
+        filled += 1
+    return filled
 
 
 def _unheld(row: Mapping[str, Any]) -> bool:
@@ -225,7 +327,7 @@ async def _lend(run: Run, spec: Seeded, row: dict[str, Any]) -> int:
             "due_at": due.isoformat(),
             "comment": "Until their own laptop arrives.",
         },
-        idempotency=run.key("asset", "loan", spec.tag),
+        idempotency=run.key("asset", "loan", spec.ref),
     )
     return done + 1
 
@@ -260,20 +362,33 @@ async def _group(
     return 1 + int(answer["added"])
 
 
-async def ensure_assets(
+async def ensure_assets(  # noqa: PLR0913 - the seed's inputs, explicit
     api: Api,
     seed_key: Callable[..., str],
     sites: Mapping[str, str],
     holder: uuid.UUID,
     borrower: uuid.UUID,
+    *,
+    seeder: uuid.UUID,
+    clashes: list[str] | None = None,
+    centres: Mapping[str, str] | None = None,
 ) -> int:
-    """Products, assets, a holder, a component, a loan and a group. Returns things made now."""
-    rows: dict[str, dict[str, Any]] = {
-        r["tag"]: r for r in await api.all_pages(BASE) if r.get("tag")
-    }
-    trashed = {r["tag"] for r in await api.all_pages(f"{BASE}/trash") if r.get("tag")}
-    missing = [s for s in ASSETS if s.tag not in rows and s.tag not in trashed]
-    products, made = await _products(api, seed_key, {s.product for s in missing})
+    """Products, assets, a holder, a component, a loan and a group. Returns things made now.
+
+    `centres` (BID-055 seeds): cost centre IDs by code; a new asset is made charged to its own.
+
+    `seeder`: the person the seed acts as (its assets are the ones they made). `clashes` gets
+    the refs whose serial someone else's asset already holds: those are never made or touched.
+    """
+    made = await _patterns(api)
+    found = await seen(api, seeder)
+    rows = dict(found.rows)
+    if clashes is not None:
+        clashes.extend(found.clashes)
+    skip = set(rows) | found.trashed | set(found.clashes)
+    missing = [s for s in ASSETS if s.ref not in skip]
+    products, new_products = await _products(api, seed_key, {s.product for s in missing})
+    made += new_products + await product_lives(api)
     departments = {
         d["name"]: d["id"] for d in await api.call("GET", "/api/v1/organization/departments")
     }
@@ -281,13 +396,12 @@ async def ensure_assets(
     for spec in missing:
         if spec.product not in products:
             continue
-        rows[spec.tag] = await api.call(
+        rows[spec.ref] = await api.call(
             "POST",
             BASE,
             json={
                 "name": spec.name,
                 "product_id": products[spec.product],
-                "tag": spec.tag,
                 "serial_number": spec.serial,
                 "site_id": sites.get(spec.site),
                 "location": spec.location,
@@ -296,16 +410,21 @@ async def ensure_assets(
                 "purchase_price": spec.price,
                 "currency": "USD",
                 "description": spec.description,
+                **(
+                    {"cost_centre_id": centres[charged_to(spec.ref)]}
+                    if centres and charged_to(spec.ref) in centres
+                    else {}
+                ),
             },
-            idempotency=seed_key("asset", spec.tag),
+            idempotency=seed_key("asset", spec.ref),
         )
-        made_now.add(spec.tag)
+        made_now.add(spec.ref)
         made += 1
     # The holders after every asset exists (a monitor is fitted to its desktop).
     run = Run(api, seed_key, str(holder), str(borrower), departments, rows)
     for spec in ASSETS:
-        if spec.tag in rows:
-            made += await _follow_up(run, spec, rows[spec.tag])
+        if spec.ref in rows:
+            made += await _follow_up(run, spec, rows[spec.ref])
     return made + await _group(api, rows, made_now, seed_key)
 
 
@@ -378,7 +497,7 @@ BOOKING_DAYS = 2
 
 
 async def _movements(
-    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str]
+    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str], watcher: str
 ) -> int:
     """Receipts, issues and the minimum, once: only while nothing was ever received."""
     api, url = run.api, f"{BASE}/consumables/{row['id']}"
@@ -421,11 +540,11 @@ async def _movements(
             idempotency=run.key("asset", "issue", name, issue.site),
         )  # fmt: skip
         made += 1
-    return made + await _minimum(run, spec, row, sites)
+    return made + await _minimum(run, spec, row, sites, watcher)
 
 
 async def _minimum(
-    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str]
+    run: Run, spec: Stocked, row: Mapping[str, Any], sites: Mapping[str, str], watcher: str
 ) -> int:
     if spec.minimum is None or spec.minimum[0] not in sites:
         return 0
@@ -436,10 +555,46 @@ async def _minimum(
     await run.api.call(
         "POST",
         f"{BASE}/stock-rules",
-        json={"product_id": row["product_id"], "site_id": sites[site], "min_quantity": quantity},
+        json={
+            "product_id": row["product_id"],
+            "site_id": sites[site],
+            "min_quantity": quantity,
+            # VMQA-87: the asset manager hears of low stock (a rule notifies only its own list).
+            "notify_user_ids": [watcher],
+        },
         idempotency=run.key("asset", "stock-rule", spec.product.name),
     )
     return 1
+
+
+async def _rule_watchers(
+    api: Api, kept: Mapping[str, Mapping[str, Any]], sites: Mapping[str, str], watcher: str
+) -> int:
+    """VMQA-87: the seed's own minimum rules with nobody to tell get the asset manager.
+
+    For a stack seeded before rules named anyone. Only the seed's rule (its product at its
+    site) and only an EMPTY list, with the rule's version: a list a person filled, and a rule
+    a person made for another product or site, are never touched. Returns rules filled.
+    """
+    rules = await api.call("GET", f"{BASE}/stock-rules")
+    filled = 0
+    for spec in CONSUMABLES:
+        found = kept.get(spec.product.name)
+        if spec.minimum is None or found is None or spec.minimum[0] not in sites:
+            continue
+        site = sites[spec.minimum[0]]
+        for rule in rules:
+            ours = rule["product_id"] == found["product_id"] and rule.get("site_id") == site
+            if not ours or rule["notify_user_ids"]:
+                continue
+            await api.call(
+                "PATCH",
+                f"{BASE}/stock-rules/{rule['id']}",
+                json={"notify_user_ids": [watcher]},
+                version=rule["version"],
+            )
+            filled += 1
+    return filled
 
 
 async def _booking(run: Run) -> int:
@@ -477,6 +632,8 @@ async def ensure_stock(
     seed_key: Callable[..., str],
     sites: Mapping[str, str],
     holder: uuid.UUID,
+    *,
+    seeder: uuid.UUID,
 ) -> int:
     """Consumables with stock at the sites, a lot, movements, a minimum and a booking.
 
@@ -506,11 +663,14 @@ async def ensure_stock(
     departments = {
         d["name"]: d["id"] for d in await api.call("GET", "/api/v1/organization/departments")
     }
-    rows = {r["tag"]: r for r in await api.all_pages(BASE) if r.get("tag")}
+    rows = (await seen(api, seeder)).rows
     run = Run(api, seed_key, str(holder), str(holder), departments, rows)
+    # VMQA-87: the asset manager (the seed's own person) is told when stock runs low.
+    watcher = str(seeder)
     for spec in CONSUMABLES:
         if spec.product.name in kept:
-            made += await _movements(run, spec, kept[spec.product.name], sites)
+            made += await _movements(run, spec, kept[spec.product.name], sites, watcher)
+    made += await _rule_watchers(api, kept, sites, watcher)
     return made + await _booking(run)
 
 
@@ -536,7 +696,12 @@ SCAN_DISK = {
 
 
 async def ensure_audit(
-    api: Api, seed_key: Callable[..., str], sites: Mapping[str, str], auditor: uuid.UUID
+    api: Api,
+    seed_key: Callable[..., str],
+    sites: Mapping[str, str],
+    auditor: uuid.UUID,
+    *,
+    seeder: uuid.UUID,
 ) -> int:
     """One running audit of the headquarters, with a few items marked, once.
 
@@ -562,27 +727,29 @@ async def ensure_audit(
     audit = await api.call("POST", f"{BASE}/audits/{audit['id']}/start", version=audit["version"])
     made = 2
     as_auditor = api.as_user(auditor)
-    for tag, site, result in AUDIT_MARKS:
-        if site not in sites:
+    rows = (await seen(api, seeder)).rows
+    for ref, site, result in AUDIT_MARKS:
+        row = rows.get(ref)
+        if site not in sites or row is None or not row.get("tag"):
             continue
         await as_auditor.call(
             "POST",
             f"{BASE}/audits/{audit['id']}/scans",
-            json={"code": tag, "seen_site_id": sites[site], "result": result},
-            idempotency=seed_key("asset", "audit-scan", AUDIT, tag),
+            # The code scanned is the asset's tag as the server numbered it (VMQA-33).
+            json={"code": row["tag"], "seen_site_id": sites[site], "result": result},
+            idempotency=seed_key("asset", "audit-scan", AUDIT, ref),
         )
         made += 1
     return made
 
 
-async def ensure_scans(api: Api, record: Callable[..., Any]) -> int:
+async def ensure_scans(api: Api, record: Callable[..., Any], *, seeder: uuid.UUID) -> int:
     """Two scans of the finance laptop, once: while it has none (the port, as discovery will).
 
     `record(asset_id, days_ago, **scan)` writes one through `app.modules.assets.record_scan` in
     the tenant's own session (RLS applies).
     """
-    rows = {r["tag"]: r for r in await api.all_pages(BASE) if r.get("tag")}
-    row = rows.get(SCANNED)
+    row = (await seen(api, seeder)).rows.get(SCANNED)
     if row is None:
         return 0
     if (await api.call("GET", f"{BASE}/{row['id']}/scans"))["items"]:
@@ -590,3 +757,83 @@ async def ensure_scans(api: Api, record: Callable[..., Any]) -> int:
     await record(row["id"], 9, result="ok", scan_type="hardware", changes=[SCAN_DISK])
     await record(row["id"], 2, result="failed", failure_reason="unreachable")
     return 2
+
+
+# --- cost centres and sites on the seed's own assets (BID-055 seeds; the coordinator, 12-26) ---
+
+# (code, English, Arabic, Urdu, whose budget): two cost centres, so "Assets by financial owner"
+# and the cost-centre reports show more than one row.
+SHOWCASE_COST_CENTRES = (
+    ("SX-IT", "IT services", "خدمات تقنية المعلومات", "آئی ٹی سروسز", "it"),
+    ("SX-FIN", "Finance and administration", "المالية والإدارة", "مالیات اور انتظامیہ", "finance"),
+)
+# Each seeded asset's cost centre (by the seed's ref); the rest are IT's.
+CHARGED_TO = {"SX-LAP-001": "SX-FIN", "SX-PRN-001": "SX-FIN"}
+
+
+async def ensure_cost_centres(
+    api: Api, seed_key: Callable[..., str], owners: Mapping[str, uuid.UUID]
+) -> tuple[dict[str, str], int]:
+    """The showcase's two cost centres once (by code, any case): their IDs, and how many are new.
+
+    `owners`: "it" and "finance", who answer for each budget (the financial owners).
+    """
+    have = {
+        c["code"].casefold(): str(c["id"])
+        for c in await api.call("GET", "/api/v1/organization/cost-centres")
+    }
+    made = 0
+    for code, en, ar, ur, whose in SHOWCASE_COST_CENTRES:
+        if code.casefold() in have:
+            continue
+        row = await api.call(
+            "POST",
+            "/api/v1/organization/cost-centres",
+            json={
+                "code": code,
+                "names": {"en": en, "ar": ar, "ur": ur},
+                "owner_id": str(owners[whose]),
+            },
+            idempotency=seed_key("cost_centre", code),
+        )
+        have[code.casefold()] = str(row["id"])
+        made += 1
+    return {code: have[code.casefold()] for code, *_ in SHOWCASE_COST_CENTRES}, made
+
+
+def charged_to(ref: str) -> str:
+    """The cost centre code a seeded asset is charged to."""
+    return CHARGED_TO.get(ref, "SX-IT")
+
+
+async def ensure_owners_and_sites(
+    api: Api,
+    sites: Mapping[str, str],
+    centres: Mapping[str, str],
+    *,
+    seeder: uuid.UUID,
+) -> int:
+    """A cost centre and a site on the seed's own assets that lack one; how many were filled.
+
+    New assets get theirs when made (`ensure_assets`), so on a new stack this finds nothing: it is
+    for a stack seeded before cost centres were. Only an empty field is filled, with the asset's
+    version: a value a person set is never changed, and an asset someone else made is never
+    touched (`seen` finds the seed's own by serial and creator).
+    """
+    own = await seen(api, seeder)
+    filled = 0
+    for spec in ASSETS:
+        row = own.rows.get(spec.ref)
+        if row is None:
+            continue
+        fill: dict[str, str] = {}
+        centre = centres.get(charged_to(spec.ref))
+        if row.get("cost_centre_id") is None and centre is not None:
+            fill["cost_centre_id"] = centre
+        if row.get("site_id") is None and sites.get(spec.site):
+            fill["site_id"] = sites[spec.site]
+        if not fill:
+            continue
+        await api.call("PATCH", f"{BASE}/{row['id']}", json=fill, version=row["version"])
+        filled += 1
+    return filled

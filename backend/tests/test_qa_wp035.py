@@ -10,9 +10,9 @@ from xml.sax.saxutils import escape
 
 import pytest
 
-from app.modules.analytics.domain.tables import CellKind, Column, PdfInput
-from app.modules.analytics.infra.pdf import report_html
+from app.modules.analytics.domain.document import Brand, Cell, Footer, ReportDocument, Table
 from app.modules.analytics.infra.svgchart import chart_html
+from app.modules.analytics.infra.template import report_html
 from app.modules.analytics.service.exports import RECORD_FIELDS
 from app.modules.analytics.service.naming import field_label
 from app.modules.work_items.service.access import FIELDS
@@ -63,24 +63,31 @@ def test_bug_04_values_in_arabic_and_urdu_labels_are_isolated() -> None:
 
 
 def test_bug_04_pdf_isolates_every_cell_including_totals() -> None:
+    run = label("reports.export_run_at", "ar", time="2026-10-28 07:02")
     html = report_html(
-        PdfInput(
-            title="تقرير",
+        ReportDocument(
             language="ar",
             rtl=True,
-            header_lines=["تقرير", label("reports.export_run_at", "ar", time="2026-10-28 07:02")],
-            columns=[Column("المجموعة"), Column("الحوادث", CellKind.NUMBER)],
-            rows=[["QA35 Alpha", 6]],
-            totals=["الإجمالي", 6],
+            landscape=False,
+            brand=Brand("تجريبي"),
+            product_mark="SupportX",
+            title="تقرير",
+            description=None,
+            details=[("وقت", run)],
+            tiles=[],
             chart=None,
-            records_columns=[],
-            records=[],
-            records_cut=False,
+            table=Table(
+                headers=["المجموعة", "الحوادث"],
+                numeric=[False, True],
+                rows=[[Cell("QA35 Alpha"), Cell("6", numeric=True)]],
+                totals=[Cell("الإجمالي"), Cell("6", numeric=True)],
+            ),
+            footer=Footer("سري", "SupportX", "نطاق", "صفحة {page} من {pages}"),
         )
     )
     cells = re.findall(r"<td[^>]*>(.*?)</td>", html)
     assert cells
-    assert all(c.startswith("<bdi>") for c in cells if c)
+    assert all("<bdi>" in c for c in cells if c)
     assert f"{FSI}2026-10-28 07:02{PDI}" in html
 
 

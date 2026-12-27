@@ -24,6 +24,17 @@ WORKDIR /src/frontend
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     CI=true pnpm install --frozen-lockfile \
  && pnpm --filter @supportx/console --filter @supportx/portal build
+# The mobile scanner's reader (Haider 12-21): the console serves its OWN copy of zxing-wasm's
+# WebAssembly, never a CDN's (air-gapped installs). Exactly one emitted file, byte for byte the
+# installed package's (deploy/sbom/web-bundled.cdx.json names its hash). `find`, not a glob: an
+# unmatched glob would stay a literal word and the check would pass on nothing (lane B).
+RUN set -eu; \
+    wasm=$(find apps/console/dist -type f -name 'zxing_reader-*.wasm'); \
+    count=$(printf '%s' "$wasm" | grep -c . || true); \
+    [ "$count" -eq 1 ] || { echo "the console must emit exactly one zxing_reader wasm, found $count" >&2; exit 1; }; \
+    own="$(readlink -f packages/ui/node_modules/zxing-wasm)/dist/reader/zxing_reader.wasm"; \
+    [ "$(sha256sum "$wasm" | cut -d' ' -f1)" = "$(sha256sum "$own" | cut -d' ' -f1)" ] \
+      || { echo "the emitted zxing_reader wasm is not the installed package's" >&2; exit 1; }
 
 FROM ${NGINX_IMAGE} AS runtime
 ARG VERSION=0.0.0-dev

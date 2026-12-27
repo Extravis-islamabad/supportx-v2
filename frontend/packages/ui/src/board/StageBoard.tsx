@@ -1,3 +1,4 @@
+import { SwapOutlined } from '@ant-design/icons';
 import { Button, Card, Dropdown, Flex, Typography } from 'antd';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 
@@ -39,6 +40,7 @@ export function StageBoard<C extends BoardCard>({
   testId = 'stage-board',
   whyNot,
   footer,
+  moveAs = 'link',
 }: {
   columns: readonly BoardColumn[];
   cards: readonly C[];
@@ -55,6 +57,11 @@ export function StageBoard<C extends BoardCard>({
   whyNot?: (card: C, column: string) => string | null;
   /** Under a column's cards ("Show more"), when it shows only its first page. */
   footer?: (column: BoardColumn) => ReactNode;
+  /**
+   * How a card's "Move to" menu opens: a link under the card (the default), or an icon button at
+   * the card's end beside a richer card (incidents, QA 12-14 R5-UX-11). Its name is the same.
+   */
+  moveAs?: 'link' | 'icon';
 }) {
   const t = useLabel();
   const [dragging, setDragging] = useState<string | null>(null);
@@ -73,6 +80,29 @@ export function StageBoard<C extends BoardCard>({
   };
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  // Whether columns lie past the region's end edge (scrolled to the end: none).
+  const regionRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const [rtl, setRtl] = useState(false);
+  const measureMore = () => {
+    const el = regionRef.current;
+    if (el === null) return;
+    const right = getComputedStyle(el).direction === 'rtl';
+    setRtl(right);
+    // scrollLeft runs negative in right to left; its size is what has been scrolled.
+    setMore(el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) > 1);
+  };
+  useEffect(() => {
+    measureMore();
+    const el = regionRef.current;
+    if (el === null || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measureMore);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+    // Measured again when the board's shape changes; the observer covers resizes.
+  }, [columns.length, cards.length]);
   // After a move, moved or refused, focus goes back to the card's "Move to"; when the card has
   // left the board (the view no longer shows it), to the column it went to, never the page.
   const moved = useRef<{ id: string; column: string } | null>(null);
@@ -138,10 +168,25 @@ export function StageBoard<C extends BoardCard>({
         {refusal ?? ''}
       </Typography.Text>
       <div
+        ref={regionRef}
         role="region"
         aria-label={label}
         tabIndex={0}
-        style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBlockEnd: 8 }}
+        onScroll={measureMore}
+        style={{
+          display: 'flex',
+          gap: 12,
+          overflowX: 'auto',
+          paddingBlockEnd: 8,
+          // More columns past the edge: they fade out there, so a cut column reads as "scroll
+          // for more" (QA 12-14 R5-UX-18, lane C's #940 review), on the reading direction's end.
+          ...(more
+            ? {
+                maskImage: `linear-gradient(to ${rtl ? 'left' : 'right'}, #000 calc(100% - 32px), transparent)`,
+                WebkitMaskImage: `linear-gradient(to ${rtl ? 'left' : 'right'}, #000 calc(100% - 32px), transparent)`,
+              }
+            : {}),
+        }}
       >
         {columns.map((column) => {
           const inColumn = cards.filter((c) => c.column === column.key);
@@ -201,8 +246,16 @@ export function StageBoard<C extends BoardCard>({
                     style={{ cursor: busy ? 'progress' : 'grab' }}
                     data-testid={`${testId}-card-${card.id}`}
                   >
-                    <Flex vertical gap={4}>
-                      {renderCard(card)}
+                    <Flex
+                      vertical={moveAs === 'link'}
+                      gap={4}
+                      align={moveAs === 'icon' ? 'start' : undefined}
+                    >
+                      {moveAs === 'icon' ? (
+                        <div style={{ flex: 1, minWidth: 0 }}>{renderCard(card)}</div>
+                      ) : (
+                        renderCard(card)
+                      )}
                       <Dropdown
                         trigger={['click']}
                         disabled={busy}
@@ -236,16 +289,28 @@ export function StageBoard<C extends BoardCard>({
                           onClick: ({ key }) => void move(card, key),
                         }}
                       >
-                        <Button
-                          size="small"
-                          type="link"
-                          style={{ paddingInline: 0, alignSelf: 'flex-start' }}
-                          // The name starts with the visible words (WCAG 2.5.3), then the card.
-                          aria-label={`${t('board.move_to')} ${card.name}`}
-                          data-testid={`${testId}-move-${card.id}`}
-                        >
-                          {t('board.move_to')}
-                        </Button>
+                        {moveAs === 'icon' ? (
+                          <Button
+                            size="small"
+                            type="text"
+                            icon={<SwapOutlined />}
+                            title={t('board.move_to')}
+                            style={{ flex: 'none' }}
+                            aria-label={`${t('board.move_to')} ${card.name}`}
+                            data-testid={`${testId}-move-${card.id}`}
+                          />
+                        ) : (
+                          <Button
+                            size="small"
+                            type="link"
+                            style={{ paddingInline: 0, alignSelf: 'flex-start' }}
+                            // The name starts with the visible words (WCAG 2.5.3), then the card.
+                            aria-label={`${t('board.move_to')} ${card.name}`}
+                            data-testid={`${testId}-move-${card.id}`}
+                          >
+                            {t('board.move_to')}
+                          </Button>
+                        )}
                       </Dropdown>
                     </Flex>
                   </Card>

@@ -87,7 +87,9 @@ async def answers_table(session: AsyncSession, record: WorkItem) -> TableValue |
     """The request's answers to its requester's questions, or None when there are none."""
     if record.catalog_item_id is None or not record.answers:
         return None
-    questions = await service_catalog.requester_questions(session, record.catalog_item_id)
+    questions = await service_catalog.requester_questions(
+        session, record.catalog_item_id, record.catalog_item_version
+    )
     answers = dict(record.answers)
     people = [
         str(answers[q["key"]])

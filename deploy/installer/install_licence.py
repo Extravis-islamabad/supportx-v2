@@ -165,6 +165,13 @@ NEXT_STEP = {
     " another address",
     "tenant_has_an_admin": ": this organisation already has an administrator; sign in as them,"
     " or use --reset-admin with their address",
+    # The key Secret's field gone while the installation is recorded (lane C's #924 note).
+    "key_field_missing": ": the licence key is gone while this installation is still recorded."
+    " That needs a deliberate rebind: send `supportx-install support-bundle` to Extravis, then,"
+    ' as Extravis directs, `supportx-install up --rebind-licence` (deployment.md, "After a lost'
+    ' keystore (rebind)")',
+    "key_corrupt": ": the licence key Secret holds something that is not a valid key: don't"
+    " delete or change it, and don't rebind; send `supportx-install support-bundle` to Extravis",
     "activation_not_checked_yet": ": the licence worker has not checked this installation yet;"
     " wait a minute and try again. If it persists, see `kubectl -n supportx logs"
     " deploy/supportx-licence-worker` or run `supportx-install support-bundle`",
@@ -206,7 +213,7 @@ def activation_request(args: argparse.Namespace, run: st.Run) -> st.Answer:
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
         reason = found.get("error") if found else why(out)
-        answer.add("request", False, f"refused: {reason}")
+        answer.add("request", False, f"refused: {reason}{NEXT_STEP.get(str(reason), '')}")
         return answer
     body = json.dumps(found, indent=2, sort_keys=True) + "\n"
     if args.out:

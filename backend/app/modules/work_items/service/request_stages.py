@@ -44,6 +44,8 @@ from app.shared.conditions import matches
 from app.shared.history import Change, record_changes
 
 REQUESTER_LEFT_OUT = "service_request.approver_was_requester"
+# D-223: the requester or requested-for person reached a step only through their own group.
+OWN_GROUP_REFUSED = "service_request.approver_refused_own_group"
 # WP-047a S2b (REQ-SR-033): a stage approved with nobody asked, audited with why.
 APPROVED_AUTOMATICALLY = "service_request.approved_automatically"
 AUTOMATIC_FIELD = "approval_automatic"  # its history line on the record
@@ -231,15 +233,25 @@ async def _group_members(session: AsyncSession, group_id: uuid.UUID) -> list[uui
 
 
 async def _candidates(  # noqa: C901, PLR0912 - one branch per approver kind, flat
-    session: AsyncSession, record: WorkItem, stage: stage_snapshot.SnapStage
+    session: AsyncSession,
+    record: WorkItem,
+    stage: stage_snapshot.SnapStage,
+    owned: dict[uuid.UUID, uuid.UUID] | None = None,
 ) -> list[Candidate]:
-    """The people the stage's approvers name now, in the item's order (REQ-SR-031)."""
+    """The people the stage's approvers name now, in the item's order (REQ-SR-031).
+
+    `owned` (0243) is filled with each person asked only as an asset's or CI's owner, and that
+    asset or CI: someone the stage also names another way is never an owner row (lane B).
+    """
     target = requested_for(record)
     placement = await person_placement(session, target)
     named, manager = rules.ApproverOrigin.NAMED, rules.ApproverOrigin.MANAGER
     found: list[Candidate] = []
+    owners_found: dict[uuid.UUID, uuid.UUID] = {}
+    other_ways: set[uuid.UUID] = set()
     for approver in stage.approvers:
         kind = approver.kind
+        before = len(found)
         if kind == "person" and approver.person_id is not None:
             found.append(Candidate(approver.person_id, named))
         elif kind == "requested_for_manager" and placement.manager_id is not None:
@@ -257,7 +269,8 @@ async def _candidates(  # noqa: C901, PLR0912 - one branch per approver kind, fl
             if lead is not None:
                 found.append(Candidate(lead, named))
         elif kind == "group" and approver.group_id is not None:
-            found += [Candidate(u, named) for u in await _group_members(session, approver.group_id)]
+            members = await _group_members(session, approver.group_id)
+            found += [Candidate(u, named, approver.group_id) for u in members]
         elif kind == "person_answer" and approver.question_key:
             answer = (record.answers or {}).get(approver.question_key)
             with contextlib.suppress(ValueError):  # unanswered or not a person: nobody here
@@ -267,6 +280,8 @@ async def _candidates(  # noqa: C901, PLR0912 - one branch per approver kind, fl
                 session, await asset_links.asset_ids_of(session, record.id)
             )
             found += [Candidate(u, named) for u in dict.fromkeys(owners.values())]
+            for asset_id, person in owners.items():
+                owners_found.setdefault(person, asset_id)
         elif kind == "ci_owner":
             # A request's CIs come with WP-053 S5 (work_item_cis); until then none are linked,
             # so this approver names nobody and the stage falls back, recorded (condition 3).
@@ -277,7 +292,17 @@ async def _candidates(  # noqa: C901, PLR0912 - one branch per approver kind, fl
             )
             found += [Candidate(u, named) for u in people]
             for group in groups:
-                found += [Candidate(u, named) for u in await _group_members(session, group)]
+                found += [Candidate(u, named, group) for u in await _group_members(session, group)]
+            for ci_id, owner in ci_owners.items():
+                if owner.user_id is not None:
+                    owners_found.setdefault(owner.user_id, ci_id)
+                if owner.group_id is not None:
+                    for member in await _group_members(session, owner.group_id):
+                        owners_found.setdefault(member, ci_id)
+        if kind not in {"asset_owner", "ci_owner"}:
+            other_ways |= {c.user_id for c in found[before:]}
+    if owned is not None:
+        owned.update({p: ref for p, ref in owners_found.items() if p not in other_ways})
     return found
 
 
@@ -294,7 +319,9 @@ async def _open_one(
         "stage": number,
         "rule": stage.rule,
         "branch": stage.parallel_group,
-        "self_approval": False,  # condition 2: never the requester, whatever the item says
+        # Condition 2 (never the requester) unless the item allows self-approval: the D-223
+        # answer (Haider, 2026-12-15), so the decision-time check follows the item's flag.
+        "self_approval": stage.self_approval,
         "comments_required": stage.comments_required,
     }
     matched = (
@@ -338,16 +365,44 @@ async def _open_one(
         await approval_event(session, record, row, "decided")
         return [row]
     else:
-        candidates = await _candidates(session, record, stage)
-        people = {c.user_id for c in candidates}
+        owned: dict[uuid.UUID, uuid.UUID] = {}
+        own_side = {record.requester_id, requested_for(record)}
+        found = await _candidates(session, record, stage, owned)
+        # D-223: never through one's own group, unless the item allows self-approval (the
+        # answer, Haider 2026-12-15: the flag wins, directly or through one's group).
+        candidates, refused, empty = (
+            (found, [], [])
+            if stage.self_approval
+            else progression.own_group_refusals(found, own_side)
+        )
+        leads = {g: (await organization.unit_heads(session, g, None))[0] for g in empty}
+        people = {c.user_id for c in candidates} | {lead for lead in leads.values() if lead}
         if stage.backup_id is not None:
             people.add(stage.backup_id)
+        eligible = await _eligible(session, people)
         assignments, left_out = progression.assign(
             candidates,
-            await _eligible(session, people),
+            eligible,
             requester=record.requester_id,
             backup_id=stage.backup_id,
+            self_approval=stage.self_approval,
         )
+        # D-223: a group left with only the record's own side asks its lead, else the fallback.
+        assignments = progression.escalate_own_group(assignments, empty, leads, eligible, own_side)
+        for refusal in refused:
+            await record_audit(
+                session,
+                action_code=OWN_GROUP_REFUSED,
+                facts=AUDIT_WORKER,
+                object_type="service_request",
+                object_id=str(record.id),
+                details={
+                    "display_id": record.display_id,
+                    "stage": number,
+                    "person_id": str(refusal.user_id),
+                    "group_id": str(refusal.group_id),
+                },
+            )
         if left_out:
             await record_audit(
                 session,
@@ -362,6 +417,7 @@ async def _open_one(
         )
         opened = progression.open_with_earlier(assignments, rules.LevelRule(stage.rule), earlier)
         rows = [_decided_automatically(base, o) for o in opened]
+        _mark_owner_rows(rows, owned)
     await approval_rows.prepare(session, record, rows)  # WP-047a S3b: round, delegation
     session.add_all(rows)
     await session.flush()
@@ -374,6 +430,21 @@ async def _open_one(
         else:
             await approval_event(session, record, row, "opened")
     return rows
+
+
+def _mark_owner_rows(
+    rows: Sequence[WorkItemApproval], owned: Mapping[uuid.UUID, uuid.UUID]
+) -> None:
+    """An owner's row names its asset or CI (0243), before a delegation moves it (by person).
+
+    Recorded only: closing it when the ownership moves waits for lane B's owner-changed events
+    (rule e: assets and the CMDB are never queried for it from here).
+    """
+    for row in rows:
+        ref = owned.get(row.approver_id) if row.approver_id is not None else None
+        if ref is not None and row.origin == rules.ApproverOrigin.NAMED:
+            row.source_kind = rules.ApprovalSource.OWNER.value
+            row.source_ref = ref
 
 
 def _decided_automatically(base: Mapping[str, Any], opened: Opened) -> WorkItemApproval:

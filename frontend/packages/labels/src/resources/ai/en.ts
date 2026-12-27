@@ -160,22 +160,6 @@ export const en = {
   'audit.action.ai.settings_changed': 'Changed the AI settings',
   'audit.action.ai.summaries_erased':
     'Deleted the conversation summaries that could name an erased person',
-  'errors.ai_call_not_found': 'This AI answer does not exist or is not yours.',
-  'errors.ai_feature_off': 'This AI feature is switched off for your organisation.',
-  'errors.ai_not_configured':
-    "AI isn't set up on this server. Ask your administrator to connect a model.",
-  'errors.ai_record_not_visible': 'You cannot see this record, so AI cannot work on it.',
-  'errors.ai_summary_nothing':
-    'There is nothing to summarise yet: no description, replies or notes.',
-  'errors.ai_unavailable': 'The AI model is not answering. Try again in a moment.',
-  'errors.ai_writing_instruction_required': 'Say what the text should say.',
-  'errors.ai_writing_language_required': 'Choose the language to translate into.',
-  'errors.ai_writing_text_required': 'Write some text first, then ask for help with it.',
-  'errors.field.ai_feature_unknown': 'Choose only features from the list.',
-  'errors.field.ai_retention_out_of_range': 'Keep the text between 1 and 365 days.',
-  'errors.field.ai_summary_source_unknown':
-    'Choose from the description, replies, public notes and private notes.',
-  'errors.field.ai_summary_sources_empty': 'Choose at least one part for summaries to read.',
   'event_type.ai.call.logged': 'AI call logged or its outcome given',
   'event_type.ai.settings.changed': 'AI settings changed',
   'event_type.ai.summary.changed': 'Conversation summary made or out of date',

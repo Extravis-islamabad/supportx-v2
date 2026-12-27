@@ -53,9 +53,11 @@ class RelayMetrics:
     duplicates_total: int = 0
     failed_total: int = 0
     purged_total: int = 0
+    unrecognised_outages_total: int = 0
     oldest_unpublished_age_seconds: float = 0.0
     _published: Counter | None = field(default=None, init=False, repr=False)
     _failed: Counter | None = field(default=None, init=False, repr=False)
+    _unrecognised: Counter | None = field(default=None, init=False, repr=False)
 
     def bind(self, meter: Meter) -> None:
         """Register the instruments (observable ones read the fields above)."""
@@ -64,6 +66,14 @@ class RelayMetrics:
         )
         self._failed = meter.create_counter(
             "supportx.relay.publish_failures", unit="{event}", description="Failed publishes"
+        )
+        self._unrecognised = meter.create_counter(
+            "supportx.relay.unrecognised_outages",
+            unit="{error}",
+            description=(
+                "Errors the classifier did not know, ridden out because PostgreSQL did not "
+                "answer (PLAT-flake-1): add the error_type to workers/resilience.py"
+            ),
         )
         meter.create_observable_gauge(
             "supportx.outbox.oldest_unpublished_age",
@@ -88,6 +98,12 @@ class RelayMetrics:
         if count and self._failed is not None:
             self._failed.add(count)
 
+    def unrecognised_outage(self, error_type: str) -> None:
+        """An unclassified error taken as a database outage after a probe (PLAT-flake-1)."""
+        self.unrecognised_outages_total += 1
+        if self._unrecognised is not None:
+            self._unrecognised.add(1, {"error_type": error_type})
+
     def snapshot(self) -> dict[str, float | int]:
         """For the heartbeat."""
         return {
@@ -95,6 +111,7 @@ class RelayMetrics:
             "duplicates_total": self.duplicates_total,
             "failed_total": self.failed_total,
             "purged_total": self.purged_total,
+            "unrecognised_outages_total": self.unrecognised_outages_total,
             "oldest_unpublished_age_seconds": round(self.oldest_unpublished_age_seconds, 3),
         }
 

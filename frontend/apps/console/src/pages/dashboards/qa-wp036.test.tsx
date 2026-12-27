@@ -354,10 +354,13 @@ describe('WP-036 QA fixes', () => {
     window.history.pushState({}, '', '/dashboards/builtin%3Amy_work');
     api({ me: fakeSession(), routes: routes() });
     render(<App />);
-    const asOf = await screen.findByTestId('widget-as-of-my_open');
-    // Not today: the date and the time; the full time and the zone on hover.
+    // Said once for the dashboard (R5-UX-1), not on every widget: not today, so the date and the
+    // time; the full time and the zone on hover. A widget behind the rest says its own.
+    const asOf = await screen.findByTestId('dashboard-as-of');
     expect(asOf.textContent).toMatch(/^Data as of .*2026.*\d{1,2}:\d{2}/);
     expect(asOf.getAttribute('title')).toContain('(UTC)');
+    await screen.findByTestId('widget-title-my_open');
+    expect(screen.queryByTestId('widget-as-of-my_open')).toBeNull();
   });
 
   it('D-119: "Open incidents" keeps its count under "last 7 days" and says it is a number of now', async () => {
@@ -365,13 +368,16 @@ describe('WP-036 QA fixes', () => {
     const fake = api({ me: fakeSession(), routes: routes() });
     render(<App />);
     await screen.findByTestId('widget-title-my_open');
-    expect((await screen.findByTestId('widget-now-my_open')).textContent).toBe('Now');
+    // With no filter it ignores, "Now" would only repeat on every count (R5-UX-1).
+    expect(screen.queryByTestId('widget-now-my_open')).toBeNull();
     const time = screen.getByTestId('dashboard-filter-days');
     fireEvent.mouseDown(time.querySelector('.ant-select-selector') ?? time);
     fireEvent.click(await screen.findByTitle('Last 7 days'));
     expect((await screen.findByTestId('widget-unfiltered-my_open')).textContent).toBe(
       'Not filtered by Time range',
     );
+    // Beside a filter it ignores, it says it is a number of now (D-119).
+    expect((await screen.findByTestId('widget-now-my_open')).textContent).toBe('Now');
     expect(screen.queryByTestId('widget-filtered-my_open')).toBeNull();
     // Same question to the API, so the same count: no created_at condition was added.
     await waitFor(() => {

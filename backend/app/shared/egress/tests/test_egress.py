@@ -23,6 +23,7 @@ from app.shared.egress import (
     allowed,
     send,
 )
+from app.shared.egress import client as egress_client
 from app.shared.egress.addresses import IPAddress
 from app.shared.egress.client import PinnedBackend
 
@@ -404,3 +405,123 @@ def test_the_settings_refuse_a_wide_entry_and_production_loopback_at_load() -> N
             egress_allow=["127.0.0.0/8"],
         )
     assert make_settings(egress_allow=["10.20.0.0/16", "erp.internal"]).egress_allow
+
+
+# A download's ceiling and total time (WP-065 I2, lane B's review): explicit, bounded, never a
+# silent clamp; the default call keeps 1 MiB and 10 s.
+
+_MIB = 1 << 20
+
+
+class _Kept(httpcore.AsyncMockBackend):
+    """A mock backend that keeps its stream, to see how much of the body was never read."""
+
+    def __init__(self, buffer: list[bytes]) -> None:
+        super().__init__(buffer)
+        self.stream: httpcore.AsyncMockStream | None = None
+
+    async def connect_tcp(self, *args: object, **kwargs: object) -> httpcore.AsyncNetworkStream:
+        del args, kwargs
+        self.stream = httpcore.AsyncMockStream(list(self._buffer))
+        return self.stream
+
+
+def _chunked(total: int, piece: int = _MIB) -> list[bytes]:
+    head = f"HTTP/1.1 200 OK\r\nContent-Length: {total}\r\n\r\n".encode()
+    chunks = [b"x" * piece] * (total // piece) + ([b"x" * (total % piece)] if total % piece else [])
+    return [head, *chunks]
+
+
+async def test_a_call_that_asks_nothing_still_gets_one_mib() -> None:
+    ok = httpcore.AsyncMockBackend(_chunked(egress_client.MAX_RESPONSE_BYTES))
+    response = await _send("http://h.example/x", Resolver("93.184.216.34"), ok)
+    assert len(response.body) == egress_client.MAX_RESPONSE_BYTES  # type: ignore[attr-defined]
+    over = httpcore.AsyncMockBackend(_chunked(egress_client.MAX_RESPONSE_BYTES + 1))
+    with pytest.raises(EgressError) as raised:
+        await _send("http://h.example/x", Resolver("93.184.216.34"), over)
+    assert raised.value.code == "too_large"
+
+
+async def test_a_download_is_refused_mid_stream_one_byte_past_its_ceiling() -> None:
+    total = egress_client.MAX_DOWNLOAD_BYTES + 1 + 4 * _MIB  # more arrives after the cap
+    backend = _Kept(_chunked(total))
+    with pytest.raises(EgressError) as raised:
+        await _send(
+            "http://h.example/x",
+            Resolver("93.184.216.34"),
+            backend,
+            max_bytes=egress_client.MAX_DOWNLOAD_BYTES,
+        )
+    assert raised.value.code == "too_large"
+    assert backend.stream is not None
+    assert len(backend.stream._buffer) >= 3  # noqa: SLF001 - the rest was never read
+    exact = httpcore.AsyncMockBackend(_chunked(egress_client.MAX_DOWNLOAD_BYTES))
+    response = await _send(
+        "http://h.example/x",
+        Resolver("93.184.216.34"),
+        exact,
+        max_bytes=egress_client.MAX_DOWNLOAD_BYTES,
+    )
+    assert len(response.body) == egress_client.MAX_DOWNLOAD_BYTES  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_bytes": egress_client.MAX_DOWNLOAD_BYTES + 1},
+        {"max_bytes": 0},
+        {"total_seconds": egress_client.MAX_TOTAL_SECONDS + 1},
+        {"total_seconds": 0},
+        {"total_seconds": -1.0},
+    ],
+)
+async def test_asking_past_a_ceiling_is_a_bug_not_a_clamp(kwargs: dict[str, object]) -> None:
+    backend = httpcore.AsyncMockBackend(_http(200))
+    resolver = Resolver("93.184.216.34")
+    with pytest.raises(ValueError, match="must be within"):
+        await _send("http://h.example/x", resolver, backend, **kwargs)
+    assert resolver.calls == 0  # refused before anything is looked up or sent
+
+
+class _Stalled(httpcore.AsyncMockStream):
+    """Headers arrive, then the body never does."""
+
+    async def read(
+        self,
+        max_bytes: int,  # noqa: ARG002 - httpcore's own signature
+        timeout: float | None = None,  # noqa: ARG002, ASYNC109 - httpcore's own signature
+    ) -> bytes:
+        if self._buffer:
+            return self._buffer.pop(0)
+        await asyncio.Event().wait()
+        return b""
+
+
+class _StalledBackend(httpcore.AsyncMockBackend):
+    async def connect_tcp(self, *args: object, **kwargs: object) -> httpcore.AsyncNetworkStream:
+        del args, kwargs
+        return _Stalled([b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n"])
+
+
+async def test_a_slow_body_ends_at_the_total_time_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """60 s asked for; the wait is shortened, so nothing really waits a minute."""
+    asked: list[float] = []
+    real = asyncio.wait_for
+
+    async def short(awaitable: object, timeout: float) -> object:  # noqa: ASYNC109 - the patched wait
+        asked.append(timeout)
+        return await real(awaitable, timeout=0.05)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(asyncio, "wait_for", short)  # the client calls asyncio.wait_for
+    with pytest.raises(EgressError) as raised:
+        await _send(
+            "http://h.example/x", Resolver("93.184.216.34"), _StalledBackend([]), total_seconds=60.0
+        )
+    assert raised.value.code == "timeout"
+    assert asked == [60.0]
+    await _send(
+        "http://h.example/x", Resolver("93.184.216.34"), httpcore.AsyncMockBackend(_http(200))
+    )
+    assert asked[-1] == egress_client.TOTAL_SECONDS  # the default call keeps 10 s

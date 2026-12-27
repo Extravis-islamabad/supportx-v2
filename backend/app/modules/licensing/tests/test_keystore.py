@@ -44,10 +44,13 @@ async def test_the_key_is_read_by_name() -> None:
         (403, {}, "forbidden"),
         (401, {}, "forbidden"),
         (500, {}, "unreachable"),
-        (200, {}, "bad_answer"),
-        (200, {"installation.key": _b64(b"\x01" * 31)}, "bad_answer"),
-        (200, {"installation.key": "not base64!"}, "bad_answer"),
-        (200, {"installation.key": 7}, "bad_answer"),
+        # The Secret kept, its key field deleted or emptied (deployment.md's rebind): gone.
+        (200, {}, "field_missing"),
+        (200, {"installation.key": ""}, "field_missing"),
+        # A field that is there but holds no valid key: corrupt, never "gone" (lane C's note).
+        (200, {"installation.key": _b64(b"\x01" * 31)}, "corrupt"),
+        (200, {"installation.key": "not base64!"}, "corrupt"),
+        (200, {"installation.key": 7}, "corrupt"),
     ],
 )
 async def test_a_key_that_cannot_be_read_is_a_code_never_content(

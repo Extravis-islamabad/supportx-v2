@@ -222,7 +222,7 @@ describe('console: changes', () => {
     expect(within(row).getByText('Emergency path')).toBeTruthy();
     expect(within(row).getByTestId('change-link-CHG-7').tagName).toBe('A');
     expect(screen.getByTestId('change-emergency-CHG-7').textContent).toContain('Emergency');
-    // REQ-CHG-098: each row carries its type and the risk in force.
+    // partial REQ-CHG-098: each row carries its type and the risk in force.
     expect(within(row).getByText('Normal')).toBeTruthy();
     expect(within(row).getByTestId('change-risk-CHG-7').textContent).toBe('High');
     expect(screen.getByTestId('new-change')).toBeTruthy();
@@ -234,7 +234,7 @@ describe('console: changes', () => {
     });
   });
 
-  it('REQ-CHG-101 (WP-046a S1): picked changes are canceled with one reason', async () => {
+  it('partial REQ-CHG-101 (WP-046a S1): picked changes are canceled with one reason', async () => {
     const JOB_ID = '01a1a2b3-0000-7000-8000-0000000c0d02';
     window.history.pushState({}, '', '/changes');
     const job = {
@@ -274,7 +274,7 @@ describe('console: changes', () => {
     });
   });
 
-  it('REQ-CHG-101: picked changes close together; assign, take, close, cancel and trash, and skips say why', async () => {
+  it('partial REQ-CHG-101: picked changes close together; assign, take, close, cancel and trash, and skips say why', async () => {
     const JOB_ID = '01a1a2b3-0000-7000-8000-0000000c0d01';
     window.history.pushState({}, '', '/changes');
     const fake = api({
@@ -358,7 +358,7 @@ describe('console: changes', () => {
     expect(within(drawer).getByText('1 change was skipped')).toBeTruthy();
   });
 
-  it('REQ-CHG-101: take runs on the change list’s own bulk route, in change words', async () => {
+  it('partial REQ-CHG-101: take runs on the change list’s own bulk route, in change words', async () => {
     window.history.pushState({}, '', '/changes');
     const fake = api({
       'POST /api/v1/changes/bulk': {
@@ -493,6 +493,28 @@ describe('console: changes', () => {
     });
   });
 
+  it('VMQA-49: every tab the change shows opens when chosen (none falls back to Details)', async () => {
+    window.history.pushState({}, '', `/changes/${CHG_ID}`);
+    api();
+    render(<App />);
+    const tabs = await screen.findByTestId('change-tabs');
+    const keys = [...tabs.querySelectorAll('[data-node-key]')].map(
+      (node) => node.getAttribute('data-node-key') ?? '',
+    );
+    expect(keys).toContain('cis'); // the CMDB is licensed here: the tab VMQA-49 lost
+    for (const key of keys) {
+      const tab = tabs.querySelector(`[data-node-key="${key}"] .ant-tabs-tab-btn`);
+      if (tab === null) throw new Error(`no tab ${key}`);
+      fireEvent.click(tab);
+      await waitFor(() => {
+        expect(tabs.querySelector('.ant-tabs-tab-active')?.getAttribute('data-node-key')).toBe(key);
+      });
+      expect(new URLSearchParams(window.location.search).get('tab')).toBe(
+        key === 'details' ? null : key,
+      );
+    }
+  });
+
   it('template A: the rail, one primary move, and a plan the move needs is named, not typed', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     api();
@@ -570,7 +592,10 @@ describe('console: changes', () => {
         [`GET /api/v1/changes/${CHG_ID}/stages`]: { body: unblocked },
         [`POST /api/v1/changes/${CHG_ID}/moves`]: {
           status: 409,
-          body: problem(409, 'outcome_required'),
+          // The server refuses a move as stage_move_refused, naming the guard's reason.
+          body: problem(409, 'stage_move_refused', {
+            params: { reason: 'outcome_required', reasons: 'outcome_required', count: 1 },
+          }),
         },
       });
       render(<App />);
@@ -595,7 +620,7 @@ describe('console: changes', () => {
     }
   });
 
-  it('REQ-CHG-057: the questionnaire scores as you answer; the assessment carries the details version', async () => {
+  it('partial REQ-CHG-057: the questionnaire scores as you answer; the assessment carries the details version', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}?tab=risk`);
     const fake = api({
       [`PUT /api/v1/changes/${CHG_ID}/risk/assessment`]: {
@@ -622,7 +647,7 @@ describe('console: changes', () => {
     expect(sent?.body).toEqual({ answers: { affected: 'organisation', critical: 'no' } });
   });
 
-  it('REQ-CHG-060: setting the risk by hand asks why before it saves', async () => {
+  it('partial REQ-CHG-060: setting the risk by hand asks why before it saves', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     const fake = api({
       [`PATCH /api/v1/changes/${CHG_ID}/details`]: {
@@ -648,7 +673,7 @@ describe('console: changes', () => {
     expect(sent?.body).toEqual({ risk_chosen: 'high', risk_reason: 'Touches the payment core' });
   });
 
-  it('REQ-CHG-053: a new risk that sends an approved stage back says so before saving', async () => {
+  it('partial REQ-CHG-053: a new risk that sends an approved stage back says so before saving', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}`);
     const fake = api({
       [`POST /api/v1/changes/${CHG_ID}/approvals/reapproval-preview`]: {

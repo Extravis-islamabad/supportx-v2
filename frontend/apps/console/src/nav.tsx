@@ -3,15 +3,18 @@ import {
   AppstoreOutlined,
   BarChartOutlined,
   DashboardOutlined,
+  DesktopOutlined,
   BookOutlined,
   BugOutlined,
   ClusterOutlined,
   CheckSquareOutlined,
   HomeOutlined,
+  ImportOutlined,
   InboxOutlined,
   NotificationOutlined,
   RocketOutlined,
   SettingOutlined,
+  ShoppingCartOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 
@@ -74,6 +77,34 @@ export const NAV: readonly NavItem[] = [
     icon: <AppstoreOutlined />,
     feature: 'assets',
     permissions: ['assets.view'],
+  },
+  {
+    // WP-065 B1: purchase orders (the procurement licence).
+    key: 'purchasing',
+    path: '/purchasing',
+    labelKey: 'nav.purchasing',
+    icon: <ShoppingCartOutlined />,
+    feature: 'procurement',
+    permissions: ['purchase_orders.view'],
+  },
+  {
+    // Annexure B item 22: phone-first receiving for store-keepers, who may hold
+    // purchase_orders.receive alone (its own item, so they see it without Purchasing).
+    key: 'purchasing_receive',
+    path: '/purchasing/receive',
+    labelKey: 'nav.purchasing_receive',
+    icon: <ImportOutlined />,
+    feature: 'procurement',
+    permissions: ['purchase_orders.receive'],
+  },
+  {
+    // WP-065 L1: the software catalogue (titles, manufacturers, categories, types).
+    key: 'software',
+    path: '/software',
+    labelKey: 'nav.software',
+    icon: <DesktopOutlined />,
+    feature: 'assets',
+    permissions: ['software.view'],
   },
   {
     key: 'cmdb',

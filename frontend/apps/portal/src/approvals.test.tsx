@@ -1,7 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeApi, fakeEntitlements, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeApi,
+  fakeEntitlements,
+  fakePortalInbox,
+  fakeSession,
+} from '@supportx/api-client/testing';
+
+import {
+  forgetNamespacesForTests,
+  NAMESPACE_LOADERS,
+  setNamespaceLoadersForTests,
+} from '@supportx/labels';
 
 import { App } from './App';
 
@@ -48,12 +59,16 @@ describe('portal: approvals', () => {
     const fake = fakeApi({
       ...BASE,
       'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ service_requests: WAITING }),
+      },
       [`POST ${decision}`]: { body: {} },
     });
     restore = fake.restore;
     render(<App />);
     const row = await screen.findByTestId('portal-approval-SR-7');
     expect(within(row).getByText('For Sara Requester', { exact: false })).toBeDefined();
+    expect(within(row).getByText('No estimate')).toBeDefined(); // no price: said, not left out
     fireEvent.click(within(row).getByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
@@ -63,6 +78,45 @@ describe('portal: approvals', () => {
     const [sent] = fake.find('POST', decision);
     expect(sent?.body).toEqual({ decision: 'approve', comment: null, private: false });
     expect(sent?.headers.get('If-Match')).toBe('"1"');
+  });
+
+  it('Reject stays active: with no reason it asks for one in the box (Haider, 12-15)', async () => {
+    window.history.pushState({}, '', '/approvals');
+    const decision = `/api/v1/service-requests/${RECORD}/approvals/${APPROVAL}/decision`;
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ service_requests: WAITING }),
+      },
+      [`POST ${decision}`]: { body: {} },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('portal-approval-reject-SR-7'));
+    const dialog = await screen.findByRole('dialog');
+    const reject = within(dialog).getByRole('button', { name: 'Reject' });
+    expect((reject as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reject);
+    expect(await within(dialog).findByText('Add a comment to reject')).toBeDefined();
+    expect(document.activeElement).toBe(within(dialog).getByTestId('portal-approval-comment'));
+    expect(fake.find('POST', decision)).toHaveLength(0);
+    fireEvent.change(within(dialog).getByTestId('portal-approval-comment'), {
+      target: { value: 'Not this quarter' },
+    });
+    await waitFor(() => {
+      // antd lets the help text fade out
+      expect(within(dialog).queryByText('Add a comment to reject')).toBeNull();
+    });
+    fireEvent.click(reject);
+    await waitFor(() => {
+      expect(fake.find('POST', decision)).toHaveLength(1);
+    });
+    expect(fake.find('POST', decision)[0]?.body).toEqual({
+      decision: 'reject',
+      comment: 'Not this quarter',
+      private: false,
+    });
   });
 
   it('decides from an e-mail link: the token from the fragment, never in a URL', async () => {
@@ -85,7 +139,12 @@ describe('portal: approvals', () => {
     expect((await screen.findByTestId('approval-link-summary')).textContent).toContain('SR-7');
     expect(window.location.hash).toBe('');
     const reject = screen.getByTestId('approval-link-reject');
-    expect((reject as HTMLButtonElement).disabled).toBe(true); // a rejection needs a reason
+    // Haider, 12-15: Reject stays active; with no reason it asks for one where it is typed.
+    expect((reject as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reject);
+    expect(await screen.findByText('Add a comment to reject')).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByTestId('approval-link-comment'));
+    expect(fake.find('POST', '/api/v1/action-links/use')).toHaveLength(0);
     fireEvent.change(screen.getByTestId('approval-link-comment'), {
       target: { value: 'Not this quarter' },
     });
@@ -154,6 +213,10 @@ describe('portal: approvals', () => {
     const steps = await screen.findByTestId('portal-service-request-steps');
     expect(within(steps).getByText('Order the laptop')).toBeDefined();
     expect(within(steps).getByText('Step 2 of 2')).toBeDefined();
+    // R-10: done, then next; nothing is being worked on while it waits for approval.
+    expect(within(steps).getByTestId('portal-step-1-finish')).toBeDefined();
+    expect(within(steps).getByTestId('portal-step-2-wait').textContent).toBe('Next');
+    expect(steps.textContent).toContain('1 of 2 steps done');
     fireEvent.click(screen.getByTestId('portal-withdraw'));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Withdraw request' }));
@@ -161,6 +224,89 @@ describe('portal: approvals', () => {
       expect(fake.find('POST', withdraw)).toHaveLength(1);
     });
     expect(fake.find('POST', withdraw)[0]?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('QA 12-14 R4-2/R4-3/R4-4/R4-12: opened from Approvals, the approver decides on the request', async () => {
+    const ITEM = '01a1a2b3-0000-7000-8000-00000000c001';
+    window.history.pushState({}, '', `/service-requests/${RECORD}?from=approvals`);
+    const decision = `/api/v1/service-requests/${RECORD}/approvals/${APPROVAL}/decision`;
+    const fake = fakeApi({
+      ...BASE,
+      'GET /api/v1/service-requests/my-approvals': { body: WAITING },
+      'GET /api/v1/portal/approvals': {
+        body: fakePortalInbox({ service_requests: WAITING }),
+      },
+      [`GET /api/v1/portal/service-requests/${RECORD}`]: {
+        body: {
+          id: RECORD,
+          display_id: 'SR-7',
+          subject: 'Laptop for Sara',
+          portal_status: 'awaiting_approval',
+          reach: 'approver',
+          requester_id: PERSON,
+          on_behalf_of_id: null,
+          catalog_item_id: ITEM,
+          answers: { licence: 'no', app: 'Notepad++' },
+          approval_status: 'pending',
+          created_at: '2026-11-04T08:00:00Z',
+          updated_at: '2026-11-04T08:00:00Z',
+          resolution: null,
+          version: 4,
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${RECORD}/steps`]: {
+        body: { items: [], done: 0, total: 0 },
+      },
+      [`GET /api/v1/service-requests/${RECORD}/approvals`]: { body: { items: [], people: {} } },
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: {
+          id: ITEM,
+          names: { en: 'Install software' },
+          questions: [
+            {
+              key: 'licence',
+              label: { en: 'Is a licence needed?' },
+              kind: 'text',
+              required: false,
+            },
+            { key: 'app', label: { en: 'Application' }, kind: 'text', required: false },
+          ],
+        },
+      },
+      [`POST ${decision}`]: { body: { id: APPROVAL, state: 'approved', version: 2 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    // R4-2: Approvals is the marked area, and the decision is on the page.
+    const approve = await screen.findByTestId('portal-sr-approve');
+    const marked = document.querySelector('nav .ant-menu-item-selected');
+    expect(marked?.textContent).toBe('Approvals');
+    expect(screen.getAllByRole('link', { name: 'Approvals' }).length).toBe(2); // nav and back
+    // The browser tab says Approvals too, never "My service requests" (C-02 re-check).
+    await waitFor(() => {
+      expect(document.title.startsWith('Approvals')).toBe(true);
+    });
+    expect(document.title).not.toContain('My service requests');
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-service-request-answers').textContent).toContain(
+        'Notepad++',
+      );
+    });
+    // R4-4: a question ending in "?" carries its own punctuation (no second colon is added).
+    const licence = screen.getByText('Is a licence needed?');
+    expect(licence.className).toContain('sx-own-colon');
+    // R4-12: a typed answer is isolated from the line's direction.
+    expect(screen.getByText('Notepad++').tagName).toBe('BDI');
+    fireEvent.click(approve);
+    // R4-3: the dialog names the request being decided.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('portal-approval-decided-record').textContent).toBe(
+      'SR-7 · Laptop for Sara',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => {
+      expect(fake.find('POST', decision)).toHaveLength(1);
+    });
   });
 
   it('a fulfilled request asks the requester to confirm receipt (REQ-SR-059)', async () => {
@@ -246,6 +392,85 @@ describe('portal: approvals', () => {
       tenant: 'acme',
       body: { decision: 'approve', comment: null, private: false },
     });
+  });
+
+  it("a purchase order's link shows its summary lines, the date as the reader writes it (lane B)", async () => {
+    window.history.pushState({}, '', `/approve?t=acme#${TOKEN}`);
+    const fake = fakeApi({
+      'POST /api/v1/public/action-links/peek': {
+        body: {
+          action: 'service_request.approval',
+          object_type: 'work_item_approval',
+          object_id: APPROVAL,
+          expires_at: '2026-11-07T08:00:00Z',
+          summary: {
+            subject_kind: 'purchase_order',
+            display_id: 'PO-2027-0007',
+            subject: 'Branch laptops',
+            comments_required: false,
+            can_decide: true,
+            lines: [
+              { key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell' } },
+              { key: 'procurement.approval_summary.needed_by', params: { date: '2026-12-18' } },
+            ],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const summary = await screen.findByTestId('public-approval-summary');
+    // The lines follow their labels (WP-066: procurement loads first on this page).
+    const lines = (await within(summary).findAllByTestId('public-approval-line')).map(
+      (line) => line.textContent,
+    );
+    expect(lines).toEqual(['Vendor: Dell', 'Needed by 18 Dec 2026']); // the day, never shifted
+  });
+
+  it("the order's facts that could not load are said to be missing, with Try again (#1062)", async () => {
+    forgetNamespacesForTests();
+    let offline = true;
+    setNamespaceLoadersForTests({
+      ...NAMESPACE_LOADERS,
+      procurement: {
+        en: () =>
+          offline ? Promise.reject(new Error('offline')) : NAMESPACE_LOADERS.procurement.en(),
+        ar: () => NAMESPACE_LOADERS.procurement.ar(),
+        ur: () => NAMESPACE_LOADERS.procurement.ur(),
+      },
+    });
+    try {
+      window.history.pushState({}, '', `/approve?t=acme#${TOKEN}`);
+      const fake = fakeApi({
+        'POST /api/v1/public/action-links/peek': {
+          body: {
+            action: 'service_request.approval',
+            object_type: 'work_item_approval',
+            object_id: APPROVAL,
+            expires_at: '2026-11-07T08:00:00Z',
+            summary: {
+              subject_kind: 'purchase_order',
+              display_id: 'PO-2027-0007',
+              subject: 'Branch laptops',
+              comments_required: false,
+              can_decide: true,
+              lines: [{ key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell' } }],
+            },
+          },
+        },
+      });
+      restore = fake.restore;
+      render(<App />);
+      const failed = await screen.findByTestId('public-approval-line-failed');
+      expect(failed.textContent).toContain("The order's details could not be loaded");
+      expect(screen.queryByTestId('public-approval-line')).toBeNull();
+      offline = false;
+      fireEvent.click(within(failed).getByTestId('public-approval-line-retry'));
+      expect((await screen.findByTestId('public-approval-line')).textContent).toBe('Vendor: Dell');
+      expect(screen.queryByTestId('public-approval-line-failed')).toBeNull();
+    } finally {
+      setNamespaceLoadersForTests();
+    }
   });
 
   it('deployed under /portal/ too: the page loads with no session (D-132, Cluster nightly)', async () => {

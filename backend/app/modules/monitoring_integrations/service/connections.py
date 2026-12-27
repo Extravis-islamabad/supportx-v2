@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
-from app.modules import integrations, licensing
+from app.modules import cmdb, integrations, licensing
 from app.modules.licensing import Feature
 from app.modules.monitoring_integrations.domain.links import (
     DEVICE_PLACEHOLDER,
@@ -38,6 +38,7 @@ from app.modules.monitoring_integrations.domain.links import (
 from app.modules.monitoring_integrations.domain.monitoring import (
     NO_SECRET,
     UnmappedGroup,
+    kind_map_problems,
     unmapped_groups,
 )
 from app.modules.monitoring_integrations.events import ConnectionChange, ConnectionChanged
@@ -106,6 +107,8 @@ class ConnectionView:
     has_secret: bool
     has_webhook_secret: bool
     site_map: dict[str, str]
+    device_kinds: dict[str, str]
+    link_kinds: dict[str, str]
     last_run_at: datetime | None
     last_error_code: str | None
     problem_url_template: str | None
@@ -124,6 +127,8 @@ class ConnectionView:
             has_secret=row.secret_ref is not None,
             has_webhook_secret=row.webhook_secret_ref is not None,
             site_map={str(k): str(v) for k, v in (row.site_map or {}).items()},
+            device_kinds={str(k): str(v) for k, v in (row.device_kinds or {}).items()},
+            link_kinds={str(k): str(v) for k, v in (row.link_kinds or {}).items()},
             last_run_at=row.last_run_at,
             last_error_code=row.last_error_code,
             problem_url_template=row.problem_url_template,
@@ -149,6 +154,21 @@ def _tenant(session: AsyncSession) -> uuid.UUID:
 
 def _problem(field: str, code: str) -> FieldError:
     return FieldError(field=f"body.{field}", code=code, message_key=f"errors.field.{code}")
+
+
+def _url_problem(url: str, http_hosts: frozenset[str]) -> str | None:
+    """Why an address can't be MonetX's, or None.
+
+    Plain http only to a host the installation lists by name (a dev or test receiver), as egress
+    decides at send time: anywhere else the token would travel in clear (lane C, 12-15).
+    """
+    if not _url_ok(url):
+        return "monitoring_base_url_invalid"
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower().rstrip(".")
+    if parts.scheme == "http" and host not in http_hosts:
+        return "monitoring_base_url_insecure"
+    return None
 
 
 def _url_ok(url: str) -> bool:
@@ -198,7 +218,10 @@ def _templates(
 
 
 def _checked(
-    values: Mapping[str, Any], current: MonitoringConnection | None = None
+    values: Mapping[str, Any],
+    current: MonitoringConnection | None = None,
+    *,
+    http_hosts: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """The fields to store, or 422 with every problem (codes only)."""
     problems: list[FieldError] = []
@@ -209,8 +232,8 @@ def _checked(
             problems.append(_problem("name", "invalid_value"))
     if "base_url" in values:
         out["base_url"] = str(values["base_url"] or "").strip().rstrip("/")
-        if not _url_ok(out["base_url"]):
-            problems.append(_problem("base_url", "monitoring_base_url_invalid"))
+        if (code := _url_problem(out["base_url"], http_hosts)) is not None:
+            problems.append(_problem("base_url", code))
     if "site_map" in values:
         site_map = _site_map(values["site_map"] or {})
         if site_map is None:
@@ -224,6 +247,25 @@ def _checked(
     if problems:
         raise ValidationFailed(errors=problems)
     return out
+
+
+async def _check_kind_maps(
+    session: AsyncSession, values: Mapping[str, Any], out: dict[str, Any]
+) -> None:
+    """The admin's kind maps (REQ-CMDB-013, 0252): each target an existing type, or 422."""
+    if "device_kinds" not in values and "link_kinds" not in values:
+        return
+    ci_types, link_types = await cmdb.monitoring_targets(session)
+    problems: list[FieldError] = []
+    for field, allowed in (("device_kinds", ci_types), ("link_kinds", link_types)):
+        if field not in values:
+            continue
+        found = kind_map_problems(values[field] or {}, allowed)
+        problems += [_problem(field, code) for code in found]
+        if not found:
+            out[field] = dict(values[field] or {})
+    if problems:
+        raise ValidationFailed(errors=problems)
 
 
 async def _name_taken(session: AsyncSession, name: str, other: uuid.UUID | None) -> bool:
@@ -265,7 +307,11 @@ async def create_connection(
 ) -> ConnectionView:
     """A new connection (the plan must include MonetX)."""
     await licensing.require_feature(_tenant(session), FEATURE)
-    fields = _checked({"enabled": True, "site_map": {}, **values})
+    fields = _checked(
+        {"enabled": True, "site_map": {}, **values},
+        http_hosts=installation_allowance(settings).hosts,
+    )
+    await _check_kind_maps(session, values, fields)
     if "name" not in fields or "base_url" not in fields:
         missing = [f for f in ("name", "base_url") if f not in fields]
         raise ValidationFailed(errors=[_problem(f, "required") for f in missing])
@@ -300,7 +346,12 @@ async def update_connection(  # noqa: PLR0913 - the row, its changes, the token 
     """Change a connection; a new token replaces the old one (rotated, same reference)."""
     await licensing.require_feature(_tenant(session), FEATURE)
     repository = ConnectionRepository(session)
-    fields = _checked(values, await repository.get(connection_id))
+    fields = _checked(
+        values,
+        await repository.get(connection_id),
+        http_hosts=installation_allowance(settings).hosts,
+    )
+    await _check_kind_maps(session, values, fields)
     if "name" in fields and await _name_taken(session, fields["name"], connection_id):
         raise Conflict(code="monitoring_connection_name_taken")
     row = await repository.update(connection_id, expected_version=expected_version, changes=fields)

@@ -42,7 +42,7 @@ STATES = ("scanning", "clean", "infected", "scan_failed", "not_scanned", "delete
 OWNER_TYPES = ("work_item", "conversation_entry", "draft", "branding", "kb_article")
 # knowledge: an article's images copied into a reply (D-121); copy: a record's files copied
 # onto its copies (WP-046a S5c, 0156).
-SOURCES = ("ui", "api", "email", "portal", "knowledge", "copy")
+SOURCES = ("ui", "api", "email", "portal", "knowledge", "copy", "import")  # import: 0269
 
 
 class StoredFile(TenantEntity):

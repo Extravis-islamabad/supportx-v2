@@ -129,11 +129,12 @@ async def initialise(
 COMMANDS = ("init", "rebind", "request")  # `import` arrives with the licence store (S2b-3)
 
 
-# The key is gone when its Secret is (`missing`) or when the Secret holds no usable key: the
-# chart keeps the Secret (resource-policy keep) and deployment.md's rebind deletes only its field,
-# which reads as `bad_answer`. Neither ever overwrites a key: `write_key_if_absent` refuses a
-# Secret whose field is there at all (`exists`). Unreadable (forbidden, timeout…) is never gone.
-KEY_GONE = frozenset({"missing", "bad_answer"})
+# The key is gone when its Secret is (`missing`) or when the Secret's key field is (`field_missing`:
+# the chart keeps the Secret, resource-policy keep, and deployment.md's rebind deletes only its
+# field). A field that is there but holds no valid key (`corrupt`) is NOT gone: no rebind is
+# offered, as `write_key_if_absent` would refuse it anyway (`exists`), and it needs Extravis
+# (lane C's #913 note). Unreadable (forbidden, timeout…) is never gone either.
+KEY_GONE = frozenset({"missing", "field_missing"})
 
 
 def _key_gone(read: KeyRead) -> bool:

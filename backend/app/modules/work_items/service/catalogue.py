@@ -55,6 +55,7 @@ from app.modules.work_items.domain.templates import (
     CONFIRMED_BY_REQUESTER,
     DEFAULT_LIST_VALUES,
     PROBLEM_LIST_VALUES,
+    REJECTED_BY_APPROVAL,
     PickList,
     closure_codes_for,
     default_rules,
@@ -103,8 +104,9 @@ def settings_record_id(code: str) -> uuid.UUID:
 
 # 3: the closure code "confirmed by requester" (D-107); 4: staged roles and stage approvals;
 # 5: a release's own closure codes (WP-058b S4, REQ-REL-050); 6: the `converted` status;
-# 7: a request's and a change's own closure codes (QA P4-15, P5-16).
-SEED_VERSION = 7
+# 7: a request's and a change's own closure codes (QA P4-15, P5-16); 8: the system closure code
+# "approval_rejected" for the types an approval rejection closes (a change, a request).
+SEED_VERSION = 8
 STANDARD_TEMPLATE = "standard"
 MAJOR_PROBLEM_TEMPLATE = "major_problem"  # REQ-PRB-017, Appendix A: the guided life cycle
 
@@ -668,6 +670,9 @@ async def _top_up(
     if existing < 7:  # noqa: PLR2004 - the seed version that gives requests and changes theirs
         await _seed_v7(session, wtype, tenant)
         await session.flush()
+    if existing < 8:  # noqa: PLR2004 - the seed version that adds "approval_rejected"
+        await _seed_v8(session, wtype, tenant)
+        await session.flush()
 
 
 async def _seed_v6(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
@@ -877,6 +882,37 @@ async def _seed_v4(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
             object_id=settings_id,
             details={"type": wtype.code, "roles": roles_added, "stage_approvals": stages_added},
         )
+
+
+async def _seed_v8(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
+    """The system closure code "approval_rejected", for a type an approval rejection closes.
+
+    A change's acceptance or CAB rejection and a request's rejection close the record; before,
+    the change's closure rules refused it (a closure code required) and the request closed with
+    none. Added where missing, after the type's other codes; a tenant's own code of that name is
+    kept as it is.
+    """
+    if REJECTED_BY_APPROVAL not in closure_codes_for(wtype.code):
+        return
+    count = await session.scalar(
+        select(func.count())
+        .select_from(WorkItemReason)
+        .where(
+            WorkItemReason.type == wtype.code,
+            WorkItemReason.list == PickList.CLOSURE_CODE.value,
+        )
+    )
+    await session.execute(
+        insert(WorkItemReason)
+        .values(
+            tenant_id=tenant,
+            type=wtype.code,
+            list=PickList.CLOSURE_CODE.value,
+            code=REJECTED_BY_APPROVAL,
+            sort_order=int(count or 0),
+        )
+        .on_conflict_do_nothing()
+    )
 
 
 async def _seed_v3(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:

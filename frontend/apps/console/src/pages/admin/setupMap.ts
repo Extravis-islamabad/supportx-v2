@@ -78,7 +78,7 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     group: 'people_access',
     labelKey: 'nav.admin_organization',
     permission: 'sites.view',
-    listedBy: ['sites.manage', 'groups.manage', 'departments.manage'],
+    listedBy: ['sites.manage', 'groups.manage', 'departments.manage', 'cost_centres.manage'],
   },
   { key: 'roles', group: 'people_access', labelKey: 'nav.admin_roles', permission: 'roles.view' },
   {
@@ -190,6 +190,15 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     labelKey: 'nav.admin_assets',
     permission: 'config.assets',
     also: 'settings.manage',
+  },
+  // Discovery's import sources (WP-065 I1, ADR-059): `view` opens the page read-only, only
+  // `manage` lists it in setup (the coordinator's option b, as REQ-INT-013).
+  {
+    key: 'import-sources',
+    group: 'assets',
+    labelKey: 'nav.admin_import_sources',
+    permission: 'discovery.view',
+    listedBy: ['discovery.manage'],
   },
   // The CMDB's types, states and settings (WP-053 S1).
   {

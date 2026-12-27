@@ -1,9 +1,12 @@
+import { CloseOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Card, Modal, Radio, Space, Typography } from 'antd';
 import { useState } from 'react';
+import { useLocation } from 'react-router';
 
 import {
   useAccessSettings,
   useSaveAccessSettings,
+  useSession,
   type AccessSettings,
   type TechnicianScope,
 } from '@supportx/api-client';
@@ -49,6 +52,35 @@ function Choices({
       </Space>
     </Radio.Group>
   );
+}
+
+/** Where the banner asks (A-01, Haider 12-17): Home and Admin only, never on every page. */
+function asksHere(pathname: string): boolean {
+  return pathname === '/' || pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
+// Closing is remembered per person and tenant in this browser (A-01): the question stays
+// answerable in Admin › Roles, and "their groups" applies until it is answered.
+const CLOSED_KEY = 'supportx.technician_scope_banner_closed';
+
+function closedKey(tenantId: string, userId: string): string {
+  return `${CLOSED_KEY}:${tenantId}:${userId}`;
+}
+
+function wasClosed(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberClosed(key: string): void {
+  try {
+    window.localStorage.setItem(key, '1');
+  } catch {
+    // storage blocked: closed for this page view only
+  }
 }
 
 const answerView = (settings: AccessSettings | undefined) =>
@@ -119,6 +151,10 @@ export function TechnicianVisibilityQuestion() {
   const { can } = useAccess();
   const allowed = can('roles.manage');
   const settings = useAccessSettings(allowed);
+  const { pathname } = useLocation();
+  const user = useSession().data;
+  const key = closedKey(user?.tenant.id ?? '', user?.user.id ?? '');
+  const [closed, setClosed] = useState(false);
   const [scope, setScope] = useState<TechnicianScope>('group');
   const [open, setOpen] = useState(false);
   // The settings when the question was opened, for the conflict dialog.
@@ -131,27 +167,36 @@ export function TechnicianVisibilityQuestion() {
     settings.data,
   );
   if (!allowed || settings.data?.answered_at !== null) return null;
+  // The question dialog stays mounted while open, wherever it was opened from.
+  const banner = asksHere(pathname) && !closed && !wasClosed(key);
   return (
     <>
-      <Alert
-        type="info"
-        showIcon
-        data-testid="technician-scope-banner"
-        message={t('access_settings.question')}
-        description={t('access_settings.banner')}
-        action={
-          // Default: the roles page's "New role" is its one primary action (visual QA).
-          <Button
-            onClick={() => {
-              setOpened(settings.data);
-              setOpen(true);
-            }}
-            data-testid="technician-scope-choose"
-          >
-            {t('access_settings.choose')}
-          </Button>
-        }
-      />
+      {banner && (
+        <Alert
+          type="info"
+          showIcon
+          data-testid="technician-scope-banner"
+          closable={{ closeIcon: <CloseOutlined />, 'aria-label': t('access_settings.close') }}
+          onClose={() => {
+            rememberClosed(key);
+            setClosed(true);
+          }}
+          message={t('access_settings.question')}
+          description={t('access_settings.banner')}
+          action={
+            // Default: the roles page's "New role" is its one primary action (visual QA).
+            <Button
+              onClick={() => {
+                setOpened(settings.data);
+                setOpen(true);
+              }}
+              data-testid="technician-scope-choose"
+            >
+              {t('access_settings.choose')}
+            </Button>
+          }
+        />
+      )}
       <Modal
         open={open}
         title={t('access_settings.question')}
