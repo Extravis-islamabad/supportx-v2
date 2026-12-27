@@ -1,0 +1,179 @@
+"""An asset's hostname, MAC and IP (BID-007): kept one way, refused with a code, found, matched.
+
+- Any common MAC form, an IPv6 written long and a hostname in capitals are kept normalised; a
+  wrong value is refused with its own code (labelled, never the cell); "" clears.
+- The list filters by MAC address as kept.
+- Import (D-246, the coordinator's condition): a row whose serial is one asset's while its MAC is
+  another live asset's is held for a person, never an overwrite of either; a row with no serial
+  names the asset holding its MAC as a candidate.
+"""
+
+import json
+import uuid
+from typing import Any
+
+from app.core.tenancy import TenantContext
+from app.modules.assets.domain.batch import COLUMNS, ImportKind
+from app.shared.imports.domain import ImportActorType, ImportRunStatus
+from app.shared.imports.models import ImportRun
+from tests.db import test_incidents_api
+from tests.db.test_asset_bulk_merge_import_api import _asset
+from tests.db.test_assets_api import BASE, _product
+from tests.db.test_import_core import ListReader, _db, _process
+from tests.db.test_incidents_api import Org, World, field_codes
+from tests.db.test_knowledge_api import _match
+
+world = test_incidents_api.world  # the incident world fixture, reused
+
+HEADER = ["Name", "Product", "Serial number", "MAC address"]
+
+
+async def test_the_identity_is_kept_normalised_and_cleared(world: World) -> None:
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    made = await _asset(
+        world,
+        a,
+        f"Device {tag}",
+        hostname="NWB-LAP-42.Corp.Example.",
+        mac_address="AA-BB-CC-DD-EE-0F",
+        ip_address="2001:0DB8:0000:0000:0000:0000:0000:0001",
+    )
+    assert (made["hostname"], made["mac_address"], made["ip_address"]) == (
+        "nwb-lap-42.corp.example",
+        "aa:bb:cc:dd:ee:0f",
+        "2001:db8::1",
+    )
+    moved = await world.call(
+        "PATCH",
+        f"{BASE}/{made['id']}",
+        a,
+        a.admin,
+        json={"ip_address": "10.0.4.17", "mac_address": ""},
+        headers=_match(made["version"]),
+    )
+    assert moved.status_code == 200, moved.text
+    assert (moved.json()["ip_address"], moved.json()["mac_address"]) == ("10.0.4.17", None)
+
+
+async def test_a_wrong_value_is_refused_with_its_own_code(world: World) -> None:
+    a = world.a
+    made = await _asset(world, a, f"Refused {uuid.uuid4().hex[:6]}")
+    refused = await world.call(
+        "PATCH",
+        f"{BASE}/{made['id']}",
+        a,
+        a.admin,
+        json={
+            "hostname": "under_score",
+            "mac_address": "ff:ff:ff:ff:ff:ff",
+            "ip_address": "10.0.4",
+        },
+        headers=_match(made["version"]),
+    )
+    assert refused.status_code == 422, refused.text
+    assert field_codes(refused) == {
+        "hostname": "invalid_hostname",
+        "mac_address": "invalid_mac_address",
+        "ip_address": "invalid_ip_address",
+    }
+
+
+async def test_the_list_filters_by_mac_address(world: World) -> None:
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    mac = f"02:00:00:{tag[0:2]}:{tag[2:4]}:{tag[4:6]}"
+    await _asset(world, a, f"Filtered {tag}", mac_address=mac.upper())
+    await _asset(world, a, f"Other {tag}")
+    found = await world.call(
+        "GET",
+        f"{BASE}?filter=" + json.dumps({"field": "mac_address", "op": "eq", "value": mac}),
+        a,
+        a.admin,
+    )
+    assert found.status_code == 200, found.text
+    assert [x["name"] for x in found.json()["items"]] == [f"Filtered {tag}"]
+
+
+async def _run(world: World, org: Org, rows: list[list[str]]) -> uuid.UUID:
+    """An add-or-update run matched by serial, with a MAC column, as the org's admin."""
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(org.tenant, org.admin)) as session:
+            run = ImportRun(
+                tenant_id=org.tenant,
+                target="assets.asset",
+                actor_type=ImportActorType.USER.value,
+                actor_id=org.admin,
+                mode="add_update",
+                match_key="serial_number",
+                mapping=[COLUMNS[ImportKind.ASSETS][h.lower()] for h in HEADER],
+                dry_run=False,
+                status=ImportRunStatus.QUEUED.value,
+            )
+            session.add(run)
+            await session.flush()
+            run_id = run.id
+    finally:
+        await database.dispose()
+    await _process(world, org, run_id, ListReader(HEADER, rows))
+    return run_id
+
+
+async def _held(world: World, org: Org, run_id: uuid.UUID) -> dict[int, dict[str, Any]]:
+    got = await world.call(
+        "GET", f"/imports/runs/{run_id}/rows", org, org.admin, params={"outcome": "needs_review"}
+    )
+    assert got.status_code == 200, got.text
+    return {row["row_number"]: row for row in got.json()["items"]}
+
+
+async def test_a_serial_and_a_mac_naming_two_assets_go_to_review_never_an_overwrite(
+    world: World,
+) -> None:
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    product = f"MAC laptop {p}"
+    await _product(world, a, "laptop", product)
+    alpha = await _asset(world, a, f"Alpha {p}", serial_number=f"MC-{p}-A")
+    beta = await _asset(world, a, f"Beta {p}", mac_address=f"02:aa:00:00:{p[:2]}:{p[2:4]}")
+    run_id = await _run(
+        world,
+        a,
+        [
+            # Alpha's serial with Beta's MAC: which device it is, is a person's call.
+            [f"Alpha {p}", product, f"MC-{p}-A", f"02-AA-00-00-{p[:2]}-{p[2:4]}"],
+            # No serial: held as before, and the asset holding its MAC is named.
+            [f"Nameless {p}", product, "", f"02:aa:00:00:{p[:2]}:{p[2:4]}"],
+        ],
+    )
+    held = await _held(world, a, run_id)
+    assert set(held) == {2, 3}  # file rows: the header is 1
+    conflict, no_serial = held[2], held[3]
+    assert conflict["problems"] == [
+        {"field": "mac_address", "code": "import_review_serial_mac_conflict", "params": {}}
+    ]
+    assert conflict["review"]["candidates"] == [
+        {"role": "serial", "id": alpha["id"], "tag": alpha["tag"]},
+        {"role": "mac", "id": beta["id"], "tag": beta["tag"]},
+    ]
+    assert [pr["code"] for pr in no_serial["problems"]] == ["import_review_no_serial"]
+    assert {"role": "mac", "id": beta["id"], "tag": beta["tag"]} in no_serial["review"][
+        "candidates"
+    ]
+    # Neither asset was touched: Alpha has no MAC, Beta keeps its own and has no serial.
+    rows = await world.sql(
+        "SELECT id, serial_number, mac_address, version FROM assets"
+        " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+        a.tenant,
+        [uuid.UUID(alpha["id"]), uuid.UUID(beta["id"])],
+    )
+    now = {str(r["id"]): r for r in rows}
+    assert (now[alpha["id"]]["mac_address"], now[alpha["id"]]["version"]) == (
+        None,
+        alpha["version"],
+    )
+    assert (now[beta["id"]]["serial_number"], now[beta["id"]]["version"]) == (
+        None,
+        beta["version"],
+    )

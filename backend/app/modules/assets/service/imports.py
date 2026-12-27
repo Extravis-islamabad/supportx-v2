@@ -147,6 +147,9 @@ _ASSET_TEXT = (
     "tag",
     "serial_number",
     "barcode",
+    "hostname",  # BID-007: normalised and checked by the asset service
+    "mac_address",
+    "ip_address",
     "location",
     "description",
     "cost_centre",

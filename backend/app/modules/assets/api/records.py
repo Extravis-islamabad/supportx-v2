@@ -108,6 +108,9 @@ class AssetOut(BaseModel):
     serial_number: str | None
     discovered_serial: str | None = Field(description="Set by discovery; read-only here.")
     barcode: str | None
+    hostname: str | None = Field(default=None, description="BID-007: lower-case, RFC 1123.")
+    mac_address: str | None = Field(default=None, description="BID-007: aa:bb:cc:dd:ee:ff.")
+    ip_address: str | None = Field(default=None, description="BID-007: one host, v4 or v6.")
     vendor_id: uuid.UUID | None
     site_id: uuid.UUID | None
     managed_by_group_id: uuid.UUID | None = Field(
@@ -155,6 +158,9 @@ class AssetOut(BaseModel):
             serial_number=row.serial_number,
             discovered_serial=row.discovered_serial,
             barcode=row.barcode,
+            hostname=row.hostname,
+            mac_address=row.mac_address,
+            ip_address=None if row.ip_address is None else str(row.ip_address),
             vendor_id=row.vendor_id,
             site_id=row.site_id,
             managed_by_group_id=row.managed_by_group_id,
@@ -192,6 +198,10 @@ class AssetIn(BaseModel):
     tag: str | None = Field(default=None, max_length=IDENTIFIER_MAX)
     serial_number: str | None = Field(default=None, max_length=IDENTIFIER_MAX)
     barcode: str | None = Field(default=None, max_length=IDENTIFIER_MAX)
+    # BID-007: checked and normalised by the service (assets/domain/identity.py).
+    hostname: str | None = Field(default=None, max_length=300)
+    mac_address: str | None = Field(default=None, max_length=40)
+    ip_address: str | None = Field(default=None, max_length=60)
     vendor_id: uuid.UUID | None = None
     site_id: uuid.UUID | None = None
     managed_by_group_id: uuid.UUID | None = None
@@ -231,6 +241,10 @@ class AssetPatch(BaseModel):
     tag: str | None = Field(default=None, max_length=IDENTIFIER_MAX)
     serial_number: str | None = Field(default=None, max_length=IDENTIFIER_MAX)
     barcode: str | None = Field(default=None, max_length=IDENTIFIER_MAX)
+    # BID-007: checked and normalised by the service (assets/domain/identity.py).
+    hostname: str | None = Field(default=None, max_length=300)
+    mac_address: str | None = Field(default=None, max_length=40)
+    ip_address: str | None = Field(default=None, max_length=60)
     vendor_id: uuid.UUID | None = None
     site_id: uuid.UUID | None = None
     managed_by_group_id: uuid.UUID | None = None

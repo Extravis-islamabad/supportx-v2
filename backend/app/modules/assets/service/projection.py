@@ -105,6 +105,14 @@ FIELDS: Mapping[str, ProjectionField] = {
         "serial_number", _F.STRING, "report_field.serial_number", internal=True
     ),
     "barcode": ProjectionField("barcode", _F.STRING, "report_field.barcode", internal=True),
+    # BID-007 (9007): for grant conditions; internal, never offered to another module.
+    "hostname": ProjectionField("hostname", _F.STRING, "report_field.hostname", internal=True),
+    "mac_address": ProjectionField(
+        "mac_address", _F.STRING, "report_field.mac_address", internal=True
+    ),
+    "ip_address": ProjectionField(
+        "ip_address", _F.STRING, "report_field.ip_address", internal=True
+    ),
     "vendor_id": ProjectionField("vendor_id", _F.UUID, "report_field.vendor_id", internal=True),
     "parent_asset_id": ProjectionField(
         "parent_asset_id", _F.UUID, "assets.record.parent_asset_id", internal=True

@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules import procurement
+from app.modules.assets.domain import identity
 from app.modules.assets.domain.batch import (
     COLUMNS,
     MATCHES,
@@ -76,6 +77,8 @@ PERSON_NEEDED = "import_person_needed"  # errors.field.import_person_needed
 # in the problem's params: `review_for` blanks those a reader may not view (lane B's #1089 read).
 REVIEW_CONFLICT = "import_review_serial_name_conflict"
 REVIEW_NO_SERIAL = "import_review_no_serial"
+# BID-007: the row's serial is one asset's and its MAC another's: never re-linked silently.
+REVIEW_MAC_CONFLICT = "import_review_serial_mac_conflict"
 _OUTCOMES = {ImportRowOutcome.CREATED: ImportOutcome.CREATED}
 
 
@@ -403,44 +406,61 @@ async def _reviews(
     """The rows matched by serial that a person must decide (D-246); nothing is written.
 
     No serial reported: there is nothing to match by. A serial that is one asset's while the
-    row's name is another's (exactly one other): which one it is, is a person's call. Each says
-    why with its problem code (labels, never the cell's text) and keeps the row's values and the
+    row's name is another's (exactly one other): which one it is, is a person's call. BID-007: a
+    serial that is one asset's while the row's MAC address is another live asset's is a
+    person's call too, never an overwrite of either (the coordinator's condition). Each says why
+    with its problem code (labels, never the cell's text) and keeps the row's values and the
     assets it names for the reviewer.
     """
 
     def norm(value: str | None) -> str:
         return (value or "").strip().casefold()
 
+    def mac(value: str | None) -> str:
+        return identity.mac_address(value)[0] or ""
+
     serials = {norm(v.get("serial_number")) for _, v in batch} - {""}
     names = {norm(v.get("name")) for _, v in batch} - {""}
+    macs = {mac(v.get("mac_address")) for _, v in batch} - {""}
     found = (
         await session.execute(
-            select(Asset.id, Asset.tag, Asset.serial_number, Asset.name).where(
+            select(Asset.id, Asset.tag, Asset.serial_number, Asset.name, Asset.mac_address).where(
                 Asset.deleted_at.is_(None),
                 or_(
                     func.lower(func.btrim(Asset.serial_number)).in_(serials),
                     func.lower(func.btrim(Asset.name)).in_(names),
+                    Asset.mac_address.in_(macs),
                 ),
             )
         )
     ).all()
     by_serial = {norm(r.serial_number): r for r in found if r.serial_number}
     by_name: dict[str, list[Any]] = {}
+    by_mac: dict[str, list[Any]] = {}
     for r in found:
         by_name.setdefault(norm(r.name), []).append(r)
+        if r.mac_address:
+            by_mac.setdefault(r.mac_address, []).append(r)
     held: dict[int, RowResult] = {}
     for number, values in batch:
         serial = norm(values.get("serial_number"))
         named = by_name.get(norm(values.get("name")), [])
+        by_address = by_mac.get(mac(values.get("mac_address")), [])
         if not serial:
             held[number] = _review(
                 number,
                 values,
                 Problem("serial_number", REVIEW_NO_SERIAL),
-                [("name", r) for r in named],
+                [("name", r) for r in named] + [("mac", r) for r in by_address],
             )
             continue
         owner = by_serial.get(serial)
+        elsewhere = [r for r in by_address if owner is not None and r.id != owner.id]
+        if elsewhere:
+            reason = Problem("mac_address", REVIEW_MAC_CONFLICT)
+            candidates = [("serial", owner), *[("mac", r) for r in elsewhere]]
+            held[number] = _review(number, values, reason, candidates)
+            continue
         others = [r for r in named if owner is not None and r.id != owner.id]
         if owner is not None and len(others) == 1 and len(named) == 1:
             other = others[0]

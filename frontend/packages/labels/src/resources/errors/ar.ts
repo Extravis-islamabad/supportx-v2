@@ -820,6 +820,8 @@ export const ar: LabelResource = {
   'errors.field.import_rest_setting_not_for_auth':
     'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
   'errors.field.import_review_no_serial': 'لم يُبلَّغ عن رقم تسلسلي',
+  'errors.field.import_review_serial_mac_conflict':
+    'الرقم التسلسلي يخص أصلًا وعنوان MAC يخص أصلًا آخر',
   'errors.field.import_review_serial_name_conflict':
     'الرقم التسلسلي يطابق أصلًا لكن الاسم يطابق أصلًا آخر',
   'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
@@ -845,10 +847,14 @@ export const ar: LabelResource = {
   'errors.field.invalid_date': 'أدخل تاريخًا.',
   'errors.field.invalid_email': 'هذه العناوين غير صالحة: {{addresses}}',
   'errors.field.invalid_group': 'تحتاج المجموعة إلى شرط واحد على الأقل.',
+  'errors.field.invalid_hostname': 'أدخل اسم مضيف من أحرف وأرقام وشرطات، حتى 253 حرفًا',
+  'errors.field.invalid_ip_address': 'أدخل عنوان IP واحدًا، مثل 10.0.4.17 أو 2001:db8::1',
   'errors.field.invalid_json': 'عامل التصفية غير صالح.',
   'errors.field.invalid_key': 'أعطِ الحقل اسمًا يحتوي على حرفين أو رقمين على الأقل.',
   'errors.field.invalid_language':
     'يمكن إدخال الأسماء بالإنجليزية والعربية والأردية، حتى 200 حرف لكل منها.',
+  'errors.field.invalid_mac_address':
+    'أدخل عنوان MAC من 12 رقمًا سداسيًا عشريًا، مثل aa:bb:cc:dd:ee:ff',
   'errors.field.invalid_network': '{{value}} ليس عنوان IP أو نطاقًا.',
   'errors.field.invalid_node': 'هذا الجزء من عامل التصفية ليس شرطًا ولا مجموعة.',
   'errors.field.invalid_number': 'أدخل رقمًا.',

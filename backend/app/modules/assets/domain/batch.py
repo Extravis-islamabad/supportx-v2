@@ -328,6 +328,13 @@ _ASSET_COLUMNS = {
     "serial number": "serial_number",
     "serial": "serial_number",
     "barcode": "barcode",
+    # BID-007: the device identity, as endpoint managers name them.
+    "hostname": "hostname",
+    "host name": "hostname",
+    "mac address": "mac_address",
+    "mac": "mac_address",
+    "ip address": "ip_address",
+    "ip": "ip_address",
     "site": "site",
     "location": "location",
     "vendor": "vendor",

@@ -881,6 +881,8 @@ export const en = {
   'errors.field.import_rest_setting_not_for_auth':
     "This setting doesn't apply to the chosen sign-in method.",
   'errors.field.import_review_no_serial': 'No serial number reported',
+  'errors.field.import_review_serial_mac_conflict':
+    'The serial number belongs to one asset and the MAC address to another',
   'errors.field.import_review_serial_name_conflict':
     'The serial matches one asset but the name matches another',
   'errors.field.import_source_credential_invalid': "The secret can't contain a line break.",
@@ -908,10 +910,15 @@ export const en = {
   'errors.field.invalid_date': 'Enter a date.',
   'errors.field.invalid_email': 'These addresses are not valid: {{addresses}}',
   'errors.field.invalid_group': 'A group needs at least one condition.',
+  'errors.field.invalid_hostname':
+    'Enter a hostname of letters, digits and hyphens, up to 253 characters',
+  'errors.field.invalid_ip_address': 'Enter one IP address, such as 10.0.4.17 or 2001:db8::1',
   'errors.field.invalid_json': 'The filter is not valid.',
   'errors.field.invalid_key': 'Give the field a name with at least two letters or digits.',
   'errors.field.invalid_language':
     'Names can be given in English, Arabic and Urdu, up to 200 characters each.',
+  'errors.field.invalid_mac_address':
+    'Enter a MAC address of 12 hexadecimal digits, such as aa:bb:cc:dd:ee:ff',
   'errors.field.invalid_network': '{{value}} is not an IP address or range.',
   'errors.field.invalid_node': 'This part of the filter is not a condition or a group.',
   'errors.field.invalid_number': 'Enter a number.',

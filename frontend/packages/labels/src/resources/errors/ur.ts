@@ -879,6 +879,8 @@ export const ur: LabelResource = {
   'errors.field.import_rest_setting_not_for_auth':
     'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
   'errors.field.import_review_no_serial': 'کوئی سیریل نمبر نہیں بتایا گیا',
+  'errors.field.import_review_serial_mac_conflict':
+    'سیریل نمبر ایک اثاثے کا ہے اور MAC ایڈریس کسی دوسرے کا',
   'errors.field.import_review_serial_name_conflict':
     'سیریل نمبر ایک اثاثے سے ملتا ہے لیکن نام کسی دوسرے اثاثے سے',
   'errors.field.import_source_credential_invalid': 'راز میں نئی سطر نہیں ہو سکتی۔',
@@ -906,10 +908,15 @@ export const ur: LabelResource = {
   'errors.field.invalid_date': 'تاریخ درج کریں۔',
   'errors.field.invalid_email': 'یہ پتے درست نہیں ہیں: {{addresses}}',
   'errors.field.invalid_group': 'گروپ میں کم از کم ایک شرط ہونی چاہیے۔',
+  'errors.field.invalid_hostname':
+    'حروف، ہندسوں اور ہائفن پر مشتمل ہوسٹ نام درج کریں، زیادہ سے زیادہ 253 حروف',
+  'errors.field.invalid_ip_address': 'ایک IP ایڈریس درج کریں، جیسے 10.0.4.17 یا 2001:db8::1',
   'errors.field.invalid_json': 'فلٹر درست نہیں ہے۔',
   'errors.field.invalid_key': 'خانے کو ایسا نام دیں جس میں کم از کم دو حروف یا ہندسے ہوں۔',
   'errors.field.invalid_language':
     'نام انگریزی، عربی اور اردو میں دیے جا سکتے ہیں، ہر ایک 200 حروف تک۔',
+  'errors.field.invalid_mac_address':
+    '12 ہیکساڈیسیمل ہندسوں کا MAC ایڈریس درج کریں، جیسے aa:bb:cc:dd:ee:ff',
   'errors.field.invalid_network': '{{value}} کوئی IP پتہ یا رینج نہیں ہے۔',
   'errors.field.invalid_node': 'فلٹر کا یہ حصہ نہ شرط ہے نہ گروپ۔',
   'errors.field.invalid_number': 'عدد درج کریں۔',

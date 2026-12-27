@@ -34,6 +34,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules import metadata
+from app.modules.assets.domain import identity
 from app.modules.assets.domain.assets import (
     IDENTIFIER_MAX,
     LOCATION_MAX,
@@ -117,6 +118,9 @@ ASSET_FIELDS = ResourceFields(
         "tag": FilterField(Asset.tag, FieldType.STRING, sortable=True),
         "serial_number": FilterField(Asset.serial_number, FieldType.STRING, sortable=True),
         "barcode": FilterField(Asset.barcode, FieldType.STRING),
+        # BID-007: exact matches as kept (lower-case, normalised).
+        "hostname": FilterField(Asset.hostname, FieldType.STRING),
+        "mac_address": FilterField(Asset.mac_address, FieldType.STRING),
         "product_id": FilterField(Asset.product_id, FieldType.UUID),
         "product_type_id": FilterField(Asset.product_type_id, FieldType.UUID),
         "state_id": FilterField(Asset.state_id, FieldType.UUID),
@@ -180,6 +184,12 @@ _TEXT_FIELDS = {
     "gl_code": GL_CODE_MAX,
 }
 _IDENTIFIERS = ("tag", "serial_number", "barcode")
+# BID-007: the device identity fields and their normalisers.
+_DEVICE = {
+    "hostname": identity.hostname,
+    "mac_address": identity.mac_address,
+    "ip_address": identity.ip_address,
+}
 _AMOUNTS = ("purchase_price", "purchase_tax")
 _DATES = ("acquired_on", "warranty_expires_on", "expires_on")
 _IDS = (
@@ -265,6 +275,19 @@ def _clean_identifier(name: str, raw: object) -> tuple[str | None, Problem | Non
     return value, None
 
 
+def _clean_device(values: Mapping[str, Any], cleaned: dict[str, Any]) -> list[Problem]:
+    """BID-007: the device identity sent, in its one normal form, or a labelled problem each."""
+    problems: list[Problem] = []
+    for name, check in _DEVICE.items():
+        if name in values:
+            value, code = check(values[name])
+            if code is None:
+                cleaned[name] = value
+            else:
+                problems.append(Problem(name, code))
+    return problems
+
+
 def _clean(values: Mapping[str, Any]) -> tuple[dict[str, Any], list[Problem]]:
     """The person-set fields sent, trimmed, and what is wrong with their shape."""
     cleaned: dict[str, Any] = {}
@@ -288,6 +311,7 @@ def _clean(values: Mapping[str, Any]) -> tuple[dict[str, Any], list[Problem]]:
             amount = None if values[name] is None else Decimal(str(values[name]))
             problems += amount_problems(name, amount)
             cleaned[name] = amount
+    problems += _clean_device(values, cleaned)
     cleaned.update({k: values[k] for k in ("currency", *_DATES, *_IDS) if k in values})
     problems += _depreciation(values, cleaned)
     return cleaned, problems

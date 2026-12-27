@@ -21,18 +21,36 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
     Uuid,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB, TSVECTOR
+from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, Unmapped, mapped_column, unmapped_column
 
 from app.shared.db.models import Base, TenantEntity, TenantKeyed, utc_now
 
 # Any: localised names, {"en": "...", "ar": "...", "ur": "..."}, checked by the domain.
 Names = dict[str, Any]
+
+
+class InetText(TypeDecorator[str]):
+    """PostgreSQL inet, read back as text (BID-007).
+
+    asyncpg hands inet back as an `ipaddress` object; field history keeps values as JSON, so an
+    IP must be its text everywhere it travels (the API, history, events), as it was typed once
+    normalised (assets/domain/identity.py).
+    """
+
+    impl = INET
+    cache_ok = True
+
+    def process_result_value(self, value: object, dialect: Dialect) -> str | None:  # noqa: ARG002 - SQLAlchemy's signature
+        """The address as text (None stays None)."""
+        return None if value is None else str(value)
 
 
 class AssetLifeCycle(TenantEntity):
@@ -284,6 +302,13 @@ class Asset(TenantEntity):
         # collides, and a deleted asset's tag is never reused (REQ-AST-007, 008).
         Index("uq_assets_tag", "tenant_id", text("lower(tag)"), unique=True),
         Index("uq_assets_serial", "tenant_id", text("lower(serial_number)"), unique=True),
+        # BID-007: the live assets holding a MAC (the import matches on it); never unique.
+        Index(
+            "ix_assets_mac_address",
+            "tenant_id",
+            "mac_address",
+            postgresql_where=text("deleted_at IS NULL AND mac_address IS NOT NULL"),
+        ),
         Index(  # 0277: one asset per received unit of a receipt line
             "uq_assets_tenant_receipt_unit",
             "tenant_id",
@@ -350,6 +375,10 @@ class Asset(TenantEntity):
     serial_number: Mapped[str | None] = mapped_column(String(120))
     discovered_serial: Mapped[str | None] = mapped_column(String(120))  # set by discovery only
     barcode: Mapped[str | None] = mapped_column(String(120))
+    # BID-007 (9007, placeholder): the device's identity, normalised by assets/domain/identity.py.
+    hostname: Mapped[str | None] = mapped_column(String(253))
+    mac_address: Mapped[str | None] = mapped_column(String(17))
+    ip_address: Mapped[str | None] = mapped_column(InetText)
     vendor_id: Mapped[uuid.UUID | None] = mapped_column()
     site_id: Mapped[uuid.UUID | None] = mapped_column()
     managed_by_group_id: Mapped[uuid.UUID | None] = mapped_column()

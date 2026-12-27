@@ -1029,6 +1029,9 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
 - [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
 - [ ] BID-055 Asset reports by department and by cost centre (no migration), built 2026-12-27
   (draft PR): counts only, empty groups named; by site and building follow with 0293/0294.
+- [ ] BID-007 Device identity on assets: hostname, MAC and IP (placeholder migration 9007; S1
+  backend built 2026-12-28 on a branch, queued after 8 Jan): one normal form, import review when
+  serial and MAC name two assets. S2 console next.
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),
