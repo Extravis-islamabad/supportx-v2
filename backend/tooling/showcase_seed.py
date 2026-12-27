@@ -144,6 +144,12 @@ TOTP_KEY_ENV = "SUPPORTX_SHOWCASE_TOTP_KEY"
 TOTP_LABEL = "Dev quick sign-in"
 # Exactly the label `_ensure_totp` writes (the label, a space, 16 hex of the key's fingerprint):
 # D-255 removes only these, never a device a person happened to name like it (lane C's #1128 note).
+# D-255: the attribute the seed sets on each user it makes, so an add-only persona it made is
+# its own on every later run, enrolled or not (no TOTP key, or a run stopped before enrolling:
+# #1128's CI). Kept by the realm's unmanaged-attribute policy (ADMIN_EDIT, D-187); a partial
+# import can replace the user without it, but that import is the seed's enrolment, whose
+# authenticator then marks the user as the seed's.
+SEED_ATTRIBUTE = "supportx_showcase_seed"
 SEED_TOTP_LABEL = re.compile(rf"{re.escape(TOTP_LABEL)} [0-9a-f]{{16}}")
 
 SITES = (
@@ -860,7 +866,7 @@ async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and t
                 "enabled": True,
                 "firstName": person.first_name,
                 "lastName": person.last_name,
-                "attributes": {"locale": ["en"]},
+                "attributes": {"locale": ["en"], SEED_ATTRIBUTE: ["true"]},
             },
         )
         response.raise_for_status()
@@ -1046,7 +1052,8 @@ async def _left_alone(
     """Add-only sign-ins whose user exists but was not made by the seed: e-mail to user ID.
 
     D-255 (lane C's condition): the seed makes such a persona once. A user with its e-mail that
-    holds no seed authenticator was made by someone else and is left exactly as it is.
+    has neither the seed's attribute nor the seed's authenticator was made by someone else and
+    is left exactly as it is.
     """
     found: dict[str, str] = {}
     for person in (p for p in profile.sign_ins if p.add_only):
@@ -1055,7 +1062,10 @@ async def _left_alone(
         )
         users.raise_for_status()
         if users.json():
-            user_id = str(users.json()[0]["id"])
+            user = users.json()[0]
+            user_id = str(user["id"])
+            if (user.get("attributes") or {}).get(SEED_ATTRIBUTE) == ["true"]:
+                continue
             if not await _seed_totp(client, realm, headers, user_id):
                 found[person.email] = user_id
     return found

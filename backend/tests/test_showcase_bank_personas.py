@@ -59,6 +59,13 @@ def test_two_runs_make_them_once_with_the_built_in_roles() -> None:
     assert keycloak.roles[_user(keycloak, REQ.email)] == set()
     assert f"user {TECH.email}" in first.made
     assert not [m for m in second.made if TECH.email in m or REQ.email in m]
+    # Still the seed's own on the second run, enrolled or not (here no TOTP key): never left
+    # alone, so every later step finds them (#1128's CI: the seed's attribute marks them).
+    assert first.left_alone == second.left_alone == []
+    assert {TECH.email, REQ.email} <= second.subjects.keys()
+    for person in (TECH, REQ):
+        user = keycloak.users[_user(keycloak, person.email)]
+        assert user["attributes"][seed.SEED_ATTRIBUTE] == ["true"]
     lines = " ".join(first.made + first.enrolment + second.made + second.enrolment)
     assert PASSWORD not in lines
 
