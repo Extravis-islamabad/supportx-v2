@@ -421,6 +421,14 @@ async def raise_request(
     if count and components is None:
         raise Conflict(code="asset_has_components", params={"count": count})
     plan = await plan_for(session, settings, asset)
+    # The asset's previous request, closed (one open at most): its status is the history line's
+    # "from", so the page can say "requested again" (lane C's #1134 wording).
+    earlier = await session.scalar(
+        select(AssetDisposalRequest.status)
+        .where(AssetDisposalRequest.asset_id == asset.id, AssetDisposalRequest.deleted_at.is_(None))
+        .order_by(AssetDisposalRequest.created_at.desc(), AssetDisposalRequest.id.desc())
+        .limit(1)
+    )
     cost = values.get("cost")
     row = AssetDisposalRequest(
         id=new_id(),
@@ -445,7 +453,12 @@ async def raise_request(
     await session.flush()
     await _emit(session, row)
     await _history(
-        session, asset.id, None, DisposalRequestStatus.PENDING, kind="child_added", source=source
+        session,
+        asset.id,
+        None if earlier is None else DisposalRequestStatus(earlier),
+        DisposalRequestStatus.PENDING,
+        kind="child_added",
+        source=source,
     )
     return row
 

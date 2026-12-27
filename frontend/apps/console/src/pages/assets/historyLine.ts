@@ -122,12 +122,34 @@ function relationshipLine(change: HistoryChange, words: LineWords): string {
     : words.t(`assets.history.${key}`, { link, asset });
 }
 
+// WP-065 B9 (D-232): a disposal request's step, keyed on its new status (lane C's wording);
+// "again" when the asset had an earlier request. An unknown status: a plain "changed", never
+// the code.
+const DISPOSAL_STEPS = new Set([
+  'pending',
+  'approved',
+  'rejected',
+  'withdrawn',
+  'voided',
+  'completed',
+]);
+
+function disposalRequestLine(change: HistoryChange, words: LineWords): string {
+  const status = typeof change.new === 'string' ? change.new : '';
+  if (!DISPOSAL_STEPS.has(status)) return words.t('assets.history.disposal_request.changed');
+  if (status === 'pending' && present(change.old)) {
+    return words.t('assets.history.disposal_request.pending_again');
+  }
+  return words.t(`assets.history.disposal_request.${status}`);
+}
+
 /**
  * "Field: old → new", "Field: set to new", "Field: cleared", or "Field changed" when its values
  * have no words (hidden money, long text, a custom field, anything unknown).
  */
 export function historyLine(change: HistoryChange, words: LineWords): string {
   if (change.field === 'relationship') return relationshipLine(change, words);
+  if (change.field === 'disposal_request') return disposalRequestLine(change, words);
   if (change.field === 'scan') return words.t('assets.history.scan_recorded');
   const label = words.field(change.field);
   if (change.hidden === true || LONG.has(change.field) || change.field.startsWith('custom.')) {

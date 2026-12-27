@@ -506,6 +506,20 @@ async def test_the_inbox_shows_the_cost_only_with_view_financials(world: World) 
     assert (hidden["amount"], hidden["currency"]) == (None, None)
 
 
+async def test_the_card_blanks_the_cost_without_view_financials(world: World) -> None:
+    """Lane A's #1134 note: the card's GET blanks the cost on the server, not only in the UI."""
+    a = world.a
+    await _setting(world, a, mode="all", stages=[_stage(a.lead)])
+    asset = await _retired(world, "Costly card")
+    await _raise(world, asset, cost="99.00", currency="USD")
+    seen = await _card(world, asset)  # the admin holds every right, view_financials too
+    assert (seen["request"]["cost"], seen["request"]["currency"]) == ("99.00", "USD")
+    assert seen["request"]["cost_hidden"] is False
+    hidden = await _card(world, asset, a.lead)  # assets.view, no assets.view_financials
+    assert (hidden["request"]["cost"], hidden["request"]["currency"]) == (None, None)
+    assert hidden["request"]["cost_hidden"] is True
+
+
 # --- rejected, withdrawn ------------------------------------------------------------------------
 
 
@@ -530,8 +544,17 @@ async def test_rejected_leaves_the_asset_unchanged_with_its_history(world: World
     ]
     assert ("pending", "rejected") in lines
     assert (None, "pending") in lines
-    # A new request may follow.
+    # A new request may follow; its line runs from the earlier one's status, so the page reads
+    # "Disposal requested again" (lane C's #1134 wording).
     assert (await _raise(world, asset)).status_code == 201
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    lines = [
+        (c["old"], c["new"])
+        for item in history["items"]
+        for c in item["changes"]
+        if c["field"] == "disposal_request"
+    ]
+    assert ("rejected", "pending") in lines
 
 
 async def test_withdraw_cancels_the_round(world: World) -> None:
