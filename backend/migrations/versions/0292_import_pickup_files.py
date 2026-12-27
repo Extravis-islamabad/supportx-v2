@@ -118,6 +118,7 @@ def upgrade() -> None:
         FILES,
         ["tenant_id", "source_id", "sha256"],
         unique=True,
+        # nosemgrep: sx.sql-format - _in() quotes the fixed UNCLAIMED outcome codes from this module
         postgresql_where=sa.text(f"NOT ({_in('outcome', UNCLAIMED)})"),
     )
     # A file seen before, unchanged (name, size, mtime), is skipped without being read again.
