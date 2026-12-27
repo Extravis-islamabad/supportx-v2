@@ -316,6 +316,19 @@ export const ar: LabelResource = {
   'purchase_order.line.add': 'إضافة صنف',
   'purchase_order.line.edit': 'تعديل {{item}}',
   'purchase_order.line.edit_title': 'تعديل الصنف',
+  'purchase_order.line.no_product.asset': 'اختر منتجًا لتُنشأ الأصول عند الاستلام.',
+  'purchase_order.line.no_product.consumable': 'اختر مادة استهلاكية ليُضاف المخزون عند الاستلام.',
+  'purchase_order.line.no_product.software':
+    'اختر عنوان برنامج: تُنشأ التراخيص لعنوان عند الاستلام.',
+  'purchase_order.line.no_product_tag': 'بلا منتج',
+  'purchase_order.line.product': 'منتج من الكتالوج',
+  'purchase_order.line.product_help':
+    'اختياري. مع المنتج يُنشئ الاستلام السجلات؛ أما البند بنص حر فيُعدّ فقط، وبند البرنامج يحتاج إلى عنوانه.',
+  'purchase_order.line.product_none':
+    'لا توجد نتائج. أضفه إلى الكتالوج أولًا، أو أبقِ البند نصًا حرًا.',
+  'purchase_order.line.product_placeholder.asset': 'ابحث في منتجات الأصول',
+  'purchase_order.line.product_placeholder.consumable': 'ابحث في المواد الاستهلاكية',
+  'purchase_order.line.product_placeholder.software': 'ابحث في عناوين البرامج',
   'purchase_order.line.remove': 'إزالة {{item}}',
   'purchase_order.line.remove_confirm': 'إزالة {{item}} من هذا الطلب؟',
   'purchase_order.line.remove_ok': 'إزالة',
@@ -350,6 +363,10 @@ export const ar: LabelResource = {
   'purchase_order.reason_required': 'اذكر السبب.',
   'purchase_order.receive.button': 'استلام البضائع',
   'purchase_order.receive.done_title': 'تم الاستلام برقم {{receipt}}',
+  'purchase_order.receive.no_records.asset':
+    'لا يوجد منتج في هذا البند: لن تُنشأ سجلات أصول. تُحفظ الأرقام التسلسلية في الإيصال.',
+  'purchase_order.receive.no_records.consumable':
+    'لا يوجد منتج في هذا البند: لن يُضاف شيء إلى المخزون.',
   'purchase_order.receive.note': 'ملاحظة',
   'purchase_order.receive.ok': 'استلام',
   'purchase_order.receive.open': 'متبقٍّ {{open}} من {{ordered}}',
@@ -363,6 +380,9 @@ export const ar: LabelResource = {
   'purchase_order.receive.serials': 'الأرقام التسلسلية',
   'purchase_order.receive.serials_help': 'رقم في كل سطر، ورقم واحد على الأكثر لكل وحدة مستلمة.',
   'purchase_order.receive.site': 'مكان الاستلام',
+  'purchase_order.receive.site_placeholder': 'اختر موقعًا أو مخزنًا',
+  'purchase_order.receive.site_required':
+    'اختر مكان وصول البضائع: تُضاف المواد الاستهلاكية إلى مخزون ذلك الموقع.',
   'purchase_order.receive.stock_added_few': 'أُضيفت {{count}} وحدات إلى المخزون',
   'purchase_order.receive.stock_added_many': 'أُضيفت {{count}} وحدة إلى المخزون',
   'purchase_order.receive.stock_added_one': 'أُضيفت وحدة واحدة إلى المخزون',

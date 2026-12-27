@@ -26,7 +26,9 @@ ORDER_FIELDS = {
     "id", "display_id", "title", "status", "version", "vendor_name", "deliver_site_id",
     "deliver_site_name", "needed_by", "open_lines", "open_units",
 }  # fmt: skip
-LINE_FIELDS = {"id", "kind", "item_text", "quantity", "received_quantity", "open"}
+LINE_FIELDS = {
+    "id", "kind", "item_text", "quantity", "received_quantity", "open", "makes_records",
+}  # fmt: skip
 LAPTOPS = {"kind": "asset", "item_text": "Latitude 5450", "quantity": 20, "unit_cost": "350000"}
 
 
@@ -59,6 +61,8 @@ async def test_a_storekeeper_lists_opens_and_receives_without_seeing_money(world
     assert detail.status_code == 200, detail.text
     assert set(detail.json()) == ORDER_FIELDS | {"lines"}
     assert set(detail.json()["lines"][0]) == LINE_FIELDS
+    # VMQA-62: free text (no catalogue product): receiving counts it and makes no asset.
+    assert detail.json()["lines"][0]["makes_records"] is False
     assert detail.headers["ETag"] == f'"{order["version"]}"'
     assert problem(await world.call("GET", f"{BASE}/{draft['id']}", a, a.tech_c)) == (
         404,
