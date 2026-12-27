@@ -5,6 +5,8 @@ asset with no department or cost centre reads "No department" / "No cost centre"
 the console's names.ts does; any other field's empty group stays "Not set".
 """
 
+import re
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -44,8 +46,11 @@ def test_any_other_empty_group_stays_not_set() -> None:
 
 
 def test_the_map_matches_the_console() -> None:
-    """names.ts holds the same two keys; keep them in step."""
-    assert NOT_SET_BY_FIELD == {
-        "department_id": "reports.not_set_department",
-        "cost_centre_id": "reports.not_set_cost_centre",
-    }
+    """names.ts holds the same map: read from the file, so either side drifting fails here."""
+    names_ts = Path(__file__).resolve().parents[5] / (
+        "frontend/apps/console/src/pages/reports/names.ts"
+    )
+    body = re.search(r"NOT_SET_BY_FIELD[^=]*=\s*\{(.*?)\};", names_ts.read_text(), re.DOTALL)
+    assert body is not None, "NOT_SET_BY_FIELD is no longer in names.ts"
+    console = dict(re.findall(r"(\w+):\s*'([^']+)'", body.group(1)))
+    assert console == NOT_SET_BY_FIELD
