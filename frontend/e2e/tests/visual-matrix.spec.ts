@@ -53,10 +53,11 @@ const WIDTHS = [1440, 1280, 390] as const;
 // The nightly matrix (the coordinator, 12-27): 4284 shots no longer fit six shards' time, so it
 // keeps what finds problems and drops near-duplicates. Kept every night: the side layout in
 // light and dark, English and Arabic, at 1440 and the phone width 390 (8 per console screen);
-// the other layouts at 1440 in light and English (2 more: only the navigation differs, and its
-// right-to-left form is shot in the side layout), without an axe scan (the same page content);
+// the other layouts at 1440 in light and English (2 more: only the navigation differs), without
+// an axe scan (the same page content), and in Arabic for RTL_NAV_SCREENS only (their bars right
+// to left);
 // the portal in both themes and languages at 1440 and 390 (8). Not shot nightly: the 1280
-// width; side_compact and top in dark, in Arabic or at 390. VISUAL_FULL=1 (the workflow's `full`
+// width; side_compact and top in dark, at 390, or in Arabic beyond RTL_NAV_SCREENS. VISUAL_FULL=1 (the workflow's `full`
 // input, the default with a screens filter) shoots every combination, axe on each.
 const FULL = process.env.VISUAL_FULL === '1';
 
@@ -65,14 +66,21 @@ interface Combo {
   theme: (typeof THEMES)[number];
   width: number;
   lang?: (typeof LANGS)[number];
+  screen?: string;
 }
 
-function nightly({ layout, theme, width, lang }: Combo): boolean {
+// The other layouts' navigation bars in Arabic, right to left (lane B, #1132): a few screens a
+// night, so those bars are never left unshot while the rest of them is shot in English only.
+const RTL_NAV_SCREENS: ReadonlySet<string> = new Set(['home', 'incidents', 'incident']);
+
+function nightly({ layout, theme, width, lang, screen }: Combo): boolean {
   if (FULL) return true;
   if (width === 1280) return false;
   if (layout === 'side' || layout === 'none') return true;
-  // `lang` unknown (the theme and width loops ask before the language is set): maybe.
-  return width === 1440 && theme === 'light' && (lang === undefined || lang === 'en');
+  if (width !== 1440 || theme !== 'light') return false;
+  // `lang` or `screen` unknown (the loops ask before they are set): maybe.
+  if (lang === undefined || lang === 'en') return true;
+  return screen === undefined || RTL_NAV_SCREENS.has(screen);
 }
 
 /** Whether a shot gets an axe scan: every one in the full matrix; nightly, not the layout-only. */
@@ -81,14 +89,15 @@ function scanned(layout: Layout | 'none'): boolean {
 }
 
 /** How many shots a screen makes in this run (its app's layouts, sideOnly, the nightly rule). */
-function shotsOf(screen: { app: string; sideOnly?: boolean }): number {
+function shotsOf(screen: { key: string; app: string; sideOnly?: boolean }): number {
   const layouts: readonly (Layout | 'none')[] =
     screen.app === 'portal' ? ['none'] : screen.sideOnly === true ? ['side'] : LAYOUTS;
   let count = 0;
   for (const layout of layouts)
     for (const theme of THEMES)
       for (const width of WIDTHS)
-        for (const lang of LANGS) if (nightly({ layout, theme, width, lang })) count += 1;
+        for (const lang of LANGS)
+          if (nightly({ layout, theme, width, lang, screen: screen.key })) count += 1;
   return count;
 }
 
@@ -2778,6 +2787,7 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
               await page.setViewportSize({ width, height: 900 });
               for (const screen of screens) {
                 if (screen.sideOnly && layout !== 'side') continue;
+                if (!nightly({ layout, theme, width, lang, screen: screen.key })) continue;
                 const path = typeof screen.path === 'string' ? screen.path : screen.path(records);
                 const label = `${screen.key}${screen.state ? `~${screen.state.name}` : ''}`;
                 if (path === undefined) {
