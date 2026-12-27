@@ -52,7 +52,12 @@ from app.modules.procurement.service.approvals_port import (
     ApprovalSummaryOut,
     SummariesPort,
     SummaryLineOut,
+    approval_kind,
     register_approval_engine,
+)
+from app.modules.procurement.service.approvals_port import engine as approval_engine
+from app.modules.procurement.service.approvals_port import (
+    engine_or_none as approval_engine_or_none,
 )
 from app.modules.procurement.service.contract_files import CONTRACT_DOCUMENTS
 from app.modules.procurement.service.contracts import WHEN_READ_ONLY as EXPIRY_READ_ONLY
@@ -265,6 +270,11 @@ __all__ = [
     "PoLineRef",
     "SummariesPort",
     "SummaryLineOut",
+    # WP-065 B9 (D-232): assets' disposal requests use the same engine port (assets can't
+    # import work_items either: the same cycle).
+    "approval_engine",
+    "approval_engine_or_none",
+    "approval_kind",
     "asset_receiver",
     "consumable_receiver",
     "contract_refs",

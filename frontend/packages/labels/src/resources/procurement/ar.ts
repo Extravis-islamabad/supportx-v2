@@ -203,6 +203,7 @@ export const ar: LabelResource = {
   'purchase_order.approval.round': 'الجولة {{n}}',
   'purchase_order.approval.stage': 'المرحلة {{number}}',
   'purchase_order.approval.stage_state.approved': 'تمت الموافقة',
+  'purchase_order.approval.stage_state.closed': 'مغلقة',
   'purchase_order.approval.stage_state.current': 'قيد التنفيذ',
   'purchase_order.approval.stage_state.done': 'مكتملة',
   'purchase_order.approval.stage_state.rejected': 'مرفوضة',

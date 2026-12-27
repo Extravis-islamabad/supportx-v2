@@ -121,7 +121,20 @@ export const ur: LabelResource = {
   'errors.asset_consumable_not_found': 'یہ قابلِ صرف شے اب موجود نہیں۔',
   'errors.asset_copy_limit': 'ایک بار میں 1 سے {{max}} تک نقول بنائیں۔',
   'errors.asset_cost_not_found': 'لاگت کی یہ سطر اب موجود نہیں۔',
+  'errors.asset_disposal_approval_not_required':
+    'یہ اثاثہ براہ راست تلف کیا جا سکتا ہے: اس کی تلفی کے لیے منظوری درکار نہیں۔',
+  'errors.asset_disposal_needs_approval':
+    'اس اثاثے کو تلف کرنے سے پہلے تلفی کی منظور شدہ درخواست درکار ہے۔',
+  'errors.asset_disposal_no_stages':
+    'تلفی کی منظوری کے مراحل موجود نہیں۔ منتظم سے انہیں ترتیب دینے کو کہیں۔',
   'errors.asset_disposal_not_found': 'اس اثاثے کا کوئی تلفی ریکارڈ نہیں۔',
+  'errors.asset_disposal_request_closed': 'تلفی کی یہ درخواست پہلے ہی بند ہو چکی ہے۔',
+  'errors.asset_disposal_request_not_approved':
+    'تلفی کی یہ درخواست منظور نہیں ہوئی، اس لیے اثاثہ ابھی تلف نہیں کیا جا سکتا۔',
+  'errors.asset_disposal_request_not_found': 'اس اثاثے کی تلفی کی کوئی درخواست نہیں۔',
+  'errors.asset_disposal_request_open': 'اس اثاثے کی تلفی کی ایک درخواست پہلے سے کھلی ہے۔',
+  'errors.asset_disposal_too_many_approvers':
+    'منظوری کا مرحلہ {{stage}} {{max}} سے زیادہ لوگوں پر مشتمل ہے۔ منتظم سے اسے محدود کرنے کو کہیں۔',
   'errors.asset_disposed_read_only':
     'یہ اثاثہ تلف ہو چکا ہے، اس لیے صرف پڑھا جا سکتا ہے۔ اسے بدلنے کے لیے تلف شدہ اثاثے بدلنے کی اجازت درکار ہے۔',
   'errors.asset_field_not_allowed':
@@ -558,6 +571,10 @@ export const ur: LabelResource = {
   'errors.field.asset_booking_too_long': 'بکنگ زیادہ سے زیادہ {{days}} دن کی ہو سکتی ہے۔',
   'errors.field.asset_currency_not_base':
     '{{base}} استعمال کریں، جو آپ کی تنظیم کی بنیادی کرنسی ہے، تاکہ مجموعوں میں کرنسیاں نہ ملیں۔',
+  'errors.field.asset_disposal_no_product_types': 'کم از کم ایک پروڈکٹ قسم منتخب کریں۔',
+  'errors.field.asset_disposal_no_stages': 'کم از کم ایک منظوری کا مرحلہ شامل کریں۔',
+  'errors.field.asset_disposal_stage_no_approvers':
+    'اس مرحلے میں کم از کم ایک شخص، گروپ یا کردار شامل کریں۔',
   'errors.field.asset_group_static': 'صرف متحرک گروپ کا فلٹر ہوتا ہے۔',
   'errors.field.asset_holder_not_found':
     'کوئی فعال فرد، شعبہ یا ایسا اثاثہ چنیں جو آپ دیکھ سکتے ہیں۔',

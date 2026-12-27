@@ -192,6 +192,7 @@ export const en = {
   'purchase_order.approval.round': 'Round {{n}}',
   'purchase_order.approval.stage': 'Stage {{number}}',
   'purchase_order.approval.stage_state.approved': 'Approved',
+  'purchase_order.approval.stage_state.closed': 'Closed',
   'purchase_order.approval.stage_state.current': 'In progress',
   'purchase_order.approval.stage_state.done': 'Done',
   'purchase_order.approval.stage_state.rejected': 'Rejected',

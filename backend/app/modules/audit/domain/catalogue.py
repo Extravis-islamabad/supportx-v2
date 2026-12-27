@@ -686,6 +686,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset.restored", AuditCategory.RECORDS, "assets"),
     ("asset.moved", AuditCategory.RECORDS, "assets"),
     ("asset.disposed", AuditCategory.RECORDS, "assets"),
+    ("asset.disposal_requested", AuditCategory.RECORDS, "assets"),  # WP-065 B9 (D-232)
+    ("asset.disposal_request_withdrawn", AuditCategory.RECORDS, "assets"),  # WP-065 B9
     ("asset.assigned", AuditCategory.RECORDS, "assets"),
     ("asset.handed_over", AuditCategory.RECORDS, "assets"),  # WP-047a S5: a fulfilment hand-over
     ("asset.unassigned", AuditCategory.RECORDS, "assets"),
@@ -775,6 +777,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5
+    ("asset.disposal_approval_own_side", AuditCategory.SECURITY, "assets"),  # B9, ADR-060 §5
     ("procurement.settings_changed", AuditCategory.CONFIGURATION, "procurement"),  # D-234
     ("asset.state_saved", AuditCategory.CONFIGURATION, "assets"),
     # WP-065 L1, the software catalogue (REQ-SAM-001..004).

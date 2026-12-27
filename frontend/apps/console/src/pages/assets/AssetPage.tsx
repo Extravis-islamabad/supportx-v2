@@ -28,6 +28,7 @@ import {
   useAssetProductTypes,
   useAssetLinked,
   useAssetRecord,
+  useAssetDisposalRequest,
   useAssetMoves,
   useAssetSettings,
   useCustomFields,
@@ -81,7 +82,8 @@ import { AssetBookings } from './Bookings';
 import { STATE_TONES } from './stateTones';
 import { ageBetween, basisDay } from './age';
 import { okFooter } from './dialogOk';
-import { DisposalCard, DisposeAssetDialog } from './Disposal';
+import { DisposalCard, DisposeAssetDialog, type DisposeMode } from './Disposal';
+import { DisposalRequestCard } from './DisposalRequestCard';
 import { AssetFields } from './AssetForm';
 import { AssetFinancialsTab } from './Financials';
 import { NO_AMOUNT, totalShown, useMoney } from './money';
@@ -247,6 +249,8 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   // WP-049b s4a: the linked work items (REQ-AST-044) and raising one from here (045).
   const linked = useAssetLinked(asset.id);
   const [raising, setRaising] = useState<RaiseKind>();
+  // WP-065 B9 (D-232): the latest disposal request, if any (null: none).
+  const disposalRequest = useAssetDisposalRequest(asset.id);
   const viewers = useRecordChannel(
     'asset',
     asset.id,
@@ -262,6 +266,15 @@ function AssetView({ asset }: { asset: AssetRecord }) {
         return;
       }
       const parts = event.fields ?? [];
+      // WP-065 B9: a disposal request raised, decided, withdrawn, carried out or voided. The
+      // event names no status the card could patch in, so the card refetches (§8.3).
+      if (parts.includes('disposal_request')) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.assets.disposalRequest(asset.id),
+        });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.assets.history(asset.id) });
+        return;
+      }
       // WP-049b s3: a scan arrived (REQ-AST-054); a fix from an audit changed the asset itself.
       if (parts.includes('scans')) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.assets.scans(asset.id) });
@@ -295,6 +308,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
     },
     {
       covers: [
+        queryKeys.assets.disposalRequest(asset.id),
         queryKeys.files.record('asset', asset.id),
         queryKeys.assets.scans(asset.id),
         queryKeys.assets.linked(asset.id),
@@ -347,6 +361,14 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   );
   const canDispose =
     manage && (moves.data ?? []).some((m) => m.allowed && disposedIds.has(m.to_state_id));
+  // WP-065 B9 (D-232): an open request (pending or approved) is carried on from its card, never
+  // a second one. Whether approval applies is the server's answer (`approval_required`); the
+  // dialog still follows a refusal either way (`setApprovalNeeded`), should it change meanwhile.
+  const latestRequest = disposalRequest.data?.request ?? undefined;
+  const requestOpen = latestRequest?.status === 'pending' || latestRequest?.status === 'approved';
+  const [approvalNeeded, setApprovalNeeded] = useState<boolean>();
+  const disposeMode: DisposeMode =
+    (approvalNeeded ?? disposalRequest.data?.approval_required ?? false) ? 'request' : 'direct';
   const money = (amount: string | null | undefined) =>
     amount === null || amount === undefined
       ? '—'
@@ -668,11 +690,13 @@ function AssetView({ asset }: { asset: AssetRecord }) {
         },
         // Dispose (REQ-AST-017) only where the life cycle has a way into a disposed state
         // from here; it asks for its record in its own dialog.
-        ...(canDispose
+        ...(canDispose && !requestOpen
           ? [
               {
                 key: 'dispose',
-                label: t('assets.dispose.open'),
+                label: t(
+                  disposeMode === 'request' ? 'assets.dispose_request.open' : 'assets.dispose.open',
+                ),
                 allowed: true,
                 danger: true,
                 onClick: () => {
@@ -809,6 +833,10 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       <DisposeAssetDialog
         asset={asset}
         open={dialog === 'dispose'}
+        mode={disposeMode}
+        onModeChange={(next) => {
+          setApprovalNeeded(next === 'request');
+        }}
         onClose={() => {
           setDialog(undefined);
         }}
@@ -908,6 +936,14 @@ function AssetView({ asset }: { asset: AssetRecord }) {
                   />
                 )}
                 {details}
+                {disposalRequest.data?.request != null && (
+                  <DisposalRequestCard
+                    asset={asset}
+                    card={disposalRequest.data}
+                    request={disposalRequest.data.request}
+                    canManage={manage}
+                  />
+                )}
                 {state?.category === 'disposed' && (
                   <DisposalCard asset={asset} canManage={manage} />
                 )}

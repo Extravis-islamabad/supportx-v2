@@ -227,6 +227,14 @@ class AssetSettings(TenantKeyed, Base):
     scan_retention_months: Mapped[int] = mapped_column(Integer, server_default="6")
     # Requesters may book loanable assets from the portal (0130; REQ-AST-032 AC3; off by default).
     portal_booking: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # 0299 (WP-065 B9; D-232): disposal needs an approved request (off, all, product_types),
+    # the approval stages ([{people, groups, roles, rule}]) and the cost-centre owner first.
+    disposal_approval_mode: Mapped[str] = mapped_column(String(20), server_default="off")
+    # Any: the stages as JSON, checked by domain/disposal_approval.py when saved.
+    disposal_approval_stages: Mapped[list[Any]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    disposal_approval_owner_first: Mapped[bool] = mapped_column(Boolean, server_default="false")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     created_by: Mapped[uuid.UUID | None] = mapped_column()
@@ -425,6 +433,79 @@ class AssetDisposal(TenantEntity):
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
     approved_by: Mapped[uuid.UUID | None]
+
+
+class AssetDisposalApprovalType(TenantKeyed, Base):
+    """A product type whose subtree needs disposal approval (0299; D-232, `product_types` mode)."""
+
+    __tablename__ = "asset_disposal_approval_types"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "product_type_id"],
+            ["asset_product_types.tenant_id", "asset_product_types.id"],
+            name="fk_asset_disposal_approval_types_type",
+        ),
+    )
+
+    product_type_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_by: Mapped[uuid.UUID | None]
+
+
+class AssetDisposalRequest(TenantEntity):
+    """A request to dispose of an asset, decided on the approval engine (0299; D-232).
+
+    It keeps the disposal's values as requested; once approved they are the disposal's, locked
+    (money: nothing changes after approval). One open (pending or approved) request per asset.
+    """
+
+    __tablename__ = "asset_disposal_requests"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_asset_disposal_requests_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "asset_id"],
+            ["assets.tenant_id", "assets.id"],
+            name="fk_asset_disposal_requests_asset",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "requester_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_asset_disposal_requests_requester",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "decided_by"],
+            ["users.tenant_id", "users.id"],
+            name="fk_asset_disposal_requests_decider",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "disposal_id"],
+            ["asset_disposals.tenant_id", "asset_disposals.id"],
+            name="fk_asset_disposal_requests_disposal",
+        ),
+        Index(
+            "uq_asset_disposal_requests_open",
+            "tenant_id",
+            "asset_id",
+            unique=True,
+            postgresql_where=text("status IN ('pending', 'approved') AND deleted_at IS NULL"),
+        ),
+        Index("ix_asset_disposal_requests_asset", "tenant_id", "asset_id", "created_at"),
+        Index("ix_asset_disposal_requests_status", "tenant_id", "status", "updated_at"),
+    )
+
+    asset_id: Mapped[uuid.UUID]
+    status: Mapped[str] = mapped_column(String(20))
+    round: Mapped[int] = mapped_column(Integer, server_default="0")
+    requester_id: Mapped[uuid.UUID]
+    disposed_on: Mapped[date] = mapped_column(Date)
+    method: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str] = mapped_column(Text)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    components: Mapped[str | None] = mapped_column(String(10))
+    decided_at: Mapped[datetime | None]
+    decided_by: Mapped[uuid.UUID | None]
+    disposal_id: Mapped[uuid.UUID | None]
 
 
 class AssetAssignment(TenantEntity):

@@ -13,6 +13,9 @@
   moves it to a retired or disposed state (`asset_move_not_allowed_through_ticket`).
 - The move is one save of `state_id`: field history with the reason, its event on the outbox,
   If-Match on the version read. Nothing here deletes data.
+- **Disposal approval (WP-065 B9; D-232):** a move into a disposed-category state is refused
+  (`asset_disposal_needs_approval`) where the tenant's setting asks for approval and no approved
+  request is handed down: the one check every path into disposed goes through (lane A's item 3).
 """
 
 import uuid
@@ -27,6 +30,7 @@ from app.modules.assets.domain.assets import counts_toward_limit
 from app.modules.assets.domain.catalogue import AssetStateCategory, Problem
 from app.modules.assets.infra.models import (
     Asset,
+    AssetDisposalRequest,
     AssetLifeCycle,
     AssetLifeCycleTransition,
     AssetLoanItem,
@@ -42,6 +46,7 @@ from app.modules.assets.service.assets import (
     _visible,
     writable,
 )
+from app.modules.assets.service.disposal_requests import needs_approval, require_approval
 from app.modules.assets.service.ticket_access import ticket_grants
 from app.modules.identity_access import Subject
 from app.shared.history import Change, Source
@@ -136,7 +141,7 @@ def _missing(row: Asset, fields: tuple[str, ...]) -> list[Problem]:
     return problems
 
 
-async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match and the source
+async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match, the source, the approval
     session: AsyncSession,
     subject: Subject,
     asset_id: uuid.UUID,
@@ -145,11 +150,13 @@ async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match 
     reason: str | None,
     expected_version: int,
     source: Source,
+    approval: AssetDisposalRequest | None = None,
 ) -> Asset:
     """Move the asset to `to_state_id` along its life cycle (with a reason where asked).
 
     A new refusal here needs the same pre-check in `move_quietly` (REQ-AST-015), so an automatic
-    move skips quietly instead of failing the holder change that triggered it.
+    move skips quietly instead of failing the holder change that triggered it. `approval`: the
+    approved disposal request being carried out (only `dispose_asset` hands one down, D-232).
     """
     row, through_ticket = await writable(session, subject, asset_id)  # D-157: a ticket too
     if row.version != expected_version:
@@ -171,6 +178,7 @@ async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match 
         raise PermissionDenied(code="asset_move_not_allowed_through_ticket")
     if move.permission is not None and not subject.holds(move.permission):
         raise PermissionDenied(params={"permission": move.permission})
+    await require_approval(session, row, target, approval)  # D-232: the one check
     text = (reason or "").strip()
     problems: list[Problem] = []
     if (move.reason_required or target.reason_required) and not text:
@@ -243,6 +251,7 @@ async def move_quietly(
         or target.reason_required
         or (move.permission is not None and not subject.holds(move.permission))
         or _missing(row, tuple(move.required_fields or ()))
+        or await needs_approval(session, row, target)  # D-232: never disposed automatically
     ):
         return row
     return await move_asset(

@@ -207,6 +207,12 @@ ENUM_PREFIXES: dict[str, str] = {
     "AssetHolderIn.kind": "asset_holder_kind",
     "AssetLinkIn.kind": "asset_link_kind",
     "AssetDisposalIn.components": "asset_components_choice",
+    # WP-065 B9 (D-232): disposal approval.
+    "DisposalRequestIn.method": "asset_disposal_method",
+    "DisposalRequestIn.components": "asset_components_choice",
+    "DisposalStageIn.rule": "po_approval_rule",
+    "DisposalApprovalMode": "asset_disposal_approval_mode",
+    "DisposalRequestStatus": "asset_disposal_request_status",
     "AcknowledgementOut.status": "asset_ack_status",
     "AssetGroupIn.kind": "asset_group_kind",
     "LoanOut.status": "asset_loan_status",

@@ -1413,6 +1413,146 @@
         "type": "object"
       }
     },
+    "assets.disposal_request.completed": {
+      "1": {
+        "description": "The approved request was carried out: the asset is disposed of with its values.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "asset_id",
+          "status"
+        ],
+        "title": "DisposalRequestCompleted",
+        "type": "object"
+      }
+    },
+    "assets.disposal_request.decided": {
+      "1": {
+        "description": "The approvers approved or rejected the request (the engine's decision, applied).",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "asset_id",
+          "status"
+        ],
+        "title": "DisposalRequestDecided",
+        "type": "object"
+      }
+    },
+    "assets.disposal_request.raised": {
+      "1": {
+        "description": "An asset manager asked to dispose of an asset; its approval round opened.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "asset_id",
+          "status"
+        ],
+        "title": "DisposalRequestRaised",
+        "type": "object"
+      }
+    },
+    "assets.disposal_request.voided": {
+      "1": {
+        "description": "The request no longer applies: the asset was disposed another way, trashed or restored.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "asset_id",
+          "status"
+        ],
+        "title": "DisposalRequestVoided",
+        "type": "object"
+      }
+    },
+    "assets.disposal_request.withdrawn": {
+      "1": {
+        "description": "An asset manager withdrew the request (its open approval ended).",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "asset_id",
+          "status"
+        ],
+        "title": "DisposalRequestWithdrawn",
+        "type": "object"
+      }
+    },
     "assets.erased_holder.items": {
       "1": {
         "description": "A person being erased still holds assets (ADR-052; the coordinator, 2026-11-16).\n\nTheir open assignments and loans stay open (ending them would invent a fact); the asset team\nhears once which assets to recover. IDs and counts only: never the person's old name.",

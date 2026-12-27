@@ -10,7 +10,6 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
-  Select,
   Table,
   Typography,
 } from 'antd';
@@ -38,7 +37,8 @@ import {
   usePageCrumbs,
 } from '@supportx/ui';
 
-import { GroupPicker, UserPicker } from '../incidents/pickers';
+import { ApprovalStagesEditor } from './ApprovalStagesEditor';
+import { NEW_STAGE, type ApproverKind, type StageDraft } from './approvalStages';
 import { formatMoney } from './look';
 
 /**
@@ -50,19 +50,6 @@ import { formatMoney } from './look';
  * Live: another admin's change arrives on the tenant broadcast.
  */
 
-type Kind = 'person' | 'group' | 'role';
-type Rule = 'any' | 'all' | 'majority';
-
-interface ApproverDraft {
-  kind: Kind;
-  id: string | null;
-}
-
-interface StageDraft {
-  rule: Rule;
-  approvers: ApproverDraft[];
-}
-
 interface Draft {
   currency: string;
   min_total: number | null;
@@ -70,13 +57,11 @@ interface Draft {
   stages: StageDraft[];
 }
 
-const RULES: Rule[] = ['any', 'all', 'majority'];
-const KINDS: Kind[] = ['person', 'group', 'role'];
 const EMPTY: Draft = {
   currency: '',
   min_total: 0,
   max_total: null,
-  stages: [{ rule: 'any', approvers: [{ kind: 'person', id: null }] }],
+  stages: [NEW_STAGE],
 };
 
 function draftOf(limit: ApprovalLimit): Draft {
@@ -99,7 +84,7 @@ function bodyOf(draft: Draft) {
     stages: draft.stages.map((s) => ({
       rule: s.rule,
       approvers: s.approvers
-        .filter((a): a is { kind: Kind; id: string } => a.id !== null)
+        .filter((a): a is { kind: ApproverKind; id: string } => a.id !== null)
         .map((a) => ({ kind: a.kind, id: a.id })),
     })),
   };
@@ -357,165 +342,8 @@ function LimitDialog({
             />
           </Form.Item>
         </Flex>
-        <Form.List name="stages">
-          {(stages, stageOps) => (
-            <Flex vertical gap={12}>
-              {stages.map((stage, i) => (
-                <Card
-                  key={stage.key}
-                  size="small"
-                  title={t('purchase_order.limits.stage', { number: i + 1 })}
-                  extra={
-                    stages.length > 1 ? (
-                      <Button
-                        size="small"
-                        onClick={() => {
-                          stageOps.remove(stage.name);
-                        }}
-                      >
-                        {t('purchase_order.limits.remove_stage')}
-                      </Button>
-                    ) : null
-                  }
-                  data-testid="approval-limit-stage"
-                >
-                  <Form.Item name={[stage.name, 'rule']} label={t('purchase_order.limits.rule')}>
-                    <Select
-                      options={RULES.map((r) => ({ value: r, label: t(`po_approval_rule.${r}`) }))}
-                      data-testid="approval-limit-rule"
-                    />
-                  </Form.Item>
-                  <Form.List name={[stage.name, 'approvers']}>
-                    {(approvers, approverOps) => (
-                      <Flex vertical gap={8}>
-                        {approvers.map((approver) => (
-                          <ApproverRow
-                            key={approver.key}
-                            name={approver.name}
-                            stageName={stage.name}
-                            form={form}
-                            people={people}
-                            roles={roles}
-                            onRemove={
-                              approvers.length > 1
-                                ? () => {
-                                    approverOps.remove(approver.name);
-                                  }
-                                : undefined
-                            }
-                          />
-                        ))}
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            approverOps.add({ kind: 'person', id: null });
-                          }}
-                          data-testid="approval-limit-add-approver"
-                        >
-                          {t('purchase_order.limits.add_approver')}
-                        </Button>
-                      </Flex>
-                    )}
-                  </Form.List>
-                </Card>
-              ))}
-              <Button
-                onClick={() => {
-                  stageOps.add({ rule: 'any', approvers: [{ kind: 'person', id: null }] });
-                }}
-                data-testid="approval-limit-add-stage"
-              >
-                {t('purchase_order.limits.add_stage')}
-              </Button>
-            </Flex>
-          )}
-        </Form.List>
+        <ApprovalStagesEditor form={form} people={people} roles={roles} />
       </Form>
     </Modal>
-  );
-}
-
-function ApproverRow({
-  name,
-  stageName,
-  form,
-  people,
-  roles,
-  onRemove,
-}: {
-  name: number;
-  stageName: number;
-  form: ReturnType<typeof Form.useForm<Draft>>[0];
-  people: Record<string, string>;
-  roles: { value: string; label: string }[];
-  onRemove: (() => void) | undefined;
-}) {
-  const t = useLabel();
-  const path = ['stages', stageName, 'approvers', name] as const;
-  const kind = (Form.useWatch([...path, 'kind'], form) as Kind | undefined) ?? 'person';
-  const id = Form.useWatch([...path, 'id'], form) as string | null | undefined;
-  const set = (value: string | null) => {
-    form.setFieldValue([...path, 'id'], value);
-  };
-  return (
-    <Flex gap={8} wrap align="start" data-testid="approval-limit-approver">
-      <Form.Item name={[name, 'kind']} style={{ flex: '0 1 140px', marginBottom: 0 }}>
-        <Select
-          aria-label={t('purchase_order.limits.approver_kind')}
-          options={KINDS.map((k) => ({ value: k, label: t(`po_approver_kind.${k}`) }))}
-          onChange={() => {
-            set(null);
-          }}
-        />
-      </Form.Item>
-      <Form.Item
-        name={[name, 'id']}
-        rules={[{ required: true, message: t('purchase_order.limits.pick_approver') }]}
-        style={{ flex: '1 1 260px', marginBottom: 0 }}
-      >
-        <div>
-          {kind === 'person' && (
-            <UserPicker
-              value={id ?? null}
-              onChange={set}
-              current={
-                id != null && people[id] !== undefined
-                  ? { id, name: people[id] ?? '', email: null }
-                  : null
-              }
-              testId="approval-limit-person"
-              ariaLabel={t('po_approver_kind.person')}
-            />
-          )}
-          {kind === 'group' && (
-            <GroupPicker
-              value={id ?? null}
-              onChange={set}
-              testId="approval-limit-group"
-              ariaLabel={t('po_approver_kind.group')}
-            />
-          )}
-          {kind === 'role' && (
-            <Select
-              value={id ?? undefined}
-              onChange={(next: string) => {
-                set(next);
-              }}
-              options={roles}
-              showSearch
-              optionFilterProp="label"
-              aria-label={t('po_approver_kind.role')}
-              style={{ width: '100%' }}
-              data-testid="approval-limit-role"
-            />
-          )}
-        </div>
-      </Form.Item>
-      {onRemove !== undefined && (
-        <Button size="small" onClick={onRemove}>
-          {t('purchase_order.limits.remove_approver')}
-        </Button>
-      )}
-    </Flex>
   );
 }

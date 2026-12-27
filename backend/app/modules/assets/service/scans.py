@@ -76,6 +76,7 @@ from app.modules.assets.service.assets import (
     _visible,
 )
 from app.modules.assets.service.catalogue import SETTINGS_RECORD, _fresh, require_configure
+from app.modules.assets.service.disposal_requests import needs_approval
 from app.modules.assets.service.moves import _life_cycle_id, _missing, _moves
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access import Subject, subject_for
@@ -535,6 +536,15 @@ async def _act(session: AsyncSession, row: Asset, terms: RuleTerms) -> dict[str,
     before = await session.get(AssetState, before_state)
     kind = await session.get(AssetProductType, row.product_type_id)
     assert target is not None  # noqa: S101 - checked when saved; a foreign key holds the rest
+    if await needs_approval(session, row, target):
+        # D-232 (lane A's item 3): a rule never disposes of an asset that needs an approved
+        # request; skipped and listed, like any move it may not make.
+        return {
+            "asset_id": str(row.id),
+            "action": "skipped",
+            "reason": "approval_required",
+            "from_state_id": str(before_state),
+        }
     assert before is not None  # noqa: S101
     assert kind is not None  # noqa: S101
     if not counts_toward_limit(kind.category, kind.kind, before.category) and counts_toward_limit(

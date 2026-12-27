@@ -113,7 +113,18 @@ export const ar: LabelResource = {
   'errors.asset_consumable_not_found': 'لم يعد هذا المستهلك موجودًا.',
   'errors.asset_copy_limit': 'أنشئ ما بين 1 و{{max}} نسخة في المرة الواحدة.',
   'errors.asset_cost_not_found': 'لم يعد بند التكلفة هذا موجودًا.',
+  'errors.asset_disposal_approval_not_required':
+    'يمكن التخلّص من هذا الأصل مباشرة: لا يحتاج التخلّص منه إلى موافقة.',
+  'errors.asset_disposal_needs_approval': 'يحتاج التخلّص من هذا الأصل إلى طلب تخلّص موافق عليه أولًا.',
+  'errors.asset_disposal_no_stages': 'لا توجد مراحل لموافقة التخلّص. اطلب من المسؤول إعدادها.',
   'errors.asset_disposal_not_found': 'لا يوجد سجل تخلّص لهذا الأصل.',
+  'errors.asset_disposal_request_closed': 'طلب التخلّص هذا مغلق بالفعل.',
+  'errors.asset_disposal_request_not_approved':
+    'لم تتم الموافقة على طلب التخلّص هذا، لذا لا يمكن التخلّص من الأصل بعد.',
+  'errors.asset_disposal_request_not_found': 'لا يوجد طلب تخلّص لهذا الأصل.',
+  'errors.asset_disposal_request_open': 'لهذا الأصل طلب تخلّص مفتوح بالفعل.',
+  'errors.asset_disposal_too_many_approvers':
+    'تضم مرحلة الموافقة {{stage}} أكثر من {{max}} شخصًا. اطلب من المسؤول تضييقها.',
   'errors.asset_disposed_read_only':
     'تم التخلّص من هذا الأصل، لذا فهو للقراءة فقط. يتطلب تغييره صلاحية تغيير الأصول المتخلَّص منها.',
   'errors.asset_field_not_allowed':
@@ -528,6 +539,10 @@ export const ar: LabelResource = {
   'errors.field.asset_booking_too_long': 'يمكن أن يستمر الحجز {{days}} يومًا كحد أقصى.',
   'errors.field.asset_currency_not_base':
     'استخدم {{base}}، العملة الأساسية لمؤسستك، حتى لا تختلط العملات في المجاميع.',
+  'errors.field.asset_disposal_no_product_types': 'اختر نوع منتج واحدًا على الأقل.',
+  'errors.field.asset_disposal_no_stages': 'أضف مرحلة موافقة واحدة على الأقل.',
+  'errors.field.asset_disposal_stage_no_approvers':
+    'حدّد شخصًا أو مجموعة أو دورًا واحدًا على الأقل في هذه المرحلة.',
   'errors.field.asset_group_static': 'المجموعات الديناميكية فقط لها عامل تصفية.',
   'errors.field.asset_holder_not_found': 'اختر شخصًا نشطًا أو قسمًا أو أصلًا يمكنك رؤيته.',
   'errors.field.asset_identifier_invalid': 'استخدم الحروف والأرقام و- . / : # فقط، دون مسافات.',

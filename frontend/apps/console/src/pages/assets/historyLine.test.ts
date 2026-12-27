@@ -16,6 +16,11 @@ const labels: Record<string, string> = {
   'assets.history.link_removed': 'Relationship removed: {{link}} {{asset}}',
   'assets.history.link_removed_plain': 'Relationship removed: {{asset}}',
   'assets.history.scan_recorded': 'Scan recorded',
+  'assets.history.disposal_request.pending': 'Disposal requested',
+  'assets.history.disposal_request.pending_again': 'Disposal requested again',
+  'assets.history.disposal_request.approved': 'Disposal request approved',
+  'assets.history.disposal_request.completed': 'Disposed of as approved',
+  'assets.history.disposal_request.changed': 'Disposal request changed',
   'asset_depreciation.straight_line': 'Straight line',
   'asset_depreciation.declining_balance': 'Declining balance',
 };
@@ -159,5 +164,16 @@ describe('historyLine (VMQA-79)', () => {
 
   it('says a scan was recorded', () => {
     expect(historyLine({ field: 'scan', old: null, new: ID }, words)).toBe('Scan recorded');
+  });
+
+  it('WP-065 B9: a disposal request step reads by its new status; "again" after an earlier one', () => {
+    const line = (old: unknown, next: unknown) =>
+      historyLine({ field: 'disposal_request', old, new: next }, words);
+    expect(line(null, 'pending')).toBe('Disposal requested');
+    expect(line('rejected', 'pending')).toBe('Disposal requested again');
+    expect(line('pending', 'approved')).toBe('Disposal request approved');
+    expect(line('approved', 'completed')).toBe('Disposed of as approved');
+    // An unknown status: plain words, never the code.
+    expect(line('pending', 'something_new')).toBe('Disposal request changed');
   });
 });

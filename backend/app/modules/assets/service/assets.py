@@ -1022,6 +1022,7 @@ async def delete_asset(
     row.deleted_at = datetime.now(UTC)
     deleted = Change("deleted", old=False, new=True)
     await _saved(session, subject, row, [deleted], action="deleted", source=source)
+    await _void_disposal_request(session, subject, row, source)
 
 
 async def restore_asset(
@@ -1069,7 +1070,17 @@ async def restore_asset(
         await _reserve(session)
     row.deleted_at = None
     await _saved(session, subject, row, changes, action="restored", source=source)
+    await _void_disposal_request(session, subject, row, source)
     return row
+
+
+async def _void_disposal_request(
+    session: AsyncSession, subject: Subject, row: Asset, source: Source
+) -> None:
+    """D-232 (lane A's item 7): a trashed or restored asset's open disposal request is voided."""
+    from app.modules.assets.service.disposal_requests import void_open  # noqa: PLC0415 - it imports this module
+
+    await void_open(session, subject.user_id, row.id, source=source)
 
 
 def purchase_total(row: Asset) -> Decimal | None:

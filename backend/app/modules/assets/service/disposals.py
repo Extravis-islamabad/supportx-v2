@@ -11,6 +11,10 @@
   every such change asks for a reason (service/assets.py, update_asset).
 - **The certificate** of data wiping or destruction is a file linked to the record (owner type
   `asset_disposal`), through the shared files API; whoever may see the asset sees it.
+- **Approval first (WP-065 B9; D-232):** where the tenant's setting asks for it, the one step is
+  refused (`asset_disposal_needs_approval`) unless an approved request is handed down
+  (`disposal_requests.complete`); that request covers the fitted components disposed with it. A
+  disposal any other way voids the asset's open request.
 """
 
 import uuid
@@ -24,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import Conflict, NotFound
 from app.modules.assets.domain.catalogue import AssetStateCategory, Problem
 from app.modules.assets.domain.disposal import disposal_problems
-from app.modules.assets.infra.models import Asset, AssetDisposal, AssetState
+from app.modules.assets.infra.models import Asset, AssetDisposal, AssetDisposalRequest, AssetState
 from app.modules.assets.service.assets import (
     MANAGE,
     _refuse,
@@ -32,6 +36,7 @@ from app.modules.assets.service.assets import (
     _visible,
     currency_problems,
 )
+from app.modules.assets.service.disposal_requests import require_approval, void_open
 from app.modules.assets.service.moves import move_asset
 from app.modules.assets.service.ownership import set_holder
 from app.modules.identity_access import Subject, active_user_ids
@@ -79,13 +84,14 @@ async def _approver_problems(session: AsyncSession, approver: uuid.UUID | None) 
     return [] if approver in active else [Problem("approved_by", "approver_not_active")]
 
 
-async def _components(
+async def _components(  # noqa: PLR0913 - the asset, its record, the source and the approval
     session: AsyncSession,
     subject: Subject,
     row: Asset,
     values: Mapping[str, Any],
     *,
     source: Source,
+    approval: AssetDisposalRequest | None,
 ) -> None:
     """Its fitted components first (REQ-AST-026 AC2): asked, then detached or disposed too.
 
@@ -110,7 +116,13 @@ async def _components(
             )
         else:
             await dispose_asset(
-                session, subject, child.id, values, expected_version=child.version, source=source
+                session,
+                subject,
+                child.id,
+                values,
+                expected_version=child.version,
+                source=source,
+                approval=approval,  # one approval covers the components (lane A's item 3)
             )
 
 
@@ -125,7 +137,7 @@ async def get_disposal(
     return found
 
 
-async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match and the source
+async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match, the source, the approval
     session: AsyncSession,
     subject: Subject,
     asset_id: uuid.UUID,
@@ -133,12 +145,20 @@ async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match 
     *,
     expected_version: int,
     source: Source,
+    approval: AssetDisposalRequest | None = None,
 ) -> tuple[Asset, AssetDisposal]:
-    """Record the disposal and move the asset to the disposed state, in one step."""
+    """Record the disposal and move the asset to the disposed state, in one step.
+
+    `approval`: the approved request being carried out (D-232); its values are these, locked.
+    """
     _require(subject, MANAGE)
     row = await _visible(session, subject, asset_id, permission=MANAGE)
     if await session.scalar(select(AssetDisposal.id).where(AssetDisposal.asset_id == row.id)):
         raise Conflict(code="asset_already_disposed")
+    target = await _disposed_state(session)
+    # D-232: refused before anything else (components, guards) when approval is needed; the
+    # move below checks again, as every path into a disposed state does.
+    await require_approval(session, row, target, approval)
     disposed_on: date | None = values.get("disposed_on")
     approver: uuid.UUID | None = values.get("approved_by")
     currency: str | None = values.get("currency")
@@ -150,7 +170,8 @@ async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match 
         cost=values.get("cost"),
         currency=currency,
     )
-    problems += await _approver_problems(session, approver)
+    if approval is None:  # an approved request's approver was checked by the engine then
+        problems += await _approver_problems(session, approver)
     # D-253 (Haider 12-26): the disposal cost counts in the total cost of ownership, so it is in
     # the base currency too.
     if not any(p.field == "currency" for p in problems):
@@ -160,9 +181,8 @@ async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match 
         code = await guard(session, row.id)
         if code is not None:
             raise Conflict(code=code)
-    await _components(session, subject, row, values, source=source)
+    await _components(session, subject, row, values, source=source, approval=approval)
     reason = str(values["reason"]).strip()
-    target = await _disposed_state(session)
     moved = await move_asset(
         session,
         subject,
@@ -171,6 +191,7 @@ async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match 
         reason=reason,
         expected_version=expected_version,
         source=source,
+        approval=approval,
     )
     cost = values.get("cost")
     record = AssetDisposal(
@@ -187,4 +208,7 @@ async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match 
     )
     session.add(record)
     await session.flush()
+    # Disposed another way (the setting off, or a component of an approved asset): an open
+    # request of its own no longer applies (lane A's item 7).
+    await void_open(session, subject.user_id, row.id, source=source, keep=approval)
     return moved, record

@@ -165,6 +165,8 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/assets/products/{product_id}` | `config.assets` or `settings.manage` | config.assets: all; settings.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/assets/settings` | `assets.view` or `config.assets` or `settings.manage` | assets.view: all/site/group/own; config.assets: all; settings.manage: all | `assets` (module, permission) |
 | PATCH | `/api/v1/assets/settings` | `config.assets` or `settings.manage` | config.assets: all; settings.manage: all | `assets` (module, permission) |
+| GET | `/api/v1/assets/settings/disposal-approval` | `assets.view` or `config.assets` or `settings.manage` | assets.view: all/site/group/own; config.assets: all; settings.manage: all | `assets` (module, permission) |
+| PATCH | `/api/v1/assets/settings/disposal-approval` | `config.assets` or `settings.manage` | config.assets: all; settings.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/assets/states` | `assets.view` or `config.assets` or `settings.manage` | assets.view: all/site/group/own; config.assets: all; settings.manage: all | `assets` (module, permission) |
 | POST | `/api/v1/assets/states` | `config.assets` or `settings.manage` | config.assets: all; settings.manage: all | `assets` (module, permission) |
 | DELETE | `/api/v1/assets/states/{state_id}` | `config.assets` or `settings.manage` | config.assets: all; settings.manage: all | `assets` (module, permission) |
@@ -184,6 +186,10 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/assets/{asset_id}/costs/{cost_id}` | `assets.view_financials` | assets.view_financials: all | `assets` (module, permission) |
 | PATCH | `/api/v1/assets/{asset_id}/costs/{cost_id}` | `assets.view_financials` | assets.view_financials: all | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/disposal` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| GET | `/api/v1/assets/{asset_id}/disposal-request` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| POST | `/api/v1/assets/{asset_id}/disposal-requests` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| POST | `/api/v1/assets/{asset_id}/disposal-requests/{request_id}/complete` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| POST | `/api/v1/assets/{asset_id}/disposal-requests/{request_id}/withdraw` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/{asset_id}/dispose` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/financials` | `assets.view_financials` | assets.view_financials: all | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/history` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
