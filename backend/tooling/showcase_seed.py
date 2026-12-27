@@ -94,6 +94,7 @@ from tooling import showcase_history as history
 from tooling import showcase_lane_a as lane_a
 from tooling import showcase_procurement as procurement
 from tooling import showcase_software as software
+from tooling.keycloak_identity import ensure_user_profile
 from tooling.keycloak_theme import admin_token
 
 # Every module's tables on the shared metadata before ensure_tenant seeds the catalog: its items
@@ -142,14 +143,14 @@ TOTP_KEY_ENV = "SUPPORTX_SHOWCASE_TOTP_KEY"
 # changed key in the dev .env re-enrols on the next run. A label, as Keycloak's user profile
 # keeps no attribute it does not define.
 TOTP_LABEL = "Dev quick sign-in"
-# Exactly the label `_ensure_totp` writes (the label, a space, 16 hex of the key's fingerprint):
-# D-255 removes only these, never a device a person happened to name like it (lane C's #1128 note).
 # D-255: the attribute the seed sets on each user it makes, so an add-only persona it made is
 # its own on every later run, enrolled or not (no TOTP key, or a run stopped before enrolling:
-# #1128's CI). Kept by the realm's unmanaged-attribute policy (ADMIN_EDIT, D-187); a partial
-# import can replace the user without it, but that import is the seed's enrolment, whose
-# authenticator then marks the user as the seed's.
+# #1128's CI). Keycloak 26 keeps it only under the realm's unmanaged-attribute policy
+# (ADMIN_EDIT, D-187), which the realm file does not set: the seed sets it itself before making
+# anyone (a real Keycloak dropped it otherwise, #1128), and refuses to go on if it is lost.
 SEED_ATTRIBUTE = "supportx_showcase_seed"
+# Exactly the label `_ensure_totp` writes (the label, a space, 16 hex of the key's fingerprint):
+# D-255 removes only these, never a device a person happened to name like it (lane C's #1128 note).
 SEED_TOTP_LABEL = re.compile(rf"{re.escape(TOTP_LABEL)} [0-9a-f]{{16}}")
 
 SITES = (
@@ -872,6 +873,12 @@ async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and t
         response.raise_for_status()
         user_id = response.headers["Location"].rsplit("/", 1)[-1]
         made.append(f"user {person.email}")
+        # Never a persona the next run would take for someone else's (#1128, a real Keycloak).
+        kept = await client.get(f"{realm}/users/{user_id}", headers=headers)
+        kept.raise_for_status()
+        if (kept.json().get("attributes") or {}).get(SEED_ATTRIBUTE) != ["true"]:
+            msg = f"Keycloak dropped the seed's attribute on {person.email}: check the user profile"
+            raise SeedError(msg)
     # A password only where there is none (made now, or imported from the dev realm file
     # without one): a password set or changed since is never overwritten.
     held_credentials = await client.get(f"{realm}/users/{user_id}/credentials", headers=headers)
@@ -931,6 +938,9 @@ async def ensure_keycloak(
     headers = {"Authorization": f"Bearer {token}"}
     realm = f"/admin/realms/{target.realm}"
     made: list[str] = []
+    # D-255: the seed's own attribute must survive (see SEED_ATTRIBUTE): the same user profile
+    # `make keycloak-identity` sets, whichever runs first.
+    made += await ensure_user_profile(client, headers, target.realm)
 
     found = await client.get(
         # Keycloak searches organizations by name, not alias: find by name, match the alias.

@@ -47,6 +47,9 @@ class FakeKeycloak:
         self.passwords: dict[str, str] = {}
         # Authenticators by user: {"id", "type": "otp", "userLabel"} (D-255's tests).
         self.otp: dict[str, list[dict[str, str]]] = {}
+        # The realm's user profile. Like Keycloak 26 (proved on a real one, #1128): without the
+        # ADMIN_EDIT unmanaged policy a new user's undeclared attributes are dropped silently.
+        self.profile: dict[str, Any] = {"attributes": [{"name": "email"}]}
 
     def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911, PLR0912 - one branch per call
         path = request.url.path.removeprefix("/admin/realms/supportx")
@@ -75,8 +78,19 @@ class FakeKeycloak:
             email = request.url.params["email"]
             found = [u for u in self.users.values() if u["email"] == email]
             return httpx.Response(200, json=found)
+        if path == "/users/profile":
+            if method == "PUT":
+                self.profile = json.loads(request.content)
+                return httpx.Response(204)
+            return httpx.Response(200, json=self.profile)
+        if path.startswith("/users/") and path.count("/") == 2 and method == "GET":
+            return httpx.Response(200, json=self.users[path.rsplit("/", 1)[-1]])
         if path == "/users" and method == "POST":
             body = json.loads(request.content)
+            if self.profile.get("unmanagedAttributePolicy") is None:
+                declared = {a["name"] for a in self.profile["attributes"]} | {"locale"}
+                attributes = body.get("attributes") or {}
+                body["attributes"] = {k: v for k, v in attributes.items() if k in declared}
             user_id = str(uuid.uuid4())
             self.users[user_id] = {**body, "id": user_id}
             self.roles[user_id] = set()

@@ -12,6 +12,7 @@ No password or authenticator secret appears in any report line.
 import asyncio
 
 import httpx
+import pytest
 
 from app.modules.identity_access.domain import quick_sign_in as quick
 from tests.db.test_showcase_seed import FakeKeycloak
@@ -106,3 +107,31 @@ def test_the_admins_seed_authenticator_goes_and_a_persons_own_stays() -> None:
     assert removed.unenrolled == [seed.BANK_ADMIN.email]
     assert f"{seed.BANK_ADMIN.email}: the seed's authenticator removed (D-255)" in removed.enrolment
     assert _run(keycloak).unenrolled == []  # once: the person's own is never touched
+
+
+def test_the_seed_keeps_its_attribute_on_a_realm_as_shipped() -> None:
+    """#1128 on a real Keycloak 26.8.1: the realm file sets no unmanaged policy, and Keycloak then
+    dropped the attribute, so the second run took the seed's own personas for someone else's
+    (for good: they were never enrolled). The seed now sets the policy itself first."""
+    keycloak = FakeKeycloak()
+    assert "unmanagedAttributePolicy" not in keycloak.profile  # as shipped
+    first = _run(keycloak)
+    second = _run(keycloak)
+    assert keycloak.profile["unmanagedAttributePolicy"] == "ADMIN_EDIT"  # never ENABLED
+    assert first.left_alone == second.left_alone == []
+    for person in (TECH, REQ):
+        user = keycloak.users[_user(keycloak, person.email)]
+        assert user["attributes"][seed.SEED_ATTRIBUTE] == ["true"]
+
+
+def test_the_seed_stops_when_keycloak_drops_its_attribute() -> None:
+    """Never a persona the next run would leave alone: a lost attribute is an error at once."""
+
+    class Ignoring(FakeKeycloak):
+        def handle(self, request: httpx.Request) -> httpx.Response:
+            if request.url.path.endswith("/users/profile") and request.method == "PUT":
+                return httpx.Response(204)  # answered, ignored (memory: silent no-op writes)
+            return super().handle(request)
+
+    with pytest.raises(seed.SeedError, match="dropped the seed's attribute"):
+        _run(Ignoring())
