@@ -4,7 +4,7 @@ import { api, call } from './client';
 import { queryKeys } from './keys';
 import type { components } from './schema';
 
-// Approvals of other records (ADR-060): purchase orders today, disposals later. The engine lists
+// Approvals of other records (ADR-060): purchase orders and asset disposals. The engine lists
 // the viewer's own pending rows and decides any of them through one endpoint (WP-065 B2-UI).
 export type SubjectApproval = components['schemas']['SubjectApprovalOut'];
 export type MySubjectApprovals = components['schemas']['MySubjectApprovalsOut'];
@@ -56,6 +56,11 @@ export function useDecideSubjectApproval() {
         void queryClient.invalidateQueries({
           queryKey: [...queryKeys.purchaseOrders.all, 'approval', decided.subject_id],
         });
+      }
+      // A disposal's subject is the request, not the asset: every disposal card refetches
+      // (WP-065 B9). A vote that leaves the round open sends nothing to the asset's channel.
+      if (decided.subject_kind === 'asset_disposal') {
+        void queryClient.invalidateQueries({ queryKey: ['assets', 'disposal-request'] });
       }
     },
   });

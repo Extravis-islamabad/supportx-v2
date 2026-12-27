@@ -515,6 +515,33 @@ export const ur: LabelResource = {
   'assets.custom_filter.removed':
     'یہ حسبِ ضرورت فیلڈ اب دستیاب نہیں، اس لیے اس کا فلٹر ہٹا دیا گیا۔',
   'assets.custom_filter.value': '{{field}} کی قدر',
+  'assets.disposal_approval.changed_elsewhere':
+    'آپ کے ترمیم کرتے دوران کسی اور نے یہ ترتیب بدل دی۔ محفوظ کرنا مسترد ہو گا؛ ان کی تبدیلی دیکھنے کے لیے دوبارہ لوڈ کریں۔',
+  'assets.disposal_approval.help':
+    'منتخب کریں کہ کن اثاثوں کو تلف کرنے سے پہلے منظور شدہ درخواست درکار ہے، اور منظوری کون دیتا ہے۔ پہلے سے منتظر درخواستیں انہی منظوری دینے والوں کے پاس رہتی ہیں جنہیں وہ بھیجی گئی تھیں۔',
+  'assets.disposal_approval.mode': 'منظوری درکار ہے',
+  'assets.disposal_approval.owner_first': 'اثاثے کے کاسٹ سینٹر کا مالیاتی مالک پہلے منظوری دیتا ہے',
+  'assets.disposal_approval.owner_first_help':
+    'اگر اثاثے کا کوئی ایسا کاسٹ سینٹر نہ ہو جس کا مالیاتی مالک ہو تو یہ مرحلہ چھوڑ دیا جاتا ہے۔',
+  'assets.disposal_approval.stage_problem': 'مرحلہ {{number}}: {{problem}}',
+  'assets.disposal_approval.stages': 'منظوری کے مراحل',
+  'assets.disposal_approval.stages_help':
+    'زیادہ سے زیادہ {{max}} مراحل، ایک کے بعد ایک طے ہوتے ہیں۔',
+  'assets.disposal_approval.title': 'تلفی کی منظوری',
+  'assets.disposal_approval.types': 'پروڈکٹ اقسام',
+  'assets.disposal_approval.types_help': 'ہر پروڈکٹ قسم میں اس کے نیچے کی تمام اقسام شامل ہیں۔',
+  'assets.disposal_request.approval': 'منظوری',
+  'assets.disposal_request.cost_hidden': 'لاگت پوشیدہ ہے',
+  'assets.disposal_request.dispose': 'تلف کریں',
+  'assets.disposal_request.dispose_help':
+    'یہ منظور شدہ تفصیلات ہیں اور بدلی نہیں جا سکتیں۔ اثاثہ تلف شدہ حالت میں چلا جاتا ہے اور صرف پڑھنے کے لیے رہ جاتا ہے۔',
+  'assets.disposal_request.dispose_title': '{{name}} منظوری کے مطابق تلف کریں',
+  'assets.disposal_request.requested_at': 'درخواست کی تاریخ',
+  'assets.disposal_request.requested_by': 'درخواست دہندہ',
+  'assets.disposal_request.title': 'تلفی کی درخواست',
+  'assets.disposal_request.withdraw': 'درخواست واپس لیں',
+  'assets.disposal_request.withdraw_confirm':
+    'تلفی کی یہ درخواست واپس لیں؟ منظوری دینے والوں سے اب نہیں پوچھا جائے گا۔',
   'assets.disposal_summary.method.destruction': 'طریقہ: تلف',
   'assets.disposal_summary.method.donation': 'طریقہ: عطیہ',
   'assets.disposal_summary.method.other': 'طریقہ: دیگر',
@@ -525,6 +552,10 @@ export const ur: LabelResource = {
   'assets.dispose.add_certificate': 'سرٹیفکیٹ شامل کریں',
   'assets.dispose.approved_by': 'منظوری دینے والا',
   'assets.dispose.certificate': 'ڈیٹا مٹانے یا تلفی کا سرٹیفکیٹ',
+  'assets.dispose.components': 'اس میں لگے پرزے',
+  'assets.dispose.components_detach': 'انہیں الگ کر کے رکھ لیں',
+  'assets.dispose.components_dispose': 'انہیں بھی ساتھ تلف کریں',
+  'assets.dispose.components_help': 'اس اثاثے میں پرزے لگے ہیں۔ منتخب کریں کہ ان کا کیا ہو۔',
   'assets.dispose.cost': 'تلفی کی لاگت',
   'assets.dispose.currency': 'کرنسی',
   'assets.dispose.help':
@@ -536,6 +567,15 @@ export const ur: LabelResource = {
   'assets.dispose.open': 'تلف کریں',
   'assets.dispose.record': 'تلفی',
   'assets.dispose.title': '{{name}} تلف کریں',
+  'assets.dispose_request.direct_now':
+    'اس اثاثے کو تلف کرنے کے لیے اب منظوری درکار نہیں۔ تفصیلات دیکھ لیں، پھر اسے تلف کریں۔',
+  'assets.dispose_request.help':
+    'اس اثاثے کو تلف کرنے کے لیے منظوری درکار ہے۔ درخواست منظوری دینے والوں کو جاتی ہے؛ درخواست منظور ہونے اور کسی کے تلف کرنے تک اثاثہ جیسا ہے ویسا رہتا ہے۔',
+  'assets.dispose_request.ok': 'درخواست بھیجیں',
+  'assets.dispose_request.open': 'تلفی کی درخواست',
+  'assets.dispose_request.switched':
+    'اس اثاثے کو تلف کرنے کے لیے منظوری درکار ہے۔ تفصیلات دیکھ لیں، پھر انہیں درخواست کے طور پر بھیجیں۔',
+  'assets.dispose_request.title': '{{name}} تلف کرنے کی درخواست',
   'assets.export.button': 'برآمد',
   'assets.export.custom_left_out':
     'ایک فائل میں زیادہ سے زیادہ {{max}} کالم آ سکتے ہیں، اس لیے یہ حسبِ ضرورت فیلڈز شامل نہیں: {{fields}}۔',

@@ -534,6 +534,32 @@ export const ar: LabelResource = {
   'assets.custom_filter.on_day': 'في',
   'assets.custom_filter.removed': 'لم يعد هذا الحقل المخصص متاحًا، لذا أُزيل عامل التصفية الخاص به.',
   'assets.custom_filter.value': 'قيمة {{field}}',
+  'assets.disposal_approval.changed_elsewhere':
+    'غيّر شخص آخر هذا الإعداد أثناء تعديلك له. سيُرفض الحفظ؛ أعد التحميل لترى تغييره.',
+  'assets.disposal_approval.help':
+    'اختر الأصول التي تحتاج إلى طلب معتمد قبل التخلّص منها، ومن يوافق عليها. تحتفظ الطلبات المنتظرة بالمعتمدين الذين أُرسلت إليهم.',
+  'assets.disposal_approval.mode': 'تحتاج إلى موافقة',
+  'assets.disposal_approval.owner_first': 'يوافق المالك المالي لمركز تكلفة الأصل أولًا',
+  'assets.disposal_approval.owner_first_help':
+    'تُتخطّى هذه الخطوة إن لم يكن للأصل مركز تكلفة له مالك مالي.',
+  'assets.disposal_approval.stage_problem': 'المرحلة {{number}}: {{problem}}',
+  'assets.disposal_approval.stages': 'مراحل الموافقة',
+  'assets.disposal_approval.stages_help': 'حتى {{max}} مراحل، يُبتّ فيها واحدة تلو الأخرى.',
+  'assets.disposal_approval.title': 'الموافقة على التخلّص',
+  'assets.disposal_approval.types': 'أنواع المنتجات',
+  'assets.disposal_approval.types_help': 'يشمل كل نوع منتج جميع الأنواع التي تندرج تحته.',
+  'assets.disposal_request.approval': 'الموافقة',
+  'assets.disposal_request.cost_hidden': 'التكلفة مخفية',
+  'assets.disposal_request.dispose': 'التخلّص',
+  'assets.disposal_request.dispose_help':
+    'هذه هي التفاصيل المعتمدة ولا يمكن تغييرها. ينتقل الأصل إلى حالة التخلّص ويصبح للقراءة فقط.',
+  'assets.disposal_request.dispose_title': 'التخلّص من {{name}} كما تمت الموافقة',
+  'assets.disposal_request.requested_at': 'تاريخ الطلب',
+  'assets.disposal_request.requested_by': 'مقدّم الطلب',
+  'assets.disposal_request.title': 'طلب التخلّص',
+  'assets.disposal_request.withdraw': 'سحب الطلب',
+  'assets.disposal_request.withdraw_confirm':
+    'هل تريد سحب طلب التخلّص هذا؟ لن يُطلب من المعتمدين البتّ فيه بعد الآن.',
   'assets.disposal_summary.method.destruction': 'الطريقة: إتلاف',
   'assets.disposal_summary.method.donation': 'الطريقة: تبرّع',
   'assets.disposal_summary.method.other': 'الطريقة: أخرى',
@@ -544,6 +570,10 @@ export const ar: LabelResource = {
   'assets.dispose.add_certificate': 'إضافة شهادة',
   'assets.dispose.approved_by': 'وافق عليه',
   'assets.dispose.certificate': 'شهادة المسح أو الإتلاف',
+  'assets.dispose.components': 'مكوّناته المركّبة',
+  'assets.dispose.components_detach': 'فكّها والاحتفاظ بها',
+  'assets.dispose.components_dispose': 'التخلّص منها معه',
+  'assets.dispose.components_help': 'رُكّبت مكوّنات في هذا الأصل. اختر ما يحدث لها.',
   'assets.dispose.cost': 'تكلفة التخلّص',
   'assets.dispose.currency': 'العملة',
   'assets.dispose.help':
@@ -555,6 +585,15 @@ export const ar: LabelResource = {
   'assets.dispose.open': 'التخلّص',
   'assets.dispose.record': 'التخلّص',
   'assets.dispose.title': 'التخلّص من {{name}}',
+  'assets.dispose_request.direct_now':
+    'لم يعد التخلّص من هذا الأصل يحتاج إلى موافقة. راجع التفاصيل ثم تخلّص منه.',
+  'assets.dispose_request.help':
+    'يحتاج التخلّص من هذا الأصل إلى موافقة. يذهب الطلب إلى المعتمدين، ويبقى الأصل كما هو حتى تتم الموافقة على الطلب ويتخلّص منه أحدهم.',
+  'assets.dispose_request.ok': 'إرسال الطلب',
+  'assets.dispose_request.open': 'طلب التخلّص',
+  'assets.dispose_request.switched':
+    'يحتاج التخلّص من هذا الأصل إلى موافقة. راجع التفاصيل ثم أرسلها طلبًا.',
+  'assets.dispose_request.title': 'طلب التخلّص من {{name}}',
   'assets.export.button': 'تصدير',
   'assets.export.custom_left_out':
     'يتسع الملف لـ {{max}} عمودًا على الأكثر، لذا لم تُضمَّن هذه الحقول المخصصة: {{fields}}.',

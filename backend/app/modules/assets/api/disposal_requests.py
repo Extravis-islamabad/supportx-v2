@@ -163,7 +163,10 @@ class DisposalMineOut(BaseModel):
 class DisposalRequestCardOut(BaseModel):
     """The asset's latest disposal request with its approval, for the asset page's card."""
 
-    request: DisposalRequestOut
+    request: DisposalRequestOut | None = Field(description="None: the asset has had no request.")
+    approval_required: bool = Field(
+        description="Whether disposing of the asset needs an approved request now (D-232)."
+    )
     stages: list[DisposalStageOut]
     mine: DisposalMineOut | None
     names: dict[str, str] = Field(description="Display names of the people named, by ID.")
@@ -212,21 +215,20 @@ async def raise_request(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 @router.get(
     "/{asset_id}/disposal-request",
     summary="An asset's latest disposal request",
-    responses={
-        404: {
-            "model": ProblemDetail,
-            "description": "asset_not_found, asset_disposal_request_not_found",
-        }
-    },
+    responses={404: {"model": ProblemDetail, "description": "asset_not_found"}},
 )
 async def current_request(
     asset_id: uuid.UUID, session: TenantSession, subject: View, response: Response
 ) -> DisposalRequestCardOut:
     """With its approval stages, your own decidable row and the names (never a comment)."""
     found = await service.current_request(session, subject, asset_id)
-    set_etag(response, found.request.version)
+    if found.request is not None:
+        set_etag(response, found.request.version)
     return DisposalRequestCardOut(
-        request=DisposalRequestOut.of(found.request, cost_hidden=found.cost_hidden),
+        request=None
+        if found.request is None
+        else DisposalRequestOut.of(found.request, cost_hidden=found.cost_hidden),
+        approval_required=found.approval_required,
         stages=[
             DisposalStageOut(
                 number=s.number,

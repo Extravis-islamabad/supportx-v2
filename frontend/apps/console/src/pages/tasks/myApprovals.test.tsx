@@ -182,6 +182,56 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
     expect(within(card).getByTestId('my-approval-subject-approve-PO-2027-0007')).toBeTruthy();
   });
 
+  it('an asset disposal: its icon, its kind, and a link to the asset only with assets.view', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const ASSET = 'a0000000-0000-7000-8000-0000000003c1';
+    // WP-065 B9: the summary the assets module hands the engine (icon "asset").
+    const asked = {
+      ...disposal,
+      summary: {
+        title: 'Finance laptop (AST-7)',
+        icon: 'asset',
+        console_link: `/assets/${ASSET}`,
+        portal_link: null,
+        amount: '1250.00',
+        currency: 'PKR',
+        lines: [],
+      },
+    };
+    const viewAssets = { ...viewOrders, key: 'assets.view' };
+    const withAssets = fakeSession(
+      { roles: ['technician'] },
+      {
+        permissions: [
+          ...fakePermissions('technician').filter((p) => p.key !== 'assets.view'),
+          viewAssets,
+        ],
+      },
+    );
+    let fake = api(() => [asked], {}, withAssets);
+    restore = fake.restore;
+    window.history.pushState({}, '', '/my-tasks');
+    const { unmount } = render(<Shown />);
+    let card = await screen.findByTestId('my-approval-subject-DSP-3');
+    expect(card.textContent).toContain('Asset disposal');
+    expect(card.textContent).toContain('Finance laptop (AST-7)');
+    expect(within(card).getByTestId('catalog-icon').getAttribute('data-icon')).toBe('asset');
+    expect(within(card).getByRole('link').getAttribute('href')).toBe(`/assets/${ASSET}`);
+    unmount();
+    restore();
+    const noAssets = fakeSession(
+      { roles: ['technician'] },
+      { permissions: fakePermissions('technician').filter((p) => p.key !== 'assets.view') },
+    );
+    fake = api(() => [asked], {}, noAssets);
+    restore = fake.restore;
+    window.history.pushState({}, '', '/my-tasks');
+    render(<Shown />);
+    card = await screen.findByTestId('my-approval-subject-DSP-3');
+    expect(within(card).queryByRole('link')).toBeNull();
+    expect(within(card).getByTestId('my-approval-subject-approve-DSP-3')).toBeTruthy();
+  });
+
   it('is hidden when nothing waits', async () => {
     setDefaultClientFactory(inertClientFactory);
     const fake = api(() => []);

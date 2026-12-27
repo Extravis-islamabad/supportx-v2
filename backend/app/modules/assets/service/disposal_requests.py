@@ -678,7 +678,9 @@ class MineView:
 class RequestView:
     """The asset's latest request for its page, with the approval round and names (rule d)."""
 
-    request: AssetDisposalRequest
+    request: AssetDisposalRequest | None  # None: the asset has had no request
+    # Whether disposing of it needs an approved request now (the page's "Request disposal").
+    approval_required: bool
     cost_hidden: bool  # the viewer lacks assets.view_financials (D-157/D-164)
     stages: tuple[StageView, ...]
     mine: MineView | None
@@ -736,9 +738,12 @@ async def current_request(
     """The asset's latest request (any status) with its round, for whoever may see the asset.
 
     The cost and currency only with assets.view_financials (`cost_hidden` otherwise). People as
-    display names (`names`); never an approver's comment.
+    display names (`names`); never an approver's comment. With no request yet, `request` is None
+    and `approval_required` still says whether Dispose would ask for one (no 404: the page reads
+    it before the first click).
     """
-    await _visible(session, subject, asset_id)
+    asset = await _visible(session, subject, asset_id)
+    required = await applies_to(session, asset)
     row = await session.scalar(
         select(AssetDisposalRequest)
         .where(AssetDisposalRequest.asset_id == asset_id, AssetDisposalRequest.deleted_at.is_(None))
@@ -746,7 +751,14 @@ async def current_request(
         .limit(1)
     )
     if row is None:
-        raise NotFound(code="asset_disposal_request_not_found")
+        return RequestView(
+            request=None,
+            approval_required=required,
+            cost_hidden=not subject.holds(VIEW_FINANCIALS),
+            stages=(),
+            mine=None,
+            names={},
+        )
     engine = approval_engine_or_none()
     found = (
         None
@@ -765,6 +777,7 @@ async def current_request(
     mine = None if found is None or row.status != DisposalRequestStatus.PENDING else found.mine
     return RequestView(
         request=row,
+        approval_required=required,
         cost_hidden=not subject.holds(VIEW_FINANCIALS),
         stages=stages,
         mine=None

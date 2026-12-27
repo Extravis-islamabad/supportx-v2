@@ -17,6 +17,7 @@ import {
   PrinterOutlined,
   QuestionCircleOutlined,
   SafetyCertificateOutlined,
+  ShoppingCartOutlined,
   TeamOutlined,
   ToolOutlined,
   UserAddOutlined,
@@ -54,6 +55,10 @@ const DRAWN: Record<string, ComponentType> = {
   money: DollarOutlined,
   travel: CarOutlined,
   tools: ToolOutlined,
+  // The approvals inbox's subject icons (ADR-060 summaries), not offered to catalog items:
+  // a purchase order (WP-065 B2) and an asset disposal (B9).
+  cart: ShoppingCartOutlined,
+  asset: LaptopOutlined,
 };
 
 /** Whether a code has its own drawing (otherwise the general catalog icon is drawn). */

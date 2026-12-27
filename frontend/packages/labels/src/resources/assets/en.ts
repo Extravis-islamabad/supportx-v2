@@ -509,6 +509,32 @@ export const en = {
   'assets.custom_filter.removed':
     'That custom field is no longer available, so its filter was cleared.',
   'assets.custom_filter.value': 'Value of {{field}}',
+  'assets.disposal_approval.changed_elsewhere':
+    'Someone else changed this setting while you were editing it. Saving will be refused; reload to see their change.',
+  'assets.disposal_approval.help':
+    'Choose which assets need an approved request before they are disposed of, and who approves. Requests already waiting keep the approvers they were sent to.',
+  'assets.disposal_approval.mode': 'Needs approval',
+  'assets.disposal_approval.owner_first': "The asset's cost-centre financial owner approves first",
+  'assets.disposal_approval.owner_first_help':
+    'Skipped when the asset has no cost centre with a financial owner.',
+  'assets.disposal_approval.stage_problem': 'Stage {{number}}: {{problem}}',
+  'assets.disposal_approval.stages': 'Approval stages',
+  'assets.disposal_approval.stages_help': 'Up to {{max}} stages, decided one after another.',
+  'assets.disposal_approval.title': 'Disposal approval',
+  'assets.disposal_approval.types': 'Product types',
+  'assets.disposal_approval.types_help': 'Each product type includes every type under it.',
+  'assets.disposal_request.approval': 'Approval',
+  'assets.disposal_request.cost_hidden': 'Cost hidden',
+  'assets.disposal_request.dispose': 'Dispose',
+  'assets.disposal_request.dispose_help':
+    "These are the approved details and can't be changed. The asset moves to its disposed state and becomes read-only.",
+  'assets.disposal_request.dispose_title': 'Dispose of {{name}} as approved',
+  'assets.disposal_request.requested_at': 'Requested on',
+  'assets.disposal_request.requested_by': 'Requested by',
+  'assets.disposal_request.title': 'Disposal request',
+  'assets.disposal_request.withdraw': 'Withdraw request',
+  'assets.disposal_request.withdraw_confirm':
+    'Withdraw this disposal request? The approvers will no longer be asked.',
   'assets.disposal_summary.method.destruction': 'Method: Destroyed',
   'assets.disposal_summary.method.donation': 'Method: Donated',
   'assets.disposal_summary.method.other': 'Method: Other',
@@ -519,6 +545,11 @@ export const en = {
   'assets.dispose.add_certificate': 'Add a certificate',
   'assets.dispose.approved_by': 'Approved by',
   'assets.dispose.certificate': 'Certificate of wiping or destruction',
+  'assets.dispose.components': 'Its fitted components',
+  'assets.dispose.components_detach': 'Detach them and keep them',
+  'assets.dispose.components_dispose': 'Dispose of them with it',
+  'assets.dispose.components_help':
+    'This asset has components fitted to it. Choose what happens to them.',
   'assets.dispose.cost': 'Disposal cost',
   'assets.dispose.currency': 'Currency',
   'assets.dispose.help':
@@ -530,6 +561,15 @@ export const en = {
   'assets.dispose.open': 'Dispose',
   'assets.dispose.record': 'Disposal',
   'assets.dispose.title': 'Dispose of {{name}}',
+  'assets.dispose_request.direct_now':
+    'This asset no longer needs approval to be disposed of. Check the details, then dispose of it.',
+  'assets.dispose_request.help':
+    'Disposing of this asset needs approval. The request goes to the approvers; the asset stays as it is until the request is approved and someone disposes of it.',
+  'assets.dispose_request.ok': 'Send request',
+  'assets.dispose_request.open': 'Request disposal',
+  'assets.dispose_request.switched':
+    'Disposing of this asset needs approval. Check the details, then send them as a request.',
+  'assets.dispose_request.title': 'Request disposal of {{name}}',
   'assets.export.button': 'Export',
   'assets.export.custom_left_out':
     'A file holds at most {{max}} columns, so these custom fields are left out: {{fields}}.',

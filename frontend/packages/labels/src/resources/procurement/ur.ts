@@ -193,6 +193,7 @@ export const ur: LabelResource = {
   'purchase_order.approval.round': 'دور {{n}}',
   'purchase_order.approval.stage': 'مرحلہ {{number}}',
   'purchase_order.approval.stage_state.approved': 'منظور',
+  'purchase_order.approval.stage_state.closed': 'بند',
   'purchase_order.approval.stage_state.current': 'جاری',
   'purchase_order.approval.stage_state.done': 'مکمل',
   'purchase_order.approval.stage_state.rejected': 'مسترد',

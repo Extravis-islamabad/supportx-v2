@@ -2249,6 +2249,20 @@ export {
   type PurchaseInvoiceInput,
 } from './purchaseInvoices';
 export {
+  useAssetDisposalApproval,
+  useAssetDisposalApprovalChange,
+  useAssetDisposalRequest,
+  useAssetDisposalRequestActions,
+  type AssetDisposalApproval,
+  type AssetDisposalApprovalInput,
+  type AssetDisposalApprovalMode,
+  type AssetDisposalRequest,
+  type AssetDisposalRequestCard,
+  type AssetDisposalRequestInput,
+  type AssetDisposalRequestStatus,
+  type AssetDisposalStageInput,
+} from './assetDisposalRequests';
+export {
   mySubjectApprovalsKey,
   useDecideSubjectApproval,
   useMySubjectApprovals,

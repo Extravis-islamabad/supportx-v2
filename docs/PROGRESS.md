@@ -913,7 +913,14 @@ Lane B, demo slice first:
   - [ ] the purchase order's cost centre to an ID (after #968 merges);
   - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
 - [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
-- [ ] B9 Disposal approval (REQ-AST-064; 0266).
+- [ ] B9 Disposal approval (REQ-AST-064; BID-053; D-232). Built 2026-12-28 (draft PR, not before
+  9 Jan): where the tenant asks for it (all assets, or product types with their subtypes),
+  disposal is a request approved on the shared engine (money policy: never the requester,
+  directly or through a group or a delegate; D-223's administrator fallback), then the one-step
+  disposal with the approved values locked; one check on every way into a disposed state
+  (moves, bulk, audit fixes, the overdue rule); withdraw, void on another disposal, trash or
+  restore; the asset page's card (live per vote), the admin setting, the inbox. Off by default.
+  Migration 0299 is a placeholder.
 - [ ] D-234 Purchase order number format as a tenant setting (0270; built 2026-12-16): prefix,
   the year (raised, in the tenant's time zone), padding, and "restart each year" (only with the
   year); one continuous counter by default, a counter per year when restarting; switching

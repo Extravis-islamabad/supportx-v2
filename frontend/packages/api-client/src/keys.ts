@@ -114,6 +114,9 @@ export const queryKeys = {
     // Under the record's key: a change to the asset refetches what the person may change (D-157).
     access: (id: string) => ['assets', 'record', id, 'access'] as const,
     disposal: (id: string) => ['assets', 'disposal', id] as const,
+    // WP-065 B9 (D-232): an asset's latest disposal request, and the approval setting.
+    disposalRequest: (id: string) => ['assets', 'disposal-request', id] as const,
+    disposalApproval: ['assets', 'disposal-approval'] as const,
     holdings: (id: string) => ['assets', 'holdings', id] as const,
     links: (id: string) => ['assets', 'links', id] as const,
     components: (id: string) => ['assets', 'components', id] as const,

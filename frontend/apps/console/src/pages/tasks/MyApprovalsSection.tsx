@@ -29,11 +29,14 @@ const MY_APPROVALS_CHANGED = 'work_items.my_approvals_changed';
 
 // The permission that opens a kind's record. An approver may decide without it (the card carries
 // the D-184 facts), so without it the card has no link: never a link to a page that refuses.
-const OPENS: Record<string, string> = { purchase_order: 'purchase_orders.view' };
+const OPENS: Record<string, string> = {
+  purchase_order: 'purchase_orders.view',
+  asset_disposal: 'assets.view', // WP-065 B9: the asset's page
+};
 
 /**
- * Approvals of other records waiting for me (WP-065 B2-UI; ADR-060): purchase orders today, any
- * kind the engine returns. At the top of My tasks, hidden when there is none.
+ * Approvals of other records waiting for me (WP-065 B2-UI; ADR-060): purchase orders, asset
+ * disposals (B9), any kind the engine returns. At the top of My tasks, hidden when there is none.
  *
  * Each card shows only the inbox summary the engine hands its approver (D-184: title, kind, the
  * amount and currency, at most two facts, the record's console link) and never anything else of

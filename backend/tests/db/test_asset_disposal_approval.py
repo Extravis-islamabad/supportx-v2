@@ -183,6 +183,21 @@ async def _events(world: World, event_type: str) -> list[dict[str, Any]]:
 # --- the setting -------------------------------------------------------------------------------
 
 
+async def test_the_card_says_whether_approval_is_needed_before_any_request(world: World) -> None:
+    """The page reads it before the first click (the screens' gap 1): no request is a 200 with
+    `request` None, never a 404, and `approval_required` follows the setting."""
+    a = world.a
+    asset = await _retired(world, "No request yet")
+    card = await _card(world, asset)
+    assert card["request"] is None
+    assert card["approval_required"] is False
+    assert card["stages"] == []
+    await _setting(world, a, mode="all", stages=[_stage(a.lead)])
+    card = await _card(world, asset)
+    assert card["request"] is None
+    assert card["approval_required"] is True
+
+
 async def test_the_setting_is_off_by_default_and_off_is_today_s_one_step(world: World) -> None:
     a = world.a
     got = await world.call("GET", SETTINGS, a, a.admin)
@@ -538,6 +553,26 @@ async def test_withdraw_cancels_the_round(world: World) -> None:
     assert [r["state"] for r in await _rows(world, request)] == ["withdrawn"]
     again = await _step(world, asset, done.json(), "withdraw")
     assert problem(again) == (409, "asset_disposal_request_closed")
+
+
+async def test_withdrawing_an_approved_request_is_audited(world: World) -> None:
+    """Lane A's #1134 note 2: an approved request withdrawn leaves an audit entry, not only the
+    asset's history line (an approval of money undone is a privileged action)."""
+    a = world.a
+    await _setting(world, a, mode="all", stages=[_stage(a.lead)])
+    asset = await _retired(world, "Approved then withdrawn")
+    request = await _approved(world, asset, a.lead)
+    done = await _step(world, asset, request, "withdraw")
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "withdrawn"
+    audit = await world.sql(
+        "SELECT count(*) AS n FROM audit_entries WHERE tenant_id = $1"
+        " AND action = 'asset.disposal_request_withdrawn' AND outcome = 'done'"
+        " AND object_id = $2",
+        a.tenant,
+        asset["id"],
+    )
+    assert audit[0]["n"] == 1
 
 
 async def test_a_technician_never_raises_a_request(world: World) -> None:

@@ -14,6 +14,7 @@ import { PageHeader, useLabel, useLicence, Tabs } from '@supportx/ui';
 
 import { LifeCyclesTab } from './LifeCyclesTab';
 import { ProductsTab } from './ProductsTab';
+import { DisposalApprovalCard } from './DisposalApprovalCard';
 import { OverdueRuleCard } from './OverdueRuleCard';
 import { SettingsTab } from './SettingsTab';
 import { StatesTab } from './StatesTab';
@@ -112,6 +113,8 @@ export function AssetCatalogPage() {
                 <SettingsTab settings={settings.data} />
                 {/* WP-049b s3 (REQ-AST-056): the overdue-scan rule, off by default. */}
                 <OverdueRuleCard />
+                {/* WP-065 B9 (D-232): disposal approval, off by default. */}
+                <DisposalApprovalCard />
               </Flex>
             ),
           },
