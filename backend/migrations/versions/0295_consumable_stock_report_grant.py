@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from migrations.helpers import grant_report_columns, revoke_report
 
 revision: str = "0295"
-down_revision: str | None = "0289"  # main's head; re-pointed at its queue turn
+down_revision: str | None = "0292"  # main's head at its queue turn (D-248, #1108)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
