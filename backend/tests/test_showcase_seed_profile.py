@@ -148,8 +148,11 @@ def test_showcase_keys_are_unchanged(parts: tuple[str, ...], expected: str) -> N
 
 
 def test_the_bank_quick_sign_in_personas_are_the_bank_profiles_sign_ins() -> None:
-    assert [p.email for p in quick.personas_for("bank")] == [s.email for s in seed.BANK.sign_ins]
-    for person in seed.BANK.sign_ins:
+    # D-255: every bank sign-in but the admin, which keeps real two-step sign-in.
+    staff = [s for s in seed.BANK.sign_ins if s != seed.BANK_ADMIN]
+    assert sorted(p.email for p in quick.personas_for("bank")) == sorted(s.email for s in staff)
+    assert seed._persona(seed.BANK_ADMIN, seed.BANK) is None  # noqa: SLF001
+    for person in staff:
         found = seed._persona(person, seed.BANK)  # noqa: SLF001 - the seed's own rule
         assert found is not None
         assert found.enrolled

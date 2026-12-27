@@ -17,6 +17,13 @@ const PERSONAS = [
 ];
 
 describe('dev quick sign-in page', () => {
+  it('D-255: the demo address /demo-signin opens the same page', async () => {
+    window.history.pushState({}, '', '/demo-signin');
+    restore = fakeApi({ 'GET /api/v1/auth/dev/personas': { body: PERSONAS } }).restore;
+    render(<App />);
+    expect(await screen.findByTestId('dev-sign-in-admin')).toBeTruthy();
+  });
+
   it('says it is not available where the API does not answer', async () => {
     // Also a tenant switched off or off the QA list (D-245): the API answers 404 the same way.
     window.history.pushState({}, '', '/dev/sign-in');

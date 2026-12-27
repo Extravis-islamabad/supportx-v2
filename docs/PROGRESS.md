@@ -938,6 +938,11 @@ Lane B, demo slice first:
   four gates hold, a "Demo session" tag, `make qa-tenants`. PR 2 (after lane A's SEED-HIST, before
   30 Jan): the personas' credentials sealed with the ADR-048 key ring, not env; CI seals them in
   one step and the visual matrix signs in through the quick sign-in.
+- [ ] D-255 Demo sign-in page (Haider 12-27): `/demo-signin` (the quick sign-in, never linked),
+  the bank's personas by role with a new Technician and Requester (made once, add-only), the
+  admin kept on real two-step (the seed's authenticator removed), "Demo mode" in the header,
+  demo sessions 2 h idle and 8 h in all; the dev-only, QA-list, switch and loopback guards
+  unchanged. Built 2026-12-27 (draft PR); on main by 2 Jan.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import

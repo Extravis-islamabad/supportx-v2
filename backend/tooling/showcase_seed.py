@@ -117,6 +117,9 @@ class SignIn:
     first_name: str
     last_name: str
     roles: tuple[str, ...]
+    # D-255 (lane C's condition): made once and never changed. A user found by this e-mail that
+    # does not hold the seed's own authenticator is someone else's and is left alone.
+    add_only: bool = False
 
 
 ADMIN = SignIn("admin@showcase.test", "Sana", "Malik", ("tenant_admin", "technician"))
@@ -407,6 +410,10 @@ BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ("technician",)
 BANK_ASSET_MANAGER = SignIn(f"assets@{_B}", "Sadia", "Pervez", ("technician",))
 BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ("technician",))
 BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ("technician",))
+# D-255 (Haider 12-27): the demo sign-in page's technician and requester. Invented people; the
+# built-in roles only (a requester holds none: the portal).
+BANK_TECHNICIAN = SignIn(f"kamran.aslam@{_B}", "Kamran", "Aslam", ("technician",), add_only=True)
+BANK_REQUESTER = SignIn(f"saima.qureshi@{_B}", "Saima", "Qureshi", (), add_only=True)
 _IT, _PROC, _FIN = "Information technology", "Procurement", "Finance"
 BANK = Profile(
     slug="bank",
@@ -426,6 +433,8 @@ BANK = Profile(
         BANK_ASSET_MANAGER,
         BANK_CONTRACT_MANAGER,
         BANK_FINANCE,
+        BANK_TECHNICIAN,
+        BANK_REQUESTER,
     ),
     admin=BANK_ADMIN,
     technician=BANK_ASSET_MANAGER,
@@ -439,6 +448,7 @@ BANK = Profile(
     sign_in_groups={
         BANK_ADMIN.email: ("IT service desk",),
         BANK_ASSET_MANAGER.email: ("IT service desk",),
+        BANK_TECHNICIAN.email: ("IT service desk",),
     },
     departments=(
         (_IT, bank.HEAD_OFFICE, BANK_APPROVER.email),
@@ -453,6 +463,8 @@ BANK = Profile(
         BANK_BUYER.email: (bank.HEAD_OFFICE, _PROC, BANK_FINANCE.email),
         BANK_CONTRACT_MANAGER.email: (bank.HEAD_OFFICE, _PROC, BANK_FINANCE.email),
         BANK_FINANCE.email: (bank.HEAD_OFFICE, _FIN, None),
+        BANK_TECHNICIAN.email: (bank.HEAD_OFFICE, _IT, BANK_APPROVER.email),
+        BANK_REQUESTER.email: (bank.HEAD_OFFICE, _FIN, BANK_FINANCE.email),
     },
     group_leads={},
     sign_in_roles={},
@@ -476,6 +488,8 @@ BANK = Profile(
         BANK_ASSET_MANAGER.email: "IT asset manager",
         BANK_CONTRACT_MANAGER.email: "Vendor contract manager",
         BANK_FINANCE.email: "Finance controller",
+        BANK_TECHNICIAN.email: "IT service desk technician",
+        BANK_REQUESTER.email: "Finance officer",
     },
 )
 PROFILES: dict[str, Profile] = {SHOWCASE.slug: SHOWCASE, BANK.slug: BANK}
@@ -801,6 +815,9 @@ class KeycloakResult:
     enrolment: list[str] = field(default_factory=list)
     # The personas holding the dev authenticator now: SupportX records them as enrolled.
     pre_enrolled: list[str] = field(default_factory=list)
+    # D-255: sign-ins that lost the seed's authenticator in this run (no longer a persona, such
+    # as the bank's admin): SupportX forgets their enrolment, so the schedule asks for a real one.
+    unenrolled: list[str] = field(default_factory=list)
 
 
 async def _ensure_user(  # noqa: PLR0913, PLR0917 - the realm call context and the person, explicit
@@ -936,14 +953,22 @@ async def ensure_keycloak(
     subjects: dict[str, str] = {}
     enrolment: list[str] = []
     pre_enrolled: list[str] = []
-    for person in profile.sign_ins:
+    unenrolled: list[str] = []
+    left_alone = await _left_alone(client, realm, headers, profile)
+    subjects.update(left_alone)
+    enrolment += [f"{e}: exists and is not the seed's, left alone (D-255)" for e in left_alone]
+    for person in (p for p in profile.sign_ins if p.email not in left_alone):
         user_id, done = await _ensure_user(
             client, realm, headers, org_id, person, target.sign_in_password, profile
         )
         made += done
         persona = _persona(person, profile)
         if persona is None:
-            pass  # not a quick sign-in persona of this tenant: no line
+            # Not a quick sign-in persona of this tenant. One that was (the bank's admin before
+            # D-255) loses the seed's authenticator; one a person enrolled is never touched.
+            if await _drop_seed_totp(client, realm, headers, user_id):
+                enrolment.append(f"{person.email}: the seed's authenticator removed (D-255)")
+                unenrolled.append(person.email)
         elif not persona.enrolled:
             enrolment.append(f"{person.email}: not enrolled (sets it up the normal way)")
         elif not target.totp_key:
@@ -966,7 +991,54 @@ async def ensure_keycloak(
             )
             pre_enrolled.append(person.email)
         subjects[person.email] = user_id
-    return KeycloakResult(subjects, made, enrolment, pre_enrolled)
+    return KeycloakResult(subjects, made, enrolment, pre_enrolled, unenrolled)
+
+
+async def _seed_totp(
+    client: httpx.AsyncClient, realm: str, headers: dict[str, str], user_id: str
+) -> list[dict[str, object]]:
+    """The user's authenticators the seed made (labelled TOTP_LABEL), never anyone else's."""
+    found = await client.get(f"{realm}/users/{user_id}/credentials", headers=headers)
+    found.raise_for_status()
+    return [
+        c
+        for c in found.json()
+        if c.get("type") == "otp" and str(c.get("userLabel") or "").startswith(TOTP_LABEL)
+    ]
+
+
+async def _left_alone(
+    client: httpx.AsyncClient, realm: str, headers: dict[str, str], profile: Profile
+) -> dict[str, str]:
+    """Add-only sign-ins whose user exists but was not made by the seed: e-mail to user ID.
+
+    D-255 (lane C's condition): the seed makes such a persona once. A user with its e-mail that
+    holds no seed authenticator was made by someone else and is left exactly as it is.
+    """
+    found: dict[str, str] = {}
+    for person in (p for p in profile.sign_ins if p.add_only):
+        users = await client.get(
+            f"{realm}/users", params={"email": person.email, "exact": "true"}, headers=headers
+        )
+        users.raise_for_status()
+        if users.json():
+            user_id = str(users.json()[0]["id"])
+            if not await _seed_totp(client, realm, headers, user_id):
+                found[person.email] = user_id
+    return found
+
+
+async def _drop_seed_totp(
+    client: httpx.AsyncClient, realm: str, headers: dict[str, str], user_id: str
+) -> bool:
+    """Remove the seed's own authenticators from a sign-in that is no longer a persona."""
+    mine = await _seed_totp(client, realm, headers, user_id)
+    for credential in mine:
+        gone = await client.delete(
+            f"{realm}/users/{user_id}/credentials/{credential['id']}", headers=headers
+        )
+        gone.raise_for_status()
+    return bool(mine)
 
 
 async def _clear_enrol(
@@ -1060,6 +1132,7 @@ async def sign_in_once(
     subjects: Mapping[str, str],
     pre_enrolled: Sequence[str] = (),
     profile: Profile = SHOWCASE,
+    unenrolled: Sequence[str] = (),
 ) -> dict[str, uuid.UUID]:
     """Each sign-in's SupportX person, made or linked as a first login would.
 
@@ -1093,6 +1166,14 @@ async def sign_in_once(
                 update(User)
                 .where(User.id.in_(enrolled), User.mfa_enrolled_at.is_(None))
                 .values(mfa_enrolled_at=datetime.now(UTC))
+            )
+    # D-255: the seed's authenticator was removed now, so the enrolment it stood for goes too (a
+    # person who enrolled their own is recorded again at their next sign-in).
+    forgotten = [users[email] for email in unenrolled if email in users]
+    if forgotten:
+        async with database.tenant_session(TenantContext(profile.tenant_id)) as session:
+            await session.execute(
+                update(User).where(User.id.in_(forgotten)).values(mfa_enrolled_at=None)
             )
     return users
 
@@ -1844,12 +1925,14 @@ def _uploader(
     return upload
 
 
-async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, flat, in run order
+async def fill(  # noqa: C901, PLR0912, PLR0913, PLR0915 - one guarded line per step, flat
     settings: Settings,
     subjects: Mapping[str, str],
     report: Report,
     pre_enrolled: Sequence[str] = (),
     profile: Profile = SHOWCASE,
+    *,
+    unenrolled: Sequence[str] = (),
 ) -> None:
     """Steps 3 and 4, inside the running app (sign-in needs its entitlements service).
 
@@ -1864,7 +1947,7 @@ async def fill(  # noqa: C901, PLR0912, PLR0915 - one guarded line per step, fla
             msg = "SUPPORTX_DATABASE_URL is not set"
             raise SeedError(msg)
         try:
-            signed_in = await sign_in_once(database, subjects, pre_enrolled, profile)
+            signed_in = await sign_in_once(database, subjects, pre_enrolled, profile, unenrolled)
         finally:
             await database.dispose()
         for person in profile.sign_ins:
@@ -2049,7 +2132,9 @@ async def run(settings: Settings, keycloak: KeycloakTarget, profile: Profile = S
         found = await ensure_keycloak(client, keycloak, profile)
     report.keycloak = found.made
     report.enrolment = found.enrolment
-    await fill(settings, found.subjects, report, found.pre_enrolled, profile)
+    await fill(
+        settings, found.subjects, report, found.pre_enrolled, profile, unenrolled=found.unenrolled
+    )
     if Step.BACKDATE in profile.steps:
         report.backdated = await backdate(migrator.get_secret_value(), report.made, profile)
     if Step.SLA_FROM_CREATION in profile.steps:

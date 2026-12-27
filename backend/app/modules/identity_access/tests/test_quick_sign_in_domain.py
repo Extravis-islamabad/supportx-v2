@@ -1,6 +1,6 @@
 """Dev-only quick sign-in's pure rules (D-151)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -18,6 +18,7 @@ from app.modules.identity_access.domain.quick_sign_in import (
     persona,
     personas_for,
     refusal,
+    session_limits,
     sign_in_time,
     tenant_for_host,
     time_step,
@@ -124,7 +125,8 @@ def test_each_tenant_lists_only_its_own_personas() -> None:
     bank = personas_for(BANK_SLUG)
     showcase = personas_for(SHOWCASE_SLUG)
     assert [p.code for p in bank] == [
-        "bank_admin",
+        "bank_technician",  # D-255: no admin; a technician and a requester
+        "bank_requester",
         "bank_buyer",
         "bank_approver",
         "bank_storekeeper",
@@ -132,7 +134,8 @@ def test_each_tenant_lists_only_its_own_personas() -> None:
         "bank_contract_manager",
         "bank_finance",
     ]
-    assert all(p.app == "console" and p.enrolled for p in bank)
+    assert all(p.enrolled for p in bank)
+    assert [p.code for p in bank if p.app == "portal"] == ["bank_requester"]
     assert all(p.email.endswith("@northwind-bank.test") for p in bank)
     assert all(p.email.endswith("@showcase.test") for p in showcase)
     assert len(bank) + len(showcase) == len(PERSONAS)
@@ -216,3 +219,14 @@ def test_a_quick_sign_in_without_auth_time_takes_the_grants_moment() -> None:
     assert sign_in_time(None, now) == int(now.timestamp())
     # A token that carries it keeps its own.
     assert sign_in_time(1_700_000_000, now) == 1_700_000_000
+
+
+def test_a_demo_session_gets_two_hours_idle_and_eight_in_all() -> None:
+    """D-255: whatever the installation's limits, a quick sign-in session's are the demo's."""
+    idle, absolute = timedelta(minutes=30), timedelta(hours=12)
+    assert session_limits(QUICK_SIGN_IN_CLIENT, idle, absolute) == (
+        timedelta(hours=2),
+        timedelta(hours=8),
+    )
+    assert session_limits(None, idle, absolute) == (idle, absolute)
+    assert session_limits("console", idle, absolute) == (idle, absolute)

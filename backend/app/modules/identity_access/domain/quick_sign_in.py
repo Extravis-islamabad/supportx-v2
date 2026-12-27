@@ -14,7 +14,7 @@ import ipaddress
 import struct
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import MappingProxyType
 from typing import Literal
 from urllib.parse import urlsplit
@@ -52,11 +52,9 @@ class Persona:
     tenant: str = SHOWCASE_SLUG
 
 
-def _bank(code: str, local_part: str) -> Persona:
-    """A Northwind Islamic Bank persona (D-242): a console user, pre-enrolled."""
-    return Persona(
-        code, f"{local_part}@northwind-bank.test", "console", enrolled=True, tenant=BANK_SLUG
-    )
+def _bank(code: str, local_part: str, app: Literal["console", "portal"] = "console") -> Persona:
+    """A Northwind Islamic Bank persona (D-242): pre-enrolled, on the console unless said."""
+    return Persona(code, f"{local_part}@northwind-bank.test", app, enrolled=True, tenant=BANK_SLUG)
 
 
 PERSONAS: tuple[Persona, ...] = (
@@ -67,9 +65,12 @@ PERSONAS: tuple[Persona, ...] = (
     Persona("requester", "requester@showcase.test", "portal", enrolled=True),
     # Never pre-enrolled: signs in the normal way and sets up two-step sign-in (Haider, D-151).
     Persona("new_starter", "newstarter@showcase.test", "portal", enrolled=False),
-    # D-242: Northwind Islamic Bank (tooling/showcase_seed.py BANK), all staff on the console,
-    # all pre-enrolled from the bank's own key (SUPPORTX_BANK_TOTP_KEY).
-    _bank("bank_admin", "admin"),
+    # D-242: Northwind Islamic Bank (tooling/showcase_seed.py BANK), pre-enrolled from the bank's
+    # own key (SUPPORTX_BANK_TOTP_KEY). D-255 (Haider 12-27): the admin is NOT a persona: it
+    # keeps real two-step sign-in, enrolled by a person, to show the normal sign-in live (the
+    # seed removes its own authenticator from it). A technician and a requester are added.
+    _bank("bank_technician", "kamran.aslam"),
+    _bank("bank_requester", "saima.qureshi", "portal"),
     _bank("bank_buyer", "buyer"),
     _bank("bank_approver", "approver"),
     _bank("bank_storekeeper", "storekeeper"),
@@ -88,6 +89,20 @@ def personas_for(tenant: str) -> tuple[Persona, ...]:
 # allow the password grant. A session's tokens from that client carry this marker
 # (`Session.oidc_client`), so its refresh and sign-out go back to the client that issued them.
 QUICK_SIGN_IN_CLIENT = "quick_sign_in"
+
+# D-255 (Haider 12-27): a quick sign-in (demo) session ends after 2 hours idle or 8 in all, so a
+# demo's pauses never sign the persona out, and a forgotten demo browser never stays signed in.
+DEMO_IDLE = timedelta(hours=2)
+DEMO_ABSOLUTE = timedelta(hours=8)
+
+
+def session_limits(
+    issued_by: str | None, idle: timedelta, absolute: timedelta
+) -> tuple[timedelta, timedelta]:
+    """A session's idle and total limits: the demo's for a quick sign-in session (D-255)."""
+    if issued_by == QUICK_SIGN_IN_CLIENT:
+        return DEMO_IDLE, DEMO_ABSOLUTE
+    return idle, absolute
 
 
 def accepted_client_id(

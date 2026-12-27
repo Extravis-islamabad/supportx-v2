@@ -110,7 +110,8 @@ async def test_the_bank_host_lists_only_the_banks_personas(
         answer = await http.get(PERSONAS)
     assert answer.status_code == 200
     assert {p["code"] for p in answer.json()} == {
-        "bank_admin",
+        "bank_technician",
+        "bank_requester",
         "bank_buyer",
         "bank_approver",
         "bank_storekeeper",
@@ -133,7 +134,7 @@ async def test_another_tenants_host_lists_nothing(monkeypatch: pytest.MonkeyPatc
 @pytest.mark.parametrize(
     ("host", "persona"),
     [
-        ("localhost:5173", "bank_admin"),  # a bank persona on the showcase's hosts
+        ("localhost:5173", "bank_buyer"),  # a bank persona on the showcase's hosts
         ("showcase.localhost:5173", "bank_finance"),
         ("bank.localhost:5173", "admin"),  # a showcase persona on the bank's host
         ("bank.localhost:5173", "new_starter"),
@@ -185,7 +186,7 @@ async def test_a_non_loopback_client_on_the_bank_host_is_refused(
     ):
         assert (await http.get(PERSONAS)).status_code == 404
         answer = await http.post(
-            SIGN_IN, json={"persona": "bank_admin"}, headers={"Origin": f"http://{host}"}
+            SIGN_IN, json={"persona": "bank_buyer"}, headers={"Origin": f"http://{host}"}
         )
     assert answer.status_code == 404
     assert auth.asked == []
@@ -229,7 +230,7 @@ async def test_without_both_bank_secrets_the_bank_is_not_offered(
     async with _client(monkeypatch, host, **SHOWCASE_ON, **bank) as (http, auth):
         assert (await http.get(PERSONAS)).status_code == 404
         answer = await http.post(
-            SIGN_IN, json={"persona": "bank_admin"}, headers={"Origin": f"http://{host}"}
+            SIGN_IN, json={"persona": "bank_buyer"}, headers={"Origin": f"http://{host}"}
         )
     assert answer.status_code == 404
     assert auth.asked == []

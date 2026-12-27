@@ -44,6 +44,8 @@ class FakeKeycloak:
         self.roles: dict[str, set[str]] = {}
         self.members: dict[str, set[str]] = {}
         self.passwords: dict[str, str] = {}
+        # Authenticators by user: {"id", "type": "otp", "userLabel"} (D-255's tests).
+        self.otp: dict[str, list[dict[str, str]]] = {}
 
     def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911, PLR0912 - one branch per call
         path = request.url.path.removeprefix("/admin/realms/supportx")
@@ -81,7 +83,11 @@ class FakeKeycloak:
         if path.endswith("/credentials"):
             user_id = path.split("/")[2]
             held = [{"type": "password"}] if user_id in self.passwords else []
-            return httpx.Response(200, json=held)
+            return httpx.Response(200, json=held + self.otp.get(user_id, []))
+        if "/credentials/" in path and method == "DELETE":
+            user_id, credential = path.split("/")[2], path.rsplit("/", 1)[-1]
+            self.otp[user_id] = [c for c in self.otp.get(user_id, []) if c["id"] != credential]
+            return httpx.Response(204)
         if path.endswith("/reset-password"):
             self.passwords[path.split("/")[2]] = json.loads(request.content)["value"]
             return httpx.Response(204)
