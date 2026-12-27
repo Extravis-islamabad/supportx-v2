@@ -122,7 +122,12 @@ export function drillable(listPath: string): boolean {
 /** The fields a report on `entity` offers: the shared ones, the type's own, custom fields. */
 // Sources that are not work items (VMQA-76): the server lists each one's own fields for the
 // viewer (money only with the right to see it), so every field it lists is offered.
-const OWN_FIELD_SOURCES: ReadonlySet<string> = new Set(['asset', 'cmdb_ci', 'cmdb_relationship']);
+const OWN_FIELD_SOURCES: ReadonlySet<string> = new Set([
+  'asset',
+  'cmdb_ci',
+  'cmdb_relationship',
+  'consumable_stock', // VMQA-87: stock levels
+]);
 
 export function reportFieldOffered(entity: string | undefined, name: string): boolean {
   if (OWN_FIELD_SOURCES.has(entity ?? '')) return true;

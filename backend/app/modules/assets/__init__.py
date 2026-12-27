@@ -64,6 +64,7 @@ from app.modules.assets.service import (
     projection,
     reporting,
     software,
+    stock_reporting,
     type_tree,
 )
 from app.modules.assets.service.approver_owners import owners_of
@@ -209,6 +210,7 @@ register_item_resolver("asset", contract_items)
 # Assets in the reports library, with their states, product types and products named (lane C's
 # P6 review): at import, so the consumers worker that runs report exports has them too.
 reporting.register()
+stock_reporting.register()  # VMQA-87: consumable stock levels in the reports library
 projection.register()  # assets joinable in other modules' reports (ADR-056)
 access_criteria.register()  # what fine-grained access rules may narrow assets to (ADR-053)
 # Assets, consumables and vendors on the shared import core (ADR-061 §9, target-first).

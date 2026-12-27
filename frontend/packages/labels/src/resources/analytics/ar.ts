@@ -359,6 +359,11 @@ export const ar: LabelResource = {
   'measure.cmdb_relationship.count': 'العلاقات',
   'measure.cmdb_relationship.count.help':
     'كل علاقة تطابق عوامل التصفية ويمكنك رؤية عنصري التهيئة فيها.',
+  'measure.consumable_stock.count': 'سجلات المخزون',
+  'measure.consumable_stock.count.help':
+    'كل مادة استهلاكية في كل موقع تطابق عوامل التصفية ويمكنك رؤيتها.',
+  'measure.consumable_stock.quantity_total': 'الكمية',
+  'measure.consumable_stock.quantity_total.help': 'مجموع الوحدات في المخزون.',
   'measure.incident.average_open_age': 'متوسط العمر',
   'measure.incident.average_open_age.help':
     'متوسط المدة التي ظلت فيها الحوادث المفتوحة والمنتظرة مفتوحة حتى الآن.',
@@ -508,6 +513,9 @@ export const ar: LabelResource = {
   'report.assets_by_financial_owner': 'الأصول حسب المالك المالي',
   'report.assets_by_financial_owner.description':
     'عدد الأصول التي يتولاها المالك المالي لكل مركز تكلفة وقيمتها الدفترية.',
+  'report.assets_by_product_and_state': 'الأصول حسب المنتج والحالة',
+  'report.assets_by_product_and_state.description':
+    'عدد أصول كل منتج في المخزون أو قيد الاستخدام أو غير ذلك.',
   'report.assets_by_product_type': 'الأصول حسب نوع المنتج',
   'report.assets_by_product_type.description': 'كل أصل يمكنك رؤيته حسب نوع منتجه.',
   'report.assets_by_state': 'الأصول حسب الحالة',
@@ -759,6 +767,11 @@ export const ar: LabelResource = {
   'report.requests_resolved_per_week': 'طلبات الخدمة المحلولة أسبوعيًا',
   'report.requests_resolved_per_week.description':
     'طلبات الخدمة التي حُلّت كل أسبوع على مدى ستة أشهر.',
+  'report.stock_below_minimum': 'المخزون دون الحد الأدنى',
+  'report.stock_below_minimum.description':
+    'المواد الاستهلاكية عند حدها الأدنى أو دونه، حسب المنتج والموقع.',
+  'report.stock_by_product_and_site': 'المخزون حسب المنتج والموقع',
+  'report.stock_by_product_and_site.description': 'عدد وحدات كل مادة استهلاكية في كل موقع.',
   'report.survey_answers_by_question': 'إجابات الاستبيان حسب السؤال',
   'report.survey_answers_by_question.description':
     'الإجابات خلال الشهر الماضي على كل سؤال في الاستبيان، حسب الخيار. لا تُضمَّن التعليقات المكتوبة.',
@@ -815,6 +828,7 @@ export const ar: LabelResource = {
   'report_field.approval_status': 'حالة الموافقة',
   'report_field.approved_estimate': 'التقدير المعتمد',
   'report_field.barcode': 'قيمة الباركود أو QR',
+  'report_field.below_minimum': 'دون الحد الأدنى',
   'report_field.billable': 'قابل للفوترة',
   'report_field.billable_hours': 'الساعات القابلة للفوترة',
   'report_field.book_value': 'القيمة الدفترية',
@@ -834,6 +848,7 @@ export const ar: LabelResource = {
   'report_field.gl_code': 'رمز دفتر الأستاذ',
   'report_field.hours': 'الساعات',
   'report_field.id': 'معرّف السجل',
+  'report_field.minimum': 'الحد الأدنى',
   'report_field.minutes': 'الدقائق',
   'report_field.name': 'الاسم',
   'report_field.owner_id': 'الفني',
@@ -842,6 +857,7 @@ export const ar: LabelResource = {
   'report_field.product_type_id': 'نوع المنتج',
   'report_field.purchase_price': 'سعر الشراء',
   'report_field.purchase_tax': 'ضريبة الشراء',
+  'report_field.quantity': 'الكمية',
   'report_field.record_type': 'نوع السجل',
   'report_field.resolution_breached': 'تأخر الحل',
   'report_field.resolution_due_at': 'موعد الحل',
