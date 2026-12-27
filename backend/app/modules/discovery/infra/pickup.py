@@ -42,8 +42,8 @@ UNREADABLE = "import_pickup_unreadable"
 ARCHIVE = ".archive"
 _CHUNK = 64 * 1024
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC
-# O_NOCTTY: a terminal device dropped in the folder never becomes the worker's (#1108 review).
 ARCHIVE_NAMES_MAX = 1000  # " (2)" … " (1001)" in one day's archive, then it stays in place
+# O_NOCTTY: a terminal device dropped in the folder never becomes the worker's (#1108 review).
 _FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 
 
