@@ -11,6 +11,11 @@ export interface AssetDraft {
   /** The support group managing it (0183, D-172): its `group` scope. */
   managed_by_group_id: string | null;
   location: string;
+  /** BID-005 (0293): its site, and where in it (each as typed); `location` keeps anything finer. */
+  site_id: string | null;
+  building: string;
+  floor: string;
+  room: string;
   /** WP-065 B7 (D-231): the organization's cost centre, picked; its code is kept beside it. */
   cost_centre_id: string | null;
   gl_code: string;
@@ -34,6 +39,10 @@ export function draftOf(asset: AssetRecord | null): AssetDraft {
     vendor_id: asset?.vendor_id ?? null,
     managed_by_group_id: asset?.managed_by_group_id ?? null,
     location: asset?.location ?? '',
+    site_id: asset?.site_id ?? null,
+    building: asset?.building ?? '',
+    floor: asset?.floor ?? '',
+    room: asset?.room ?? '',
     cost_centre_id: asset?.cost_centre_id ?? null,
     gl_code: asset?.gl_code ?? '',
     purchase_price: asset?.purchase_price ?? null,
@@ -58,6 +67,10 @@ export function bodyOf(draft: AssetDraft, before?: AssetDraft): Record<string, u
     vendor_id: draft.vendor_id,
     managed_by_group_id: draft.managed_by_group_id,
     location: blank(draft.location),
+    site_id: draft.site_id,
+    building: blank(draft.building),
+    floor: blank(draft.floor),
+    room: blank(draft.room),
     cost_centre_id: draft.cost_centre_id,
     gl_code: blank(draft.gl_code),
     purchase_price: draft.purchase_price,

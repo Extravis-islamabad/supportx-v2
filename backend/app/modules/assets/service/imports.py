@@ -148,6 +148,9 @@ _ASSET_TEXT = (
     "serial_number",
     "barcode",
     "location",
+    "building",  # BID-005 (0293)
+    "floor",
+    "room",
     "description",
     "cost_centre",
     "gl_code",

@@ -63,6 +63,11 @@ DIMENSIONS: Mapping[str, Dimension] = {
     # WP-065 B7 (D-231): the organization's cost centre, and through it the financial owner.
     "cost_centre_id": Dimension(_D.REFERENCE, reference="cost_centre"),
     "financial_owner_id": Dimension(_D.REFERENCE, reference="user"),
+    # BID-005 (0293): where in the site, each value named as typed.
+    "location": Dimension(_D.ADMIN_CODE),
+    "building": Dimension(_D.ADMIN_CODE),
+    "floor": Dimension(_D.ADMIN_CODE),
+    "room": Dimension(_D.ADMIN_CODE),
 }
 # The financial owner is the cost centre's (organization's): reports read it through its
 # report view (ADR-056; the reporting role's grant), never the table. Reports only: the list,
@@ -99,7 +104,7 @@ MONEY_DIMENSIONS: Mapping[str, Dimension] = {
     "purchase_price": Dimension(_D.NUMBER),
     "purchase_tax": Dimension(_D.NUMBER),
 }
-FREE_TEXT = ("cost_centre", "gl_code")
+FREE_TEXT = ("cost_centre", "gl_code", "location", "building", "floor", "room")
 # Reports run as supportx_report, which may not read `asset_product_types`: an ADR-053 type
 # rule's subtree reads the tree view (0234) instead. Only here; the list keeps the table.
 REPORT_TABLES: Mapping[Table, FromClause] = {

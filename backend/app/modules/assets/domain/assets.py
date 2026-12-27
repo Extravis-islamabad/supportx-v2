@@ -9,6 +9,10 @@ from app.modules.assets.domain.catalogue import AssetStateCategory, AssetTypeCat
 NAME_MAX = 200
 IDENTIFIER_MAX = 120  # asset tag, serial, discovered serial, barcode
 LOCATION_MAX = 200
+# BID-005 (0293): where in the site, each as typed (a building's name, "B1", "Room 204").
+BUILDING_MAX = 100
+FLOOR_MAX = 40
+ROOM_MAX = 60
 # Identifiers: letters, digits and the separators labels print; no spaces inside.
 IDENTIFIER = re.compile(r"^[\w\-./:#]+$", re.UNICODE)
 COUNTER = "{n}"
