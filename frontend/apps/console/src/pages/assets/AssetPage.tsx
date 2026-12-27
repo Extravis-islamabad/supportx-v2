@@ -93,7 +93,7 @@ import type { RaiseKind } from './raise';
 import { ScansTab } from './Scans';
 import { AssetSoftware } from '../software/AssetSoftware';
 import { bodyOf, draftOf, type AssetDraft } from './draft';
-import { historyLine, type HistoryChange, type LineWords } from './historyLine';
+import { LINK_KINDS, historyLine, type HistoryChange, type LineWords } from './historyLine';
 import { useAssetSaveProblems } from './problems';
 
 // The record's tabs, always in this order (REQ-AST-001 AC3, REQ-AST-048): later sessions add
@@ -978,7 +978,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
           {
             key: 'history',
             label: t('assets.record.history'),
-            children: <AssetHistory id={asset.id} />,
+            children: <AssetHistory id={asset.id} currency={asset.currency ?? null} />,
           },
         ]}
         data-testid="asset-tabs"
@@ -995,7 +995,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
 // Sources where nobody typed the change: a person's save set it off (VMQA-79's wording).
 const AUTOMATIC = new Set(['system', 'rule', 'integration']);
 
-function AssetHistory({ id }: { id: string }) {
+function AssetHistory({ id, currency }: { id: string; currency: string | null }) {
   const t = useLabel();
   const dates = useDateTime();
   const { dates: formats, locale, intlLocale } = useAppearance();
@@ -1021,6 +1021,10 @@ function AssetHistory({ id }: { id: string }) {
     t: (key, values) => t(key, values),
     day: (iso) => dates.formatDay(iso),
     amount: (value) => amount.format(value),
+    linkKind: (kind, end) =>
+      (LINK_KINDS as readonly string[]).includes(kind)
+        ? t(`${end === 'out' ? 'asset_link_kind' : 'asset_link_kind_in'}.${kind}`)
+        : undefined,
     stateName: (stateId) => {
       const found = states.data?.find((s) => s.id === stateId);
       return found === undefined ? undefined : nameOf(found.names, locale);
@@ -1030,6 +1034,21 @@ function AssetHistory({ id }: { id: string }) {
       return found === undefined ? undefined : nameOf(found.names, locale);
     },
   };
+  // The currency each save's amounts were in (VMQA-79 polish), walked from the asset's own
+  // currency back through the loaded pages (newest first, contiguous). With a filter on, saves
+  // that changed the currency may be left out, so only a save's own currency change is used.
+  const currencies = new Map<string, { before: string | null; after: string | null }>();
+  {
+    const listFiltered = Object.values(filters).some((v) => v !== undefined && v !== 'all');
+    let current: string | null = currency;
+    for (const entry of entries) {
+      const moved = entry.changes.find((c) => c.field === 'currency');
+      const after = moved ? ((moved.new as string | null) ?? null) : listFiltered ? null : current;
+      const before = moved ? ((moved.old as string | null) ?? null) : after;
+      currencies.set(`${String(entry.version)}-${entry.occurred_at}`, { before, after });
+      current = before;
+    }
+  }
   const line = (change: HistoryChange) => {
     if (change.field === 'linked_work_item') {
       const removed = change.new == null;
@@ -1197,6 +1216,10 @@ function AssetHistory({ id }: { id: string }) {
                     how: t(`change_source.${entry.source}`),
                     name: `\u2068${entry.actor_name}\u2069`,
                   })
+                ) : AUTOMATIC.has(entry.source) ? (
+                  // Nobody set it off (a raise from a rule, a scan): "Automatic (by a rule)",
+                  // never "Someone · by a rule" (VMQA-79 polish).
+                  t('assets.history.automatic', { how: t(`change_source.${entry.source}`) })
                 ) : (
                   <>
                     <bdi dir="auto">{entry.actor_name ?? t('assets.record.someone')}</bdi>
@@ -1209,7 +1232,18 @@ function AssetHistory({ id }: { id: string }) {
                 <span>{t('assets.record.history_created')}</span>
               ) : (
                 // One line per change, in words: "Location: Floor 2 → Floor 3" (VMQA-79).
-                [...new Set(entry.changes.map((c) => line(c)))].map((text) => (
+                [
+                  ...new Set(
+                    entry.changes.map((c) => {
+                      const money = currencies.get(`${String(entry.version)}-${entry.occurred_at}`);
+                      return line({
+                        ...c,
+                        old_currency: money?.before ?? null,
+                        new_currency: money?.after ?? null,
+                      });
+                    }),
+                  ),
+                ].map((text) => (
                   <span key={text} data-testid="asset-history-change">
                     {text}
                   </span>

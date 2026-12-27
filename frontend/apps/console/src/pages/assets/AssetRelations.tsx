@@ -45,9 +45,9 @@ import { useDebounced } from '../../useDebounced';
 import { nameOf } from '../admin/assets/shared';
 import { DepartmentPicker, UserPicker } from '../incidents/pickers';
 import { okFooter } from './dialogOk';
+import { LINK_KINDS } from './historyLine';
 
 type HolderKind = 'user' | 'department' | 'asset';
-const LINK_KINDS: AssetLinkKind[] = ['connected_to', 'depends_on', 'runs_on', 'backs_up'];
 
 function problemText(t: ReturnType<typeof useLabel>, error: unknown): string | null {
   if (error instanceof ApiError && error.problem !== null) {

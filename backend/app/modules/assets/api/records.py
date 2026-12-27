@@ -669,13 +669,14 @@ def _change_out(
     if not money and field in service.MONEY_FIELDS:
         return AssetChangeOut(field=field, hidden=True)
     named = names or {}
-    return AssetChangeOut(
-        field=field,
-        old=old,
-        new=new,
-        old_name=None if old is None else named.get((field, str(old))),
-        new_name=None if new is None else named.get((field, str(new))),
-    )
+    old_name = None if old is None else named.get((field, str(old)))
+    new_name = None if new is None else named.get((field, str(new)))
+    if field == RELATIONSHIP:
+        # An asset this reader may not see: neither its name nor its ID, which would tell them
+        # it exists (lane A's #1129 note). `<kind>:<end>:` still reads "another asset".
+        old = old if old is None or old_name else _without_asset(old)
+        new = new if new is None or new_name else _without_asset(new)
+    return AssetChangeOut(field=field, old=old, new=new, old_name=old_name, new_name=new_name)
 
 
 def _ids(entries: Sequence[HistoryEntry], field: str) -> list[uuid.UUID]:
@@ -757,6 +758,45 @@ _NAMERS: tuple[tuple[str, Loader], ...] = (
 )
 
 
+RELATIONSHIP = "relationship"  # service/relationships.py: `<kind>[:out|:in]:<asset id>`
+
+
+def _without_asset(value: object) -> str:
+    """A relationship line's value with the far asset's ID taken off (`<kind>:<end>:`)."""
+    return str(value).rsplit(":", 1)[0] + ":"
+
+
+def _far_asset(value: object) -> uuid.UUID | None:
+    """The asset at a relationship line's other end (its last part), if it reads as one."""
+    try:
+        return uuid.UUID(str(value).rsplit(":", 1)[-1])
+    except ValueError:
+        return None
+
+
+async def _relationship_names(
+    session: AsyncSession, subject: Subject, entries: Sequence[HistoryEntry]
+) -> dict[tuple[str, str], str]:
+    """The far asset of each relationship line by tag and name, keyed by the line's whole value.
+
+    Only an asset this reader may see is named (as `_parents`); any other stays unnamed and the
+    console says "another asset", never its tag (the coordinator's condition, VMQA-79 polish).
+    """
+    values = [
+        str(v)
+        for e in entries
+        for c in e.changes
+        if c.field == RELATIONSHIP
+        for v in (c.old, c.new)
+        if v is not None
+    ]
+    far = {v: a for v in values if (a := _far_asset(v)) is not None}
+    if not far:
+        return {}
+    names = await _parents(session, subject, list(dict.fromkeys(far.values())))
+    return {(RELATIONSHIP, v): names[a] for v, a in far.items() if names.get(a)}
+
+
 async def _reference_names(
     session: AsyncSession, subject: Subject, entries: Sequence[HistoryEntry]
 ) -> dict[tuple[str, str], str]:
@@ -767,6 +807,7 @@ async def _reference_names(
             for key, name in (await load(session, subject, ids)).items():
                 if name:
                     named[(field, str(key))] = name
+    named.update(await _relationship_names(session, subject, entries))
     return named
 
 
