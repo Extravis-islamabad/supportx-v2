@@ -67,7 +67,7 @@ function source(over: Partial<ImportSource> = {}): ImportSource {
   };
 }
 
-function api(me = MANAGER, row = source()) {
+function api(me = MANAGER, row = source(), extra: Record<string, unknown> = {}) {
   const fake = consoleApi({
     me,
     routes: {
@@ -148,6 +148,7 @@ function api(me = MANAGER, row = source()) {
           finished_at: null,
         },
       },
+      ...(extra as Record<string, never>), // a test's own answers win
     },
   });
   restore = fake.restore;
@@ -320,6 +321,122 @@ describe('console: import sources', () => {
       const sent = fake.find('PUT', `${SOURCES}/${ID}`)[0];
       expect((sent?.body as { settings?: unknown } | undefined)?.settings).toEqual(rest);
     });
+  });
+
+  it('a folder source picks a folder by name, never a path, and holds no credential (D-248)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const settings = { folder: 'EPM exports', format: 'csv', header_row: 1, encoding: 'utf-8' };
+    const queued = {
+      id: '01900000-0000-7000-8000-00000000a005',
+      status: 'queued',
+      dry_run: false,
+      total: null,
+      processed: 0,
+      created: 0,
+      updated: 0,
+      unchanged: 0,
+      skipped: 0,
+      failed: 0,
+      needs_review: 0,
+      failure: null,
+      created_at: '2026-12-26T09:10:00Z',
+      started_at: null,
+      finished_at: null,
+    };
+    const fake = api(MANAGER, source({ connector: 'folder', settings }), {
+      [`GET ${SOURCES}/pickup-folders`]: { body: { names: ['EPM exports', 'HR exports'] } },
+      [`GET ${SOURCES}/${ID}/runs`]: { body: { items: [queued], before: null } },
+      [`GET ${SOURCES}/${ID}/pickup-files`]: {
+        body: [
+          {
+            id: '01900000-0000-7000-8000-00000000a006',
+            name: 'assets-2026-12-26.csv',
+            size: 120,
+            sha256: 'a'.repeat(64),
+            outcome: 'duplicate',
+            code: null,
+            run_id: null,
+            duplicate_of: '01900000-0000-7000-8000-00000000a007',
+            archived_at: null,
+            created_at: '2026-12-26T09:00:00Z',
+            version: 1,
+          },
+        ],
+      },
+    });
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    const drawer = await screen.findByTestId('import-source-drawer');
+    // A queued folder run says what it waits for (the worker looks within 30 s).
+    const runs = await within(drawer).findByTestId('import-source-runs');
+    await waitFor(() => {
+      expect(runs.textContent).toContain('Waiting for the folder check');
+    });
+    const files = await within(drawer).findByTestId('import-source-pickup-files');
+    await waitFor(() => {
+      expect(files.textContent).toContain('assets-2026-12-26.csv');
+    });
+    expect(files.textContent).toContain('Already imported');
+    expect(files.textContent).not.toContain('duplicate');
+    expect(within(drawer).queryByTestId('import-source-credential')).toBeNull();
+
+    fireEvent.click(within(drawer).getByTestId('import-source-edit'));
+    const fields = await screen.findByTestId('import-source-file-drop');
+    expect(within(fields).queryByTestId('import-source-url')).toBeNull(); // no address, no path
+    await screen.findByTestId('import-source-folder');
+    fireEvent.change(within(fields).getByTestId('import-source-header-row'), {
+      target: { value: '2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      const sent = fake.find('PUT', `${SOURCES}/${ID}`)[0];
+      expect((sent?.body as { settings?: unknown } | undefined)?.settings).toEqual({
+        ...settings,
+        header_row: 2,
+      });
+    });
+  });
+
+  it('with no folders set up, a folder source says to ask the administrator (D-248)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(MANAGER, source({ connector: 'folder', settings: { format: 'csv' } }), {
+      [`GET ${SOURCES}/pickup-folders`]: { body: { names: [] } },
+      [`GET ${SOURCES}/${ID}/pickup-files`]: { body: [] },
+    });
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    fireEvent.click(await screen.findByTestId('import-source-edit'));
+    const none = await screen.findByTestId('import-source-no-folders');
+    expect(none.textContent).toContain('Ask your administrator');
+    expect(screen.queryByTestId('import-source-folder')).toBeNull();
+  });
+
+  it('a failed read says why: never an empty picker or "no files yet" (D-248)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(MANAGER, source({ connector: 'folder', settings: { format: 'csv' } }), {
+      [`GET ${SOURCES}/pickup-folders`]: {
+        status: 503,
+        // As the server sends it (RFC 9457): the code and its label key.
+        body: {
+          code: 'import_pickup_unavailable',
+          message_key: 'errors.import_pickup_unavailable',
+          params: {},
+        },
+      },
+      [`GET ${SOURCES}/${ID}/pickup-files`]: { status: 500, body: { code: 'internal_error' } },
+    });
+    window.history.pushState({}, '', PAGE);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId(`import-source-${ID}`));
+    const drawer = await screen.findByTestId('import-source-drawer');
+    await within(drawer).findByTestId('import-source-pickup-files-error');
+    expect(within(drawer).queryByText('No files picked up yet')).toBeNull();
+    fireEvent.click(within(drawer).getByTestId('import-source-edit'));
+    const error = await screen.findByTestId('import-source-folders-error');
+    expect(error.textContent).toContain("Folder pickup isn't set up on this installation.");
+    expect(screen.queryByTestId('import-source-folder')).toBeNull();
   });
 
   it('a viewer reads sources and their runs, and changes nothing', async () => {

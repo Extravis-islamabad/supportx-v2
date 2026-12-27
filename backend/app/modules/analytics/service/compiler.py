@@ -44,7 +44,7 @@ from app.modules.analytics.domain.definition import (
     ReportDefinition,
     ResultOrder,
 )
-from app.modules.analytics.domain.measures import FLOW, MeasureKind, MeasureSpec, measures_of
+from app.modules.analytics.domain.measures import FLOW, MeasureKind, MeasureSpec, Unit, measures_of
 from app.modules.analytics.service.related import relation_of, with_joins
 from app.shared.api.filters import FieldType, compile_filter
 from app.shared.reporting import Dimension, DimensionKind, ReportingSource
@@ -87,6 +87,9 @@ class CompiledReport:
     # RPT-033 (S4a): a matrix's column totals, one row per second-grouping value over all of the
     # first ones (k1, measures..., and the D-199 guard column when the source has one).
     column_totals: Select[Any] | None = None
+    # D-253: one row, how many of the records behind a money measure have no amount (an asset
+    # with no price), so the screen says so instead of a silent zero. None: no money measure.
+    missing: Select[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -847,6 +850,23 @@ def compile_report(
             if definition.chart == ChartType.MATRIX
             else None
         ),
+        missing=_missing(base, source, specs),
+    )
+
+
+def _missing(
+    base: Select[Any], source: ReportingSource, specs: Sequence[MeasureSpec]
+) -> Select[Any] | None:
+    """D-253: the records with no amount in any money measure's field (one row, one count)."""
+    fields = [
+        _column(source, spec.priced_by or spec.field, f"measures[{i}]")
+        for i, spec in enumerate(specs)
+        if spec.unit == Unit.MONEY and (spec.priced_by or spec.field) is not None
+    ]
+    if not fields:
+        return None
+    return base.with_only_columns(
+        func.count().filter(or_(*[f.is_(None) for f in fields])), maintain_column_froms=True
     )
 
 

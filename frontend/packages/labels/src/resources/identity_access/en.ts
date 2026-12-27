@@ -953,6 +953,9 @@ export const en = {
   'permission.integrations.manage_identity': 'Set up directory connectors',
   'permission.integrations.manage_identity.description':
     'Connect Microsoft Entra ID or Active Directory and choose who is synchronised.',
+  'permission.integrations.manage_trusted_certificates': 'Manage trusted certificates',
+  'permission.integrations.manage_trusted_certificates.description':
+    'Add or remove the CA certificates every outbound connection trusts. Installation admins only, even when a role holds it.',
   'permission.integrations.view': 'See the integrations catalogue',
   'permission.integrations.view.description':
     'See every connector and its status, without changing them.',

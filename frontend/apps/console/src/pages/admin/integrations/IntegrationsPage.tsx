@@ -13,6 +13,7 @@ import { useTenantChannel } from '@supportx/realtime';
 import { ToneTag, useAccess, useDateTime, useLabel, type Tone } from '@supportx/ui';
 
 import { ConnectorSettingsCard } from './ConnectorSettingsCard';
+import { TrustedCertificatesCard } from './TrustedCertificatesCard';
 
 const STATUS_TONE: Record<ConnectorInstance['status'], Tone> = {
   not_set_up: 'default',
@@ -141,7 +142,10 @@ export function IntegrationsPage() {
   const t = useLabel();
   // The defaults card (D-041): what the server saves them with (connector_settings.py), never
   // the unregistered `integrations.manage`, which no role held (coverage list §17).
-  const canManage = useAccess().can('integrations.manage_email');
+  const access = useAccess();
+  const canManage = access.can('integrations.manage_email');
+  // D-250: the card itself says why when this admin isn't the installation's.
+  const canTrust = access.can('integrations.manage_trusted_certificates');
   const queryClient = useQueryClient();
   const catalogue = useConnectorCatalogue();
   const [query, setQuery] = useState('');
@@ -189,6 +193,7 @@ export function IntegrationsPage() {
         <Empty description={t('integrations.no_match')} />
       )}
       {canManage && <ConnectorSettingsCard />}
+      {canTrust && <TrustedCertificatesCard />}
       {groups.map(([category, kinds]) => (
         <Flex key={category} vertical gap={8} data-testid={`connector-category-${category}`}>
           <Typography.Title level={5} style={{ marginBottom: 0 }}>

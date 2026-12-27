@@ -59,3 +59,14 @@ def test_serials_one_per_unit_short_and_never_twice_in_a_receipt() -> None:
 
 def test_serials_are_trimmed_and_empty_ones_dropped() -> None:
     assert receiving.clean_serials(["  SN 1 ", "", "   ", "SN\t2"]) == ("SN 1", "SN 2")
+
+
+def test_only_a_product_line_makes_records() -> None:
+    """VMQA-62: a free-text line is counted only; the screens warn before Receive."""
+    product = uuid.uuid4()
+    assert receiving.makes_records(PoLineKind.ASSET, product)
+    assert receiving.makes_records(PoLineKind.SOFTWARE, product)
+    assert receiving.makes_records(PoLineKind.CONSUMABLE, product)
+    assert not receiving.makes_records(PoLineKind.ASSET, None)
+    assert not receiving.makes_records(PoLineKind.CONSUMABLE, None)
+    assert not receiving.makes_records(PoLineKind.SERVICE, product)

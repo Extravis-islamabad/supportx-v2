@@ -198,6 +198,13 @@ class ReportResultOut(BaseModel):
             "null; null for every measure on anonymous results, where a cell may be withheld)."
         ),
     )
+    unpriced: int | None = Field(
+        default=None,
+        description=(
+            "D-253: records behind a money measure with no amount (left out of its sum); null "
+            "when the report has no money measure."
+        ),
+    )
     drill_by_cell: bool = Field(
         default=False,
         description=(
@@ -259,6 +266,7 @@ class ReportResultOut(BaseModel):
             matrix_rows=list(result.matrix_rows),
             matrix_columns=list(result.matrix_columns),
             matrix_empty=list(result.matrix_empty),
+            unpriced=result.unpriced,
         )
 
 

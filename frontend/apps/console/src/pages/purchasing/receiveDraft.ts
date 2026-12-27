@@ -43,7 +43,7 @@ export interface BuiltReceipt {
  */
 export type ReceiptLine = Pick<
   PurchaseOrderLine,
-  'id' | 'kind' | 'item_text' | 'quantity' | 'received_quantity'
+  'id' | 'kind' | 'item_text' | 'quantity' | 'received_quantity' | 'makes_records'
 >;
 
 /** Still to come on a line (open = quantity − received; never below 0, as the server says). */

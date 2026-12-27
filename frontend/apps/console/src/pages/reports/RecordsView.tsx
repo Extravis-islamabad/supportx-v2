@@ -14,7 +14,7 @@ import { useIsolate, useLabels } from '@supportx/labels';
 import { Drawer, SPACE, describeError, reportError, useDateTime } from '@supportx/ui';
 
 import { GROUPS, RECORDS_PAGE, RECORD_ROUTES, columnGroup, matching, moved } from './columns';
-import type { ReportWords } from './names';
+import { useReportWords, type ReportWords } from './names';
 
 /** The column chooser: search, headings, custom fields apart, reorder by buttons (REQ-RPT-026). */
 export function ColumnChooser({
@@ -168,6 +168,7 @@ export function RecordsView({
   const t = useLabels();
   const isolate = useIsolate();
   const dates = useDateTime();
+  const words = useReportWords(undefined, definition.entity); // header fallback (VMQA-76)
   // The cursors of the pages seen so far: page n is read with cursors[n] (the first: none).
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [page, setPage] = useState(0);
@@ -214,7 +215,7 @@ export function RecordsView({
   };
   const columns = (data?.fields ?? []).map((name, at) => ({
     key: name,
-    title: data?.headers[at] ?? name,
+    title: data?.headers[at] ?? words.field(name), // VMQA-76: never the field's code
     render: (_: unknown, row: { id: string; cells: (string | number | null)[] }) =>
       cell(name, row.cells[at], row.id, at),
   }));

@@ -25,6 +25,9 @@ class AssetView(StrEnum):
     IN_STOCK = "in_stock"
     WARRANTY_EXPIRING = "warranty_expiring"
     RECENTLY_DISCOVERED = "recently_discovered"
+    # D-253: assets with no purchase price (e.g. received from an order in another currency,
+    # "Bought in USD: enter the price in PKR"), so none is left out of the totals silently.
+    PRICE_NEEDED = "price_needed"
 
 
 VIEW_CODES: tuple[str, ...] = tuple(v.value for v in AssetView)

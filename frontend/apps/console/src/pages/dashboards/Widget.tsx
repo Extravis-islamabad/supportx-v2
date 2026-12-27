@@ -404,6 +404,16 @@ export function Widget({
             {t('reports.as_of', { time: isolateTime(asOf.short) })}
           </Typography.Text>
         )}
+        {/* D-253: assets with no price are counted out loud, never a silent zero. */}
+        {result?.unpriced != null && result.unpriced > 0 && (
+          <Typography.Text
+            type="warning"
+            style={{ fontSize: 12, marginInlineEnd: 8 }}
+            data-testid={`widget-unpriced-${widget.id}`}
+          >
+            {t('reports.unpriced', { count: result.unpriced })}
+          </Typography.Text>
+        )}
         {/* "Now" matters beside a filter it ignores (D-119); on a dashboard with none set, every
             open count is of now and the tag only repeated (R5-UX-1). */}
         {now && (!freshness.onDashboard || unfiltered.length > 0) && (
