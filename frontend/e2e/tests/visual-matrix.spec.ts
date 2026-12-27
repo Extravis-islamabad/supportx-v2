@@ -8,11 +8,12 @@ import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasure
 import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
 
-// The daily visual review (product owner, 2026-11-04): every console and portal screen in every
-// navigation layout, theme, language and width, as JPEG screenshots with cheap automatic checks
-// recorded as warnings (never failures) in index.json. Only a crash of this spec turns the job
-// red. Run by the "Visual matrix" workflow (nightly and on demand), one sixth of the screens per
-// shard (VISUAL_SHARD=n/6); never part of the stack smoke (it is skipped there).
+// The daily visual review (product owner, 2026-11-04): every console and portal screen across
+// navigation layouts, themes, languages and widths (the nightly set below, `nightly`), as JPEG
+// screenshots with cheap automatic checks recorded as warnings (never failures) in index.json.
+// Only a crash of this spec turns the job red. Run by the "Visual matrix" workflow (nightly and
+// on demand), one sixth of the shots per shard (VISUAL_SHARD=n/6, balanced by shot count); never
+// part of the stack smoke (it is skipped there).
 //
 // File names put the screen first, so a day's changed screens are easy to filter:
 //   <screen>[~<state>]__<layout>__<theme>__<lang>__<width>.jpg
@@ -48,6 +49,61 @@ const LAYOUTS = ['side', 'side_compact', 'top'] as const;
 const THEMES = ['light', 'dark'] as const;
 const LANGS = ['en', 'ar'] as const;
 const WIDTHS = [1440, 1280, 390] as const;
+
+// The nightly matrix (the coordinator, 12-27): 4284 shots no longer fit six shards' time, so it
+// keeps what finds problems and drops near-duplicates. Kept every night: the side layout in
+// light and dark, English and Arabic, at 1440 and the phone width 390 (8 per console screen);
+// the other layouts at 1440 in light, English and Arabic (4 more: only the navigation differs);
+// the portal in both themes and languages at 1440 and 390 (8). Not shot nightly: the 1280
+// width; side_compact and top in dark or at 390. VISUAL_FULL=1 (the workflow's `full` input,
+// with a screens filter) shoots every combination, for a check before a release.
+const FULL = process.env.VISUAL_FULL === '1';
+
+interface Combo {
+  layout: Layout | 'none';
+  theme: (typeof THEMES)[number];
+  width: number;
+}
+
+function nightly({ layout, theme, width }: Combo): boolean {
+  if (FULL) return true;
+  if (width === 1280) return false;
+  if (layout === 'side' || layout === 'none') return true;
+  return width === 1440 && theme === 'light';
+}
+
+/** How many shots a screen makes in this run (its app's layouts, sideOnly, the nightly rule). */
+function shotsOf(screen: { app: string; sideOnly?: boolean }): number {
+  const layouts: readonly (Layout | 'none')[] =
+    screen.app === 'portal' ? ['none'] : screen.sideOnly === true ? ['side'] : LAYOUTS;
+  let count = 0;
+  for (const layout of layouts)
+    for (const theme of THEMES)
+      for (const width of WIDTHS) if (nightly({ layout, theme, width })) count += LANGS.length;
+  return count;
+}
+
+/**
+ * This shard's screens, balanced by shots rather than by count: a screen in every layout makes
+ * three times the shots of a side-only one, so an even count left some shards far heavier. Each
+ * screen goes to the least-loaded shard, heaviest first (ties by list order); every shard works
+ * the same split out, so none is shot twice or left out.
+ */
+function shardScreens<S extends { key: string; app: string; sideOnly?: boolean }>(
+  screens: readonly S[],
+): S[] {
+  const load = Array.from({ length: SHARDS }, () => 0);
+  const owner = new Map<S, number>();
+  const order = screens.map((screen, index) => ({ screen, index, cost: shotsOf(screen) }));
+  order.sort((a, b) => b.cost - a.cost || a.index - b.index);
+  for (const { screen, cost } of order) {
+    let least = 0;
+    for (let n = 1; n < SHARDS; n += 1) if ((load[n] ?? 0) < (load[least] ?? 0)) least = n;
+    load[least] = (load[least] ?? 0) + cost;
+    owner.set(screen, least);
+  }
+  return screens.filter((screen) => owner.get(screen) === SHARD - 1);
+}
 
 type Layout = (typeof LAYOUTS)[number];
 type Records = Partial<
@@ -2656,7 +2712,7 @@ function writeIndex(shots: readonly Shot[], skipped: readonly string[], done: bo
 test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser }) => {
   test.setTimeout(3 * 60 * 60_000);
   mkdirSync(OUT, { recursive: true });
-  const mine = SCREENS.filter(wanted).filter((_, index) => index % SHARDS === SHARD - 1);
+  const mine = shardScreens(SCREENS.filter(wanted));
   const shots: Shot[] = [];
   const skipped: string[] = [];
 
@@ -2698,6 +2754,7 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
               window.localStorage.setItem('supportx.theme_mode', mode);
             }, theme);
             for (const width of WIDTHS) {
+              if (!nightly({ layout, theme, width })) continue;
               await page.setViewportSize({ width, height: 900 });
               for (const screen of screens) {
                 if (screen.sideOnly && layout !== 'side') continue;

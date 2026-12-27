@@ -20,6 +20,14 @@ on:
           run uses one shard, so a template PR shoots only what it migrates (D-147).
         required: false
         default: ""
+      full:
+        description: >-
+          Every combination (3 layouts x 2 themes x 2 languages x 3 widths) instead of the
+          nightly set, for a check before a release. Only with a screens filter: the whole list
+          at full size takes hours.
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -96,6 +104,8 @@ jobs:
         uses: ./.github/actions/playwright-in-image
         env:
           VISUAL_SCREENS: ${{ inputs.screens }} # through env, never into the script text
+          # The full matrix only for a filtered run (the nightly set otherwise, 12-27).
+          VISUAL_FULL: ${{ inputs.full && inputs.screens != '' && '1' || '0' }}
           VISUAL_SHARD: ${{ matrix.shard }}/${{ inputs.screens != '' && 1 || 6 }}
           VISUAL_MATRIX: "1"
           VISUAL_OUT: ${{ github.workspace }}/frontend/e2e/visual-matrix
@@ -112,6 +122,7 @@ jobs:
             VISUAL_OUT
             VISUAL_SHARD
             VISUAL_SCREENS
+            VISUAL_FULL
             SUPPORTX_CONSOLE_URL
             SUPPORTX_PORTAL_URL
       # Whether the API outlived the screens: the older nightly reds (11-25, 12-03) shot against
