@@ -122,7 +122,12 @@ export function drillable(listPath: string): boolean {
 }
 
 /** The fields a report on `entity` offers: the shared ones, the type's own, custom fields. */
+// Sources that are not work items (VMQA-76): the server lists each one's own fields for the
+// viewer (money only with the right to see it), so every field it lists is offered.
+const OWN_FIELD_SOURCES: ReadonlySet<string> = new Set(['asset', 'cmdb_ci', 'cmdb_relationship']);
+
 export function reportFieldOffered(entity: string | undefined, name: string): boolean {
+  if (OWN_FIELD_SOURCES.has(entity ?? '')) return true;
   return (
     // Survey results and worklogs have their own fields only, never the records'.
     (!(entity ?? '').startsWith('survey_') &&
@@ -338,7 +343,10 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
       if (found.figure === 'earliest') return t('reports.related_earliest', { relation, field });
       return t('reports.related_field', { relation, field });
     }
-    return t(fieldLabelKey(name));
+    // VMQA-76 (rule d): a field with no label (a saved report's old field, say) never shows
+    // its code.
+    const key = fieldLabelKey(name);
+    return i18n.exists(key, { lng: 'en' }) ? t(key) : t('reports.unknown_value');
   };
 
   const duration = (seconds: number): string => {

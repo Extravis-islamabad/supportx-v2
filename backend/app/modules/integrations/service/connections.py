@@ -51,7 +51,7 @@ from app.modules.integrations.infra.oauth import (
     load_certificate,
     pkce_pair,
 )
-from app.shared.egress import EgressError, installation_allowance
+from app.shared.egress import EgressError, installation_allowance, trust
 from app.shared.egress.sockets import NOT_ALLOWED, pinned_address
 from app.shared.files.keyring import KeyRing, KeyRingError
 
@@ -214,6 +214,7 @@ async def open_reader(
                     username=mailbox.username or "",
                     password=_secret_of(mailbox, ring, secret, stored),
                     folder=mailbox.folder,
+                    trusted_pem=await trust.bundle(mailbox.tenant_id),  # D-250
                 )
             )
         )

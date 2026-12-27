@@ -25,7 +25,13 @@ from app.core.errors import Conflict, NotFound
 from app.modules.assets.domain.catalogue import AssetStateCategory, Problem
 from app.modules.assets.domain.disposal import disposal_problems
 from app.modules.assets.infra.models import Asset, AssetDisposal, AssetState
-from app.modules.assets.service.assets import MANAGE, _refuse, _require, _visible
+from app.modules.assets.service.assets import (
+    MANAGE,
+    _refuse,
+    _require,
+    _visible,
+    currency_problems,
+)
 from app.modules.assets.service.moves import move_asset
 from app.modules.assets.service.ownership import set_holder
 from app.modules.identity_access import Subject, active_user_ids
@@ -145,6 +151,10 @@ async def dispose_asset(  # noqa: PLR0913 - the asset, the record, the If-Match 
         currency=currency,
     )
     problems += await _approver_problems(session, approver)
+    # D-253 (Haider 12-26): the disposal cost counts in the total cost of ownership, so it is in
+    # the base currency too.
+    if not any(p.field == "currency" for p in problems):
+        problems += await currency_problems(session, {"currency": currency})
     _refuse(problems)
     for guard in _GUARDS:
         code = await guard(session, row.id)

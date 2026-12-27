@@ -222,6 +222,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "integrations.view",
             "integrations.manage_email",
             "integrations.manage_identity",
+            # D-250: which CAs every outbound connection trusts (installation admins only).
+            "integrations.manage_trusted_certificates",
             "mailboxes.manage",
             "monitoring.manage",  # WP-053 S6: holds the MonetX API token
         ),

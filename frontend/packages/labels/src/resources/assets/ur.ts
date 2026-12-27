@@ -229,6 +229,10 @@ export const ur: LabelResource = {
   'assets.admin.counts_toward_limit':
     'اس قسم کے آئی ٹی اثاثے آپ کے پلان کی اثاثوں کی حد میں شمار ہوتے ہیں۔',
   'assets.admin.currency': 'کرنسی',
+  'assets.admin.currency_base_help':
+    'آپ کی تنظیم کی بنیادی کرنسی: ہر اثاثے کی قیمت اسی میں ہوتی ہے۔',
+  'assets.admin.currency_other': '{{currency}} میں خریدا گیا: قیمت {{base}} میں درج کریں۔',
+  'assets.admin.currency_use_base': '{{base}} استعمال کریں',
   'assets.admin.default': 'طے شدہ',
   'assets.admin.default_for_category': 'اپنے زمرے کی طے شدہ حالت',
   'assets.admin.default_life_cycle': 'طے شدہ لائف سائیکل',

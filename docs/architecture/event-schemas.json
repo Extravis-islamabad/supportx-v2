@@ -5225,6 +5225,35 @@
         "type": "object"
       }
     },
+    "integrations.trusted_certificates.changed": {
+      "1": {
+        "description": "The installation's trusted CA certificates changed in the console (D-250).\n\nRecorded in the acting admin's tenant, so their page refreshes live. The list itself is a\nplatform table written in its own transaction just before; a lost signal is reconciled by\nthe page's refetch (architecture.md §8.3).",
+        "properties": {
+          "certificate_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Certificate Ids",
+            "type": "array"
+          },
+          "change": {
+            "enum": [
+              "added",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          }
+        },
+        "required": [
+          "certificate_ids",
+          "change"
+        ],
+        "title": "TrustedCertificatesChanged",
+        "type": "object"
+      }
+    },
     "knowledge.article.saved": {
       "1": {
         "description": "An article or one of its drafts was created or changed (`language`: the draft's).",

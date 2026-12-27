@@ -26,7 +26,9 @@ from tooling import db_testing
 from tooling import showcase_assets as assets
 from tooling import showcase_cmdb as cmdb
 from tooling import showcase_lane_a as lane_a
+from tooling import showcase_procurement as procurement
 from tooling import showcase_seed as seed
+from tooling import showcase_software as software
 
 # The whole showcase is seeded through the API: about 210 s in CI on a quiet runner (setup
 # included), more under load. The shards' 300 s per-test limit (ci.yml) would cut it off, so these
@@ -314,6 +316,45 @@ async def _seed_assets(url: str) -> SeedAssets:
         tags={REFS[r["serial"]]: r["tag"] for r in rows},
         lives={r["name"]: r["useful_life_years"] for r in products},
     )
+
+
+async def _titles(url: str) -> dict[str, tuple[str, str]]:
+    """VMQA-85: the showcase's titles with their maker's and category's names."""
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(seed.TENANT_ID))
+        rows = await conn.fetch(
+            "SELECT t.name, m.name AS maker, c.name AS category FROM software_titles t"
+            " JOIN software_manufacturers m"
+            " ON m.tenant_id = t.tenant_id AND m.id = t.manufacturer_id"
+            " JOIN software_categories c ON c.tenant_id = t.tenant_id AND c.id = t.category_id"
+            " WHERE t.tenant_id = $1",
+            seed.TENANT_ID,
+        )
+    finally:
+        await conn.close()
+    return {r["name"]: (r["maker"], r["category"]) for r in rows}
+
+
+async def _covered(url: str) -> dict[str, set[str]]:
+    """VMQA-83: each showcase contract's covered assets, by serial number."""
+    conn = await asyncpg.connect(url)
+    try:
+        tenant = seed.TENANT_ID
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant))
+        rows = await conn.fetch(
+            "SELECT c.name, a.serial_number FROM contract_items i"
+            " JOIN contracts c ON c.tenant_id = i.tenant_id AND c.id = i.contract_id"
+            " JOIN assets a ON a.tenant_id = i.tenant_id AND a.id = i.item_id"
+            " WHERE i.tenant_id = $1 AND i.kind = 'asset'",
+            tenant,
+        )
+    finally:
+        await conn.close()
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        found.setdefault(row["name"], set()).add(row["serial_number"])
+    return found
 
 
 async def _first_assets(first: seed.Report, url: str) -> SeedAssets:
@@ -792,9 +833,22 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
     assert first.articles == len(seed.KB_ARTICLES) == 5
     assert first.releases == len(seed.RELEASES) == 2
     assert first.po_numbering  # D-234: PO-YYYY-NNNN saved for the showcase
-    # WP-065's purchasing demo: two roles on their people, two vendors, three contracts.
+    # VMQA-85: four categories, one maker, four titles, each title in its category.
+    kinds = [" ".join(line.split(" ", 2)[:2]) for line in first.software]
+    assert kinds.count("software category") == len(software.CATEGORIES)
+    assert kinds.count("software manufacturer") == 1
+    assert kinds.count("software title") == len(software.TITLES)
+    assert asyncio.run(_titles(database.migrator_url)) == {
+        t.name: (t.manufacturer, t.category) for t in software.TITLES
+    }
+    # WP-065's purchasing demo: two roles on their people, two vendors, four contracts, and
+    # (VMQA-83) the support and warranty contracts covering the seed's laptops.
     made = [line.split(" ", 1)[0] for line in first.purchasing]
-    assert (made.count("role"), made.count("vendor"), made.count("contract")) == (2, 2, 3)
+    assert (made.count("role"), made.count("vendor"), made.count("contract")) == (2, 2, 4)
+    assert made.count("coverage") == 2
+    assert asyncio.run(_covered(database.migrator_url)) == {
+        c.name: set(c.covers) for c in procurement.CONTRACTS if c.covers
+    }
     found = asyncio.run(_first_assets(first, database.migrator_url))
     stock = asyncio.run(_first_stock(first, database))
     audit = _first_audit(first, database)
@@ -871,6 +925,7 @@ def test_fills_showcase_through_the_api_once_and_leaves_other_tenants_alone(  # 
     ) == ([], [], 0, False, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     assert not second.po_numbering  # already chosen: left as it is
     assert second.purchasing == []  # roles, vendors and contracts found, none made again
+    assert second.software == []  # VMQA-85: categories, the maker and titles found by name
     assert asyncio.run(_seed_audit(database.migrator_url)) == audit
     assert second.backdated == 0  # nothing made now, so nothing moved
     assert asyncio.run(_seed_assets(database.migrator_url)) == found
