@@ -2274,6 +2274,7 @@ export {
   type SoftwareLicencesQuery,
   type SoftwareLicenceType,
   type SoftwareLicenceTypeInput,
+  type SoftwareLicenceTypePatch,
 } from './licences';
 export {
   installationKeys,

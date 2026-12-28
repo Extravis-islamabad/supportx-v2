@@ -1151,6 +1151,19 @@ export const en = {
   'software.installations.uninstall_confirm':
     'Uninstall from {{asset}}? Its licence seat is freed.',
   'software.installations.unlicensed': 'Unlicensed',
+  'software.licence_types.add': 'Add licence type',
+  'software.licence_types.allowance': 'Installations allowed',
+  'software.licence_types.edit': 'Change {{name}}',
+  'software.licence_types.failed': "The licence type couldn't be saved.",
+  'software.licence_types.free': 'Free',
+  'software.licence_types.options': 'Options',
+  'software.licence_types.options_help':
+    'Names a licence of this type can pick from, such as an edition. Press Enter after each.',
+  'software.licence_types.perpetual': 'Perpetual',
+  'software.licence_types.read_only':
+    'Changing licence types needs the right to configure software.',
+  'software.licence_types.terms': 'Terms',
+  'software.licence_types.tracked_by': 'Counted per',
   'software.licences.add': 'Add licence',
   'software.licences.col.ends': 'Ends',
   'software.licences.col.keys': 'Keys',
@@ -1239,6 +1252,7 @@ export const en = {
   'software.tab.categories': 'Categories',
   'software.tab.compliance': 'Compliance',
   'software.tab.installations': 'Installations',
+  'software.tab.licence_types': 'Licence types',
   'software.tab.licences': 'Licences',
   'software.tab.manufacturers': 'Manufacturers',
   'software.tab.titles': 'Titles',

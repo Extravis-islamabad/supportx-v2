@@ -49,6 +49,7 @@ import { useAssetSaveProblems } from '../assets/problems';
 import { ComplianceTab } from './ComplianceTab';
 import { InstallationsTab } from './InstallationsTab';
 import { LicencesTab } from './LicencesTab';
+import { LicenceTypesTab } from './LicenceTypesTab';
 
 const VIEWS: SoftwareTitleView[] = ['all', 'suites', 'unidentified', 'prohibited'];
 const MEANINGS = ['managed', 'prohibited', 'freeware', 'shareware', 'excluded', 'unidentified'];
@@ -80,6 +81,7 @@ const TABS = [
   'manufacturers',
   'categories',
   'types',
+  'licence_types', // BID-046
 ];
 const LICENCE_PARAMS = ['order', 'licence'];
 
@@ -142,6 +144,11 @@ export function SoftwarePage() {
           },
           { key: 'categories', label: t('software.tab.categories'), children: <Categories /> },
           { key: 'types', label: t('software.tab.types'), children: <Types /> },
+          {
+            key: 'licence_types',
+            label: t('software.tab.licence_types'),
+            children: <LicenceTypesTab />,
+          },
         ]}
       />
     </ListPage>

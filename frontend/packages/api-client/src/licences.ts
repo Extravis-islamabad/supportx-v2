@@ -12,6 +12,7 @@ export type SoftwareLicenceRow = components['schemas']['SoftwareLicenceListItem'
 export type SoftwareLicenceInput = components['schemas']['SoftwareLicenceIn'];
 export type SoftwareLicencePatch = components['schemas']['SoftwareLicencePatch'];
 export type SoftwareLicenceType = components['schemas']['SoftwareLicenceTypeOut'];
+export type SoftwareLicenceTypePatch = components['schemas']['SoftwareLicenceTypePatch'];
 export type SoftwareLicenceTypeInput = components['schemas']['SoftwareLicenceTypeIn'];
 export type SoftwareLicenceReminder = components['schemas']['SoftwareLicenceReminderOut'];
 
@@ -107,6 +108,8 @@ export type SoftwareLicenceChange =
   // L6 (REQ-SAM-019 AC2): no date moves it one renewal period on.
   | { kind: 'renew'; id: string; version: number; expiresOn: string | null }
   | { kind: 'create_type'; key: string; body: SoftwareLicenceTypeInput }
+  // BID-046: an own licence type changed (built-ins are refused by the server).
+  | { kind: 'update_type'; id: string; version: number; body: SoftwareLicenceTypePatch }
   | { kind: 'delete_type'; id: string; version: number };
 
 async function send(change: SoftwareLicenceChange): Promise<unknown> {
@@ -148,6 +151,13 @@ async function send(change: SoftwareLicenceChange): Promise<unknown> {
       return call(
         api.POST('/api/v1/software/licence-types', {
           params: { header: { 'Idempotency-Key': change.key } },
+          body: change.body,
+        }),
+      );
+    case 'update_type':
+      return call(
+        api.PATCH('/api/v1/software/licence-types/{type_id}', {
+          params: { header: ifMatch(change.version), path: { type_id: change.id } },
           body: change.body,
         }),
       );

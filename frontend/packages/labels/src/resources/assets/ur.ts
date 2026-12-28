@@ -1155,6 +1155,19 @@ export const ur: LabelResource = {
   'software.installations.uninstall_confirm':
     '{{asset}} سے ان انسٹال کریں؟ اس کی لائسنس نشست آزاد ہو جائے گی۔',
   'software.installations.unlicensed': 'بغیر لائسنس',
+  'software.licence_types.add': 'لائسنس کی قسم شامل کریں',
+  'software.licence_types.allowance': 'اجازت شدہ انسٹالیشنز',
+  'software.licence_types.edit': '{{name}} تبدیل کریں',
+  'software.licence_types.failed': 'لائسنس کی قسم محفوظ نہیں ہو سکی۔',
+  'software.licence_types.free': 'مفت',
+  'software.licence_types.options': 'اختیارات',
+  'software.licence_types.options_help':
+    'وہ نام جن میں سے اس قسم کا لائسنس چن سکتا ہے، جیسے ایڈیشن۔ ہر ایک کے بعد Enter دبائیں۔',
+  'software.licence_types.perpetual': 'مستقل',
+  'software.licence_types.read_only':
+    'لائسنس کی اقسام بدلنے کے لیے سافٹ ویئر کنفیگر کرنے کا حق درکار ہے۔',
+  'software.licence_types.terms': 'شرائط',
+  'software.licence_types.tracked_by': 'گنتی فی',
   'software.licences.add': 'لائسنس شامل کریں',
   'software.licences.col.ends': 'ختم',
   'software.licences.col.keys': 'کیز',
@@ -1243,6 +1256,7 @@ export const ur: LabelResource = {
   'software.tab.categories': 'زمرے',
   'software.tab.compliance': 'مطابقت',
   'software.tab.installations': 'تنصیبات',
+  'software.tab.licence_types': 'لائسنس کی اقسام',
   'software.tab.licences': 'لائسنس',
   'software.tab.manufacturers': 'تیار کنندگان',
   'software.tab.titles': 'سافٹ ویئر',

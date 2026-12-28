@@ -28,3 +28,11 @@ already took and checked them all. The list carries the owner's name (identity's
 the contract's number and name through procurement's port; a reader without `contracts.view`
 gets "restricted", never its name or ID. Tests: DB (the owner by name, the contract restricted for
 a software reader), Vitest (the owner by name, "Whole organisation" saved with no site).
+
+**Step 3: licence types.** A "Licence types" tab beside the catalogue's own tabs on the Software
+page (where manufacturers, categories and types already are; there is no separate admin page for
+the catalogue): the built-in types read-only, the tenant's own added, changed (If-Match) and
+removed with `software.configure`, a type in use refused in words; read-only without the right.
+The API was already there (`/software/licence-types`). Tests: Vitest (words not codes, add, change
+with If-Match, a refusal, read-only). E2e `licence-trash.spec.ts` (whole organisation, to the
+trash, restored as it was) runs at PR time.
