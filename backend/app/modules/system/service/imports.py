@@ -324,16 +324,17 @@ async def rows_of(  # noqa: PLR0913 - the run, its filter and its page, explicit
     return page, (page[-1].row_number if more else None)
 
 
-async def review_shown(
+async def row_shown(
     session: AsyncSession, subject: Subject, run: ImportRun, row: ImportRow
-) -> dict[str, Any] | None:  # Any: the target's payload (B3)
-    """A row's payload as this reader may see it (the target's `review_for`), never stored.
+) -> tuple[uuid.UUID | None, dict[str, Any] | None]:  # Any: the target's payload (B3)
+    """One row's record and payload as this reader may see them, never stored.
 
-    The decision's answer goes through it as the list does (lane A's money mask, 29 Dec): the
-    stored payload keeps the file's values for `resolve`, and nothing read here is written back.
+    The decision's answer goes through the same reader as the list (lane A's money mask, 29 Dec;
+    lane B's #1147 follow-ups), so the two always match: the stored row keeps the file's values
+    for `resolve`, and nothing read here is written back.
     """
-    [(_record, review)] = await _as_read(session, subject, run, [row])
-    return review
+    [shown] = await _as_read(session, subject, run, [row])
+    return shown
 
 
 async def _as_read(

@@ -915,11 +915,11 @@ async def test_rows_of_an_unregistered_target_show_no_record_and_no_payload(
             stored = (
                 await session.execute(select(ImportRow).where(ImportRow.run_id == run_id))
             ).scalar_one()
-            assert await service.review_shown(session, admin, run, stored) == {"candidates": 2}
+            assert (await service.row_shown(session, admin, run, stored))[1] == {"candidates": 2}
             monkeypatch.setattr(service, "target", lambda code: None)  # noqa: ARG005 - unregistered
             closed, _ = await service.rows_of(session, admin, run_id)
             assert (closed[0].record_id, closed[0].review) == (None, None)
-            assert await service.review_shown(session, admin, run, stored) is None
+            assert await service.row_shown(session, admin, run, stored) == (None, None)
     finally:
         await database.dispose()
     # Reads never write: the table still holds the row's payload as the target made it.
