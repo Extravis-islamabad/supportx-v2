@@ -79,6 +79,28 @@ class _NarrowableList(LiveList):
 LIST = _NarrowableList("assets", VIEW)
 
 
+# BID-058: licence reports follow the licences' own list (list_path "software"): everyone who may
+# read software hears that licences, installations or allocations changed (IDs only) and refetches.
+class _WholeList(LiveList):
+    """A list with no scope narrower than its right: one channel for everyone who holds it."""
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The list's one channel for any holder of the right (any scope), else none."""
+        if subject.grants.get(self.permission):
+            return [Channel(tenant_id, QUEUE, self.name)]
+        return []
+
+
+SOFTWARE_LIST = _WholeList("software", SOFTWARE_VIEW)
+_SOFTWARE_LIST_EVENTS = frozenset(
+    {
+        "assets.software_licence.changed",
+        "assets.software_installation.changed",
+        "assets.software_allocation.changed",
+    }
+)
+
+
 async def _record_channel(request: ChannelRequest) -> ChannelAccess | None:
     try:
         asset_id = uuid.UUID(request.channel.key or "")
@@ -139,6 +161,7 @@ async def _licence_channel(request: ChannelRequest) -> ChannelAccess | None:
 
 CHANNELS = [
     LIST.spec(),
+    SOFTWARE_LIST.spec(),
     ChannelSpec(kind=RECORD_KIND, authorize=_record_channel),
     ChannelSpec(kind=AUDIT_KIND, authorize=_audit_channel),
     ChannelSpec(kind=LICENCE_KIND, authorize=_licence_channel),
@@ -162,17 +185,27 @@ async def _software_changed(envelope: EventEnvelope, session: AsyncSession) -> R
     del session
     # A licence names itself; a title change names the title; a catalogue change names nothing.
     title = envelope.payload.get("licence_id") or envelope.payload.get("title_id")
-    return RealtimeEffects(
-        publications=[
+    ids = () if title is None else (str(title),)
+    publications = [
+        Publication(
+            broadcast(envelope.tenant_id),
+            SOFTWARE_CHANGED,
+            ids=ids,
+            fields=tuple(envelope.payload.get("changed_fields", ())),
+            version=envelope.aggregate_version,
+        )
+    ]
+    if envelope.event_type in _SOFTWARE_LIST_EVENTS:
+        # BID-058: the licences' live list, so licence reports refresh (rule c); IDs only.
+        publications.append(
             Publication(
-                broadcast(envelope.tenant_id),
+                Channel(envelope.tenant_id, QUEUE, SOFTWARE_LIST.name),
                 SOFTWARE_CHANGED,
-                ids=() if title is None else (str(title),),
-                fields=tuple(envelope.payload.get("changed_fields", ())),
+                ids=ids,
                 version=envelope.aggregate_version,
             )
-        ]
-    )
+        )
+    return RealtimeEffects(publications=publications)
 
 
 def _actor(envelope: EventEnvelope) -> str | None:

@@ -494,6 +494,19 @@ export const ar: LabelResource = {
   'measure.service_request_worklog.technician_cost': 'تكلفة الفنيين',
   'measure.service_request_worklog.technician_cost.help':
     'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
+  'measure.software_licence.count': 'التراخيص',
+  'measure.software_licence.count.help': 'عدد التراخيص.',
+  'measure.software_licence.licence_cost_total': 'تكلفة التراخيص',
+  'measure.software_licence.licence_cost_total.help': 'مجموع تكلفة الشراء بعملتك الأساسية.',
+  'measure.software_licence.seats_allocated_total': 'المقاعد المخصصة',
+  'measure.software_licence.seats_allocated_total.help':
+    'مجموع المقاعد المخصصة لتثبيت أو شخص ولا تزال قيد الاستخدام.',
+  'measure.software_licence.seats_bought_total': 'المقاعد المشتراة',
+  'measure.software_licence.seats_bought_total.help':
+    'مجموع المقاعد المشتراة. لا تُحتسب التراخيص غير المحدودة.',
+  'measure.software_licence.seats_free_total': 'المقاعد المتاحة',
+  'measure.software_licence.seats_free_total.help':
+    'مجموع المقاعد المشتراة غير المخصصة. لا يمكن استخدام المقاعد المتاحة لترخيص منتهٍ.',
   'measure.survey_answer.count': 'الإجابات',
   'measure.survey_answer.count.help':
     'كل إجابة مرمّزة تطابق عوامل التصفية. لا تُحتسب التعليقات المكتوبة.',
@@ -670,6 +683,12 @@ export const ar: LabelResource = {
   'report.incidents_unassigned_by_site': 'الحوادث غير المسندة حسب الموقع',
   'report.incidents_unassigned_by_site.description':
     'الحوادث المفتوحة بلا مجموعة ولا فني حسب الموقع: قائمة التذاكر الجديدة لكل موقع.',
+  'report.licences_by_type_and_kind': 'التراخيص حسب النوع والصنف',
+  'report.licences_by_type_and_kind.description':
+    'كل ترخيص يمكنك رؤيته، حسب نوع الترخيص وما إذا كان قياسيًا أو ترقية.',
+  'report.licences_expiring_90_days': 'التراخيص المنتهية خلال 90 يومًا القادمة',
+  'report.licences_expiring_90_days.description':
+    'التراخيص التي تنتهي مدتها خلال 90 يومًا، حسب شهر انتهائها.',
   'report.problems_accepted_ageing': 'الأخطاء المعروفة المقبولة حسب العمر',
   'report.problems_accepted_ageing.description':
     'الأخطاء المعروفة المفتوحة التي قُبلت دون حل، حسب المدة منذ قبولها.',
@@ -771,6 +790,9 @@ export const ar: LabelResource = {
   'report.requests_resolved_per_week': 'طلبات الخدمة المحلولة أسبوعيًا',
   'report.requests_resolved_per_week.description':
     'طلبات الخدمة التي حُلّت كل أسبوع على مدى ستة أشهر.',
+  'report.seats_allocated_by_title': 'المقاعد المخصصة حسب العنوان',
+  'report.seats_allocated_by_title.description':
+    'المقاعد المشتراة والمخصصة والمتاحة لكل عنوان. تعرض شاشة الامتثال ما هو مثبت مقابل المسموح به.',
   'report.stock_below_minimum': 'المخزون دون الحد الأدنى',
   'report.stock_below_minimum.description':
     'المواد الاستهلاكية عند حدها الأدنى أو دونه، حسب المنتج والموقع.',
@@ -837,6 +859,7 @@ export const ar: LabelResource = {
   'report_field.billable_hours': 'الساعات القابلة للفوترة',
   'report_field.book_value': 'القيمة الدفترية',
   'report_field.catalog_item_id': 'عنصر الكتالوج',
+  'report_field.category_id': 'الفئة',
   'report_field.cost_centre': 'مركز التكلفة',
   'report_field.cost_centre_id': 'مركز التكلفة',
   'report_field.created_at': 'تاريخ الإنشاء',
@@ -844,6 +867,7 @@ export const ar: LabelResource = {
   'report_field.desk_id': 'المكتب',
   'report_field.display_id': 'المعرّف',
   'report_field.display_number': 'الرقم',
+  'report_field.expires_on': 'تاريخ الانتهاء',
   'report_field.financial_owner_id': 'المالك المالي',
   'report_field.first_assigned_at': 'أول إسناد',
   'report_field.first_response_breached': 'تأخر الاستجابة',
@@ -852,20 +876,30 @@ export const ar: LabelResource = {
   'report_field.gl_code': 'رمز دفتر الأستاذ',
   'report_field.hours': 'الساعات',
   'report_field.id': 'معرّف السجل',
+  'report_field.kind': 'الصنف',
+  'report_field.licence_type_id': 'نوع الترخيص',
+  'report_field.manufacturer_id': 'الشركة المصنّعة',
   'report_field.minimum': 'الحد الأدنى',
   'report_field.minutes': 'الدقائق',
   'report_field.name': 'الاسم',
+  'report_field.option': 'الخيار',
+  'report_field.org_wide': 'المؤسسة بأكملها',
   'report_field.owner_id': 'الفني',
   'report_field.paused_seconds': 'مدة الإيقاف المؤقت',
   'report_field.product_id': 'المنتج',
   'report_field.product_type_id': 'نوع المنتج',
+  'report_field.purchase_cost': 'تكلفة الشراء',
   'report_field.purchase_price': 'سعر الشراء',
   'report_field.purchase_tax': 'ضريبة الشراء',
   'report_field.quantity': 'الكمية',
   'report_field.record_type': 'نوع السجل',
+  'report_field.renewal': 'التجديد',
+  'report_field.renewal_months': 'التجديد كل (أشهر)',
   'report_field.resolution_breached': 'تأخر الحل',
   'report_field.resolution_due_at': 'موعد الحل',
   'report_field.resolution_sla_state': 'اتفاقية الحل',
+  'report_field.seats_allocated': 'المقاعد المخصصة',
+  'report_field.seats_free': 'المقاعد المتاحة',
   'report_field.sent_at': 'تاريخ الإرسال',
   'report_field.serial_number': 'الرقم التسلسلي',
   'report_field.sla_breach_reason_id': 'سبب تجاوز اتفاقية مستوى الخدمة',
@@ -881,6 +915,7 @@ export const ar: LabelResource = {
   'report_field.survey_question': 'السؤال',
   'report_field.tag': 'وسم الأصل',
   'report_field.technician_cost': 'تكلفة الفني',
+  'report_field.title_id': 'البرنامج',
   'report_field.total_cost': 'إجمالي تكلفة الملكية',
   'report_field.updated_at': 'آخر تحديث',
   'report_field.updated_by': 'آخر تحديث بواسطة',

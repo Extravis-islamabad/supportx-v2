@@ -506,6 +506,20 @@ export const ur: LabelResource = {
   'measure.service_request_worklog.technician_cost': 'ٹیکنیشن لاگت',
   'measure.service_request_worklog.technician_cost.help':
     'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
+  'measure.software_licence.count': 'لائسنس',
+  'measure.software_licence.count.help': 'کتنے لائسنس۔',
+  'measure.software_licence.licence_cost_total': 'لائسنس کی لاگت',
+  'measure.software_licence.licence_cost_total.help':
+    'آپ کی بنیادی کرنسی میں خریداری کی لاگت کا مجموعہ۔',
+  'measure.software_licence.seats_allocated_total': 'مختص نشستیں',
+  'measure.software_licence.seats_allocated_total.help':
+    'کسی انسٹالیشن یا شخص کو دی گئی نشستیں جو ابھی استعمال میں ہیں، ان کا مجموعہ۔',
+  'measure.software_licence.seats_bought_total': 'خریدی گئی نشستیں',
+  'measure.software_licence.seats_bought_total.help':
+    'خریدی گئی نشستوں کا مجموعہ۔ لامحدود لائسنس شمار نہیں ہوتے۔',
+  'measure.software_licence.seats_free_total': 'خالی نشستیں',
+  'measure.software_licence.seats_free_total.help':
+    'خریدی گئی اور غیر مختص نشستوں کا مجموعہ۔ ختم شدہ لائسنس کی خالی نشستیں استعمال نہیں ہو سکتیں۔',
   'measure.survey_answer.count': 'جوابات',
   'measure.survey_answer.count.help':
     'ہر کوڈ شدہ جواب جو فلٹرز سے مطابقت رکھتا ہو۔ تحریری تبصرے شمار نہیں ہوتے۔',
@@ -685,6 +699,12 @@ export const ur: LabelResource = {
   'report.incidents_unassigned_by_site': 'سائٹ کے مطابق غیر تفویض شدہ واقعات',
   'report.incidents_unassigned_by_site.description':
     'بغیر گروپ اور ٹیکنیشن کے کھلے واقعات، سائٹ کے مطابق: ہر سائٹ کی نئی ٹکٹوں کی قطار۔',
+  'report.licences_by_type_and_kind': 'قسم اور نوعیت کے مطابق لائسنس',
+  'report.licences_by_type_and_kind.description':
+    'ہر وہ لائسنس جو آپ دیکھ سکتے ہیں، اس کی لائسنس کی قسم اور آیا وہ معیاری ہے یا اپ گریڈ۔',
+  'report.licences_expiring_90_days': 'اگلے 90 دنوں میں ختم ہونے والے لائسنس',
+  'report.licences_expiring_90_days.description':
+    'وہ لائسنس جن کی مدت 90 دنوں میں ختم ہوتی ہے، ختم ہونے کے مہینے کے مطابق۔',
   'report.problems_accepted_ageing': 'قبول شدہ معلوم خرابیاں عمر کے لحاظ سے',
   'report.problems_accepted_ageing.description':
     'کھلی معلوم خرابیاں جو حل کے بغیر قبول کی گئیں، قبول ہونے کے وقت کے لحاظ سے۔',
@@ -787,6 +807,9 @@ export const ur: LabelResource = {
   'report.requests_resolved_per_week': 'ہفتہ وار حل شدہ سروس درخواستیں',
   'report.requests_resolved_per_week.description':
     'چھ ماہ میں ہر ہفتے حل ہونے والی سروس درخواستیں۔',
+  'report.seats_allocated_by_title': 'ٹائٹل کے مطابق مختص نشستیں',
+  'report.seats_allocated_by_title.description':
+    'ہر ٹائٹل کی خریدی، مختص اور خالی نشستیں۔ کمپلائنس اسکرین دکھاتی ہے کہ کیا انسٹال ہے اور کیا اجازت ہے۔',
   'report.stock_below_minimum': 'کم از کم سے نیچے اسٹاک',
   'report.stock_below_minimum.description':
     'وہ قابلِ صرف چیزیں جو اپنی کم از کم حد پر یا اس سے نیچے ہیں، پروڈکٹ اور مقام کے لحاظ سے۔',
@@ -853,6 +876,7 @@ export const ur: LabelResource = {
   'report_field.billable_hours': 'قابلِ بل گھنٹے',
   'report_field.book_value': 'کتابی قدر',
   'report_field.catalog_item_id': 'کیٹلاگ آئٹم',
+  'report_field.category_id': 'زمرہ',
   'report_field.cost_centre': 'لاگت مرکز',
   'report_field.cost_centre_id': 'لاگت مرکز',
   'report_field.created_at': 'بنانے کی تاریخ',
@@ -860,6 +884,7 @@ export const ur: LabelResource = {
   'report_field.desk_id': 'ڈیسک',
   'report_field.display_id': 'شناخت',
   'report_field.display_number': 'نمبر',
+  'report_field.expires_on': 'ختم ہونے کی تاریخ',
   'report_field.financial_owner_id': 'مالیاتی مالک',
   'report_field.first_assigned_at': 'پہلی تفویض',
   'report_field.first_response_breached': 'جواب میں تاخیر',
@@ -868,20 +893,30 @@ export const ur: LabelResource = {
   'report_field.gl_code': 'جی ایل کوڈ',
   'report_field.hours': 'گھنٹے',
   'report_field.id': 'ریکارڈ کی شناخت',
+  'report_field.kind': 'نوعیت',
+  'report_field.licence_type_id': 'لائسنس کی قسم',
+  'report_field.manufacturer_id': 'تیار کنندہ',
   'report_field.minimum': 'کم از کم',
   'report_field.minutes': 'منٹ',
   'report_field.name': 'نام',
+  'report_field.option': 'اختیار',
+  'report_field.org_wide': 'پوری تنظیم',
   'report_field.owner_id': 'ٹیکنیشن',
   'report_field.paused_seconds': 'رکے رہنے کا وقت',
   'report_field.product_id': 'پروڈکٹ',
   'report_field.product_type_id': 'پروڈکٹ کی قسم',
+  'report_field.purchase_cost': 'خریداری کی لاگت',
   'report_field.purchase_price': 'خریداری کی قیمت',
   'report_field.purchase_tax': 'خریداری کا ٹیکس',
   'report_field.quantity': 'مقدار',
   'report_field.record_type': 'ریکارڈ کی قسم',
+  'report_field.renewal': 'تجدید',
+  'report_field.renewal_months': 'تجدید ہر (مہینے)',
   'report_field.resolution_breached': 'حل میں تاخیر',
   'report_field.resolution_due_at': 'حل کرنے کی آخری تاریخ',
   'report_field.resolution_sla_state': 'حل کا ایس ایل اے',
+  'report_field.seats_allocated': 'مختص نشستیں',
+  'report_field.seats_free': 'خالی نشستیں',
   'report_field.sent_at': 'بھیجنے کی تاریخ',
   'report_field.serial_number': 'سیریل نمبر',
   'report_field.sla_breach_reason_id': 'ایس ایل اے خلاف ورزی کی وجہ',
@@ -897,6 +932,7 @@ export const ur: LabelResource = {
   'report_field.survey_question': 'سوال',
   'report_field.tag': 'اثاثے کا ٹیگ',
   'report_field.technician_cost': 'ٹیکنیشن کی لاگت',
+  'report_field.title_id': 'سافٹ ویئر',
   'report_field.total_cost': 'ملکیت کی کل لاگت',
   'report_field.updated_at': 'آخری تبدیلی',
   'report_field.updated_by': 'آخری تبدیلی کرنے والا',

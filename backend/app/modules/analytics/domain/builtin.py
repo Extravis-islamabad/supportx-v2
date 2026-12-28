@@ -453,6 +453,35 @@ BUILTIN_REPORTS += (
     ),
 )
 
+# Software licences (BID-058): what ends soon, seats by title, and how they are licensed.
+BUILTIN_REPORTS += (
+    _of(
+        "software_licence",
+        ASSETS,
+        "licences_expiring_90_days",
+        filter={"field": "expires_on", "op": "next_n_days", "value": 90},
+        group_by=[{"field": "expires_on", "bucket": "month"}],
+        chart="bar",
+    ),
+    _of(
+        "software_licence",
+        ASSETS,
+        "seats_allocated_by_title",
+        group_by=[{"field": "title_id"}],
+        measures=["seats_bought_total", "seats_allocated_total", "seats_free_total"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "software_licence",
+        ASSETS,
+        "licences_by_type_and_kind",
+        group_by=[{"field": "licence_type_id"}, {"field": "kind"}],
+        order="value_desc",
+        chart="bar",
+    ),
+)
+
 # Stock (VMQA-87; REQ-AST-033, 035): what is below its minimum, and what is kept where. Plus
 # the hardware in each state by product (in stock among them), on the asset source.
 BUILTIN_REPORTS += (

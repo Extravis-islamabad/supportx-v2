@@ -543,10 +543,28 @@ STOCK_MEASURES: tuple[MeasureSpec, ...] = (
     MeasureSpec("quantity_total", MeasureKind.TOTAL, Unit.NUMBER, field="quantity"),
 )
 
+# Software licences (BID-058): seats bought and allocated per group, and (assets.view_financials
+# only: the field exists for them alone) the purchase cost in the tenant's base currency. A
+# licence priced in another currency or not priced is left out of the sum, and counted.
+LICENCE_MEASURES: tuple[MeasureSpec, ...] = (
+    *COUNT_ONLY,
+    MeasureSpec("seats_bought_total", MeasureKind.TOTAL, Unit.NUMBER, field="quantity"),
+    MeasureSpec("seats_allocated_total", MeasureKind.TOTAL, Unit.NUMBER, field="seats_allocated"),
+    MeasureSpec("seats_free_total", MeasureKind.TOTAL, Unit.NUMBER, field="seats_free"),
+    MeasureSpec(
+        "licence_cost_total",
+        MeasureKind.TOTAL,
+        Unit.MONEY,
+        field="purchase_cost",
+        priced_by="purchase_cost",
+    ),
+)
+
 MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
     {
         "incident": MappingProxyType({m.code: m for m in INCIDENT_MEASURES}),
         "asset": MappingProxyType({m.code: m for m in ASSET_MEASURES}),
+        "software_licence": MappingProxyType({m.code: m for m in LICENCE_MEASURES}),
         "consumable_stock": MappingProxyType({m.code: m for m in STOCK_MEASURES}),
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),

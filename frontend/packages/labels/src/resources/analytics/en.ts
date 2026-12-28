@@ -513,6 +513,20 @@ export const en = {
   'measure.service_request_worklog.technician_cost': 'Technician cost',
   'measure.service_request_worklog.technician_cost.help':
     "Technicians' time cost (time × their rate when logged). Not the record's whole cost: other costs and task costs are not in it.",
+  'measure.software_licence.count': 'Licences',
+  'measure.software_licence.count.help': 'How many licences.',
+  'measure.software_licence.licence_cost_total': 'Licence cost',
+  'measure.software_licence.licence_cost_total.help':
+    'The purchase cost in your base currency, added up.',
+  'measure.software_licence.seats_allocated_total': 'Seats allocated',
+  'measure.software_licence.seats_allocated_total.help':
+    'Seats given to an installation or a person that are still in use, added up.',
+  'measure.software_licence.seats_bought_total': 'Seats bought',
+  'measure.software_licence.seats_bought_total.help':
+    'The seats bought, added up. Unlimited licences are not counted.',
+  'measure.software_licence.seats_free_total': 'Seats free',
+  'measure.software_licence.seats_free_total.help':
+    "Seats bought and not allocated, added up. An ended licence's free seats can't be used.",
   'measure.survey_answer.count': 'Answers',
   'measure.survey_answer.count.help':
     'Every coded answer that matches the filters. Written comments are not counted.',
@@ -690,6 +704,12 @@ export const en = {
   'report.incidents_unassigned_by_site': 'Unassigned incidents by site',
   'report.incidents_unassigned_by_site.description':
     'Open incidents with no group and no technician, by site: each site’s new-ticket queue.',
+  'report.licences_by_type_and_kind': 'Licences by type and kind',
+  'report.licences_by_type_and_kind.description':
+    'Every licence you may see, by its licence type and whether it is standard or an upgrade.',
+  'report.licences_expiring_90_days': 'Licences ending in the next 90 days',
+  'report.licences_expiring_90_days.description':
+    'The licences whose term ends within 90 days, by the month they end.',
   'report.problems_accepted_ageing': 'Accepted known errors by age',
   'report.problems_accepted_ageing.description':
     'Open known errors accepted without a fix, by how long ago they were accepted.',
@@ -793,6 +813,9 @@ export const en = {
   'report.requests_resolved_per_week': 'Service requests resolved per week',
   'report.requests_resolved_per_week.description':
     'Service requests resolved each week, over six months.',
+  'report.seats_allocated_by_title': 'Seats allocated by title',
+  'report.seats_allocated_by_title.description':
+    'Seats bought, allocated and free for each title. The Compliance screen shows what is installed against what is allowed.',
   'report.stock_below_minimum': 'Stock below minimum',
   'report.stock_below_minimum.description':
     'The consumables at or below their minimum, by product and site.',
@@ -861,6 +884,7 @@ export const en = {
   'report_field.billable_hours': 'Billable hours',
   'report_field.book_value': 'Book value',
   'report_field.catalog_item_id': 'Catalogue item',
+  'report_field.category_id': 'Category',
   'report_field.cost_centre': 'Cost centre',
   'report_field.cost_centre_id': 'Cost centre',
   'report_field.created_at': 'Created',
@@ -868,6 +892,7 @@ export const en = {
   'report_field.desk_id': 'Desk',
   'report_field.display_id': 'ID',
   'report_field.display_number': 'Number',
+  'report_field.expires_on': 'Ends on',
   'report_field.financial_owner_id': 'Financial owner',
   'report_field.first_assigned_at': 'First assigned',
   'report_field.first_response_breached': 'Response overdue',
@@ -876,20 +901,30 @@ export const en = {
   'report_field.gl_code': 'GL code',
   'report_field.hours': 'Hours',
   'report_field.id': 'Record ID',
+  'report_field.kind': 'Kind',
+  'report_field.licence_type_id': 'Licence type',
+  'report_field.manufacturer_id': 'Manufacturer',
   'report_field.minimum': 'Minimum',
   'report_field.minutes': 'Minutes',
   'report_field.name': 'Name',
+  'report_field.option': 'Option',
+  'report_field.org_wide': 'Whole organisation',
   'report_field.owner_id': 'Technician',
   'report_field.paused_seconds': 'Time on hold',
   'report_field.product_id': 'Product',
   'report_field.product_type_id': 'Product type',
+  'report_field.purchase_cost': 'Purchase cost',
   'report_field.purchase_price': 'Purchase price',
   'report_field.purchase_tax': 'Purchase tax',
   'report_field.quantity': 'Quantity',
   'report_field.record_type': 'Record type',
+  'report_field.renewal': 'Renewal',
+  'report_field.renewal_months': 'Renewal every (months)',
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',
   'report_field.resolution_sla_state': 'Resolution SLA',
+  'report_field.seats_allocated': 'Seats allocated',
+  'report_field.seats_free': 'Seats free',
   'report_field.sent_at': 'Sent',
   'report_field.serial_number': 'Serial number',
   'report_field.sla_breach_reason_id': 'SLA breach reason',
@@ -905,6 +940,7 @@ export const en = {
   'report_field.survey_question': 'Question',
   'report_field.tag': 'Asset tag',
   'report_field.technician_cost': 'Technician cost',
+  'report_field.title_id': 'Software',
   'report_field.total_cost': 'Total cost of ownership',
   'report_field.updated_at': 'Last updated',
   'report_field.updated_by': 'Last updated by',

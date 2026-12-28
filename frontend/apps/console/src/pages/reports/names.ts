@@ -133,6 +133,7 @@ const OWN_FIELD_SOURCES: ReadonlySet<string> = new Set([
   'cmdb_ci',
   'cmdb_relationship',
   'consumable_stock', // VMQA-87: stock levels
+  'software_licence', // BID-058: software licences
 ]);
 
 export function reportFieldOffered(entity: string | undefined, name: string): boolean {

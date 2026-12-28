@@ -114,6 +114,7 @@ NOT_ABOUT_PEOPLE: Mapping[str, str] = MappingProxyType(
         "cmdb_ci": "CIs per owner, not performance",
         "cmdb_relationship": "no person field",
         "consumable_stock": "no person field",  # VMQA-87: stock by product and site
+        "software_licence": "holdings per person, not performance",  # BID-058: licence owners
     }
 )
 
