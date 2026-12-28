@@ -2159,6 +2159,10 @@ export const en = {
   'errors.value_too_long': 'This value is too long.',
   'errors.vendor_in_use': 'Records still name this vendor ({{used}}). Make it inactive instead.',
   'errors.vendor_not_found': 'This vendor no longer exists.',
+  'errors.vendor_scorecard_recent':
+    'This scorecard was recalculated less than a minute ago. Try again shortly.',
+  'errors.vendor_scorecard_unavailable':
+    "Vendor scorecards can't be calculated right now. Try again later.",
   'errors.vendor_support_drafts_only':
     'An Extravis support account saves workflow drafts only. A tenant admin publishes, switches on, deletes and runs them.',
   'errors.vendor_support_grants_open':

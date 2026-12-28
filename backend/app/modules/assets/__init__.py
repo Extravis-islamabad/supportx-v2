@@ -71,6 +71,7 @@ from app.modules.assets.service.approver_owners import owners_of
 from app.modules.assets.service.assets import (
     EDIT_DISPOSED,
     VIEW_FINANCIALS,
+    assets_by_vendor,
     assets_naming_vendor,
     count_managed_assets,
 )
@@ -150,6 +151,7 @@ from app.modules.procurement import (
     register_consumable_receiver,
     register_item_resolver,
     register_licence_receiver,
+    register_vendor_assets,
     register_vendor_usage,
 )
 from app.shared.events import ConsumerSpec
@@ -196,6 +198,8 @@ PERMISSIONS = (
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
 register_vendor_usage(assets_naming_vendor)
+# WP-065 B8 (D-229): a vendor's live assets, for the incidents on its scorecard (procurement asks).
+register_vendor_assets(assets_by_vendor)
 # WP-065 L3: procurement's receiving makes licences here (it can't import assets: a cycle).
 register_licence_receiver(licence_receiving.receive_from_po)
 # WP-065 (0277): received asset lines make assets; consumable lines raise the stock.

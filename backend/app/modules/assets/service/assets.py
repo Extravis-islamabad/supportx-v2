@@ -1116,6 +1116,32 @@ async def assets_naming_vendor(session: AsyncSession, vendor_id: uuid.UUID) -> i
     return int(found or 0)
 
 
+async def assets_by_vendor(
+    session: AsyncSession, vendor_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """Each vendor's live assets, by ID only (WP-065 B8: procurement's vendor scorecards).
+
+    Lane A's conditions (rule 8, 2026-12-29): "live" is `deleted_at IS NULL` only, so disposed
+    and retired assets are INCLUDED (their incidents happened while in service; leaving them out
+    would flatter the vendor). One grouped, read-only query on the caller's tenant session for
+    every vendor asked; every asked vendor is a key, with an empty list when it names no asset.
+    Registered with procurement at import (it never imports assets); procurement passes the IDs
+    to work_items' incident counts and shows counts only, never an asset's name, tag or ID.
+    """
+    found: dict[uuid.UUID, list[uuid.UUID]] = {vendor: [] for vendor in vendor_ids}
+    if not found:
+        return found
+    rows = await session.execute(
+        select(Asset.vendor_id, func.array_agg(Asset.id))
+        .where(Asset.vendor_id.in_(list(found)), Asset.deleted_at.is_(None))
+        .group_by(Asset.vendor_id)
+    )
+    for vendor, assets in rows:
+        if vendor is not None:  # the WHERE needs one; kept for the type checker
+            found[vendor] = list(assets)
+    return found
+
+
 async def cost_centre_count_of(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
     """How many assets name a cost centre, the trash's too (D-231; lane A's #971 review).
 

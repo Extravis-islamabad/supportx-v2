@@ -2,7 +2,8 @@
 
 Procurement can't import work_items (work_items → assets → procurement), so this module registers
 the engine with procurement at import (and, WP-065 B6, the worklog minutes and visible incidents
-contract lines need), mapping procurement's own shapes to the engine's:
+contract lines need; B8, the incident counts vendor scorecards need), mapping procurement's own
+shapes to the engine's:
 ApprovalRequestSubject → ApprovalSubject, ApprovalStagePlan → StageSpec, (money, audit_action)
 → SubjectPolicy, and ApprovalSummaryOut → ApprovalSummary. The engine itself is unchanged: every
 rule (money kinds never self-approved, delegation, the tie chair, the inbox) stays its own.
@@ -10,6 +11,7 @@ rule (money kinds never self-approved, delegation, the tie chair, the inbox) sta
 
 import uuid
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,9 +22,11 @@ from app.modules.procurement import (
     ApprovalRound,
     ApprovalRoundRow,
     ApprovalStagePlan,
+    IncidentTally,
     SummariesPort,
     register_approval_engine,
     register_contract_work,
+    register_incident_counts,
 )
 from app.modules.work_items.domain.approval_subjects import (
     ApprovalSubject,
@@ -31,6 +35,7 @@ from app.modules.work_items.domain.approval_subjects import (
 )
 from app.modules.work_items.domain.approvals import LevelRule
 from app.modules.work_items.service import subject_approvals as engine
+from app.modules.work_items.service.incident_counts import ItemRef, incident_counts_by_group
 from app.modules.work_items.service.subject_approvals import (
     ApprovalSummary,
     RoundRow,
@@ -132,10 +137,26 @@ def _register_kind(
     )
 
 
+async def _incident_counts(
+    session: AsyncSession,
+    groups: Mapping[uuid.UUID, Sequence[ItemRef]],
+    since: datetime,
+    until: datetime,
+) -> Mapping[uuid.UUID, IncidentTally]:
+    """WP-065 B8: lane A's incident counts in procurement's shape (vendor scorecards)."""
+    found = await incident_counts_by_group(session, groups, since, until)
+    return {
+        key: IncidentTally(c.total, c.resolved, c.with_sla, c.resolved_within_sla)
+        for key, c in found.items()
+    }
+
+
 def register() -> None:
     """Once, at work_items' import."""
     # WP-065 B6 (lane C's ports, rule 8 OK 12-24): contract lines' usage and linked work.
     register_contract_work(worklog_minutes, visible_incidents)
+    # WP-065 B8 (D-229): the incidents on a vendor's covered items, for its scorecard.
+    register_incident_counts(_incident_counts)
     register_approval_engine(
         ApprovalEngine(
             request=_request,

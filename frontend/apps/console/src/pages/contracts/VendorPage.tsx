@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Flex, Result, Table, Typography } from 'antd';
 import { useMemo } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 
 import {
   queryKeys,
@@ -18,12 +18,14 @@ import {
   PropertyList,
   RecordHeader,
   RecordPage,
+  Tabs,
   ToneTag,
   useAccess,
   useLabel,
   usePageCrumbs,
 } from '@supportx/ui';
 
+import { VendorScorecardTab } from '../purchasing/VendorScorecardTab';
 import { statusTone } from './look';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +33,8 @@ const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 /**
  * A vendor's own page (REQ-PUR-001: vendors are first-class records, not only a setup list):
  * its details, and what it supplies, its contracts and its assets, each opening the record
- * (AC1). Each section shows only to a reader who may see that kind of record; live.
+ * (AC1). Each section shows only to a reader who may see that kind of record; live. WP-065 B8:
+ * its Scorecard tab (`?tab=scorecard`, linked from the scorecards list).
  */
 export function VendorPage() {
   const { id = '' } = useParams();
@@ -41,6 +44,8 @@ export function VendorPage() {
   const allowed = can('vendors.view');
   const vendor = useVendor(valid && allowed ? id : undefined);
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'scorecard' ? 'scorecard' : 'overview';
   usePageCrumbs([
     { label: t('assets.record.vendors'), path: '/assets/vendors' },
     { label: vendor.data?.name ?? '' },
@@ -113,15 +118,35 @@ export function VendorPage() {
         />
       }
     >
-      <Flex vertical gap={16}>
-        {v.description !== null && v.description !== '' && (
-          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>
-            <bdi>{v.description}</bdi>
-          </Typography.Paragraph>
-        )}
-        {can('contracts.view') && <VendorContracts vendorId={v.id} />}
-        {can('assets.view') && <VendorAssets vendorId={v.id} />}
-      </Flex>
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => {
+          setParams(key === 'scorecard' ? { tab: key } : {}, { replace: true });
+        }}
+        data-testid="vendor-tabs"
+        items={[
+          {
+            key: 'overview',
+            label: t('vendor_scorecard.tab_overview'),
+            children: (
+              <Flex vertical gap={16}>
+                {v.description !== null && v.description !== '' && (
+                  <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>
+                    <bdi>{v.description}</bdi>
+                  </Typography.Paragraph>
+                )}
+                {can('contracts.view') && <VendorContracts vendorId={v.id} />}
+                {can('assets.view') && <VendorAssets vendorId={v.id} />}
+              </Flex>
+            ),
+          },
+          {
+            key: 'scorecard',
+            label: t('vendor_scorecard.tab'),
+            children: <VendorScorecardTab vendorId={v.id} />,
+          },
+        ]}
+      />
     </RecordPage>
   );
 }

@@ -314,6 +314,15 @@ source_modules = ["app.modules.announcements"]
 forbidden_modules = ["app.modules.work_items"]
 
 [[tool.importlinter.contracts]]
+# WP-065 B8 (lane A's rule-8 condition, 2026-12-29): assets imports procurement (receivers, vendor
+# usage), so procurement reaches assets only through ports assets registers at import (e.g.
+# `register_vendor_assets`), never by importing it, directly or indirectly.
+name = "procurement never imports assets"
+type = "forbidden"
+source_modules = ["app.modules.procurement"]
+forbidden_modules = ["app.modules.assets"]
+
+[[tool.importlinter.contracts]]
 # CLAUDE.md rule b / architecture.md §6.5: request code writes events to the outbox and never
 # publishes to NATS itself. Only workers/ (relay, consumers) may use the NATS client. The single
 # exception is the system module's readiness probes, which open a connection to ping NATS and
