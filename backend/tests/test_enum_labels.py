@@ -363,6 +363,7 @@ ENUM_PREFIXES: dict[str, str] = {
     # Contracts (WP-054 S1).
     "ContractStatus": "contract_status",
     "ContractTerm": "contract_term",
+    "VendorKind": "vendor_kind",  # item 34 (VMQA-84 S1)
     "ContractItemKind": "contract_item_kind",
     "ContractAction": "contract_action",
     "ContractView": "contract_view",

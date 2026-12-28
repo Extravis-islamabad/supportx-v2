@@ -200,8 +200,50 @@ class ApprovalLimitsChanged(DomainEvent):
     changed_fields: list[str]
 
 
+# Item 34 (VMQA-84 S1): a vendor's categories and contacts. A vendor's own category list
+# changing is `procurement.vendor.changed` ("updated", changed_fields ["categories"]): v1's
+# actions stay as published.
+VendorCategoryChange = Literal["created", "updated", "deleted"]
+
+
+class VendorCategoryChanged(DomainEvent):
+    """A vendor category was added, renamed, recoloured, reordered, retired or removed.
+
+    IDs and changed field names only: the category pickers and admin list follow live.
+    """
+
+    event_type: ClassVar[str] = "procurement.vendor_category.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "vendor_category"
+
+    category_id: uuid.UUID
+    action: VendorCategoryChange
+    changed_fields: list[str]
+
+
+VendorContactChange = Literal["added", "changed", "removed", "erased"]
+
+
+class VendorContactChanged(DomainEvent):
+    """A vendor's contact was added, changed, removed or erased (Haider Q4).
+
+    IDs and changed field *names* only, never a name, address or phone (personal data).
+    """
+
+    event_type: ClassVar[str] = "procurement.vendor_contact.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "vendor"
+
+    vendor_id: uuid.UUID
+    contact_id: uuid.UUID
+    action: VendorContactChange
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
+    VendorCategoryChanged,
+    VendorContactChanged,
     ContractChanged,
     ContractTypeChanged,
     ContractRenewalDue,

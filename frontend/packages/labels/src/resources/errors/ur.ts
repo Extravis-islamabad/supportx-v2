@@ -1397,9 +1397,17 @@ export const ur: LabelResource = {
   'errors.field.value_too_long': 'یہ قدر بہت لمبی ہے۔',
   'errors.field.value_too_long_max': 'زیادہ سے زیادہ {{max_length}} حروف استعمال کریں۔',
   'errors.field.value_too_short': 'کم از کم {{min}} حروف استعمال کریں۔',
+  'errors.field.vendor_categories_too_many':
+    'ایک وینڈر کے زیادہ سے زیادہ {{max}} زمرے ہو سکتے ہیں۔',
+  'errors.field.vendor_category_built_in': 'پہلے سے موجود زمرے کا نام تبدیل نہیں ہو سکتا۔',
+  'errors.field.vendor_category_inactive':
+    'یہ زمرہ ریٹائر ہو چکا ہے اور اب منتخب نہیں کیا جا سکتا۔',
+  'errors.field.vendor_contact_empty': 'نام، ای میل یا فون نمبر درج کریں۔',
   'errors.field.vendor_inactive': 'یہ وینڈر غیر فعال ہے اور منتخب نہیں ہو سکتا۔',
   'errors.field.vendor_name_taken': 'کسی اور وینڈر کا یہی نام ہے۔',
   'errors.field.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',
+  'errors.field.vendor_owner_not_allowed':
+    'یہ شخص وینڈر نہیں دیکھ سکتا، اس لیے کسی وینڈر کا منتظم نہیں ہو سکتا۔',
   'errors.field.vendor_support_disabled': 'اس ادارے کے لیے وینڈر سپورٹ بند ہے۔',
   'errors.field.view_filter_not_shareable':
     'یہ منظر ایسے فیلڈ پر فلٹر کرتا ہے جو کچھ لوگ نہیں دیکھ سکتے، اس لیے یہ صرف نجی رہ سکتا ہے۔ اسے شیئر کرنے کے لیے وہ شرط ہٹا دیں۔',
@@ -2153,6 +2161,16 @@ export const ur: LabelResource = {
   'errors.user_not_found': 'صارف نہیں ملا۔',
   'errors.validation_failed': 'کچھ فیلڈز پر توجہ درکار ہے۔',
   'errors.value_too_long': 'یہ قدر بہت لمبی ہے۔',
+  'errors.vendor_category_built_in':
+    'پہلے سے موجود زمرہ ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے ریٹائر کریں۔',
+  'errors.vendor_category_exists': 'اس کوڈ کا زمرہ پہلے سے موجود ہے۔',
+  'errors.vendor_category_in_use': '{{count}} وینڈرز کا یہ زمرہ ہے۔ اس کے بجائے اسے ریٹائر کریں۔',
+  'errors.vendor_category_not_found': 'یہ وینڈر زمرہ اب موجود نہیں۔',
+  'errors.vendor_contact_erased':
+    'اس رابطے کا ذاتی ڈیٹا مٹا دیا گیا ہے، اس لیے اسے تبدیل نہیں کیا جا سکتا۔',
+  'errors.vendor_contact_not_found': 'یہ رابطہ اب موجود نہیں۔',
+  'errors.vendor_contact_primary_needed': 'اس کے بجائے کسی اور رابطے کو بنیادی بنائیں۔',
+  'errors.vendor_contacts_too_many': 'ایک وینڈر کے زیادہ سے زیادہ {{max}} رابطے ہو سکتے ہیں۔',
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',

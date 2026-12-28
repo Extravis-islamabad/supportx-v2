@@ -42,6 +42,7 @@ CONTRACT_STATUSES = ("draft", "active", "expired", "renewed", "canceled")
 CONTRACT_TERMS = ("fixed", "open")
 CONTRACT_ITEM_KINDS = ("asset", "ci")
 TYPE_COLOURS = ("grey", "blue", "teal", "green", "amber", "red", "purple")  # domain TYPE_COLOURS
+VENDOR_KINDS = ("external", "internal")  # domain vendors.VendorKind
 CONTRACT_SEARCH_VECTOR = (
     "sx_search_vector(name || ' ' || display_id || ' ' || replace(display_id, '-', ' '),"
     " coalesce(support_details, '') || ' ' || coalesce(comments, ''))"
@@ -69,6 +70,10 @@ class Vendor(TenantEntity):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         Index("ix_vendors_name", "tenant_id", "name", "id"),
+        # Item 34 (VMQA-84): in-house or outside, and the vendor manager.
+        CheckConstraint(_codes("kind", VENDOR_KINDS), name="kind_code"),
+        Index("ix_vendors_owner", "tenant_id", "owner_id"),
+        Index("ix_vendors_kind", "tenant_id", "kind"),
     )
 
     name: Mapped[str] = mapped_column(String(200))
@@ -81,6 +86,102 @@ class Vendor(TenantEntity):
     fax: Mapped[str | None] = mapped_column(String(120))
     website: Mapped[str | None] = mapped_column(String(300))
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # Item 34: 'external' (an outside supplier) or 'internal' (another department or group
+    # company that bills internally); lane B's scorecards leave internal ones out by default.
+    kind: Mapped[str] = mapped_column(String(16), server_default="external")
+    # The vendor manager: a person (organization's, never a foreign key, rule e), who receives
+    # the vendor's scorecards (WP-065 B8) and document reminders (S2).
+    owner_id: Mapped[uuid.UUID | None] = mapped_column()
+
+
+class VendorCategory(TenantEntity):
+    """A vendor category (item 34, Haider Q1): built-ins by label, a tenant's own by its names."""
+
+    __tablename__ = "vendor_categories"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_vendor_categories_tenant_id_id"),
+        CheckConstraint("api_name ~ '^[a-z][a-z0-9_]{1,62}$'", name="api_name_format"),
+        CheckConstraint(_codes("colour", TYPE_COLOURS), name="colour_code"),
+        Index(
+            "uq_vendor_categories_api_name",
+            "tenant_id",
+            "api_name",
+            unique=True,
+            postgresql_where="deleted_at IS NULL",
+        ),
+    )
+
+    api_name: Mapped[str] = mapped_column(String(63))
+    built_in: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    names: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
+    position: Mapped[int] = mapped_column(Integer, server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    colour: Mapped[str] = mapped_column(String(16), server_default="grey")
+
+
+class VendorCategoryLink(TenantKeyed, Base):
+    """One of a vendor's categories (item 34: several per vendor): added and removed."""
+
+    __tablename__ = "vendor_category_links"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "vendor_id"],
+            ["vendors.tenant_id", "vendors.id"],
+            name="fk_vendor_category_links_vendor",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "category_id"],
+            ["vendor_categories.tenant_id", "vendor_categories.id"],
+            name="fk_vendor_category_links_category",
+        ),
+        Index("ix_vendor_category_links_category", "tenant_id", "category_id"),
+    )
+
+    vendor_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    category_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_by: Mapped[uuid.UUID | None]
+
+
+class VendorContact(TenantEntity):
+    """A person at a vendor (item 34): several per vendor, at most one live primary.
+
+    Personal data: masked for support sessions (D-180), never in AI prompts (D-207), and erased
+    in place on request (Haider Q4): the personal fields blanked, `erased_at` set, audited.
+    """
+
+    __tablename__ = "vendor_contacts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_vendor_contacts_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "vendor_id"],
+            ["vendors.tenant_id", "vendors.id"],
+            name="fk_vendor_contacts_vendor",
+        ),
+        CheckConstraint("notes IS NULL OR length(notes) <= 2000", name="notes_length"),
+        CheckConstraint(
+            "erased_at IS NOT NULL OR coalesce(name, '') <> '' OR coalesce(email, '') <> ''"
+            " OR coalesce(phone, '') <> ''",
+            name="not_empty",
+        ),
+        Index("ix_vendor_contacts_vendor", "tenant_id", "vendor_id"),
+        Index(
+            "uq_vendor_contacts_primary",
+            "tenant_id",
+            "vendor_id",
+            unique=True,
+            postgresql_where="is_primary AND deleted_at IS NULL",
+        ),
+    )
+
+    vendor_id: Mapped[uuid.UUID] = mapped_column()
+    name: Mapped[str | None] = mapped_column(String(120))
+    job_title: Mapped[str | None] = mapped_column(String(120))
+    email: Mapped[str | None] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_primary: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    erased_at: Mapped[datetime | None] = mapped_column()
 
 
 class ContractType(TenantEntity):

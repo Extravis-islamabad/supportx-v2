@@ -1294,9 +1294,15 @@ export const ar: LabelResource = {
   'errors.field.value_too_long': 'هذه القيمة طويلة جدًا.',
   'errors.field.value_too_long_max': 'استخدم {{max_length}} حرفًا كحد أقصى.',
   'errors.field.value_too_short': 'استخدم {{min}} أحرف على الأقل.',
+  'errors.field.vendor_categories_too_many': 'يمكن أن يكون للمورّد {{max}} فئة على الأكثر.',
+  'errors.field.vendor_category_built_in': 'لا يمكن تغيير اسم فئة مدمجة.',
+  'errors.field.vendor_category_inactive': 'هذه الفئة متوقفة عن الاستخدام ولم يعد ممكنًا اختيارها.',
+  'errors.field.vendor_contact_empty': 'أدخل اسمًا أو بريدًا إلكترونيًا أو رقم هاتف.',
   'errors.field.vendor_inactive': 'هذا المورد غير نشط ولا يمكن اختياره.',
   'errors.field.vendor_name_taken': 'يوجد مورد آخر بهذا الاسم.',
   'errors.field.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
+  'errors.field.vendor_owner_not_allowed':
+    'لا يمكن لهذا الشخص رؤية المورّدين، لذا لا يمكنه إدارة مورّد.',
   'errors.field.vendor_support_disabled': 'دعم المورّد متوقف لهذه المؤسسة.',
   'errors.field.view_filter_not_shareable':
     'يُصفّي هذا العرض حسب حقل لا يستطيع بعض الأشخاص رؤيته، لذا يبقى خاصًا فقط. أزِل هذا الشرط لمشاركته.',
@@ -2003,6 +2009,15 @@ export const ar: LabelResource = {
   'errors.user_not_found': 'المستخدم غير موجود.',
   'errors.validation_failed': 'بعض الحقول تحتاج إلى مراجعتك.',
   'errors.value_too_long': 'هذه القيمة طويلة جدًا.',
+  'errors.vendor_category_built_in': 'لا يمكن إزالة فئة مدمجة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_exists': 'توجد فئة بهذا الرمز بالفعل.',
+  'errors.vendor_category_in_use':
+    'لدى {{count}} من المورّدين هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_not_found': 'لم تعد فئة المورّدين هذه موجودة.',
+  'errors.vendor_contact_erased': 'مُحيت البيانات الشخصية لجهة الاتصال هذه، لذا لا يمكن تغييرها.',
+  'errors.vendor_contact_not_found': 'لم تعد جهة الاتصال هذه موجودة.',
+  'errors.vendor_contact_primary_needed': 'اجعل جهة اتصال أخرى هي الرئيسية بدلًا من ذلك.',
+  'errors.vendor_contacts_too_many': 'يمكن أن يكون للمورّد {{max}} جهة اتصال على الأكثر.',
   'errors.vendor_in_use': 'لا تزال سجلات تذكر هذا المورد ({{used}}). اجعله غير نشط بدلًا من ذلك.',
   'errors.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
   'errors.vendor_support_drafts_only':

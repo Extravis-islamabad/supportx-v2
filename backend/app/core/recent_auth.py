@@ -124,6 +124,8 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "POST /api/v1/integrations/mailboxes",
     "PATCH /api/v1/integrations/mailboxes/{mailbox_id}",
     "PUT /api/v1/integrations/connector-settings",
+    # Item 34 (Haider Q4): erasing a vendor contact's personal data cannot be undone.
+    "POST /api/v1/procurement/vendors/{vendor_id}/contacts/{contact_id}/erase",
 )
 
 # Routes that ask only for some changes, so they call `require_recent_auth` in the endpoint
