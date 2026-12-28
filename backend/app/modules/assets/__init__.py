@@ -77,7 +77,14 @@ from app.modules.assets.service.assets import (
 from app.modules.assets.service.assets import cost_centre_count_of as asset_cost_centre_count
 from app.modules.assets.service.bulk_jobs import WHEN_READ_ONLY as BULK_JOBS_READ_ONLY
 from app.modules.assets.service.bulk_jobs import run_asset_bulk_jobs
-from app.modules.assets.service.catalogue import CONFIGURE, DELETE, MANAGE, REINSTATE, VIEW
+from app.modules.assets.service.catalogue import (
+    CONFIGURE,
+    DELETE,
+    MANAGE,
+    REINSTATE,
+    VIEW,
+    type_holds_data,
+)
 from app.modules.assets.service.consumables import (
     DraftPurchaseRequests,
     register_draft_purchase_requests,
@@ -369,6 +376,7 @@ __all__ = [
     "sync_filter_fields",
     "sync_page",
     "syncable_fields",
+    "type_holds_data",
     "unregister_disposal_guard",
     "unregister_draft_purchase_requests",
     "unregister_linked_records",

@@ -497,6 +497,7 @@ describe('console: minimum stock', () => {
       life_cycle_id: null,
       tag_pattern: null,
       ack_required: false,
+      holds_data: null,
       sort: 0,
       version: 1,
     };
