@@ -78,7 +78,7 @@ from app.modules.assets.service.assets import (
 from app.modules.assets.service.catalogue import require_configure
 from app.modules.identity_access import ResourceType, Subject, active_user_ids, scope_filter
 from app.modules.organization import existing_departments, existing_unit_ids
-from app.modules.procurement import vendor_problem
+from app.modules.procurement import DraftOutcome, vendor_problem
 from app.shared.api.filters import ResourceFields
 from app.shared.clock import system_clock
 from app.shared.events import record_event
@@ -99,21 +99,9 @@ RULE_RECORD_TYPE = "asset_stock_rule"
 # --- the draft purchase request port (REQ-AST-035 AC2) ------------------------------------------
 
 
-@dataclass(frozen=True)
-class DraftOutcome:
-    """What became of a low stock's draft purchase order (BID-029; the coordinator, 29 Dec).
-
-    `order_id` is the new draft's, or (created False) the order already open for that stock row;
-    with no order, `reason` is a code the alert shows through `stock_draft_reason.<code>`, never
-    silently: procurement's `stock_draft_not_licensed`, `stock_draft_no_requester`, or assets'
-    `stock_draft_unavailable` when no maker is registered at all.
-    """
-
-    order_id: uuid.UUID | None
-    created: bool
-    reason: str | None = None
-
-
+# BID-029: the outcome type is procurement's (assets imports procurement, never the reverse).
+# Reasons the alert shows through `stock_draft_reason.<code>`, never silently: procurement's
+# not_licensed, no_requester and quantity_out_of_range, or assets' own when no maker is registered.
 NO_DRAFT_MAKER = "stock_draft_unavailable"
 
 

@@ -23,6 +23,7 @@ from app.modules.assets import (
 )
 from app.modules.assets.service.notifications import SOURCE
 from app.modules.assets.service.realtime import CONSUMABLES_CHANGED, ROUTES
+from app.modules.procurement import make_stock_draft
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import LabelRef
 from app.shared.realtime import broadcast
@@ -456,7 +457,10 @@ async def test_035_ac2_the_draft_purchase_order_goes_through_procurements_port(
     assert made.status_code == 201, made.text
     await _allocate(world, batteries, stock, "3")  # 10 → 7: nothing
     unregister_draft_purchase_requests()
-    await _allocate(world, batteries, stock, "3")  # 7 → 4: alert, no maker: a reason
+    try:
+        await _allocate(world, batteries, stock, "3")  # 7 → 4: alert, no maker: a reason
+    finally:
+        register_draft_purchase_requests(make_stock_draft)
     lows = await _events(world, "assets.stock.low")
     assert lows[-1]["payload"]["purchase_order_id"] is None
     assert lows[-1]["payload"]["draft_reason"] == "stock_draft_unavailable"
@@ -468,7 +472,7 @@ async def test_035_ac2_the_draft_purchase_order_goes_through_procurements_port(
         await _receive(world, batteries, "10", a.s1)  # re-arm
         await _allocate(world, batteries, stock, "10")  # 13 → 3: asked once more
     finally:
-        unregister_draft_purchase_requests()
+        register_draft_purchase_requests(make_stock_draft)  # procurement's own, as at import
     assert len(calls) == 2
     first = calls[0]
     assert (first["consumable_id"], str(first["stock_id"])) == (uuid.UUID(batteries["id"]), stock)

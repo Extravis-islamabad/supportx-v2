@@ -79,7 +79,6 @@ from app.modules.assets.service.bulk_jobs import WHEN_READ_ONLY as BULK_JOBS_REA
 from app.modules.assets.service.bulk_jobs import run_asset_bulk_jobs
 from app.modules.assets.service.catalogue import CONFIGURE, DELETE, MANAGE, REINSTATE, VIEW
 from app.modules.assets.service.consumables import (
-    DraftOutcome,
     DraftPurchaseRequests,
     register_draft_purchase_requests,
     unregister_draft_purchase_requests,
@@ -147,6 +146,8 @@ from app.modules.assets.service.valuations import valuation_sweep
 from app.modules.assets.service.views import LIST_SPECS
 from app.modules.organization import register_cost_centre_usage
 from app.modules.procurement import (
+    DraftOutcome,
+    make_stock_draft,
     register_asset_receiver,
     register_consumable_receiver,
     register_item_resolver,
@@ -202,6 +203,8 @@ register_licence_receiver(licence_receiving.receive_from_po)
 # WP-065 (0277): received asset lines make assets; consumable lines raise the stock.
 register_asset_receiver(goods_receiving.receive_assets)
 register_consumable_receiver(goods_receiving.receive_stock)
+# BID-029: a low stock's draft purchase order is procurement's to make.
+register_draft_purchase_requests(make_stock_draft)
 # WP-065 B7 (D-231): a cost centre an asset names can't be removed (organization asks here).
 register_cost_centre_usage(asset_cost_centre_count)
 # WP-065 L2: a cost centre a software licence names can't be removed either.
