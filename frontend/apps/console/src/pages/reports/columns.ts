@@ -11,6 +11,7 @@ export const RECORD_ROUTES: Record<string, string> = {
   problems: 'problems',
   'service-requests': 'requests',
   assets: 'assets',
+  cmdb: 'cmdb',
 };
 
 export type ColumnGroup = 'record' | 'people' | 'dates' | 'custom';

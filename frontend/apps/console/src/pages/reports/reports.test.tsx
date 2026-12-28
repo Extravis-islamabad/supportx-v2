@@ -733,6 +733,47 @@ describe('Reports', () => {
       }
     });
 
+    it('a CMDB report drills down to the CI list with the row filter (lane B find, 12-28)', async () => {
+      const ci = { ...fakeIncident({ display_id: 'CI-4', subject: '' }), name: 'Core switch' };
+      const fake = api({
+        me: fakeSession(),
+        routes: routes({
+          'POST /api/v1/reports/run': { body: { ...RESULT, list_path: 'cmdb' } },
+          'GET /api/v1/cmdb/cis': {
+            body: { ...EMPTY_LIST, items: [ci], estimated_total: 8 },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      fireEvent.click(within(table).getByText('P1 – Critical'));
+      const link = await screen.findByRole('link', { name: /Core switch/ });
+      expect(link.getAttribute('href')).toBe(`/cmdb/${ci.id}`);
+      const drill = listCalls(fake, '/api/v1/cmdb/cis').at(-1);
+      expect(JSON.parse(drill?.url.searchParams.get('filter') ?? 'null')).toEqual(
+        RESULT.rows[0]?.drill,
+      );
+      expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
+    });
+
+    it('a list the drawer cannot open says so and never opens incidents', async () => {
+      const fake = api({
+        me: fakeSession(),
+        routes: routes({
+          'POST /api/v1/reports/run': {
+            body: { ...RESULT, list_path: 'some/other-list' },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      fireEvent.click(within(table).getByText('P1 – Critical'));
+      expect((await screen.findByTestId('report-drill-unavailable')).textContent).toBe(
+        'These records cannot be listed from this chart yet.',
+      );
+      expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
+    });
+
     it('an asset money bucket says it cannot list yet, never a failed request', async () => {
       const money = {
         ...RESULT,
