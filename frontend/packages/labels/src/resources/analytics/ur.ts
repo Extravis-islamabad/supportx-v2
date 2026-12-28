@@ -536,6 +536,9 @@ export const ur: LabelResource = {
   'report.assets_by_product_type': 'پروڈکٹ کی قسم کے مطابق اثاثے',
   'report.assets_by_product_type.description':
     'ہر وہ اثاثہ جو آپ دیکھ سکتے ہیں، اس کی پروڈکٹ کی قسم کے مطابق۔',
+  'report.assets_by_site': 'سائٹ کے مطابق اثاثے',
+  'report.assets_by_site.description':
+    'ہر وہ اثاثہ جو آپ دیکھ سکتے ہیں، اس سائٹ کے مطابق جہاں وہ ہے۔',
   'report.assets_by_state': 'حالت کے مطابق اثاثے',
   'report.assets_by_state.description': 'ہر وہ اثاثہ جو آپ دیکھ سکتے ہیں، اس کی حالت کے مطابق۔',
   'report.assets_total_cost_of_ownership': 'ملکیت کی کل لاگت',
@@ -898,6 +901,8 @@ export const ur: LabelResource = {
   'report_field.tag': 'اثاثے کا ٹیگ',
   'report_field.technician_cost': 'ٹیکنیشن کی لاگت',
   'report_field.total_cost': 'ملکیت کی کل لاگت',
+  'report_field.type_category': 'قسم کا زمرہ',
+  'report_field.type_kind': 'قسم کی نوعیت',
   'report_field.updated_at': 'آخری تبدیلی',
   'report_field.updated_by': 'آخری تبدیلی کرنے والا',
   'report_field.vendor_id': 'وینڈر',

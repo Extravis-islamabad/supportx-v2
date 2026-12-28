@@ -427,6 +427,15 @@ WARRANTY_DAYS = 90
 # Assets (lane B's reporting source, #310): what is held, of what kind, its warranty and its age.
 BUILTIN_REPORTS += (
     _of("asset", ASSETS, "assets_by_state", group_by=[{"field": "state_id"}], chart="doughnut"),
+    # BID-054: hardware by the site it is at (no site: "No site").
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_site",
+        group_by=[{"field": "site_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
     _of(
         "asset",
         ASSETS,

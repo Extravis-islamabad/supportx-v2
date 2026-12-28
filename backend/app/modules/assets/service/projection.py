@@ -143,6 +143,9 @@ TYPE_TREE_TABLE = sa.table(
     sa.column("tenant_id", sa.Uuid()),
     sa.column("id", sa.Uuid()),
     sa.column("parent_id", sa.Uuid()),
+    # BID-054 (placeholder 9054): the type's category (IT / non-IT) and kind, as codes.
+    sa.column("category", sa.String()),
+    sa.column("kind", sa.String()),
 )
 # The base tables the list's predicate reads, and the views the projection reads instead.
 TARGETS: Mapping[Table, FromClause] = {

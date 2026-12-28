@@ -99,6 +99,7 @@ async def test_the_asset_built_ins_run_and_name_their_values_in_the_reader_s_lan
         "assets_by_product_type",
         "assets_warranty_ending",
         "assets_by_age",
+        "assets_by_site",  # BID-054
     ):
         report = BUILTIN[code]
         ran = await world.call(
@@ -115,6 +116,53 @@ async def test_the_asset_built_ins_run_and_name_their_values_in_the_reader_s_lan
             keys = {row["keys"][0] for row in body["rows"]}
             assert keys
             assert set(body["names"]["state_id"]) == keys  # every state named, none as an id
+
+
+async def test_bid054_assets_by_site_and_by_type_category_and_kind(world: World) -> None:
+    """BID-054: "Assets by site" counts each site's assets; the type's category and kind group.
+
+    Both run as the reporting role (/reports/run), which reads the type only through its tree
+    view: 9054 gives the view the category and kind. Codes are labelled by their prefix.
+    """
+    from tests.db.test_incidents_api import CONSOLE  # noqa: PLC0415 - this test only
+
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    laptop = await _product(world, a, "laptop", f"Sited laptop {tag}")
+    for site in (a.s1, a.s1, a.s2):
+        body = {"name": f"Sited {tag}", "product_id": laptop, "site_id": str(site)}
+        assert (await _add(world, a, body)).status_code == 201
+
+    async def run(group_by: list[dict[str, str]], language: str = "en") -> dict[str, Any]:
+        definition = {
+            "entity": "asset",
+            "group_by": group_by,
+            "measures": ["count"],
+            "filter": {"field": "product_id", "op": "eq", "value": laptop},
+        }
+        ran = await world.call(
+            "POST",
+            "/reports/run",
+            a,
+            a.admin,
+            json={"definition": definition, "language": language},
+            headers=CONSOLE,
+        )
+        assert ran.status_code == 200, ran.text
+        result: dict[str, Any] = ran.json()
+        return result
+
+    by_site = await run([{"field": "site_id"}])
+    counts = {row["keys"][0]: row["values"][0] for row in by_site["rows"]}
+    assert counts == {str(a.s1): 2, str(a.s2): 1}
+    by_type = await run([{"field": "type_category"}, {"field": "type_kind"}])
+    assert {tuple(row["keys"]) for row in by_type["rows"]} == {("it", "asset")}
+    # Codes reach the screen through their labels: the groups say which prefix names them.
+    prefixes = {g["field"]: (g["kind"], g["label_prefix"]) for g in by_type["groups"]}
+    assert prefixes == {
+        "type_category": ("code", "asset_type_category"),
+        "type_kind": ("code", "asset_type_kind"),
+    }
 
 
 # --- custom fields in the list's export (REQ-AST-004 AC3) ------------------------------------

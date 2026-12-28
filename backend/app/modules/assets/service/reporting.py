@@ -22,6 +22,7 @@ from sqlalchemy import FromClause, Table, column, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import metadata
+from app.modules.assets.domain.catalogue import AssetTypeCategory, AssetTypeKind
 from app.modules.assets.infra.models import (
     Asset,
     AssetProduct,
@@ -65,6 +66,9 @@ DIMENSIONS: Mapping[str, Dimension] = {
     # WP-065 B7 (D-231): the organization's cost centre, and through it the financial owner.
     "cost_centre_id": Dimension(_D.REFERENCE, reference="cost_centre"),
     "financial_owner_id": Dimension(_D.REFERENCE, reference="user"),
+    # BID-054: the product type's category (IT / non-IT, D-141) and kind, as labelled codes.
+    "type_category": Dimension(_D.CODE, label_prefix="asset_type_category"),
+    "type_kind": Dimension(_D.CODE, label_prefix="asset_type_kind"),
 }
 # The financial owner is the cost centre's (organization's): reports read it through its
 # report view (ADR-056; the reporting role's grant), never the table. Reports only: the list,
@@ -76,6 +80,23 @@ REPORT_ONLY_FIELDS = {
         .where(_COST_CENTRE_VIEW.c.id == Asset.cost_centre_id)
         .scalar_subquery(),
         FieldType.UUID,
+    ),
+    # BID-054: the type's, read through its tree view (9054 adds the columns): the reporting
+    # role may not read asset_product_types, and the table swap reaches the list's predicate
+    # only, not a field's own subquery. The app reads the view too (0234's grant).
+    "type_category": FilterField(
+        select(TYPE_TREE_TABLE.c.category)
+        .where(TYPE_TREE_TABLE.c.id == Asset.product_type_id)
+        .scalar_subquery(),
+        FieldType.ENUM,
+        values=frozenset(c.value for c in AssetTypeCategory),
+    ),
+    "type_kind": FilterField(
+        select(TYPE_TREE_TABLE.c.kind)
+        .where(TYPE_TREE_TABLE.c.id == Asset.product_type_id)
+        .scalar_subquery(),
+        FieldType.ENUM,
+        values=frozenset(k.value for k in AssetTypeKind),
     ),
 }
 # Money (REQ-AST-036, 037), for those who may see it (`assets.view_financials`) only: each
