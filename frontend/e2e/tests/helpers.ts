@@ -102,8 +102,24 @@ export async function expectAccessible(
   label: string,
   { exclude }: { exclude?: string } = {},
 ): Promise<void> {
-  // Ant Design animates colour changes (~0.3 s); measure contrast after they settle.
+  // Ant Design animates colour changes (~0.3 s); measure contrast after they settle. A fixed wait
+  // alone was too short under CI load (branding-admin BUG-04 failed once mid-transition, passing on
+  // retry): also wait until no finite animation or transition is still running. Endless ones (a
+  // spinner) never finish, so they are left out; a bound keeps a stuck page from hanging the scan.
   await page.waitForTimeout(600);
+  await page
+    .waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (a) =>
+              a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+          ),
+      undefined,
+      { timeout: 5_000 },
+    )
+    .catch(() => undefined); // still animating after 5 s: scan anyway, as before
   // Toasts are left out of the scan, not waited for: one can arrive (a notification, seconds late
   // in CI) or start fading at any moment, and a half-transparent toast fails on contrast (lane C,
   // automation.spec). Their own accessibility is checked by expectToastsAccessible
