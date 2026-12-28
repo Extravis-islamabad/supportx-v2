@@ -1087,7 +1087,7 @@ export const en = {
     'Change a draft and its lines, submit it, mark it ordered and close it.',
   'permission.purchase_orders.match_invoices': 'Accept or dispute invoices',
   'permission.purchase_orders.match_invoices.description':
-    "Decide invoices that don't match their purchase order: accept the differences or send them back to the vendor, always with a reason. Never an invoice you entered yourself.",
+    "Decide invoices that don't match their purchase order: accept the differences or send them back to the vendor, always with a reason. Never an invoice you entered or last changed yourself.",
   'permission.purchase_orders.receive': 'Receive goods against purchase orders',
   'permission.purchase_orders.receive.description':
     'Record deliveries against ordered purchase orders: quantities, serial numbers and the site. Software lines become licences.',

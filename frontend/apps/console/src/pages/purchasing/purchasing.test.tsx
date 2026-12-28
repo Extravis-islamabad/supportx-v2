@@ -715,4 +715,75 @@ describe('The order page looks finished (VMQA-61) and warns before receiving (VM
       0,
     );
   });
+
+  it('an asset-only delivery from a mixed order needs no site (lane C, #1104)', async () => {
+    const CABLES = 'a0000000-0000-7000-8000-0000000000d9';
+    const ordered = {
+      ...order,
+      status: 'ordered',
+      deliver_site_id: null,
+      lines: [
+        { ...line, kind: 'asset', makes_records: true },
+        {
+          ...line,
+          id: CABLES,
+          position: 2,
+          kind: 'consumable',
+          item_text: 'HDMI cable',
+          product_id: CABLES,
+          makes_records: true,
+        },
+      ],
+      actions: order.actions.map((a) => ({ ...a, allowed: false })),
+    };
+    const fake = consoleApi({
+      me: fakeSession(
+        { roles: ['tenant_admin'] },
+        { permissions: [...fakePermissions('tenant_admin'), ...grants(['view', 'receive'])] },
+      ),
+      routes: {
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: ordered,
+          headers: { ETag: '"4"' },
+        },
+        'GET /api/v1/units': { body: { items: [], next_cursor: null, has_more: false } },
+        [`POST /api/v1/procurement/purchase-orders/${ORDER}/receipts`]: {
+          status: 201,
+          body: {
+            receipt: {
+              id: 'a0000000-0000-7000-8000-0000000000e2',
+              display_id: 'RCV-8',
+              received_by: REQUESTER,
+              received_at: new Date().toISOString(),
+              note: null,
+              site_id: null,
+              lines: [],
+            },
+            order: ordered,
+            lines: [],
+          },
+        },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-receive'));
+    const dialog = await screen.findByTestId('purchase-order-receive-dialog');
+    // None of the cables this time: only the laptops come in.
+    const cables = within(dialog).getAllByTestId('purchase-order-receive-quantity')[1];
+    if (cables === undefined) throw new Error('the cables line has no quantity input');
+    fireEvent.change(cables, { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
+    await waitFor(() => {
+      expect(
+        fake.find('POST', `/api/v1/procurement/purchase-orders/${ORDER}/receipts`),
+      ).toHaveLength(1);
+    });
+    expect(
+      screen.queryByText(
+        "Choose where the goods arrived: consumables are added to that site's stock.",
+      ),
+    ).toBeNull();
+  });
 });

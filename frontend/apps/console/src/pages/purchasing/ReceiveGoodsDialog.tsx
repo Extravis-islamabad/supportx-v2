@@ -66,9 +66,14 @@ export function ReceiveGoodsDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const orderLines = useMemo(() => order.lines ?? [], [order.lines]);
   const waiting = useMemo(() => waitingLines(orderLines), [orderLines]);
-  // Stock rises at a site, so a delivery with a consumable needs one (the server's
-  // receipt_site_required); otherwise the site is optional (Haider 12-27: say which).
-  const needsSite = waiting.some((line) => line.kind === 'consumable');
+  // Stock rises at a site, so a delivery that takes a consumable in needs one (the server's
+  // receipt_site_required); otherwise the site is optional (Haider 12-27: say which). Only the
+  // consumable lines received in THIS delivery count, as on the server (lane C's #1104 note):
+  // an asset-only delivery from a mixed order never asks for a site.
+  const typed = Form.useWatch('lines', form) as Draft['lines'] | undefined;
+  const needsSite = waiting.some(
+    (line) => line.kind === 'consumable' && (typed?.[line.id]?.quantity ?? open(line)) > 0,
+  );
   const initial: Draft = {
     lines: Object.fromEntries(waiting.map((l) => [l.id, { quantity: open(l), serials: '' }])),
     site_id: order.deliver_site_id ?? null,

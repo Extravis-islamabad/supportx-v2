@@ -132,6 +132,7 @@ export const ur: LabelResource = {
   'dev_sign_in.app_console': 'کنسول',
   'dev_sign_in.app_portal': 'پورٹل',
   'dev_sign_in.as': '{{persona}} کے طور پر سائن اِن کریں',
+  'dev_sign_in.note': 'صرف ڈیمو اور ٹیسٹ ماحول کے لیے۔',
   'dev_sign_in.reason.account_locked':
     'ناکام کوششوں کے بعد Keycloak نے یہ اکاؤنٹ چند منٹ کے لیے مقفل کر دیا ہے۔',
   'dev_sign_in.reason.credentials_refused':
@@ -148,8 +149,7 @@ export const ur: LabelResource = {
     'ہم نے {{email}} کو دو مرحلہ سائن اِن سیٹ اپ کرنے کا لنک ای میل کیا ہے۔ اسے 15 منٹ کے اندر مقامی میل کیچر (Mailpit) میں کھولیں۔',
   'dev_sign_in.title': 'ڈیمو سائن اِن',
   'dev_sign_in.unavailable':
-    'یہ فوری سائن اِن یہاں دستیاب نہیں۔ یہ صرف مقامی ڈیولپمنٹ اسٹیک پر make dev-quick-sign-in کے ساتھ کام کرتا ہے۔',
-  'dev_sign_in.warning': 'صرف ڈیمو اور ٹیسٹ ماحول کے لیے۔',
+    'ڈیمو سائن اِن یہاں دستیاب نہیں۔ پہلے اسے اس ادارے کے لیے فعال کرنا ہوگا۔',
   'entitlement_reason.expired': 'لائسنس یا سبسکرپشن کی میعاد ختم ہو گئی ہے۔',
   'entitlement_reason.licence_binding':
     'اس انسٹالیشن کے لائسنس کی وابستگی کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ لائسنس دوبارہ جاری کروانے کے لیے Extravis سے رابطہ کریں۔',
