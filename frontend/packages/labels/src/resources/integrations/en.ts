@@ -192,9 +192,15 @@ export const en = {
   'ldap_directories.bind_dn': 'Bind account',
   'ldap_directories.bind_dn_hint':
     'A read-only account, such as CN=svc-supportx,OU=Service,DC=example,DC=com.',
+  // VMQA-70 (BID-061): the directory's last people run, never a false success
+  'ldap_directories.bind_hint': 'Check the bind account, then enter its password again with Edit.',
   'ldap_directories.bind_password': 'Bind password',
+  'ldap_directories.certificate_hint':
+    "Add the certificate of the authority that signed the directory's certificate under Admin › Integrations › Trusted certificates, then ask your operator to run “trust apply”.",
   'ldap_directories.changed_minutes': 'Check for changes every (minutes)',
   'ldap_directories.connection': 'Identity service',
+  'ldap_directories.connection_hint':
+    'Check the server, port and protection, and that the identity service can reach the directory on the network.',
   'ldap_directories.department_from': 'Department attribute',
   'ldap_directories.edit': 'Change AD/LDAP directory',
   'ldap_directories.enabled': 'Connected',
@@ -205,8 +211,10 @@ export const en = {
   'ldap_directories.host_hint': 'Host name or IP address of a domain controller or LDAP server.',
   'ldap_directories.intro':
     'Connect an on-premises Active Directory or LDAP directory. People sign in with their directory password, and SupportX keeps them as the directory says. A connected directory is asked about any username that has no SupportX account on this installation, so connect only a directory you trust with every sign-in here.',
+  'ldap_directories.last_synced': 'Last read {{when}}',
   'ldap_directories.name': 'Name',
   'ldap_directories.none': 'No AD/LDAP directory connected',
+  'ldap_directories.open_trusted_certificates': 'Open Trusted certificates',
   'ldap_directories.password_kept': 'Leave empty to keep the stored password',
   'ldap_directories.plain_warning':
     "Passwords and people's details would cross the network unencrypted.",
@@ -216,6 +224,9 @@ export const en = {
   'ldap_directories.remove_title': 'Disconnect {{name}}?',
   'ldap_directories.security': 'Protection',
   'ldap_directories.site_from': 'Site attribute',
+  'ldap_directories.sync': 'Directory sync',
+  'ldap_directories.sync_failed': 'Failing',
+  'ldap_directories.sync_never': 'Not read yet',
   'ldap_directories.title': 'AD/LDAP',
   'ldap_directories.user_filter': 'Who is brought over (optional)',
   'ldap_directories.user_filter_hint':

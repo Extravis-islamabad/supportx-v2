@@ -184,6 +184,11 @@ class Settings(BaseSettings):
     # the secret to the consumers worker alone, and only where LDAP is on (never on SaaS).
     keycloak_federation_client_id: str = "supportx-federation"
     keycloak_federation_client_secret: SecretStr | None = None
+    # Whether AD/LDAP federation is on for this installation, without the secret: the API pod
+    # checks it when an admin adds or changes a directory (BID-061, VMQA-70); the consumers worker
+    # alone holds the manage-realm secret and does the Keycloak writes. The chart sets it from
+    # `directory.ldap.enabled` (never on SaaS). The dev stack has the secret, which also counts.
+    directory_ldap_enabled: bool = False
     # The sign-in log's import of Keycloak's login events (WP-057 S1b): `supportx-events`,
     # view-events only; the chart gives the secret to the consumers worker alone. None: no import
     # (the BFF's own entries are still written).

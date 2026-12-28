@@ -1659,6 +1659,11 @@ export const ur: LabelResource = {
   'errors.last_tenant_admin': 'ادارے میں کم از کم ایک ادارہ منتظم ہونا ضروری ہے۔',
   'errors.ldap_attribute_invalid': 'ڈائریکٹری خصوصیت کا نام درج کریں: حروف، ہندسے اور خط فاصل۔',
   'errors.ldap_bind_password_missing': 'کوئی بائنڈ پاس ورڈ محفوظ نہیں ہے۔ اسے دوبارہ درج کریں۔',
+  // VMQA-70 (BID-061): why Keycloak could not read an AD/LDAP directory
+  'errors.ldap_bind_refused': 'ڈائریکٹری نے بائنڈ اکاؤنٹ یا اس کا پاس ورڈ مسترد کر دیا۔',
+  'errors.ldap_certificate_untrusted':
+    'شناختی سروس ڈائریکٹری کے سرٹیفکیٹ پر بھروسا نہیں کرتی، اس لیے LDAPS پر رابطہ نہیں ہو سکا۔',
+  'errors.ldap_connection_failed': 'شناختی سروس ڈائریکٹری سے رابطہ نہیں کر سکی۔',
   'errors.ldap_dn_invalid': 'ایک ممتاز نام درج کریں، جیسے OU=People,DC=example,DC=com۔',
   'errors.ldap_federation_keycloak_unavailable':
     'شناختی سروس نے جواب نہیں دیا۔ واپس آنے پر ڈائریکٹری جوڑ دی جائے گی۔',
@@ -1671,8 +1676,11 @@ export const ur: LabelResource = {
   'errors.ldap_filter_invalid': 'قوسین میں LDAP فلٹر درج کریں، جیسے (objectClass=person)۔',
   // WP-040 AD/LDAP (D-130)
   'errors.ldap_host_invalid': 'ڈائریکٹری سرور کا نام یا IP پتہ درج کریں، ldap:// یا راستے کے بغیر۔',
+  'errors.ldap_no_people_found':
+    'ڈائریکٹری نے کوئی شخص نہیں لوٹایا، اس لیے کسی کو تبدیل نہیں کیا گیا۔ لوگوں کی جگہ اور فلٹر چیک کریں۔',
   'errors.ldap_single_tenant_only':
     'AD/LDAP ڈائریکٹریز صرف اس تنصیب پر جوڑی جا سکتی ہیں جو ایک ادارے کے لیے ہو۔',
+  'errors.ldap_sync_failed': 'شناختی سروس ڈائریکٹری سے کسی کو نہیں لا سکی۔',
   'errors.legal_hold_not_set': 'اس فرد پر قانونی روک نہیں ہے۔',
   'errors.lifecycle_draft_exists':
     'اس لائف سائیکل کا مسودہ پہلے سے موجود ہے۔ اسے کھولیں یا پہلے ختم کریں۔',

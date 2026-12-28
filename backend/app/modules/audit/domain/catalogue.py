@@ -410,6 +410,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("directory.federation_applied", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_failed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_removed", AuditCategory.CONFIGURATION, "integrations"),
+    # VMQA-70: an AD/LDAP people run began failing (once per change of reason, never per run).
+    ("directory.sync_failed", AuditCategory.CONFIGURATION, "integrations"),
     ("connector_settings.changed", AuditCategory.CONFIGURATION, "integrations"),  # D-041
     # MonetX connections and topology imports (WP-053 S6).
     ("monitoring.connection_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),

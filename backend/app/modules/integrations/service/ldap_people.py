@@ -20,10 +20,12 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
+from app.modules.audit import WORKER, record
 from app.modules.identity_access import (
     FederationFailed,
     FederationNotInstalled,
     TenantSessionEnder,
+    check_ldap_federation,
     federated_users,
     worker_session_ender,
 )
@@ -33,13 +35,19 @@ from app.modules.integrations.domain.ldap import from_keycloak
 from app.modules.integrations.infra.graph_directory import DirectoryUnavailableError
 from app.modules.integrations.infra.models import DirectoryConnector, DirectoryPersonLink
 from app.modules.integrations.service import identities
+from app.modules.integrations.service.directories import announce_directory
 from app.modules.integrations.service.directory_sync import (
     CONNECTOR_KIND,
     _Config,
     _finish,
     _Sync,
 )
-from app.modules.integrations.service.ldap_directories import APPLIED, LDAP, ldap_settings
+from app.modules.integrations.service.ldap_directories import (
+    APPLIED,
+    LDAP,
+    last_run_error,
+    ldap_settings,
+)
 
 log = get_logger(__name__)
 
@@ -98,7 +106,12 @@ async def sync_ldap_people(
     started = datetime.now(UTC)
     sync = _Sync(database, tenant, config, end_sessions)
     error: DirectoryUnavailableError | None = None
+    previous = await _last_error(database, tenant, config)
     try:
+        # VMQA-70: Keycloak's own LDAP test first. Keycloak imports on its own schedule and says
+        # nothing when it can't reach the directory (an untrusted certificate shows only in its
+        # log), so without this an unreachable directory reads as a run that found nobody.
+        await check_ldap_federation(settings, component_id)
         users = await federated_users(settings, component_id)
     except (FederationFailed, FederationNotInstalled) as exc:
         users, error = [], DirectoryUnavailableError(exc.code)
@@ -124,7 +137,45 @@ async def sync_ldap_people(
         links=(None, None),
         error=error,
     )
+    await _record_change(database, tenant, config, previous, error)
     return sync.run.result()
+
+
+async def _last_error(database: Database, tenant: uuid.UUID, config: _Config) -> str | None:
+    """The code of the directory's last run when it failed, else None."""
+    async with database.tenant_session(TenantContext(tenant, config.identity)) as session:
+        return await last_run_error(session, config.id)
+
+
+async def _record_change(
+    database: Database,
+    tenant: uuid.UUID,
+    config: _Config,
+    previous: str | None,
+    error: DirectoryUnavailableError | None,
+) -> None:
+    """When the run's outcome changed: audit a new failure, and tell the page (live).
+
+    Once per change, never per run: a directory down for a day is one entry, not 288.
+    """
+    code = None if error is None else error.code
+    if code == previous:
+        return
+    async with database.tenant_session(TenantContext(tenant, config.identity)) as session:
+        row = await session.get(DirectoryConnector, config.id)
+        if row is None:
+            return
+        if code is not None:
+            await record(
+                session,
+                action_code="directory.sync_failed",
+                facts=WORKER,
+                reason_code=code,
+                object_type="directory_connector",
+                object_id=row.id,
+                details={"source": "ldap"},
+            )
+        await announce_directory(session, row, "synced")
 
 
 async def ldap_people_schedule(database: Database, settings: Settings) -> None:

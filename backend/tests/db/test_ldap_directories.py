@@ -349,6 +349,11 @@ async def test_the_api_refuses_plain_unless_chosen_and_records_the_choice(world:
 # --- the people Keycloak imported -----------------------------------------------------------------
 
 
+async def _passes(settings: object, component_id: str) -> None:
+    """Keycloak's LDAP test passes (VMQA-70)."""
+    del settings, component_id
+
+
 def _kc_user(n: int, *, enabled: bool = True) -> dict[str, Any]:  # Any: Keycloak's JSON
     return {
         "id": f"kc-{n}",
@@ -383,6 +388,7 @@ async def test_people_follow_the_directory_and_leavers_leave(
         return list(answer)
 
     monkeypatch.setattr(ldap_people, "federated_users", users)
+    monkeypatch.setattr(ldap_people, "check_ldap_federation", _passes)
 
     async def run() -> Any:  # noqa: ANN401 - RunCounts
         return await ldap_people.sync_ldap_people(
@@ -411,3 +417,82 @@ async def test_people_follow_the_directory_and_leavers_leave(
         view.row.id,
     )
     assert skips[0]["error_code"] == "ldap_no_people_found"
+
+
+@pytest.mark.usefixtures("licensed")
+async def test_vmqa70_a_directory_keycloak_cannot_reach_is_never_a_success(
+    world: World, keycloak: FakeKeycloak, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BID-061: Keycloak's LDAP test fails, so no people are read, the run fails with our code,
+    the page's API answer says why (never "0 imported"), and the audit has one entry per change."""
+    del keycloak
+    view = await _create(world)
+    await _apply(world, view.row.id)
+    outcome: list[str | None] = ["ldap_certificate_untrusted"]
+    read: list[str] = []
+
+    async def check(settings: object, component_id: str) -> None:
+        del settings
+        if outcome[0] is not None:
+            raise FederationFailed(outcome[0])
+        assert component_id
+
+    async def users(settings: object, component_id: str) -> list[dict[str, Any]]:
+        del settings
+        read.append(component_id)
+        return [_kc_user(1)]
+
+    monkeypatch.setattr(ldap_people, "check_ldap_federation", check)
+    monkeypatch.setattr(ldap_people, "federated_users", users)
+
+    async def run() -> Any:  # noqa: ANN401 - RunCounts
+        return await ldap_people.sync_ldap_people(
+            world.app.state.db, world.app.state.settings, world.a.tenant, view.row.id
+        )
+
+    async def shown() -> dict[str, Any]:  # Any: the directory page's JSON
+        found = await world.call("GET", f"{API}/{view.row.id}", world.a, world.a.admin)
+        assert found.status_code == 200, found.text
+        listed = await world.call("GET", API, world.a, world.a.admin)
+        assert [d["sync_error"] for d in listed.json()] == [found.json()["sync_error"]]
+        body: dict[str, Any] = found.json()
+        return body
+
+    async def failures() -> list[str | None]:
+        rows = await world.sql(
+            "SELECT reason_code FROM audit_entries WHERE tenant_id = $1"
+            " AND action = 'directory.sync_failed' AND object_id = $2 ORDER BY occurred_at",
+            world.a.tenant,
+            str(view.row.id),
+        )
+        return [r["reason_code"] for r in rows]
+
+    first = await run()
+    assert read == []  # the test failed: Keycloak's people were never read
+    assert first.created == 0
+    page = await shown()
+    assert page["sync_error"] == "ldap_certificate_untrusted"
+    assert page["last_synced_at"] is None  # never a success
+    assert await failures() == ["ldap_certificate_untrusted"]
+    runs = await world.sql(
+        "SELECT ok, error_code FROM connector_runs WHERE instance_id = $1"
+        " ORDER BY started_at DESC LIMIT 1",
+        view.row.id,
+    )
+    assert (runs[0]["ok"], runs[0]["error_code"]) == (False, "ldap_certificate_untrusted")
+
+    await run()  # still failing for the same reason: one audit entry, not one per run
+    assert await failures() == ["ldap_certificate_untrusted"]
+
+    outcome[0] = "ldap_bind_refused"  # a new reason is a new entry
+    await run()
+    assert (await shown())["sync_error"] == "ldap_bind_refused"
+    assert await failures() == ["ldap_certificate_untrusted", "ldap_bind_refused"]
+
+    outcome[0] = None  # fixed: people are read and the page says when
+    await run()
+    assert len(read) == 1
+    page = await shown()
+    assert page["sync_error"] is None
+    assert page["last_synced_at"] is not None
+    assert len(await failures()) == 2

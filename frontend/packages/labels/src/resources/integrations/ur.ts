@@ -196,9 +196,16 @@ export const ur: LabelResource = {
   'ldap_directories.bind_dn': 'بائنڈ اکاؤنٹ',
   'ldap_directories.bind_dn_hint':
     'صرف پڑھنے والا اکاؤنٹ، جیسے CN=svc-supportx,OU=Service,DC=example,DC=com۔',
+  // VMQA-70 (BID-061): the directory's last people run, never a false success
+  'ldap_directories.bind_hint':
+    'بائنڈ اکاؤنٹ چیک کریں، پھر «ترمیم» سے اس کا پاس ورڈ دوبارہ درج کریں۔',
   'ldap_directories.bind_password': 'بائنڈ پاس ورڈ',
+  'ldap_directories.certificate_hint':
+    'ڈائریکٹری کے سرٹیفکیٹ پر دستخط کرنے والی اتھارٹی کا سرٹیفکیٹ ایڈمن › انٹیگریشنز › قابلِ بھروسا سرٹیفکیٹ میں شامل کریں، پھر اپنے آپریٹر سے «trust apply» چلانے کو کہیں۔',
   'ldap_directories.changed_minutes': 'تبدیلیاں ہر (منٹ) میں چیک کریں',
   'ldap_directories.connection': 'شناختی سروس',
+  'ldap_directories.connection_hint':
+    'سرور، پورٹ اور تحفظ چیک کریں، اور یہ کہ شناختی سروس نیٹ ورک پر ڈائریکٹری تک پہنچ سکتی ہے۔',
   'ldap_directories.department_from': 'شعبے کی خصوصیت',
   'ldap_directories.edit': 'AD/LDAP ڈائریکٹری تبدیل کریں',
   'ldap_directories.enabled': 'جڑی ہوئی',
@@ -209,8 +216,10 @@ export const ur: LabelResource = {
   'ldap_directories.host_hint': 'ڈومین کنٹرولر یا LDAP سرور کا نام یا IP پتہ۔',
   'ldap_directories.intro':
     'آن پریمسس Active Directory یا LDAP ڈائریکٹری جوڑیں۔ لوگ اپنی ڈائریکٹری کے پاس ورڈ سے سائن ان کرتے ہیں، اور SupportX انہیں ڈائریکٹری کے مطابق رکھتا ہے۔ جڑی ہوئی ڈائریکٹری سے ہر اس صارف نام کے بارے میں پوچھا جاتا ہے جس کا اس انسٹالیشن پر SupportX اکاؤنٹ نہیں، اس لیے صرف وہی ڈائریکٹری جوڑیں جس پر آپ یہاں ہر سائن اِن کے لیے بھروسا کرتے ہیں۔',
+  'ldap_directories.last_synced': 'آخری بار پڑھا گیا {{when}}',
   'ldap_directories.name': 'نام',
   'ldap_directories.none': 'کوئی AD/LDAP ڈائریکٹری جڑی نہیں',
+  'ldap_directories.open_trusted_certificates': 'قابلِ بھروسا سرٹیفکیٹ کھولیں',
   'ldap_directories.password_kept': 'محفوظ پاس ورڈ رکھنے کے لیے خالی چھوڑیں',
   'ldap_directories.plain_warning':
     'پاس ورڈ اور لوگوں کی تفصیلات نیٹ ورک پر بغیر انکرپشن کے جائیں گی۔',
@@ -220,6 +229,9 @@ export const ur: LabelResource = {
   'ldap_directories.remove_title': '{{name}} الگ کریں؟',
   'ldap_directories.security': 'تحفظ',
   'ldap_directories.site_from': 'سائٹ کی خصوصیت',
+  'ldap_directories.sync': 'ڈائریکٹری سنک',
+  'ldap_directories.sync_failed': 'ناکام ہو رہا ہے',
+  'ldap_directories.sync_never': 'ابھی پڑھا نہیں گیا',
   'ldap_directories.title': 'AD/LDAP',
   'ldap_directories.user_filter': 'کون لایا جائے (اختیاری)',
   'ldap_directories.user_filter_hint':

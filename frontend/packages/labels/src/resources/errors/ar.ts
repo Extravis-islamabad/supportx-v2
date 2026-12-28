@@ -1541,6 +1541,11 @@ export const ar: LabelResource = {
   'errors.last_tenant_admin': 'يجب أن يبقى في المؤسسة مسؤول واحد على الأقل.',
   'errors.ldap_attribute_invalid': 'أدخل اسم سمة في الدليل: أحرف وأرقام وشرطات.',
   'errors.ldap_bind_password_missing': 'لا توجد كلمة مرور ربط محفوظة. أدخلها مرة أخرى.',
+  // VMQA-70 (BID-061): why Keycloak could not read an AD/LDAP directory
+  'errors.ldap_bind_refused': 'رفض الدليل حساب الربط أو كلمة مروره.',
+  'errors.ldap_certificate_untrusted':
+    'لا تثق خدمة الهوية بشهادة الدليل، لذا تعذّر الاتصال عبر LDAPS.',
+  'errors.ldap_connection_failed': 'تعذّر على خدمة الهوية الاتصال بالدليل.',
   'errors.ldap_dn_invalid': 'أدخل اسمًا مميزًا مثل OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable': 'لم تستجب خدمة الهوية. سيُربط الدليل عند عودتها.',
   'errors.ldap_federation_not_applied':
@@ -1552,7 +1557,10 @@ export const ar: LabelResource = {
   'errors.ldap_filter_invalid': 'أدخل عامل تصفية LDAP بين قوسين، مثل (objectClass=person).',
   // WP-040 AD/LDAP (D-130)
   'errors.ldap_host_invalid': 'أدخل اسم خادم الدليل أو عنوان IP الخاص به، دون ldap:// أو مسار.',
+  'errors.ldap_no_people_found':
+    'لم يُرجع الدليل أي شخص، لذا لم يتغيّر أحد. تحقّق من مكان الأشخاص وعامل التصفية.',
   'errors.ldap_single_tenant_only': 'لا يمكن ربط أدلة AD/LDAP إلا في تثبيت يخدم مؤسسة واحدة.',
+  'errors.ldap_sync_failed': 'تعذّر على خدمة الهوية جلب أي شخص من الدليل.',
   'errors.legal_hold_not_set': 'هذا الشخص ليس تحت الحجز القانوني.',
   'errors.lifecycle_draft_exists': 'لدورة الحياة هذه مسودة بالفعل. افتحها أو تخلّص منها أولًا.',
   'errors.lifecycle_draft_not_found':

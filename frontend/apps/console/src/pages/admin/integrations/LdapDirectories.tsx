@@ -15,6 +15,7 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   ApiError,
@@ -31,6 +32,7 @@ import {
   lengthLimit,
   markHandled,
   useAccess,
+  useDateTime,
   useFormProblem,
   useLabel,
   WriteButton,
@@ -49,6 +51,49 @@ const STATE_COLOUR: Record<string, string> = {
   pending: 'blue',
   failed: 'red',
 };
+
+// VMQA-70 (BID-061): what the admin can do about a failed directory read. An untrusted
+// certificate is fixed on D-250's Trusted certificates card (Admin › Integrations).
+const SYNC_HINT: Record<string, string> = {
+  ldap_certificate_untrusted: 'ldap_directories.certificate_hint',
+  ldap_connection_failed: 'ldap_directories.connection_hint',
+  ldap_bind_refused: 'ldap_directories.bind_hint',
+};
+
+/** The last people run: why it failed, with what to do, or when it last read the directory. */
+function SyncState({ directory }: { directory: LdapDirectory }) {
+  const t = useLabel();
+  const dates = useDateTime();
+  const error = directory.sync_error ?? null;
+  const synced = directory.last_synced_at ?? null;
+  if (error !== null) {
+    const hint = SYNC_HINT[error];
+    return (
+      <Flex vertical gap={4} data-testid={`ldap-sync-${directory.id}`}>
+        <Tag color="red" style={{ alignSelf: 'flex-start' }}>
+          {t('ldap_directories.sync_failed')}
+        </Tag>
+        <Typography.Text type="danger">{t(`errors.${error}`)}</Typography.Text>
+        {hint !== undefined && <Typography.Text type="secondary">{t(hint)}</Typography.Text>}
+        {error === 'ldap_certificate_untrusted' && (
+          <Link to="/admin/integrations" data-testid={`ldap-trust-${directory.id}`}>
+            {t('ldap_directories.open_trusted_certificates')}
+          </Link>
+        )}
+      </Flex>
+    );
+  }
+  return (
+    <Typography.Text
+      type={synced === null ? 'secondary' : undefined}
+      data-testid={`ldap-sync-${directory.id}`}
+    >
+      {synced === null
+        ? t('ldap_directories.sync_never')
+        : t('ldap_directories.last_synced', { when: dates.relative(synced) })}
+    </Typography.Text>
+  );
+}
 
 interface Form {
   name: string;
@@ -425,6 +470,10 @@ export function LdapDirectories() {
                   )}
                 </Flex>
               ),
+            },
+            {
+              title: t('ldap_directories.sync'),
+              render: (_, d) => <SyncState directory={d} />,
             },
             {
               title: t('directories.status'),

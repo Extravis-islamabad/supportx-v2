@@ -14,6 +14,7 @@ the federation account never gains user rights.
 """
 
 from collections.abc import Callable
+from http import HTTPStatus
 from typing import Any
 
 from app.core.config import Settings
@@ -52,8 +53,13 @@ class FederationFailed(Exception):
 
 
 def federation_installed(settings: Settings) -> bool:
-    """Whether this installation has the federation account (its secret is configured)."""
-    return settings.keycloak_federation_client_secret is not None
+    """Whether this installation has AD/LDAP federation: the API's flag, or the worker's secret.
+
+    The API pod never holds the manage-realm secret (the chart gives it to the consumers worker
+    alone), so it knows federation is on from `directory_ldap_enabled`. The Keycloak writes still
+    need the secret (`_admin`): a flag-only process can never write to Keycloak (BID-061).
+    """
+    return settings.directory_ldap_enabled or settings.keycloak_federation_client_secret is not None
 
 
 def _admin(settings: Settings) -> KeycloakAdmin:
@@ -122,17 +128,91 @@ async def remove_ldap_federation(settings: Settings, component_id: str) -> None:
         await admin.close()
 
 
+# VMQA-70 (BID-061): why Keycloak could not reach the directory, as its LDAP test says. Keycloak's
+# sync answers 200 with nobody imported when it can't connect, so its test is asked first.
+CERTIFICATE_UNTRUSTED = "ldap_certificate_untrusted"  # add the CA to the trusted list (D-250)
+CONNECTION_FAILED = "ldap_connection_failed"  # host, port, network or protocol
+BIND_REFUSED = "ldap_bind_refused"  # the bind account or its password
+SYNC_FAILED = "ldap_sync_failed"  # Keycloak's sync failed people and changed nobody
+
+# Keycloak 26.8.1's codes (LDAPServerCapabilitiesManager.getErrorCode). A PKIX path failure is an
+# SSLHandshakeException under JNDI's CommunicationException: `SSLHandshakeFailed`. Every other
+# code, such as `ConnectionFailed`, `UnknownHost` or `SocketReset`, means it was not reached.
+_CERTIFICATE_CODES = frozenset({"SSLHandshakeFailed"})
+_BIND_CODES = frozenset({"AuthenticationFailure", "InvalidBindDN", "CredentialReentryRequired"})
+_KEYCLOAK_CODE_LIMIT = 64  # Keycloak's codes are short words; anything longer is cut in the log
+
+
+def connection_failure(keycloak_code: str) -> str:
+    """The screen's code for a failed LDAP test, from Keycloak's error code."""
+    if keycloak_code in _CERTIFICATE_CODES:
+        return CERTIFICATE_UNTRUSTED
+    if keycloak_code in _BIND_CODES:
+        return BIND_REFUSED
+    return CONNECTION_FAILED
+
+
+async def check_ldap_federation(settings: Settings, component_id: str) -> None:
+    """Keycloak's own connection and bind test of the directory; `FederationFailed` when it fails.
+
+    Run as the federation account (Keycloak's test needs manage-realm). Keycloak's code goes to
+    the log only, never to the caller's screen or audit: the caller gets one of ours.
+    """
+    admin = _admin(settings)
+    try:
+        await admin.check_ldap_connection(component_id)
+    except IdentityAdminRefused as exc:
+        if exc.status != HTTPStatus.BAD_REQUEST:
+            raise _failed(exc) from exc
+        code = connection_failure(exc.message)
+        log.warning(
+            "ldap_connection_test_failed",
+            component_id=component_id,
+            keycloak_code=exc.message[:_KEYCLOAK_CODE_LIMIT],
+            code=code,
+        )
+        raise FederationFailed(code) from exc
+    except IdentityAdminUnavailable as exc:
+        raise _failed(exc) from exc
+    finally:
+        await admin.close()
+
+
+def sync_result(found: dict[str, Any]) -> dict[str, Any]:  # Any: Keycloak's sync result
+    """Keycloak's sync counts, or `FederationFailed` when it failed people and changed nobody.
+
+    Its `status` text ("0 imported users, ...") is dropped: never shown, as success or otherwise.
+    """
+    counts = {key: value for key, value in found.items() if key != "status"}
+
+    def number(key: str) -> int:
+        value = counts.get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+    changed = number("added") + number("updated") + number("removed")
+    if number("failed") > 0 and changed == 0:
+        log.warning("ldap_sync_failed", failed=number("failed"))
+        raise FederationFailed(SYNC_FAILED)
+    return counts
+
+
 async def sync_ldap_federation(
     settings: Settings, component_id: str, *, full: bool
 ) -> dict[str, Any]:  # Any: Keycloak's sync result (added, updated, removed, failed)
-    """Ask Keycloak to read the directory now: the changes only, or everyone."""
+    """Ask Keycloak to read the directory now: the changes only, or everyone.
+
+    Keycloak's LDAP test runs first (VMQA-70): a directory it can't reach or bind to raises
+    `FederationFailed` with the reason, and no sync is asked for.
+    """
+    await check_ldap_federation(settings, component_id)
     admin = _identity(settings)
     try:
-        return await admin.sync_federation(component_id, full=full)
+        found = await admin.sync_federation(component_id, full=full)
     except (IdentityAdminUnavailable, IdentityAdminRefused) as exc:
         raise _failed(exc) from exc
     finally:
         await admin.close()
+    return sync_result(found)
 
 
 async def federated_users(

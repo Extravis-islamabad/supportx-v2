@@ -87,6 +87,8 @@ class DirectoryView:
     people: int
     # Its group mappings, from identity_access's table (WP-057 S5c): {external_id, name, group_id}.
     group_mappings: list[dict[str, str]]
+    # AD/LDAP only (VMQA-70): the code of its last people run when that run failed.
+    sync_error: str | None = None
 
 
 def _error(field: str, code: str) -> FieldError:
@@ -184,11 +186,12 @@ def _stored(values: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _announce(
+async def announce_directory(
     session: AsyncSession,
     row: DirectoryConnector,
     change: Literal["added", "changed", "removed", "synced"],
 ) -> None:
+    """A directory's change on the outbox, for its screens (live): also the LDAP services'."""
     await record_event(
         session,
         DirectoryChanged(directory_id=row.id, change=change),
@@ -302,7 +305,7 @@ async def create_directory(
     await identities.ensure_identity(session, CONNECTOR_KIND, row.id, name=row.name)
     await session.flush()
     await _save_mappings(session, row.id, values, on_held=None)
-    await _announce(session, row, "added")
+    await announce_directory(session, row, "added")
     return await _view(session, row)
 
 
@@ -355,7 +358,7 @@ async def update_directory(  # noqa: PLR0913 - the record, the version and the c
         row.next_sync_at = None  # try the new secret at once
     await identities.set_identity_active(session, CONNECTOR_KIND, row.id, active=row.enabled)
     await session.flush()
-    await _announce(session, row, "changed")
+    await announce_directory(session, row, "changed")
     return await _view(session, row)
 
 
@@ -375,7 +378,7 @@ async def remove_directory(
         )
     )
     await release_from_directory(session, people)
-    await _announce(session, row, "removed")
+    await announce_directory(session, row, "removed")
 
 
 async def sync_now(session: AsyncSession, directory_id: uuid.UUID) -> DirectoryView:

@@ -189,9 +189,15 @@ export const ar: LabelResource = {
   'ldap_directories.bind_dn': 'حساب الربط',
   'ldap_directories.bind_dn_hint':
     'حساب للقراءة فقط، مثل CN=svc-supportx,OU=Service,DC=example,DC=com.',
+  // VMQA-70 (BID-061): the directory's last people run, never a false success
+  'ldap_directories.bind_hint': 'تحقّق من حساب الربط، ثم أدخل كلمة مروره مرة أخرى من «تعديل».',
   'ldap_directories.bind_password': 'كلمة مرور الربط',
+  'ldap_directories.certificate_hint':
+    'أضف شهادة الجهة التي وقّعت شهادة الدليل من الإدارة › التكاملات › الشهادات الموثوقة، ثم اطلب من المشغّل تشغيل «trust apply».',
   'ldap_directories.changed_minutes': 'التحقق من التغييرات كل (دقائق)',
   'ldap_directories.connection': 'خدمة الهوية',
+  'ldap_directories.connection_hint':
+    'تحقّق من الخادم والمنفذ والحماية، ومن أن خدمة الهوية تستطيع الوصول إلى الدليل عبر الشبكة.',
   'ldap_directories.department_from': 'سمة القسم',
   'ldap_directories.edit': 'تغيير دليل AD/LDAP',
   'ldap_directories.enabled': 'مرتبط',
@@ -202,8 +208,10 @@ export const ar: LabelResource = {
   'ldap_directories.host_hint': 'اسم المضيف أو عنوان IP لوحدة تحكم المجال أو خادم LDAP.',
   'ldap_directories.intro':
     'اربط دليل Active Directory أو LDAP محليًا. يسجّل الأشخاص الدخول بكلمة مرور الدليل، ويحافظ SupportX على بياناتهم كما يقول الدليل. يُسأل الدليل المرتبط عن أي اسم مستخدم ليس له حساب في SupportX على هذا التثبيت، لذا لا تربط إلا دليلًا تثق به مع كل تسجيل دخول هنا.',
+  'ldap_directories.last_synced': 'آخر قراءة {{when}}',
   'ldap_directories.name': 'الاسم',
   'ldap_directories.none': 'لا يوجد دليل AD/LDAP مرتبط',
+  'ldap_directories.open_trusted_certificates': 'فتح الشهادات الموثوقة',
   'ldap_directories.password_kept': 'اتركه فارغًا للإبقاء على كلمة المرور المحفوظة',
   'ldap_directories.plain_warning': 'ستنتقل كلمات المرور وبيانات الأشخاص عبر الشبكة دون تشفير.',
   'ldap_directories.port': 'المنفذ',
@@ -212,6 +220,9 @@ export const ar: LabelResource = {
   'ldap_directories.remove_title': 'فصل {{name}}؟',
   'ldap_directories.security': 'الحماية',
   'ldap_directories.site_from': 'سمة الموقع',
+  'ldap_directories.sync': 'مزامنة الدليل',
+  'ldap_directories.sync_failed': 'تفشل',
+  'ldap_directories.sync_never': 'لم تتم القراءة بعد',
   'ldap_directories.title': 'AD/LDAP',
   'ldap_directories.user_filter': 'من يُنقل (اختياري)',
   'ldap_directories.user_filter_hint':

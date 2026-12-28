@@ -15,6 +15,7 @@ licensed as the `directory_federation` add-on.
 
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Literal, TypeVar
 
 from sqlalchemy import select
@@ -34,14 +35,18 @@ from app.modules.identity_access import (
 )
 from app.modules.integrations.domain import ldap
 from app.modules.integrations.events import DirectoryChanged
-from app.modules.integrations.infra.models import DirectoryConnector, DirectoryPersonLink
+from app.modules.integrations.infra.models import (
+    ConnectorRun,
+    DirectoryConnector,
+    DirectoryPersonLink,
+)
 from app.modules.integrations.service import secrets
 from app.modules.integrations.service.directories import (
     DirectoryRepository,
     DirectoryView,
-    _announce,
     _ring,
     _view,
+    announce_directory,
 )
 from app.modules.integrations.service.directory_sync import CONNECTOR_KIND
 from app.modules.licensing import Feature, require_feature
@@ -221,7 +226,7 @@ async def create_ldap_directory(  # noqa: PLR0913 - the tenant, the installation
         value=bind_password,
     )
     await session.flush()
-    await _announce(session, row, "added")
+    await announce_directory(session, row, "added")
     return await _view(session, row)
 
 
@@ -262,7 +267,7 @@ async def update_ldap_directory(  # noqa: PLR0913 - the record, the version and 
             value=bind_password,
         )
     await session.flush()
-    await _announce(session, row, "changed")
+    await announce_directory(session, row, "changed")
     return await _view(session, row)
 
 
@@ -281,7 +286,24 @@ async def remove_ldap_directory(
         )
     )
     await release_from_directory(session, people)
-    await _announce(session, row, "removed")
+    await announce_directory(session, row, "removed")
+
+
+async def last_run_error(session: AsyncSession, directory_id: uuid.UUID) -> str | None:
+    """The code of the directory's last people run when that run failed, else None."""
+    last = await session.execute(
+        select(ConnectorRun.ok, ConnectorRun.error_code)
+        .where(ConnectorRun.kind == CONNECTOR_KIND, ConnectorRun.instance_id == directory_id)
+        .order_by(ConnectorRun.finished_at.desc())
+        .limit(1)
+    )
+    found = last.first()
+    return None if found is None or found.ok else found.error_code
+
+
+async def _ldap_view(session: AsyncSession, row: DirectoryConnector) -> DirectoryView:
+    """The page's view, with why its last people run failed (VMQA-70): never a false success."""
+    return replace(await _view(session, row), sync_error=await last_run_error(session, row.id))
 
 
 async def list_ldap_directories(session: AsyncSession) -> Sequence[DirectoryView]:
@@ -291,7 +313,7 @@ async def list_ldap_directories(session: AsyncSession) -> Sequence[DirectoryView
         .where(DirectoryConnector.deleted_at.is_(None), DirectoryConnector.source == LDAP)
         .order_by(DirectoryConnector.name)
     )
-    return [await _view(session, row) for row in rows]
+    return [await _ldap_view(session, row) for row in rows]
 
 
 async def get_ldap_directory(session: AsyncSession, directory_id: uuid.UUID) -> DirectoryView:
@@ -299,7 +321,7 @@ async def get_ldap_directory(session: AsyncSession, directory_id: uuid.UUID) -> 
     row = await session.get(DirectoryConnector, directory_id)
     if row is None or row.deleted_at is not None or row.source != LDAP:
         raise NotFound(code="directory_not_found")
-    return await _view(session, row)
+    return await _ldap_view(session, row)
 
 
 # --- the worker: the directory in Keycloak -------------------------------------------------------
@@ -366,7 +388,7 @@ async def _apply(session: AsyncSession, settings: Settings, row: DirectoryConnec
         reason_code=error,
     )
     await session.flush()
-    await _announce(session, row, "synced")
+    await announce_directory(session, row, "synced")
     return "failed" if error else "applied"
 
 
@@ -426,6 +448,7 @@ __all__ = [
     "apply_federation",
     "create_ldap_directory",
     "get_ldap_directory",
+    "last_run_error",
     "ldap_settings",
     "list_ldap_directories",
     "remove_ldap_directory",
