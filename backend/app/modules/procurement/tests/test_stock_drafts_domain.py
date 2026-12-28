@@ -101,8 +101,14 @@ def test_only_a_draft_may_lack_a_vendor() -> None:
     assert po_rules.vendor_problem_for(PoStatus.PENDING_APPROVAL, has_vendor=True) is None
 
 
-def test_an_order_answers_its_stock_until_received_closed_or_canceled() -> None:
-    closed = {PoStatus.RECEIVED, PoStatus.INVOICE_RECEIVED, PoStatus.CLOSED, PoStatus.CANCELED}
+def test_an_order_answers_its_stock_until_received_closed_canceled_or_rejected() -> None:
+    closed = {
+        PoStatus.RECEIVED,
+        PoStatus.INVOICE_RECEIVED,
+        PoStatus.CLOSED,
+        PoStatus.CANCELED,
+        PoStatus.REJECTED,
+    }
     assert set(PoStatus) - po_rules.RESTOCK_OPEN == closed
 
 

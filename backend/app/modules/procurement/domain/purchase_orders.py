@@ -108,14 +108,14 @@ REASON_REQUIRED = frozenset({PoAction.CANCEL})
 EDITABLE = frozenset({PoStatus.DRAFT})
 # The order is still open for receiving (B3).
 RECEIVABLE = frozenset({PoStatus.ORDERED, PoStatus.PARTLY_RECEIVED})
-# BID-029: an order a low stock made is still "open" for that stock until everything is in, it is
-# closed, or it is canceled; a rejected one may still be reopened and resubmitted, so it counts.
+# BID-029: an order a low stock made is still "open" for that stock while it is on its way to the
+# supplier: not once everything is in, it is closed or canceled, nor once it is rejected (lane A's
+# #1145 review: a rejected restock nobody reopens must not block that stock's drafts for good).
 # While one is open, a new alert for the same stock makes no second order.
 RESTOCK_OPEN = frozenset(
     {
         PoStatus.DRAFT,
         PoStatus.PENDING_APPROVAL,
-        PoStatus.REJECTED,
         PoStatus.APPROVED,
         PoStatus.ORDERED,
         PoStatus.PARTLY_RECEIVED,

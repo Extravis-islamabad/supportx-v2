@@ -232,8 +232,8 @@ async def _action_problems(
 ) -> list[str]:
     """Why `action` can't be taken now (codes the UI labels), for the screen and the API alike.
 
-    BID-029: a draft a low stock made may have no vendor yet; nothing takes it out of draft
-    (submit, cancel) until the buyer chooses one. It can still go to the trash.
+    BID-029: a draft a low stock made may have no vendor yet; submitting it needs one first. A
+    buyer who doesn't want it cancels it (or trashes it) without choosing a vendor.
     """
     if action in rules.MACHINE.actions_from(row.status):
         target = rules.MACHINE.apply(row.status, action)

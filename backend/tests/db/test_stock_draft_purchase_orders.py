@@ -238,6 +238,15 @@ async def test_an_open_order_for_the_stock_is_answered_never_a_second_one(world:
     third = await _make(world, a, stock_id=stock, vendor_id=vendor)
     assert third.created is True
     assert third.order_id not in {first.order_id, second.order_id}
+    # Rejected: not on its way to the supplier, so it no longer holds the stock's drafts.
+    await world.sql(
+        "UPDATE purchase_orders SET status = 'rejected', vendor_id = $3"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant, third.order_id, uuid.UUID(vendor),
+    )  # fmt: skip
+    fourth = await _make(world, a, stock_id=stock, vendor_id=vendor)
+    assert fourth.created is True
+    assert fourth.order_id != third.order_id
 
 
 async def test_the_requester_is_the_first_active_person(world: World) -> None:
