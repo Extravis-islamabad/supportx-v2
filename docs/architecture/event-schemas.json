@@ -2102,6 +2102,28 @@
         "type": "object"
       }
     },
+    "assets.software_licence.expiry_due": {
+      "1": {
+        "description": "A licence's expiry lead time was reached (WP-065 L6; REQ-SAM-019): 60, 30 or 7 days.\n\nOnce per lead time and expiry date. IDs and the lead time only (rule 5c): never a key or cost.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "licence_id": {
+            "format": "uuid",
+            "title": "Licence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "licence_id",
+          "days"
+        ],
+        "title": "SoftwareLicenceExpiryDue",
+        "type": "object"
+      }
+    },
     "assets.software_licence_type.changed": {
       "1": {
         "description": "A software licence type was added, changed or removed (WP-065 L2; REQ-SAM-009).\n\nIts own event, not a new `kind` of SoftwareCatalogueChanged: widening a published v1 enum\nwould break its consumers (the event-schema check, #993).",
@@ -3640,6 +3662,89 @@
         "type": "object"
       }
     },
+    "discovery.import_source.changed": {
+      "1": {
+        "description": "An import source was added, changed, removed or restored (never its credential).\n\n`fields` names what an edit changed (never a value); empty for the other changes.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed",
+              "restored",
+              "credential_set",
+              "run_as_changed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "change",
+          "version"
+        ],
+        "title": "ImportSourceChanged",
+        "type": "object"
+      }
+    },
+    "discovery.pickup_file.changed": {
+      "1": {
+        "description": "A folder source's file was claimed, finished, found a duplicate or refused (D-248).\n\nIDs and the outcome code only: never the file's name, size or content.",
+        "properties": {
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "claimed",
+              "imported",
+              "failed",
+              "checked",
+              "duplicate",
+              "refused"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "file_id",
+          "outcome",
+          "version"
+        ],
+        "title": "PickupFileChanged",
+        "type": "object"
+      }
+    },
     "identity_access.access_settings.changed": {
       "1": {
         "description": "The tenant's access defaults changed (WP-021, D-073): compiled permissions refresh.",
@@ -5161,6 +5266,35 @@
         "type": "object"
       }
     },
+    "integrations.trusted_certificates.changed": {
+      "1": {
+        "description": "The installation's trusted CA certificates changed in the console (D-250).\n\nRecorded in the acting admin's tenant, so their page refreshes live. The list itself is a\nplatform table written in its own transaction just before; a lost signal is reconciled by\nthe page's refetch (architecture.md §8.3).",
+        "properties": {
+          "certificate_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Certificate Ids",
+            "type": "array"
+          },
+          "change": {
+            "enum": [
+              "added",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          }
+        },
+        "required": [
+          "certificate_ids",
+          "change"
+        ],
+        "title": "TrustedCertificatesChanged",
+        "type": "object"
+      }
+    },
     "knowledge.article.saved": {
       "1": {
         "description": "An article or one of its drafts was created or changed (`language`: the draft's).",
@@ -6656,6 +6790,34 @@
         "type": "object"
       }
     },
+    "procurement.contract.entitlement_low": {
+      "1": {
+        "description": "A contract line's entitlement reached its alert percent this period (B6; REQ-CON-009 AC2).\n\nOnce per line and period. The owner and the people the contract names are told through the\nnotification engine. IDs and the percent used only (never a cost).",
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "line_id": {
+            "format": "uuid",
+            "title": "Line Id",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contract_id",
+          "line_id",
+          "percent"
+        ],
+        "title": "ContractEntitlementLow",
+        "type": "object"
+      }
+    },
     "procurement.contract.renewal_due": {
       "1": {
         "description": "A contract's renewal reminder is due (WP-065 B4; REQ-CON-006, D-230).\n\nThe owner and the people it names are told, through the notification engine. `days`: the\nlead time reached (90, 60, 30, 7 by default). IDs and numbers only.",
@@ -6710,6 +6872,82 @@
           "changed_fields"
         ],
         "title": "ContractTypeChanged",
+        "type": "object"
+      }
+    },
+    "procurement.invoice.changed": {
+      "1": {
+        "description": "A purchase order's invoice was entered, changed, removed, accepted or disputed (B5).\n\nIDs, the match state and its reason codes only: never an amount, a number or a vendor's\ncontact (D-164; the coordinator's B5 condition 4). The order itself also sends\n`purchase_order.changed`, which screens follow; this one is for consumers of the match\n(a flagged invoice to look at; B8's spend reads invoices through the service).",
+        "properties": {
+          "action": {
+            "enum": [
+              "added",
+              "updated",
+              "removed",
+              "accepted",
+              "disputed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "match_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Match Reasons",
+            "type": "array"
+          },
+          "match_state": {
+            "title": "Match State",
+            "type": "string"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "purchase_order_id",
+          "action",
+          "match_state",
+          "match_reasons"
+        ],
+        "title": "PoInvoiceChanged",
+        "type": "object"
+      }
+    },
+    "procurement.invoice.payment_due": {
+      "1": {
+        "description": "An invoice with its reminder on is due within 3 days (B5; PUR-011 AC2). Sent once.\n\nThe order's requester is told through the notification engine. IDs and the days left only.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "invoice_id": {
+            "format": "uuid",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "purchase_order_id": {
+            "format": "uuid",
+            "title": "Purchase Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "purchase_order_id",
+          "days"
+        ],
+        "title": "PoInvoicePaymentDue",
         "type": "object"
       }
     },

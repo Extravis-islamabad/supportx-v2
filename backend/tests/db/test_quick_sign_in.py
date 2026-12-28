@@ -117,7 +117,9 @@ async def quick(migrated_db: ThrowawayDatabase) -> AsyncIterator[Quick]:
             await conn.execute("UPDATE tenants SET slug = 'showcase' WHERE id = $1", showcase)
         finally:
             await conn.close()
-    settings = _settings(migrated_db)
+    # D-245: the showcase is a QA tenant (by ID) and its own switch is on.
+    settings = _settings(migrated_db, qa_tenant_ids=[showcase])
+    await _switch(migrated_db, showcase, on=True)
     app, idp, clock = await _start(settings)
     async with app.router.lifespan_context(app):
         service = AuthService(
@@ -131,6 +133,22 @@ async def quick(migrated_db: ThrowawayDatabase) -> AsyncIterator[Quick]:
         app.state.auth = service
         app.state.session_resolver = service.resolve
         yield Quick(app, idp, clock, showcase, other, migrated_db)
+
+
+async def _switch(db: ThrowawayDatabase, tenant: uuid.UUID, *, on: bool) -> None:
+    """The tenant's quick sign-in switch (D-245), as its audited route would leave it."""
+    conn = await asyncpg.connect(db.migrator_url)
+    try:
+        async with conn.transaction():  # the table forces RLS: in the tenant's own context
+            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant))
+            await conn.execute(
+                "INSERT INTO quick_sign_in_settings (tenant_id, enabled) VALUES ($1, $2)"
+                " ON CONFLICT (tenant_id) DO UPDATE SET enabled = $2",
+                tenant,
+                on,
+            )
+    finally:
+        await conn.close()
 
 
 async def _sign_in(quick: Quick, client: AsyncClient, code: str) -> Response:
@@ -169,6 +187,7 @@ async def test_a_persona_signs_in_through_keycloak_with_its_second_step(quick: Q
         me = await client.get("/api/v1/auth/me")
         assert me.status_code == 200, me.text
         assert me.json()["tenant"]["id"] == str(quick.showcase)
+        assert me.json()["demo_session"] is True  # D-245: the console and portal say so
         # The second step: the code of this 30 s window, from the persona's dev-only secret.
         [grant] = quick.idp.password_grants
         value = totp_value(TOTP_KEY.encode(), "admin@showcase.test")
@@ -244,8 +263,9 @@ async def test_the_console_client_is_never_asked_for_a_password_grant(quick: Qui
 async def test_without_its_client_secret_it_says_not_set_up(
     migrated_db: ThrowawayDatabase, quick: Quick
 ) -> None:
-    del quick  # the showcase tenant
-    settings = _settings(migrated_db, dev_quick_sign_in_client_secret=None)
+    settings = _settings(
+        migrated_db, dev_quick_sign_in_client_secret=None, qa_tenant_ids=[quick.showcase]
+    )
     app, idp, clock = await _start(settings)
     async with app.router.lifespan_context(app):
         app.state.auth = AuthService(
@@ -512,3 +532,55 @@ async def test_other_tenant_hosts_and_cross_host_posts_find_nothing(
         answered = await client.post(SIGN_IN, json={"persona": "admin"}, headers=headers)
     assert answered.status_code == 404
     assert quick.idp.password_grants == []
+
+
+async def test_a_tenant_switched_off_offers_no_persona_and_signs_none_in(quick: Quick) -> None:
+    """D-245 (the coordinator's condition a): switched off, the page has no button at all."""
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    await _switch(quick.db, quick.showcase, on=False)
+    try:
+        async with quick.client() as client:
+            assert (await client.get(PERSONAS)).status_code == 404
+            assert (await _sign_in(quick, client, "admin")).status_code == 404
+        assert quick.idp.password_grants == []  # Keycloak never asked
+    finally:
+        await _switch(quick.db, quick.showcase, on=True)
+
+
+async def test_a_tenant_off_the_qa_list_offers_nothing_whatever_its_switch(
+    migrated_db: ThrowawayDatabase, quick: Quick
+) -> None:
+    """D-245: the list is by ID; a switch left on for a tenant taken off the list does nothing."""
+    app = build_app(_settings(migrated_db, qa_tenant_ids=[quick.other]))
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url=LOCAL) as client,
+    ):
+        assert (await client.get(PERSONAS)).status_code == 404
+
+
+async def test_switching_off_ends_open_quick_sessions_at_their_next_request(quick: Quick) -> None:
+    """Lane C's #1085 review: a rehearsal's open persona session ends when the tenant is off."""
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    try:
+        async with quick.client() as client:
+            assert (await _sign_in(quick, client, "admin")).status_code == 200
+            assert (await client.get("/api/v1/auth/me")).status_code == 200
+            await _switch(quick.db, quick.showcase, on=False)
+            gone = await client.get("/api/v1/auth/me")
+            assert gone.status_code == 401, gone.text
+    finally:
+        await _switch(quick.db, quick.showcase, on=True)
+
+
+async def test_the_switch_off_ends_and_counts_only_quick_sign_in_sessions(quick: Quick) -> None:
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    auth: AuthService = quick.app.state.auth
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "admin")).status_code == 200
+        me = await client.get("/api/v1/auth/me")
+        user_id = uuid.UUID(me.json()["user"]["id"])
+        other = uuid.uuid4()  # someone with no session: counts nothing
+        assert await auth.end_quick_sign_in_sessions(quick.showcase, [user_id, other]) == 1
+        assert (await client.get("/api/v1/auth/me")).status_code == 401
+        assert await auth.end_quick_sign_in_sessions(quick.showcase, [user_id]) == 0

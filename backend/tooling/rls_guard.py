@@ -73,6 +73,15 @@ PLATFORM_TABLES: dict[str, tuple[frozenset[str], str]] = {
             "announcer marks them done. Per-tenant progress lives in session_key_announcements."
         ),
     ),
+    "installation_trusted_certificates": (
+        frozenset({"SELECT", "INSERT", "UPDATE"}),
+        (
+            "The CA certificates every outbound connection of the installation trusts (D-250, "
+            "migration 0291): the installation's list, so no tenant owns a row. Public "
+            "certificates only; home-organisation admins and the operator add or remove them "
+            "(audited), a removal is a soft delete, and nothing ever deletes a row."
+        ),
+    ),
     "sign_in_import_cursor": (
         frozenset({"SELECT", "INSERT", "UPDATE"}),
         (

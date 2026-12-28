@@ -92,7 +92,7 @@ import { MatrixTable } from './matrix';
 import { DataTableToggle } from './dataTable';
 import { gaugeSeries } from './gauge';
 import { sameDefinition } from './sameDefinition';
-import { byPriority, priorityColour } from './priorityOrder';
+import { byPriority, byStatus, priorityColour, statusColour } from './priorityOrder';
 import { type ShownRow, withSubtotals } from './withSubtotals';
 import {
   drillable,
@@ -258,6 +258,8 @@ function ReportView({ latest }: { latest: Base }) {
     setModel(fromDsl(next.definition.filter) ?? { join: 'and', rows: [] });
     setView(tabular(next.definition.chart) ? 'table' : 'chart');
   };
+  // VMQA-88: the one test of unsaved changes, for every action (Schedule, Email and Add to
+  // dashboard compared raw JSON, so a report as the server sends it always looked changed).
   const edited = !sameDefinition(definition, base.definition);
   // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
   // (to the copy just saved, back to the list after deleting) go without asking.
@@ -354,21 +356,9 @@ function ReportView({ latest }: { latest: Base }) {
         actions={
           <>
             <ExportButton title={base.name} definition={definition} canRun={problems.size === 0} />
-            <ScheduleButton
-              reportRef={base.ref}
-              title={base.name}
-              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
-            />
-            <EmailButton
-              reportRef={base.ref}
-              title={base.name}
-              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
-            />
-            <AddToDashboardButton
-              reportRef={base.ref}
-              title={base.name}
-              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
-            />
+            <ScheduleButton reportRef={base.ref} title={base.name} changed={edited} />
+            <EmailButton reportRef={base.ref} title={base.name} changed={edited} />
+            <AddToDashboardButton reportRef={base.ref} title={base.name} changed={edited} />
             <MyExportsButton />
             <Actions
               copying={copying}
@@ -452,6 +442,9 @@ function ReportView({ latest }: { latest: Base }) {
                 setGroup(0, value);
               }}
               options={groupable.map((f) => ({ value: f.name, label: words.field(f.name) }))}
+              // VMQA-76: a grouping not among the options (a saved report's, or still loading)
+              // reads as its name, never as its code.
+              labelRender={({ value }) => words.field(String(value))}
               style={{ minWidth: 220 }}
               data-testid="report-group"
             />
@@ -479,6 +472,7 @@ function ReportView({ latest }: { latest: Base }) {
                 onChange={(value?: string) => {
                   setGroup(1, value);
                 }}
+                labelRender={({ value }) => words.field(String(value))}
                 options={groupable
                   // A date may come twice, with two buckets (a weekday by hour, S4b).
                   .filter((f) => f.name !== group.field || isDate(f.name))
@@ -642,6 +636,16 @@ function ReportView({ latest }: { latest: Base }) {
               data-testid="report-periods-capped"
             />
           )}
+          {/* D-253: never a silent zero: assets with no price are counted out loud. */}
+          {result.unpriced != null && result.unpriced > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              message={t('reports.unpriced', { count: result.unpriced })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-unpriced"
+            />
+          )}
           {(result.withheld_groups > 0 || result.totals_withheld) && (
             <Alert
               type="info"
@@ -729,10 +733,15 @@ function Header({
   const star = useStarReport();
   const library = useReportLibrary();
   const starred = library.data?.favourites.includes(base.ref) ?? false;
-  const fields = useReportEntity(definition.entity).data?.fields ?? [];
+  const entity = useReportEntity(definition.entity);
   const list = useListFormat();
   const joinParts = useJoinParts();
-  const summary = filterInWords(definition.filter, words, fields, t, list, joinParts);
+  // In words once the entity's fields are known: before, a group or person filter was read as a
+  // code and looked up as a label (`group_id.<id>`), a raw key for a moment (rule d).
+  const summary =
+    entity.data === undefined
+      ? ''
+      : filterInWords(definition.filter, words, entity.data.fields, t, list, joinParts);
   return (
     <>
       <PageHeader
@@ -1005,9 +1014,23 @@ export function Results({
   const scales = catalogue.data?.scales ?? [];
   const firstIsPriority = first.field === 'priority';
   const secondIsPriority = second?.field === 'priority';
-  const rows = firstIsPriority ? byPriority(result.rows, (r) => r.keys[0], scales) : result.rows;
+  // VMQA-55: an incident status reads in the life cycle's order and its status colour, as the
+  // status tags show it and as the PDF does (the server reads the same catalogue).
+  const statuses = result.entity === 'incident' ? (catalogue.data?.statuses ?? []) : [];
+  const firstIsStatus = first.field === 'status' && statuses.length > 0;
+  const rows = firstIsPriority
+    ? byPriority(result.rows, (r) => r.keys[0], scales)
+    : firstIsStatus
+      ? byStatus(result.rows, (r) => r.keys[0], statuses)
+      : result.rows;
   let categories: string[];
-  let series: { name: string; values: (number | null)[]; color?: string }[];
+  let series: {
+    name: string;
+    values: (number | null)[];
+    color?: string;
+    format?: (value: number) => string;
+    secondary?: boolean;
+  }[];
   let rowsByCategory: ReportRow[][];
   if (second) {
     // Two groupings: the first along the axis, one series per value of the second.
@@ -1035,10 +1058,24 @@ export function Results({
   } else {
     categories = rows.map(categoryOf);
     rowsByCategory = rows.map((r) => [r]);
-    series = measures.map((m, mi) => ({
-      name: words.measure(result.entity, m.code).name,
-      values: rows.map((r) => r.values[mi] as number | null),
-    }));
+    // VMQA-56: a measure in another unit than the first (a count beside a percentage) goes on
+    // a second axis with its own format, never on the first's 0–100% scale.
+    // Two axes at most: a measure in a third unit stays in the table, never drawn on an axis in
+    // another unit's format (lane C's #1091 note).
+    const firstUnit = measures[0]?.unit ?? 'count';
+    const secondUnit = measures.find((m) => m.unit !== firstUnit)?.unit;
+    series = measures.flatMap((m, mi) =>
+      m.unit === firstUnit || m.unit === secondUnit
+        ? [
+            {
+              name: words.measure(result.entity, m.code).name,
+              values: rows.map((r) => r.values[mi] as number | null),
+              format: (value: number) => words.value({ unit: m.unit }, value),
+              secondary: m.unit !== firstUnit,
+            },
+          ]
+        : [],
+    );
   }
   const unit = measures[0]?.unit ?? 'count';
   const option = kitOption({
@@ -1051,8 +1088,13 @@ export function Results({
             measures[0] ? words.measure(result.entity, measures[0].code).name : '',
           )
         : series,
-    categoryColors:
-      second || !firstIsPriority ? undefined : rows.map((r) => priorityColour(r.keys[0], scales)),
+    categoryColors: second
+      ? undefined
+      : firstIsPriority
+        ? rows.map((r) => priorityColour(r.keys[0], scales))
+        : firstIsStatus
+          ? rows.map((r) => statusColour(r.keys[0], statuses))
+          : undefined,
     format: (value) => words.value({ unit }, value),
     max: unit === 'percent' ? 100 : undefined,
     compact,
@@ -1063,15 +1105,17 @@ export function Results({
   });
   // What each point says by keyboard (REQ-DSH-047): its name, then each series' value, listed
   // in the language's own way (never a hand join).
-  const said = (value: number | null) =>
-    value === null ? t('reports.no_value') : words.value({ unit }, value);
+  const said = (value: number | null, format?: (value: number) => string) =>
+    value === null
+      ? t('reports.no_value')
+      : (format ?? ((v: number) => words.value({ unit }, v)))(value);
   const points =
     chart === 'gauge'
       ? undefined
       : categories.map((name, i) =>
           series.length === 1
             ? `${name}: ${said(series[0]?.values[i] ?? null)}`
-            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`))}`,
+            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null, s.format)}`))}`,
         );
   // Every point without a value (a rate with nothing to measure yet): no chart at all, rather
   // than an empty one on a made-up 0–1 axis (QA 12-14 R4-20). The table still lists the groups.

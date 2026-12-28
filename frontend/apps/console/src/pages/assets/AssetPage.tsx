@@ -93,6 +93,7 @@ import type { RaiseKind } from './raise';
 import { ScansTab } from './Scans';
 import { AssetSoftware } from '../software/AssetSoftware';
 import { bodyOf, draftOf, type AssetDraft } from './draft';
+import { LINK_KINDS, historyLine, type HistoryChange, type LineWords } from './historyLine';
 import { useAssetSaveProblems } from './problems';
 
 // The record's tabs, always in this order (REQ-AST-001 AC3, REQ-AST-048): later sessions add
@@ -977,7 +978,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
           {
             key: 'history',
             label: t('assets.record.history'),
-            children: <AssetHistory id={asset.id} />,
+            children: <AssetHistory id={asset.id} currency={asset.currency ?? null} />,
           },
         ]}
         data-testid="asset-tabs"
@@ -991,15 +992,19 @@ function AssetView({ asset }: { asset: AssetRecord }) {
  * assignment (owner changes and loans), and filters by field, source, person and days. Live:
  * any change of the asset refetches it.
  */
-function AssetHistory({ id }: { id: string }) {
+// Sources where nobody typed the change: a person's save set it off (VMQA-79's wording).
+const AUTOMATIC = new Set(['system', 'rule', 'integration']);
+
+function AssetHistory({ id, currency }: { id: string; currency: string | null }) {
   const t = useLabel();
   const dates = useDateTime();
-  const { dates: formats } = useAppearance();
+  const { dates: formats, locale, intlLocale } = useAppearance();
+  const states = useAssetStates();
+  const types = useAssetProductTypes();
   const [filters, setFilters] = useState<AssetHistoryFilters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   const history = useAssetHistory(id, filters);
   const seesMoney = useAccess().can('assets.view_financials');
-  const list = useListFormat();
   const entries = history.data?.pages.flatMap((p) => p.items) ?? [];
   // Field codes never show (§5d): each known one by its label, a custom field as such.
   const field = (name: string) =>
@@ -1010,7 +1015,41 @@ function AssetHistory({ id }: { id: string }) {
         : t('assets.record.other_field');
   // REQ-AST-045: "INC-42 raised from this asset" (the record's ID when the event named it).
   // REQ-INC-015 AC3: "INC-42 linked" / "INC-42 unlinked" for links made or removed later.
-  const line = (change: { field: string; old?: unknown; new?: unknown }) => {
+  const amount = new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 2 });
+  const words: LineWords = {
+    field,
+    t: (key, values) => t(key, values),
+    day: (iso) => dates.formatDay(iso),
+    amount: (value) => amount.format(value),
+    linkKind: (kind, end) =>
+      (LINK_KINDS as readonly string[]).includes(kind)
+        ? t(`${end === 'out' ? 'asset_link_kind' : 'asset_link_kind_in'}.${kind}`)
+        : undefined,
+    stateName: (stateId) => {
+      const found = states.data?.find((s) => s.id === stateId);
+      return found === undefined ? undefined : nameOf(found.names, locale);
+    },
+    typeName: (typeId) => {
+      const found = types.data?.find((s) => s.id === typeId);
+      return found === undefined ? undefined : nameOf(found.names, locale);
+    },
+  };
+  // The currency each save's amounts were in (VMQA-79 polish), walked from the asset's own
+  // currency back through the loaded pages (newest first, contiguous). With a filter on, saves
+  // that changed the currency may be left out, so only a save's own currency change is used.
+  const currencies = new Map<string, { before: string | null; after: string | null }>();
+  {
+    const listFiltered = Object.values(filters).some((v) => v !== undefined && v !== 'all');
+    let current: string | null = currency;
+    for (const entry of entries) {
+      const moved = entry.changes.find((c) => c.field === 'currency');
+      const after = moved ? ((moved.new as string | null) ?? null) : listFiltered ? null : current;
+      const before = moved ? ((moved.old as string | null) ?? null) : after;
+      currencies.set(`${String(entry.version)}-${entry.occurred_at}`, { before, after });
+      current = before;
+    }
+  }
+  const line = (change: HistoryChange) => {
     if (change.field === 'linked_work_item') {
       const removed = change.new == null;
       const named = ((removed ? change.old : change.new) ?? {}) as { display_id?: string | null };
@@ -1024,7 +1063,10 @@ function AssetHistory({ id }: { id: string }) {
         removed ? 'assets.record.unlinked_record_unnamed' : 'assets.record.linked_record_unnamed',
       );
     }
-    if (change.field !== 'raised_work_item') return field(change.field);
+    if (change.field !== 'raised_work_item') {
+      // VMQA-79 (BID-009): what changed, from what to what, by name (historyLine.ts).
+      return historyLine(change, words);
+    }
     const raised = (change.new ?? {}) as { display_id?: string | null };
     return raised.display_id != null && raised.display_id !== ''
       ? t('assets.record.raised_from', { display_id: raised.display_id })
@@ -1167,15 +1209,46 @@ function AssetHistory({ id }: { id: string }) {
               <Typography.Text type="secondary">
                 {dates.format(entry.occurred_at)}
                 {' · '}
-                <bdi dir="auto">{entry.actor_name ?? t('assets.record.someone')}</bdi>
-                {' · '}
-                {t(`change_source.${entry.source}`)}
+                {/* VMQA-79: an automatic change a person's save set off reads "by the system,
+                    after Sana Malik's change", never "Sana Malik · by the system". */}
+                {AUTOMATIC.has(entry.source) && entry.actor_name != null ? (
+                  t('assets.history.by_on_behalf', {
+                    how: t(`change_source.${entry.source}`),
+                    name: `\u2068${entry.actor_name}\u2069`,
+                  })
+                ) : AUTOMATIC.has(entry.source) ? (
+                  // Nobody set it off (a raise from a rule, a scan): "Automatic (by a rule)",
+                  // never "Someone · by a rule" (VMQA-79 polish).
+                  t('assets.history.automatic', { how: t(`change_source.${entry.source}`) })
+                ) : (
+                  <>
+                    <bdi dir="auto">{entry.actor_name ?? t('assets.record.someone')}</bdi>
+                    {' · '}
+                    {t(`change_source.${entry.source}`)}
+                  </>
+                )}
               </Typography.Text>
-              <span>
-                {entry.kind === 'created'
-                  ? t('assets.record.history_created')
-                  : list([...new Set(entry.changes.map((c) => line(c)))])}
-              </span>
+              {entry.kind === 'created' ? (
+                <span>{t('assets.record.history_created')}</span>
+              ) : (
+                // One line per change, in words: "Location: Floor 2 → Floor 3" (VMQA-79).
+                [
+                  ...new Set(
+                    entry.changes.map((c) => {
+                      const money = currencies.get(`${String(entry.version)}-${entry.occurred_at}`);
+                      return line({
+                        ...c,
+                        old_currency: money?.before ?? null,
+                        new_currency: money?.after ?? null,
+                      });
+                    }),
+                  ),
+                ].map((text) => (
+                  <span key={text} data-testid="asset-history-change">
+                    {text}
+                  </span>
+                ))
+              )}
               {/* What made it (WP-049b s3): an audit's fix names the audit; or the rule. */}
               {entry.origin != null && (
                 <Typography.Text type="secondary" data-testid="asset-history-origin">

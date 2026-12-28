@@ -3,8 +3,6 @@
   "files": [
     "apps/console/src/pages/ProfilePage.tsx",
     "apps/console/src/pages/admin/FieldAccessTab.tsx",
-    "apps/console/src/pages/admin/InstanceSettingsPage.tsx",
-    "apps/console/src/pages/admin/LicencePage.tsx",
     "apps/console/src/pages/admin/RolesPage.tsx",
     "apps/console/src/pages/admin/ServiceAccountsPage.tsx",
     "apps/console/src/pages/admin/UserAccessDrawer.tsx",

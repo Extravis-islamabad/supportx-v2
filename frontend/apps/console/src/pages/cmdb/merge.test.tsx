@@ -89,7 +89,7 @@ function api() {
           items: [
             {
               id: STATE,
-              api_name: 'active',
+              api_name: 'in_use',
               built_in: true,
               names: {},
               category: 'active',

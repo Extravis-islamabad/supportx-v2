@@ -612,6 +612,21 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PUT | `/api/v1/dashboards/{ref}/shares` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
+| GET | `/api/v1/discovery/sources` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| POST | `/api/v1/discovery/sources` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/pickup-folders` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| DELETE | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| PUT | `/api/v1/discovery/sources/{source_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| PUT | `/api/v1/discovery/sources/{source_id}/credential` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/pickup-files` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| POST | `/api/v1/discovery/sources/{source_id}/restore` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/run-as` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| DELETE | `/api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| PUT | `/api/v1/discovery/sources/{source_id}/run-as/roles/{role_id}` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
+| GET | `/api/v1/discovery/sources/{source_id}/runs` | `discovery.view` | discovery.view: all | `discovery` (module, permission) |
+| POST | `/api/v1/discovery/sources/{source_id}/runs` | `discovery.manage` | discovery.manage: all | `discovery` (module, permission) |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
@@ -676,6 +691,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/identity/previews` | `users.preview` | users.preview: all | - |
 | POST | `/api/v1/identity/previews/claim` | signed_in | - | - |
 | POST | `/api/v1/identity/previews/{preview_id}/end` | signed_in | - | - |
+| GET | `/api/v1/identity/quick-sign-in` | `identity.manage` | identity.manage: all | - |
+| PUT | `/api/v1/identity/quick-sign-in` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/security-overview` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |
@@ -904,6 +921,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/integrations/mailboxes/{mailbox_id}/waiting/discard` | `integrations.manage_email` or `mailboxes.manage` | integrations.manage_email: all; mailboxes.manage: all | - |
 | POST | `/api/v1/integrations/mailboxes/{mailbox_id}/waiting/release` | `integrations.manage_email` or `mailboxes.manage` | integrations.manage_email: all; mailboxes.manage: all | - |
 | GET | `/api/v1/integrations/oauth/callback` | `integrations.manage_email` or `mailboxes.manage` | integrations.manage_email: all; mailboxes.manage: all | - |
+| GET | `/api/v1/integrations/trusted-certificates` | `integrations.manage_trusted_certificates` | integrations.manage_trusted_certificates: all | - |
+| POST | `/api/v1/integrations/trusted-certificates` | `integrations.manage_trusted_certificates` | integrations.manage_trusted_certificates: all | - |
+| DELETE | `/api/v1/integrations/trusted-certificates/{certificate_id}` | `integrations.manage_trusted_certificates` | integrations.manage_trusted_certificates: all | - |
 | GET | `/api/v1/knowledge/approvals/count` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
@@ -1266,6 +1286,12 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/procurement/contracts/{contract_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/items` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}/lines` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/lines` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| PUT | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}/work` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/contracts/{contract_id}/lines/{line_id}/work/{use_id}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/renew` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/renewals` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/restore` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
@@ -1276,6 +1302,12 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders/{order_id}/approval` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/purchase-orders/{order_id}/invoices` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/invoices` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| PUT | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}/accept` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/purchase-orders/{order_id}/invoices/{invoice_id}/dispute` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/lines` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/purchase-orders/{order_id}/lines/{line_id}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
@@ -1285,6 +1317,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/procurement/purchase-orders/{order_id}/{action}` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/receivable-orders` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/receivable-orders/{order_id}` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/receivable-orders/{order_id}/codes` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
@@ -1720,6 +1753,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/software/licences/{licence_id}/allocations` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/allocations` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | POST | `/api/v1/software/licences/{licence_id}/keys/reveal` | `software.reveal_keys` | software.reveal_keys: all | `assets` (module, permission) |
+| GET | `/api/v1/software/licences/{licence_id}/reminders` | `software.view` | software.view: all | `assets` (module, permission) |
+| POST | `/api/v1/software/licences/{licence_id}/renew` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/licences/{licence_id}/rights` | `software.view` | software.view: all | `assets` (module, permission) |
 | PUT | `/api/v1/software/licences/{licence_id}/rights` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/manufacturers` | `software.view` | software.view: all | `assets` (module, permission) |
@@ -2365,6 +2400,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `dashboards.share` | all | all |
 | tenant_admin | `departments.manage` | all | all |
 | tenant_admin | `departments.view` | all | all |
+| tenant_admin | `discovery.manage` | all | all |
+| tenant_admin | `discovery.view` | all | all |
 | tenant_admin | `files.manage` | all | all |
 | tenant_admin | `groups.manage` | all | all |
 | tenant_admin | `groups.manage_own` | all | all |
@@ -2396,6 +2433,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `incidents.view_costs` | all | all |
 | tenant_admin | `integrations.manage_email` | all | all |
 | tenant_admin | `integrations.manage_identity` | all | all |
+| tenant_admin | `integrations.manage_trusted_certificates` | all | all |
 | tenant_admin | `integrations.view` | all | all |
 | tenant_admin | `knowledge.approve` | all | all |
 | tenant_admin | `knowledge.create` | all | all |
@@ -2445,6 +2483,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `purchase_orders.create` | all | all |
 | tenant_admin | `purchase_orders.delete` | all | all |
 | tenant_admin | `purchase_orders.edit` | all | all |
+| tenant_admin | `purchase_orders.match_invoices` | all | all |
 | tenant_admin | `purchase_orders.receive` | all | all |
 | tenant_admin | `purchase_orders.view` | all | all |
 | tenant_admin | `purchase_orders.view_costs` | all | all |

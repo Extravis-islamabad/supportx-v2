@@ -54,6 +54,10 @@ function input(rule: NotificationRule): NotificationRuleInput {
  * second admin's change is a conflict, never overwritten), shows whether it still has the
  * shipped default, and can go back to it. Another admin's change shows here without a reload.
  */
+/** Record types shown in another's section: a repeat-incident finding is a problem's (VMQA-42:
+ *  two "Problems" sections). */
+const SAME_AREA: Record<string, string> = { problem_repeat: 'problem' };
+
 export function NotificationRulesPage() {
   const t = useLabel();
   const { message } = AntApp.useApp();
@@ -93,9 +97,10 @@ export function NotificationRulesPage() {
     for (const rule of rules.data ?? []) {
       const name = t(`notification_event.${rule.event_code}`).toLocaleLowerCase();
       if (query !== '' && !name.includes(query)) continue;
-      const list = found.get(rule.record_type) ?? [];
+      const area = SAME_AREA[rule.record_type] ?? rule.record_type;
+      const list = found.get(area) ?? [];
       list.push(rule);
-      found.set(rule.record_type, list);
+      found.set(area, list);
     }
     return [...found.entries()];
   }, [rules.data, query, t]);

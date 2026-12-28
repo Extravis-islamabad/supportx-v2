@@ -886,8 +886,22 @@ Lane B, demo slice first:
   - [ ] the renewal request from a template at its lead time (REQ-CON-006 AC2; a work-items port);
   - [ ] telling free e-mail addresses besides people (REQ-CON-006).
   Also: documents and line items come with B6; a top-level Contracts menu entry (kept under Assets).
-- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0262).
-- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0263).
+- [ ] B5 Invoices and matching (REQ-PUR-011, 012; 0285). Built 2026-12-23 (PR waits for 0284):
+  invoices on an order (number once per order, dates, amount in the order's currency, comments,
+  files, a payment reminder 3 days before due, sent once); a received order moves to
+  invoice_received; the three-way match flags over-invoiced lines, prices and amounts outside the
+  tenant's tolerance (0 by default); a flagged invoice is accepted or disputed with a reason, never
+  by who entered it (`purchase_orders.match_invoices`, interim: Haider, 24 Dec). Payments LATER.
+- [ ] B6 Contract line items and entitlements with usage (REQ-CON-009, 018; 0286). Built 2026-12-24
+  (PR on 0283, main's head after #1069; work_items' worklog port): lines (description, quantity,
+  unit cost under contracts.view_costs, a period: the term, each year or each month), each
+  optionally with an entitlement in hours or call-outs; use fed from linked incidents, never typed
+  (a call-out is one linked incident; hours are its worklog minutes through work_items'
+  `worklog_minutes`); the owner told at 80 % once per line and period. The incident-side contract
+  link is DIBPL item 35, built with B9.
+  Follow-ups (V1, by 30 Jan):
+  - [ ] the usage bar live when a linked incident's worklog changes (today it refreshes on the
+    contract's own events and on reload; lane A's #1073 review).
 - [ ] B7 Cost centres with an owner person and asset reports (REQ-PUR-017, REQ-AST-063; 0264).
   Built 2026-12-15 (PR in review):
   - organization keeps cost centres (code, en/ar/ur names, financial owner, retired), kept by `cost_centres.manage` (admins and their roles; support Never);
@@ -905,6 +919,40 @@ Lane B, demo slice first:
   year); one continuous counter by default, a counter per year when restarting; switching
   mid-year never repeats a number; existing numbers never change. Purchasing › Purchase order
   numbers (purchase_orders.configure). The showcase's PO-YYYY-NNNN comes with the seed PR.
+- [ ] Item 44 Contract documents (DIBPL Annexure B item 44; 0284), built 2026-12-23 (draft PR):
+  a contract holds its agreement and signed copies through the shared files service (scanned,
+  previews and short-lived links once clean), on its Details tab. An agreement shows the price,
+  so reading needs `contracts.view_costs` and attaching or removing also `contracts.edit`
+  (coordinator 12-23, Haider to confirm with item 24's rule). A trashed contract's files are for
+  `contracts.delete` holders. Live through the contract's channel.
+- [ ] D-244 Approval links ask for sign-in (Haider 12-24/25; no migration). Built 2026-12-25
+  (draft PR): every e-mailed approval link asks for sign-in; link-only only on a service request
+  item an admin marks, refused unless it has no fulfilment step or workflow, costs nothing and
+  each approver is one person, and checked again on the request's version and the live item
+  when the link is used. Never a PO, a disposal or a change. A link lives 72 hours at most. The
+  approval mails say which; D-132's switch is no longer read and its two settings switches are
+  gone. Follow-up: a bundle or bundled item refuses the mark (lane C carries it in #981).
+- [ ] D-245 Quick sign-in for QA tenants only (Haider 12-24/25). PR 1 built 2026-12-25 (0288):
+  the QA list by tenant ID (dev only, the chart refuses it), a per-tenant switch off by default
+  and refused outside the list, every switch and each start audited, no persona button unless all
+  four gates hold, a "Demo session" tag, `make qa-tenants`. PR 2 (after lane A's SEED-HIST, before
+  30 Jan): the personas' credentials sealed with the ADR-048 key ring, not env; CI seals them in
+  one step and the visual matrix signs in through the quick sign-in.
+- [ ] D-255 Demo sign-in page (Haider 12-27): `/demo-signin` (the quick sign-in, never linked),
+  the bank's personas by role with a new Technician and Requester (made once, add-only), the
+  admin kept on real two-step (the seed's authenticator removed), "Demo mode" in the header,
+  demo sessions 2 h idle and 8 h in all; the dev-only, QA-list, switch and loopback guards
+  unchanged. Built 2026-12-27 (draft PR); on main by 2 Jan.
+- [ ] D-250 Trusted CA certificates (DIBPL bid items 47 and 61; 0291). Built 2026-12-25/26
+  (draft PR): one installation-wide list of the organisation's own CAs (a platform table),
+  checked (a CA, in date, strong key, no SHA-1, no private key, 20 at most), trusted by every
+  outbound connection (the egress client, SMTP, IMAP, SIEM syslog-TLS) within a minute, never
+  "skip checks"; installation admins on Admin › Integrations (recent sign-in, the 30-day
+  warning), the operator's `supportx-install trust add --file` and `trust apply` (the sign-in
+  server's trust store + restart: about a minute with no new sign-ins); audited on the platform
+  chain and the admin's log; LDAPS to a directory signed by a private CA tested against a real
+  Keycloak. After 30 Jan (allowed to slip): the removal dialog's connection list, the 7- and
+  1-day notices, the per-certificate sign-in server status; per-company lists.
 
 Lane A: the software catalogue, licences and entitlements against purchases (receiving licences
 through `assets.receive_licences` inside lane B's receiving), and the generic endpoint import
@@ -953,11 +1001,34 @@ through `assets.receive_licences` inside lane B's receiving), and the generic en
   first). Screens: the Software page's Compliance tab (status and site filters; Installed,
   Allowed and Gap per title, so the licences list keeps no Installed column), the licence
   dialog's downgrade rights, and an "Under-licensed titles" tile on the licences tab.
-- [ ] L6 Expiry and renewal on lane B's reminder path (REQ-SAM-019).
-- [ ] I1 Import sources: the `discovery` module (ADR-059; 0256).
-- [ ] I2 Scheduled file drops (CSV/XLSX over HTTPS or SFTP).
-- [ ] I3 Generic REST pull through `app/shared/egress`.
+- [ ] L6 Expiry and renewal (REQ-SAM-019; 0282 on 0269, after #988), built 2026-12-21:
+  reminders 60, 30 and 7 days before expiry, once each per expiry date, through the one
+  notification engine to the licence's owner, or with none its software managers (the
+  coordinator); the lead-time rule shared with contract renewals (app/shared/reminders.py, #1023).
+  Renewal moves the date on (by the renewal period, or to a chosen date), the history keeps the
+  previous one and reminders start afresh; compliance counts a renewed licence again at once.
+  Screens: "Ending within" on the licences list, the licence dialog's renewal, next date,
+  reminders sent and Renew. Not in R1: a renewal request raised from a licence.
+- [x] I1 Import sources: the `discovery` module (ADR-059 on ADR-061's import core; 0283), merged
+  2026-12-23 (#1069): sources with a schedule, run now and dry run, one active run per source, a
+  run-as service identity, a write-only credential and run history.
+- [x] I2 Scheduled file drops (CSV/XLSX over HTTPS), merged 2026-12-24 (#1074): a closed settings list
+  (address, type, header row, encoding), the credential bound to the address's origin, the fetch
+  through `app/shared/egress` (a download's explicit 25 MiB / 120 s ceilings), scanned before it
+  is read, decoded strictly, parsed by `app/shared/sheets`; a removed source's runs stop between
+  batches (`cancel_source_runs`). SFTP waits for the product owner (an SSH library outside §3).
+  Follow-up (lane C): a reader `prepare()` step the core calls before it locks the run, so the
+  download no longer holds the run's row lock.
+- [ ] I3 Generic REST pull, built 2026-12-24 on Graph's documented device-list shape (D-243:
+  not a recording; REQ-INT-074 and REQ-DSC-013 stay partly done until the bank's samples pass the
+  contract test): a closed settings list (the address with only the allowed OData options, an API
+  key or OAuth client credentials, records and next-page paths), the pull through
+  `app/shared/egress` with lane B's bounds, a match key required (a restart reads from page 1).
+  It also lets a source apply as its identity: before I3 no source (file drop or REST) could create
+  an asset (`import_person_needed`).
 - [ ] I4 Reconciliation and review queue (REQ-DSC-013; 0257).
+- [ ] BID-055 Asset reports by department and by cost centre (no migration), built 2026-12-27
+  (draft PR): counts only, empty groups named; by site and building follow with 0293/0294.
 
 ### [ ] WP-M1..M7 — Mobile app for technicians, admins and requesters (D-157, D-158, D-065)
 Plan: docs/architecture/mobile.md. Expo SDK 58 / React Native 0.88.1 / React 19.3 (mobile only),

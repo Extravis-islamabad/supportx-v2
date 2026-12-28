@@ -1,4 +1,4 @@
-import type { PurchaseOrder } from '@supportx/api-client';
+import type { PurchaseOrder, PurchaseOrderLine } from '@supportx/api-client';
 import type { Tone } from '@supportx/ui';
 
 // How purchase orders read on the list and the record: tags with tone, amounts in the order's
@@ -11,9 +11,22 @@ const STATUS_TONES: Partial<Record<string, Tone>> = {
   ordered: 'purple',
   partly_received: 'purple',
   received: 'success',
+  invoice_received: 'success', // B5: billed after receiving (PUR-011 AC1)
   closed: 'default',
   canceled: 'default',
 };
+
+const KIND_TONES: Record<PurchaseOrderLine['kind'], Tone> = {
+  asset: 'info',
+  consumable: 'teal',
+  software: 'purple',
+  service: 'default',
+};
+
+/** A line's type chip (VMQA-61): assets blue, consumables teal, software purple. */
+export function lineKindTone(kind: PurchaseOrderLine['kind']): Tone {
+  return KIND_TONES[kind];
+}
 
 /** The status tag's tone: waiting amber, approved blue, on order purple, received green. */
 export function statusTone(status: PurchaseOrder['status']): Tone {
@@ -68,3 +81,20 @@ export function exampleNumber(
   const prefix = format.prefix.trim().toUpperCase() || 'PO';
   return format.with_year ? `${prefix}-${String(year)}-${digits}` : `${prefix}-${digits}`;
 }
+
+/** A currency's name in the reader's language ("US dollar"), or null where the browser has none. */
+export function currencyName(locale: string, code: string): string | null {
+  try {
+    const name = new Intl.DisplayNames([locale], { type: 'currency' }).of(code);
+    return name !== undefined && name !== code ? name : null;
+  } catch {
+    return null; // an unknown code or an old browser: the code alone
+  }
+}
+
+/** The right that lists a line type's products (none: a service names no product; VMQA-62). */
+export const PICKER_RIGHT: Partial<Record<PurchaseOrderLine['kind'], string>> = {
+  asset: 'assets.view',
+  consumable: 'assets.view',
+  software: 'software.view',
+};

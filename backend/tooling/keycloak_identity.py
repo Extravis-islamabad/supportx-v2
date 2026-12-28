@@ -628,7 +628,7 @@ async def _ensure_untrusted_provider_emails(
     return changes
 
 
-async def _ensure_user_profile(
+async def ensure_user_profile(
     client: httpx.AsyncClient, headers: dict[str, str], realm: str
 ) -> list[str]:
     """Declared SSO attributes, and undeclared ones kept for admins only (D-187).
@@ -1490,7 +1490,7 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _ensure_sso_session(client, headers, target.realm)
     changes += await _ensure_refresh_rotation(client, headers, target.realm)
     changes += await _ensure_untrusted_provider_emails(client, headers, target.realm)
-    changes += await _ensure_user_profile(client, headers, target.realm)
+    changes += await ensure_user_profile(client, headers, target.realm)
     changes += await _ensure_smtp(client, headers, target.realm, target.smtp)
     changes += await _ensure_email_theme(client, headers, target.realm)
     # After the mappers above: the sign-in clients' shipped settings (the address job's baseline).

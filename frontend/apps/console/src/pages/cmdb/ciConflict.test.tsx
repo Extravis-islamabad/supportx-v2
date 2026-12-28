@@ -87,7 +87,7 @@ describe('CMDB › a CI edit someone else beat', () => {
             items: [
               {
                 id: STATE,
-                api_name: 'live',
+                api_name: 'in_use',
                 built_in: true,
                 names: {},
                 category: 'active',

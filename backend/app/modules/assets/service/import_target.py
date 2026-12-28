@@ -9,11 +9,14 @@ While both paths exist (until S2 retires the old loop), each writes through the 
 services with their version checks, so a run on each never overwrites the other unseen; the
 two share no lock (lane A's condition 4).
 
+A run acts as its actor: a person with their own rights, or a discovery source's service
+identity (ADR-059, WP-065 I3) with the roles an admin gave it. Either way the actor's compiled
+subject is checked for the import right (`require_import`), and every write goes through the
+same services with that subject, so a source changes only what its identity's roles allow.
+
 Not yet (each named in ADR-061's slices):
 - custom fields: the core's `fields()` holds the fixed fields only (S2's screen adds the
   tenant's custom fields);
-- a source's system identity (discovery I1): a run acts as a person; a system actor's rows are
-  refused with `import_person_needed` until I1 gives assets a system Subject;
 - a duplicate key in one file: the core refuses the later row (`duplicate_in_file`, §4), where
   the old job applied it after the first row.
 """
@@ -24,9 +27,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import PermissionDenied
+from app.core.errors import FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules import procurement
 from app.modules.assets.domain.batch import (
     COLUMNS,
@@ -37,7 +41,8 @@ from app.modules.assets.domain.batch import (
     ImportRowOutcome,
     required_fields,
 )
-from app.modules.assets.service.assets import MANAGE
+from app.modules.assets.infra.models import Asset
+from app.modules.assets.service.assets import MANAGE, VIEW, asset_scope
 from app.modules.assets.service.imports import (
     BATCH_SECONDS,
     Lookups,
@@ -51,7 +56,6 @@ from app.modules.identity_access import Subject, subject_for
 from app.shared.imports.domain import (
     NOT_MAPPED,
     FieldSpec,
-    ImportActorType,
     ImportDecision,
     ImportOutcome,
     Limits,
@@ -67,6 +71,11 @@ from app.shared.imports.ports import (
 
 FEATURE = "assets"
 PERSON_NEEDED = "import_person_needed"  # errors.field.import_person_needed
+# D-246: a row matched by serial that a person must decide, with the reason in words.
+# The assets a reason names travel in the review payload's candidates (with their role), never
+# in the problem's params: `review_for` blanks those a reader may not view (lane B's #1089 read).
+REVIEW_CONFLICT = "import_review_serial_name_conflict"
+REVIEW_NO_SERIAL = "import_review_no_serial"
 _OUTCOMES = {ImportRowOutcome.CREATED: ImportOutcome.CREATED}
 
 
@@ -122,14 +131,27 @@ class AssetsTarget:
         self, session: AsyncSession, actor: ImportActor, context: RunContext
     ) -> Prepared:
         """The importer and the run's own lookups; refused rows when the run can't apply."""
-        if actor.actor_type is not ImportActorType.USER:
-            return Prepared(None, None, Problem("row", PERSON_NEEDED))
+        subject = await self._importer(session, actor, context)
+        if isinstance(subject, Problem):
+            return Prepared(None, None, subject)
+        return Prepared(subject, Lookups(tenant=actor.tenant_id, requester=actor.actor_id))
+
+    async def _importer(
+        self, session: AsyncSession, actor: ImportActor, context: RunContext
+    ) -> Subject | Problem:
+        """The actor's subject as it stands now, or the problem every row then has.
+
+        A person, or a source's identity (a user row of type service): its subject is compiled
+        from the roles given to it now, and one switched off gets the subject that may do
+        nothing. Compiled again for every batch (lane B's I3 review, 4): a role taken away
+        mid-run stops the next batch, not the next run.
+        """
         subject = await subject_for(session, actor.tenant_id, actor.actor_id)
         try:
             require_import(subject, self.kind, ImportMode(context.mode.value))
         except PermissionDenied as refused:
-            return Prepared(None, None, Problem("row", refused.instance_code))
-        return Prepared(subject, Lookups(tenant=actor.tenant_id, requester=actor.actor_id))
+            return Problem("row", refused.instance_code)
+        return subject
 
     async def check(
         self,
@@ -151,30 +173,47 @@ class AssetsTarget:
         rows: Sequence[RowInput],
     ) -> Sequence[RowResult]:
         """The rows through `apply_rows`, the old job's own path; those left over go next batch."""
-        del actor
         if prepared.refused is not None or prepared.subject is None or prepared.lookups is None:
             return _failed(rows, prepared.refused or Problem("row", PERSON_NEEDED))
+        subject = await self._importer(session, actor, context)
+        if isinstance(subject, Problem):
+            return _failed(rows, subject)
+        lookups = prepared.lookups
         mode, match = ImportMode(context.mode.value), self._match(context)
         needed = required_fields(self.kind, match, mode)
         results: dict[int, RowResult] = {}
         batch: list[tuple[int, dict[str, str]]] = []
+        by_serial = self.kind is ImportKind.ASSETS and match is ImportMatch.SERIAL_NUMBER
         for row in rows:
             missing = [key for key in needed if key not in row.values]
-            if missing:  # the old job refuses such a file at its mapping check
+            if by_serial and missing == ["serial_number"]:
+                # The column is mapped but this row's cell is empty (the core leaves empty cells
+                # out): no serial reported, a person's call (D-246), not a mapping error.
+                results[row.number] = _review(
+                    row.number,
+                    dict(row.values),
+                    Problem("serial_number", REVIEW_NO_SERIAL),
+                    [],
+                )
+            elif missing:  # the old job refuses such a file at its mapping check
                 problem = Problem(missing[0], NOT_MAPPED)
                 results[row.number] = RowResult(
                     row.number, ImportOutcome.FAILED, problems=(problem,)
                 )
             else:
                 batch.append((row.number, dict(row.values)))
+        if batch and by_serial:
+            held = await _reviews(session, batch)
+            results.update(held)
+            batch = [(number, values) for number, values in batch if number not in held]
         if batch:
             how = RowRules(
-                subject=prepared.subject,
+                subject=subject,
                 kind=self.kind,
                 mode=mode,
                 match_on=match,
                 dry_run=context.dry_run,
-                lookups=prepared.lookups,
+                lookups=lookups,
                 deadline=time.monotonic() + BATCH_SECONDS,
             )
             tally = Tally(problems=[])
@@ -196,15 +235,72 @@ class AssetsTarget:
         decision: ImportDecision,
         merge_into: uuid.UUID | None,
     ) -> RowResult:
-        """Unreachable: no assets row is ever held for review.
+        """A person's decision on a row held for review (D-246), through the same row path.
 
-        Each row matches by key or fails, so the core's decide() never gets here; a call is
-        refused all the same.
+        Accept makes a new asset from the row (the server numbers its tag); merge applies the
+        row to the asset the person chose, by its tag, with their own rights and its version
+        check. Anything refused raises a labelled problem, so the core leaves the row open
+        instead of recording a decision that changed nothing.
         """
-        del session, actor, context, decision, merge_into
-        return RowResult(
-            row.number, ImportOutcome.FAILED, problems=(Problem("row", "invalid_value"),)
+        if self.kind is not ImportKind.ASSETS:
+            raise ValidationFailed(errors=[_field_error("row", "invalid_value")])
+        subject = await self._importer(session, actor, context)
+        if isinstance(subject, Problem):
+            raise PermissionDenied(code=subject.code)
+        values = {k: v for k, v in row.values.items() if k != "tag"}
+        if decision is ImportDecision.MERGE:
+            chosen = await session.scalar(
+                select(Asset).where(Asset.id == merge_into, Asset.deleted_at.is_(None))
+            )
+            if chosen is None or not chosen.tag:
+                raise NotFound(code="asset_not_found")
+            values["tag"] = chosen.tag
+            mode = ImportMode.UPDATE
+        else:
+            mode = ImportMode.ADD
+        if not (values.get("serial_number") or "").strip():
+            values.pop("serial_number", None)  # no serial reported: none is set
+        how = RowRules(
+            subject=subject,
+            kind=self.kind,
+            mode=mode,
+            match_on=ImportMatch.TAG,
+            dry_run=False,
+            lookups=Lookups(tenant=actor.tenant_id, requester=actor.actor_id),
+            deadline=time.monotonic() + BATCH_SECONDS,
         )
+        # The newest asset this person had made before, so the one made now is found exactly
+        # (lane B's #1089 note: never a same-name asset that just appeared elsewhere).
+        before = await session.scalar(  # PostgreSQL has no max(uuid): the newest by order
+            select(Asset.id)
+            .where(Asset.created_by == actor.actor_id)
+            .order_by(Asset.id.desc())
+            .limit(1)
+        )
+        tally = Tally(problems=[])
+        await apply_rows(session, how, [(row.number, values)], tally)
+        outcome = dict(tally.rows).get(row.number)
+        if outcome is None or isinstance(outcome, RowProblem):
+            field, code = (
+                ("row", "invalid_value") if outcome is None else (outcome.field, outcome.code)
+            )
+            raise ValidationFailed(errors=[_field_error(field, code)])
+        result = _result(row.number, outcome)
+        if decision is ImportDecision.MERGE:
+            return RowResult(row.number, result.outcome, record_id=merge_into)
+        # The row path reports outcomes, not ids: the asset this person just made, in this
+        # transaction, under the row's name (ids are UUIDv7, so the newest is the last made).
+        found = select(Asset.id).where(
+            Asset.created_by == actor.actor_id,
+            Asset.name == values.get("name"),
+            Asset.deleted_at.is_(None),
+        )
+        if before is not None:
+            found = found.where(Asset.id > before)
+        if values.get("serial_number"):
+            found = found.where(Asset.serial_number == values["serial_number"])
+        made = await session.scalar(found.order_by(Asset.id.desc()).limit(1))
+        return RowResult(row.number, result.outcome, record_id=made)
 
     async def visible(
         self, session: AsyncSession, actor: ImportActor, record_ids: Sequence[uuid.UUID | None]
@@ -219,9 +315,45 @@ class AssetsTarget:
         actor: ImportActor,
         reviews: Sequence[Mapping[str, Any] | None],
     ) -> Sequence[Mapping[str, Any] | None]:
-        """No assets row is held for review, so there is no payload to narrow."""
-        del session, actor
-        return list(reviews)
+        """The candidates as this reader may see them (lane B's #1089 read, 2).
+
+        Read now, not when the row was held: who may see which asset changes, and assets narrow
+        per record. One the reader may not view keeps its role but loses its id and tag (the
+        screen says "an asset you can't view"); the row's own values are the core's to guard
+        (B3, B6).
+        """
+        ids = {
+            uuid.UUID(str(c["id"]))
+            for review in reviews
+            if review is not None
+            for c in review.get("candidates") or []
+            if c.get("id")
+        }
+        if not ids:
+            return list(reviews)
+        subject = await subject_for(session, actor.tenant_id, actor.actor_id)
+        seen: set[uuid.UUID] = set()
+        if subject.holds(VIEW):
+            seen = set(
+                await session.scalars(
+                    select(Asset.id).where(
+                        Asset.id.in_(ids), Asset.deleted_at.is_(None), asset_scope(subject)
+                    )
+                )
+            )
+        shown: list[Mapping[str, Any] | None] = []
+        for review in reviews:
+            if review is None:
+                shown.append(None)
+                continue
+            candidates = [
+                c
+                if c.get("id") and uuid.UUID(str(c["id"])) in seen
+                else {"role": c.get("role"), "id": None, "tag": None, "hidden": True}
+                for c in review.get("candidates") or []
+            ]
+            shown.append({**review, "candidates": candidates})
+        return shown
 
     def mentions(self, review: Mapping[str, Any], person_id: uuid.UUID) -> bool:
         """No assets row is held for review, so no payload names anyone."""
@@ -259,3 +391,83 @@ def register() -> None:
 
 
 __all__ = ["TARGETS", "AssetsTarget", "register"]
+
+
+def _field_error(field: str, code: str) -> FieldError:
+    return FieldError(field=f"values.{field}", code=code, message_key=f"errors.field.{code}")
+
+
+async def _reviews(
+    session: AsyncSession, batch: Sequence[tuple[int, Mapping[str, str]]]
+) -> dict[int, RowResult]:
+    """The rows matched by serial that a person must decide (D-246); nothing is written.
+
+    No serial reported: there is nothing to match by. A serial that is one asset's while the
+    row's name is another's (exactly one other): which one it is, is a person's call. Each says
+    why with its problem code (labels, never the cell's text) and keeps the row's values and the
+    assets it names for the reviewer.
+    """
+
+    def norm(value: str | None) -> str:
+        return (value or "").strip().casefold()
+
+    serials = {norm(v.get("serial_number")) for _, v in batch} - {""}
+    names = {norm(v.get("name")) for _, v in batch} - {""}
+    found = (
+        await session.execute(
+            select(Asset.id, Asset.tag, Asset.serial_number, Asset.name).where(
+                Asset.deleted_at.is_(None),
+                or_(
+                    func.lower(func.btrim(Asset.serial_number)).in_(serials),
+                    func.lower(func.btrim(Asset.name)).in_(names),
+                ),
+            )
+        )
+    ).all()
+    by_serial = {norm(r.serial_number): r for r in found if r.serial_number}
+    by_name: dict[str, list[Any]] = {}
+    for r in found:
+        by_name.setdefault(norm(r.name), []).append(r)
+    held: dict[int, RowResult] = {}
+    for number, values in batch:
+        serial = norm(values.get("serial_number"))
+        named = by_name.get(norm(values.get("name")), [])
+        if not serial:
+            held[number] = _review(
+                number,
+                values,
+                Problem("serial_number", REVIEW_NO_SERIAL),
+                [("name", r) for r in named],
+            )
+            continue
+        owner = by_serial.get(serial)
+        others = [r for r in named if owner is not None and r.id != owner.id]
+        if owner is not None and len(others) == 1 and len(named) == 1:
+            other = others[0]
+            reason = Problem("serial_number", REVIEW_CONFLICT)
+            held[number] = _review(number, values, reason, [("serial", owner), ("name", other)])
+    return held
+
+
+def _review(
+    number: int,
+    values: Mapping[str, str],
+    reason: Problem,
+    candidates: Sequence[tuple[str, Any]],
+) -> RowResult:
+    """A held row: why (a code), its values, and the assets it names with their role.
+
+    Role "serial": the asset holding the row's serial; "name": the one holding its name. Merge
+    copies the row's serial too, so a conflict row can be linked only to its serial's asset.
+    """
+    return RowResult(
+        number,
+        ImportOutcome.NEEDS_REVIEW,
+        problems=(reason,),
+        review={
+            "values": dict(values),
+            "candidates": [
+                {"role": role, "id": str(c.id), "tag": c.tag} for role, c in candidates[:5]
+            ],
+        },
+    )

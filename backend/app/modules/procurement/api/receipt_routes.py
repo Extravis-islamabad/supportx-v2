@@ -34,6 +34,7 @@ from app.modules.procurement.service import purchase_orders as orders
 from app.modules.procurement.service import receiving as service
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
+from app.shared.codes import DefaultCodes, data_uri
 from app.shared.history import source_of
 
 router = APIRouter(
@@ -279,6 +280,11 @@ class ReceivableLineOut(BaseModel):
     quantity: int
     received_quantity: int
     open: int
+    makes_records: bool = Field(
+        description="Receiving makes assets, stock or licences (a catalogue product); false: "
+        "counted only, its serials kept on the receipt, or refused for a software line without "
+        "its title (VMQA-62)."
+    )
 
 
 class ReceivableOrderOut(BaseModel):
@@ -361,6 +367,37 @@ async def list_receivable_orders(
     )
 
 
+class ReceivingCodesOut(BaseModel):
+    """The order's number as a QR code and a Code 128 barcode, for its receiving sheet."""
+
+    number: str = Field(description="The purchase order's number, as the codes carry it.")
+    qr: str = Field(description="A QR code of the number: an SVG image's data: URI.")
+    code128: str = Field(description="A Code 128 barcode of the number: an SVG image's data: URI.")
+
+
+@router.get(
+    "/receivable-orders/{order_id}/codes",
+    summary="The order's number as codes for its receiving sheet",
+    responses={404: {"model": ProblemDetail, "description": "purchase_order_not_found"}},
+)
+async def get_receiving_codes(
+    order_id: uuid.UUID, session: TenantSession, subject: Receiving
+) -> ReceivingCodesOut:
+    """Annexure B item 22: the storekeeper scans our own sheet on the phone receiving page.
+
+    The same gate as the receive-only read (purchase_orders.receive, the order receivable and
+    visible: 404 otherwise, lane B's condition). Only the server-made number goes into the codes,
+    and they come back as images, never markup.
+    """
+    order = await service.receivable_order(session, subject, order_id)
+    codes = DefaultCodes()
+    return ReceivingCodesOut(
+        number=order.display_id,
+        qr=data_uri(codes.qr(order.display_id)),
+        code128=data_uri(codes.code128(order.display_id, width_mm=60, height_mm=14)),
+    )
+
+
 @router.get(
     "/receivable-orders/{order_id}",
     summary="One order waiting for goods (receiving)",
@@ -383,6 +420,7 @@ async def get_receivable_order(
                     "quantity": line.quantity,
                     "received_quantity": line.received_quantity,
                     "open": line.open,
+                    "makes_records": line.makes_records,
                 }
                 for line in order.lines
             ],

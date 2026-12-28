@@ -2,7 +2,8 @@ import i18next, { type i18n as I18n } from 'i18next';
 
 import { humanize } from './humanize';
 import rtlRanges from './rtl-ranges.json';
-import { en, type LabelKey } from './resources/en';
+import type { LabelKey } from './resources/en';
+import { NAMESPACE_LOADERS, type Namespace } from './namespaces';
 
 export const LOCALES = ['en', 'ar', 'ur'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -51,7 +52,7 @@ export function createI18n(locale: Locale = 'en'): I18n {
     // and Urdu arrive on demand (`loadLocale`) so the first load carries one language only
     // (REQ-PRT-023). A language already loaded is added at once, so a new instance is ready.
     resources: {
-      en: { translation: en },
+      en: { translation: english },
       ...Object.fromEntries(
         [...ready].map(([code, dictionary]) => [code, { translation: dictionary }]),
       ),
@@ -67,11 +68,35 @@ export function createI18n(locale: Locale = 'en'): I18n {
     returnNull: false,
     parseMissingKeyHandler: missing,
   });
+  // Namespaces loaded before this instance was made (WP-066): it gets them at once.
+  for (const [code, loaded] of namespaceDictionaries) {
+    for (const dictionary of loaded.values()) {
+      instance.addResourceBundle(code, 'translation', dictionary, true, true);
+    }
+  }
   instances.add(new WeakRef(instance));
   return instance;
 }
 
 type Dictionary = object; // a flat key → text map (its exact type is the per-language module's)
+
+// WP-066: English is no longer built in. An app registers what its first load carries: the
+// console and every test runner all of it (`@supportx/labels/full`), the portal its shell's
+// namespaces (`@supportx/labels/first/portal`); the rest arrive with the screens that use them.
+let english: Dictionary = {};
+// True once an app started from a first-load set: a language switch then loads the namespaces in
+// use in that language, never a whole language file (REQ-PRT-023).
+let namespaced = false;
+
+/** Add English labels to every instance, made before or after (merged, never replaced). */
+export function registerEnglish(dictionary: Dictionary): void {
+  english = { ...english, ...dictionary };
+  for (const ref of instances) {
+    const instance = ref.deref();
+    if (instance === undefined) instances.delete(ref);
+    else instance.addResourceBundle('en', 'translation', dictionary, true, true);
+  }
+}
 
 // Each language's dictionary, once loaded; every instance made since gets it at once.
 const ready = new Map<Locale, Dictionary>();
@@ -99,7 +124,8 @@ export function registerLocale(locale: Exclude<Locale, 'en'>, dictionary: Dictio
 
 /** Whether `locale`'s labels are here (English always is). */
 export function isLocaleLoaded(locale: Locale): boolean {
-  return locale === 'en' || ready.has(locale);
+  if (locale === 'en' || ready.has(locale)) return true;
+  return namespaced && [...wanted].every((name) => isNamespaceLoaded(name, locale));
 }
 
 /**
@@ -109,6 +135,8 @@ export function isLocaleLoaded(locale: Locale): boolean {
  */
 export function loadLocale(locale: Locale): Promise<boolean> {
   if (locale === 'en' || ready.has(locale)) return Promise.resolve(true);
+  // Started from a first-load set: only the namespaces in use, in that language (WP-066).
+  if (namespaced) return loadWantedIn(locale);
   const running = pending.get(locale);
   if (running !== undefined) return running;
   const attempt = LOADERS[locale]()
@@ -120,6 +148,99 @@ export function loadLocale(locale: Locale): Promise<boolean> {
     .finally(() => pending.delete(locale));
   pending.set(locale, attempt);
   return attempt;
+}
+
+// --- WP-066: label namespaces, loaded with the screens that use them ----------------------------
+
+// Each language's loaded namespaces; every instance, made before or after, gets each one.
+const namespaceDictionaries = new Map<Locale, Map<Namespace, Dictionary>>();
+const pendingNamespaces = new Map<string, Promise<boolean>>();
+// Namespaces asked for in any language: a language switch loads these in the new language.
+const wanted = new Set<Namespace>();
+let namespaceLoaders = NAMESPACE_LOADERS;
+
+function loadNamespace(namespace: Namespace, locale: Locale): Promise<boolean> {
+  if (namespaceDictionaries.get(locale)?.has(namespace) === true) return Promise.resolve(true);
+  const key = `${locale}:${namespace}`;
+  const running = pendingNamespaces.get(key);
+  if (running !== undefined) return running;
+  const attempt = namespaceLoaders[namespace][locale]()
+    .then((dictionary) => {
+      const loaded = namespaceDictionaries.get(locale) ?? new Map<Namespace, Dictionary>();
+      loaded.set(namespace, dictionary);
+      namespaceDictionaries.set(locale, loaded);
+      for (const ref of instances) {
+        const instance = ref.deref();
+        if (instance === undefined) instances.delete(ref);
+        else instance.addResourceBundle(locale, 'translation', dictionary, true, true);
+      }
+      return true;
+    })
+    .catch(() => false) // never cached: the next call tries again (offline, a deploy mid-session)
+    .finally(() => pendingNamespaces.delete(key));
+  pendingNamespaces.set(key, attempt);
+  return attempt;
+}
+
+/**
+ * Load these namespaces' labels in `locale` into every instance. True once all are here; false
+ * when a chunk could not be fetched (the caller shows its error screen with a retry; a failure
+ * is never cached). Each namespace is remembered, so `loadWantedIn` brings it in a new language.
+ */
+export function loadNamespaces(names: readonly Namespace[], locale: Locale): Promise<boolean> {
+  for (const name of names) wanted.add(name);
+  return Promise.all(names.map((name) => loadNamespace(name, locale))).then((done) =>
+    done.every(Boolean),
+  );
+}
+
+/**
+ * Start from a first-load set (WP-066): these namespaces' English is here at once (bundled by the
+ * app's entry), they count as loaded and wanted, and from now on a language switch loads only the
+ * namespaces in use. Other namespaces arrive with their screens (`loadNamespaces`).
+ */
+export function startFromFirstLoad(first: Partial<Record<Namespace, Dictionary>>): void {
+  namespaced = true;
+  const loaded = namespaceDictionaries.get('en') ?? new Map<Namespace, Dictionary>();
+  for (const [name, dictionary] of Object.entries(first) as [Namespace, Dictionary][]) {
+    loaded.set(name, dictionary);
+    wanted.add(name);
+    registerEnglish(dictionary);
+  }
+  namespaceDictionaries.set('en', loaded);
+}
+
+/** Whether a namespace's labels are here in `locale`. */
+export function isNamespaceLoaded(namespace: Namespace, locale: Locale): boolean {
+  return namespaceDictionaries.get(locale)?.has(namespace) === true;
+}
+
+/** A language switch: every namespace asked for so far, in `locale` (English stays meanwhile). */
+export function loadWantedIn(locale: Locale): Promise<boolean> {
+  return loadNamespaces([...wanted], locale);
+}
+
+/** Tests only: replace the chunk loaders (a failing fetch), or put the real ones back. */
+export function setNamespaceLoadersForTests(loaders?: typeof NAMESPACE_LOADERS): void {
+  namespaceLoaders = loaders ?? NAMESPACE_LOADERS;
+}
+
+/**
+ * Tests only: forget every English label, so a test can start from an app's first-load set alone
+ * (WP-066: proving a screen renders no raw key with only what its app loads).
+ */
+export function forgetEnglishForTests(): void {
+  english = {};
+  for (const ref of instances) ref.deref()?.removeResourceBundle('en', 'translation');
+  reportedMissing.clear();
+}
+
+/** Tests only: forget the loaded and wanted namespaces, and leave first-load mode. */
+export function forgetNamespacesForTests(): void {
+  namespaceDictionaries.clear();
+  pendingNamespaces.clear();
+  wanted.clear();
+  namespaced = false;
 }
 
 /** Tests only: forget the loaded languages, so loading and its failure can be exercised. */

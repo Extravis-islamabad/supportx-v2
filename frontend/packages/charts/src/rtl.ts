@@ -16,7 +16,18 @@ export function mirrorForRtl(option: EChartsCoreOption, rtl: boolean): EChartsCo
     ...(option.xAxis === undefined
       ? {}
       : { xAxis: edgeLabels(flip(option.xAxis, 'inverse', true)) }),
-    ...(option.yAxis === undefined ? {} : { yAxis: flip(option.yAxis, 'position', 'right') }),
+    // The value axis to the right; with a second one (VMQA-56, mixed units), the first goes
+    // right and the second left, never both on one side over each other.
+    ...(option.yAxis === undefined
+      ? {}
+      : {
+          yAxis: Array.isArray(option.yAxis)
+            ? option.yAxis.map((one: Axis, i: number) => ({
+                ...one,
+                position: i === 0 ? 'right' : 'left',
+              }))
+            : flip(option.yAxis, 'position', 'right'),
+        }),
     // A-03: the grid's room and a scrolling chart's slider go to the other side with the names
     // (lane A's #1061 review): the slider on the left, away from the names on the right.
     ...(option.grid === undefined ? {} : { grid: swapSides(option.grid) }),

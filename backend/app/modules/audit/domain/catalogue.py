@@ -269,6 +269,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("desk.changed", AuditCategory.CONFIGURATION, "organization"),
     # branding and addresses (WP-017)
     ("identity.settings_changed", AuditCategory.SECURITY, "identity_access"),
+    # D-245: a QA tenant's dev-only quick sign-in switched, and offered at a process start
+    ("identity.quick_sign_in_changed", AuditCategory.SECURITY, "identity_access"),
+    ("identity.quick_sign_in_available", AuditCategory.SECURITY, "identity_access"),
     ("identity.network_rules_changed", AuditCategory.SECURITY, "identity_access"),
     ("identity.site_networks_changed", AuditCategory.SECURITY, "identity_access"),
     ("identity.sign_ins_viewed", AuditCategory.SECURITY, "identity_access"),
@@ -400,6 +403,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("directory.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.removed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.sync_requested", AuditCategory.CONFIGURATION, "integrations"),
+    # D-250: the installation's trusted CA certificates (also on the platform chain).
+    ("trusted_certificate.added", AuditCategory.CONFIGURATION, "integrations"),
+    ("trusted_certificate.removed", AuditCategory.CONFIGURATION, "integrations"),
     # Every use of the supportx-federation account (WP-040, D-118; product owner 2026-11-03).
     ("directory.federation_applied", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_failed", AuditCategory.CONFIGURATION, "integrations"),
@@ -410,6 +416,16 @@ ACTIONS: dict[str, Action] = _actions(
     ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    # Discovery import sources (WP-065 I1; ADR-059): the credential and run-as are never values.
+    ("discovery.source_created", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_changed", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_removed", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_restored", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_run_requested", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.pickup_file", AuditCategory.CONFIGURATION, "discovery"),  # D-248, per file
+    ("discovery.source_credential_set", AuditCategory.CONFIGURATION, "discovery"),
+    ("discovery.source_run_as_role_added", AuditCategory.ACCESS, "discovery"),
+    ("discovery.source_run_as_role_removed", AuditCategory.ACCESS, "discovery"),
     # MonetX problems into incidents (WP-053 S7a).
     ("monitoring.policy_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.policy_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
@@ -750,6 +766,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    # WP-065 B5: invoices and the three-way match (accept/dispute are money decisions).
+    ("purchase_order.invoice_added", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_changed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_removed", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_accepted", AuditCategory.RECORDS, "procurement"),
+    ("purchase_order.invoice_disputed", AuditCategory.RECORDS, "procurement"),
     ("procurement.approval_limit_saved", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("procurement.approval_limit_removed", AuditCategory.CONFIGURATION, "procurement"),  # B2
     ("purchase_order.approval_own_side", AuditCategory.SECURITY, "procurement"),  # B2, ADR-060 §5
@@ -766,6 +788,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("software.type_deleted", AuditCategory.CONFIGURATION, "assets"),
     # WP-065 L2: licences and their types; every reveal of a licence's keys (REQ-SAM-011 AC2).
     ("software.licence_saved", AuditCategory.RECORDS, "assets"),
+    ("software.licence_renewed", AuditCategory.RECORDS, "assets"),
     ("software.licence_deleted", AuditCategory.RECORDS, "assets"),
     ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
     ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),

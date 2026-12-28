@@ -46,6 +46,7 @@ from app.modules.assets.infra.models import (
 from app.modules.assets.service import assets as asset_service
 from app.modules.assets.service import consumables as consumable_service
 from app.modules.identity_access import Subject
+from app.modules.organization import base_currency
 from app.modules.procurement import AssetReceipt, AssetRef, ConsumableReceipt, ConsumableRef
 from app.shared.clock import system_clock
 
@@ -136,6 +137,8 @@ async def receive_assets(
     product = await _asset_product(session, receipt.product_id)
     await _serials_free(session, receipt.serials)
     today = system_clock.now().date()
+    base = await base_currency(session)
+    priced = receipt.unit_cost is not None and (receipt.currency or base).upper() == base
     made: list[AssetRef] = []
     for unit in range(1, receipt.quantity + 1):
         serial = receipt.serials[unit - 1] if unit <= len(receipt.serials) else None
@@ -146,7 +149,10 @@ async def receive_assets(
             "vendor_id": receipt.vendor_id,
             "site_id": receipt.site_id,
             "purchase_order_id": receipt.purchase_order_id,
-            "purchase_price": receipt.unit_cost,
+            # D-253 (Haider 12-26): the price only in the tenant's base currency. An order in
+            # another currency makes the assets unpriced, in that currency, so the asset says
+            # "Bought in USD: enter the price in PKR"; the receipt keeps the order's amount.
+            "purchase_price": receipt.unit_cost if priced else None,
             "currency": receipt.currency if receipt.unit_cost is not None else None,
             "acquired_on": today,
             "cost_centre_id": receipt.cost_centre_id,

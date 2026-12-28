@@ -17,11 +17,28 @@ const PERSONAS = [
 ];
 
 describe('dev quick sign-in page', () => {
+  it('D-255: the demo address /demo-signin opens the same page', async () => {
+    window.history.pushState({}, '', '/demo-signin');
+    restore = fakeApi({ 'GET /api/v1/auth/dev/personas': { body: PERSONAS } }).restore;
+    render(<App />);
+    expect(await screen.findByTestId('dev-sign-in-admin')).toBeTruthy();
+    // Haider 12-27: titled "Demo sign-in", one small grey line, no warning box.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Demo sign-in');
+    expect(screen.getByTestId('dev-sign-in-note').textContent).toBe(
+      'For demonstration and test environments only.',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('says it is not available where the API does not answer', async () => {
+    // Also a tenant switched off or off the QA list (D-245): the API answers 404 the same way.
     window.history.pushState({}, '', '/dev/sign-in');
     restore = fakeApi({ 'GET /api/v1/auth/dev/personas': { status: 404, body: {} } }).restore;
     render(<App />);
     expect(await screen.findByTestId('dev-sign-in-unavailable')).toBeTruthy();
+    // No persona button at all, so "hidden at the demo" is what the screen shows (D-245, a).
+    expect(document.querySelectorAll('[data-testid^="dev-sign-in-"] button')).toHaveLength(0);
+    expect(screen.queryByTestId('dev-sign-in-admin')).toBeNull();
   });
 
   it('one button per persona; a refusal is said in words', async () => {

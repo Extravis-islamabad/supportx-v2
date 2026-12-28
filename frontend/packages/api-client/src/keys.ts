@@ -67,6 +67,8 @@ export const queryKeys = {
   identity: {
     all: ['identity'] as const,
     settings: ['identity', 'settings'] as const,
+    // D-245: a QA tenant's dev-only quick sign-in switch (under `all`: the security page follows).
+    quickSignIn: ['identity', 'quick-sign-in'] as const,
     sso: ['identity', 'sso'] as const,
     // WP-057 S5c-1b: a source's group mappings (under `access`'s refresh too: they give access).
     groupMappings: (kind: string, id: string) => ['identity', 'group-mappings', kind, id] as const,
@@ -178,6 +180,7 @@ export const queryKeys = {
     all: ['receivable-orders'] as const,
     list: (q: string) => ['receivable-orders', 'list', q] as const,
     detail: (id: string) => ['receivable-orders', 'detail', id] as const,
+    codes: (id: string) => ['receivable-orders', 'detail', id, 'codes'] as const,
   },
   cmdb: {
     all: ['cmdb'] as const,

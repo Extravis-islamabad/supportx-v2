@@ -117,6 +117,22 @@ class ConnectorSettingsChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class TrustedCertificatesChanged(DomainEvent):
+    """The installation's trusted CA certificates changed in the console (D-250).
+
+    Recorded in the acting admin's tenant, so their page refreshes live. The list itself is a
+    platform table written in its own transaction just before; a lost signal is reconciled by
+    the page's refetch (architecture.md §8.3).
+    """
+
+    event_type: ClassVar[str] = "integrations.trusted_certificates.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "trusted_certificate"
+
+    certificate_ids: list[uuid.UUID]
+    change: Literal["added", "removed"]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     MailboxChanged,
     MailboxFailing,
@@ -127,4 +143,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     DirectoryChanged,
     ConnectorSettingsChanged,
     MailBlockRuleChanged,
+    TrustedCertificatesChanged,
 )

@@ -69,6 +69,14 @@ def _each(values: Iterable[Any]) -> Iterable[Any]:
             yield value
 
 
+# The empty group of a field that reads better in its own words than "Not set" (BID-055); the
+# console's names.ts holds the same map, so a report reads the same on screen and in its files.
+NOT_SET_BY_FIELD: dict[str, str] = {
+    "department_id": "reports.not_set_department",
+    "cost_centre_id": "reports.not_set_cost_centre",
+}
+
+
 class Namer:
     """Names one grouping's values; resolves each kind once per export."""
 
@@ -136,7 +144,7 @@ class Namer:
     ) -> str:
         """The value as a reader sees it."""
         if value is None or value in ("", []):
-            return plain_label("reports.not_set", self.language)
+            return plain_label(NOT_SET_BY_FIELD.get(field, "reports.not_set"), self.language)
         if isinstance(value, list):
             # A multiple choice holds several codes: each named, joined in one cell.
             return join_names([self.name(field, dimension, item, None) for item in value])

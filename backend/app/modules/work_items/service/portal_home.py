@@ -44,6 +44,12 @@ class PortalSummary:
     # decided something lately (decided_recently, the inbox's "recently decided" window).
     may_approve: bool
     decided_recently: int
+    # R-04 (Haider 12-17): open records in the tabs' reach due in the next DUE_SOON_DAYS days,
+    # by the due date the requester is shown (D-241); already late ones are not "due soon".
+    due_soon: int = 0
+
+
+DUE_SOON_DAYS = 7
 
 
 def _mine(user_id: uuid.UUID) -> ColumnElement[bool]:
@@ -81,7 +87,18 @@ async def summary(session: AsyncSession, subject: Subject) -> PortalSummary:
         wtype.code.value: await _open_as_listed(session, seen_by, wtype)
         for wtype in (INCIDENT, SERVICE_REQUEST)
     }
-    since = datetime.now(UTC) - timedelta(days=approvals.DECIDED_DAYS)
+    now = datetime.now(UTC)
+    due_soon = await session.scalar(
+        select(func.count()).where(
+            WorkItem.type.in_([INCIDENT.code.value, SERVICE_REQUEST.code.value]),
+            WorkItem.deleted_at.is_(None),
+            reach_predicate(seen_by),
+            WorkItem.status_category.in_([c.value for c in OPEN_CATEGORIES]),
+            WorkItem.resolution_due_at >= now,
+            WorkItem.resolution_due_at < now + timedelta(days=DUE_SOON_DAYS),
+        )
+    )
+    since = now - timedelta(days=approvals.DECIDED_DAYS)
     decided = await session.scalar(
         select(func.count())
         .select_from(WorkItemApproval)
@@ -99,6 +116,7 @@ async def summary(session: AsyncSession, subject: Subject) -> PortalSummary:
         open_by_type=by_type,
         may_approve=await may_approve(session, subject),
         decided_recently=int(decided or 0),
+        due_soon=int(due_soon or 0),
     )
 
 
@@ -127,4 +145,4 @@ def _by_status(rows: Sequence[Row[str, str, int]]) -> dict[PortalStatus, int]:
     return dict(by)
 
 
-__all__ = ["PortalSummary", "summary"]
+__all__ = ["DUE_SOON_DAYS", "PortalSummary", "summary"]

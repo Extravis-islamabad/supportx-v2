@@ -292,6 +292,7 @@ export function fakeSession(
     tenant: DEMO_TENANT,
     tenants: [DEMO_TENANT],
     csrf_token: 'csrf-from-session',
+    demo_session: false,
     permissions: fakePermissions(role),
     ...extra,
   };

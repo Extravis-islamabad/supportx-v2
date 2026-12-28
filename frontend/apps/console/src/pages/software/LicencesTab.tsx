@@ -50,8 +50,10 @@ import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
 import { LicenceDocuments } from './LicenceDocuments';
+import { LicenceRenewal } from './LicenceRenewal';
 import { LicenceRights } from './LicenceRights';
 
+const EXPIRING_DAYS = [30, 60, 90];
 const RENEWAL_DAYS = 90;
 const RENEWALS = ['monthly', 'quarterly', 'half_yearly', 'annual', 'custom'] as const;
 type Renewal = (typeof RENEWALS)[number];
@@ -127,7 +129,8 @@ export function LicencesTab() {
   const [params, setParams] = useSearchParams();
   const order = params.get('order') ?? undefined;
   const linked = params.get('licence') ?? undefined;
-  const licences = useSoftwareLicences({ purchaseOrderId: order });
+  const [expiring, setExpiring] = useState<number>();
+  const licences = useSoftwareLicences({ purchaseOrderId: order, expiringWithin: expiring });
   const renewals = useSoftwareLicences({ expiringWithin: RENEWAL_DAYS });
   const types = useSoftwareLicenceTypes();
   const [editing, setEditing] = useState<{ row: SoftwareLicenceRow | null; key: string }>();
@@ -191,8 +194,24 @@ export function LicencesTab() {
           />
         </div>
       </Flex>
-      {canManage && (
-        <Flex justify="end" style={{ marginBottom: 12 }}>
+      <Flex justify="space-between" gap={8} wrap style={{ marginBottom: 12 }}>
+        {/* L6 (REQ-SAM-019): the licences ending soon, as the renewals card counts them. */}
+        <Select
+          allowClear
+          value={expiring}
+          onChange={(value: number | undefined) => {
+            setExpiring(value);
+          }}
+          placeholder={t('software.licences.expiring.any')}
+          aria-label={t('software.licences.expiring.label')}
+          style={{ minWidth: 200 }}
+          options={EXPIRING_DAYS.map((days) => ({
+            value: days,
+            label: t('software.licences.expiring.within', { count: days }),
+          }))}
+          data-testid="licences-expiring"
+        />
+        {canManage && (
           <WriteButton
             type="primary"
             onClick={() => {
@@ -202,8 +221,8 @@ export function LicencesTab() {
           >
             {t('software.licences.add')}
           </WriteButton>
-        </Flex>
-      )}
+        )}
+      </Flex>
       {order !== undefined && (
         <Flex gap={8} align="center" style={{ marginBottom: 12 }}>
           <Tag data-testid="licences-order-filter">
@@ -780,6 +799,9 @@ function LicenceDialog({
           version={version ?? row.version}
           onSaved={setVersion}
         />
+      )}
+      {row !== null && (
+        <LicenceRenewal row={row} version={version ?? row.version} onRenewed={onClose} />
       )}
       {row !== null && <LicenceDocuments licenceId={row.id} />}
     </Modal>

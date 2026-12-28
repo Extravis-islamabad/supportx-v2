@@ -25,7 +25,7 @@ import re
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Any, Protocol
@@ -213,16 +213,20 @@ def _refuse(errors: list[FieldError]) -> None:
         raise ValidationFailed(errors=errors)
 
 
-async def tenant_today(session: AsyncSession) -> date:
-    """Today in the tenant's time zone (UTC when it set none)."""
+async def tenant_zone(session: AsyncSession) -> tzinfo:
+    """The tenant's time zone (UTC when it set none, or an unknown one)."""
     name = (await regional_defaults(session, None)).time_zone
-    zone: Any = UTC  # a tzinfo either way
     if name:
         try:
-            zone = ZoneInfo(name)
+            return ZoneInfo(name)
         except (ZoneInfoNotFoundError, ValueError):  # checked when saved; never fail a read
-            zone = UTC
-    return datetime.now(zone).date()
+            return UTC
+    return UTC
+
+
+async def tenant_today(session: AsyncSession) -> date:
+    """Today in the tenant's time zone (UTC when it set none)."""
+    return datetime.now(await tenant_zone(session)).date()
 
 
 async def ensure_types(session: AsyncSession) -> None:

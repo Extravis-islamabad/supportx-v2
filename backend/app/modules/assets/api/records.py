@@ -6,6 +6,7 @@ match first and `/assets/{asset_id}` only takes an ID. Reading needs `assets.vie
 """
 
 import uuid
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -44,12 +45,19 @@ from app.modules.assets.service.refs import asset_refs, can_see
 from app.modules.audit import RequestFacts, audited
 from app.modules.audit import record as record_audit
 from app.modules.identity_access import Subject, user_names
+from app.modules.organization import (
+    cost_centre_refs,
+    department_names,
+    site_names,
+    support_group_names,
+)
+from app.modules.procurement import vendor_names
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.filters import FilterField
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, Page, list_query, paginate
 from app.shared.api.ratelimit import rate_limit
-from app.shared.history import HistoryFilter, Source, history_page, source_of
+from app.shared.history import HistoryEntry, HistoryFilter, Source, history_page, source_of
 
 router = APIRouter(
     prefix="/assets",
@@ -265,6 +273,11 @@ class AssetChangeOut(BaseModel):
     field: str
     old: Any = None
     new: Any = None
+    # VMQA-79 (BID-009): an ID field's value by name, read now (a person, a department, a site,
+    # a group, a vendor, a product, the asset it is fitted to, a cost centre). Null: not an ID
+    # field, nothing there, or not something this reader may see named.
+    old_name: str | None = None
+    new_name: str | None = None
     hidden: bool = Field(
         default=False,
         description="Money without assets.view_financials (D-157): the line stays, values null.",
@@ -640,15 +653,162 @@ async def restore_asset(  # noqa: PLR0913 - FastAPI dependencies and the confirm
     return AssetOut.of(row, subject)
 
 
-def _change_out(field: str, old: Any, new: Any, *, money: bool) -> AssetChangeOut:  # noqa: ANN401 - history keeps JSON values
+def _change_out(
+    field: str,
+    old: Any,  # noqa: ANN401 - history keeps JSON values
+    new: Any,  # noqa: ANN401 - history keeps JSON values
+    *,
+    money: bool,
+    names: Mapping[tuple[str, str], str] | None = None,
+) -> AssetChangeOut:
     """A history line; a money field's values masked for those who may not see money (D-157).
 
     Masked rather than dropped: the reader still sees that the price changed, and when and by
-    whom, and the pages keep their size.
+    whom, and the pages keep their size. An ID field carries its values' names (VMQA-79).
     """
     if not money and field in service.MONEY_FIELDS:
         return AssetChangeOut(field=field, hidden=True)
-    return AssetChangeOut(field=field, old=old, new=new)
+    named = names or {}
+    old_name = None if old is None else named.get((field, str(old)))
+    new_name = None if new is None else named.get((field, str(new)))
+    if field == RELATIONSHIP:
+        # An asset this reader may not see: neither its name nor its ID, which would tell them
+        # it exists (lane A's #1129 note). `<kind>:<end>:` still reads "another asset".
+        old = old if old is None or old_name else _without_asset(old)
+        new = new if new is None or new_name else _without_asset(new)
+    return AssetChangeOut(field=field, old=old, new=new, old_name=old_name, new_name=new_name)
+
+
+def _ids(entries: Sequence[HistoryEntry], field: str) -> list[uuid.UUID]:
+    """The IDs one field held or holds in these entries (once each)."""
+    found: list[uuid.UUID] = []
+    for entry in entries:
+        for change in entry.changes:
+            if change.field != field:
+                continue
+            for value in (change.old, change.new):
+                if value is None:
+                    continue
+                try:
+                    found.append(uuid.UUID(str(value)))
+                except ValueError:
+                    continue
+    return list(dict.fromkeys(found))
+
+
+Loader = Callable[[AsyncSession, Subject, list[uuid.UUID]], Awaitable[Mapping[Any, str | None]]]
+
+
+async def _people(session: AsyncSession, _: Subject, ids: list[uuid.UUID]) -> Mapping[Any, str]:
+    return await user_names(session, [str(i) for i in ids])
+
+
+async def _departments(
+    session: AsyncSession, _: Subject, ids: list[uuid.UUID]
+) -> Mapping[Any, str]:
+    return await department_names(session, ids)
+
+
+async def _sites(session: AsyncSession, _: Subject, ids: list[uuid.UUID]) -> Mapping[Any, str]:
+    return await site_names(session, ids)
+
+
+async def _groups(session: AsyncSession, _: Subject, ids: list[uuid.UUID]) -> Mapping[Any, str]:
+    return await support_group_names(session, ids)
+
+
+async def _centres(session: AsyncSession, _: Subject, ids: list[uuid.UUID]) -> Mapping[Any, str]:
+    return {k: ref.code for k, ref in (await cost_centre_refs(session, ids)).items() if ref.code}
+
+
+async def _vendors(session: AsyncSession, _: Subject, ids: list[uuid.UUID]) -> Mapping[Any, str]:
+    return await vendor_names(session, ids)
+
+
+async def _products(session: AsyncSession, _: Subject, ids: list[uuid.UUID]) -> Mapping[Any, str]:
+    rows = await session.execute(
+        select(AssetProduct.id, AssetProduct.name).where(AssetProduct.id.in_(ids))
+    )
+    return {row.id: row.name for row in rows}
+
+
+async def _parents(
+    session: AsyncSession, subject: Subject, ids: list[uuid.UUID]
+) -> Mapping[Any, str]:
+    """The asset it is fitted to, by tag and name; one this reader may not see stays unnamed."""
+    refs = await asset_refs(session, subject, ids)
+    return {
+        k: " ".join(x for x in (ref.tag, ref.name) if x)
+        for k, ref in refs.items()
+        if not ref.gone and not ref.hidden
+    }
+
+
+# VMQA-79: each asset field that holds an ID, and how its values are named. States and product
+# types are named in the console, in the reader's language, from the lists it already has.
+_NAMERS: tuple[tuple[str, Loader], ...] = (
+    ("owner_user_id", _people),
+    ("department_id", _departments),
+    ("site_id", _sites),
+    ("managed_by_group_id", _groups),
+    ("cost_centre_id", _centres),
+    ("vendor_id", _vendors),
+    ("product_id", _products),
+    ("parent_asset_id", _parents),
+)
+
+
+RELATIONSHIP = "relationship"  # service/relationships.py: `<kind>[:out|:in]:<asset id>`
+
+
+def _without_asset(value: object) -> str:
+    """A relationship line's value with the far asset's ID taken off (`<kind>:<end>:`)."""
+    return str(value).rsplit(":", 1)[0] + ":"
+
+
+def _far_asset(value: object) -> uuid.UUID | None:
+    """The asset at a relationship line's other end (its last part), if it reads as one."""
+    try:
+        return uuid.UUID(str(value).rsplit(":", 1)[-1])
+    except ValueError:
+        return None
+
+
+async def _relationship_names(
+    session: AsyncSession, subject: Subject, entries: Sequence[HistoryEntry]
+) -> dict[tuple[str, str], str]:
+    """The far asset of each relationship line by tag and name, keyed by the line's whole value.
+
+    Only an asset this reader may see is named (as `_parents`); any other stays unnamed and the
+    console says "another asset", never its tag (the coordinator's condition, VMQA-79 polish).
+    """
+    values = [
+        str(v)
+        for e in entries
+        for c in e.changes
+        if c.field == RELATIONSHIP
+        for v in (c.old, c.new)
+        if v is not None
+    ]
+    far = {v: a for v in values if (a := _far_asset(v)) is not None}
+    if not far:
+        return {}
+    names = await _parents(session, subject, list(dict.fromkeys(far.values())))
+    return {(RELATIONSHIP, v): names[a] for v, a in far.items() if names.get(a)}
+
+
+async def _reference_names(
+    session: AsyncSession, subject: Subject, entries: Sequence[HistoryEntry]
+) -> dict[tuple[str, str], str]:
+    """VMQA-79: {(field, id): name} for the ID values in these entries, one call per kind."""
+    named: dict[tuple[str, str], str] = {}
+    for field, load in _NAMERS:
+        if ids := _ids(entries, field):
+            for key, name in (await load(session, subject, ids)).items():
+                if name:
+                    named[(field, str(key))] = name
+    named.update(await _relationship_names(session, subject, entries))
+    return named
 
 
 @router.get(
@@ -694,6 +854,7 @@ async def asset_history(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and fi
     )
     names = await user_names(session, [e.actor_id for e in entries if e.actor_id])
     money = service.sees_money(subject)
+    refs = await _reference_names(session, subject, entries)
     return AssetHistoryOut(
         items=[
             AssetHistoryEntryOut(
@@ -704,7 +865,9 @@ async def asset_history(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and fi
                 source=e.source,
                 reason=e.reason,
                 occurred_at=e.occurred_at,
-                changes=[_change_out(c.field, c.old, c.new, money=money) for c in e.changes],
+                changes=[
+                    _change_out(c.field, c.old, c.new, money=money, names=refs) for c in e.changes
+                ],
                 origin=_origin(e.automation_ref),
             )
             for e in entries

@@ -3,6 +3,7 @@ export const en = {
   'access_settings.banner':
     "Until you choose, technicians see their own groups' records, their own, and new unassigned ones at their sites.",
   'access_settings.choose': 'Choose',
+  'access_settings.close': 'Hide this question',
   'access_settings.confirm': 'Save',
   'access_settings.explain':
     'This sets what the built-in Technician role can see and work on. You can change it later in Admin › Roles.',
@@ -17,6 +18,9 @@ export const en = {
   'action_reason.children_open': 'Close or cancel its child changes and releases first.',
   'action_reason.condition_not_met': 'Your role only covers some records of this kind.',
   'action_reason.content_missing': 'Add a title and a message first.',
+  'action_reason.contract_end_before_start': 'The end date is before the start date.',
+  'action_reason.contract_end_required': "Add an end date first: it's a fixed-term contract.",
+  'action_reason.contract_open_term_has_end': "An open-ended contract can't have an end date.",
   'action_reason.delegation_self_appointed': 'You can’t name yourself as someone else’s delegate.',
   'action_reason.four_eyes': 'Someone other than the author or owner must publish it.',
   'action_reason.freeze_needs_emergency_cab':
@@ -35,6 +39,9 @@ export const en = {
   'action_reason.own_request_approval': 'You cannot approve a record you requested yourself.',
   'action_reason.own_worklogs_only': 'You can change and remove only the time you logged yourself.',
   'action_reason.pir_required': 'The post-implementation review is required before closing.',
+  'action_reason.purchase_order_line_cost_missing': 'Every line needs a unit price first.',
+  'action_reason.purchase_order_no_lines': 'Add a line first.',
+  'action_reason.purchase_order_partly_received': 'Some items have arrived already.',
   'action_reason.record_closed': 'Closed and cancelled records cannot be changed.',
   'action_reason.relative.assignee': 'the assigned technician',
   'action_reason.relative.department_head': 'the department head',
@@ -54,6 +61,9 @@ export const en = {
   'action_reason.sub_releases_not_tested_others':
     "Sub-releases still behind: {{releases}}, and others you can't open.",
   'action_reason.system_calendar': 'Every organisation keeps this calendar.',
+  'action_reason.trash_rule_needs_tenant_wide_delete':
+    'A rule that moves assets to the trash needs delete rights for assets on every site.',
+  'action_reason.vendor_inactive': 'Its vendor is inactive.',
   'action_reason.window_already_ended': 'The "show until" time has already passed.',
   'action_reason.window_end_before_start': '"Show until" must be after "show from".',
   'approval_auto_reason.approved_earlier':
@@ -183,6 +193,18 @@ export const en = {
   'catalog_admin.approval.escalate_to': 'Escalate to',
   'catalog_admin.approval.escalate_to_help':
     'After the last reminder, this person also gets the approval; the approver keeps it too.',
+  'catalog_admin.approval.link_only': 'Allow link-only approval',
+  'catalog_admin.approval.link_only_help':
+    'Approvers may decide from their e-mailed link without signing in: once, for them only, within 72 hours. Only for an item with no fulfilment tasks or workflow, no price or cost, and approvers who are each one person.',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'Approvers must each be one person: a named person, the manager, their manager or the department head.',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'Has fulfilment tasks: a task may give access or hand over an asset.',
+  'catalog_admin.approval.link_only_why.link_only_has_cost':
+    'Has a price, an internal cost or a priced option.',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'Only service request items.',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'Runs a fulfilment workflow, which may give access.',
   'catalog_admin.approval.needed': 'Requests need approval',
   'catalog_admin.approval.requesters_see': 'Requesters see the approval progress',
   'catalog_admin.approval.restart_on': 'Also restart approval when these change',
@@ -870,6 +892,7 @@ export const en = {
   'changes.pack.summary': 'Summary',
   'changes.pack.title': 'CAB pack',
   'changes.properties': 'Change',
+  'changes.raise_from_record': 'Raise a change',
   'changes.raised_from':
     'Raised from another record: its details are filled in and the two will be linked.',
   'changes.reapproval.confirm': 'Save and send back',
@@ -1852,6 +1875,7 @@ export const en = {
   'link_relation.caused_by': 'Caused by',
   'link_relation.caused_by_release': 'Caused by release',
   'link_relation.causes': 'Causes',
+  'link_relation.change_raised': 'Change raised',
   'link_relation.child_of': 'Child of',
   'link_relation.converted_from': 'Converted from',
   'link_relation.converted_to': 'Converted to',
@@ -1922,6 +1946,8 @@ export const en = {
   'portal.approvals.confirm_title_other': 'Approve these {{count}} requests?',
   'portal.approvals.decided_title': 'Decided in the last 30 days',
   'portal.approvals.delegated': 'Delegated to you',
+  'portal.approvals.details_failed':
+    "The order's details could not be loaded, so they are not shown here.",
   'portal.approvals.empty_hint': 'New approvals appear here as soon as they arrive.',
   'portal.approvals.estimate': 'Estimated cost',
   'portal.approvals.kpi_decided_today': 'Decided today',
@@ -1948,6 +1974,8 @@ export const en = {
   'portal.approvals.type_requests': 'Requests',
   'portal.approvals.waiting': 'Waiting {{time}}',
   'portal.approvals.waiting_since': 'Waiting since {{when}}',
+  'portal.approvals_card.asked': 'Asked {{date}}',
+  'portal.approvals_card.decided': 'Decided {{date}}',
   'portal.cancel.ask': 'Ask to cancel',
   'portal.cancel.ask_hint': 'The team decides; it stays open until then.',
   'portal.cancel.ask_title': 'Ask to cancel this incident',
@@ -1985,6 +2013,9 @@ export const en = {
   'portal.catalog.needed_by': 'Needed by',
   'portal.catalog.needed_earlier':
     'That is earlier than we expect to deliver it. You can still ask; the team will see it.',
+  'portal.catalog.next_text':
+    'You will find it under Service requests, where you can follow its progress and reply to the team.',
+  'portal.catalog.next_title': 'What happens next',
   'portal.catalog.no_match': 'Nothing matches. Try other words, or report an issue.',
   'portal.catalog.quantity': 'Quantity',
   'portal.catalog.quantity_max': 'Up to {{max}}',
@@ -1992,6 +2023,7 @@ export const en = {
   'portal.catalog.send': 'Send the request',
   'portal.catalog.sent': 'Request {{id}} sent.',
   'portal.catalog.someone_approves': 'This is approved first; work starts after that.',
+  'portal.catalog.still_needed': 'Still needed:',
   'portal.catalog.subcategories': 'In this category',
   'portal.catalog.subject_from_answers': 'Filled in from your answers',
   'portal.changes.back': 'Back to my changes',
@@ -2036,6 +2068,7 @@ export const en = {
   'portal.home.answer': 'Find an answer',
   'portal.home.answer_hint': 'Search help articles, announcements and your requests.',
   'portal.home.approvals': 'Waiting for your approval',
+  'portal.home.due_soon': 'Due in the next 7 days',
   'portal.home.featured': 'Featured',
   'portal.home.open_issues': 'Open issues',
   'portal.home.open_requests': 'Open requests',
@@ -2047,6 +2080,8 @@ export const en = {
   'portal.home.request_hint': 'Order a service, access or equipment from the catalogue.',
   'portal.home.summary': 'Your requests at a glance',
   'portal.home.tasks': 'Your open tasks',
+  'portal.list.request': 'Request',
+  'portal.list.updated': 'Last updated',
   'portal.my_requests.changes': 'Changes',
   'portal.my_requests.issues': 'Issues',
   'portal.my_requests.service_requests': 'Service requests',
@@ -2150,6 +2185,9 @@ export const en = {
   'portal.service_requests.received_yes': 'Yes, I have it',
   'portal.service_requests.step': 'Step {{n}} of {{total}}',
   'portal.service_requests.step_done': 'Done',
+  'portal.service_requests.step_next': 'Next',
+  'portal.service_requests.step_now': 'In progress',
+  'portal.service_requests.steps_done': '{{done}} of {{total}} steps done',
   'portal.service_requests.title': 'My service requests',
   'portal.surveys.answer_required': 'Answer the required questions to send.',
   'portal.surveys.intro': 'Tell us how we did with your requests. Each survey takes a minute.',
@@ -2183,9 +2221,6 @@ export const en = {
   'portal_settings.approvals_hidden': 'Hide approvals from requesters',
   'portal_settings.approvals_hidden_hint':
     'Requesters see that a request waits for approval, but not who approves or their comments.',
-  'portal_settings.approvals_sign_in': 'Sign in to approve from e-mail',
-  'portal_settings.approvals_sign_in_hint':
-    'Approval links in e-mails ask the approver to sign in first.',
   'portal_settings.cancel_hint':
     'Whether requesters cancel their own incidents in the portal, or ask the team to.',
   'portal_settings.group.approvals': 'Approvals',
@@ -2292,6 +2327,8 @@ export const en = {
   'problems.approvals.remove': 'Remove this approver',
   'problems.approvals.send': 'Ask',
   'problems.approvals.title': 'Approvals',
+  'problems.changes.hidden': 'A change you can’t see',
+  'problems.changes.title': 'Changes',
   'problems.copy': 'Copy',
   'problems.create': 'Create problem',
   'problems.create_from_incident': 'Create problem',
@@ -2868,9 +2905,6 @@ export const en = {
   'requests.settings.reminder_after_days': 'First reminder after (working days)',
   'requests.settings.reminder_at': 'Time of day',
   'requests.settings.reminder_count': 'Reminders before escalating',
-  'requests.settings.require_sign_in': 'Require sign-in for approvals',
-  'requests.settings.require_sign_in_help':
-    'Off: approvers can decide from the e-mail link without signing in (after a confirmation page). On: the link works only for its approver, signed in.',
   'requests.stage_n': 'Stage {{n}}',
   'requests.subject_from_answers': 'Leave it empty to build it from the answers.',
   'requests.tab.conversation': 'Conversation',

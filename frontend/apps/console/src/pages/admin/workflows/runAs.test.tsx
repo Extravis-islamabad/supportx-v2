@@ -37,6 +37,20 @@ afterEach(() => {
   setDefaultClientFactory(inertClientFactory);
 });
 
+const workflow = {
+  id: FLOW_ID,
+  record_type: 'incident',
+  name: 'Note it',
+  description: null,
+  enabled: false,
+  published_version: null as number | null,
+  running: 0,
+  version: 3,
+  draft,
+  problems: [],
+  start_templates: [],
+};
+
 function api(runAs: object, published: number | null) {
   const fake = consoleApi({
     me: fakeSession(
@@ -52,25 +66,14 @@ function api(runAs: object, published: number | null) {
     ),
     routes: {
       [`GET /api/v1/automation/workflows/${FLOW_ID}`]: {
-        body: {
-          id: FLOW_ID,
-          record_type: 'incident',
-          name: 'Note it',
-          description: null,
-          enabled: false,
-          published_version: published,
-          running: 0,
-          version: 3,
-          draft,
-          problems: [],
-          start_templates: [],
-        },
+        body: { ...workflow, published_version: published },
         headers: { ETag: '"3"' },
       },
       [`GET /api/v1/automation/workflows/${FLOW_ID}/run-as`]: { body: runAs },
       [`PUT /api/v1/automation/workflows/${FLOW_ID}/run-as/roles/${ROLE_ID}`]: { status: 204 },
       [`POST /api/v1/automation/workflows/${FLOW_ID}/publish`]: {
-        body: { id: FLOW_ID, version: 4, published_version: 1 },
+        // The server answers with the whole workflow (WorkflowOut), as on every save.
+        body: { ...workflow, version: 4, published_version: 1 },
       },
       'GET /api/v1/automation/workflows/node-types': { body: [] },
       'POST /api/v1/automation/workflows/node-ports': { body: [] },

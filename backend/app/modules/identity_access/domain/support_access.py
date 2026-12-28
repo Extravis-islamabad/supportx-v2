@@ -222,6 +222,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "integrations.view",
             "integrations.manage_email",
             "integrations.manage_identity",
+            # D-250: which CAs every outbound connection trusts (installation admins only).
+            "integrations.manage_trusted_certificates",
             "mailboxes.manage",
             "monitoring.manage",  # WP-053 S6: holds the MonetX API token
         ),
@@ -264,6 +266,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         ),
         # WP-065 B1: a purchase order is commercial too; its prices are money (D-164).
         **_never("costs", "purchase_orders.view_costs"),
+        # WP-065 B5: an invoice is money; matching it is finance's.
+        **_never("costs", "purchase_orders.match_invoices"),
         **_never(
             "not_desk",
             "purchase_orders.view",
@@ -283,6 +287,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "software.configure",
             "software.reveal_keys",
         ),
+        # WP-065 I1 (lane B's review, 12-21): import sources steer what a run's identity writes
+        # and hold a credential, so vendor support never reads or changes one.
+        **_never("not_desk", "discovery.view", "discovery.manage"),
     }
 )
 

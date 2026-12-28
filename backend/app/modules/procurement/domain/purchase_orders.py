@@ -42,6 +42,7 @@ class PoStatus(StrEnum):
     ORDERED = "ordered"
     PARTLY_RECEIVED = "partly_received"
     RECEIVED = "received"
+    INVOICE_RECEIVED = "invoice_received"  # B5: a received order's first invoice (PUR-011 AC1)
     CLOSED = "closed"
     CANCELED = "canceled"
 
@@ -91,6 +92,8 @@ MACHINE = StatusMachine(
         # Closed short: the rest will not come (a reason is kept).
         PoStatus.PARTLY_RECEIVED: {PoAction.CLOSE: PoStatus.CLOSED},
         PoStatus.RECEIVED: {PoAction.CLOSE: PoStatus.CLOSED},
+        # Reached and left by invoices only (B5, invoices.status_after), never by an action.
+        PoStatus.INVOICE_RECEIVED: {PoAction.CLOSE: PoStatus.CLOSED},
         PoStatus.CLOSED: {},
         PoStatus.CANCELED: {},
     },

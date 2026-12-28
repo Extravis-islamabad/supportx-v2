@@ -553,6 +553,16 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
           onClick: () => void navigate(`/problems/new?incident=${item.id}`),
         }
       : null,
+    // VMQA-50 (REQ-CHG-002): a change prefilled from this incident, linked to it on both sides.
+    has('change') && can('changes.create')
+      ? {
+          key: 'raise_change',
+          label: t('changes.raise_from_record'),
+          allowed: true,
+          testId: 'inc-op-raise-change',
+          onClick: () => void navigate(`/changes/new?from=${item.id}`),
+        }
+      : null,
     // QA P5-01: link it to a problem that already exists ("the known problem"); the server
     // checks both records' edit rights. Offered while it has no causing problem.
     has('problem') && can('problems.edit') && !cause.data

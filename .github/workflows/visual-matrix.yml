@@ -20,6 +20,15 @@ on:
           run uses one shard, so a template PR shoots only what it migrates (D-147).
         required: false
         default: ""
+      full:
+        description: >-
+          With a screens filter: every combination (3 layouts x 2 themes x 2 languages x 3
+          widths), as before/after shots and pre-release checks need. Off: the nightly set (no
+          1280; side_compact and top only at 1440 in light). Ignored without a filter: the whole
+          list at full size takes hours, so an unfiltered run is always the nightly set.
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
@@ -75,15 +84,23 @@ jobs:
           (cd backend && nohup uv run python -m workers.outbox_relay > ../relay.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
+          # Both on 127.0.0.1: the tenant addresses (demo.localhost, ...) are pinned there in the
+          # Playwright container; `localhost` alone bound ::1 only in some runs (tenant-branding,
+          # ECONNREFUSED 127.0.0.1:5173, 12-27). `localhost` URLs still reach it (IPv4 fallback).
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
           for _ in $(seq 1 60); do
             curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
+              curl -fsS http://localhost:5174/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5173/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5174/api/v1/ready >/dev/null && break
             sleep 2
           done
+          # Both names, so a wrong binding fails here with its address, not in a spec 20 min on.
           curl -fsS http://localhost:5173/api/v1/ready
           curl -fsS http://localhost:5174/api/v1/ready
+          curl -fsS http://127.0.0.1:5173/api/v1/ready
+          curl -fsS http://127.0.0.1:5174/api/v1/ready
       - name: Screens settings (this shard)
         run: |
           # Masked when the .env was generated; through GITHUB_ENV so the image gets it by name.
@@ -96,6 +113,8 @@ jobs:
         uses: ./.github/actions/playwright-in-image
         env:
           VISUAL_SCREENS: ${{ inputs.screens }} # through env, never into the script text
+          # The full matrix only for a filtered run (the nightly set otherwise, 12-27).
+          VISUAL_FULL: ${{ inputs.full && inputs.screens != '' && '1' || '0' }}
           VISUAL_SHARD: ${{ matrix.shard }}/${{ inputs.screens != '' && 1 || 6 }}
           VISUAL_MATRIX: "1"
           VISUAL_OUT: ${{ github.workspace }}/frontend/e2e/visual-matrix
@@ -112,6 +131,7 @@ jobs:
             VISUAL_OUT
             VISUAL_SHARD
             VISUAL_SCREENS
+            VISUAL_FULL
             SUPPORTX_CONSOLE_URL
             SUPPORTX_PORTAL_URL
       # Whether the API outlived the screens: the older nightly reds (11-25, 12-03) shot against
@@ -126,13 +146,20 @@ jobs:
         if: ${{ failure() }}
         run: |
           make dev-ps
+          # Which addresses the dev servers listen on (12-27: an IPv6-only bind refused 127.0.0.1).
+          ss -ltn '( sport = :5173 or sport = :5174 )' || true
           deploy/scripts/ci-log-lines.sh api.log consumers.log console.log portal.log
       - name: Upload this shard's screens
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-shard-${{ matrix.shard }}
-          path: frontend/e2e/visual-matrix
+          path: |
+            frontend/e2e/visual-matrix
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
           if-no-files-found: ignore
           retention-days: 1
       - name: Tear down
@@ -224,7 +251,12 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-matrix
-          path: visual-matrix
+          path: |
+            visual-matrix
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
           retention-days: 7
       # The partial set is uploaded first (still useful), then the run turns red: a failed or
       # missing shard is never hidden behind a green merge.

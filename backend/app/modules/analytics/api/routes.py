@@ -198,6 +198,13 @@ class ReportResultOut(BaseModel):
             "null; null for every measure on anonymous results, where a cell may be withheld)."
         ),
     )
+    unpriced: int | None = Field(
+        default=None,
+        description=(
+            "D-253: records behind a money measure with no amount (left out of its sum); null "
+            "when the report has no money measure."
+        ),
+    )
     drill_by_cell: bool = Field(
         default=False,
         description=(
@@ -259,6 +266,7 @@ class ReportResultOut(BaseModel):
             matrix_rows=list(result.matrix_rows),
             matrix_columns=list(result.matrix_columns),
             matrix_empty=list(result.matrix_empty),
+            unpriced=result.unpriced,
         )
 
 
@@ -1156,6 +1164,10 @@ class ReportSettingsOut(BaseModel):
     interactive_timeout_seconds: int
     export_link_days: int
     max_export_rows: int
+    footer_text: str | None = Field(
+        default=None,
+        description="The report page's footer line; null: the shipped confidentiality line.",
+    )
     version: int
 
 
@@ -1168,6 +1180,8 @@ class ReportSettingsPatch(BaseModel):
     interactive_timeout_seconds: int | None = Field(default=None, ge=5, le=60)
     export_link_days: int | None = Field(default=None, ge=1, le=30)
     max_export_rows: int | None = Field(default=None, ge=1000, le=1_000_000)
+    # Plain text, one line; empty or null puts the shipped line back (checked in the service).
+    footer_text: str | None = Field(default=None, max_length=400)
 
 
 # The stored code as the API's choice (an unknown code reads as Monday, never a 500).
@@ -1184,6 +1198,7 @@ def _settings_out(row: ReportSettings) -> ReportSettingsOut:
         interactive_timeout_seconds=row.interactive_timeout_seconds,
         export_link_days=row.export_link_days,
         max_export_rows=row.max_export_rows,
+        footer_text=row.footer_text,
         version=row.version,
     )
 

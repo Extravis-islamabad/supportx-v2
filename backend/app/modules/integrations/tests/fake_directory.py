@@ -9,6 +9,7 @@ the client-credentials grant of one known app.
 from __future__ import annotations
 
 import itertools
+import re
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -131,11 +132,13 @@ class FakeDirectory:
             if since < 0:
                 ids = [i for i in ids if not self.users[i].get("@deleted")]
         else:
-            wanted = query.get("$filter", "")
+            wanted = _group_filter(query.get("$filter", ""))
+            if wanted is None:  # Graph refuses `id in (...)`, anything else, and over 50 IDs
+                return httpx.Response(400, json={"error": {"code": "Request_UnsupportedQuery"}})
             ids = sorted(
                 g
                 for g in self.groups
-                if f"'{g}'" in wanted
+                if g in wanted
                 and (
                     since < 0
                     or any(k == "group" and i == g and t > since for t, k, i in self._changes)
@@ -185,3 +188,15 @@ class FakeDirectory:
             ]
             return httpx.Response(200, json={"value": found})
         return httpx.Response(404)
+
+
+_GROUP_TERM = re.compile(r"^id eq '([0-9a-fA-F-]{36})'$")
+
+
+def _group_filter(value: str) -> set[str] | None:
+    """The IDs of Graph's group delta filter (`id eq 'a' or id eq 'b'`, at most 50); else None."""
+    terms = value.split(" or ") if value else []
+    matched = [_GROUP_TERM.match(t) for t in terms]
+    if not terms or len(terms) > 50 or not all(matched):
+        return None
+    return {m.group(1) for m in matched if m}

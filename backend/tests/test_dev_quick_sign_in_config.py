@@ -1,5 +1,6 @@
 """The dev-only quick sign-in can't be switched on outside the local dev stack (D-151)."""
 
+import uuid
 from pathlib import Path
 
 import pytest
@@ -134,3 +135,21 @@ def test_the_charts_guard_names_every_dev_only_secret() -> None:
     ):
         assert name in Settings.model_fields
         assert f'"SUPPORTX_{name.upper()}"' in listed
+
+
+QA_TENANT = uuid.UUID("0193f0a0-0000-7000-8000-0000000000a1")
+
+
+@pytest.mark.parametrize("profile", ["test", "production"])
+def test_the_qa_tenant_list_is_refused_outside_dev(profile: str) -> None:
+    """D-245: the non-production list is the dev stack's; no customer install can name one."""
+    with pytest.raises(ValidationError, match="SUPPORTX_QA_TENANT_IDS"):
+        Settings(profile=profile, qa_tenant_ids=[QA_TENANT])  # type: ignore[arg-type]  # pydantic-settings init kwargs
+
+
+def test_the_dev_profile_takes_qa_tenants_by_id_only() -> None:
+    settings = Settings(profile="dev", qa_tenant_ids=[QA_TENANT])
+    assert settings.qa_tenant_ids == [QA_TENANT]
+    by_name: dict[str, object] = {"qa_tenant_ids": ["showcase"]}  # as the env would give a name
+    with pytest.raises(ValidationError):
+        Settings(profile="dev", **by_name)  # type: ignore[arg-type]  # a name, never

@@ -175,6 +175,94 @@ export function PoNumbersPage() {
           </Flex>
         </Form>
       </Card>
+      {saved.data !== undefined && <InvoiceMatchingCard saved={saved.data} />}
     </Flex>
+  );
+}
+
+interface Tolerance {
+  invoice_tolerance_percent: number;
+  invoice_tolerance_amount: number;
+}
+
+/**
+ * The invoice match tolerance (WP-065 B5; PUR-012): how far an invoice's prices and amount may
+ * be from the order and still match. 0 and 0 by default: any difference is flagged for a person.
+ */
+function toleranceOf(saved: ProcurementSettings): Tolerance {
+  return {
+    invoice_tolerance_percent: Number(saved.invoice_tolerance_percent),
+    invoice_tolerance_amount: Number(saved.invoice_tolerance_amount),
+  };
+}
+
+function InvoiceMatchingCard({ saved }: { saved: ProcurementSettings }) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const update = useUpdateProcurementSettings();
+  const [form] = Form.useForm<Tolerance>();
+  const values = toleranceOf(saved);
+  // Follows a new saved version (another admin's save arrives live), never mid-typing.
+  useEffect(() => {
+    form.setFieldsValue(toleranceOf(saved));
+  }, [form, saved]);
+  const save = (draft: Tolerance) => {
+    update.mutate(
+      {
+        version: saved.version,
+        changes: {
+          invoice_tolerance_percent: draft.invoice_tolerance_percent.toFixed(2),
+          invoice_tolerance_amount: draft.invoice_tolerance_amount.toFixed(2),
+        },
+      },
+      {
+        onSuccess: () => void message.success(t('purchase_order.matching.saved')),
+        onError: reportError,
+      },
+    );
+  };
+  return (
+    <Card title={t('purchase_order.matching.title')} data-testid="invoice-matching">
+      <Form<Tolerance>
+        form={form}
+        layout="vertical"
+        initialValues={values}
+        onFinish={save}
+        style={{ maxWidth: 480 }}
+      >
+        <Form.Item
+          name="invoice_tolerance_percent"
+          label={t('purchase_order.matching.percent')}
+          extra={t('purchase_order.matching.percent_help')}
+          rules={[{ required: true }]}
+        >
+          <InputNumber
+            min={0}
+            max={100}
+            step={0.5}
+            precision={2}
+            data-testid="invoice-tolerance-percent"
+          />
+        </Form.Item>
+        <Form.Item
+          name="invoice_tolerance_amount"
+          label={t('purchase_order.matching.amount')}
+          extra={t('purchase_order.matching.amount_help')}
+          rules={[{ required: true }]}
+        >
+          <InputNumber min={0} step={1} precision={2} data-testid="invoice-tolerance-amount" />
+        </Form.Item>
+        <Flex justify="end">
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={update.isPending}
+            data-testid="invoice-matching-save"
+          >
+            {t('actions.save')}
+          </Button>
+        </Flex>
+      </Form>
+    </Card>
   );
 }

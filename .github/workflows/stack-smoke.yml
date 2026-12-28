@@ -184,16 +184,24 @@ jobs:
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
           # Custom field indexes on request (D-088): the index worker, as the migrator role.
           (cd backend && nohup uv run python -m workers.custom_field_indexes > ../indexes.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
+          # Both on 127.0.0.1: the tenant addresses (demo.localhost, ...) are pinned there in the
+          # Playwright container; `localhost` alone bound ::1 only in some runs (tenant-branding,
+          # ECONNREFUSED 127.0.0.1:5173, 12-27). `localhost` URLs still reach it (IPv4 fallback).
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
           # The portal (WP-012: requesters' announcements and banners) on its own port.
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
           for _ in $(seq 1 60); do
             curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
+              curl -fsS http://localhost:5174/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5173/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5174/api/v1/ready >/dev/null && break
             sleep 2
           done
+          # Both names, so a wrong binding fails here with its address, not in a spec 20 min on.
           curl -fsS http://localhost:5173/api/v1/ready
           curl -fsS http://localhost:5174/api/v1/ready
+          curl -fsS http://127.0.0.1:5173/api/v1/ready
+          curl -fsS http://127.0.0.1:5174/api/v1/ready
       - name: This shard's spec files
         if: ${{ steps.changes.outputs.run == 'true' }}
         id: specs
@@ -221,8 +229,8 @@ jobs:
             echo "SPECS_EOF"
           } >> "$GITHUB_OUTPUT"
       # In the Playwright image, on the host's network (.github/actions/playwright-in-image/run.sh
-      # says what is mounted and why). The report (frontend/e2e/playwright-report) and the UI
-      # screenshots (frontend/e2e/ui-screens) land in the mounted workspace for the uploads below.
+      # says what is mounted and why). The failure screenshots (frontend/e2e/test-results) and the
+      # UI screenshots (frontend/e2e/ui-screens) land in the mounted workspace for the uploads below.
       - name: Playwright (console and portal journeys, accessibility, in Chromium)
         if: ${{ steps.changes.outputs.run == 'true' }}
         timeout-minutes: 40
@@ -253,6 +261,8 @@ jobs:
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         run: |
           make dev-ps
+          # Which addresses the dev servers listen on (12-27: an IPv6-only bind refused 127.0.0.1).
+          ss -ltn '( sport = :5173 or sport = :5174 )' || true
           # Warnings and errors from the whole run, never a log whole (public job logs, 12-11).
           deploy/scripts/ci-log-lines.sh api.log relay.log consumers.log fanout.log indexes.log console.log portal.log
           # Never Keycloak's log (client secrets, test passwords), never a log whole: the repo
@@ -261,20 +271,29 @@ jobs:
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
           docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
-      - name: Upload Playwright report
+      - name: Upload failure screenshots
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.shard }}
-          path: frontend/e2e/playwright-report
-          retention-days: 7
+          name: playwright-screens-${{ matrix.shard }}
+          # Failure screenshots only (Haider 12-25, option A): a Playwright report holds every
+          # typed value, and the repo is public. For a full report, run the suite locally.
+          path: |
+            frontend/e2e/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Upload UI screenshots
         # UI pass 2's views (e2e/tests/ui-pass-2.spec.ts): the PR's before and after images.
         if: ${{ always() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-screens-${{ matrix.shard }}
-          path: frontend/e2e/ui-screens
+          path: |
+            frontend/e2e/ui-screens
+            !**/*.zip
+            !**/*.webm
+            !**/*.har
+            !**/trace*
           if-no-files-found: ignore
           retention-days: 7
       - name: Tear down
@@ -351,15 +370,23 @@ jobs:
           (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.custom_field_indexes > ../indexes.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
+          # Both on 127.0.0.1: the tenant addresses (demo.localhost, ...) are pinned there in the
+          # Playwright container; `localhost` alone bound ::1 only in some runs (tenant-branding,
+          # ECONNREFUSED 127.0.0.1:5173, 12-27). `localhost` URLs still reach it (IPv4 fallback).
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
           for _ in $(seq 1 60); do
             curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
+              curl -fsS http://localhost:5174/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5173/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5174/api/v1/ready >/dev/null && break
             sleep 2
           done
+          # Both names, so a wrong binding fails here with its address, not in a spec 20 min on.
           curl -fsS http://localhost:5173/api/v1/ready
           curl -fsS http://localhost:5174/api/v1/ready
+          curl -fsS http://127.0.0.1:5173/api/v1/ready
+          curl -fsS http://127.0.0.1:5174/api/v1/ready
       # The same command as `make e2e-smoke`, in the pinned image. The JSON report feeds the job
       # summary; it is written beside playwright-report/, which the HTML reporter empties first.
       - name: Playwright (@smoke journeys, in Chromium)
@@ -414,6 +441,8 @@ jobs:
         if: ${{ failure() }}
         run: |
           make dev-ps
+          # Which addresses the dev servers listen on (12-27: an IPv6-only bind refused 127.0.0.1).
+          ss -ltn '( sport = :5173 or sport = :5174 )' || true
           deploy/scripts/ci-log-lines.sh api.log relay.log consumers.log fanout.log indexes.log console.log portal.log
           # Never Keycloak's log (client secrets, test passwords), never a log whole: the repo
           # and so its job logs are public (12-11). Warnings and errors only.
@@ -421,18 +450,18 @@ jobs:
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
           docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
-      # Always, not only on failure: the report shows each journey's time, so the suite's size
-      # stays visible.
-      - name: Upload Playwright report
-        if: ${{ always() }}
+      # Failure screenshots only, 3 days (Haider 12-25, option A): a Playwright report holds every
+      # typed value, and the repo is public. Each journey's time stays in the job summary (above);
+      # for a full report, run the suite locally.
+      - name: Upload failure screenshots
+        if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-smoke
+          name: playwright-screens-smoke
           path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/smoke-results.json
+            frontend/e2e/test-results/**/*.png
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Tear down
         if: ${{ always() }}
         run: |

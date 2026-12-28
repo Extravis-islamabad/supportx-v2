@@ -136,6 +136,8 @@ class ReportSettings(TenantKeyed, Base):
     interactive_timeout_seconds: Mapped[int] = mapped_column(Integer, server_default="30")
     export_link_days: Mapped[int] = mapped_column(Integer, server_default="7")
     max_export_rows: Mapped[int] = mapped_column(Integer, server_default="1000000")
+    # The report page's footer line (VMQA-55 PR B, 0289); None: the shipped confidentiality line.
+    footer_text: Mapped[str | None] = mapped_column(String(200))
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None]

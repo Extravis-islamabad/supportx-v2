@@ -4,14 +4,17 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ConsoleMessage, type Page, type Route } from '@playwright/test';
 
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
+import { markDemoSession, mockPersonas } from './demoSignInMocks';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
+import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
 
-// The daily visual review (product owner, 2026-11-04): every console and portal screen in every
-// navigation layout, theme, language and width, as JPEG screenshots with cheap automatic checks
-// recorded as warnings (never failures) in index.json. Only a crash of this spec turns the job
-// red. Run by the "Visual matrix" workflow (nightly and on demand), one sixth of the screens per
-// shard (VISUAL_SHARD=n/6); never part of the stack smoke (it is skipped there).
+// The daily visual review (product owner, 2026-11-04): every console and portal screen across
+// navigation layouts, themes, languages and widths (the nightly set below, `nightly`), as JPEG
+// screenshots with cheap automatic checks recorded as warnings (never failures) in index.json.
+// Only a crash of this spec turns the job red. Run by the "Visual matrix" workflow (nightly and
+// on demand), one sixth of the shots per shard (VISUAL_SHARD=n/6, balanced by shot count); never
+// part of the stack smoke (it is skipped there).
 //
 // File names put the screen first, so a day's changed screens are easy to filter:
 //   <screen>[~<state>]__<layout>__<theme>__<lang>__<width>.jpg
@@ -47,6 +50,79 @@ const LAYOUTS = ['side', 'side_compact', 'top'] as const;
 const THEMES = ['light', 'dark'] as const;
 const LANGS = ['en', 'ar'] as const;
 const WIDTHS = [1440, 1280, 390] as const;
+
+// The nightly matrix (the coordinator, 12-27): 4284 shots no longer fit six shards' time, so it
+// keeps what finds problems and drops near-duplicates. Kept every night: the side layout in
+// light and dark, English and Arabic, at 1440 and the phone width 390 (8 per console screen);
+// the other layouts at 1440 in light and English (2 more: only the navigation differs), without
+// an axe scan (the same page content), and in Arabic for RTL_NAV_SCREENS only (their bars right
+// to left);
+// the portal in both themes and languages at 1440 and 390 (8). Not shot nightly: the 1280
+// width; side_compact and top in dark, at 390, or in Arabic beyond RTL_NAV_SCREENS. VISUAL_FULL=1 (the workflow's `full`
+// input, the default with a screens filter) shoots every combination, axe on each.
+const FULL = process.env.VISUAL_FULL === '1';
+
+interface Combo {
+  layout: Layout | 'none';
+  theme: (typeof THEMES)[number];
+  width: number;
+  lang?: (typeof LANGS)[number];
+  screen?: string;
+}
+
+// The other layouts' navigation bars in Arabic, right to left (lane B, #1132): a few screens a
+// night, so those bars are never left unshot while the rest of them is shot in English only.
+const RTL_NAV_SCREENS: ReadonlySet<string> = new Set(['home', 'incidents', 'incident']);
+
+function nightly({ layout, theme, width, lang, screen }: Combo): boolean {
+  if (FULL) return true;
+  if (width === 1280) return false;
+  if (layout === 'side' || layout === 'none') return true;
+  if (width !== 1440 || theme !== 'light') return false;
+  // `lang` or `screen` unknown (the loops ask before they are set): maybe.
+  if (lang === undefined || lang === 'en') return true;
+  return screen === undefined || RTL_NAV_SCREENS.has(screen);
+}
+
+/** Whether a shot gets an axe scan: every one in the full matrix; nightly, not the layout-only. */
+function scanned(layout: Layout | 'none'): boolean {
+  return FULL || layout === 'side' || layout === 'none';
+}
+
+/** How many shots a screen makes in this run (its app's layouts, sideOnly, the nightly rule). */
+function shotsOf(screen: { key: string; app: string; sideOnly?: boolean }): number {
+  const layouts: readonly (Layout | 'none')[] =
+    screen.app === 'portal' ? ['none'] : screen.sideOnly === true ? ['side'] : LAYOUTS;
+  let count = 0;
+  for (const layout of layouts)
+    for (const theme of THEMES)
+      for (const width of WIDTHS)
+        for (const lang of LANGS)
+          if (nightly({ layout, theme, width, lang, screen: screen.key })) count += 1;
+  return count;
+}
+
+/**
+ * This shard's screens, balanced by shots rather than by count: a screen in every layout makes
+ * three times the shots of a side-only one, so an even count left some shards far heavier. Each
+ * screen goes to the least-loaded shard, heaviest first (ties by list order); every shard works
+ * the same split out, so none is shot twice or left out.
+ */
+function shardScreens<S extends { key: string; app: string; sideOnly?: boolean }>(
+  screens: readonly S[],
+): S[] {
+  const load = Array.from({ length: SHARDS }, () => 0);
+  const owner = new Map<S, number>();
+  const order = screens.map((screen, index) => ({ screen, index, cost: shotsOf(screen) }));
+  order.sort((a, b) => b.cost - a.cost || a.index - b.index);
+  for (const { screen, cost } of order) {
+    let least = 0;
+    for (let n = 1; n < SHARDS; n += 1) if ((load[n] ?? 0) < (load[least] ?? 0)) least = n;
+    load[least] = (load[least] ?? 0) + cost;
+    owner.set(screen, least);
+  }
+  return screens.filter((screen) => owner.get(screen) === SHARD - 1);
+}
 
 type Layout = (typeof LAYOUTS)[number];
 type Records = Partial<
@@ -221,6 +297,85 @@ const ADMIN_SECTIONS: Record<string, string[]> = {
 
 const incident = (r: Records) => (r.incident ? `/incidents/${r.incident}` : undefined);
 
+// VMQA-67: the "Receive goods" list with orders waiting, answered in the browser (made-up orders,
+// no money, as the receive-only read): the CI seed orders nothing, so the same list is shot
+// before and after a change. Nothing is received on any server.
+const RECEIVABLE = [
+  [
+    'PO-2026-0142',
+    'Branch laptops and Office licences',
+    'partly_received',
+    'Dell Technologies',
+    'Lahore store',
+    '2027-01-06',
+    3,
+    66,
+  ],
+  [
+    'PO-2026-0150',
+    'Toner for the Karachi branches',
+    'ordered',
+    'Toner House',
+    'Karachi store',
+    null,
+    1,
+    24,
+  ],
+  [
+    'PO-2026-0151',
+    'Docking stations for the finance floor',
+    'ordered',
+    'Dell Technologies',
+    'Head office',
+    '2027-01-12',
+    2,
+    40,
+  ],
+  ['PO-2026-0153', 'Spare keyboards and mice', 'ordered', 'Office Mart', null, null, 2, 120],
+  [
+    'PO-2026-0157',
+    'PowerEdge disks',
+    'partly_received',
+    'Dell Technologies',
+    'Data centre',
+    '2027-01-20',
+    1,
+    8,
+  ],
+] as const;
+const receivableOrders = {
+  name: 'orders',
+  open: async (page: Page) => {
+    // The list only (with or without a query), never one order's detail.
+    const list = (url: URL) => url.pathname === '/api/v1/procurement/receivable-orders';
+    await page.route(list, (route) =>
+      route.fulfill({
+        json: {
+          items: RECEIVABLE.map(([id, title, status, vendor, site, needed, lines, units], n) => ({
+            id: `0190e2e0-0000-7000-8000-0000000c${String(n).padStart(4, '0')}`,
+            display_id: id,
+            title,
+            status,
+            version: 1,
+            vendor_name: vendor,
+            deliver_site_id:
+              site === null
+                ? null
+                : `0190e2e0-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`,
+            deliver_site_name: site,
+            needed_by: needed,
+            open_lines: lines,
+            open_units: units,
+          })),
+          next_cursor: null,
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByTestId('receive-order-card').first().waitFor({ timeout: STATE_TIMEOUT });
+    await page.waitForTimeout(400);
+  },
+};
 // ADR-052 erasure screens: answered in the browser (erasureMocks.ts), made-up people only.
 // Nothing is requested, redacted or approved on any server (the coordinator's condition 2).
 const ERASURE_PATH = `/admin/erasures/${FAKE.erasure}`;
@@ -232,6 +387,100 @@ const erasureState = (name: string, testId: string, after?: (page: Page) => Prom
     await page.getByTestId(testId).first().waitFor({ timeout: STATE_TIMEOUT });
     if (after) await after(page);
     await page.waitForTimeout(400);
+  },
+});
+// D-255: the demo sign-in page (its list answered in the browser) and the "Demo mode" tag.
+const demoState = (name: 'personas' | 'demo-mode') => ({
+  name,
+  open: async (page: Page) => {
+    if (name === 'personas') await mockPersonas(page);
+    else await markDemoSession(page);
+    await page.reload();
+    await page
+      .getByTestId(name === 'personas' ? 'dev-sign-in-bank_buyer' : 'demo-session-tag')
+      .first()
+      .waitFor({ timeout: STATE_TIMEOUT });
+    await page.waitForTimeout(400);
+  },
+});
+// VMQA-61/62: a purchase order answered in the browser (purchaseOrderMocks.ts): the showcase seeds
+// no orders, so the same made-up order is shot before and after a change (lane C, 12-25).
+const purchaseOrderState = (name: 'approved' | 'receive' | 'add-line') => ({
+  name,
+  open: async (page: Page) => {
+    // A crash names its cause in the shot's error (the error page alone said nothing: #1104's
+    // first runs). The UI's error boundary logs "[ui] crash", and anything uncaught is a pageerror.
+    const crashes: string[] = [];
+    const logged = (message: ConsoleMessage) => {
+      if (message.type() === 'error' && message.text().startsWith('[ui] crash')) {
+        crashes.push(message.text().slice(0, 600));
+      }
+    };
+    const uncaught = (error: Error) => {
+      crashes.push(`pageerror: ${error.message}`.slice(0, 600));
+    };
+    page.on('console', logged);
+    page.on('pageerror', uncaught);
+    try {
+      await mockPurchaseOrder(
+        page,
+        name === 'receive' ? 'ordered' : name === 'add-line' ? 'draft' : 'approved',
+      );
+      await page.reload();
+      await page
+        .getByTestId('purchase-order-record')
+        .waitFor({ timeout: STATE_TIMEOUT })
+        .catch((error: unknown) => {
+          throw crashes.length > 0 ? new Error(`crashed: ${crashes.join(' | ')}`) : error;
+        });
+      if (name === 'receive') {
+        // Each step says which one failed and what the page showed (#1104: a bare waitFor
+        // timeout on every receive shot).
+        const step = async (what: string, act: () => Promise<unknown>) => {
+          try {
+            await act();
+          } catch (error) {
+            const shown = (
+              await page
+                .locator('main')
+                .first()
+                .innerText()
+                .catch(() => '')
+            )
+              .replace(/\s+/g, ' ')
+              .slice(0, 300);
+            const why = error instanceof Error ? error.message.split('\n')[0] : String(error);
+            throw new Error(`${what}: ${why ?? ''} | page: ${shown}`, { cause: error });
+          }
+        };
+        await step('receive button', () =>
+          page.getByTestId('purchase-order-receive').click({ timeout: STATE_TIMEOUT }),
+        );
+        await step('receive dialog', () =>
+          page
+            .locator('.ant-modal')
+            .filter({ has: page.getByTestId('purchase-order-receive-line') })
+            .first()
+            .waitFor({ timeout: STATE_TIMEOUT }),
+        );
+      }
+      if (name === 'add-line') {
+        // VMQA-62 A: the line dialog's product picker, open, with the warning until one is picked.
+        await page.getByTestId('purchase-order-line-add').click({ timeout: STATE_TIMEOUT });
+        const dialog = page
+          .locator('.ant-modal')
+          .filter({ has: page.getByTestId('purchase-order-line-item') })
+          .first();
+        await dialog.waitFor({ timeout: STATE_TIMEOUT });
+        await dialog.locator('.ant-select').last().click({ timeout: STATE_TIMEOUT });
+        await page.locator('.ant-select-item-option').first().waitFor({ timeout: STATE_TIMEOUT });
+      }
+      await page.waitForTimeout(400);
+      if (crashes.length > 0) throw new Error(`crashed: ${crashes.join(' | ')}`);
+    } finally {
+      page.off('console', logged);
+      page.off('pageerror', uncaught);
+    }
   },
 });
 const privacyTab = async (page: Page, held: boolean, reasonShown = true) => {
@@ -817,6 +1066,13 @@ export const SCREENS: Screen[] = [
     path: (r) => (r.problem ? `/problems/${r.problem}` : undefined),
     app: 'console',
   },
+  // Receive goods (item 22, VMQA-67): the orders waiting, in cards (mocked: receivableOrders).
+  {
+    key: 'purchasing-receive',
+    path: '/purchasing/receive',
+    app: 'console',
+    state: receivableOrders,
+  },
   // Assets (WP-049a, D-155 template A; lane B): the list, one asset, vendors, loans, groups.
   { key: 'assets', path: '/assets', app: 'console' },
   // WP-049b s4a (lane B): the product type tree with a node chosen, the views drawer, and the
@@ -1147,6 +1403,23 @@ export const SCREENS: Screen[] = [
     sideOnly: true,
     state: erasureState('history', 'erasure-page', tab('history')),
   },
+  // VMQA-61/62: the purchase order page (approved: its next step) and the receive dialog.
+  { key: 'purchase-order', path: PO_PATH, app: 'console', state: purchaseOrderState('approved') },
+  {
+    key: 'purchase-order-receive',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('receive'),
+  },
+  {
+    key: 'purchase-order-add-line',
+    path: PO_PATH,
+    app: 'console',
+    state: purchaseOrderState('add-line'),
+  },
+  // D-255: the demo sign-in page and a signed-in page with the "Demo mode" tag.
+  { key: 'demo-signin', path: '/demo-signin', app: 'console', state: demoState('personas') },
+  { key: 'demo-mode', path: '/', app: 'console', state: demoState('demo-mode') },
   {
     key: 'erasure-approve',
     path: ERASURE_PATH,
@@ -1381,6 +1654,9 @@ interface Shot {
   axe: string[];
   /** Each serious violation's first node (selector and markup, cut): enough to find it. */
   axe_nodes?: string[];
+  // Nightly layout-only shots (side_compact, top) are not scanned: `axe` empty means not run,
+  // not clean (additive: lane C's QA tooling reads this shape).
+  axe_skipped?: boolean;
   error?: string;
   /** The shot passed SHOT_DEADLINE: its page was replaced and the run went on. */
   timed_out?: boolean;
@@ -1546,9 +1822,10 @@ async function findRecords(page: Page): Promise<Records> {
       (await first('/api/v1/cmdb/business-views?limit=1', firstItem)) ??
       (await showcaseView(page, ci)),
     consumable: await first('/api/v1/assets/consumables', firstOfList),
-    // WP-049b s3: the showcase's running audit, and its laptop with scans (SX-LAP-001).
+    // WP-049b s3: the showcase's running audit, and its laptop with scans (found by its serial:
+    // the server numbers its tag, VMQA-33).
     audit: await first('/api/v1/assets/audits', firstOfList),
-    scannedAsset: await first('/api/v1/assets?search=SX-LAP-001&limit=1', firstItem),
+    scannedAsset: await first('/api/v1/assets?search=5CG3471KQ2&limit=1', firstItem),
     catalogItem: await first('/api/v1/catalog/items', firstOfList),
     workflow:
       (await first('/api/v1/automation/workflows?record_type=incident', firstOfList)) ??
@@ -2357,7 +2634,7 @@ async function showcaseWorkflow(page: Page): Promise<string | undefined> {
   return flow.id;
 }
 
-async function shoot(main: Page, shot: Shot, screen: Screen): Promise<void> {
+async function shoot(main: Page, shot: Shot, screen: Screen, scan = true): Promise<void> {
   // A loading state is shot on a page of its own, closed afterwards: closing it aborts the
   // requests still held back, so none of them is left hanging on the page every later shot uses
   // (the second full run waited out 75 minutes on such requests).
@@ -2397,7 +2674,8 @@ async function shoot(main: Page, shot: Shot, screen: Screen): Promise<void> {
       quality: 80,
     });
     shot.warnings = await page.evaluate(checks);
-    if (!screen.loading) {
+    if (!scan) shot.axe_skipped = true;
+    if (!screen.loading && scan) {
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -2474,7 +2752,7 @@ function writeIndex(shots: readonly Shot[], skipped: readonly string[], done: bo
 test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser }) => {
   test.setTimeout(3 * 60 * 60_000);
   mkdirSync(OUT, { recursive: true });
-  const mine = SCREENS.filter(wanted).filter((_, index) => index % SHARDS === SHARD - 1);
+  const mine = shardScreens(SCREENS.filter(wanted));
   const shots: Shot[] = [];
   const skipped: string[] = [];
 
@@ -2506,19 +2784,28 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
       const layouts: readonly (Layout | 'none')[] = app === 'portal' ? ['none'] : LAYOUTS;
       for (const layout of layouts) {
         for (const lang of LANGS) {
+          // A language none of whose shots is taken tonight is not set up (side_compact, top: en).
+          if (
+            !THEMES.some((theme) => WIDTHS.some((width) => nightly({ layout, theme, width, lang })))
+          )
+            continue;
           await prefer(
             page,
             layout === 'none' ? { ui_locale: lang } : { nav_layout: layout, ui_locale: lang },
           );
           for (const theme of THEMES) {
+            // A theme none of whose widths is shot tonight is not set up at all (lane B, #1132).
+            if (!WIDTHS.some((width) => nightly({ layout, theme, width, lang }))) continue;
             await page.goto('/');
             await page.evaluate((mode) => {
               window.localStorage.setItem('supportx.theme_mode', mode);
             }, theme);
             for (const width of WIDTHS) {
+              if (!nightly({ layout, theme, width, lang })) continue;
               await page.setViewportSize({ width, height: 900 });
               for (const screen of screens) {
                 if (screen.sideOnly && layout !== 'side') continue;
+                if (!nightly({ layout, theme, width, lang, screen: screen.key })) continue;
                 const path = typeof screen.path === 'string' ? screen.path : screen.path(records);
                 const label = `${screen.key}${screen.state ? `~${screen.state.name}` : ''}`;
                 if (path === undefined) {
@@ -2544,7 +2831,10 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
                 // abandoned shoot() can't be cancelled and fails later on its closed page, so it
                 // must never write into a shot already recorded (lane C's #995 review).
                 const draft: Shot = { ...shot, warnings: [], axe: [] };
-                const outcome = await within(shoot(page, draft, screen), SHOT_DEADLINE);
+                const outcome = await within(
+                  shoot(page, draft, screen, scanned(layout)),
+                  SHOT_DEADLINE,
+                );
                 if (outcome === 'done') Object.assign(shot, draft);
                 if (outcome === 'timed out') {
                   shot.timed_out = true;

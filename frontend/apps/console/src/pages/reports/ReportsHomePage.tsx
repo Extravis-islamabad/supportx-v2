@@ -66,6 +66,7 @@ const MODULE_OF_ENTITY: Record<string, string> = {
   change: 'changes',
   release: 'releases',
   asset: 'assets',
+  consumable_stock: 'assets', // VMQA-87: stock levels sit with the assets' reports
   // The CMDB's two sources (#606) share one tab.
   cmdb_ci: 'cmdb',
   cmdb_relationship: 'cmdb',

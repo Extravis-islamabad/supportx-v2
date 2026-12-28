@@ -49,6 +49,8 @@ def _render(*values: str) -> subprocess.CompletedProcess[str]:
         # Its own client's settings (D-200).
         "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID=x",
         "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET=x",
+        # The QA tenants' list (D-245): only the dev stack's.
+        "app.extraEnv.SUPPORTX_QA_TENANT_IDS=x",
     ],
 )
 def test_the_chart_refuses_to_render_it(value: str) -> None:

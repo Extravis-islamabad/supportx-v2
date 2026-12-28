@@ -14,7 +14,7 @@ staff-only field, is absent, never null-with-a-value-elsewhere.
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
@@ -45,6 +45,7 @@ from app.modules.work_items.domain.types import DESCRIPTION_MAX, INCIDENT, SUBJE
 from app.modules.work_items.infra.models import WorkItemTemplate
 from app.modules.work_items.service import asset_links, requester_requests
 from app.modules.work_items.service import portal as service
+from app.modules.work_items.service.portal_panel import standing_of
 from app.shared.api.concurrency import ExpectedVersion
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, list_query
@@ -92,6 +93,16 @@ class PortalIncidentOut(BaseModel):
     )
     # R-08: the record page's status panel (one record only; never on the list).
     panel: PortalPanelOut | None = None
+    # R-07 (Haider 12-17): the list's own columns, as the record page's panel names them
+    # (lists only; D-241, D-180/181: a name only, masked where names are masked).
+    technician: str | None = Field(
+        default=None, description="Who has it: a name only, or none yet (lists only)."
+    )
+    late: bool = Field(
+        default=False,
+        description="Past its due time and still open (lists only): the page says it is taking "
+        "longer than expected.",
+    )
     requester_id: uuid.UUID
     on_behalf_of_id: uuid.UUID | None = None
     created_at: datetime
@@ -310,8 +321,17 @@ async def list_portal_incidents(  # noqa: PLR0913, PLR0917 - FastAPI dependencie
     rows, page = await service.list_records(
         session, subject, query, only=reach, state=state, search=q
     )
+    standing = await standing_of(session, [r.record for r in rows], now=datetime.now(UTC))
     return PortalIncidentPage(
-        items=[_out(r) for r in rows],
+        items=[
+            _out(r).model_copy(
+                update={
+                    "technician": standing[r.record.id].technician,
+                    "late": standing[r.record.id].late,
+                }
+            )
+            for r in rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,

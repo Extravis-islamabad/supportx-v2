@@ -401,6 +401,47 @@ describe('technician visibility (D-073)', () => {
     expect(put?.body).toEqual({ technician_scope: 'group' });
   });
 
+  it('A-01: asks on Home and Admin only, and stays hidden once closed', async () => {
+    window.localStorage.clear();
+    const unanswered = {
+      'GET /api/v1/access-settings': {
+        body: { technician_scope: 'group', answered_at: null, version: 0 },
+      },
+    };
+    window.history.pushState({}, '', '/incidents');
+    const away = routes(unanswered);
+    const first = render(<App />);
+    await waitFor(() => {
+      expect(away.find('GET', '/api/v1/access-settings').length).toBeGreaterThan(0);
+    });
+    await screen.findByRole('main');
+    expect(screen.queryByTestId('technician-scope-banner')).toBeNull(); // not on every page
+    first.unmount();
+    restore();
+
+    window.history.pushState({}, '', '/');
+    routes(unanswered);
+    const home = render(<App />);
+    const banner = await screen.findByTestId('technician-scope-banner');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Hide this question' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('technician-scope-banner')).toBeNull();
+    });
+    home.unmount();
+    restore();
+
+    window.history.pushState({}, '', '/admin/roles');
+    const later = routes(unanswered);
+    render(<App />);
+    await waitFor(() => {
+      expect(later.find('GET', '/api/v1/access-settings').length).toBeGreaterThan(0);
+    });
+    await screen.findByRole('main');
+    // Closed is remembered for this person; the Roles page's card still answers it.
+    expect(screen.queryByTestId('technician-scope-banner')).toBeNull();
+    window.localStorage.clear();
+  });
+
   it('is not asked of people who cannot manage roles', async () => {
     api({
       me: fakeSession({ roles: ['technician'] }),

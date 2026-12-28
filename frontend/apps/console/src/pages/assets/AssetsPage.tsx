@@ -27,6 +27,7 @@ import {
   type AssetRecord,
   type FilterCondition,
   type FilterExpression,
+  useTenantSettings,
 } from '@supportx/api-client';
 import {
   refreshList,
@@ -106,7 +107,7 @@ const OWN_WIDTHS: Record<string, number> = {
   name: 220,
   user: 160,
   department: 170,
-  parent: 160, // "Parent asset" and a tag like SX-LAP-001 whole (QA 12-13 C-10)
+  parent: 160, // "Parent asset" and a tag like AST-10001 whole (QA 12-13 C-10)
   product: 190,
   type: 150,
   site: 180,
@@ -203,7 +204,14 @@ export function AssetsPage() {
   const states = useAssetStates(allowed);
   const change = useAssetRecordChange();
   const { problems, show, clear } = useAssetSaveProblems();
-  const [adding, setAdding] = useState<{ draft: AssetDraft; key: string }>();
+  const [adding, setAdding] = useState<{ draft: AssetDraft; key: string; touched?: boolean }>();
+  // VMQA-35: a new asset is priced in the tenant's base currency unless someone picks another.
+  // Shown, not stored, until the form changes: the setting may arrive after the drawer opens.
+  const base = useTenantSettings(adding !== undefined).data?.base_currency ?? '';
+  const start = { ...draftOf(null), currency: base };
+  const prefill = adding?.draft.currency === '' && adding.touched !== true;
+  const addDraft =
+    adding !== undefined && prefill ? { ...adding.draft, currency: base } : adding?.draft;
   useListChannel(
     allowed ? 'assets' : null,
     (message) => {
@@ -439,7 +447,7 @@ export function AssetsPage() {
     if (adding === undefined) return;
     clear();
     change.mutate(
-      { kind: 'create', key: adding.key, body: bodyOf(adding.draft) as never },
+      { kind: 'create', key: adding.key, body: bodyOf(addDraft ?? adding.draft) as never },
       {
         onSuccess: (made) => {
           setAdding(undefined);
@@ -453,7 +461,7 @@ export function AssetsPage() {
   // (EditDrawer's "Discard changes?"; QA10-P4-38); an untouched form just closes.
   const closeAdding = () => {
     if (adding === undefined) return;
-    if (Object.keys(bodyOf(adding.draft, draftOf(null))).length === 0) {
+    if (Object.keys(bodyOf(addDraft ?? adding.draft, start)).length === 0) {
       setAdding(undefined);
       return;
     }
@@ -974,9 +982,10 @@ export function AssetsPage() {
         {adding !== undefined && (
           <AssetFields
             creating
-            draft={adding.draft}
+            draft={addDraft ?? adding.draft}
             onChange={(draft) => {
-              setAdding({ ...adding, draft });
+              // Clearing the currency on purpose keeps it clear (no base put back).
+              setAdding({ ...adding, draft, touched: true });
             }}
           />
         )}

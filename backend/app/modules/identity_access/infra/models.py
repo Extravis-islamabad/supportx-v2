@@ -456,6 +456,21 @@ class UserRole(TenantKeyed, Base):
     managed: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
+class QuickSignInSettings(TenantKeyed, Timestamps, Actors, Versioned, Base):
+    """A QA tenant's dev-only quick sign-in switch and, later, its personas' sealed credentials.
+
+    D-245 (Haider 12-25): off by default (no row: off); only a tenant on the configured list of
+    non-production tenant IDs may turn it on, and every switch is audited. `credentials_sealed`
+    is D-245 PR 2's: the personas' password and authenticator key, sealed with the ADR-048 key
+    ring (app.shared.fields); never returned by an API or logged. Unused until then.
+    """
+
+    __tablename__ = "quick_sign_in_settings"
+
+    enabled: Mapped[bool] = mapped_column(server_default=text("false"))
+    credentials_sealed: Mapped[str | None] = mapped_column(Text)
+
+
 class AccessSettings(TenantKeyed, Timestamps, Actors, Versioned, Base):
     """A tenant's access defaults (WP-021): what the built-in technician role sees (D-052, D-073).
 

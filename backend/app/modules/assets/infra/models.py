@@ -1843,3 +1843,35 @@ class SoftwareLicenceRight(TenantEntity):
 
     licence_id: Mapped[uuid.UUID] = mapped_column()
     title_id: Mapped[uuid.UUID] = mapped_column()
+
+
+class SoftwareLicenceReminder(TenantKeyed, Base):
+    """An expiry reminder due for one period of a licence, written once (WP-065 L6; 0282).
+
+    Keyed on the expiry date, so a renewed licence (a new date) is reminded afresh (REQ-SAM-019).
+    """
+
+    __tablename__ = "software_licence_reminders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "licence_id"],
+            ["software_licences.tenant_id", "software_licences.id"],
+            name="fk_software_licence_reminders_licence",
+        ),
+        UniqueConstraint(
+            "tenant_id",
+            "licence_id",
+            "expires_on",
+            "days",
+            name="uq_software_licence_reminders_due",
+        ),
+        CheckConstraint("days > 0", name="days_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    licence_id: Mapped[uuid.UUID]
+    expires_on: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(Integer)
+    # False: passed over (a longer lead time already gone when the licence was made or edited).
+    sent: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

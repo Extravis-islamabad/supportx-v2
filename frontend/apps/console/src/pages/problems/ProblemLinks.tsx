@@ -28,7 +28,9 @@ function Other({ link, hidden }: { link: ProblemLink; hidden: string }) {
       ? 'incidents'
       : link.other_type === 'release'
         ? 'releases'
-        : 'problems';
+        : link.other_type === 'change'
+          ? 'changes' // VMQA-50: a change raised from the problem
+          : 'problems';
   return (
     <Link to={`/${path}/${link.other_id}`}>
       <strong dir="ltr">{link.other_display_id}</strong> <bdi dir="auto">{link.other_subject}</bdi>
@@ -172,6 +174,25 @@ export function ProblemReleases({ id }: { id: string }) {
             </Typography.Text>
             <Other link={link} hidden={t('problems.releases.hidden')} />
           </Flex>
+        </List.Item>
+      )}
+    />
+  );
+}
+
+/** Changes raised from this problem (VMQA-50; REQ-CHG-002 AC1): its fix, linked both ways. */
+export function ProblemChanges({ id }: { id: string }) {
+  const t = useLabel();
+  const links = useProblemLinks(id);
+  const rows = (links.data ?? []).filter((l) => l.relation === 'change_raised');
+  return (
+    <List
+      size="small"
+      dataSource={rows}
+      data-testid="prb-changes"
+      renderItem={(link) => (
+        <List.Item>
+          <Other link={link} hidden={t('problems.changes.hidden')} />
         </List.Item>
       )}
     />

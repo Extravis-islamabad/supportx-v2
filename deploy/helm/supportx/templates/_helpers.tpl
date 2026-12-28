@@ -24,7 +24,7 @@ app.kubernetes.io/component: {{ .component }}
 {{- if hasKey .Values "devQuickSignIn" }}
 {{- fail "devQuickSignIn is the local dev stack's quick sign-in (D-151): it is never set in the chart" }}
 {{- end }}
-{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_BANK_PASSWORD" "SUPPORTX_BANK_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" }}
+{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_BANK_PASSWORD" "SUPPORTX_BANK_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" "SUPPORTX_QA_TENANT_IDS" }}
 {{- if hasKey $.Values.app.extraEnv $name }}
 {{- fail (printf "%s is for the local dev stack only (D-151): never set it in the chart" $name) }}
 {{- end }}
@@ -500,3 +500,40 @@ strategy:
   type: RollingUpdate
   rollingUpdate: {maxSurge: {{ .Values.rollout.maxSurge }}, maxUnavailable: {{ .Values.rollout.maxUnavailable }}}
 {{- end }}
+
+
+{{/*
+Folder pickup (D-248): "true" when folders are listed and a volume holds them. The volume goes
+only into the consumers worker, read-only unless archive is on (imported files are then moved).
+*/}}
+{{- define "supportx.pickupOn" -}}
+{{- $p := .Values.importPickup -}}
+{{- if $p.folders -}}
+{{- if not (or $p.hostPath $p.existingClaim) -}}
+{{- fail "importPickup.folders needs importPickup.hostPath or importPickup.existingClaim" -}}
+{{- end -}}
+{{- if and $p.hostPath $p.existingClaim -}}
+{{- fail "importPickup: set hostPath or existingClaim, not both" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "supportx.pickupRoot" -}}/var/lib/supportx/pickup{{- end -}}
+
+{{- define "supportx.pickupMount" -}}
+{{- if include "supportx.pickupOn" . }}
+- {name: import-pickup, mountPath: {{ include "supportx.pickupRoot" . }}, readOnly: {{ not .Values.importPickup.archive }}}
+{{- end }}
+{{- end -}}
+
+{{- define "supportx.pickupVolume" -}}
+{{- if include "supportx.pickupOn" . }}
+- name: import-pickup
+  {{- if .Values.importPickup.existingClaim }}
+  persistentVolumeClaim: {claimName: {{ .Values.importPickup.existingClaim | quote }}, readOnly: {{ not .Values.importPickup.archive }}}
+  {{- else }}
+  hostPath: {path: {{ .Values.importPickup.hostPath | quote }}, type: Directory}
+  {{- end }}
+{{- end }}
+{{- end -}}

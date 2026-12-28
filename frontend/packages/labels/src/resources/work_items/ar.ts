@@ -5,6 +5,7 @@ export const ar: LabelResource = {
   'access_settings.banner':
     'حتى تختار، يرى الفنيون سجلات مجموعاتهم وسجلاتهم والسجلات الجديدة غير المسندة في مواقعهم.',
   'access_settings.choose': 'اختر',
+  'access_settings.close': 'إخفاء هذا السؤال',
   'access_settings.confirm': 'حفظ',
   'access_settings.explain':
     'يحدد هذا ما يراه دور الفني المضمّن ويعمل عليه. يمكنك تغييره لاحقًا من الإدارة › الأدوار.',
@@ -19,6 +20,9 @@ export const ar: LabelResource = {
   'action_reason.children_open': 'أغلق أو ألغِ التغييرات والإصدارات التابعة له أولًا.',
   'action_reason.condition_not_met': 'دورك يشمل بعض السجلات من هذا النوع فقط.',
   'action_reason.content_missing': 'أضف عنوانًا ورسالة أولًا.',
+  'action_reason.contract_end_before_start': 'تاريخ الانتهاء قبل تاريخ البدء.',
+  'action_reason.contract_end_required': 'أضف تاريخ انتهاء أولًا: إنه عقد محدد المدة.',
+  'action_reason.contract_open_term_has_end': 'لا يمكن أن يكون للعقد مفتوح المدة تاريخ انتهاء.',
   'action_reason.delegation_self_appointed': 'لا يمكنك تعيين نفسك مفوَّضًا إليه عن شخص آخر.',
   'action_reason.four_eyes': 'يجب أن ينشره شخص غير الكاتب أو المالك.',
   'action_reason.freeze_needs_emergency_cab':
@@ -36,6 +40,9 @@ export const ar: LabelResource = {
   'action_reason.own_request_approval': 'لا يمكنك اعتماد سجل طلبته بنفسك.',
   'action_reason.own_worklogs_only': 'يمكنك تغيير الوقت الذي سجلته بنفسك وإزالته فقط.',
   'action_reason.pir_required': 'المراجعة بعد التنفيذ مطلوبة قبل الإغلاق.',
+  'action_reason.purchase_order_line_cost_missing': 'يحتاج كل بند إلى سعر الوحدة أولًا.',
+  'action_reason.purchase_order_no_lines': 'أضف بندًا أولًا.',
+  'action_reason.purchase_order_partly_received': 'وصلت بعض الأصناف بالفعل.',
   'action_reason.record_closed': 'لا يمكن تغيير السجلات المغلقة أو الملغاة.',
   'action_reason.relative.assignee': 'الفني المسند إليه',
   'action_reason.relative.department_head': 'رئيس القسم',
@@ -62,6 +69,9 @@ export const ar: LabelResource = {
   'action_reason.sub_releases_not_tested_others':
     'إصدارات فرعية لم تجتز الاختبار بعد: {{releases}}، وأخرى لا يمكنك فتحها.',
   'action_reason.system_calendar': 'تحتفظ كل مؤسسة بهذا التقويم.',
+  'action_reason.trash_rule_needs_tenant_wide_delete':
+    'تحتاج القاعدة التي تنقل الأصول إلى سلة المهملات إلى صلاحية حذف الأصول في كل المواقع.',
+  'action_reason.vendor_inactive': 'مورده غير نشط.',
   'action_reason.window_already_ended': 'لقد مضى وقت «يظهر حتى» بالفعل.',
   'action_reason.window_end_before_start': 'يجب أن يكون «يظهر حتى» بعد «يظهر من».',
   'approval_auto_reason.approved_earlier':
@@ -201,6 +211,17 @@ export const ar: LabelResource = {
   'catalog_admin.approval.escalate_to': 'التصعيد إلى',
   'catalog_admin.approval.escalate_to_help':
     'بعد آخر تذكير، يتلقى هذا الشخص الموافقة أيضًا؛ ويحتفظ بها الموافق كذلك.',
+  'catalog_admin.approval.link_only': 'السماح بالموافقة عبر الرابط فقط',
+  'catalog_admin.approval.link_only_help':
+    'يمكن للموافقين اتخاذ القرار من الرابط المرسل إليهم بالبريد دون تسجيل الدخول: مرة واحدة ولهم وحدهم وخلال 72 ساعة. فقط لعنصر بلا مهام تنفيذ أو سير عمل، وبلا سعر أو تكلفة، وكل موافق فيه شخص واحد.',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'يجب أن يكون كل موافق شخصًا واحدًا: شخصًا مسمّى، أو المدير، أو مديره، أو رئيس القسم.',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'له مهام تنفيذ: قد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا.',
+  'catalog_admin.approval.link_only_why.link_only_has_cost': 'له سعر أو تكلفة داخلية أو خيار مسعّر.',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'لعناصر طلبات الخدمة فقط.',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'يشغّل سير عمل تنفيذ قد يمنح صلاحية وصول.',
   'catalog_admin.approval.needed': 'تحتاج الطلبات إلى اعتماد',
   'catalog_admin.approval.requesters_see': 'يرى مقدمو الطلبات تقدّم الاعتماد',
   'catalog_admin.approval.restart_on': 'أعد بدء الموافقة أيضًا عند تغيّر هذه',
@@ -959,6 +980,7 @@ export const ar: LabelResource = {
   'changes.pack.summary': 'الملخص',
   'changes.pack.title': 'ملف المجلس الاستشاري للتغيير',
   'changes.properties': 'التغيير',
+  'changes.raise_from_record': 'إنشاء تغيير',
   'changes.raised_from': 'أُنشئ من سجل آخر: تُملأ تفاصيله ويُربط السجلان.',
   'changes.reapproval.confirm': 'الحفظ وإعادته للموافقة',
   'changes.reapproval.title': 'هذا يعيد التغيير للموافقة',
@@ -2028,6 +2050,7 @@ export const ar: LabelResource = {
   'link_relation.caused_by': 'ناتجة عن',
   'link_relation.caused_by_release': 'تسبب فيه الإصدار',
   'link_relation.causes': 'تسبّب',
+  'link_relation.change_raised': 'تغيير مُنشأ منه',
   'link_relation.child_of': 'فرعي من',
   'link_relation.converted_from': 'محوَّل من',
   'link_relation.converted_to': 'حُوِّل إلى',
@@ -2122,6 +2145,7 @@ export const ar: LabelResource = {
   'portal.approvals.confirm_title_zero': 'الموافقة على الطلبات؟',
   'portal.approvals.decided_title': 'ما قررته خلال آخر 30 يومًا',
   'portal.approvals.delegated': 'مفوَّضة إليك',
+  'portal.approvals.details_failed': 'تعذّر تحميل تفاصيل الطلب، لذا لا تظهر هنا.',
   'portal.approvals.empty_hint': 'تظهر الموافقات الجديدة هنا فور وصولها.',
   'portal.approvals.estimate': 'التكلفة التقديرية',
   'portal.approvals.kpi_decided_today': 'تم البت فيها اليوم',
@@ -2147,6 +2171,8 @@ export const ar: LabelResource = {
   'portal.approvals.type_requests': 'الطلبات',
   'portal.approvals.waiting': 'تنتظر منذ {{time}}',
   'portal.approvals.waiting_since': 'بانتظار القرار منذ {{when}}',
+  'portal.approvals_card.asked': 'طُلبت في {{date}}',
+  'portal.approvals_card.decided': 'تقرّرت في {{date}}',
   'portal.cancel.ask': 'طلب الإلغاء',
   'portal.cancel.ask_hint': 'يقرر الفريق، وتبقى مفتوحة حتى ذلك الحين.',
   'portal.cancel.ask_title': 'طلب إلغاء هذه الحادثة',
@@ -2206,6 +2232,8 @@ export const ar: LabelResource = {
   'portal.catalog.needed_by': 'مطلوب بحلول',
   'portal.catalog.needed_earlier':
     'هذا أبكر مما نتوقع تسليمه. لا يزال بإمكانك الطلب؛ وسيرى الفريق ذلك.',
+  'portal.catalog.next_text': 'ستجده ضمن طلبات الخدمة، حيث يمكنك متابعة تقدّمه والرد على الفريق.',
+  'portal.catalog.next_title': 'ما الذي يحدث بعد ذلك',
   'portal.catalog.no_match': 'لا توجد نتائج. جرّب كلمات أخرى أو أبلغ عن مشكلة.',
   'portal.catalog.quantity': 'الكمية',
   'portal.catalog.quantity_max': 'حتى {{max}}',
@@ -2213,6 +2241,7 @@ export const ar: LabelResource = {
   'portal.catalog.send': 'إرسال الطلب',
   'portal.catalog.sent': 'تم إرسال الطلب {{id}}.',
   'portal.catalog.someone_approves': 'تتم الموافقة عليه أولًا، ثم يبدأ العمل.',
+  'portal.catalog.still_needed': 'ما زال مطلوبًا:',
   'portal.catalog.subcategories': 'في هذه الفئة',
   'portal.catalog.subject_from_answers': 'يُملأ من إجاباتك',
   'portal.changes.back': 'العودة إلى تغييراتي',
@@ -2256,6 +2285,7 @@ export const ar: LabelResource = {
   'portal.home.answer': 'ابحث عن إجابة',
   'portal.home.answer_hint': 'ابحث في مقالات المساعدة والإعلانات وطلباتك.',
   'portal.home.approvals': 'بانتظار موافقتك',
+  'portal.home.due_soon': 'مستحقة خلال الأيام السبعة القادمة',
   'portal.home.featured': 'مميزة',
   'portal.home.open_issues': 'المشكلات المفتوحة',
   'portal.home.open_requests': 'الطلبات المفتوحة',
@@ -2267,6 +2297,8 @@ export const ar: LabelResource = {
   'portal.home.request_hint': 'اطلب خدمة أو صلاحية أو جهازًا من الكتالوج.',
   'portal.home.summary': 'طلباتك في لمحة',
   'portal.home.tasks': 'مهامك المفتوحة',
+  'portal.list.request': 'الطلب',
+  'portal.list.updated': 'آخر تحديث',
   'portal.my_requests.changes': 'التغييرات',
   'portal.my_requests.issues': 'المشكلات',
   'portal.my_requests.service_requests': 'طلبات الخدمة',
@@ -2378,6 +2410,9 @@ export const ar: LabelResource = {
   'portal.service_requests.received_yes': 'نعم، استلمته',
   'portal.service_requests.step': 'الخطوة {{n}} من {{total}}',
   'portal.service_requests.step_done': 'تم',
+  'portal.service_requests.step_next': 'التالي',
+  'portal.service_requests.step_now': 'قيد التنفيذ',
+  'portal.service_requests.steps_done': 'تم إنجاز {{done}} من {{total}} خطوات',
   'portal.service_requests.title': 'طلبات الخدمة الخاصة بي',
   'portal.surveys.answer_required': 'أجب عن الأسئلة المطلوبة لإرسالها.',
   'portal.surveys.intro': 'أخبرنا كيف كان أداؤنا في طلباتك. يستغرق كل استبيان دقيقة واحدة.',
@@ -2410,9 +2445,6 @@ export const ar: LabelResource = {
   'portal_settings.approvals_hidden': 'إخفاء الموافقات عن مقدمي الطلبات',
   'portal_settings.approvals_hidden_hint':
     'يرى مقدمو الطلبات أن الطلب بانتظار الموافقة، دون معرفة من يوافق أو تعليقاته.',
-  'portal_settings.approvals_sign_in': 'تسجيل الدخول للموافقة من البريد',
-  'portal_settings.approvals_sign_in_hint':
-    'تطلب روابط الموافقة في الرسائل من الموافق تسجيل الدخول أولًا.',
   'portal_settings.cancel_hint':
     'هل يلغي مقدمو الطلبات حوادثهم في البوابة، أم يطلبون ذلك من الفريق.',
   'portal_settings.group.approvals': 'الموافقات',
@@ -2523,6 +2555,8 @@ export const ar: LabelResource = {
   'problems.approvals.remove': 'إزالة هذا الموافق',
   'problems.approvals.send': 'اطلب',
   'problems.approvals.title': 'الموافقات',
+  'problems.changes.hidden': 'تغيير لا يمكنك رؤيته',
+  'problems.changes.title': 'التغييرات',
   'problems.copy': 'نسخ',
   'problems.create': 'أنشئ المشكلة',
   'problems.create_from_incident': 'أنشئ مشكلة',
@@ -3200,9 +3234,6 @@ export const ar: LabelResource = {
   'requests.settings.reminder_after_days': 'أول تذكير بعد (أيام عمل)',
   'requests.settings.reminder_at': 'وقت اليوم',
   'requests.settings.reminder_count': 'عدد التذكيرات قبل التصعيد',
-  'requests.settings.require_sign_in': 'طلب تسجيل الدخول للموافقات',
-  'requests.settings.require_sign_in_help':
-    'عند الإيقاف: يمكن للموافقين البت من رابط البريد الإلكتروني دون تسجيل الدخول (بعد صفحة تأكيد). عند التشغيل: يعمل الرابط فقط لموافقه بعد تسجيل الدخول.',
   'requests.stage_n': 'المرحلة {{n}}',
   'requests.subject_from_answers': 'اتركه فارغاً ليُنشأ من الإجابات.',
   'requests.tab.conversation': 'المحادثة',

@@ -45,6 +45,9 @@ export const ur: LabelResource = {
     'اطلاعی قواعد میں پوری تنظیم کے لیے بند کیا گیا، اس لیے اس گروپ کے لیے بھی بند ہے۔',
   'group_notifications.updated_warning':
     'ہر اپ ڈیٹ آپ کے منتخب پورے حلقے کو بتاتی ہے (دس منٹ میں کئی ترامیم پر ایک پیغام جاتا ہے)۔',
+  'notice.approval_link.link_only':
+    'یہ لنک صرف ایک بار اور صرف آپ کے لیے کام کرتا ہے۔ آپ سائن ان کیے بغیر اس سے فیصلہ کر سکتے ہیں۔',
+  'notice.approval_link.sign_in': 'یہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notice.custom_field.seal_opening': 'قدروں کو کھولنا',
   'notice.custom_field.seal_sealing': 'قدروں کی مہر بندی',
   'notice.sign_in_secret.days_1': 'ایک دن کے اندر ختم ہو جائے گی',
@@ -53,6 +56,9 @@ export const ur: LabelResource = {
   'notice.sign_in_secret.expired': 'ختم ہو چکی ہے',
   'notice.sign_in_secret.item_certificate': 'دستخطی سرٹیفکیٹ',
   'notice.sign_in_secret.item_client_secret': 'کلائنٹ کی خفیہ کلید',
+  'notice.software_licence.days_30': '30 دن',
+  'notice.software_licence.days_60': '60 دن',
+  'notice.software_licence.days_7': '7 دن',
   'notification.answers.answer': 'جواب',
   'notification.answers.question': 'سوال',
   'notification.answers.someone': 'کوئی شخص',
@@ -80,6 +86,7 @@ export const ur: LabelResource = {
   'notification_area.outgoing_mail': 'جانے والی میل',
   'notification_area.problem': 'مسائل',
   'notification_area.problem_repeat': 'مسائل',
+  'notification_area.purchase_order': 'پرچیز آرڈرز',
   'notification_area.release': 'ریلیزز',
   'notification_area.reminder': 'یاد دہانیاں',
   'notification_area.report_schedule': 'شیڈول شدہ رپورٹس',
@@ -88,6 +95,7 @@ export const ur: LabelResource = {
   'notification_area.service_account': 'سروس اکاؤنٹس',
   'notification_area.service_request': 'سروس کی درخواستیں',
   'notification_area.sign_in_secret': 'سائن اِن کے سرٹیفکیٹ اور خفیہ کلیدیں',
+  'notification_area.software_licence': 'سافٹ ویئر لائسنس',
   'notification_area.support_grant': 'وینڈر سپورٹ رسائی',
   'notification_area.task': 'کام',
   'notification_area.verified_domain': 'تصدیق شدہ ڈومینز',
@@ -148,6 +156,8 @@ export const ur: LabelResource = {
   'notification_event.cmdb_ci.state_changed': 'کسی کنفیگریشن آئٹم کی حالت بدل گئی',
   'notification_event.connector.failing': 'کنیکٹر نے کام کرنا چھوڑ دیا',
   'notification_event.connector.recovered': 'کنیکٹر دوبارہ کام کر رہا ہے',
+  'notification_event.contract.entitlement_low':
+    'آپ کے یا آپ کے زیر نگرانی معاہدے کی ایک سطر انتباہ کی حد تک پہنچ گئی',
   'notification_event.contract.renewal_due': 'آپ کے یا آپ کے زیرِ نظر معاہدے کی تجدید کا وقت ہے',
   'notification_event.contract.renewed': 'آپ کا یا آپ کے زیرِ نظر معاہدہ تجدید ہو گیا',
   'notification_event.custom_field.seal_paused': 'حساس فیلڈ کی قدروں کی مہر بندی رک گئی ہے',
@@ -207,6 +217,8 @@ export const ur: LabelResource = {
   'notification_event.problem.target_warning': 'مسئلے کی ہدف تاریخ قریب',
   'notification_event.problem.updated_in_group': 'گروپ میں مسئلہ اپ ڈیٹ ہوا',
   'notification_event.problem_repeat.detected': 'بار بار واقعات ملے',
+  'notification_event.purchase_order.invoice_due':
+    'آپ کے مانگے گئے پرچیز آرڈر کی انوائس کی ادائیگی قریب ہے',
   'notification_event.release.public_reply': 'درخواست گزار کو جواب',
   'notification_event.reminder.due': 'آپ کی یاد دہانی',
   'notification_event.report_schedule.recipients_skipped':
@@ -236,6 +248,7 @@ export const ur: LabelResource = {
   'notification_event.service_request.withdrawn': 'درخواست واپس لی گئی',
   'notification_event.service_request.workflow_waiting': 'درخواست کا ورک فلو انتظار میں ہے',
   'notification_event.sign_in_secret.expiring': 'سائن اِن کا سرٹیفکیٹ یا خفیہ کلید ختم ہونے والی ہے',
+  'notification_event.software_licence.expiry_due': 'آپ کا سافٹ ویئر لائسنس جلد ختم ہو رہا ہے',
   'notification_event.support_grant.ended': 'وینڈر سپورٹ رسائی ختم ہوئی',
   'notification_event.support_grant.extended': 'وینڈر سپورٹ رسائی میں توسیع',
   'notification_event.support_grant.first_used': 'سپورٹ انجینئر نے پہلی بار سائن اِن کیا',
@@ -288,6 +301,7 @@ export const ur: LabelResource = {
   'notification_recipient.holder': 'جس کے پاس یہ ہے',
   'notification_recipient.implementer': 'نافذ کنندہ',
   'notification_recipient.licence_admins': 'لائسنس سنبھالنے والے افراد',
+  'notification_recipient.licence_owner': 'لائسنس کا مالک (ورنہ سافٹ ویئر منتظمین)',
   'notification_recipient.line_manager': 'براہِ راست مینیجر',
   'notification_recipient.linked_incident_technicians': 'منسلک واقعات کے تکنیکی ماہرین',
   'notification_recipient.loan_creator': 'جس نے ادھار دیا',
@@ -303,6 +317,7 @@ export const ur: LabelResource = {
   'notification_recipient.owner': 'مضمون کا مالک',
   'notification_recipient.owner_group': 'مالک گروپ',
   'notification_recipient.previous_assignee': 'سابقہ تکنیکی ماہر',
+  'notification_recipient.purchase_order_requester': 'آرڈر کا درخواست گزار',
   'notification_recipient.requester': 'درخواست گزار',
   'notification_recipient.reviewer': 'جائزہ کار',
   'notification_recipient.rule_fixers': 'وہ لوگ جو اثاثے حذف اور ترتیب دے سکتے ہیں',
@@ -434,7 +449,7 @@ export const ur: LabelResource = {
   'notification_template.change.approval_fallback.subject':
     'کوئی منظور کنندہ نہیں: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" آپ کی منظوری کی منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک صرف ایک بار، صرف آپ کے لیے کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" آپ کی منظوری کی منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notification_template.change.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کی منتظر ہے: {{ record.title }}',
   'notification_template.change.approval_requested.subject':
@@ -573,6 +588,12 @@ export const ur: LabelResource = {
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} دوبارہ کام کر رہا ہے۔ مزید کچھ کرنے کی ضرورت نہیں۔',
   'notification_template.connector.recovered.in_app': '{{ record.title }} دوبارہ کام کر رہا ہے',
   'notification_template.connector.recovered.subject': '{{ record.title }} دوبارہ کام کر رہا ہے',
+  'notification_template.contract.entitlement_low.body':
+    'السلام علیکم {{ recipient.name }}،\n\nاس مدت میں معاہدہ {{ record.display_id }} "{{ record.title }}" ({{ contract.vendor }}) کی سطر "{{ contract_line.description }}" کا {{ contract_line.percent }}% استعمال ہو چکا ہے۔',
+  'notification_template.contract.entitlement_low.in_app':
+    '{{ contract_line.description }}: {{ contract_line.percent }}% استعمال',
+  'notification_template.contract.entitlement_low.subject':
+    '{{ contract_line.percent }}% استعمال: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ {{ record.display_id }} "{{ record.title }}" {{ contract.ends_on }} کو، {{ contract.days_left }} دن میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
   'notification_template.contract.renewal_due.in_app':
@@ -597,7 +618,7 @@ export const ur: LabelResource = {
   'notification_template.incident.approval_rejected.subject':
     'منظوری مسترد: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\nواقعہ {{ record.display_id }} «{{ record.title }}» آپ کی منظوری کا منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک صرف ایک بار اور صرف آپ کے لیے کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\nواقعہ {{ record.display_id }} «{{ record.title }}» آپ کی منظوری کا منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notification_template.incident.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کا منتظر ہے: {{ record.title }}',
   'notification_template.incident.approval_requested.subject':
@@ -896,6 +917,12 @@ export const ur: LabelResource = {
     '{{ incident.count }} ملتے جلتے واقعات: {{ rule.name }}',
   'notification_template.problem_repeat.detected.subject':
     '{{ incident.count }} ملتے جلتے واقعات: {{ rule.name }}',
+  'notification_template.purchase_order.invoice_due.body':
+    'السلام علیکم {{ recipient.name }}،\n\nپرچیز آرڈر {{ record.display_id }} "{{ record.title }}" کی انوائس {{ invoice.number }} کی ادائیگی {{ invoice.due_on }} کو ہے۔',
+  'notification_template.purchase_order.invoice_due.in_app':
+    'انوائس {{ invoice.number }} کی ادائیگی {{ invoice.days_left }} دن میں',
+  'notification_template.purchase_order.invoice_due.subject':
+    'انوائس کی ادائیگی: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ conversation.author }} نے {{ record.display_id }} "{{ record.title }}" پر جواب دیا:\n\n{{ conversation.excerpt }}',
   'notification_template.release.public_reply.in_app':
@@ -978,7 +1005,7 @@ export const ur: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'منظوری منتظر: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\n{{ service_request.answers }}\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\n{{ service_request.answers }}\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\n{{ approval_note }}',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کا منتظر ہے: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -1049,6 +1076,12 @@ export const ur: LabelResource = {
     '{{ record.title }}: {{ notice.item }} {{ notice.left }} ({{ notice.expires }})',
   'notification_template.sign_in_secret.expiring.subject':
     'سنگل سائن آن {{ record.title }}: {{ notice.item }} {{ notice.left }}',
+  'notification_template.software_licence.expiry_due.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا سافٹ ویئر لائسنس {{ record.display_id }} {{ software_licence.expires_on }} کو، {{ software_licence.days_left }} میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
+  'notification_template.software_licence.expiry_due.in_app':
+    'لائسنس {{ software_licence.days_left }} میں ختم: {{ record.title }}',
+  'notification_template.software_licence.expiry_due.subject':
+    'لائسنس {{ software_licence.days_left }} میں ختم: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'سلام {{ recipient.name }}،\n\n{{ record.title }} کی Extravis سپورٹ رسائی ختم ہو گئی ہے اور ان کا اکاؤنٹ ہٹایا جا رہا ہے۔ دیکھیں اس دوران کیا کیا گیا: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
@@ -1111,6 +1144,7 @@ export const ur: LabelResource = {
   'notification_variable.actor.name': 'تبدیل کنندہ › نام',
   'notification_variable.approval.comment': 'منظوری دینے والے کا تبصرہ',
   'notification_variable.approval_link': 'منظوری › لنک',
+  'notification_variable.approval_note': 'منظوری › لنک نوٹ',
   'notification_variable.article.comment': 'مضمون › قاری کا تبصرہ',
   'notification_variable.article.expires_on': 'مضمون › میعاد ختم ہونے کی تاریخ',
   'notification_variable.article.reason': 'مضمون › وجہ',
@@ -1124,6 +1158,8 @@ export const ur: LabelResource = {
   'notification_variable.contract.days_left': 'معاہدہ › باقی دن',
   'notification_variable.contract.ends_on': 'معاہدہ › اختتام',
   'notification_variable.contract.vendor': 'معاہدہ › فروش کنندہ',
+  'notification_variable.contract_line.description': 'معاہدے کی سطر › تفصیل',
+  'notification_variable.contract_line.percent': 'معاہدے کی سطر › استعمال شدہ فیصد',
   'notification_variable.conversation.author': 'جواب یا نوٹ › مصنف',
   'notification_variable.conversation.excerpt': 'جواب یا نوٹ › متن',
   'notification_variable.custom_field.direction': 'اپنی مرضی کا خانہ › کیا چل رہا تھا',
@@ -1136,6 +1172,9 @@ export const ur: LabelResource = {
   'notification_variable.holdings.assets': 'ہولڈنگز › اثاثے',
   'notification_variable.holdings.count': 'ہولڈنگز › تعداد',
   'notification_variable.incident.count': 'واقعات کی تعداد',
+  'notification_variable.invoice.days_left': 'انوائس › باقی دن',
+  'notification_variable.invoice.due_on': 'انوائس › ادائیگی کی تاریخ',
+  'notification_variable.invoice.number': 'انوائس › نمبر',
   'notification_variable.licence.days_left': 'لائسنس › باقی دن',
   'notification_variable.licence.expires_at': 'لائسنس › ختم ہونے کی تاریخ',
   'notification_variable.licence.limit': 'لائسنس › حد',
@@ -1180,6 +1219,8 @@ export const ur: LabelResource = {
   'notification_variable.sign_in_secret.provider': 'سنگل سائن آن › نام',
   'notification_variable.site.name': 'مقام',
   'notification_variable.sla.target': 'ایس ایل اے › ہدف',
+  'notification_variable.software_licence.days_left': 'لائسنس › باقی دن',
+  'notification_variable.software_licence.expires_on': 'لائسنس › اختتام',
   'notification_variable.stock.minimum': 'اسٹاک › کم از کم',
   'notification_variable.stock.quantity': 'اسٹاک › مقدار',
   'notification_variable.support_grant.engineer': 'وینڈر سپورٹ › انجینئر',

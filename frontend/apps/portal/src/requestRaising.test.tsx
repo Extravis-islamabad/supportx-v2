@@ -253,7 +253,7 @@ describe('after submitting, what happens next (REQ-PRT-006)', () => {
           id: SR,
           display_id: 'SR-72',
           subject: 'Laptop',
-          portal_status: 'waiting_for_approval',
+          portal_status: 'awaiting_approval',
           reach: 'own',
           requester_id: session.user.id,
           on_behalf_of_id: null,
@@ -290,6 +290,103 @@ describe('after submitting, what happens next (REQ-PRT-006)', () => {
     expect(screen.getByTestId('portal-next-view').getAttribute('href')).toBe(
       `/service-requests/${SR}`,
     );
+  });
+});
+
+describe('the approvals card on a request (R-09)', () => {
+  it('names who decided, when and why; hides a private comment and replaced rows', async () => {
+    const SARA = '01a1a2b3-0000-7000-8000-00000000aa01';
+    const OMAR = '01a1a2b3-0000-7000-8000-00000000aa02';
+    window.history.pushState({}, '', `/service-requests/${SR}`);
+    const row = (extra: Record<string, unknown>) => ({
+      created_at: '2026-12-04T09:00:00Z',
+      decided_at: null,
+      decided_by: null,
+      comment: null,
+      comment_private: false,
+      origin: 'named',
+      ...extra,
+    });
+    api({
+      [`GET /api/v1/portal/service-requests/${SR}`]: {
+        body: {
+          id: SR,
+          display_id: 'SR-72',
+          subject: 'Laptop',
+          portal_status: 'in_progress',
+          reach: 'own',
+          requester_id: session.user.id,
+          on_behalf_of_id: null,
+          catalog_item_id: ITEM,
+          answers: {},
+          approval_status: 'approved',
+          quantity: null,
+          needed_by: null,
+          expected_delivery_at: null,
+          needed_earlier: false,
+          created_at: '2026-12-04T09:00:00Z',
+          updated_at: '2026-12-05T09:00:00Z',
+          resolution: null,
+          resolution_due_at: null,
+          version: 2,
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${SR}/steps`]: {
+        body: {
+          items: [
+            { position: 1, title: 'Order the laptop', done: true },
+            { position: 2, title: 'Set it up', done: false },
+            { position: 3, title: 'Hand it over', done: false },
+          ],
+          done: 1,
+          total: 3,
+        },
+      },
+      [`GET /api/v1/service-requests/${SR}/approvals`]: {
+        body: {
+          items: [
+            row({
+              id: 'ap-1',
+              state: 'approved',
+              approver_id: SARA,
+              decided_by: SARA,
+              decided_at: '2026-12-05T08:30:00Z',
+              comment: 'Fine by me',
+            }),
+            row({
+              id: 'ap-2',
+              state: 'approved',
+              approver_id: OMAR,
+              decided_by: OMAR,
+              decided_at: '2026-12-05T08:45:00Z',
+              comment: 'Budget code checked',
+              comment_private: true,
+            }),
+            row({ id: 'ap-3', state: 'replaced', approver_id: OMAR }),
+          ],
+          people: {
+            [SARA]: { id: SARA, display_name: 'Sara Khan' },
+            [OMAR]: { id: OMAR, display_name: 'Omar Ali' },
+          },
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${SR}/conversation`]: { body: { items: [] } },
+    });
+    render(<App />);
+    const card = await screen.findByTestId('portal-service-request-approvals');
+    const sara = within(card).getByTestId('portal-approval-ap-1');
+    expect(within(sara).getByText('Approved')).toBeDefined();
+    expect(within(sara).getByText('Sara Khan')).toBeDefined();
+    expect(sara.textContent).toContain('Decided');
+    expect(within(sara).getByText('Fine by me')).toBeDefined();
+    const omar = within(card).getByTestId('portal-approval-ap-2');
+    expect(within(omar).queryByText('Budget code checked')).toBeNull(); // private to the approvers
+    expect(within(card).queryByTestId('portal-approval-ap-3')).toBeNull(); // replaced
+    // R-10: in progress, the first open step is the one being worked on; the rest come next.
+    const steps = screen.getByTestId('portal-service-request-steps');
+    expect(within(steps).getByTestId('portal-step-1-finish').textContent).toBe('Done');
+    expect(within(steps).getByTestId('portal-step-2-process').textContent).toBe('In progress');
+    expect(within(steps).getByTestId('portal-step-3-wait').textContent).toBe('Next');
   });
 });
 
@@ -407,7 +504,19 @@ describe('the conversation on a request (WP-047a S3a; REQ-SR-037)', () => {
     const talk = await screen.findByTestId('portal-request-conversation');
     expect(await screen.findByText('Which size do you need?')).toBeDefined();
     expect(talk.textContent).toContain('Omar Manager');
+    // R-11: each entry is a message card, the requester's own told apart from the desk's.
+    const cards = within(talk).getAllByTestId('portal-message');
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((card) => ['true', 'false'].includes(card.dataset.byYou ?? ''))).toBe(true);
     expect(await screen.findByTestId('portal-request-reply-send')).toBeDefined();
+    // R-12: the requester's light toolbar: bold, lists and link; no table, code block or headings.
+    const reply = screen.getByTestId('portal-request-reply-frame');
+    for (const tool of ['rt-bold', 'rt-bullets', 'rt-link']) {
+      expect(within(reply).getByTestId(tool)).toBeDefined();
+    }
+    for (const tool of ['rt-table', 'rt-code-block']) {
+      expect(within(reply).queryByTestId(tool)).toBeNull();
+    }
     expect(fake.find('GET', `/api/v1/portal/service-requests/${SR}/conversation`)).toHaveLength(1);
   });
 });

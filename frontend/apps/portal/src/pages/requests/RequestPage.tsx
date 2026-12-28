@@ -42,6 +42,7 @@ import { StatusPanel } from './StatusPanel';
 import { RequesterActions } from './RequesterActions';
 import { PreviewLocked } from '../../preview/PreviewLocked';
 import { usePreviewMode } from '../../preview/previewMode';
+import { MessageCard } from './MessageCard';
 
 const COMMENT_MAX = 200_000;
 
@@ -270,17 +271,7 @@ export function RequestPage() {
                 data-testid="portal-conversation"
                 renderItem={(entry) => (
                   <List.Item key={entry.id} style={{ display: 'block', paddingInline: 0 }}>
-                    <Typography.Text strong>
-                      {entry.by_you
-                        ? t('portal.conversation.you')
-                        : (entry.author_name ?? t('portal.conversation.service_desk'))}
-                    </Typography.Text>{' '}
-                    <Typography.Text type="secondary">
-                      <time dateTime={entry.created_at} title={format(entry.created_at)}>
-                        {relative(entry.created_at)}
-                      </time>
-                    </Typography.Text>
-                    <RichTextView html={entry.body} />
+                    <MessageCard entry={entry} />
                   </List.Item>
                 )}
               />

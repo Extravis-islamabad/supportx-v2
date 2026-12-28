@@ -18,10 +18,20 @@ export const ar: LabelResource = {
   'errors.admin_email_in_use': 'عنوان البريد الإلكتروني هذا مستخدم لحساب آخر.',
   'errors.admin_inactive': 'هذا الشخص غير نشط. أعد تنشيطه أولًا.',
   'errors.admin_not_a_technician': 'يجب أن يكون المسؤول فنيًا.',
+  'errors.ai_call_not_found': 'إجابة الذكاء الاصطناعي هذه غير موجودة أو ليست لك.',
+  'errors.ai_feature_off': 'ميزة الذكاء الاصطناعي هذه متوقفة لمؤسستك.',
   'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
   'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
+  'errors.ai_not_configured': 'الذكاء الاصطناعي غير مُعدّ على هذا الخادم. اطلب من المسؤول ربط نموذج.',
   'errors.ai_output_unsafe':
     'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
+  'errors.ai_record_not_visible':
+    'لا يمكنك رؤية هذا السجل، لذا لا يمكن للذكاء الاصطناعي العمل عليه.',
+  'errors.ai_summary_nothing': 'لا يوجد ما يُلخَّص بعد: لا وصف ولا ردود ولا ملاحظات.',
+  'errors.ai_unavailable': 'نموذج الذكاء الاصطناعي لا يستجيب. حاول مرة أخرى بعد قليل.',
+  'errors.ai_writing_instruction_required': 'اكتب ما يجب أن يقوله النص.',
+  'errors.ai_writing_language_required': 'اختر اللغة المراد الترجمة إليها.',
+  'errors.ai_writing_text_required': 'اكتب نصًا أولًا، ثم اطلب المساعدة فيه.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
   'errors.already_known_error': '{{display_id}} خطأ معروف بالفعل.',
   'errors.already_major': '{{display_id}} حادثة كبرى بالفعل.',
@@ -40,6 +50,8 @@ export const ar: LabelResource = {
   'errors.api_key_not_allowed': 'لا يمكن استخدام مفاتيح API هنا: سجّل الدخول عبر المتصفح.',
   'errors.api_key_not_found': 'مفتاح API هذا غير موجود أو ليس لك.',
   'errors.api_key_owner_inactive': 'مالك مفتاح API هذا لم يعد نشطًا.',
+  'errors.api_key_owner_managed':
+    'هذا المفتاح يخص هوية موصل أو سير عمل أو مصدر استيراد، ولا يمكنها حمل مفاتيح API. أنشئ مفتاحًا لحساب خدمة بدلًا من ذلك.',
   'errors.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.api_key_revoked': 'تم إبطال مفتاح API هذا.',
   'errors.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
@@ -259,11 +271,65 @@ export const ar: LabelResource = {
     'لا يزال هناك سؤال مفتوح على هذه الموافقة. انتظر الإجابة، أو اتخذ القرار.',
   'errors.client_id_invalid': 'أدخل معرّف التطبيق (العميل) لتطبيق المزامنة.',
   'errors.closure_rules': 'هناك أمور مطلوبة قبل تنفيذ هذا الإجراء.',
+  'errors.cmdb_asset_has_ci': 'لهذا الأصل عنصر تهيئة آخر بالفعل.',
+  'errors.cmdb_built_in_locked': 'تحتفظ الأنواع والحالات المدمجة برمزها وموضعها وفئتها.',
+  'errors.cmdb_business_view_not_found': 'عرض الأعمال هذا غير موجود، أو لا يمكنك رؤيته.',
+  'errors.cmdb_business_view_not_owner': 'لا يغيّر هذا العرض أو يزيله إلا مالكه أو مسؤول CMDB.',
+  'errors.cmdb_ci_baseline_not_found': 'لا يوجد خط أساس كهذا لعنصر التهيئة هذا، أو تم حذفه.',
+  'errors.cmdb_ci_merged': 'دُمج عنصر التهيئة هذا في عنصر آخر.',
+  'errors.cmdb_ci_not_found': 'عنصر التهيئة هذا غير موجود، أو لا يمكنك رؤيته.',
+  'errors.cmdb_ci_restore_merged':
+    'دُمج عنصر التهيئة هذا في عنصر آخر ({{display_id}}). استعادته تعيده وحده، ولا يعود إليه شيء.',
+  'errors.cmdb_ci_state_in_use': 'لا تزال عناصر تهيئة في هذه الحالة ({{ci_count}}).',
+  'errors.cmdb_ci_state_not_found': 'حالة عنصر التهيئة هذه غير موجودة.',
+  'errors.cmdb_ci_type_change_drops_fields':
+    'النوع الجديد لا يملك {{field_count}} من الحقول التي يحمل هذا العنصر قيمًا فيها. راجع ما سيُحذف ثم أكّد.',
+  'errors.cmdb_ci_type_has_fields':
+    'حقول مخصصة تتبع هذا النوع ({{field_count}}). انقلها أو أزلها أولًا.',
+  'errors.cmdb_ci_type_in_use':
+    'لا يزال هذا النوع مستخدمًا في {{ci_count}} من عناصر التهيئة و{{type_count}} من الأنواع تحته.',
+  'errors.cmdb_ci_type_move_drops_fields':
+    'نقل هذا النوع سيحذف قيمًا مخصصة يحملها {{ci_count}} من عناصر التهيئة. انقل تلك الحقول أو وسّع نطاقها أولًا.',
+  'errors.cmdb_ci_type_not_found': 'نوع عنصر التهيئة هذا غير موجود.',
+  'errors.cmdb_ci_version_not_found': 'لا توجد نسخة من عنصر التهيئة هذا في ذلك الوقت.',
+  'errors.cmdb_downtime_not_found': 'فترة التوقف هذه غير موجودة، أو لا يمكنك رؤيتها.',
+  'errors.cmdb_downtime_synced': 'فترة التوقف هذه تأتي من سجل آخر. غيّرها هناك.',
   'errors.cmdb_import_ambiguous_state': 'لأكثر من حالة هذا الاسم: استخدم رمزها.',
+  'errors.cmdb_import_cell_too_long': 'تحتوي خلية على أكثر من 5000 حرف.',
+  'errors.cmdb_import_duplicate_column': 'يحتوي الملف على العمود نفسه مرتين.',
+  'errors.cmdb_import_file_empty': 'لا يحتوي الملف على صفوف.',
+  'errors.cmdb_import_file_not_readable': 'استخدم ملف CSV أو مصنف Excel (.xlsx).',
+  'errors.cmdb_import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
+  'errors.cmdb_import_file_too_large': 'الملف أكبر من {{max_megabytes}} ميغابايت.',
+  'errors.cmdb_import_file_unsafe': 'يُفك المصنف إلى حجم أكبر بكثير من حجمه، لذا لم يُفتح.',
+  'errors.cmdb_import_missing_column': 'يفتقر الملف إلى عمود يحتاجه هذا الاستيراد.',
+  'errors.cmdb_import_not_checked': 'لا يمكن استيراد إلا ملف مفحوص. افحصه مرة أخرى.',
+  'errors.cmdb_import_not_found': 'لم يُعثر على هذا الاستيراد.',
+  'errors.cmdb_import_too_many_columns': 'يحتوي صف على أكثر من 40 عموداً.',
+  'errors.cmdb_import_too_many_rows': 'يحتوي الملف على أكثر من {{max_rows}} صف.',
+  'errors.cmdb_import_type_required': 'اختر نوع عناصر التهيئة في الملف.',
+  'errors.cmdb_import_unexpected': 'توقف الاستيراد بشكل غير متوقع. حاول مرة أخرى.',
+  'errors.cmdb_import_unknown_column': 'يحتوي الملف على عمود لا يعرفه هذا الاستيراد.',
   'errors.cmdb_import_unknown_impact': 'استخدم منخفض أو متوسط أو مرتفع أو حرج.',
   'errors.cmdb_import_unknown_state': 'لا توجد حالة بهذا الاسم أو الرمز.',
+  'errors.cmdb_merge_both_assets': 'كلا عنصري التهيئة مرتبط بأصل. ادمج الأصلين أولاً.',
+  'errors.cmdb_merge_same': 'اختر عنصري تهيئة مختلفين.',
+  'errors.cmdb_merge_types_differ': 'لا يمكن دمج إلا عناصر التهيئة من النوع نفسه.',
+  'errors.cmdb_relationship_exists': '{{display_id}} مرتبط بالفعل بنوع العلاقة هذا.',
+  'errors.cmdb_relationship_not_found': 'هذه العلاقة غير موجودة، أو لا يمكنك رؤيتها.',
+  'errors.cmdb_relationship_self': 'لا يمكن ربط عنصر تهيئة بنفسه.',
+  'errors.cmdb_relationship_target_denied':
+    'لا يمكنك تغيير {{display_id}}، لذا لا يمكن ربطه أو فك ربطه هنا.',
+  'errors.cmdb_relationship_type_in_use':
+    'لا يزال نوع العلاقة هذا مستخدمًا في {{relationship_count}} من العلاقات.',
+  'errors.cmdb_relationship_type_not_found': 'نوع العلاقة هذا غير موجود.',
+  'errors.cmdb_sync_author_restricted':
+    'لا يمكن إنشاء قواعد المزامنة أو تغييرها إلا لمن يرى كل الأصول وكل عناصر التهيئة.',
+  'errors.cmdb_sync_rule_not_found': 'قاعدة المزامنة هذه غير موجودة.',
+  'errors.cmdb_sync_run_not_found': 'تشغيل المزامنة هذا غير موجود.',
   'errors.command_in_flight':
     'هذا التشغيل ينتظر خطوة ستنتقل إلى نوع آخر من الخطوات. دعها تنتهي أولًا.',
+  'errors.command_not_pending': 'هذه الخطوة لا تنتظر إجابة.',
   'errors.config_version_not_found': 'لم تعد تلك النسخة محفوظة.',
   'errors.config_version_redacted':
     'كانت تلك النسخة تحتوي على قيمة سرية لا يحتفظ بها السجل، لذا لا يمكن استعادتها. عدّل النسخة الحالية بدلاً من ذلك.',
@@ -275,6 +341,8 @@ export const ar: LabelResource = {
   'errors.contract_cannot_renew': 'لا يُجدَّد إلا عقد محدد المدة نشط أو منتهٍ.',
   'errors.contract_closed': 'هذا العقد {{status}} ولا يمكن تغييره.',
   'errors.contract_has_children': 'توجد عقود أخرى هذا العقد أصل لها ({{children}}). غيّرها أولًا.',
+  'errors.contract_line_not_found': 'لم يعد هذا البند موجودًا.',
+  'errors.contract_line_work_not_found': 'لم يعد هذا العمل على هذا البند.',
   'errors.contract_not_found': 'هذا العقد غير موجود أو تم حذفه.',
   'errors.contract_type_built_in': 'لا يمكن إزالة نوع عقد مدمج؛ أوقفه بدلًا من ذلك.',
   'errors.contract_type_exists': 'يوجد نوع عقد بهذا الرمز بالفعل.',
@@ -290,6 +358,7 @@ export const ar: LabelResource = {
     'يستخدم عقدان هذا النوع، لذا لا يمكن إزالته. أوقفه لإبعاده عن العقود الجديدة.',
   'errors.contract_type_in_use_zero': 'لا يستخدم أي عقد هذا النوع.',
   'errors.contract_type_not_found': 'نوع العقد هذا غير موجود أو أُزيل.',
+  'errors.contract_work_unavailable': 'لا يمكن احتساب استخدام العقد الآن. حاول بعد قليل.',
   'errors.conversation_entry_not_found': 'لم يعد هذا الرد أو الملاحظة موجودًا.',
   'errors.copy_reference': 'نسخ المرجع',
   'errors.cost_centre_in_use_few':
@@ -405,10 +474,12 @@ export const ar: LabelResource = {
   'errors.erasure_step_failed': 'لم تنجح إحدى خطوات المحو. ستُعاد المحاولة.',
   'errors.erasure_storage_unavailable':
     'تعذّر الوصول إلى مخزن الملفات لحذف تصديرات التقارير. سيُعاد محاولة المسح.',
+  'errors.fast_forward_range': 'قدّم الساعة بين ثانية واحدة و{{max}} ثانية.',
   'errors.field.above_maximum': 'الحد الأقصى هو {{max}}.',
   'errors.field.action_not_offered': 'لا يمكن تطبيق هذا الإجراء على هذا النوع من السجلات.',
   'errors.field.address_not_allowed':
     'لا يمكن استخدام عنوان الخادم هذا. استخدم الاسم العام لخادم البريد.',
+  'errors.field.ai_feature_unknown': 'اختر ميزات من القائمة فقط.',
   'errors.field.ai_mask_pattern_backreference': 'المراجع الخلفية مثل \\1 غير مسموح بها.',
   'errors.field.ai_mask_pattern_empty': 'أدخل نمطًا.',
   'errors.field.ai_mask_pattern_invalid': 'هذا ليس تعبيرًا نمطيًا صالحًا.',
@@ -422,6 +493,10 @@ export const ar: LabelResource = {
     'استخدم تكرارًا مفتوحًا واحدًا على الأكثر (* أو + أو {n,})؛ وحدّد للبقية حدًا، مثل {1,20}.',
   'errors.field.ai_mask_pattern_unsupported':
     'النظر إلى الخلف والعلامات المضمّنة مثل (?i) غير مسموح بها.',
+  'errors.field.ai_retention_out_of_range': 'احتفظ بالنص بين يوم واحد و365 يومًا.',
+  'errors.field.ai_summary_source_unknown':
+    'اختر من الوصف والردود والملاحظات العامة والملاحظات الخاصة.',
+  'errors.field.ai_summary_sources_empty': 'اختر جزءًا واحدًا على الأقل لتقرأه الملخصات.',
   'errors.field.already_has_parent': 'لهذا الحادث حادث رئيسي بالفعل؛ أزله من هناك أولًا.',
   'errors.field.already_linked': 'هذان السجلان مرتبطان بالفعل.',
   'errors.field.announcement_message_required': 'اكتب الرسالة التي سيراها الناس.',
@@ -432,6 +507,8 @@ export const ar: LabelResource = {
   'errors.field.api_key_ip_range_required':
     'تطلب هذه المؤسسة أن تحدد كل مفتاح جديد العناوين التي يمكن استخدامه منها.',
   'errors.field.api_key_name_invalid': 'أدخل اسمًا لا يتجاوز 100 حرف.',
+  'errors.field.api_key_owner_managed':
+    'هذه الهوية تخص موصلًا أو سير عمل أو مصدر استيراد ولا يمكنها حمل مفتاح API. استخدم حساب خدمة.',
   'errors.field.api_key_owner_not_service': 'مفاتيح الآخرين لا تكون إلا لهوية خدمة.',
   'errors.field.api_key_scope_unknown': 'اختر نطاقًا واحدًا على الأقل من النطاقات المعروضة.',
   'errors.field.approval_limit_no_approvers': 'تحتاج كل مرحلة من 1 إلى 20 موافِقًا.',
@@ -439,14 +516,18 @@ export const ar: LabelResource = {
   'errors.field.approval_limit_range': 'يجب أن يكون الحد الأقصى أكبر من الحد الأدنى.',
   'errors.field.approver_already_named': 'هذا الشخص موافق في هذه المرحلة بالفعل.',
   'errors.field.approver_is_requester': 'لا يمكنك الموافقة على طلبك؛ سمِّ شخصًا آخر.',
+  'errors.field.approver_is_you':
+    'لا يمكنك تسمية نفسك: من يغيّر الموافقة لا يمكنه الموافقة عليها أيضًا.',
   'errors.field.approver_not_active': 'اختر شخصًا نشطًا.',
   'errors.field.approver_not_eligible':
-    'أحد المسمَّين لا يمكنه الموافقة على هذه المشكلة (غير نشط، أو بلا صلاحية).',
+    'لا يمكن لأحد الأشخاص المسمَّين الموافقة: إما أنه غير نشط أو لا يملك صلاحية الموافقة.',
   'errors.field.asset_api_name_taken': 'نوع منتج آخر يستخدم اسم الواجهة هذا.',
   'errors.field.asset_batch_expires_before_made': 'تاريخ الانتهاء قبل تاريخ الصنع.',
   'errors.field.asset_batch_required': 'هذا المستهلك يُتتبَّع بالدفعات: حدد الدفعة.',
   'errors.field.asset_booking_ends_before_start': 'يجب أن تكون النهاية بعد البداية.',
   'errors.field.asset_booking_too_long': 'يمكن أن يستمر الحجز {{days}} يومًا كحد أقصى.',
+  'errors.field.asset_currency_not_base':
+    'استخدم {{base}}، العملة الأساسية لمؤسستك، حتى لا تختلط العملات في المجاميع.',
   'errors.field.asset_group_static': 'المجموعات الديناميكية فقط لها عامل تصفية.',
   'errors.field.asset_holder_not_found': 'اختر شخصًا نشطًا أو قسمًا أو أصلًا يمكنك رؤيته.',
   'errors.field.asset_identifier_invalid': 'استخدم الحروف والأرقام و- . / : # فقط، دون مسافات.',
@@ -463,6 +544,8 @@ export const ar: LabelResource = {
   'errors.field.asset_not_held': 'لا أحد يحمل هذا الأصل، فلا شيء لاسترجاعه. غيّر حالته بدلًا من ذلك.',
   'errors.field.asset_overdue_state_unreachable':
     'لا تنقل أي دورة حياة لأنواع المنتجات هذه أصلًا إلى هذه الحالة. اختر حالة يمكن الوصول إليها.',
+  'errors.field.asset_price_needed_in_base':
+    'أدخل السعر بعملة {{base}}: المبلغ بعملة أخرى لا يُحوَّل.',
   'errors.field.asset_product_not_consumable': 'اختر منتجًا من نوع مستهلك.',
   'errors.field.asset_product_not_found': 'لم يعد هذا المنتج موجودًا.',
   'errors.field.asset_product_type_cycle':
@@ -546,9 +629,29 @@ export const ar: LabelResource = {
   'errors.field.child_has_children': 'لهذا الحادث حوادث فرعية، فلا يمكن أن يصبح فرعيًا.',
   'errors.field.choices_required': 'أضف خيارًا واحدًا على الأقل.',
   'errors.field.ci_not_linkable': 'لا يمكنك ربط عنصر التهيئة هذا، أو أنه غير موجود.',
+  'errors.field.cmdb_ci_type_loop': 'لا يمكن أن يكون النوع تحت نفسه.',
+  'errors.field.cmdb_ci_type_too_deep': 'لا يمكن أن تتعمق شجرة الأنواع أكثر هنا.',
+  'errors.field.cmdb_import_ambiguous':
+    'يحمل أكثر من عنصر تهيئة يمكنك رؤيته هذا الاسم. استخدم معرّفه.',
   'errors.field.cmdb_import_ambiguous_state': 'لأكثر من حالة هذا الاسم: استخدم رمزها.',
+  'errors.field.cmdb_import_not_permitted': 'لا يمكنك تغيير عنصر التهيئة هذا.',
+  'errors.field.cmdb_import_relationship_type_unknown': 'لا يوجد نوع علاقة بهذا الرمز.',
   'errors.field.cmdb_import_unknown_impact': 'استخدم منخفض أو متوسط أو مرتفع أو حرج.',
   'errors.field.cmdb_import_unknown_state': 'لا توجد حالة بهذا الاسم أو الرمز.',
+  'errors.field.cmdb_not_business_service': 'خدمات الأعمال وحدها لها مشتركون.',
+  'errors.field.cmdb_relationship_not_allowed':
+    'لا يمكن لنوع العلاقة هذا الربط بين هذين النوعين من عناصر التهيئة.',
+  'errors.field.cmdb_relationship_self': 'لا يمكن ربط عنصر التهيئة بنفسه.',
+  'errors.field.cmdb_source_hand_first': 'يجب أن تأتي التغييرات اليدوية أولًا هنا.',
+  'errors.field.cmdb_source_order_incomplete': 'اذكر كل مصدر مرة واحدة.',
+  'errors.field.cmdb_source_too_many_overrides': 'عدد كبير جدًا من الحقول له ترتيب خاص.',
+  'errors.field.cmdb_source_unknown_attribute': 'لا يوجد حقل عنصر تهيئة كهذا.',
+  'errors.field.cmdb_sync_field_map_too_long': 'يمكن للقاعدة ربط 50 حقلًا على الأكثر.',
+  'errors.field.cmdb_sync_field_not_syncable': 'لا يمكن مزامنة حقل الأصل هذا.',
+  'errors.field.cmdb_sync_item_refused': 'تعذّر حفظ عنصر التهيئة لهذا الأصل.',
+  'errors.field.cmdb_sync_kind_mismatch': 'يحمل هذان الحقلان نوعين مختلفين من القيم.',
+  'errors.field.cmdb_sync_name_required': 'اختر حقل الأصل الذي يمنح عنصر التهيئة اسمه.',
+  'errors.field.cmdb_sync_target_unknown': 'لا يمكن لقاعدة مزامنة تعبئة حقل عنصر التهيئة هذا.',
   'errors.field.code_taken': 'هذا الرمز مستخدم بالفعل.',
   'errors.field.column_not_sortable': 'لا يمكن ترتيب السجلات حسب هذا العمود، لأنه قد يحمل عدة قيم.',
   'errors.field.comment_required': 'أضف تعليقًا: هذا البند يتطلب تعليقًا.',
@@ -560,6 +663,13 @@ export const ar: LabelResource = {
   'errors.field.contract_auto_renew_fixed_only': 'لا يُجدَّد تلقائيًا إلا عقد محدد المدة.',
   'errors.field.contract_end_before_start': 'يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.',
   'errors.field.contract_end_required': 'يحتاج العقد محدد المدة إلى تاريخ انتهاء.',
+  'errors.field.contract_line_call_outs_whole': 'الزيارات أعداد صحيحة.',
+  'errors.field.contract_line_entitlement_without_unit':
+    'اختر ما يحتسبه الاستحقاق، أو اترك الكمية فارغة.',
+  'errors.field.contract_line_work_full':
+    'يضم هذا البند {{max}} حادثة بالفعل، وهو أقصى ما يحسبه البند الواحد. أضف بندًا آخر للمزيد.',
+  'errors.field.contract_line_work_linked': 'هذه الحادثة موجودة على هذا البند بالفعل.',
+  'errors.field.contract_line_work_not_found': 'اختر حادثة يمكنك فتحها.',
   'errors.field.contract_open_term_has_end': 'العقد مفتوح المدة ليس له تاريخ انتهاء.',
   'errors.field.contract_parent_loop': 'لا يمكن أن يكون العقد أصلًا لنفسه، مباشرة أو عبر عقود أخرى.',
   'errors.field.contract_reminder_days_range': 'كل تذكير عدد صحيح من الأيام، من 1 إلى 3650.',
@@ -615,6 +725,7 @@ export const ar: LabelResource = {
   'errors.field.domain_reserved': 'العناوين ضمن نطاق هذا التثبيت تُمنح تلقائيًا.',
   'errors.field.domain_single_label': 'أدخل نطاقًا كاملًا، مثل example.com.',
   'errors.field.domains_too_many': 'لقد بلغت الحد الأقصى للنطاقات.',
+  'errors.field.downtime_too_long': 'لا يمكن أن تتجاوز فترة التوقف سنة واحدة.',
   'errors.field.draft_not_values': 'تحفظ المسودة قيم النموذج فقط.',
   'errors.field.draft_too_large': 'هذه المسودة أكبر من أن تُحفظ.',
   'errors.field.due_in_past': 'اختر وقتًا في المستقبل.',
@@ -700,6 +811,30 @@ export const ar: LabelResource = {
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
+  'errors.field.import_pickup_folder_not_offered': 'اختر أحد المجلدات التي أعدّها المسؤول.',
+  'errors.field.import_pickup_no_credential': 'مصدر المجلد لا يستخدم بيانات اعتماد.',
+  'errors.field.import_rest_match_key_required':
+    'اختر طريقة مطابقة السجلات الموجودة: يحتاجها مصدر REST حتى لا يضيف التشغيل المكرر سجلًا مرتين.',
+  'errors.field.import_rest_query_not_allowed':
+    'لا يُسمح في العنوان إلا بـ $select و$filter و$top (من 1 إلى 1000) و$orderby و$count. أي شيء آخر، مثل مفتاح أو توقيع، يوضع في بيانات الاعتماد.',
+  'errors.field.import_rest_setting_not_for_auth':
+    'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
+  'errors.field.import_review_no_serial': 'لم يُبلَّغ عن رقم تسلسلي',
+  'errors.field.import_review_serial_name_conflict':
+    'الرقم التسلسلي يطابق أصلًا لكن الاسم يطابق أصلًا آخر',
+  'errors.field.import_source_credential_invalid': 'لا يمكن أن يحتوي السر على فاصل أسطر.',
+  'errors.field.import_source_name_required': 'أدخل اسمًا للمصدر.',
+  'errors.field.import_source_schedule_range': 'اختر جدولًا بين مرة كل ساعة ومرة كل أسبوع.',
+  'errors.field.import_source_scope_too_large': 'النطاق كبير جدًا. اجعله قصيرًا وبسيطًا.',
+  'errors.field.import_source_setting_invalid': 'هذه القيمة ليست من الخيارات المسموح بها.',
+  'errors.field.import_source_setting_required': 'املأ هذا الحقل.',
+  'errors.field.import_source_settings_not_allowed':
+    'لا يقبل هذا المصدر إعدادات بعد. ضع أي سرّ في بيانات اعتماد المصدر بدلًا من ذلك.',
+  'errors.field.import_source_url_invalid':
+    'أدخل عنوانًا يبدأ بـ https:// دون اسم مستخدم أو كلمة مرور أو جزء بعد #.',
+  'errors.field.import_source_url_query_not_allowed':
+    'احذف الجزء الذي بعد ?. استخدم بيانات الاعتماد لأي رمز.',
+  'errors.field.import_target_unknown': 'لا يمكن استيراد هذا النوع من السجلات هنا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
@@ -728,6 +863,12 @@ export const ar: LabelResource = {
   'errors.field.invalid_value': 'هذه القيمة غير صالحة لهذا الحقل.',
   'errors.field.invalid_website': 'أدخل عنوان ويب يبدأ بـ http:// أو https://.',
   'errors.field.invitation_days_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
+  'errors.field.invoice_due_before_received': 'لا يمكن أن يسبق تاريخ الاستحقاق تاريخ الاستلام.',
+  'errors.field.invoice_line_not_on_order': 'اختر بندًا من أمر الشراء هذا.',
+  'errors.field.invoice_line_twice': 'يمكن فوترة كل بند مرة واحدة في الفاتورة.',
+  'errors.field.invoice_no_lines': 'قم بفوترة بند واحد على الأقل.',
+  'errors.field.invoice_number_taken': 'يوجد لهذا الأمر فاتورة بهذا الرقم بالفعل.',
+  'errors.field.invoice_reminder_needs_due_date': 'حدّد تاريخ استحقاق لتلقي تذكير.',
   'errors.field.ip_allow_everything':
     '«{{entry}}» يسمح بكل العناوين. اترك القائمة فارغة للسماح للجميع.',
   'errors.field.ip_allow_invalid':
@@ -754,6 +895,16 @@ export const ar: LabelResource = {
   'errors.field.levels_same_moment': 'مستويان يعملان في اللحظة نفسها. حدّد لكل منهما وقتًا خاصًا به.',
   'errors.field.limited_template_for_requesters':
     'القالب المخصص لمقدمي الطلبات متاح للجميع: لا يمكن قصره على مجموعات.',
+  'errors.field.link_only_approvers':
+    'تتطلب الموافقة عبر الرابط فقط أن يكون كل موافق شخصًا واحدًا مسمّى، أو مدير مقدّم الطلب أو مديره أو رئيس القسم. غيّر الموافقين أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_fulfilment_steps':
+    'الموافقة عبر الرابط فقط غير متاحة لأن لهذا العنصر مهام تنفيذ، وقد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا. احذف المهام أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_has_cost':
+    'الموافقة عبر الرابط فقط غير متاحة لأن لهذا العنصر سعرًا أو تكلفة داخلية أو خيارًا مسعّرًا. أزلها أو أوقف الموافقة عبر الرابط فقط.',
+  'errors.field.link_only_not_service':
+    'الموافقة عبر الرابط فقط متاحة لعناصر طلبات الخدمة وحدها. أوقفها.',
+  'errors.field.link_only_workflow':
+    'الموافقة عبر الرابط فقط غير متاحة لأن هذا العنصر يشغّل سير عمل تنفيذ قد يمنح صلاحية وصول. احذف سير العمل أو أوقف الموافقة عبر الرابط فقط.',
   'errors.field.list_too_long': 'هذه القائمة تحتوي على قيم كثيرة جدًا.',
   'errors.field.logo_required': 'حمّل شعارًا أولًا.',
   'errors.field.longer_than_a_month': 'لا يمكن أن تزيد مدة النافذة الشهرية على 28 يومًا.',
@@ -884,6 +1035,8 @@ export const ar: LabelResource = {
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',
   'errors.field.quantity_over_max': 'يمكنك طلب {{max}} كحد أقصى.',
   'errors.field.question_too_long': 'يمكن أن يتكون السؤال من 2000 حرف كحد أقصى.',
+  'errors.field.quick_sign_in_not_qa_tenant':
+    'لا يمكن تشغيل تسجيل الدخول السريع إلا لمستأجر اختبار. هذا المستأجر ليس في قائمة المستأجرين غير الإنتاجيين لهذا التثبيت.',
   'errors.field.range_end_before_start': 'يجب أن تكون النهاية بعد البداية.',
   'errors.field.read_category_unknown': 'لا يمكن تسجيل هذا النوع من القراءة.',
   'errors.field.read_only': 'لا يمكن تغيير هذا الحقل هنا.',
@@ -908,6 +1061,8 @@ export const ar: LabelResource = {
   'errors.field.record_closed': 'لا يمكن ربط الحوادث المغلقة كحادث رئيسي أو فرعي.',
   'errors.field.record_not_found': 'لا يوجد سجل يمكنك رؤيته بهذا المعرّف.',
   'errors.field.replies_are_public': 'تذهب الردود إلى أشخاص خارج الفريق، لذا فهي عامة دائمًا.',
+  'errors.field.report_footer_one_line': 'اكتب التذييل في سطر واحد.',
+  'errors.field.report_footer_too_long': 'يمكن أن يصل التذييل إلى {{max}} حرفًا كحد أقصى.',
   'errors.field.report_not_found': 'هذا التقرير غير موجود أو غير مشارك معك.',
   'errors.field.requester_always_needed': 'يرى مقدمو الطلبات الموضوع ومقدم الطلب ويملؤونهما دائمًا.',
   'errors.field.requester_audience_empty':
@@ -924,6 +1079,7 @@ export const ar: LabelResource = {
   'errors.field.review_required_to_close': 'أكمل مراجعة الإصدار قبل إغلاقه.',
   'errors.field.role_disabled': 'هذا الدور متوقف: لا يمكن منحه لأي شخص جديد.',
   'errors.field.role_held_by_record': 'يتبع هذا الدور حقلًا في السجل نفسه. غيّره من لوحة التفاصيل.',
+  'errors.field.row_conflict': 'يتعارض هذا الصف مع عنصر تهيئة موجود، لذا لم يُضف.',
   'errors.field.rule_too_deep': 'تتداخل الشروط ثلاثة مستويات كحد أقصى.',
   'errors.field.same_as_resolution_update_only': 'يمكن لهدف التحديث فقط استخدام تقويم هدف الحل.',
   'errors.field.same_folder': 'اختر مجلدًا مختلفًا لتقاريره.',
@@ -962,6 +1118,9 @@ export const ar: LabelResource = {
   'errors.field.software_licence_line_not_software': 'بند أمر الشراء هذا ليس لبرنامج.',
   'errors.field.software_licence_line_other_title': 'بند أمر الشراء هذا لبرنامج آخر.',
   'errors.field.software_licence_other_title': 'هذا الترخيص لبرنامج آخر.',
+  'errors.field.software_licence_renew_date_required':
+    'ليس لهذا الترخيص فترة تجديد: اختر تاريخ الانتهاء الجديد.',
+  'errors.field.software_licence_renew_not_later': 'اختر تاريخًا بعد تاريخ الانتهاء الحالي.',
   'errors.field.software_licence_title_gone': 'أُزيل هذا البرنامج، لذا لا يمكن استلام الترخيص له.',
   'errors.field.software_licence_wrong_target':
     'يُحتسب نوع هذا الترخيص بالطريقة الأخرى: أجهزة أو أشخاص.',
@@ -1078,6 +1237,23 @@ export const ar: LabelResource = {
   'errors.field.topic_too_deep': 'يمكن أن تصل المواضيع إلى {{max}} مستويات كحد أقصى.',
   'errors.field.topic_under_itself': 'لا يمكن وضع موضوع تحت نفسه أو تحت أحد مواضيعه الفرعية.',
   'errors.field.trigger_event_not_offered': 'هذا النوع من السجلات لا يوفر هذا الحدث.',
+  'errors.field.trusted_certificate_already_trusted': 'الشهادة {{position}} موثوقة بالفعل.',
+  'errors.field.trusted_certificate_empty': 'الملف فارغ.',
+  'errors.field.trusted_certificate_expired': 'انتهت صلاحية الشهادة {{position}}.',
+  'errors.field.trusted_certificate_not_ca':
+    'الشهادة {{position}} ليست جهة إصدار. ارفع شهادة جهة الإصدار الخاصة بمؤسستك، لا شهادة خادم.',
+  'errors.field.trusted_certificate_not_yet_valid': 'الشهادة {{position}} ليست صالحة بعد.',
+  'errors.field.trusted_certificate_private_key':
+    'يحتوي هذا الملف على مفتاح خاص. ارفع شهادة جهة الإصدار فقط واحفظ المفتاح في مكان آمن.',
+  'errors.field.trusted_certificate_too_large': 'حجم الملف أكبر من 64 كيلوبايت.',
+  'errors.field.trusted_certificate_too_many':
+    'تتسع القائمة لـ 20 شهادة على الأكثر. أزل واحدة أولًا.',
+  'errors.field.trusted_certificate_unreadable':
+    'هذا الملف ليس شهادة يستطيع SupportX قراءتها. استخدم ملف PEM أو DER.',
+  'errors.field.trusted_certificate_weak_key':
+    'مفتاح الشهادة {{position}} ضعيف. استخدم RSA بطول 2048 بت أو أكثر، أو EC P-256 أو أقوى.',
+  'errors.field.trusted_certificate_weak_signature':
+    'الشهادة {{position}} موقّعة بـ SHA-1 أو MD5، وهما غير آمنين.',
   'errors.field.trusted_servers_too_many': 'اذكر 5 خوادم على الأكثر.',
   'errors.field.type_cannot_change': 'لا يمكن تغيير نوع الحقل. أضف حقلًا جديدًا وأوقف هذا الحقل.',
   'errors.field.unknown_article_type': 'نوع المقالة هذا غير موجود أو متوقف.',
@@ -1180,13 +1356,81 @@ export const ar: LabelResource = {
   'errors.idp_groups_unavailable':
     'تعذرت قراءة مجموعات تسجيل الدخول الآن. حاول تسجيل الدخول مرة أخرى بعد قليل.',
   'errors.import_cell_too_long': 'إحدى خلايا الملف طويلة جدًا.',
+  'errors.import_connector_unavailable': 'لا يمكن لاتصال هذا المصدر القراءة بعد. اطلب من المسؤول.',
+  'errors.import_file_drop_blocked':
+    'هذا العنوان غير مسموح به من هنا. اطلب من مسؤول التثبيت السماح بمضيفه.',
+  'errors.import_file_drop_credential_type':
+    'لا يستخدم الملف المجدول إلا رمز API. اضبط بيانات الاعتماد مرة أخرى كرمز API.',
+  'errors.import_file_drop_credential_unreadable':
+    'تعذّرت قراءة بيانات الاعتماد المحفوظة هنا، لذا لم يُجلب الملف. اضبط بيانات الاعتماد مرة أخرى.',
+  'errors.import_file_drop_empty': 'لا توجد صفوف في الملف تحت صف العناوين.',
+  'errors.import_file_drop_encoded': 'أرسل الخادم الملف مضغوطًا. اطلب تقديمه دون ضغط.',
+  'errors.import_file_drop_encoding': 'الملف ليس بترميز النص المختار لهذا المصدر.',
+  'errors.import_file_drop_fetch_failed': 'تعذّر جلب الملف.',
+  'errors.import_file_drop_format_mismatch':
+    'الملف ليس من النوع المختار لهذا المصدر (CSV أو Excel).',
+  'errors.import_file_drop_http_status': 'رفض الخادم إرسال الملف.',
+  'errors.import_file_drop_infected': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_file_drop_insecure': 'يجب أن يصل الملف عبر اتصال آمن (https).',
+  'errors.import_file_drop_invalid': 'لا يمكن استخدام عنوان الملف.',
+  'errors.import_file_drop_redirect':
+    'أرسل الخادم الملف إلى مكان آخر. استخدم العنوان النهائي للملف.',
+  'errors.import_file_drop_scanner_unavailable':
+    'تعذّر على فاحص الفيروسات فحص الملف، لذا لم تتم قراءته. ستتم المحاولة في التشغيل التالي.',
+  'errors.import_file_drop_timeout': 'استغرق الخادم وقتًا طويلًا لإرسال الملف.',
+  'errors.import_file_drop_tls': 'تعذّر الوثوق بشهادة الخادم.',
+  'errors.import_file_drop_too_large': 'الملف أكبر مما يسمح به الاستيراد.',
+  'errors.import_file_drop_unreachable': 'تعذّر الوصول إلى الخادم.',
   'errors.import_file_empty': 'لا يحتوي الملف على صفوف.',
   'errors.import_file_not_readable':
     'تعذّرت قراءة الملف. احفظه بصيغة CSV أو Excel (.xlsx) وحاول مرة أخرى.',
   'errors.import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مرة أخرى.',
   'errors.import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.import_file_unsafe': 'يبدو الملف غير آمن ولم تتم قراءته.',
+  'errors.import_identity_inactive': 'هوية التشغيل لهذا المصدر معطلة، لذا لم يُستورد شيء.',
+  'errors.import_pickup_changed': 'تغيّر الملف بعد التقاطه. سيقرؤه التشغيل التالي مجددًا.',
+  'errors.import_pickup_folder_invalid': 'تعذّر فتح المجلد. اطلب من المسؤول التحقق منه.',
+  'errors.import_pickup_folder_not_offered': 'هذا المجلد غير متاح. اختر أحد المجلدات المدرجة.',
+  'errors.import_pickup_no_file': 'لا يوجد ملف جديد في المجلد.',
+  'errors.import_pickup_not_regular': 'هذا العنصر ليس ملفًا عاديًا ولم تتم قراءته.',
+  'errors.import_pickup_too_large': 'الملف أكبر مما يسمح به الاستيراد ولم تتم قراءته.',
+  'errors.import_pickup_unavailable': 'التقاط الملفات من المجلدات غير مُعدّ في هذا التثبيت.',
+  'errors.import_pickup_unreadable': 'تعذّرت قراءة المجلد أو الملف.',
   'errors.import_reader_missing': 'لا يمكن قراءة مصدر هذا الاستيراد هنا. اسأل أحد المسؤولين.',
+  'errors.import_rest_blocked': 'عنوان واجهة API على شبكة لا يُسمح للاستيراد بالوصول إليها.',
+  'errors.import_rest_credential_missing': 'عيّن سر المصدر قبل تشغيله.',
+  'errors.import_rest_credential_type':
+    'السر المحفوظ ليس من النوع المناسب لطريقة تسجيل الدخول هذه.',
+  'errors.import_rest_credential_unreadable':
+    'تعذّرت قراءة السر المحفوظ هنا، فلم يُطلب شيء. عيّنه مرة أخرى.',
+  'errors.import_rest_deadline': 'استغرق التشغيل أكثر من 10 دقائق وتوقف.',
+  'errors.import_rest_encoded': 'أرسلت واجهة API إجابتها مضغوطة. اطلبها دون ضغط.',
+  'errors.import_rest_fetch_failed': 'تعذّرت قراءة واجهة API.',
+  'errors.import_rest_http_status': 'رفضت واجهة API الطلب.',
+  'errors.import_rest_insecure': 'يجب الوصول إلى واجهة API عبر اتصال آمن (https).',
+  'errors.import_rest_invalid': 'لا يمكن استخدام عنوان واجهة API.',
+  'errors.import_rest_items_missing': 'لم يُعثر على قائمة سجلات في الموضع الذي يحدده المصدر.',
+  'errors.import_rest_next_link_invalid': 'لا يمكن استخدام عنوان الصفحة التالية من واجهة API.',
+  'errors.import_rest_next_link_loop': 'أرسلت واجهة API عنوان صفحة سبق أن أرسلته، فتوقف التشغيل.',
+  'errors.import_rest_next_link_origin':
+    'وجّهت واجهة API الصفحة التالية إلى خادم آخر، فتوقف التشغيل دون إرسال بيانات الاعتماد إليه.',
+  'errors.import_rest_not_json': 'لم تكن إجابة واجهة API بصيغة JSON.',
+  'errors.import_rest_rate_limited':
+    'طلبت واجهة API الإبطاء مرارًا، فتوقف التشغيل. سيعمل مجددًا في موعده التالي.',
+  'errors.import_rest_redirect':
+    'حاولت واجهة API توجيه التشغيل إلى مكان آخر. استخدم العنوان النهائي.',
+  'errors.import_rest_timeout': 'استغرقت واجهة API وقتًا طويلًا للإجابة.',
+  'errors.import_rest_tls': 'تعذّر الوثوق بشهادة واجهة API.',
+  'errors.import_rest_token_invalid': 'تعذّر استخدام إجابة خادم تسجيل الدخول.',
+  'errors.import_rest_token_refused': 'رفض خادم تسجيل الدخول معرّف العميل أو السر.',
+  'errors.import_rest_too_deep': 'إجابة واجهة API متداخلة بعمق يمنع قراءتها.',
+  'errors.import_rest_too_large': 'أرسلت واجهة API بيانات أكثر مما يسمح به تشغيل واحد.',
+  'errors.import_rest_too_many_columns': 'تحتوي السجلات على حقول أكثر مما يسمح به الاستيراد.',
+  'errors.import_rest_too_many_pages': 'أرسلت واجهة API صفحات أكثر مما يسمح به تشغيل واحد.',
+  'errors.import_rest_unauthorized': 'رفضت واجهة API بيانات الاعتماد.',
+  'errors.import_rest_unreachable': 'تعذّر الوصول إلى واجهة API.',
+  'errors.import_restart_needs_match_key':
+    'لا يمكن إعادة تشغيل هذا الاستيراد بأمان دون مفتاح مطابقة. اختر مفتاح مطابقة ثم شغّله مرة أخرى.',
   'errors.import_row_decided': 'بتّ شخص ما في هذا الصف بالفعل.',
   'errors.import_row_not_found': 'هذا الصف غير موجود.',
   'errors.import_run_finished': 'انتهت عملية الاستيراد هذه بالفعل.',
@@ -1196,6 +1440,13 @@ export const ar: LabelResource = {
   'errors.import_run_stalled': 'توقف هذا الاستيراد عن التقدم فأُنهي.',
   'errors.import_source_busy':
     'لا يزال آخر استيراد من هذا المصدر قيد التشغيل، لذا تم تخطي هذا الاستيراد.',
+  'errors.import_source_gone': 'أُزيل مصدر الاستيراد هذا، لذا توقف تشغيله.',
+  'errors.import_source_name_taken': 'يوجد مصدر استيراد آخر بهذا الاسم.',
+  'errors.import_source_no_credential': 'لم تُعيَّن بيانات اعتماد لهذا المصدر بعد.',
+  'errors.import_source_not_found': 'لم يعد مصدر الاستيراد هذا موجودًا.',
+  'errors.import_source_paused': 'هذا المصدر متوقف. شغّله لتتمكن من تشغيله.',
+  'errors.import_source_setting_invalid':
+    'لم تعد إعدادات ملف هذا المصدر صالحة. عدّل المصدر واحفظه مرة أخرى.',
   'errors.import_target_not_found': 'لا يمكنك الاستيراد إلى هنا.',
   'errors.import_target_unavailable': 'لم يعد هذا النوع من الاستيراد متاحاً.',
   'errors.import_too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
@@ -1241,6 +1492,10 @@ export const ar: LabelResource = {
     'رابط الدعوة هذا لا يعمل. ربما استُخدم أو استُبدل برابط أحدث أو انتهت صلاحيته. اطلب رابطًا جديدًا ممن دعاك.',
   'errors.invite_link_mail_configured':
     'البريد الصادر مُعدّ، لذا تُرسل الدعوة بالبريد الإلكتروني. أعد إرسالها بدلًا من نسخ رابط.',
+  'errors.invoice_not_flagged':
+    'لا يمكن قبول فاتورة أو الاعتراض عليها إلا إذا كانت مُعلَّمة للمراجعة.',
+  'errors.invoice_self_accept':
+    'أنت من أدخل هذه الفاتورة أو عدّلها آخر مرة، لذا يجب أن يقبلها شخص آخر.',
   'errors.ip_not_allowed':
     'لا تسمح مؤسستك بتسجيل الدخول من هذه الشبكة. اتصل من شبكة مسموح بها، أو اطلب ذلك من المسؤول.',
   'errors.job_kind_not_available': 'هذا النوع من المهام غير متاح بعد.',
@@ -1320,6 +1575,10 @@ export const ar: LabelResource = {
   'errors.linked_records_not_available': 'السجلات المرتبطة غير متاحة بعد.',
   'errors.list_body_too_large': 'طلب القائمة هذا كبير جدًا. اختصر المرشح وحاول مرة أخرى.',
   'errors.list_not_found': 'هذه القائمة لا تحتفظ بإعدادات.',
+  'errors.live_call_needs_record':
+    'يحتاج الاستدعاء الحي إلى تشغيل اختبار على سجل، لا على قيم تجريبية.',
+  'errors.live_call_not_allowed': 'لا يمكن إجراء استدعاء حي من اختبار إلا لخطوة خطاف ويب أو إشعار.',
+  'errors.live_call_used': 'أجرى تشغيل الاختبار هذا استدعاءه الحي الوحيد بالفعل.',
   'errors.login_failed': 'لم يكتمل تسجيل الدخول. يرجى المحاولة مرة أخرى.',
   'errors.login_not_this_browser':
     'بدأ تسجيل الدخول هذا في متصفح آخر أو انتهت صلاحيته. يرجى تسجيل الدخول من جديد هنا.',
@@ -1385,6 +1644,7 @@ export const ar: LabelResource = {
   'errors.monitoring_policy_not_found': 'لا توجد سياسة مشكلات لهذا الاتصال.',
   'errors.monitoring_webhook_body_invalid': 'التسليم ليس قائمة مشكلات.',
   'errors.monitoring_webhook_refused': 'هذا التسليم غير مقبول.',
+  'errors.name_invalid': 'أدخل اسمًا لا يزيد على 200 حرف.',
   'errors.name_taken': 'هذا الاسم مستخدم بالفعل.',
   'errors.network_error': 'تعذّر الوصول إلى SupportX حاليًا. تحقّق من اتصالك؛ سنواصل المحاولة.',
   'errors.no_organization': 'حسابك غير مرتبط بأي مؤسسة بعد. يرجى التواصل مع المسؤول.',
@@ -1393,6 +1653,7 @@ export const ar: LabelResource = {
     'خطوة يقف عندها هذا التشغيل ليس لها مكان في الإصدار الجديد: اربطها بخطوة.',
   'errors.not_a_member': 'أنت لست عضوًا في هذه المؤسسة.',
   'errors.not_a_person': 'هذه هوية خدمة وليست شخصًا: لا تكلفة ساعة لها.',
+  'errors.not_a_service_identity': 'يمكن تغيير هوية سير العمل أو الموصل فقط هنا.',
   'errors.not_acceptable': 'التنسيق المطلوب غير مدعوم.',
   'errors.not_an_approver': 'لست من الموافقين هنا، لذا لا يمكنك اتخاذ هذا القرار.',
   'errors.not_cancelable_from_here': 'لا يمكن إلغاؤه من مكانه الحالي.',
@@ -1438,6 +1699,7 @@ export const ar: LabelResource = {
   'errors.password_reset_not_signed_in':
     'لم يسجّل هذا الشخص الدخول بعد. أرسل إليه دعوة بدلًا من ذلك.',
   'errors.payload_too_large': 'ما أُرسل أكبر من أن يُقبل. أرسل أقل، أو ملفًا أصغر.',
+  'errors.pdf_not_available': 'تصدير PDF غير متاح على هذا الخادم.',
   'errors.people_import_file_not_readable': 'استخدم ملف CSV أو مصنف Excel بصيغة {{xlsx}}.',
   'errors.people_import_file_too_large': 'حجم الملف أكبر من 5 ميغابايت.',
   'errors.people_import_file_unsafe': 'لم يُفتح المصنف: يتضخم إلى حجم يفوق حجمه بكثير.',
@@ -1466,10 +1728,12 @@ export const ar: LabelResource = {
   'errors.problem_closed': '{{display_id}} مغلقة، لذا لا يمكن دمجها.',
   'errors.purchase_order_action_not_allowed': 'لا يمكن تنفيذ ذلك على أمر شراء في هذه الحالة.',
   'errors.purchase_order_action_refused': 'أمر الشراء هذا غير جاهز لذلك بعد.',
+  'errors.purchase_order_invoice_not_found': 'لم تعد هذه الفاتورة موجودة.',
   'errors.purchase_order_line_not_found': 'هذا البند غير موجود أو أُزيل.',
   'errors.purchase_order_not_deletable': 'لا يُنقل إلى سلة المهملات إلا أمر شراء مسودة أو ملغى.',
   'errors.purchase_order_not_editable': 'لا يمكن تغيير إلا أمر شراء مسودة.',
   'errors.purchase_order_not_found': 'أمر الشراء هذا غير موجود أو حُذف.',
+  'errors.purchase_order_not_invoiceable': 'لا يمكن إدخال الفواتير إلا بعد استلام البضائع.',
   'errors.purchase_order_not_receivable': 'لا يمكن استلام البضائع إلا مقابل أمر شراء تم طلبه.',
   'errors.quick_sign_in_not_configured':
     'تسجيل الدخول السريع غير مُعدّ على هذه البيئة: شغّل make dev-quick-sign-in.',
@@ -1496,6 +1760,7 @@ export const ar: LabelResource = {
   'errors.recipient_refused': 'رفض خادم البريد المستلم.',
   'errors.record_closed': 'لا يمكن تغيير السجلات المغلقة أو الملغاة.',
   'errors.record_not_editable': 'يجب أن تتمكن من تعديل السجل للقيام بذلك.',
+  'errors.record_not_found': 'لم يُعثر على هذا السجل، أو لا يمكنك رؤيته.',
   'errors.reference_copied': 'تم نسخ المرجع',
   'errors.reference_is': 'المرجع: {{reference}}',
   'errors.release_not_failed': 'تُعرض المتابعات بعد فشل نشر الإصدار أو التراجع عنه.',
@@ -1537,6 +1802,7 @@ export const ar: LabelResource = {
   'errors.role_not_found': 'لم يُعثر على هذا الدور.',
   'errors.rule_not_found': 'لم تعد هذه القاعدة موجودة.',
   'errors.rule_refused': '{{message_ar}}',
+  'errors.sample_too_large': 'استخدم {{max}} من القيم التجريبية على الأكثر.',
   'errors.saved_search_limit': 'وصلت إلى الحد الأقصى لعمليات البحث المحفوظة. احذف واحدة أولًا.',
   'errors.saved_search_not_found': 'عملية البحث المحفوظة هذه غير موجودة.',
   'errors.saved_view_not_found': 'لم يعد هذا العرض المحفوظ موجودًا، أو أنه ليس لك.',
@@ -1547,6 +1813,8 @@ export const ar: LabelResource = {
     'لا تزال هذه الفئة تحتوي على عناصر أو فئات. انقلها أو احذفها أولاً.',
   'errors.service_category_not_found': 'هذه الفئة غير موجودة.',
   'errors.service_identity_managed': 'هذه هوية خاصة بموصّل. غيّرها من الإدارة › التكاملات.',
+  'errors.service_identity_role_not_allowed':
+    'لا يمكن لسير عمل أو موصل حمل هذا الدور: سيتيح له تغيير من يحق له ماذا.',
   'errors.service_identity_roles_elsewhere':
     'تحصل هوية سير العمل أو الموصل على أدوارها من إعداداتها الخاصة، وليس من هنا.',
   'errors.service_unavailable': 'الخدمة غير متاحة مؤقتًا. يرجى المحاولة بعد قليل.',
@@ -1700,11 +1968,13 @@ export const ar: LabelResource = {
     'جميع مقاعد الفنيين في خطة مؤسستك مستخدمة. اطلب من المسؤول تحرير مقعد أو إضافة المزيد.',
   'errors.technicians_only': 'يمكن للفنيين فقط رؤية المستخدمين الآخرين.',
   'errors.template_not_found': 'هذا القالب لم يعد موجودًا.',
+  'errors.templates_not_found': 'بعض القوالب ليست قوالب لهذا النوع من السجلات هنا ({{count}}).',
   'errors.tenant_admin_is_technician': 'يبقى مسؤول المستأجر فنيًا. أزل دور المسؤول أولًا.',
   'errors.tenant_has_an_admin': 'لدى هذه المؤسسة مسؤول بالفعل.',
   'errors.tenant_not_found': 'تعذّر العثور على مؤسستك.',
   'errors.tenant_not_provisioned': 'لم يتم إعداد مؤسستك في SupportX بعد. يرجى التواصل مع المسؤول.',
   'errors.tenant_suspended': 'تم تعليق وصول مؤسستك.',
+  'errors.test_answer_one_of': 'أجب عن أمر واحد في كل مرة: خطوة أو تغيير أو الساعة.',
   'errors.timer_not_running': 'ليس لديك مؤقت يعمل على هذا السجل.',
   'errors.timer_record_done': 'هذا السجل محلول أو مغلق. سجّل الوقت كسجل عمل بدلاً من ذلك.',
   'errors.timer_running': 'مؤقتك يعمل بالفعل على هذا السجل.',
@@ -1720,6 +1990,10 @@ export const ar: LabelResource = {
   'errors.transition_condition_not_met': 'تغيير الحالة هذا غير متاح لك على هذا السجل الآن.',
   'errors.transition_not_allowed': 'تغيير الحالة هذا غير متاح لك على هذا السجل.',
   'errors.transition_not_found': 'هذا التغيير في الحالة ليس جزءًا من دورة الحياة.',
+  'errors.trusted_certificate_not_found': 'لم تعد هذه الشهادة في القائمة.',
+  'errors.trusted_certificates_installation_admin_only':
+    'لا يدير الشهادات الموثوقة إلا مسؤولو هذا التثبيت.',
+  'errors.trusted_certificates_operator_only': 'يدير مشغّل هذا التثبيت شهاداته الموثوقة على الخادم.',
   'errors.unauthenticated': 'يرجى تسجيل الدخول للمتابعة.',
   'errors.unknown_article_type': 'نوع المقالة هذا غير موجود أو متوقف.',
   'errors.unknown_record_type': 'الأتمتة غير متاحة لهذا النوع من السجلات.',
@@ -1754,10 +2028,28 @@ export const ar: LabelResource = {
   'errors.work_item_view_not_found':
     'طريقة العرض المحفوظة هذه لم تعد موجودة، أو أنها غير مشاركة معك.',
   'errors.work_item_worklog_not_found': 'لم يعد سجل العمل هذا موجودًا.',
+  'errors.workflow_already_running': 'سير العمل هذا قيد التشغيل بالفعل على هذا السجل.',
+  'errors.workflow_disabled': 'سير العمل هذا متوقف، لذا لا يمكن بدؤه.',
+  'errors.workflow_file_other_tenant':
+    'هذا الملف من مؤسسة أخرى، فالأشخاص والمجموعات والقوالب التي يذكرها ليست لكم. استورده حيث صُدّر.',
+  'errors.workflow_file_too_large': 'هذا الملف كبير جدًا (الحد {{max}} بايت).',
+  'errors.workflow_has_problems': 'صحّح مشكلات سير العمل قبل نشره.',
+  'errors.workflow_has_running_instances':
+    'لسير العمل هذا عمليات تشغيل جارية ({{count}}). عطّله بدلًا من ذلك، أو أوقفها أولًا.',
   'errors.workflow_instance_changed': 'تغيّر سير العمل هذا منذ فتحته. أعد التحميل وحاول مرة أخرى.',
   'errors.workflow_instance_not_found': 'لم يُعثر على تشغيل سير العمل هذا.',
   'errors.workflow_job_not_found': 'لم يُعثر على هذه المهمة.',
+  'errors.workflow_move_without_action':
+    'خطوة سير العمل هذه تنقل السجل دون تحديد انتقال حالة. اختر واحدًا في سير العمل.',
+  'errors.workflow_name_taken': 'يوجد سير عمل بهذا الاسم لهذا النوع من السجلات.',
+  'errors.workflow_not_found': 'لم يُعثر على سير العمل.',
+  'errors.workflow_not_published': 'انشر سير العمل أولًا.',
+  'errors.workflow_test_run_changed':
+    'تقدّم تشغيل الاختبار هذا منذ فتحته. أعد التحميل وحاول مرة أخرى.',
+  'errors.workflow_test_run_not_found': 'لم يُعثر على تشغيل الاختبار هذا.',
+  'errors.workflow_unreadable': 'لا يمكن قراءة هذه المسودة كسير عمل بعد. أصلح مشكلاتها أولًا.',
   'errors.workflow_version_not_found': 'لم يُعثر على هذا الإصدار من سير العمل.',
+  'errors.workflow_wrong_record_type': 'سير العمل هذا لنوع آخر من السجلات.',
   'errors.worklog_record_closed': 'لا يمكن تسجيل الوقت أو تغييره في سجل مغلق هنا.',
   'errors.would_lose_access': 'بعد هذا التغيير لن ترى {{display_id}} بعد الآن. أكّد لتسليمه.',
 };

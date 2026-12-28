@@ -21,7 +21,11 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: process.env.SUPPORTX_CONSOLE_URL ?? 'http://localhost:5173',
-    trace: 'retain-on-failure',
+    // The repo is public and CI's reports are artifacts anyone signed in can download: a trace
+    // or video holds what was typed (test passwords) and the session cookies. Locally a failure
+    // keeps its trace; CI keeps only the HTML report and screenshots (Haider, 12-25).
+    trace: process.env.CI ? 'off' : 'retain-on-failure',
+    video: 'off',
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

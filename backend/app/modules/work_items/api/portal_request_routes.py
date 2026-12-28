@@ -15,7 +15,7 @@ routes, which apply the requester's rules (`/service-requests/{id}/approvals`, `
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
@@ -41,6 +41,7 @@ from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.service import answer_names, form_links, parts
 from app.modules.work_items.service import portal as service
 from app.modules.work_items.service.named_approvers import is_named_approver
+from app.modules.work_items.service.portal_panel import standing_of
 from app.modules.work_items.service.portal_waiting import Waiting, waiting_on
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -132,6 +133,16 @@ class PortalRequestOut(BaseModel):
     version: int
     # Haider's portal pass, fix 4: on the list's cards, what it waits on now (None: nothing).
     waiting_on: PortalWaitingOut | None = None
+    # R-07 (Haider 12-17): the list's own columns, as the record page's panel names them
+    # (lists only; D-241, D-180/181: a name only, masked where names are masked).
+    technician: str | None = Field(
+        default=None, description="Who has it: a name only, or none yet (lists only)."
+    )
+    late: bool = Field(
+        default=False,
+        description="Past its due time and still open (lists only): the page says it is taking "
+        "longer than expected.",
+    )
     # R-08: the record page's status panel (one request only; never on the list's cards).
     panel: PortalPanelOut | None = None
 
@@ -219,6 +230,7 @@ async def list_portal_requests(
     shown = await _prices_shown(session)
     currency = await base_currency(session)
     waits = await waiting_on(session, [r.record.id for r in rows])
+    standing = await standing_of(session, [r.record for r in rows], now=datetime.now(UTC))
     # Haider 12-16: each card shows its item's icon (one read for the page).
     faces = await service_catalog.item_faces(
         session, sorted({r.record.catalog_item_id for r in rows if r.record.catalog_item_id})
@@ -230,6 +242,8 @@ async def list_portal_requests(
                     "waiting_on": PortalWaitingOut.of(w)
                     if (w := waits.get(r.record.id)) is not None
                     else None,
+                    "technician": standing[r.record.id].technician,
+                    "late": standing[r.record.id].late,
                     "item_icon": face.icon
                     if r.record.catalog_item_id
                     and (face := faces.get(r.record.catalog_item_id)) is not None

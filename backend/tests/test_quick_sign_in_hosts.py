@@ -58,6 +58,11 @@ async def _tenant_for_slug(database: object, slug: str) -> HostTenant | None:
     return None if found is None else HostTenant(found, slug)
 
 
+async def _switched_on(database: object, settings: Settings, tenant_id: uuid.UUID) -> bool:
+    del database, settings, tenant_id
+    return True  # these tests are about hosts; tests/db/test_quick_sign_in.py tests the switch
+
+
 @asynccontextmanager
 async def _client(
     monkeypatch: pytest.MonkeyPatch,
@@ -67,6 +72,7 @@ async def _client(
     **settings: Any,  # noqa: ANN401 - pydantic validates the values
 ) -> AsyncIterator[tuple[httpx.AsyncClient, FakeAuth]]:
     monkeypatch.setattr(quick_bff, "tenant_for_slug", _tenant_for_slug)
+    monkeypatch.setattr(quick_bff, "switched_on", _switched_on)  # D-245's gate: its DB tests
     app = FastAPI()
     install_error_handlers(app)
     app.include_router(quick_bff.router, prefix="/api/v1")
@@ -104,7 +110,8 @@ async def test_the_bank_host_lists_only_the_banks_personas(
         answer = await http.get(PERSONAS)
     assert answer.status_code == 200
     assert {p["code"] for p in answer.json()} == {
-        "bank_admin",
+        "bank_technician",
+        "bank_requester",
         "bank_buyer",
         "bank_approver",
         "bank_storekeeper",
@@ -127,7 +134,7 @@ async def test_another_tenants_host_lists_nothing(monkeypatch: pytest.MonkeyPatc
 @pytest.mark.parametrize(
     ("host", "persona"),
     [
-        ("localhost:5173", "bank_admin"),  # a bank persona on the showcase's hosts
+        ("localhost:5173", "bank_buyer"),  # a bank persona on the showcase's hosts
         ("showcase.localhost:5173", "bank_finance"),
         ("bank.localhost:5173", "admin"),  # a showcase persona on the bank's host
         ("bank.localhost:5173", "new_starter"),
@@ -179,7 +186,7 @@ async def test_a_non_loopback_client_on_the_bank_host_is_refused(
     ):
         assert (await http.get(PERSONAS)).status_code == 404
         answer = await http.post(
-            SIGN_IN, json={"persona": "bank_admin"}, headers={"Origin": f"http://{host}"}
+            SIGN_IN, json={"persona": "bank_buyer"}, headers={"Origin": f"http://{host}"}
         )
     assert answer.status_code == 404
     assert auth.asked == []
@@ -223,7 +230,7 @@ async def test_without_both_bank_secrets_the_bank_is_not_offered(
     async with _client(monkeypatch, host, **SHOWCASE_ON, **bank) as (http, auth):
         assert (await http.get(PERSONAS)).status_code == 404
         answer = await http.post(
-            SIGN_IN, json={"persona": "bank_admin"}, headers={"Origin": f"http://{host}"}
+            SIGN_IN, json={"persona": "bank_buyer"}, headers={"Origin": f"http://{host}"}
         )
     assert answer.status_code == 404
     assert auth.asked == []

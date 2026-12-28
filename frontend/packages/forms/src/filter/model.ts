@@ -97,6 +97,23 @@ export function needsValue(op: FilterOp): boolean {
   return !NO_VALUE.has(op);
 }
 
+/**
+ * A row as this field's editor can show it (VMQA-57). A saved condition may use an operator the
+ * editor does not offer for the field's type: `eq` / `ne` on a choice or reference field (an SLA
+ * policy made through the API, "Group eq <id>"). The API reads `x eq v` as `x in [v]`, so it is
+ * shown as "is one of" / "is none of" with that one value, picked by name, never a raw code or
+ * ID. Anything else is left as it is.
+ */
+export function fitRow(row: FilterRow, field: FilterFieldOption | undefined): FilterRow {
+  if (field === undefined || OPERATORS[field.type].includes(row.op)) return row;
+  const chooses = field.type === 'enum' || field.type === 'uuid';
+  if (chooses && (row.op === 'eq' || row.op === 'ne')) {
+    const one = row.value === null || row.value === '' ? [] : [row.value as string];
+    return { ...row, op: row.op === 'eq' ? 'in' : 'not_in', value: one };
+  }
+  return row;
+}
+
 /** A fresh row for `field`, with its type's first operator. */
 export function newRow(field: FilterFieldOption): FilterRow {
   const op = OPERATORS[field.type][0] ?? 'eq';

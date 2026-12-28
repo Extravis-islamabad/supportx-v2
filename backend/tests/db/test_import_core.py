@@ -63,6 +63,7 @@ class WidgetTarget:
     crash_after: int | None = None  # raise once this many rows were applied (a dying worker)
     per_call: int | None = None  # take at most this many rows a call (its time was up)
     review_record: uuid.UUID | None = None  # the record a row in review is about
+    refuse_resolve = False  # resolve answers FAILED (lane A's review of decide(), 12-25)
     applied = 0
 
     def fields(self) -> Sequence[FieldSpec]:
@@ -127,6 +128,13 @@ class WidgetTarget:
         decision: Any,  # noqa: ANN401 - ImportDecision
         merge_into: uuid.UUID | None,
     ) -> RowResult:
+        if self.refuse_resolve:  # the target refuses the person's decision (a serial taken, ...)
+            await next_display_id(session, "TST")  # a write made before refusing: rolled back
+            return RowResult(
+                row.number,
+                ImportOutcome.FAILED,
+                problems=(Problem("serial", "value_taken", {"tag": "AST-7"}),),
+            )
         await next_display_id(session, "TST")  # accepted: made like any row
         return RowResult(row.number, ImportOutcome.CREATED, record_id=uuid.uuid4())
 
@@ -438,6 +446,70 @@ async def test_a_row_in_review_is_decided_once_by_a_person(world: World, widget:
     assert await _counter(world, a) == before + 2  # the row "one" and the accepted one
 
 
+async def test_a_refused_decision_leaves_the_row_open_and_says_why(
+    world: World,
+    widget: Any,  # noqa: ANN401 - the fake target
+) -> None:
+    """Lane A's review (12-25): a target whose resolve answers FAILED decides nothing. The person
+    gets a 422 with the target's labelled code; the row stays open at its version and in the
+    queue; no decision event is written; the target's own writes roll back with it."""
+    from app.core.errors import ValidationFailed  # noqa: PLC0415 - this test only
+    from app.modules.identity_access import subject_for  # noqa: PLC0415
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+    from app.shared.imports.domain import ImportDecision  # noqa: PLC0415
+
+    a = world.a
+    run_id = await _new_run(world, a, dry_run=False)
+    await _process(world, a, run_id, _file("one", "review"))
+    before = await _counter(world, a)
+    database = await _db(world)
+    widget.refuse_resolve = True
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            row = (
+                await session.execute(select(ImportRow).where(ImportRow.run_id == run_id))
+            ).scalar_one()
+            version = row.version
+
+        async def accept() -> None:
+            # Its own transaction, as a request's: the refusal rolls back everything in it.
+            async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+                admin = await subject_for(session, a.tenant, a.admin)
+                await service.decide(
+                    session, admin, run_id, row.id, decision=ImportDecision.ACCEPT,
+                    merge_into=None, expected_version=version,
+                )  # fmt: skip
+
+        with pytest.raises(ValidationFailed) as refused:
+            await accept()
+    finally:
+        widget.refuse_resolve = False
+        await database.dispose()
+    (error,) = refused.value.errors
+    assert (error.field, error.code, error.params) == (
+        "values.serial",
+        "value_taken",
+        {"tag": "AST-7"},
+    )
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        kept = await conn.fetchrow(
+            "SELECT state, version, decided_by FROM import_rows WHERE id = $1", row.id
+        )
+        events = await conn.fetchval(
+            "SELECT count(*) FROM outbox_events WHERE tenant_id = $1 AND event_type = $2",
+            a.tenant,
+            "system.import_row.decided",
+        )
+    finally:
+        await conn.close()
+    assert kept is not None
+    assert (kept["state"], kept["version"], kept["decided_by"]) == ("open", version, None)
+    assert events == 0
+    assert (await _run(world, a, run_id))["awaiting_review_count"] == 1
+    assert await _counter(world, a) == before  # the refused resolve's own write rolled back
+
+
 async def _sql(world: World, statement: str, *args: Any) -> None:  # noqa: ANN401
     conn = await asyncpg.connect(world.db.admin_url)
     try:
@@ -702,3 +774,114 @@ async def test_recent_filters_in_sql_and_pages_by_cursor(world: World, widget: A
             assert set(theirs) | set(others) <= {r.id for r in page}  # scope `all`: everyone's
     finally:
         await database.dispose()
+
+
+async def test_a_non_replayable_run_that_dies_reads_again_from_row_one(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """A REST pull can't resume after a row (ADR-061 §3): it reads again from row 1, its counts
+    and its kept rows start again with it (kept once, never twice), and its match key is what
+    stops a record being made twice (the target's upsert; lane A's I3 test with the REST reader)."""
+    a = world.a
+    before = await _counter(world, a)
+    total = domain.BATCH + 30
+    data = [["K0", "bad"]] + [[f"K{i}", f"n{i}"] for i in range(1, total)]
+    widget.crash_after = domain.BATCH - 1  # the second batch's first row kills the worker
+    run_id = await _new_run(world, a, dry_run=False)
+    reader = ListReader(["Key", "Name"], data, replayable=False)
+    with pytest.raises(RuntimeError, match="worker died"):
+        await _process(world, a, run_id, reader)
+    mid = await _run(world, a, run_id)
+    assert (mid["resume_after"], mid["failed_count"]) == (domain.BATCH + 1, 1)
+    assert [k["row_number"] for k in await _kept(world, run_id)] == [2]
+    await _process(world, a, run_id, reader)  # the worker again: the read starts at row 1
+    run = await _run(world, a, run_id)
+    assert (run["status"], run["created_count"], run["failed_count"]) == ("done", total - 1, 1)
+    assert [k["row_number"] for k in await _kept(world, run_id)] == [2]  # once, not twice
+    # Row 1 onward again (this stand-in target has no upsert, so the first batch counts twice).
+    assert await _counter(world, a) == before + (domain.BATCH - 1) + (total - 1)
+
+
+async def test_a_non_replayable_restart_with_no_match_key_applies_nothing(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """With no match key a second read would make every committed row again: the run fails
+    with a labelled code instead, and nothing more is made."""
+    a = world.a
+    before = await _counter(world, a)
+    widget.crash_after = domain.BATCH
+    run_id = await _new_run(world, a, dry_run=False, match_key=None)
+    reader = ListReader(
+        ["Key", "Name"],
+        [[f"K{i}", f"n{i}"] for i in range(domain.BATCH + 30)],
+        replayable=False,
+    )
+    with pytest.raises(RuntimeError, match="worker died"):
+        await _process(world, a, run_id, reader)
+    await _process(world, a, run_id, reader)
+    run = await _run(world, a, run_id)
+    assert (run["status"], run["failure"]) == ("failed", runs.RESTART_NEEDS_MATCH_KEY)
+    assert run["finished_at"] is not None
+    assert await _counter(world, a) == before + domain.BATCH  # the first batch only
+
+
+async def test_a_review_decided_before_a_non_replayable_restart_keeps_its_decision(
+    world: World,
+    widget: Any,  # noqa: ANN401
+) -> None:
+    """Lane A's #1075 review: a person decides a first-attempt review while the run is down; the
+    restart clears the undecided rows only, so the decision, its decider and its record stay."""
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+    from app.shared.imports.domain import ImportDecision  # noqa: PLC0415
+
+    a = world.a
+    total = domain.BATCH + 30
+    data = [["K0", "review"], ["K1", "bad"]] + [[f"K{i}", f"n{i}"] for i in range(2, total)]
+    widget.crash_after = domain.BATCH - 2  # the second batch's first row kills the worker
+    run_id = await _new_run(world, a, dry_run=False)
+    reader = ListReader(["Key", "Name"], data, replayable=False)
+    with pytest.raises(RuntimeError, match="worker died"):
+        await _process(world, a, run_id, reader)
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            row = (
+                await session.execute(
+                    select(ImportRow).where(ImportRow.run_id == run_id, ImportRow.row_number == 2)
+                )
+            ).scalar_one()
+            admin = await subject_for(session, a.tenant, a.admin)
+            decided = await service.decide(
+                session, admin, run_id, row.id, decision=ImportDecision.ACCEPT,
+                merge_into=None, expected_version=row.version,
+            )  # fmt: skip
+            decided_id, record_id = decided.id, decided.record_id
+    finally:
+        await database.dispose()
+    await _process(world, a, run_id, reader)  # the worker again: the read starts at row 1
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        kept = await conn.fetch(
+            "SELECT id, row_number, outcome, state, decided_by, record_id FROM import_rows"
+            " WHERE run_id = $1 ORDER BY row_number, state NULLS FIRST",
+            run_id,
+        )
+    finally:
+        await conn.close()
+    assert (await _run(world, a, run_id))["status"] == "done"
+    survivor = next(r for r in kept if r["id"] == decided_id)
+    assert (survivor["state"], survivor["decided_by"], survivor["record_id"]) == (
+        "accepted",
+        a.admin,
+        record_id,
+    )
+    # The failed row once; the re-read's own review of row 2 is new and open (this stand-in
+    # target has no match-key lookup; a real one finds the accepted record and updates it).
+    assert [(r["row_number"], r["outcome"], r["state"]) for r in kept] == [
+        (2, "needs_review", "accepted"),
+        (2, "needs_review", "open"),
+        (3, "failed", None),
+    ]

@@ -221,6 +221,17 @@ class SessionStore:
                 found.add(str(session_id))
         return sorted(found)
 
+    async def listed_by_client(self, user_key: str, client: str) -> list[str]:
+        """The public ids of a person's live sessions that this Keycloak client issued (D-245)."""
+        found: list[str] = []
+        for field, meta in await self.user_sessions(user_key):
+            key = str(meta.get("key"))
+            blob = await self._kv.get(key)
+            record = self._cipher.decrypt(blob, bound_to=key) if blob else None
+            if record is not None and record.get("oidc_client") == client:
+                found.append(field)
+        return found
+
     async def end_listed_session(self, user_key: str, session: str) -> bool:
         """End one of a person's sessions by its public id; False when it isn't theirs or live."""
         return await self.take_listed_session(user_key, session) is not None

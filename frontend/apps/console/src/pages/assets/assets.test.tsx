@@ -185,9 +185,59 @@ describe('console: assets', () => {
       expect(fake.find('POST', '/api/v1/assets')).toHaveLength(1);
     });
     const [sent] = fake.find('POST', '/api/v1/assets');
-    expect(sent?.body).toEqual({ name: 'Finance laptop', product_id: asset.product_id });
+    // VMQA-35: priced in the tenant's base currency (USD in the fake settings) unless changed.
+    expect(sent?.body).toEqual({
+      name: 'Finance laptop',
+      product_id: asset.product_id,
+      currency: 'USD',
+    });
     expect(sent?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByTestId('asset-tabs')).toBeTruthy();
+  });
+
+  it('D-253: a new asset is in the base currency, shown, never typed', async () => {
+    window.history.pushState({}, '', '/assets');
+    assetsApi({
+      'GET /api/v1/assets/products': {
+        body: page([{ id: asset.product_id, product_type_id: type.id, name: 'XPS 13' }]),
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-add'));
+    const currency = await screen.findByLabelText<HTMLInputElement>('Currency');
+    await waitFor(() => {
+      expect(currency.value).toBe('USD');
+    });
+    expect(currency.readOnly).toBe(true);
+    expect(screen.queryByTestId('asset-currency-other')).toBeNull();
+  });
+
+  it('D-253: an asset bought in another currency says so and offers the base one', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}`);
+    const foreign = { ...asset, currency: 'PKR' };
+    const fake = assetsApi({
+      [`GET /api/v1/assets/${asset.id}`]: { body: foreign },
+      [`PATCH /api/v1/assets/${asset.id}`]: { body: { ...foreign, currency: 'USD', version: 4 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-edit'));
+    const note = await screen.findByTestId('asset-currency-other');
+    expect(note.textContent).toContain('Bought in PKR: enter the price in USD.');
+    fireEvent.click(screen.getByTestId('asset-currency-use-base'));
+    // The old amount was in PKR: it's cleared, never relabelled, and entered again in USD.
+    const price = screen.getByTestId<HTMLInputElement>('asset-purchase_price');
+    expect(price.value).toBe('');
+    fireEvent.change(price, { target: { value: '1180' } });
+    fireEvent.click(screen.getByTestId('asset-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)[0]?.body).toEqual({
+      currency: 'USD',
+      purchase_price: '1180',
+      purchase_tax: null,
+    });
   });
 
   it('the product picker searches the server by name, manufacturer or part number', async () => {
@@ -446,6 +496,76 @@ describe('console: assets', () => {
     const [call] = fake.find('POST', `/api/v1/assets/${asset.id}/move`);
     expect(call?.body).toEqual({ to_state_id: repair.id, reason: 'Screen cracked' });
     expect(call?.headers.get('If-Match')).toBe('"3"');
+  });
+
+  it('VMQA-34: moving an asset no one holds to in use warns first, and still moves', async () => {
+    const inUse: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a004',
+      code: 'in_use',
+      names: { en: 'In use' },
+      category: 'in_use',
+      reason_required: false,
+    };
+    const repair: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a002',
+      code: 'in_repair',
+      names: { en: 'In repair' },
+      category: 'in_repair',
+      reason_required: false,
+    };
+    const open = async (record: AssetRecord) => {
+      window.history.pushState({}, '', `/assets/${record.id}`);
+      const fake = assetsApi({
+        [`GET /api/v1/assets/${record.id}`]: {
+          body: record,
+          headers: { ETag: `"${String(record.version)}"` },
+        },
+        'GET /api/v1/assets/states': { body: [state, inUse, repair] },
+        [`GET /api/v1/assets/${record.id}/moves`]: {
+          body: [
+            { to_state_id: inUse.id, reason_required: false, required_fields: [], allowed: true },
+            { to_state_id: repair.id, reason_required: false, required_fields: [], allowed: true },
+          ],
+        },
+        [`POST /api/v1/assets/${record.id}/move`]: {
+          body: { ...record, state_id: inUse.id, version: record.version + 1 },
+        },
+      });
+      restore = fake.restore;
+      const view = render(<App />);
+      fireEvent.click(await screen.findByTestId('asset-move-open'));
+      const dialog = await screen.findByTestId('asset-move-dialog');
+      return { fake, view, dialog };
+    };
+    const pick = async (dialog: HTMLElement, name: string) => {
+      fireEvent.mouseDown(within(dialog).getByRole('combobox'));
+      const options = await screen.findAllByText(name);
+      const last = options.at(-1);
+      if (last !== undefined) fireEvent.click(last);
+    };
+
+    const unheld = { ...asset, owner_user_id: null, department_id: null };
+    const first = await open(unheld);
+    await pick(first.dialog, 'In repair');
+    expect(within(first.dialog).queryByTestId('asset-move-no-holder')).toBeNull();
+    await pick(first.dialog, 'In use');
+    expect(await within(first.dialog).findByTestId('asset-move-no-holder')).toBeTruthy();
+    fireEvent.click(within(first.dialog).getByRole('button', { name: 'Change state' }));
+    await waitFor(() => {
+      expect(first.fake.find('POST', `/api/v1/assets/${asset.id}/move`)).toHaveLength(1);
+    });
+    first.view.unmount();
+    restore();
+
+    const held = { ...asset, owner_user_id: '01900000-0000-7000-8000-0000000000b1' };
+    const second = await open(held);
+    await pick(second.dialog, 'In use');
+    await waitFor(() => {
+      expect(within(second.dialog).getByTestId('asset-move-to').textContent).toContain('In use');
+    });
+    expect(within(second.dialog).queryByTestId('asset-move-no-holder')).toBeNull();
   });
 
   it('copies an asset with an Idempotency-Key, up to the copy limit', async () => {

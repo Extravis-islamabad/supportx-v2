@@ -166,6 +166,42 @@ describe('Reports', () => {
     });
   });
 
+  it('VMQA-55 PR B: an admin sets the PDF footer line; empty sends null for the shipped line', async () => {
+    window.history.pushState({}, '', '/reports');
+    const SETTINGS = {
+      week_start: 'monday',
+      interactive_timeout_seconds: 30,
+      export_link_days: 7,
+      max_export_rows: 1000000,
+      footer_text: null,
+      version: 3,
+    };
+    const fake = api({
+      me: fakeSession({}, { permissions: fakePermissions('tenant_admin') }),
+      routes: routes({
+        'GET /api/v1/reports/settings': { body: SETTINGS },
+        'PATCH /api/v1/reports/settings': {
+          body: { ...SETTINGS, footer_text: 'Internal use only, Finance', version: 4 },
+        },
+      }),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('report-settings'));
+    const footer = await screen.findByTestId('report-settings-footer');
+    // The shipped line shows as the placeholder: what the page prints while it's empty.
+    expect(footer.getAttribute('placeholder')).toBe('Confidential – for internal use');
+    fireEvent.change(footer, { target: { value: '  Internal use only, Finance ' } });
+    fireEvent.click(screen.getByTestId('report-settings-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', '/api/v1/reports/settings')).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', '/api/v1/reports/settings')[0];
+    expect((sent?.body as { footer_text: string | null }).footer_text).toBe(
+      'Internal use only, Finance',
+    );
+    expect(sent?.headers.get('If-Match')).toBe('"3"');
+  });
+
   it("files the CMDB's built-in and saved reports under its own tab (#606's two sources)", async () => {
     window.history.pushState({}, '', '/reports');
     const byType = {
@@ -507,6 +543,58 @@ describe('Reports', () => {
       expect(screen.getByTestId('report-drill-count').textContent).toBe('Records: 8');
     });
 
+    it('VMQA-77: money reads as its code and amount, never a bare number or a symbol', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/organization/settings': { body: { base_currency: 'PKR', version: 2 } },
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              measures: [
+                { code: 'count', unit: 'count', better: 'neutral' },
+                { code: 'count', unit: 'money', better: 'neutral' },
+              ],
+              rows: RESULT.rows.map((r, i) => ({
+                ...r,
+                values: [r.values[0], [391720, 1250.5][i]],
+              })),
+              totals: [10, 392970.5],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      await waitFor(() => {
+        expect(table.textContent).toContain('PKR 391,720');
+      });
+      expect(table.textContent).toContain('PKR 1,251'); // PKR: no decimals (D-251 rule 2)
+      expect(table.textContent).not.toContain('$');
+      expect(table.textContent).not.toContain('391720'); // thousands separators
+    });
+
+    it('D-253: a money report says how many assets it leaves out, never a silent zero', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({ 'POST /api/v1/reports/run': { body: { ...RESULT, unpriced: 3 } } }),
+      });
+      render(<App />);
+      expect((await screen.findByTestId('report-unpriced')).textContent).toBe(
+        '3 assets without a price are not included.',
+      );
+    });
+
+    it('D-253: a report with nothing unpriced says nothing', async () => {
+      api({
+        me: fakeSession(),
+        routes: routes({ 'POST /api/v1/reports/run': { body: { ...RESULT, unpriced: null } } }),
+      });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.queryByTestId('report-unpriced')).toBeNull();
+    });
+
     it('a change report drills down to the change list (WP-045d S4c, partial REQ-CHG-116 AC2)', async () => {
       const change = { ...fakeIncident({ display_id: 'CHG-4', subject: 'Core switch firmware' }) };
       const fake = api({
@@ -727,6 +815,157 @@ describe('Reports', () => {
       expect(group.textContent).not.toMatch(/\brisk\b/);
       fireEvent.mouseDown(group.querySelector('.ant-select-selector') ?? group);
       expect(await screen.findByTitle('Reason for change')).toBeDefined();
+    });
+
+    it('VMQA-88: an asset built-in as the server sends it enables Schedule, Email and Add to dashboard', async () => {
+      // The server's shape: no filter (null), its defaults spelled out, keys in its own order.
+      const byType = {
+        code: BUILTIN.code,
+        folder: 'assets',
+        definition: {
+          entity: 'asset',
+          schema_version: 1,
+          chart: 'bar',
+          group_by: [{ bucket: null, field: 'product_type_id' }],
+          filter: null,
+          measures: ['count'],
+          order: 'value_desc',
+          limit: null,
+          percent: false,
+          columns: null,
+          sort: [],
+          flow: null,
+        },
+      };
+      window.history.pushState({}, '', `/reports/builtin/${BUILTIN.code}`);
+      api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }), // may schedule and e-mail
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [byType], folders: [], reports: [], favourites: [] },
+          },
+          'GET /api/v1/reports/entities/asset': {
+            body: {
+              ...ENTITY,
+              entity: 'asset',
+              list_path: 'assets',
+              fields: [
+                {
+                  name: 'product_type_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: { ...PRIORITY_GROUP, field: 'product_type_id', kind: 'reference' },
+                },
+              ],
+            },
+          },
+          'POST /api/v1/reports/run': {
+            body: { ...RESULT, entity: 'asset', list_path: 'assets', rows: [], totals: [0] },
+          },
+        }),
+      });
+      render(<App />);
+      // Re-read each time: a button is wrapped for its tooltip once its state is known.
+      for (const id of ['report-schedule', 'report-email', 'report-add-to-dashboard']) {
+        await screen.findByTestId(id);
+        await waitFor(() => {
+          expect(screen.getByTestId(id).hasAttribute('disabled'), id).toBe(false);
+        });
+      }
+    });
+
+    it('VMQA-76: an asset report groups by product type by name, and the picker offers its fields', async () => {
+      const typeGroup = {
+        ...PRIORITY_GROUP,
+        field: 'product_type_id',
+        kind: 'reference',
+        label_prefix: null,
+      };
+      const byType = {
+        ...BUILTIN,
+        code: 'assets_by_product_type',
+        folder: 'assets',
+        definition: {
+          ...BUILTIN.definition,
+          entity: 'asset',
+          group_by: [{ field: 'product_type_id', bucket: null }],
+        },
+      };
+      window.history.pushState({}, '', '/reports/builtin/assets_by_product_type');
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [byType], folders: [], reports: [], favourites: [] },
+          },
+          'GET /api/v1/reports/entities/asset': {
+            body: {
+              ...ENTITY,
+              entity: 'asset',
+              list_path: 'assets',
+              fields: [
+                {
+                  name: 'product_type_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: typeGroup,
+                },
+                {
+                  name: 'site_id',
+                  type: 'uuid',
+                  values: [],
+                  multiple: false,
+                  dimension: { ...typeGroup, field: 'site_id' },
+                },
+              ],
+            },
+          },
+          'POST /api/v1/reports/run': {
+            body: {
+              ...RESULT,
+              entity: 'asset',
+              list_path: 'assets',
+              groups: [typeGroup],
+              rows: [],
+              totals: [0],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      const group = await screen.findByTestId('report-group');
+      await waitFor(() => {
+        expect(group.textContent).toContain('Product type');
+      });
+      expect(group.textContent).not.toContain('product_type_id');
+      fireEvent.mouseDown(group.querySelector('.ant-select-selector') ?? group);
+      expect(await screen.findByTitle('Site')).toBeDefined(); // the asset's own fields are offered
+    });
+
+    it('VMQA-76: a saved grouping by a field with no label reads as unknown, never its code', async () => {
+      // A saved grouping the picker no longer offers (and no label names): the fixture's own
+      // report, grouped by a field that does not exist any more.
+      const old = {
+        ...BUILTIN,
+        definition: { ...BUILTIN.definition, group_by: [{ field: 'retired_field', bucket: null }] },
+      };
+      window.history.pushState({}, '', `/reports/builtin/${BUILTIN.code}`);
+      api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/reports/library': {
+            body: { builtin: [old], folders: [], reports: [], favourites: [] },
+          },
+        }),
+      });
+      render(<App />);
+      const group = await screen.findByTestId('report-group');
+      await waitFor(() => {
+        expect(group.textContent).toContain('Unknown value');
+      });
+      expect(group.textContent).not.toContain('retired_field');
     });
 
     it('exports to a file in the background and lists my exports (REQ-RPT-058)', async () => {
@@ -1699,5 +1938,54 @@ describe('Reports › grouped by a related field', () => {
     const name = [...table.querySelectorAll('bdi')].find((b) => b.textContent === 'سارة أحمد');
     expect(name?.getAttribute('dir')).toBe('auto');
     expect(table.textContent).toContain('Sam Lee');
+  });
+});
+
+// BID-055: an asset with no department or cost centre is its own group, named in its own words
+// ("No department", "No cost centre"), never a blank or an ID (the coordinator's condition 2).
+describe('Reports › the empty group of a department or cost centre', () => {
+  afterEach(() => {
+    restore();
+  });
+  const groupOf = (field: string, reference: string) => ({
+    field,
+    kind: 'reference',
+    label_prefix: null,
+    reference,
+    bucket: null,
+  });
+  const resultFor = (field: string, reference: string, id: string, name: string) => ({
+    ...RESULT,
+    groups: [groupOf(field, reference)],
+    rows: [
+      { keys: [id], values: [2], drill: null },
+      { keys: [null], values: [1], drill: null },
+    ],
+    totals: [3],
+    names: { [field]: { [id]: name } },
+  });
+
+  beforeEach(() => {
+    window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
+  });
+
+  it.each([
+    ['department_id', 'department', 'Treasury', 'No department'],
+    ['cost_centre_id', 'cost_centre', 'CC-100', 'No cost centre'],
+  ])('names an empty %s group in its own words', async (field, reference, name, empty) => {
+    const id = '01900000-0000-7000-8000-00000000d001';
+    api({
+      me: fakeSession(),
+      routes: routes({
+        'POST /api/v1/reports/run': { body: resultFor(field, reference, id, name) },
+      }),
+    });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain(empty);
+    });
+    expect(table.textContent).not.toContain('Not set');
+    expect(table.textContent).not.toContain(id);
   });
 });

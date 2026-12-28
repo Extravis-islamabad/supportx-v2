@@ -5,6 +5,7 @@ export const ur: LabelResource = {
   'access_settings.banner':
     'جب تک آپ انتخاب نہ کریں، ٹیکنیشن اپنے گروپوں کے، اپنے، اور اپنی سائٹس کے نئے غیر تفویض ریکارڈ دیکھتے ہیں۔',
   'access_settings.choose': 'منتخب کریں',
+  'access_settings.close': 'یہ سوال چھپائیں',
   'access_settings.confirm': 'محفوظ کریں',
   'access_settings.explain':
     'یہ طے کرتا ہے کہ بلٹ اِن ٹیکنیشن کردار کیا دیکھ اور کر سکتا ہے۔ آپ اسے بعد میں ایڈمن › کردار میں بدل سکتے ہیں۔',
@@ -20,6 +21,10 @@ export const ur: LabelResource = {
   'action_reason.children_open': 'پہلے اس کی ذیلی تبدیلیاں اور ریلیزیں بند یا منسوخ کریں۔',
   'action_reason.condition_not_met': 'آپ کے کردار کا ایک اصول یہاں اس کی اجازت نہیں دیتا۔',
   'action_reason.content_missing': 'پہلے عنوان اور پیغام شامل کریں۔',
+  'action_reason.contract_end_before_start': 'اختتامی تاریخ آغاز کی تاریخ سے پہلے ہے۔',
+  'action_reason.contract_end_required': 'پہلے اختتامی تاریخ شامل کریں: یہ مقررہ مدت کا معاہدہ ہے۔',
+  'action_reason.contract_open_term_has_end':
+    'غیر معینہ مدت کے معاہدے کی اختتامی تاریخ نہیں ہو سکتی۔',
   'action_reason.delegation_self_appointed': 'آپ خود کو کسی اور کا نائب مقرر نہیں کر سکتے۔',
   'action_reason.four_eyes': 'مصنف یا مالک کے علاوہ کسی اور کو اسے شائع کرنا ہوگا۔',
   'action_reason.freeze_needs_emergency_cab':
@@ -38,6 +43,9 @@ export const ur: LabelResource = {
   'action_reason.own_worklogs_only':
     'آپ صرف وہی وقت تبدیل یا حذف کر سکتے ہیں جو آپ نے خود درج کیا ہے۔',
   'action_reason.pir_required': 'بند کرنے سے پہلے عمل درآمد کے بعد کا جائزہ ضروری ہے۔',
+  'action_reason.purchase_order_line_cost_missing': 'ہر سطر کے لیے پہلے فی اکائی قیمت درکار ہے۔',
+  'action_reason.purchase_order_no_lines': 'پہلے ایک سطر شامل کریں۔',
+  'action_reason.purchase_order_partly_received': 'کچھ اشیاء پہلے ہی پہنچ چکی ہیں۔',
   'action_reason.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',
   'action_reason.relative.assignee': 'تفویض شدہ ٹیکنیشن',
   'action_reason.relative.department_head': 'شعبے کا سربراہ',
@@ -57,6 +65,9 @@ export const ur: LabelResource = {
   'action_reason.sub_releases_not_tested_others':
     'ذیلی ریلیزز جو ابھی پیچھے ہیں: {{releases}}، اور کچھ دوسری جنہیں آپ نہیں کھول سکتے۔',
   'action_reason.system_calendar': 'ہر ادارہ یہ کیلنڈر رکھتا ہے۔',
+  'action_reason.trash_rule_needs_tenant_wide_delete':
+    'اثاثے ردی میں منتقل کرنے والے اصول کے لیے ہر سائٹ پر اثاثے حذف کرنے کا اختیار درکار ہے۔',
+  'action_reason.vendor_inactive': 'اس کا وینڈر غیر فعال ہے۔',
   'action_reason.window_already_ended': '«دکھانا ختم» کا وقت گزر چکا ہے۔',
   'action_reason.window_end_before_start': '«دکھانا ختم» کو «دکھانا شروع» کے بعد ہونا چاہیے۔',
   'approval_auto_reason.approved_earlier':
@@ -187,6 +198,18 @@ export const ur: LabelResource = {
   'catalog_admin.approval.escalate_to': 'آگے بڑھائیں',
   'catalog_admin.approval.escalate_to_help':
     'آخری یاد دہانی کے بعد یہ شخص بھی منظوری حاصل کرتا ہے؛ منظوری دہندہ کے پاس بھی رہتی ہے۔',
+  'catalog_admin.approval.link_only': 'صرف لنک سے منظوری کی اجازت دیں',
+  'catalog_admin.approval.link_only_help':
+    'منظور کنندگان ای میل میں بھیجے گئے لنک سے سائن ان کیے بغیر فیصلہ کر سکتے ہیں: ایک بار، صرف اپنے لیے، 72 گھنٹوں کے اندر۔ صرف ایسے آئٹم کے لیے جس میں تکمیل کے کام یا ورک فلو نہ ہوں، قیمت یا لاگت نہ ہو، اور ہر منظور کنندہ ایک شخص ہو۔',
+  'catalog_admin.approval.link_only_why.link_only_approvers':
+    'ہر منظور کنندہ ایک شخص ہونا چاہیے: نامزد شخص، مینیجر، ان کا مینیجر یا شعبے کا سربراہ۔',
+  'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
+    'اس میں تکمیل کے کام ہیں: کوئی کام رسائی دے سکتا ہے یا اثاثہ حوالے کر سکتا ہے۔',
+  'catalog_admin.approval.link_only_why.link_only_has_cost':
+    'اس کی قیمت، اندرونی لاگت یا قیمت والا آپشن ہے۔',
+  'catalog_admin.approval.link_only_why.link_only_not_service': 'صرف سروس ریکویسٹ آئٹمز۔',
+  'catalog_admin.approval.link_only_why.link_only_workflow':
+    'یہ تکمیل کا ورک فلو چلاتا ہے جو رسائی دے سکتا ہے۔',
   'catalog_admin.approval.needed': 'درخواستوں کو منظوری درکار ہے',
   'catalog_admin.approval.requesters_see': 'درخواست گزار منظوری کی پیش رفت دیکھ سکتے ہیں',
   'catalog_admin.approval.restart_on': 'ان کے بدلنے پر بھی منظوری دوبارہ شروع کریں',
@@ -872,6 +895,7 @@ export const ur: LabelResource = {
   'changes.pack.summary': 'خلاصہ',
   'changes.pack.title': 'تبدیلی بورڈ کی فائل',
   'changes.properties': 'تبدیلی',
+  'changes.raise_from_record': 'تبدیلی درج کریں',
   'changes.raised_from':
     'کسی دوسرے ریکارڈ سے بنائی گئی: اس کی تفصیلات بھر دی گئی ہیں اور دونوں جوڑ دیے جائیں گے۔',
   'changes.reapproval.confirm': 'محفوظ کر کے منظوری کو واپس بھیجیں',
@@ -1861,6 +1885,7 @@ export const ur: LabelResource = {
   'link_relation.caused_by': 'کی وجہ سے',
   'link_relation.caused_by_release': 'ریلیز کی وجہ سے',
   'link_relation.causes': 'کا سبب',
+  'link_relation.change_raised': 'اس سے درج تبدیلی',
   'link_relation.child_of': 'ذیلی از',
   'link_relation.converted_from': 'سے تبدیل شدہ',
   'link_relation.converted_to': 'میں تبدیل کیا گیا',
@@ -1931,6 +1956,8 @@ export const ur: LabelResource = {
   'portal.approvals.confirm_title_other': 'یہ {{count}} درخواستیں منظور کریں؟',
   'portal.approvals.decided_title': 'پچھلے 30 دنوں کے فیصلے',
   'portal.approvals.delegated': 'آپ کو سونپی گئی',
+  'portal.approvals.details_failed':
+    'آرڈر کی تفصیلات لوڈ نہیں ہو سکیں، اس لیے یہاں نہیں دکھائی گئیں۔',
   'portal.approvals.empty_hint': 'نئی منظوریاں آتے ہی یہاں نظر آتی ہیں۔',
   'portal.approvals.estimate': 'تخمینی لاگت',
   'portal.approvals.kpi_decided_today': 'آج فیصلہ ہوا',
@@ -1957,6 +1984,8 @@ export const ur: LabelResource = {
   'portal.approvals.type_requests': 'درخواستیں',
   'portal.approvals.waiting': '{{time}} سے منتظر',
   'portal.approvals.waiting_since': '{{when}} سے منتظر',
+  'portal.approvals_card.asked': 'پوچھا گیا: {{date}}',
+  'portal.approvals_card.decided': 'فیصلہ: {{date}}',
   'portal.cancel.ask': 'منسوخی کی درخواست کریں',
   'portal.cancel.ask_hint': 'ٹیم فیصلہ کرے گی؛ تب تک یہ کھلا رہے گا۔',
   'portal.cancel.ask_title': 'اس واقعے کی منسوخی کی درخواست',
@@ -1995,6 +2024,9 @@ export const ur: LabelResource = {
   'portal.catalog.needed_by': 'کب تک درکار',
   'portal.catalog.needed_earlier':
     'یہ ہماری متوقع ترسیل سے پہلے ہے۔ آپ پھر بھی درخواست کر سکتے ہیں؛ ٹیم اسے دیکھے گی۔',
+  'portal.catalog.next_text':
+    'یہ آپ کو سروس درخواستوں میں ملے گی، جہاں آپ اس کی پیش رفت دیکھ سکتے ہیں اور ٹیم کو جواب دے سکتے ہیں۔',
+  'portal.catalog.next_title': 'آگے کیا ہوگا',
   'portal.catalog.no_match': 'کچھ نہیں ملا۔ دوسرے الفاظ آزمائیں، یا مسئلے کی اطلاع دیں۔',
   'portal.catalog.quantity': 'تعداد',
   'portal.catalog.quantity_max': 'زیادہ سے زیادہ {{max}}',
@@ -2002,6 +2034,7 @@ export const ur: LabelResource = {
   'portal.catalog.send': 'درخواست بھیجیں',
   'portal.catalog.sent': 'درخواست {{id}} بھیج دی گئی۔',
   'portal.catalog.someone_approves': 'پہلے اس کی منظوری ہوتی ہے، اس کے بعد کام شروع ہوتا ہے۔',
+  'portal.catalog.still_needed': 'ابھی درکار:',
   'portal.catalog.subcategories': 'اس کیٹیگری میں',
   'portal.catalog.subject_from_answers': 'آپ کے جوابات سے بھرا جائے گا',
   'portal.changes.back': 'میری تبدیلیوں پر واپس',
@@ -2046,6 +2079,7 @@ export const ur: LabelResource = {
   'portal.home.answer': 'جواب تلاش کریں',
   'portal.home.answer_hint': 'مدد کے مضامین، اعلانات اور اپنی درخواستیں تلاش کریں۔',
   'portal.home.approvals': 'آپ کی منظوری کی منتظر',
+  'portal.home.due_soon': 'اگلے 7 دنوں میں مکمل ہونی ہیں',
   'portal.home.featured': 'نمایاں',
   'portal.home.open_issues': 'کھلے مسائل',
   'portal.home.open_requests': 'کھلی درخواستیں',
@@ -2057,6 +2091,8 @@ export const ur: LabelResource = {
   'portal.home.request_hint': 'کیٹلاگ سے کوئی سروس، رسائی یا سامان منگوائیں۔',
   'portal.home.summary': 'آپ کی درخواستیں ایک نظر میں',
   'portal.home.tasks': 'آپ کے کھلے کام',
+  'portal.list.request': 'درخواست',
+  'portal.list.updated': 'آخری اپ ڈیٹ',
   'portal.my_requests.changes': 'تبدیلیاں',
   'portal.my_requests.issues': 'مسائل',
   'portal.my_requests.service_requests': 'سروس درخواستیں',
@@ -2160,6 +2196,9 @@ export const ur: LabelResource = {
   'portal.service_requests.received_yes': 'جی ہاں، مل گیا',
   'portal.service_requests.step': 'مرحلہ {{n}} از {{total}}',
   'portal.service_requests.step_done': 'مکمل',
+  'portal.service_requests.step_next': 'اگلا',
+  'portal.service_requests.step_now': 'جاری ہے',
+  'portal.service_requests.steps_done': '{{total}} میں سے {{done}} مراحل مکمل',
   'portal.service_requests.title': 'میری سروس درخواستیں',
   'portal.surveys.answer_required': 'بھیجنے کے لیے لازمی سوالات کے جواب دیں۔',
   'portal.surveys.intro':
@@ -2194,8 +2233,6 @@ export const ur: LabelResource = {
   'portal_settings.approvals_hidden': 'منظوریاں درخواست گزاروں سے چھپائیں',
   'portal_settings.approvals_hidden_hint':
     'درخواست گزار دیکھتے ہیں کہ درخواست منظوری کی منتظر ہے، مگر منظور کرنے والا یا تبصرے نہیں۔',
-  'portal_settings.approvals_sign_in': 'ای میل سے منظوری کے لیے سائن اِن',
-  'portal_settings.approvals_sign_in_hint': 'ای میلز میں منظوری کے لنک پہلے سائن اِن کا کہتے ہیں۔',
   'portal_settings.cancel_hint':
     'آیا درخواست گزار پورٹل میں اپنے واقعات خود منسوخ کریں، یا ٹیم سے کہیں۔',
   'portal_settings.group.approvals': 'منظوریاں',
@@ -2301,6 +2338,8 @@ export const ur: LabelResource = {
   'problems.approvals.remove': 'یہ منظور کرنے والا ہٹائیں',
   'problems.approvals.send': 'مانگیں',
   'problems.approvals.title': 'منظوریاں',
+  'problems.changes.hidden': 'ایک تبدیلی جو آپ نہیں دیکھ سکتے',
+  'problems.changes.title': 'تبدیلیاں',
   'problems.copy': 'نقل کریں',
   'problems.create': 'مسئلہ بنائیں',
   'problems.create_from_incident': 'مسئلہ بنائیں',
@@ -2877,9 +2916,6 @@ export const ur: LabelResource = {
   'requests.settings.reminder_after_days': 'پہلی یاد دہانی (کام کے دنوں) کے بعد',
   'requests.settings.reminder_at': 'دن کا وقت',
   'requests.settings.reminder_count': 'آگے بڑھانے سے پہلے یاد دہانیاں',
-  'requests.settings.require_sign_in': 'منظوریوں کے لیے سائن ان لازمی',
-  'requests.settings.require_sign_in_help':
-    'بند: منظوری دہندگان سائن ان کیے بغیر ای میل لنک سے فیصلہ کر سکتے ہیں (تصدیقی صفحے کے بعد)۔ آن: لنک صرف اپنے منظوری دہندہ کے لیے، سائن ان کے بعد کام کرتا ہے۔',
   'requests.stage_n': 'مرحلہ {{n}}',
   'requests.subject_from_answers': 'خالی چھوڑیں تو یہ جوابات سے بن جائے گا۔',
   'requests.tab.conversation': 'گفتگو',

@@ -58,7 +58,7 @@ def test_showcase_profile_holds_the_values_the_constants_had() -> None:
     }
     # Every step, in the order fill runs them (the showcase leaves none out).
     # Every step but the bank's (D-242): the showcase never seeds the bank's roles or data.
-    assert profile.steps == frozenset(seed.Step) - {seed.Step.BANK}
+    assert profile.steps == frozenset(seed.Step) - {seed.Step.BANK, seed.Step.BRANDING}
     assert [s.value for s in seed.Step] == [
         "catalog",
         "sla_policies",
@@ -72,9 +72,12 @@ def test_showcase_profile_holds_the_values_the_constants_had() -> None:
         "audit",
         "scans",
         "cmdb",
+        "software",  # VMQA-85
         "po_numbering",
         "purchasing",
         "bank",
+        "branding",
+        "history",
         "backdate",
         "sla_from_creation",
         "freshen",
@@ -146,8 +149,11 @@ def test_showcase_keys_are_unchanged(parts: tuple[str, ...], expected: str) -> N
 
 
 def test_the_bank_quick_sign_in_personas_are_the_bank_profiles_sign_ins() -> None:
-    assert [p.email for p in quick.personas_for("bank")] == [s.email for s in seed.BANK.sign_ins]
-    for person in seed.BANK.sign_ins:
+    # D-255: every bank sign-in but the admin, which keeps real two-step sign-in.
+    staff = [s for s in seed.BANK.sign_ins if s != seed.BANK_ADMIN]
+    assert sorted(p.email for p in quick.personas_for("bank")) == sorted(s.email for s in staff)
+    assert seed._persona(seed.BANK_ADMIN, seed.BANK) is None  # noqa: SLF001
+    for person in staff:
         found = seed._persona(person, seed.BANK)  # noqa: SLF001 - the seed's own rule
         assert found is not None
         assert found.enrolled

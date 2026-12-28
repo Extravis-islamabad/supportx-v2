@@ -328,3 +328,46 @@ async def test_an_owner_change_needs_a_recent_sign_in(bff: Bff) -> None:  # noqa
     assert (off.status_code, off.json()["code"]) == (403, "reauth_required")
     renamed = await _patch(bff, csrf, account["id"], {"name": "Nightly sync (EU)"})
     assert renamed.status_code == 200, renamed.text
+
+
+async def test_an_ownerless_identity_never_holds_a_key(bff: Bff) -> None:  # noqa: F811
+    """Lane A's I3 finding (12-24): a connector's, workflow's or import source's own identity
+    (a service identity with no owner) never holds an API key. It isn't offered, a key for it is
+    refused, and a key made for it before this fix is refused at its next use and audited."""
+    csrf = await _signed_in(bff)
+    account = await _account(bff, csrf, await _me(bff))
+    roles = (await bff.client.get(f"/api/v1/service-accounts/{account['id']}/roles")).json()
+    technician = next(r for r in roles["offered"] if r["key"] == "technician")
+    given = await bff.client.put(
+        f"/api/v1/service-accounts/{account['id']}/roles/{technician['id']}",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert given.status_code == 204, given.text
+    key = (await _make(bff, csrf, owner_id=account["id"], scopes=["incidents:read"])).json()["key"]
+    async with _as_key(bff, key) as api:
+        assert (await api.get("/api/v1/incidents")).status_code == 200
+    # Made as a connector's or import source's identity is: no owner, managed on its own screen.
+    await _sql(
+        bff,
+        "UPDATE users SET service_owner_id = NULL, service_description = NULL WHERE id = $1",
+        uuid.UUID(account["id"]),
+    )
+    owners = (await bff.client.get("/api/v1/api-keys/owners")).json()
+    assert account["id"] not in json.dumps(owners)  # never offered
+    refused = await _make(bff, csrf, owner_id=account["id"], scopes=["incidents:read"])
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["errors"][0]["code"] == "api_key_owner_managed"
+    async with _as_key(bff, key) as api:  # the key made before: refused at its next use
+        stopped = await api.get("/api/v1/incidents")
+    assert (stopped.status_code, stopped.json()["code"]) == (401, "api_key_owner_managed")
+    audited = await _sql(
+        bff,
+        "SELECT details FROM audit_entries WHERE action = 'api_key.refused'"
+        " AND actor_id = $1 ORDER BY occurred_at DESC LIMIT 1",
+        uuid.UUID(account["id"]),
+    )
+    assert audited, "the refused use is audited"
+    details = audited[0]["details"]
+    details = json.loads(details) if isinstance(details, str) else details
+    assert details["reason"] == "owner_managed"
+    assert key not in json.dumps(details)  # never the key itself

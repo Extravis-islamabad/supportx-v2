@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import secrets
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
@@ -108,6 +109,7 @@ from app.modules.identity_access.service import (
     identity_settings,
     known_devices,
     previews,
+    quick_sign_in_settings,
     sign_in_log,
     site_networks,
     sso_test,
@@ -1543,6 +1545,7 @@ class AuthService:
             await self.store.delete_session(session_id)
             raise Unauthenticated(code="session_expired")
         await self._refuse_ended(session_id, session)
+        await self._refuse_quick_off(session_id, session)
         if request.method not in SAFE_METHODS:
             self._check_csrf(request, session)
         if session.needs_refresh(now):
@@ -1608,6 +1611,33 @@ class AuthService:
             if self.end_realtime is not None:
                 await self.end_realtime(tenant_id, user_id)
         return ended
+
+    async def end_quick_sign_in_sessions(
+        self, tenant_id: uuid.UUID, user_ids: Sequence[uuid.UUID]
+    ) -> int:
+        """End these people's quick sign-in sessions in the tenant now; how many (D-245).
+
+        Only sessions the quick sign-in's own client issued: the same person signed in the normal
+        way (the 8 Jan demo types its passwords) keeps that session. Each ends as a listed
+        session does: its Keycloak session too, and its live connections are cut.
+        """
+        count = 0
+        for user_id in user_ids:
+            key = user_key(str(tenant_id), str(user_id))
+            for listed in await self.store.listed_by_client(key, quick.QUICK_SIGN_IN_CLIENT):
+                if await self.end_listed_session(tenant_id, user_id, listed):
+                    count += 1
+        return count
+
+    async def _refuse_quick_off(self, session_id: str, session: Session) -> None:
+        """A quick sign-in session whose tenant has it off now ends (D-245: switch, or list)."""
+        if session.oidc_client != quick.QUICK_SIGN_IN_CLIENT or self.database is None:
+            return
+        async with self.database.tenant_session(TenantContext(session.tenant_uuid)) as db:
+            on = await quick_sign_in_settings.enabled_for(db, self.settings, session.tenant_uuid)
+        if not on:
+            await self.store.delete_session(session_id)
+            raise Unauthenticated(code="session_expired")
 
     async def end_other_sessions(self, session_id: str, session: Session) -> int:
         """Sign out everywhere else (REQ-SEC-030 AC2): every other session in this tenant ends.

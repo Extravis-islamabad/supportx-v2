@@ -322,3 +322,33 @@ async def test_the_shared_pool_names_only_the_product_the_site_and_busy_times(
     assert asset["id"] not in pool.text
     if asset.get("tag"):
         assert asset["tag"] not in pool.text
+
+
+async def test_a_relationship_line_names_only_an_asset_the_viewer_may_see(world: World) -> None:
+    """VMQA-79 polish (the coordinator's condition): the far asset by name only if visible."""
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    near = await _asset_at(world, f"Link near {tag}", a.s1)
+    far = await _asset_at(world, f"Link far {tag}", a.s2)
+    made = await world.call(
+        "POST", f"/assets/{near['id']}/links", a, a.admin,
+        json={"to_asset_id": far["id"], "kind": "runs_on"},
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    viewer = await _viewer(world, tag)
+    seen = await world.call("GET", f"/assets/{near['id']}/history", a, viewer)
+    assert seen.status_code == 200, seen.text
+    (change,) = [c for c in seen.json()["items"][0]["changes"] if c["field"] == "relationship"]
+    # Neither its name nor its ID (which would say it exists): "another asset" on screen.
+    assert change["new"] == "runs_on:out:"
+    assert change["new_name"] is None
+    assert far["id"] not in seen.text
+    assert f"Link far {tag}" not in seen.text
+    if far.get("tag"):
+        assert far["tag"] not in seen.text
+    admin = await world.call("GET", f"/assets/{near['id']}/history", a, a.admin)
+    (named,) = [c for c in admin.json()["items"][0]["changes"] if c["field"] == "relationship"]
+    assert named["new"] == f"runs_on:out:{far['id']}"
+    assert named["new_name"] is not None
+    assert f"Link far {tag}" in named["new_name"]

@@ -69,6 +69,8 @@ async def test_the_default_keeps_po_142_and_only_admins_see_the_settings(
     assert read.json() == {
         "prefix": "PO", "with_year": False, "padding": 0, "restart_yearly": False,
         "next_number": "PO-3", "version": 0,
+        # WP-065 B5: the invoice match tolerance, 0 and 0 by default.
+        "invoice_tolerance_percent": "0.00", "invoice_tolerance_amount": "0.00",
     }  # fmt: skip
     assert problem(await world.call("GET", SETTINGS, org, org.tech_a))[0] == 403
 

@@ -106,11 +106,23 @@ def _starter_set(entity: str, folder: str, prefix: str) -> tuple[BuiltinReport, 
     )
 
 
+# VMQA-55 (Haider 12-25): what the open queue looks like, by each grouping: how many, how many
+# overdue, the oldest and the average age (the PDF adds "% of total" after the count).
+OPEN_MEASURES = ["count", "overdue_count", "oldest_open_age", "average_open_age"]
+# By a named person, overdue and open age are performance (REQ-DSH-040; open age is resolution
+# time still running, lane B's review): they would make the plain workload report per-person and
+# hide it from those without reports.view_people_measures. Those groupings stay a count. Whether
+# open age per person is performance or workload is Haider's call (D-204); until then, count only.
+PERSON_GROUPINGS = frozenset({"technician_id", "requester_id"})
+OPEN_MEASURES_BY_PERSON = ["count"]
+
+
 def _open_by(field: str, chart: str = "bar") -> BuiltinReport:
     return _report(
         f"incidents_open_by_{field.removesuffix('_id')}",
         filter=_OPEN,
         group_by=[{"field": field}],
+        measures=OPEN_MEASURES_BY_PERSON if field in PERSON_GROUPINGS else OPEN_MEASURES,
         order="value_desc",
         chart=chart,
     )
@@ -441,6 +453,38 @@ BUILTIN_REPORTS += (
     ),
 )
 
+# Stock (VMQA-87; REQ-AST-033, 035): what is below its minimum, and what is kept where. Plus
+# the hardware in each state by product (in stock among them), on the asset source.
+BUILTIN_REPORTS += (
+    _of(
+        "consumable_stock",
+        ASSETS,
+        "stock_below_minimum",
+        filter={"field": "below_minimum", "op": "eq", "value": True},
+        group_by=[{"field": "product_id"}, {"field": "site_id"}],
+        measures=["quantity_total"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "consumable_stock",
+        ASSETS,
+        "stock_by_product_and_site",
+        group_by=[{"field": "product_id"}, {"field": "site_id"}],
+        measures=["quantity_total"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_product_and_state",
+        group_by=[{"field": "product_id"}, {"field": "state_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
+)
+
 # Assets' money (lane B's #375, WP-049b S2; the coordinator, 2026-11-11): listed only for those
 # who may see money, as their fields exist only for them (the library compiles each built-in for
 # the viewer and leaves out one that does not compile).
@@ -452,6 +496,27 @@ BUILTIN_REPORTS += (
         # WP-065 B7 (D-231): the organization's cost centre, named, no longer the typed text.
         group_by=[{"field": "cost_centre_id"}],
         measures=["book_value_total", "count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    # BID-055: whose budget and which department assets sit with, as counts only, so everyone
+    # who may list assets may run them (money stays behind view_financials: the owner's report
+    # below). An empty department or cost centre reads "No department" / "No cost centre".
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_department",
+        group_by=[{"field": "department_id"}],
+        measures=["count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _of(
+        "asset",
+        ASSETS,
+        "assets_by_cost_centre",
+        group_by=[{"field": "cost_centre_id"}],
+        measures=["count"],
         order="value_desc",
         chart="bar",
     ),

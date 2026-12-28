@@ -190,8 +190,42 @@ button per Showcase Company persona, so a browser-driving QA run signs in with o
    `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` in `deploy/compose/.env` (only if it has none; never
    shown), switches the quick sign-in on in `backend/.env` with that client secret, and runs
    `make keycloak-dev-sync` (below).
-3. `make showcase-seed`: adds the personas and enrols their authenticators.
-4. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
+3. `make showcase-seed`: adds the personas and enrols their authenticators. (`make
+   dev-quick-sign-in` runs it, and then `make qa-tenants`.)
+4. `make qa-tenants` (D-245): the showcase and the bank, when seeded, become **QA tenants** by ID
+   (`SUPPORTX_QA_TENANT_IDS` in `backend/.env`, a JSON list) and each one's own quick sign-in
+   switch is turned on, audited. `make qa-tenants TENANTS=showcase` names just one.
+5. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
+
+**Moving an existing stack past D-245 (a stack-move step):** after pulling main with D-245 part 1,
+the stack's quick sign-in is **off for every tenant** (no tenant is on the QA list yet, and every
+switch starts off). Run `make qa-tenants` once (it needs the tenants seeded), then restart the API
+(`make backend-dev`); `/dev/sign-in` offers the personas again. On the shared stack and the test
+VM, the coordinator runs it.
+
+**D-245 (Haider 12-25):** only a tenant on the QA list may have the quick sign-in, and only while
+its own switch is on (off by default). An admin switches it on the tenant's **Sign-in and
+security** page ("Quick sign-in (QA only)"), shown on the dev stack only; every switch is in the
+audit log. Switched off, `/dev/sign-in` shows no persona for that tenant at all: that is how the
+live 8 Jan demo hid the bank's, until D-255 (below). A quick sign-in session shows a tag in the
+header (**Demo mode** since D-255). Until D-245's second part, the personas' passwords and keys
+still sit in `.env` files on dev stacks; they move into the encrypted store next.
+
+**D-255 (Haider 12-27): the 8 Jan demo signs in through the quick sign-in after all.**
+`/demo-signin` on the console or portal opens the same page as `/dev/sign-in` (never linked from
+the normal sign-in page). A session signed in this way shows **Demo mode** in the header, may sit
+idle for 2 hours and lasts 8 hours in all. The bank's personas are its Technician (Kamran
+Aslam), Requester (Saima Qureshi, the portal), Approver, Buyer, Storekeeper, Asset manager,
+Contract manager and Finance; its **admin is not a persona** and keeps real two-step sign-in,
+which a person enrols (the seed removes its own authenticator from the admin). The page answers
+only a browser on the same machine, so a demo laptop reaches the VM through an SSH tunnel, never
+by the VM's address:
+
+```sh
+# The VM's console, portal and Keycloak ports, each to the same port on the laptop:
+ssh -N -L 5173:127.0.0.1:5173 -L 5174:127.0.0.1:5174 -L 28080:127.0.0.1:28080 <user>@<vm>
+# then open http://bank.localhost:5173/demo-signin (*.localhost is the laptop itself)
+```
 
 How it works:
 - Each button signs the persona in through Keycloak (the password grant) and then the normal

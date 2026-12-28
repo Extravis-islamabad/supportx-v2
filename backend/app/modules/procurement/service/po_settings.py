@@ -10,11 +10,14 @@
   - on: this year's counter starts after the continuous one (PO-2026-0143, never a second 0001);
   - off: the continuous counter goes past this year's last number.
 - Existing numbers are never changed: the format is applied when an order is created.
+- WP-065 B5: the invoice match tolerance (a percent and an amount, both 0 by default: any
+  difference is flagged), saved the same way.
 """
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -24,7 +27,9 @@ from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, PermissionDenied, ValidationFailed
 from app.modules.identity_access import Subject
 from app.modules.procurement.domain import po_numbers as rules
+from app.modules.procurement.domain.invoices import TOLERANCE_PERCENT_MAX, Tolerance
 from app.modules.procurement.domain.po_numbers import NumberFormat
+from app.modules.procurement.domain.purchase_orders import COST_MAX
 from app.modules.procurement.events import ProcurementSettingsChanged
 from app.modules.procurement.infra.models import ProcurementSettings
 from app.modules.procurement.service.contracts import tenant_today
@@ -46,6 +51,10 @@ FIELDS = {  # API name (= NumberFormat attribute) → column
     "padding": "po_padding",
     "restart_yearly": "po_restart_yearly",
 }
+TOLERANCE_FIELDS = {  # API name → column (B5)
+    "invoice_tolerance_percent": "invoice_tolerance_percent",
+    "invoice_tolerance_amount": "invoice_tolerance_amount",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +64,7 @@ class Saved:
     format: NumberFormat
     version: int
     next_number: str
+    tolerance: Tolerance = field(default_factory=Tolerance)
 
 
 def _format_of(row: ProcurementSettings | None) -> NumberFormat:
@@ -66,6 +76,21 @@ def _format_of(row: ProcurementSettings | None) -> NumberFormat:
         padding=row.po_padding,
         restart_yearly=row.po_restart_yearly,
     )
+
+
+def _tolerance_of(row: ProcurementSettings | None) -> Tolerance:
+    if row is None:
+        return Tolerance()
+    return Tolerance(percent=row.invoice_tolerance_percent, amount=row.invoice_tolerance_amount)
+
+
+def _tolerance_problems(t: Tolerance) -> list[tuple[str, str]]:
+    problems: list[tuple[str, str]] = []
+    if not Decimal(0) <= t.percent <= TOLERANCE_PERCENT_MAX:
+        problems.append(("invoice_tolerance_percent", "out_of_range"))
+    if not Decimal(0) <= t.amount < COST_MAX:
+        problems.append(("invoice_tolerance_amount", "out_of_range"))
+    return problems
 
 
 def _tenant(session: AsyncSession) -> uuid.UUID:
@@ -112,7 +137,12 @@ async def read(session: AsyncSession, subject: Subject) -> Saved:
         raise PermissionDenied(code="permission_denied")
     row = await session.get(ProcurementSettings, _tenant(session))
     fmt = _format_of(row)
-    return Saved(fmt, row.version if row is not None else 0, await _preview(session, fmt))
+    return Saved(
+        fmt,
+        row.version if row is not None else 0,
+        await _preview(session, fmt),
+        _tolerance_of(row),
+    )
 
 
 async def _counter_step(session: AsyncSession, before: NumberFormat, after: NumberFormat) -> None:
@@ -172,7 +202,12 @@ async def save(
         padding=int(given.get("padding", before.padding)),
         restart_yearly=bool(given.get("restart_yearly", before.restart_yearly)),
     )
-    problems = rules.problems(after, before=before)
+    old_tolerance = _tolerance_of(row)
+    new_tolerance = Tolerance(
+        percent=Decimal(str(values.get("invoice_tolerance_percent", old_tolerance.percent))),
+        amount=Decimal(str(values.get("invoice_tolerance_amount", old_tolerance.amount))),
+    )
+    problems = rules.problems(after, before=before) + _tolerance_problems(new_tolerance)
     if problems:
         raise ValidationFailed(
             errors=[
@@ -185,14 +220,26 @@ async def save(
         for name in FIELDS
         if getattr(before, name) != getattr(after, name)
     ]
+    if old_tolerance.percent != new_tolerance.percent:
+        changes.append(
+            Change(
+                "invoice_tolerance_percent", str(old_tolerance.percent), str(new_tolerance.percent)
+            )
+        )
+    if old_tolerance.amount != new_tolerance.amount:
+        changes.append(
+            Change("invoice_tolerance_amount", str(old_tolerance.amount), str(new_tolerance.amount))
+        )
     if not changes:
-        return Saved(before, current, await _preview(session, before))
+        return Saved(before, current, await _preview(session, before), old_tolerance)
     await _counter_step(session, before, after)
     if row is None:
         row = ProcurementSettings(tenant_id=tenant, version=0)
         session.add(row)
     for name, column in FIELDS.items():
         setattr(row, column, getattr(after, name))
+    row.invoice_tolerance_percent = new_tolerance.percent
+    row.invoice_tolerance_amount = new_tolerance.amount
     row.version = current + 1
     row.updated_by = subject.user_id
     await session.flush()
@@ -211,4 +258,4 @@ async def save(
         aggregate_id=tenant,
         aggregate_version=row.version,
     )
-    return Saved(after, row.version, await _preview(session, after))
+    return Saved(after, row.version, await _preview(session, after), new_tolerance)

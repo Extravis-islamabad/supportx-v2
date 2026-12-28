@@ -6,6 +6,7 @@ only items the person may see, never one nobody asked for.
 """
 
 import uuid
+from datetime import timedelta
 
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_approvals_api import manager_of
@@ -141,3 +142,43 @@ def tabs(found: dict[str, object]) -> dict[tuple[str, str], int]:
     by_type = found["by_type"]
     assert isinstance(by_type, dict)
     return {(str(k[0]), str(k[1])): int(v) for k, v in by_type.items()}
+
+
+async def test_r04_due_soon_counts_my_open_requests_due_in_the_next_seven_days(
+    world: World,
+) -> None:
+    """R-04 (Haider 12-17): the home's "due soon" card. Open records in the tabs' reach whose
+    due date (the one the requester is shown, D-241) falls in the next 7 days; a late one, a
+    later one, someone else's and a closed one are left out."""
+    a, b = world.a, world.b
+
+    async def incident(requester: uuid.UUID, due: timedelta) -> uuid.UUID:
+        made = await world.create(a, a.admin, requester_id=str(requester))
+        ident = uuid.UUID(made["id"])
+        await world.sql(
+            "UPDATE work_items SET resolution_due_at = now() + $2 WHERE id = $1",
+            ident,
+            due,
+        )
+        return ident
+
+    # The module's world is shared: count from what earlier tests left.
+    before = (await world.call("GET", SUMMARY, a, a.requester)).json()["due_soon"]
+    other = (await world.call("GET", SUMMARY, b, b.requester)).json()["due_soon"]
+    theirs = (await world.call("GET", SUMMARY, a, a.requester2)).json()["due_soon"]
+    await incident(a.requester, timedelta(days=2))  # counted
+    await incident(a.requester, timedelta(days=6, hours=23))  # counted: still inside the 7 days
+    await incident(a.requester, timedelta(hours=-1))  # late: not "due soon"
+    await incident(a.requester, timedelta(days=10))  # later
+    await incident(a.requester2, timedelta(days=1))  # someone else's
+    closed = await incident(a.requester, timedelta(days=1))
+    await world.sql(
+        "UPDATE work_items SET status = 'closed', status_category = 'closed' WHERE id = $1",
+        closed,
+    )
+    found = (await world.call("GET", SUMMARY, a, a.requester)).json()
+    assert found["due_soon"] == before + 2
+    # Another requester counts only their own (the 1-day one), never the first requester's.
+    after = (await world.call("GET", SUMMARY, a, a.requester2)).json()["due_soon"]
+    assert after == theirs + 1
+    assert (await world.call("GET", SUMMARY, b, b.requester)).json()["due_soon"] == other

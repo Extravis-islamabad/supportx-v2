@@ -19,6 +19,7 @@ from app.modules.work_items.domain.lifecycle import StatusCategory
 from app.modules.work_items.domain.types import TYPES, WorkItemType
 from app.modules.work_items.infra.models import WorkItem, WorkItemTemplate
 from app.modules.work_items.service import conversations, workflow_approvals, workflow_commands
+from app.modules.work_items.service import sla as sla_service
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.audit_subtype import status_category
 from app.modules.work_items.service.rule_assignment import place_person
@@ -32,6 +33,12 @@ _RECORD_EVENTS = {
     "work_items.work_item.assigned": automation.TriggerEvent.ASSIGNED,
 }
 _CONVERSATION = "work_items.conversation.added"
+# VMQA-58: the SLA clock's own bookkeeping (its stamp columns, and the escalation lines a firing
+# writes beside them). A system save that changed only these is the clock keeping time, not
+# someone updating the record: "updated" triggers and workflow waits never hear it. An
+# escalation's actions are saves of their own, with their own events. No trigger condition reads
+# these fields (they are not among the condition fields), so no rule loses what it could match.
+SLA_BOOKKEEPING = frozenset({*sla_service.STAMP_COLUMNS, "sla_escalation", "sla_actions_skipped"})
 CANCEL = "cancel"  # the life-cycle action automation stops a record's workflows on
 
 
@@ -70,6 +77,8 @@ async def _read_one(
     action = None
     if event == automation.TriggerEvent.UPDATED:
         changed = list(payload.get("changed_fields") or [])
+        if envelope.actor.type == "system" and changed and set(changed) <= SLA_BOOKKEEPING:
+            return None
     elif event == automation.TriggerEvent.STATUS_CHANGED:
         changed = ["status", "status_category"]
         known = {"status": payload.get("from_status")}

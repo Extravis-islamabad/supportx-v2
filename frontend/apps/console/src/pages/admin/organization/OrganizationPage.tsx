@@ -17,7 +17,7 @@ import {
   Typography,
 } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
 import {
@@ -26,6 +26,7 @@ import {
   useSlaCalendars,
   useStructure,
   useStructureChange,
+  useUser,
   useUsers,
   type StructureKind,
   useSession,
@@ -423,6 +424,18 @@ function initial(kind: StructureKind, row: Row | undefined): Record<string, unkn
   return values;
 }
 
+/**
+ * A unit's form values with every field named: the record's, else empty. The form's store
+ * outlives the drawer's content, and antd merges a remounted form's `initialValues` UNDER what the
+ * store still holds, so a field left out would keep the last record's value (VMQA-45).
+ */
+function formValues(kind: StructureKind, row: Row | undefined): Record<string, unknown> {
+  const empty: Record<string, unknown> = { disabled: false };
+  for (const field of FIELDS[kind]) empty[field.name] = null;
+  if (kind === 'desks') Object.assign(empty, { label_en: '', label_ar: '', label_ur: '' });
+  return { ...empty, ...initial(kind, row) };
+}
+
 /** What a person edits of a unit, by the form's field names, for the conflict dialog. */
 function unitView(kind: StructureKind, row: Row | undefined): object | undefined {
   if (row === undefined) return undefined;
@@ -494,6 +507,12 @@ function UnitEditor({
     setProblems({});
     problem.clear();
   }
+  // Each opening shows its own record (VMQA-45): set before paint, so the last one never shows.
+  useLayoutEffect(() => {
+    if (open)
+      form.setFieldsValue(formValues(kind, row) as Parameters<typeof form.setFieldsValue>[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening of a record, not on every live update of it (the stale banner covers those)
+  }, [open, row?.id, kind, form]);
   const stale = latest !== undefined && version !== undefined && latest.version !== version;
 
   const body = (values: Record<string, unknown>) => {
@@ -732,6 +751,11 @@ function UnitEditor({
 const ZONES: string[] =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
+/** A person as the pickers name them: the name, with the e-mail so equal names differ. */
+function personLabel(p: { display_name: string; email?: string | null }): string {
+  return p.email == null ? p.display_name : `${p.display_name} (${p.email})`;
+}
+
 function FieldInput({
   field,
   unitId,
@@ -750,6 +774,14 @@ function FieldInput({
   const calendars = useSlaCalendars(field.kind === 'calendar');
   const [search, setSearch] = useState('');
   const people = useUsers({ q: search, limit: 20 }, field.kind === 'person');
+  const found = people.data?.pages.flatMap((page) => page.items) ?? [];
+  // VMQA-54: the chosen person by name when the search page doesn't hold them (never "Current
+  // person"); a person the admin may not see stays the stand-in.
+  const missing =
+    field.kind === 'person' && typeof value === 'string' && !found.some((p) => p.id === value)
+      ? value
+      : undefined;
+  const chosen = useUser(missing, { silent: true });
   const common = { value: value ?? undefined, onChange, 'data-testid': `unit-${field.name}` };
   switch (field.kind) {
     case 'text':
@@ -841,10 +873,12 @@ function FieldInput({
         />
       );
     case 'person': {
-      const found = people.data?.pages.flatMap((page) => page.items) ?? [];
-      const options = found.map((p) => ({ value: p.id, label: p.display_name }));
-      if (typeof value === 'string' && !options.some((o) => o.value === value)) {
-        options.unshift({ value, label: t('organization.current_person') });
+      const options = found.map((p) => ({ value: p.id, label: personLabel(p) }));
+      if (missing !== undefined) {
+        options.unshift({
+          value: missing,
+          label: chosen.data ? personLabel(chosen.data) : t('organization.current_person'),
+        });
       }
       return (
         <Select

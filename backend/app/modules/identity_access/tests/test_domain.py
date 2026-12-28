@@ -11,6 +11,7 @@ from app.modules.identity_access.domain.identity import (
     safe_return_to,
     validate_claims,
 )
+from app.modules.identity_access.domain.quick_sign_in import QUICK_SIGN_IN_CLIENT
 from app.modules.identity_access.domain.session import ExpiryReason, Session, TenantChoice
 
 NOW = datetime(2026, 5, 1, 12, 0, tzinfo=UTC)
@@ -173,6 +174,28 @@ def test_session_expiry_rules() -> None:
     assert busy.ttl(
         NOW + timedelta(hours=11, minutes=59), idle=idle, absolute=absolute
     ) == timedelta(minutes=1)
+
+
+def test_a_demo_sessions_limits_win_over_the_tenants_and_the_installations() -> None:
+    """D-255 (lane A's #1128 note): a quick sign-in session keeps 2 h idle and 8 h in all even
+    when its tenant set its own limits (copied onto the session at sign-in, as the bank's)."""
+    idle, absolute = timedelta(minutes=30), timedelta(hours=12)
+    tenant_limits = {"idle_seconds": 15 * 60, "absolute_seconds": 4 * 3600}
+    demo = session(oidc_client=QUICK_SIGN_IN_CLIENT, **tenant_limits)
+    assert demo.limits(idle=idle, absolute=absolute) == (timedelta(hours=2), timedelta(hours=8))
+    assert demo.expiry(NOW + timedelta(hours=1, minutes=59), idle=idle, absolute=absolute) is None
+    assert demo.expiry(NOW + timedelta(hours=2), idle=idle, absolute=absolute) is ExpiryReason.IDLE
+    late = demo.touched(NOW + timedelta(hours=7, minutes=59))
+    assert (
+        late.expiry(NOW + timedelta(hours=8), idle=idle, absolute=absolute) is ExpiryReason.ABSOLUTE
+    )
+    assert demo.ttl(NOW, idle=idle, absolute=absolute) == timedelta(hours=2)
+    # Any other session keeps its tenant's limits, never lengthened.
+    normal = session(**tenant_limits)
+    assert normal.limits(idle=idle, absolute=absolute) == (
+        timedelta(minutes=15),
+        timedelta(hours=4),
+    )
 
 
 def test_session_refresh_window_and_round_trip() -> None:

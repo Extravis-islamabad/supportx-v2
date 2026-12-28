@@ -54,6 +54,8 @@ DIMENSIONS: Mapping[str, Dimension] = {
     "product_id": Dimension(_D.REFERENCE, reference="asset_product"),
     "vendor_id": Dimension(_D.REFERENCE, reference="vendor"),
     "site_id": Dimension(_D.REFERENCE, reference="site"),
+    # BID-055: the department holding it (in rpt_assets_asset since 0264: no grant needed).
+    "department_id": Dimension(_D.REFERENCE, reference="department"),
     "acquired_on": Dimension(_D.DATETIME),  # age, by bucket
     "warranty_expires_on": Dimension(_D.DATETIME),  # warranty ending
     "created_at": Dimension(_D.DATETIME),

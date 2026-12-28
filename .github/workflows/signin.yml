@@ -81,15 +81,23 @@ jobs:
           (cd backend && nohup uv run python -m workers.outbox_relay > ../relay.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
           (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
-          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
+          # Both on 127.0.0.1: the tenant addresses (demo.localhost, ...) are pinned there in the
+          # Playwright container; `localhost` alone bound ::1 only in some runs (tenant-branding,
+          # ECONNREFUSED 127.0.0.1:5173, 12-27). `localhost` URLs still reach it (IPv4 fallback).
+          (cd frontend && nohup pnpm --filter @supportx/console dev --host 127.0.0.1 > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev --host 127.0.0.1 > ../portal.log 2>&1 &)
           for _ in $(seq 1 60); do
             curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
-              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
+              curl -fsS http://localhost:5174/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5173/api/v1/ready >/dev/null &&
+              curl -fsS http://127.0.0.1:5174/api/v1/ready >/dev/null && break
             sleep 2
           done
+          # Both names, so a wrong binding fails here with its address, not in a spec 20 min on.
           curl -fsS http://localhost:5173/api/v1/ready
           curl -fsS http://localhost:5174/api/v1/ready
+          curl -fsS http://127.0.0.1:5173/api/v1/ready
+          curl -fsS http://127.0.0.1:5174/api/v1/ready
       - name: Playwright (@signin journeys, in Chromium)
         if: ${{ steps.changes.outputs.run == 'true' }}
         timeout-minutes: 8
@@ -169,17 +177,24 @@ jobs:
         if: ${{ failure() }}
         run: |
           make dev-ps || true
+          # Which addresses the dev servers listen on (12-27: an IPv6-only bind refused 127.0.0.1).
+          ss -ltn '( sport = :5173 or sport = :5174 )' || true
           deploy/scripts/ci-log-lines.sh api.log relay.log consumers.log fanout.log console.log portal.log
           # Never Keycloak's log (client secrets, test passwords), never a log whole: the repo
           # and so its job logs are public (12-11). Warnings and errors only.
           docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
             --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
             | deploy/scripts/ci-log-lines.sh || true
-      - name: Upload Playwright report
-        if: ${{ always() && steps.changes.outputs.run == 'true' }}
+      # Failure screenshots only, 3 days (Haider 12-25, option A). The repo is public: a Playwright
+      # HTML report and its error-context hold every typed value (step titles `Fill "<value>"`,
+      # the page snapshot's text boxes), the test passwords included. For a full report, run the
+      # suite locally (`make e2e-signin`), where traces stay on.
+      - name: Upload failure screenshots (failure only, 3 days)
+        if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-signin
+          name: playwright-screens-signin
+          retention-days: 3
+          if-no-files-found: ignore
           path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/signin-results.json
+            frontend/e2e/test-results/**/*.png

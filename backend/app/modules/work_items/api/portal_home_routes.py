@@ -84,6 +84,11 @@ class PortalSummaryOut(BaseModel):
         "as a manager). The portal shows Approvals for it; never which rule matched."
     )
     decided_recently: int = Field(description="Approvals you decided in the last 30 days.")
+    due_soon: int = Field(
+        default=0,
+        description="Open incidents and service requests in your tabs' reach due within the "
+        "next 7 days (not those already late).",
+    )
 
 
 class PortalInboxOut(BaseModel):
@@ -167,6 +172,7 @@ async def portal_summary(session: TenantSession, subject: SignedIn) -> PortalSum
         tasks=found.tasks,
         may_approve=found.may_approve,
         decided_recently=found.decided_recently,
+        due_soon=found.due_soon,
         open_by_type=[
             PortalTypeCount(type=kind, status=s, count=n)
             for kind in TAB_TYPES

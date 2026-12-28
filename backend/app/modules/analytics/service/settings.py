@@ -28,7 +28,50 @@ if TYPE_CHECKING:
 MANAGE = "settings.manage"  # every area (WP-042 keeps it)
 CONFIGURE = "config.reports"
 WEEK_STARTS = ("monday", "sunday", "saturday")  # Saturday: 0235 (REQ-RPT-028 AC2)
-EDITABLE = ("week_start", "interactive_timeout_seconds", "export_link_days", "max_export_rows")
+EDITABLE = (
+    "week_start",
+    "interactive_timeout_seconds",
+    "export_link_days",
+    "max_export_rows",
+    "footer_text",
+)
+FOOTER_MAX = 200  # 0289's varchar(200)
+# Bidi embeddings, overrides and isolates (U+202A-202E, U+2066-2069): one could reverse the
+# printed line (lane A's #1113 review); the page orders the line by its own direction.
+_BIDI_CONTROLS = frozenset(chr(c) for c in (*range(0x202A, 0x202F), *range(0x2066, 0x206A)))
+
+
+def _not_printable(char: str) -> bool:
+    """C0 and C1 controls, DEL, and the bidi controls: never in a printed footer line."""
+    code = ord(char)
+    return code < 0x20 or 0x7F <= code <= 0x9F or char in _BIDI_CONTROLS  # noqa: PLR2004
+
+
+def _footer(value: Any) -> str | FieldError | None:  # noqa: ANN401 - one value of the patch
+    """The footer line as kept: plain text on one line, trimmed; empty is the shipped line.
+
+    Control characters (a newline, a tab) end the line it is printed on, so they are refused
+    rather than kept; the page also writes the text as a CSS string (template._css_string).
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if any(_not_printable(c) for c in text):
+        return FieldError(
+            field="body.footer_text",
+            code="report_footer_one_line",
+            message_key="errors.field.report_footer_one_line",
+        )
+    if len(text) > FOOTER_MAX:
+        return FieldError(
+            field="body.footer_text",
+            code="report_footer_too_long",
+            message_key="errors.field.report_footer_too_long",
+            params={"max": FOOTER_MAX},
+        )
+    return text
 
 
 @dataclass(frozen=True)
@@ -83,6 +126,13 @@ def _check(values: Mapping[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, value in values.items():
         if name not in EDITABLE:
+            continue
+        if name == "footer_text":
+            kept = _footer(value)
+            if isinstance(kept, FieldError):
+                errors.append(kept)
+            else:
+                out[name] = kept
             continue
         if name == "week_start":
             if value not in WEEK_STARTS:

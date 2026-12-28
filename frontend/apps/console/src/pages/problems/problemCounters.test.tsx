@@ -32,7 +32,7 @@ describe('REQ-PRB-074: problem counters', () => {
         },
         'GET /api/v1/problems/settings': { body: fakeIncidentCatalogue() },
         'GET /api/v1/problem-repeats/hits': { body: [] },
-        'GET /api/v1/problems/views': { body: [{ view: 'all_open', count: 1, capped: false }] },
+        'GET /api/v1/problems/views': { body: [{ view: 'open', count: 1, capped: false }] },
         'GET /api/v1/problems/counters': () => ({
           body: [
             counter('my_overdue', 2),
@@ -73,7 +73,7 @@ describe('REQ-PRB-074: problem counters', () => {
         },
         'GET /api/v1/problems/settings': { body: fakeIncidentCatalogue() },
         'GET /api/v1/problem-repeats/hits': { body: [] },
-        'GET /api/v1/problems/views': { body: [{ view: 'all_open', count: 1, capped: false }] },
+        'GET /api/v1/problems/views': { body: [{ view: 'open', count: 1, capped: false }] },
         'GET /api/v1/problems/counters': {
           body: [counter('my_overdue', 2), counter('unassigned_in_my_groups', 1)],
         },

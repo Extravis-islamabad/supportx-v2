@@ -43,6 +43,9 @@ export const en = {
     'Turned off for the whole organisation in Notification rules, so it is off for this group too.',
   'group_notifications.updated_warning':
     'Every update notifies the whole audience you choose (a burst of edits within ten minutes sends one message).',
+  'notice.approval_link.link_only':
+    'The link works once, for you only. You can decide from it without signing in.',
+  'notice.approval_link.sign_in': 'The link works once, for you only, after you sign in.',
   'notice.custom_field.seal_opening': 'Opening values',
   'notice.custom_field.seal_sealing': 'Sealing values',
   'notice.sign_in_secret.days_1': 'runs out within a day',
@@ -51,6 +54,9 @@ export const en = {
   'notice.sign_in_secret.expired': 'has run out',
   'notice.sign_in_secret.item_certificate': 'signing certificate',
   'notice.sign_in_secret.item_client_secret': 'client secret',
+  'notice.software_licence.days_30': '30 days',
+  'notice.software_licence.days_60': '60 days',
+  'notice.software_licence.days_7': '7 days',
   'notification.answers.answer': 'Answer',
   'notification.answers.question': 'Question',
   'notification.answers.someone': 'Someone',
@@ -78,6 +84,7 @@ export const en = {
   'notification_area.outgoing_mail': 'Outgoing mail',
   'notification_area.problem': 'Problems',
   'notification_area.problem_repeat': 'Problems',
+  'notification_area.purchase_order': 'Purchase orders',
   'notification_area.release': 'Releases',
   'notification_area.reminder': 'Reminders',
   'notification_area.report_schedule': 'Scheduled reports',
@@ -86,6 +93,7 @@ export const en = {
   'notification_area.service_account': 'Service accounts',
   'notification_area.service_request': 'Service requests',
   'notification_area.sign_in_secret': 'Sign-in certificates and secrets',
+  'notification_area.software_licence': 'Software licences',
   'notification_area.support_grant': 'Vendor support access',
   'notification_area.task': 'Tasks',
   'notification_area.verified_domain': 'Verified domains',
@@ -145,6 +153,8 @@ export const en = {
   'notification_event.cmdb_ci.state_changed': "A configuration item's state changed",
   'notification_event.connector.failing': 'Connector stopped working',
   'notification_event.connector.recovered': 'Connector works again',
+  'notification_event.contract.entitlement_low':
+    'A line of a contract you own or follow reached its alert',
   'notification_event.contract.renewal_due': 'A contract you own or follow is due for renewal',
   'notification_event.contract.renewed': 'A contract you own or follow was renewed',
   'notification_event.custom_field.seal_paused': "Sealing a sensitive field's values has paused",
@@ -202,6 +212,8 @@ export const en = {
   'notification_event.problem.target_warning': 'Problem target date close',
   'notification_event.problem.updated_in_group': 'Problem in a group updated',
   'notification_event.problem_repeat.detected': 'Repeated incidents found',
+  'notification_event.purchase_order.invoice_due':
+    'An invoice on a purchase order you requested is due soon',
   'notification_event.release.public_reply': 'Reply to the requester',
   'notification_event.reminder.due': 'Your reminder',
   'notification_event.report_schedule.recipients_skipped': 'A scheduled report left people out',
@@ -230,6 +242,7 @@ export const en = {
   'notification_event.service_request.withdrawn': 'Request withdrawn',
   'notification_event.service_request.workflow_waiting': "Request's workflow is waiting",
   'notification_event.sign_in_secret.expiring': 'A sign-in certificate or secret is running out',
+  'notification_event.software_licence.expiry_due': 'A software licence you own expires soon',
   'notification_event.support_grant.ended': 'Vendor support access ended',
   'notification_event.support_grant.extended': 'Vendor support access extended',
   'notification_event.support_grant.first_used': 'A support engineer signed in for the first time',
@@ -282,6 +295,7 @@ export const en = {
   'notification_recipient.holder': 'The person who holds it',
   'notification_recipient.implementer': 'Implementer',
   'notification_recipient.licence_admins': 'People who manage the licence',
+  'notification_recipient.licence_owner': 'Licence owner (else software managers)',
   'notification_recipient.line_manager': 'Line manager',
   'notification_recipient.linked_incident_technicians': 'Technicians of the linked incidents',
   'notification_recipient.loan_creator': 'The person who made the loan',
@@ -297,6 +311,7 @@ export const en = {
   'notification_recipient.owner': 'Article owner',
   'notification_recipient.owner_group': 'Owner group',
   'notification_recipient.previous_assignee': 'Previous technician',
+  'notification_recipient.purchase_order_requester': "The order's requester",
   'notification_recipient.requester': 'Requester',
   'notification_recipient.reviewer': 'Reviewer',
   'notification_recipient.rule_fixers': 'People who may delete and configure assets',
@@ -428,7 +443,7 @@ export const en = {
   'notification_template.change.approval_fallback.subject':
     'No approver: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.approval_requested.body':
-    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only.',
+    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
   'notification_template.change.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.change.approval_requested.subject':
@@ -568,6 +583,12 @@ export const en = {
     'Hello {{ recipient.name }},\n\n{{ record.title }} works again. Nothing else is needed.',
   'notification_template.connector.recovered.in_app': '{{ record.title }} works again',
   'notification_template.connector.recovered.subject': '{{ record.title }} works again',
+  'notification_template.contract.entitlement_low.body':
+    'Hello {{ recipient.name }},\n\n{{ contract_line.percent }}% of "{{ contract_line.description }}" on contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} is used this period.',
+  'notification_template.contract.entitlement_low.in_app':
+    '{{ contract_line.description }}: {{ contract_line.percent }}% used',
+  'notification_template.contract.entitlement_low.subject':
+    '{{ contract_line.percent }}% used: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
     'Hello {{ recipient.name }},\n\nThe contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} ends on {{ contract.ends_on }}, in {{ contract.days_left }} days. Renew it or let it end.',
   'notification_template.contract.renewal_due.in_app':
@@ -592,7 +613,7 @@ export const en = {
   'notification_template.incident.approval_rejected.subject':
     'Approval rejected: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.approval_requested.body':
-    'Hello {{ recipient.name }},\n\nIncident {{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only.',
+    'Hello {{ recipient.name }},\n\nIncident {{ record.display_id }} "{{ record.title }}" waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
   'notification_template.incident.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.incident.approval_requested.subject':
@@ -891,6 +912,12 @@ export const en = {
     '{{ incident.count }} similar incidents: {{ rule.name }}',
   'notification_template.problem_repeat.detected.subject':
     '{{ incident.count }} similar incidents: {{ rule.name }}',
+  'notification_template.purchase_order.invoice_due.body':
+    'Hello {{ recipient.name }},\n\nInvoice {{ invoice.number }} on purchase order {{ record.display_id }} "{{ record.title }}" is due on {{ invoice.due_on }}.',
+  'notification_template.purchase_order.invoice_due.in_app':
+    'Invoice {{ invoice.number }} due in {{ invoice.days_left }} days',
+  'notification_template.purchase_order.invoice_due.subject':
+    'Invoice due: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
     'Hello {{ recipient.name }},\n\n{{ conversation.author }} replied on {{ record.display_id }} "{{ record.title }}":\n\n{{ conversation.excerpt }}',
   'notification_template.release.public_reply.in_app':
@@ -973,7 +1000,7 @@ export const en = {
   'notification_template.service_request.approval_fallback.subject':
     'Approval waiting: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\n{{ service_request.answers }}\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
+    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\n{{ service_request.answers }}\n\nApprove or reject: {{ approval_link }}\n\n{{ approval_note }}',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -1044,6 +1071,12 @@ export const en = {
     '{{ record.title }}: the {{ notice.item }} {{ notice.left }} ({{ notice.expires }})',
   'notification_template.sign_in_secret.expiring.subject':
     'Single sign-on {{ record.title }}: the {{ notice.item }} {{ notice.left }}',
+  'notification_template.software_licence.expiry_due.body':
+    'Hello {{ recipient.name }},\n\nThe software licence {{ record.display_id }} for {{ record.title }} expires on {{ software_licence.expires_on }}, in {{ software_licence.days_left }}. Renew it or let it lapse.',
+  'notification_template.software_licence.expiry_due.in_app':
+    'Licence expires in {{ software_licence.days_left }}: {{ record.title }}',
+  'notification_template.software_licence.expiry_due.subject':
+    'Licence expires in {{ software_licence.days_left }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'Hello {{ recipient.name }},\n\nThe Extravis support access of {{ record.title }} has ended and their account is being removed. See what was done during it: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
@@ -1107,6 +1140,7 @@ export const en = {
   'notification_variable.actor.name': 'Changed by › Name',
   'notification_variable.approval.comment': 'Approval › Comment',
   'notification_variable.approval_link': 'Approval › Link',
+  'notification_variable.approval_note': 'Approval › Link note',
   'notification_variable.article.comment': 'Article › Reader’s comment',
   'notification_variable.article.expires_on': 'Article › Expiry date',
   'notification_variable.article.reason': 'Article › Reason',
@@ -1120,6 +1154,8 @@ export const en = {
   'notification_variable.contract.days_left': 'Contract › Days left',
   'notification_variable.contract.ends_on': 'Contract › Ends',
   'notification_variable.contract.vendor': 'Contract › Vendor',
+  'notification_variable.contract_line.description': 'Contract line › Description',
+  'notification_variable.contract_line.percent': 'Contract line › Percent used',
   'notification_variable.conversation.author': 'Reply or note › Author',
   'notification_variable.conversation.excerpt': 'Reply or note › Text',
   'notification_variable.custom_field.direction': 'Custom field › What was running',
@@ -1132,6 +1168,9 @@ export const en = {
   'notification_variable.holdings.assets': 'Holdings › Assets',
   'notification_variable.holdings.count': 'Holdings › Count',
   'notification_variable.incident.count': 'Number of incidents',
+  'notification_variable.invoice.days_left': 'Invoice › Days left',
+  'notification_variable.invoice.due_on': 'Invoice › Due',
+  'notification_variable.invoice.number': 'Invoice › Number',
   'notification_variable.licence.days_left': 'Licence › Days left',
   'notification_variable.licence.expires_at': 'Licence › Ends',
   'notification_variable.licence.limit': 'Licence › Limit',
@@ -1176,6 +1215,8 @@ export const en = {
   'notification_variable.sign_in_secret.provider': 'Single sign-on › Name',
   'notification_variable.site.name': 'Site',
   'notification_variable.sla.target': 'SLA › Target',
+  'notification_variable.software_licence.days_left': 'Licence › Days left',
+  'notification_variable.software_licence.expires_on': 'Licence › Expires',
   'notification_variable.stock.minimum': 'Stock › Minimum',
   'notification_variable.stock.quantity': 'Stock › Quantity',
   'notification_variable.support_grant.engineer': 'Vendor support › Engineer',

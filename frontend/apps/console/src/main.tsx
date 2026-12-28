@@ -1,3 +1,5 @@
+// WP-066: the console's first load carries every English label (its own set comes in S2b).
+import '@supportx/labels/full';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 

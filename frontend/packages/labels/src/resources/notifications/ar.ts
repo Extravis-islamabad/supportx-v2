@@ -45,6 +45,9 @@ export const ar: LabelResource = {
     'أُوقف للمؤسسة كلها في قواعد الإشعارات، لذا هو متوقف لهذه المجموعة أيضاً.',
   'group_notifications.updated_warning':
     'كل تحديث يُبلغ الجمهور الذي تختاره كاملاً (عدة تعديلات خلال عشر دقائق ترسل رسالة واحدة).',
+  'notice.approval_link.link_only':
+    'يعمل الرابط مرة واحدة ولك وحدك، ويمكنك اتخاذ القرار منه دون تسجيل الدخول.',
+  'notice.approval_link.sign_in': 'يعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notice.custom_field.seal_opening': 'فتح القيم',
   'notice.custom_field.seal_sealing': 'ختم القيم',
   'notice.sign_in_secret.days_1': 'تنتهي خلال يوم',
@@ -53,6 +56,9 @@ export const ar: LabelResource = {
   'notice.sign_in_secret.expired': 'انتهت',
   'notice.sign_in_secret.item_certificate': 'شهادة التوقيع',
   'notice.sign_in_secret.item_client_secret': 'سر العميل',
+  'notice.software_licence.days_30': '30 يومًا',
+  'notice.software_licence.days_60': '60 يومًا',
+  'notice.software_licence.days_7': '7 أيام',
   'notification.answers.answer': 'الإجابة',
   'notification.answers.question': 'السؤال',
   'notification.answers.someone': 'شخص ما',
@@ -88,6 +94,7 @@ export const ar: LabelResource = {
   'notification_area.outgoing_mail': 'البريد الصادر',
   'notification_area.problem': 'المشكلات',
   'notification_area.problem_repeat': 'المشكلات',
+  'notification_area.purchase_order': 'أوامر الشراء',
   'notification_area.release': 'الإصدارات',
   'notification_area.reminder': 'التذكيرات',
   'notification_area.report_schedule': 'التقارير المجدولة',
@@ -96,6 +103,7 @@ export const ar: LabelResource = {
   'notification_area.service_account': 'حسابات الخدمة',
   'notification_area.service_request': 'طلبات الخدمة',
   'notification_area.sign_in_secret': 'شهادات وأسرار تسجيل الدخول',
+  'notification_area.software_licence': 'تراخيص البرامج',
   'notification_area.support_grant': 'وصول دعم المورّد',
   'notification_area.task': 'المهام',
   'notification_area.verified_domain': 'النطاقات الموثّقة',
@@ -155,6 +163,7 @@ export const ar: LabelResource = {
   'notification_event.cmdb_ci.state_changed': 'تغيرت حالة عنصر تهيئة',
   'notification_event.connector.failing': 'توقف الموصل عن العمل',
   'notification_event.connector.recovered': 'عاد الموصل إلى العمل',
+  'notification_event.contract.entitlement_low': 'بلغ بند في عقد تملكه أو تتابعه حدّ التنبيه',
   'notification_event.contract.renewal_due': 'حان موعد تجديد عقد تملكه أو تتابعه',
   'notification_event.contract.renewed': 'جُدّد عقد تملكه أو تتابعه',
   'notification_event.custom_field.seal_paused': 'توقف ختم قيم حقل حساس',
@@ -212,6 +221,7 @@ export const ar: LabelResource = {
   'notification_event.problem.target_warning': 'اقترب الموعد المستهدف لمشكلة',
   'notification_event.problem.updated_in_group': 'تحديث مشكلة في مجموعة',
   'notification_event.problem_repeat.detected': 'وُجدت حوادث متكررة',
+  'notification_event.purchase_order.invoice_due': 'اقترب موعد استحقاق فاتورة على أمر شراء طلبته',
   'notification_event.release.public_reply': 'رد على مقدم الطلب',
   'notification_event.reminder.due': 'تذكيرك',
   'notification_event.report_schedule.recipients_skipped': 'تقرير مجدول استبعد أشخاصًا',
@@ -239,6 +249,7 @@ export const ar: LabelResource = {
   'notification_event.service_request.withdrawn': 'سحب الطلب',
   'notification_event.service_request.workflow_waiting': 'سير عمل الطلب بالانتظار',
   'notification_event.sign_in_secret.expiring': 'شهادة أو سر لتسجيل الدخول على وشك الانتهاء',
+  'notification_event.software_licence.expiry_due': 'ترخيص برنامج تملكه ينتهي قريبًا',
   'notification_event.support_grant.ended': 'انتهى وصول دعم المورّد',
   'notification_event.support_grant.extended': 'مُدّد وصول دعم المورّد',
   'notification_event.support_grant.first_used': 'سجّل مهندس دعم الدخول لأول مرة',
@@ -290,6 +301,7 @@ export const ar: LabelResource = {
   'notification_recipient.holder': 'الشخص الذي يحمله',
   'notification_recipient.implementer': 'المنفِّذ',
   'notification_recipient.licence_admins': 'من يديرون الترخيص',
+  'notification_recipient.licence_owner': 'مالك الترخيص (وإلا مديرو البرامج)',
   'notification_recipient.line_manager': 'المدير المباشر',
   'notification_recipient.linked_incident_technicians': 'فنيو الحوادث المرتبطة',
   'notification_recipient.loan_creator': 'من أنشأ الإعارة',
@@ -305,6 +317,7 @@ export const ar: LabelResource = {
   'notification_recipient.owner': 'مالك المقالة',
   'notification_recipient.owner_group': 'مجموعة المالك',
   'notification_recipient.previous_assignee': 'الفني السابق',
+  'notification_recipient.purchase_order_requester': 'مقدّم طلب الأمر',
   'notification_recipient.requester': 'مقدّم الطلب',
   'notification_recipient.reviewer': 'المراجِع',
   'notification_recipient.rule_fixers': 'من يمكنهم حذف الأصول وتهيئتها',
@@ -436,7 +449,7 @@ export const ar: LabelResource = {
   'notification_template.change.approval_fallback.subject':
     'لا موافِق: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nينتظر {{ record.display_id }} "{{ record.title }}" موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة، لك وحدك.',
+    'مرحبًا {{ recipient.name }}،\n\nينتظر {{ record.display_id }} "{{ record.title }}" موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notification_template.change.approval_requested.in_app':
     'ينتظر {{ record.display_id }} موافقتك: {{ record.title }}',
   'notification_template.change.approval_requested.subject':
@@ -573,6 +586,12 @@ export const ar: LabelResource = {
     'مرحبًا {{ recipient.name }}،\n\nعاد {{ record.title }} إلى العمل. لا حاجة إلى أي إجراء آخر.',
   'notification_template.connector.recovered.in_app': 'عاد {{ record.title }} إلى العمل',
   'notification_template.connector.recovered.subject': 'عاد {{ record.title }} إلى العمل',
+  'notification_template.contract.entitlement_low.body':
+    'مرحبًا {{ recipient.name }}،\n\nاستُخدم {{ contract_line.percent }}% من "{{ contract_line.description }}" في العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} خلال هذه الفترة.',
+  'notification_template.contract.entitlement_low.in_app':
+    '{{ contract_line.description }}: استُخدم {{ contract_line.percent }}%',
+  'notification_template.contract.entitlement_low.subject':
+    'استُخدم {{ contract_line.percent }}%: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
     'مرحبًا {{ recipient.name }}،\n\nينتهي العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} في {{ contract.ends_on }}، بعد {{ contract.days_left }} يومًا. جدّده أو اتركه ينتهي.',
   'notification_template.contract.renewal_due.in_app':
@@ -597,7 +616,7 @@ export const ar: LabelResource = {
   'notification_template.incident.approval_rejected.subject':
     'رُفضت الموافقة: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nالحادث {{ record.display_id }} «{{ record.title }}» بانتظار موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك.',
+    'مرحبًا {{ recipient.name }}،\n\nالحادث {{ record.display_id }} «{{ record.title }}» بانتظار موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notification_template.incident.approval_requested.in_app':
     '{{ record.display_id }} بانتظار موافقتك: {{ record.title }}',
   'notification_template.incident.approval_requested.subject':
@@ -896,6 +915,12 @@ export const ar: LabelResource = {
     '{{ incident.count }} حوادث متشابهة: {{ rule.name }}',
   'notification_template.problem_repeat.detected.subject':
     '{{ incident.count }} حوادث متشابهة: {{ rule.name }}',
+  'notification_template.purchase_order.invoice_due.body':
+    'مرحبًا {{ recipient.name }}،\n\nالفاتورة {{ invoice.number }} على أمر الشراء {{ record.display_id }} "{{ record.title }}" مستحقة في {{ invoice.due_on }}.',
+  'notification_template.purchase_order.invoice_due.in_app':
+    'الفاتورة {{ invoice.number }} مستحقة خلال {{ invoice.days_left }} يوم',
+  'notification_template.purchase_order.invoice_due.subject':
+    'فاتورة مستحقة: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
     'مرحبًا {{ recipient.name }}،\n\nردّ {{ conversation.author }} على {{ record.display_id }} «{{ record.title }}»:\n\n{{ conversation.excerpt }}',
   'notification_template.release.public_reply.in_app':
@@ -975,7 +1000,7 @@ export const ar: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'موافقة بالانتظار: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\n{{ service_request.answers }}\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
+    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\n{{ service_request.answers }}\n\nوافق أو ارفض: {{ approval_link }}\n\n{{ approval_note }}',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} بانتظار موافقتك: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -1046,6 +1071,12 @@ export const ar: LabelResource = {
     '{{ record.title }}: صلاحية {{ notice.item }} {{ notice.left }} ({{ notice.expires }})',
   'notification_template.sign_in_secret.expiring.subject':
     'تسجيل الدخول الموحّد {{ record.title }}: صلاحية {{ notice.item }} {{ notice.left }}',
+  'notification_template.software_licence.expiry_due.body':
+    'مرحبًا {{ recipient.name }}،\n\nينتهي ترخيص البرنامج {{ record.display_id }} لـ {{ record.title }} في {{ software_licence.expires_on }}، بعد {{ software_licence.days_left }}. جدّده أو اتركه ينتهي.',
+  'notification_template.software_licence.expiry_due.in_app':
+    'ينتهي الترخيص بعد {{ software_licence.days_left }}: {{ record.title }}',
+  'notification_template.software_licence.expiry_due.subject':
+    'ينتهي الترخيص بعد {{ software_licence.days_left }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'مرحبًا {{ recipient.name }}،\n\nانتهى وصول دعم Extravis لـ {{ record.title }} ويجري حذف حسابه. اطّلع على ما أُنجز خلاله: {{ record.link }}',
   'notification_template.support_grant.ended.in_app': 'انتهى وصول الدعم لـ {{ record.title }}',
@@ -1102,6 +1133,7 @@ export const ar: LabelResource = {
   'notification_variable.actor.name': 'غيّره › الاسم',
   'notification_variable.approval.comment': 'تعليق الموافِق',
   'notification_variable.approval_link': 'الموافقة › الرابط',
+  'notification_variable.approval_note': 'الموافقة › ملاحظة الرابط',
   'notification_variable.article.comment': 'المقالة › تعليق القارئ',
   'notification_variable.article.expires_on': 'المقالة › تاريخ انتهاء الصلاحية',
   'notification_variable.article.reason': 'المقالة › السبب',
@@ -1115,6 +1147,8 @@ export const ar: LabelResource = {
   'notification_variable.contract.days_left': 'العقد › الأيام المتبقية',
   'notification_variable.contract.ends_on': 'العقد › ينتهي',
   'notification_variable.contract.vendor': 'العقد › المورّد',
+  'notification_variable.contract_line.description': 'بند العقد › الوصف',
+  'notification_variable.contract_line.percent': 'بند العقد › النسبة المستخدمة',
   'notification_variable.conversation.author': 'الرد أو الملاحظة › الكاتب',
   'notification_variable.conversation.excerpt': 'الرد أو الملاحظة › النص',
   'notification_variable.custom_field.direction': 'الحقل المخصص › ما كان قيد التشغيل',
@@ -1127,6 +1161,9 @@ export const ar: LabelResource = {
   'notification_variable.holdings.assets': 'العهدة › الأصول',
   'notification_variable.holdings.count': 'العهدة › العدد',
   'notification_variable.incident.count': 'عدد الحوادث',
+  'notification_variable.invoice.days_left': 'الفاتورة › الأيام المتبقية',
+  'notification_variable.invoice.due_on': 'الفاتورة › تاريخ الاستحقاق',
+  'notification_variable.invoice.number': 'الفاتورة › الرقم',
   'notification_variable.licence.days_left': 'الترخيص › الأيام المتبقية',
   'notification_variable.licence.expires_at': 'الترخيص › ينتهي في',
   'notification_variable.licence.limit': 'الترخيص › الحد',
@@ -1171,6 +1208,8 @@ export const ar: LabelResource = {
   'notification_variable.sign_in_secret.provider': 'تسجيل الدخول الموحّد › الاسم',
   'notification_variable.site.name': 'الموقع',
   'notification_variable.sla.target': 'اتفاقية مستوى الخدمة › الهدف',
+  'notification_variable.software_licence.days_left': 'الترخيص › الأيام المتبقية',
+  'notification_variable.software_licence.expires_on': 'الترخيص › ينتهي',
   'notification_variable.stock.minimum': 'المخزون › الحد الأدنى',
   'notification_variable.stock.quantity': 'المخزون › الكمية',
   'notification_variable.support_grant.engineer': 'دعم المورّد › المهندس',

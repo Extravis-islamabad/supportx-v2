@@ -164,8 +164,12 @@ services:
       SUPPORTX_BRANDING_URL: http://localhost:5173/api/v1/public/branding
       # "Forgot password?" on the sign-in page leads here (WP-039, D-099).
       SUPPORTX_PASSWORD_RESET_URL: http://localhost:5174/password-reset
+      # D-250: the installation's trusted CA certificates (LDAPS to a directory signed by an
+      # internal CA). `make keycloak-trust-apply` writes them into ./trust and restarts Keycloak.
+      KC_TRUSTSTORE_PATHS: /opt/keycloak/conf/truststores
     volumes:
       - ../helm/supportx/files/keycloak/dev:/opt/keycloak/data/import:ro
+      - ./trust:/opt/keycloak/conf/truststores:ro
       # SupportX login theme (branding.md); start-dev does not cache themes, edits show at once.
       - ../helm/supportx/files/keycloak/themes/supportx:/opt/keycloak/themes/supportx:ro
       # The breached-password list the password policy names (REQ-SEC-005, D-089 D2).

@@ -6,6 +6,7 @@ import {
   useReportEntity,
   useSlaBreachReasons,
   useStructure,
+  useTenantSettings,
   useUsers,
   type CustomField,
   type ReportField,
@@ -32,6 +33,12 @@ const UNASSIGNED_FIELDS = new Set(['technician_id', 'group_id']);
 // Words for everything a report shows (rule d): grouping values (codes, admin values, records
 // by name, date buckets), field names and measure values. Report results carry codes and ids;
 // the names come from the lists the console already has, so no code ever reaches the screen.
+
+// The empty group of a field that reads better in its own words than "Not set" (BID-055).
+const NOT_SET_BY_FIELD: Readonly<Record<string, string>> = {
+  department_id: 'reports.not_set_department',
+  cost_centre_id: 'reports.not_set_cost_centre',
+};
 
 /**
  * The label of a shipped field: the record's own field name where it has one, otherwise the
@@ -122,7 +129,17 @@ export function drillable(listPath: string): boolean {
 }
 
 /** The fields a report on `entity` offers: the shared ones, the type's own, custom fields. */
+// Sources that are not work items (VMQA-76): the server lists each one's own fields for the
+// viewer (money only with the right to see it), so every field it lists is offered.
+const OWN_FIELD_SOURCES: ReadonlySet<string> = new Set([
+  'asset',
+  'cmdb_ci',
+  'cmdb_relationship',
+  'consumable_stock', // VMQA-87: stock levels
+]);
+
 export function reportFieldOffered(entity: string | undefined, name: string): boolean {
+  if (OWN_FIELD_SOURCES.has(entity ?? '')) return true;
   return (
     // Survey results and worklogs have their own fields only, never the records'.
     (!(entity ?? '').startsWith('survey_') &&
@@ -149,7 +166,7 @@ export interface ReportWords {
   key: (group: ReportGroup, key: unknown) => string;
   /** A measure's name and help text. */
   measure: (entity: string, code: string) => { name: string; help: string };
-  /** A value in the measure's unit (count, duration, percent, number), in the UI language. */
+  /** A value in the measure's unit (count, duration, percent, number, money), in the UI language. */
   value: (measure: Pick<ReportMeasure, 'unit'>, value: number | null | undefined) => string;
   /**
    * The values a filter on `field` offers, named; undefined when the field has no fixed list
@@ -211,6 +228,14 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
   const customFields = custom.data ?? [];
   const number = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(intlLocale, { style: 'percent', maximumFractionDigits: 1 });
+  // VMQA-77: money reads as its code and amount, "PKR 391,720" (D-251): thousands separators,
+  // decimals only when the amount has them, never a symbol; isolated so right to left keeps
+  // the code and the number together.
+  const currency = useTenantSettings().data?.base_currency;
+  const moneyText = (value: number) => {
+    const amount = moneyAmount(intlLocale, currency, value);
+    return currency ? `\u2068${currency} ${amount}\u2069` : amount;
+  };
 
   const named = (rows: { id: string; name: string }[] | undefined, id: string) =>
     rows?.find((row) => row.id === id)?.name;
@@ -290,11 +315,15 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
   };
 
   const key = (group: ReportGroup, value: unknown): string => {
-    // A-02 (Haider 12-17): nobody on it reads "Unassigned" (the empty technician or group
-    // bucket), never "Not set"; only the words change, the bucket's own value (null) still
-    // drives its drill-down (lane A).
-    if (value === null || value === undefined || value === '')
-      return UNASSIGNED_FIELDS.has(group.field) ? t('work_item.unassigned') : t('reports.not_set');
+    if (value === null || value === undefined || value === '') {
+      // A-02 (Haider 12-17): nobody on it reads "Unassigned" (the empty technician or group
+      // bucket), never "Not set"; only the words change, the bucket's own value (null) still
+      // drives its drill-down (lane A). BID-055: an asset with no department or cost centre
+      // says so in its own words.
+      if (UNASSIGNED_FIELDS.has(group.field)) return t('work_item.unassigned');
+      const own = NOT_SET_BY_FIELD[group.field];
+      return t(own ?? 'reports.not_set');
+    }
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     if (group.kind === 'datetime') return bucket(group, text);
     if (group.kind === 'code') return t(`${group.label_prefix ?? group.field}.${text}`);
@@ -334,7 +363,10 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
       if (found.figure === 'earliest') return t('reports.related_earliest', { relation, field });
       return t('reports.related_field', { relation, field });
     }
-    return t(fieldLabelKey(name));
+    // VMQA-76 (rule d): a field with no label (a saved report's old field, say) never shows
+    // its code.
+    const key = fieldLabelKey(name);
+    return i18n.exists(key, { lng: 'en' }) ? t(key) : t('reports.unknown_value');
   };
 
   const duration = (seconds: number): string => {
@@ -342,8 +374,17 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor((minutes % 1440) / 60);
     const rest = minutes % 60;
-    if (days > 0) return t('reports.duration_days', { days, hours });
-    if (hours > 0) return t('reports.duration_hours', { hours, minutes: rest });
+    // VMQA-55: no zero trailing unit ("12 d", never "12 d 0 h"); the PDF writes the same.
+    if (days > 0) {
+      return hours > 0
+        ? t('reports.duration_days', { days, hours })
+        : t('reports.duration_days_only', { days });
+    }
+    if (hours > 0) {
+      return rest > 0
+        ? t('reports.duration_hours', { hours, minutes: rest })
+        : t('reports.duration_hours_only', { hours });
+    }
     return t('reports.duration_minutes', { minutes: rest });
   };
 
@@ -385,6 +426,8 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
           return duration(value);
         case 'percent':
           return percent.format(value / 100);
+        case 'money':
+          return moneyText(value);
         default:
           return number.format(value);
       }
@@ -392,6 +435,39 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
     ready: !groups.isLoading && !sites.isLoading && !categories.isLoading && !users.isLoading,
     customFields,
   };
+}
+
+// D-251 rule 2: currencies written without decimals in practice (PKR), beside those ISO gives
+// no minor unit (Intl knows them: JPY, KRW, …). Replaced by VMQA-60's one money helper.
+const WHOLE_CURRENCIES = new Set(['PKR']);
+
+/**
+ * An amount as D-251 writes it: thousands separators; no decimals for a currency used without
+ * them; otherwise exactly two, and only when the amount has a fraction ("1,350", "1,350.50").
+ */
+export function moneyAmount(locale: string, currency: string | undefined, value: number): string {
+  const isoDigits =
+    currency === undefined
+      ? 2
+      : (() => {
+          try {
+            return (
+              new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+                .maximumFractionDigits ?? 2
+            );
+          } catch {
+            return 2; // a code the browser doesn't know: as most currencies
+          }
+        })();
+  const whole =
+    (currency !== undefined && WHOLE_CURRENCIES.has(currency)) ||
+    isoDigits === 0 ||
+    Number.isInteger(Math.round(value * 100) / 100);
+  const digits = whole ? 0 : 2;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 /** A count as a share of the total, one decimal place; a dash when there is no share to give. */

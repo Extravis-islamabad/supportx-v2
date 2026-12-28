@@ -1,4 +1,14 @@
-import { DatePicker, Flex, Form, Input, InputNumber, Select, TreeSelect } from 'antd';
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  TreeSelect,
+} from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -8,6 +18,7 @@ import {
   useAssetProducts,
   useAssetProductTypes,
   useCustomFields,
+  useTenantSettings,
   useUnits,
   useVendors,
 } from '@supportx/api-client';
@@ -86,6 +97,10 @@ export function AssetFields({
     current.data === undefined;
   const mayConfigure = access.can('config.assets') || access.can('settings.manage');
   const seesMoney = access.can('assets.view_financials');
+  // D-253: an asset is priced in the tenant's base currency, never another (totals add up).
+  const base = useTenantSettings().data?.base_currency;
+  const otherCurrency =
+    base !== undefined && draft.currency !== '' && draft.currency.toUpperCase() !== base;
   const vendorChoices = (vendors.data?.pages.flatMap((p) => p.items) ?? [])
     .filter((v) => v.is_active || v.id === draft.vendor_id)
     .map((v) => ({ value: v.id, label: v.name }));
@@ -239,19 +254,44 @@ export function AssetFields({
         {/* D-157: the price and tax are money: only people who may see it set them. */}
         {seesMoney && amount('purchase_price')}
         {seesMoney && amount('purchase_tax')}
-        <Form.Item label={t('assets.admin.currency')} htmlFor="asset-currency">
+        <Form.Item
+          label={t('assets.admin.currency')}
+          htmlFor="asset-currency"
+          extra={t('assets.admin.currency_base_help')}
+        >
+          {/* D-253: the base currency, shown, never typed. */}
           <Input
             id="asset-currency"
             dir="ltr"
-            count={lengthLimit(3)}
-            value={draft.currency}
-            onChange={(event) => {
-              set({ currency: event.target.value.toUpperCase() });
-            }}
+            readOnly
+            value={draft.currency !== '' ? draft.currency : (base ?? '')}
             style={{ width: 96 }}
+            data-testid="asset-currency"
           />
         </Form.Item>
       </Flex>
+      {otherCurrency && (
+        // An asset priced before D-253 in another currency: say so, and offer the base one.
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBlockEnd: 16 }}
+          message={t('assets.admin.currency_other', { currency: draft.currency, base })}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                // The old amount was in another currency: never relabel it, enter it again.
+                set({ currency: base, purchase_price: null, purchase_tax: null });
+              }}
+              data-testid="asset-currency-use-base"
+            >
+              {t('assets.admin.currency_use_base', { base })}
+            </Button>
+          }
+          data-testid="asset-currency-other"
+        />
+      )}
       <Flex gap={16} wrap>
         {day('acquired_on')}
         {day('warranty_expires_on')}

@@ -34,6 +34,7 @@ from app.modules.identity_access.bff.cookies import (
     set_login_cookie,
     set_session_cookie,
 )
+from app.modules.identity_access.domain import quick_sign_in as quick
 from app.modules.identity_access.domain.identity import (
     DEFAULT_TEXT_SCALE,
     Digits,
@@ -301,6 +302,11 @@ class MeResponse(BaseModel):
     mfa_due_at: datetime | None = Field(
         default=None,
         description="MFA is required here and not set up yet: set it up by then (a reminder).",
+    )
+    demo_session: bool = Field(
+        default=False,
+        description="D-245: signed in through the dev-only quick sign-in (a QA tenant's demo "
+        "persona); the console and portal show a Demo session tag.",
     )
     preview: MePreviewOut | None = Field(
         default=None,
@@ -845,6 +851,8 @@ async def _refuse_requester_only(
 async def _describe(request: Request, session: Session) -> MeResponse:
     """Session summary plus the user's SupportX roles and effective permissions."""
     described = AuthService.describe(session)
+    # D-245: a session the quick sign-in's own client issued is a demo persona's, shown as such.
+    described["demo_session"] = session.oidc_client == quick.QUICK_SIGN_IN_CLIENT
     auth: AuthService | None = getattr(request.app.state, "auth", None)
     if auth is not None:  # this session's own limit (its tenant's, when it began; REQ-SEC-029)
         idle, _ = session.limits(idle=auth.idle, absolute=auth.absolute)

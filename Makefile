@@ -2,11 +2,11 @@
 .DEFAULT_GOAL := help
 .PHONY: notices installer-test bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
-	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed bank-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
+	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed bank-seed dev-quick-sign-in qa-tenants catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
 	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test frontend-test-console frontend-test-others \
-	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
+	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync keycloak-trust-apply sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
 	deploy-dev cluster-test cluster-tls-check encryption-check cluster-e2e cluster-down
 
 BACKEND := cd backend &&
@@ -127,7 +127,16 @@ keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the 
 	SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET="$$(env_value KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET)" \
 	uv run python -m tooling.keycloak_dev_sync
 	@$(MAKE) --no-print-directory showcase-seed
+	@$(MAKE) --no-print-directory qa-tenants
 	@echo "Restart the API (make backend-dev), then open http://localhost:5173/dev/sign-in"
+
+qa-tenants: ## DEV ONLY: the demo tenants become QA tenants (by ID) with their quick sign-in on, audited (D-245)
+	@ids="$$(cd backend && uv run python -m tooling.qa_tenants $(TENANTS))" && \
+	test -n "$$ids" && \
+	if grep -q '^SUPPORTX_QA_TENANT_IDS=' backend/.env; then \
+	  sed -i.bak "s|^SUPPORTX_QA_TENANT_IDS=.*|SUPPORTX_QA_TENANT_IDS=$$ids|" backend/.env && rm -f backend/.env.bak; \
+	else echo "SUPPORTX_QA_TENANT_IDS=$$ids" >> backend/.env; fi && \
+	echo "qa-tenants: SUPPORTX_QA_TENANT_IDS set in backend/.env"
 
 custom-field-indexes: ## One index pass now, as the index worker does (CONCURRENTLY; D-088)
 	$(BACKEND) uv run python -m tooling.custom_field_indexes
@@ -240,8 +249,9 @@ e2e-signin: ## The @signin journeys only (sign-in, MFA, confirm identity, SSO), 
 build: generated-frontend ## Production builds of the console and portal
 	$(FRONTEND) pnpm build
 
-bundle-budget: ## The portal's first-load budget (REQ-PRT-023); run after `make build`
+bundle-budget: ## The portal's and the console's first-load budgets (REQ-PRT-023, WP-066); run after `make build`
 	cd backend && uv run python -m tooling.bundle_budget ../frontend/apps/portal/dist portal
+	cd backend && uv run python -m tooling.bundle_budget ../frontend/apps/console/dist console
 
 precommit: ## Run every pre-commit hook against all files (as CI does)
 	uv run --project backend pre-commit run --all-files --show-diff-on-failure
@@ -372,6 +382,11 @@ mobile-test: generated-frontend
 $(DEV_ENV):
 	@echo "deploy/compose/.env is missing; run 'make dev-init' first." && exit 1
 
+keycloak-trust-apply: ## DEV ONLY: the trusted CA certificates (D-250) into the local Keycloak's trust store, then restart it (about a minute with no new sign-ins)
+	@cd backend && uv run python -m workers.trusted_certificates bundle < /dev/null \
+		| uv run python -c 'import json, pathlib, sys; pem = json.load(sys.stdin)["pem"]; f = pathlib.Path("../$(DEV_DIR)/trust/trusted-cas.pem"); f.write_text(pem) if pem else f.unlink(missing_ok=True); print("trust store:", pem.count("BEGIN CERTIFICATE"), "certificate(s)")'
+	$(COMPOSE) restart keycloak
+
 dev-init: ## Create deploy/compose/.env with random dev secrets (never overwrites it)
 	@bash $(DEV_DIR)/scripts/dev-init.sh
 
@@ -486,6 +501,7 @@ installer-test: ## The offline installer and the release scripts (WP-014c): ruff
 		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py \
 		deploy/installer/install_steps.py deploy/installer/install_cluster.py \
 		deploy/installer/install_licence.py deploy/installer/tests/test_install.py \
+		deploy/installer/install_trust.py deploy/installer/tests/test_trust.py \
 		deploy/installer/support_bundle.py deploy/installer/tests/test_support_bundle.py \
 		deploy/installer/tests/test_build_bundle.py deploy/installer/tests/test_release_scripts.py \
 		deploy/release/build_bundle.py deploy/release/install_licence_core.py \

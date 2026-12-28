@@ -16,6 +16,9 @@ D-100 D8 conditions, the same for every caller:
 - Worker image only: nothing in a request renders a PDF.
 """
 
+import base64
+import binascii
+import io
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -64,6 +67,54 @@ def available() -> bool:
     return True
 
 
+INLINE_IMAGE_TYPES = ("image/png", "image/jpeg")  # never SVG: it can point elsewhere
+INLINE_IMAGE_MAX = 2 * 1024 * 1024
+
+
+MAGIC = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+INLINE_IMAGE_MAX_PIXELS = 4096 * 4096  # a small file can declare a huge canvas (lane B, #1090)
+
+
+def inline_image(url: str) -> tuple[str, bytes] | None:
+    """A base64 PNG or JPEG data: URI's (type, bytes), or None (anything else stays refused).
+
+    The bytes must be the type they claim (magic bytes) and of a sane canvas (header read only).
+    """
+    for kind in INLINE_IMAGE_TYPES:
+        prefix = f"data:{kind};base64,"
+        if not url.startswith(prefix):
+            continue
+        try:
+            body = base64.b64decode(url[len(prefix) :], validate=True)
+        except (binascii.Error, ValueError):
+            return None
+        if len(body) > INLINE_IMAGE_MAX or not body.startswith(MAGIC[kind]):
+            return None
+        return (kind, body) if _sane_canvas(body) else None
+    return None
+
+
+def _sane_canvas(body: bytes) -> bool:
+    """The image's declared size is within the cap; read from its header, never decoded."""
+    from PIL import Image, UnidentifiedImageError  # noqa: PLC0415 - only when a logo is inlined
+
+    try:
+        with Image.open(io.BytesIO(body)) as image:
+            width, height = image.size
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return False
+    return 0 < width * height <= INLINE_IMAGE_MAX_PIXELS
+
+
+SUPPORTX_MARK = Path(__file__).with_name("brand") / "supportx-mark.png"
+
+
+@cache
+def supportx_mark() -> str:
+    """The small SupportX logo for a page's header (VMQA-55), as an inlined PNG data: URI."""
+    return "data:image/png;base64," + base64.b64encode(SUPPORTX_MARK.read_bytes()).decode()
+
+
 @cache
 def _fetcher_class() -> type:
     from weasyprint.urls import URLFetcher, URLFetcherResponse  # noqa: PLC0415 - worker image only
@@ -83,6 +134,9 @@ def _fetcher_class() -> type:
                 return URLFetcherResponse(
                     url, body=font.read_bytes(), headers={"Content-Type": "font/ttf"}
                 )
+            image = inline_image(url)
+            if image is not None:  # VMQA-55: the tenant's logo, inlined; nothing is fetched
+                return URLFetcherResponse(url, body=image[1], headers={"Content-Type": image[0]})
             self.refused.append(url)
             msg = "resource refused"
             raise RefusedURL(msg)

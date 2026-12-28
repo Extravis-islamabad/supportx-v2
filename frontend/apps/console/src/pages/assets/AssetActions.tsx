@@ -60,6 +60,12 @@ export function MoveAssetDialog({
   };
   const chosen = moves.data?.find((m) => m.to_state_id === target);
   const needsReason = chosen?.reason_required === true;
+  // VMQA-34: "in use" with no person or department holding it reads as used by no one. The move
+  // stays allowed (a fitted part, or the holder set next), but the dialog says so first.
+  const unheld =
+    states.data?.find((s) => s.id === target)?.category === 'in_use' &&
+    (asset.owner_user_id ?? null) === null &&
+    (asset.department_id ?? null) === null;
   const reasonMissing = needsReason && reason.trim() === '';
   const close = () => {
     setTarget(undefined);
@@ -126,6 +132,15 @@ export function MoveAssetDialog({
               }))}
             />
           </Form.Item>
+          {unheld && (
+            <Alert
+              type="warning"
+              showIcon
+              message={t('assets.move.no_holder')}
+              style={{ marginBottom: 12 }}
+              data-testid="asset-move-no-holder"
+            />
+          )}
           <Form.Item
             label={t('assets.move.reason')}
             required={needsReason}

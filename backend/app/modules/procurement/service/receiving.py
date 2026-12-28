@@ -38,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.modules.identity_access import Subject, user_names
 from app.modules.organization import existing_unit_ids, site_names
+from app.modules.procurement.domain import invoices as invoice_rules
 from app.modules.procurement.domain import purchase_orders as rules
 from app.modules.procurement.domain import receiving
 from app.modules.procurement.domain.purchase_orders import Line, PoLineKind, PoStatus
@@ -50,6 +51,7 @@ from app.modules.procurement.infra.models import (
     PurchaseOrderLine,
 )
 from app.modules.procurement.service import approvals_port
+from app.modules.procurement.service import invoices as invoice_service
 from app.modules.procurement.service import purchase_orders as orders
 from app.modules.procurement.service.receivers import (
     AssetReceipt,
@@ -235,6 +237,11 @@ async def receive(  # noqa: PLR0913 - the order, the delivery and the context, e
     status = rules.received_status(
         [Line(r.quantity, r.unit_cost, r.received_quantity) for r in lines.values()]
     )
+    # An order invoiced while partly received goes straight on to invoice_received when the
+    # last goods arrive (PUR-011 AC1), never resting at received with a live invoice.
+    status = invoice_rules.status_after(
+        status, live_invoices=await invoice_service.live_invoice_count(session, order.id)
+    )
     if status.value != order.status:
         changes.append(Change("status", order.status, status.value))
         order.status = status.value
@@ -409,6 +416,7 @@ class ReceivableLine:
     item_text: str
     quantity: int
     received_quantity: int
+    makes_records: bool  # VMQA-62: a free-text line is counted only
 
     @property
     def open(self) -> int:
@@ -466,6 +474,7 @@ async def _receivable_rows(
                 item_text=line.item_text,
                 quantity=line.quantity,
                 received_quantity=line.received_quantity,
+                makes_records=receiving.makes_records(PoLineKind(line.kind), line.product_id),
             )
         )
     vendors = await vendor_names(session, [r.vendor_id for r in rows])
