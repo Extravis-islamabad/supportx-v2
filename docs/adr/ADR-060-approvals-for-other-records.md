@@ -36,7 +36,8 @@
    Kinds are codes (`purchase_order`, `asset_disposal`), each registered by its module.
 3. **Decisions return by event.** When a subject's approval completes (approved, rejected,
    cancelled), the engine writes `work_items.approval.decided` (subject kind and ID, the outcome,
-   the round, and its own event ID for idempotent consumers) to the outbox in the deciding
+   the round, `decided_by`: the person whose vote completed it, null when no vote did, e.g. a
+   cancel; and its own event ID for idempotent consumers) to the outbox in the deciding
    transaction; the owning module consumes it
    idempotently and moves its record. No call back into another module's internals.
 4. **The same for every kind:** the approvals inbox and its counts, mail replies (D-128 links),

@@ -466,3 +466,145 @@ async def test_a_refused_link_decision_on_a_money_row_is_audited(world: World) -
     )
     assert "action_link_revoked" in {r["reason_code"] for r in audit}
     assert [r["state"] for r in await _rows(world, a, own)] == ["pending"]
+
+
+# --- the decided event's decider (decided_by) ---------------------------------------------------
+
+
+async def _deciders(world: World, org: Org, subject: ApprovalSubject) -> list[tuple[str, Any]]:
+    """(outcome, decided_by) of each decided event of the subject, oldest first."""
+    return [(e["outcome"], e.get("decided_by")) for e in await _decided_events(world, org, subject)]
+
+
+async def _by_approver(world: World, org: Org, subject: ApprovalSubject) -> dict[Any, Any]:
+    return {r["approver_id"]: r for r in await _rows(world, org, subject)}
+
+
+async def test_decided_by_under_all_is_the_last_approval_or_the_rejection(world: World) -> None:
+    a = world.a
+    await _end_delegations(world, a)
+    every = _subject(a, PLAIN)
+    await _request(world, a, every, StageSpec((a.tech_a, a.tech_b), LevelRule.ALL))
+    by = await _by_approver(world, a, every)
+    assert (await _decide(world, a, a.tech_a, by[a.tech_a])).status_code == 200
+    assert await _deciders(world, a, every) == []  # one more to go
+    assert (await _decide(world, a, a.tech_b, by[a.tech_b])).status_code == 200
+    assert await _deciders(world, a, every) == [("approved", str(a.tech_b))]
+    # One rejection ends an `all` stage: the rejecter decided it.
+    refused = _subject(a, PLAIN)
+    await _request(world, a, refused, StageSpec((a.tech_a, a.tech_b, a.tech_c), LevelRule.ALL))
+    by = await _by_approver(world, a, refused)
+    assert (await _decide(world, a, a.tech_a, by[a.tech_a])).status_code == 200
+    rejected = await _decide(world, a, a.tech_b, by[a.tech_b], "reject", comment="No")
+    assert rejected.status_code == 200, rejected.text
+    assert await _deciders(world, a, refused) == [("rejected", str(a.tech_b))]
+
+
+async def test_decided_by_under_any_is_the_first_vote_either_way(world: World) -> None:
+    a = world.a
+    await _end_delegations(world, a)
+    approved = _subject(a, PLAIN)
+    await _request(world, a, approved, StageSpec((a.tech_a, a.tech_b)))
+    by = await _by_approver(world, a, approved)
+    assert (await _decide(world, a, a.tech_b, by[a.tech_b])).status_code == 200
+    assert await _deciders(world, a, approved) == [("approved", str(a.tech_b))]
+    rejected = _subject(a, PLAIN)
+    await _request(world, a, rejected, StageSpec((a.tech_a, a.tech_b)))
+    by = await _by_approver(world, a, rejected)
+    done = await _decide(world, a, a.tech_a, by[a.tech_a], "reject", comment="No")
+    assert done.status_code == 200, done.text
+    assert await _deciders(world, a, rejected) == [("rejected", str(a.tech_a))]
+
+
+async def test_decided_by_under_majority_reached_unreachable_and_split(world: World) -> None:
+    """The vote reaching the majority, or making it unreachable. Other kinds have no tie chair
+    (D-146 is not offered to them): an exact split rejects, decided by the vote making it."""
+    a = world.a
+    await _end_delegations(world, a)
+    reached = _subject(a, PLAIN)
+    await _request(world, a, reached, StageSpec((a.lead, a.tech_c, a.tech_a), LevelRule.MAJORITY))
+    by = await _by_approver(world, a, reached)
+    await _decide(world, a, a.lead, by[a.lead])
+    await _decide(world, a, a.tech_c, by[a.tech_c], "reject", comment="No")
+    assert await _deciders(world, a, reached) == []  # 1-1 of 3: still open
+    assert (await _decide(world, a, a.tech_a, by[a.tech_a])).status_code == 200
+    assert await _deciders(world, a, reached) == [("approved", str(a.tech_a))]
+    unreachable = _subject(a, PLAIN)
+    await _request(
+        world, a, unreachable, StageSpec((a.lead, a.tech_c, a.tech_a), LevelRule.MAJORITY)
+    )
+    by = await _by_approver(world, a, unreachable)
+    await _decide(world, a, a.lead, by[a.lead], "reject", comment="No")
+    await _decide(world, a, a.tech_c, by[a.tech_c], "reject", comment="No")
+    assert await _deciders(world, a, unreachable) == [("rejected", str(a.tech_c))]
+    split = _subject(a, PLAIN)
+    four = (a.tech_a, a.tech_b, a.tech_c, a.lead)
+    await _request(world, a, split, StageSpec(four, LevelRule.MAJORITY))
+    by = await _by_approver(world, a, split)
+    await _decide(world, a, a.tech_a, by[a.tech_a])
+    await _decide(world, a, a.tech_b, by[a.tech_b])
+    await _decide(world, a, a.tech_c, by[a.tech_c], "reject", comment="No")
+    assert await _deciders(world, a, split) == []  # 2-1, one to go: a majority still possible
+    await _decide(world, a, a.lead, by[a.lead], "reject", comment="No")
+    assert await _deciders(world, a, split) == [("rejected", str(a.lead))]  # 2-2 rejects
+
+
+async def test_decided_by_is_the_last_stages_vote_the_admin_or_none_for_a_cancel(
+    world: World,
+) -> None:
+    a = world.a
+    await _end_delegations(world, a)
+    staged = _subject(a, PLAIN)
+    await _request(world, a, staged, StageSpec((a.tech_a,)), StageSpec((a.tech_b,)))
+    [first] = await _rows(world, a, staged)
+    assert (await _decide(world, a, a.tech_a, first)).status_code == 200
+    assert await _deciders(world, a, staged) == []  # stage 2 opened; nothing completed yet
+    second = (await _by_approver(world, a, staged))[a.tech_b]
+    assert (await _decide(world, a, a.tech_b, second)).status_code == 200
+    assert await _deciders(world, a, staged) == [("approved", str(a.tech_b))]
+    # An administrators' row: the administrator who decided it.
+    held = _subject(a, PLAIN)
+    await _request(world, a, held, StageSpec(()))
+    [admins] = await _rows(world, a, held)
+    assert admins["approver_id"] is None
+    assert (await _decide(world, a, a.admin, admins)).status_code == 200
+    assert await _deciders(world, a, held) == [("approved", str(a.admin))]
+    # A cancel: nobody's vote completed it.
+    withdrawn = _subject(a, PLAIN)
+    await _request(world, a, withdrawn, StageSpec((a.tech_a,)))
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await cancel_approval(session, a.admin, withdrawn) is True
+    assert await _deciders(world, a, withdrawn) == [("canceled", None)]
+
+
+# --- refusals: one audit entry per attempt -------------------------------------------------------
+
+
+async def _attempts(world: World, org: Org, approval_id: Any) -> list[Any]:  # noqa: ANN401 - asyncpg value
+    return await world.sql(
+        "SELECT action, outcome, reason_code, object_type, details->>'route_action' AS route,"
+        " details->>'kind_action' AS kind_action, details->>'subject_kind' AS kind,"
+        " details->>'subject_id' AS subject FROM audit_entries"
+        " WHERE tenant_id = $1 AND object_id = $2 AND outcome <> 'done'",
+        org.tenant,
+        str(approval_id),
+    )
+
+
+async def test_other_refusals_keep_the_generic_entry(world: World) -> None:
+    """Only a money kind's own side gets the kind's action: a plain kind's refusal, and a money
+    kind's not-an-approver refusal, stay one `approval.decided` entry as before."""
+    a = world.a
+    await _end_delegations(world, a)
+    for kind in (PLAIN, MONEY):
+        subject = _subject(a, kind)
+        await _request(world, a, subject, StageSpec((a.tech_a,)))
+        [row] = await _rows(world, a, subject)
+        assert problem(await _decide(world, a, a.tech_b, row)) == (403, "not_an_approver")
+        [entry] = await _attempts(world, a, row["id"])
+        assert (entry["action"], entry["reason_code"], entry["object_type"]) == (
+            "approval.decided",
+            "not_an_approver",
+            "approval",
+        )
+        assert (entry["route"], entry["kind_action"], entry["kind"]) == (None, None, None)
