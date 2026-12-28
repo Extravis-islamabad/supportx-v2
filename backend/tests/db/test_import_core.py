@@ -885,3 +885,43 @@ async def test_a_review_decided_before_a_non_replayable_restart_keeps_its_decisi
         (2, "needs_review", "open"),
         (3, "failed", None),
     ]
+
+
+async def test_rows_of_an_unregistered_target_show_no_record_and_no_payload(
+    world: World,
+    widget: Any,  # noqa: ANN401 - the registered test target
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Lane B's #1147 follow-up: one reader for the list and a decision's answer, failing closed.
+
+    With the target registered, the payload comes through its field access ("secret" dropped).
+    A run whose target is no longer registered shows neither its record nor its payload, never
+    the stored values, in the list and in the single-row reader alike.
+    """
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+    from app.modules.system.service import imports as service  # noqa: PLC0415
+
+    del widget
+    a = world.a
+    run_id = await _new_run(world, a, dry_run=False)
+    await _process(world, a, run_id, _file("review"))
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            admin = await subject_for(session, a.tenant, a.admin)
+            shown, _ = await service.rows_of(session, admin, run_id)
+            assert shown[0].review == {"candidates": 2}  # through review_for: no "secret"
+            run = await service.get(session, admin, run_id)
+            stored = (
+                await session.execute(select(ImportRow).where(ImportRow.run_id == run_id))
+            ).scalar_one()
+            assert await service.review_shown(session, admin, run, stored) == {"candidates": 2}
+            monkeypatch.setattr(service, "target", lambda code: None)  # noqa: ARG005 - unregistered
+            closed, _ = await service.rows_of(session, admin, run_id)
+            assert (closed[0].record_id, closed[0].review) == (None, None)
+            assert await service.review_shown(session, admin, run, stored) is None
+    finally:
+        await database.dispose()
+    # Reads never write: the table still holds the row's payload as the target made it.
+    [kept] = await world.sql("SELECT review FROM import_rows WHERE run_id = $1", run_id)
+    assert kept["review"] is not None

@@ -14,7 +14,7 @@ the import API, the worker schedule and the file owner check for `import_run` (l
 """
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -317,17 +317,10 @@ async def rows_of(  # noqa: PLR0913 - the run, its filter and its page, explicit
     page, more = found[:size], len(found) > size
     for row in page:
         session.expunge(row)  # shown, never saved: the filtering below must not reach the table
-    found_target = target(run.target)
-    if found_target is not None and page:
-        reader = ImportActor(subject.tenant_id, ImportActorType.USER, subject.user_id)
-        if not sees_all(subject, run):
-            seen = await found_target.visible(session, reader, [r.record_id for r in page])
-            for row, ok in zip(page, seen, strict=True):
-                if not ok:
-                    row.record_id, row.review = None, None
-        shown = await found_target.review_for(session, reader, [r.review for r in page])
-        for row, review in zip(page, shown, strict=True):
-            row.review = dict(review) if review is not None else None
+    for row, (record_id, review) in zip(
+        page, await _as_read(session, subject, run, page), strict=True
+    ):
+        row.record_id, row.review = record_id, review
     return page, (page[-1].row_number if more else None)
 
 
@@ -339,12 +332,37 @@ async def review_shown(
     The decision's answer goes through it as the list does (lane A's money mask, 29 Dec): the
     stored payload keeps the file's values for `resolve`, and nothing read here is written back.
     """
+    [(_record, review)] = await _as_read(session, subject, run, [row])
+    return review
+
+
+async def _as_read(
+    session: AsyncSession, subject: Subject, run: ImportRun, rows: Sequence[ImportRow]
+) -> list[tuple[uuid.UUID | None, dict[str, Any] | None]]:  # Any: the target's payload (B3)
+    """Each row's record and payload as this reader may see them; nothing is written back.
+
+    The one reader of kept rows (lane B's #1147 follow-up, 1), so the list and a decision's
+    answer can't drift: below scope `all` a row whose record the reader may not see shows neither
+    its record nor its payload (the target's `visible`), and every payload goes through the
+    target's field access (`review_for`, ADR-047). A run whose target isn't registered (any more)
+    shows no record and no payload (follow-up 2: fail closed, never the stored values).
+    """
+    if not rows:
+        return []
     found_target = target(run.target)
-    if found_target is None or row.review is None:
-        return row.review
+    if found_target is None:
+        return [(None, None) for _ in rows]
     reader = ImportActor(subject.tenant_id, ImportActorType.USER, subject.user_id)
-    [shown] = await found_target.review_for(session, reader, [row.review])
-    return dict(shown) if shown is not None else None
+    records: list[uuid.UUID | None] = [r.record_id for r in rows]
+    reviews: list[Mapping[str, Any] | None] = [r.review for r in rows]
+    if not sees_all(subject, run):
+        seen = await found_target.visible(session, reader, records)
+        records = [rid if ok else None for rid, ok in zip(records, seen, strict=True)]
+        reviews = [rv if ok else None for rv, ok in zip(reviews, seen, strict=True)]
+    shown = await found_target.review_for(session, reader, reviews)
+    return [
+        (rid, dict(rv) if rv is not None else None) for rid, rv in zip(records, shown, strict=True)
+    ]
 
 
 async def start_for_real(
