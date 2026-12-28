@@ -198,6 +198,40 @@ async def test_req_int_019_ac3_another_address_is_refused_and_written_down(bff: 
     assert [(r["action"], r["object_id"]) for r in rows] == [("api_key.refused", made["id"])]
 
 
+async def test_a_retrying_refused_key_is_written_down_once_per_window(
+    bff: Bff,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Lane C's #1077 note: a client retrying a refused key never floods the Security audit.
+
+    The test app has no Valkey for this gate (it would fail open and write each one), so an
+    in-process stand-in with Valkey's SET NX / GETDEL / INCR answers, as the unit tests use.
+    """
+    from app.modules.identity_access.service import api_keys as key_service  # noqa: PLC0415 - patched here
+    from app.modules.identity_access.tests.test_api_key_refusal_window import (  # noqa: PLC0415
+        _FakeValkey,
+    )
+
+    gate = _FakeValkey()
+    monkeypatch.setattr(key_service, "valkey_client", lambda _settings: gate)
+    csrf = await _signed_in(bff)
+    made = (await _make(bff, csrf, ip_allowlist=["10.0.0.0/8"])).json()
+    async with _as_key(bff, made["key"]) as api:  # the test client calls from 127.0.0.1
+        for _ in range(3):  # refused every time
+            assert _code(await api.get("/api/v1/users")) == (403, "api_key_ip_refused")
+    conn = await asyncpg.connect(bff.db.admin_url)
+    try:
+        count = await conn.fetchval(
+            "SELECT count(*) FROM audit_entries WHERE action = 'api_key.refused'"
+            " AND tenant_id = $1 AND object_id = $2",
+            bff.tenants[0],
+            made["id"],
+        )
+    finally:
+        await conn.close()
+    assert count == 1
+
+
 async def test_req_int_019_ac4_expiry_is_required_unless_the_tenant_allows_none(bff: Bff) -> None:  # noqa: F811
     csrf = await _signed_in(bff)
     refused = await _make(bff, csrf, never_expires=True)

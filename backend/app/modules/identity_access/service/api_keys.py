@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, NoReturn
 
+import valkey.exceptions
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,6 +35,8 @@ from app.core.errors import (
     ValidationFailed,
 )
 from app.core.tenancy import TenantContext
+from app.core.valkey import ValkeyNotConfiguredError
+from app.core.valkey import client as valkey_client
 from app.modules.audit import RequestFacts, record, record_alone
 from app.modules.identity_access.domain import api_keys as rules
 from app.modules.identity_access.domain.network import NetworkApp, address_of
@@ -418,8 +421,41 @@ def _why_refused(*, managed: bool, key_allowed: bool) -> str:
     return "address_not_allowed" if not key_allowed else "tenant_ip_not_allowed"
 
 
-async def _refused(  # noqa: PLR0913 - the refusal's facts, explicit
+# A retrying client is refused on every call: one audit entry per key and reason in this window,
+# the next one counting the refusals in between (lane C's #1077 note: no flood of the Security
+# audit). Audit entries are never changed, so the count rides on the next entry.
+REFUSAL_WINDOW_SECONDS = 600
+_VALKEY_DOWN = (valkey.exceptions.ValkeyError, OSError, RuntimeError, ValkeyNotConfiguredError)
+# Refused for where the call came from: each new source address is its own entry, as the address
+# is what tells a stolen key apart (lane C's #1143 review); one address retrying stays capped.
+_BY_ADDRESS = frozenset({"address_not_allowed", "tenant_ip_not_allowed"})
+
+
+async def _refusal_to_write(
+    settings: Settings, key_id: uuid.UUID, reason: str, address: str | None = None
+) -> int | None:
+    """None: already written in this window (counted); else how many were held back before it.
+
+    The window is per key and reason, and per source address for the address reasons. Fails
+    open: without Valkey every refusal is written (the audit never loses one).
+    """
+    source = f":{address}" if reason in _BY_ADDRESS and address else ""
+    gate = f"api_key:refused:{key_id}:{reason}{source}"
+    try:
+        store = valkey_client(settings)
+        if await store.set(gate, "1", nx=True, ex=REFUSAL_WINDOW_SECONDS):
+            held = await store.getdel(f"{gate}:held")
+            return int(held) if held else 0
+        await store.incr(f"{gate}:held")
+        await store.expire(f"{gate}:held", REFUSAL_WINDOW_SECONDS * 2)
+    except _VALKEY_DOWN:
+        return 0
+    return None
+
+
+async def _refused(  # noqa: PLR0913, PLR0917 - the refusal's facts, explicit
     database: Database,
+    settings: Settings,
     context: TenantContext,
     facts: RequestFacts,
     key_id: uuid.UUID,
@@ -427,16 +463,25 @@ async def _refused(  # noqa: PLR0913 - the refusal's facts, explicit
     *,
     reason: str,
 ) -> NoReturn:
-    """Write the refusal down (which key, from where, why; REQ-INT-019 AC3), then refuse."""
-    await record_alone(
-        database,
-        context,
-        action_code="api_key.refused",
-        facts=facts,
-        object_type="api_key",
-        object_id=key_id,
-        details={"name": name, "reason": reason},
-    )
+    """Write the refusal down (which key, from where, why; REQ-INT-019 AC3), then refuse.
+
+    At most one entry per key and reason every REFUSAL_WINDOW_SECONDS; the next one says how many
+    refusals came in between (`repeats_since_previous`). The refusal itself is never skipped.
+    """
+    held = await _refusal_to_write(settings, key_id, reason, facts.ip)
+    if held is not None:
+        details: dict[str, object] = {"name": name, "reason": reason}
+        if held:
+            details["repeats_since_previous"] = held
+        await record_alone(
+            database,
+            context,
+            action_code="api_key.refused",
+            facts=facts,
+            object_type="api_key",
+            object_id=key_id,
+            details=details,
+        )
     if reason == "owner_managed":
         raise Unauthenticated(code="api_key_owner_managed")
     raise PermissionDenied(
@@ -492,6 +537,7 @@ async def authenticate(
     if not allowed:
         await _refused(
             database,
+            settings,
             TenantContext(parsed.tenant_id, owner_id),
             facts,
             key_id,
