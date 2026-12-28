@@ -20,6 +20,7 @@ import httpcore
 import pytest
 
 from app.core.tenancy import TenantContext
+from app.modules.assets.service import import_target
 from app.modules.discovery.domain import rest_pull as rest_rules
 from app.modules.discovery.service import runs
 from app.shared.imports import domain as core
@@ -273,6 +274,20 @@ async def test_tenant_b_is_never_asked(world: World, api: _Pages) -> None:
     assert api.asked == []
 
 
+@pytest.fixture
+def whole_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The core's first batch applied whole, however busy the machine is.
+
+    These tests act at a batch boundary (a kill, a role taken away after row BATCH + 1) and count
+    what the first batch made. The asset target also stops a batch after BATCH_SECONDS and
+    leaves the rest to the core's next batch, so under load part of the first 100 rows slipped
+    past the boundary and the counts depended on the machine's speed (72 or 15 instead of 100,
+    on main too at load ~22). The time bound isn't what these tests are about: lifted here.
+    """
+    monkeypatch.setattr(import_target, "BATCH_SECONDS", 600.0)
+
+
+@pytest.mark.usefixtures("whole_batches")
 async def test_a_run_killed_after_page_one_reads_again_and_makes_nothing_twice(
     world: World, api: _Pages
 ) -> None:
@@ -389,6 +404,7 @@ async def test_money_fields_need_the_identitys_own_money_right(world: World, api
     assert await _assets(world, a, prefix) == []
 
 
+@pytest.mark.usefixtures("whole_batches")
 async def test_a_role_taken_away_mid_run_stops_the_next_batch(world: World, api: _Pages) -> None:
     """Lane B's I3 review, 4: the identity's subject is compiled again for every batch."""
     a = world.a

@@ -259,6 +259,13 @@ export const en = {
   'assets.admin.from_state': 'From',
   'assets.admin.gl_code': 'GL code',
   'assets.admin.hide_from_purchase_orders': 'Hide from purchase orders',
+  'assets.admin.holds_data': 'Stores data',
+  'assets.admin.holds_data_help':
+    'A device of this type needs a data-wipe record before it can be disposed of.',
+  'assets.admin.holds_data_inherit': 'As its parent ({{value}})',
+  'assets.admin.holds_data_no': "Doesn't store data",
+  'assets.admin.holds_data_unset': "Not set (doesn't store data)",
+  'assets.admin.holds_data_yes': 'Stores data',
   'assets.admin.inherited': 'From its parent: {{category}}, {{kind}}.',
   'assets.admin.life_cycle': 'Life cycle',
   'assets.admin.life_cycles': 'Life cycles',

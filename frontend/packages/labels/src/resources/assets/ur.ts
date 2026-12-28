@@ -263,6 +263,13 @@ export const ur: LabelResource = {
   'assets.admin.from_state': 'سے',
   'assets.admin.gl_code': 'جی ایل کوڈ',
   'assets.admin.hide_from_purchase_orders': 'خریداری آرڈرز سے چھپائیں',
+  'assets.admin.holds_data': 'ڈیٹا محفوظ کرتا ہے',
+  'assets.admin.holds_data_help':
+    'اس قسم کی ڈیوائس کو تلف کرنے سے پہلے ڈیٹا مٹانے کا ریکارڈ درکار ہے۔',
+  'assets.admin.holds_data_inherit': 'اپنی بالائی قسم کی طرح ({{value}})',
+  'assets.admin.holds_data_no': 'ڈیٹا محفوظ نہیں کرتا',
+  'assets.admin.holds_data_unset': 'مقرر نہیں (ڈیٹا محفوظ نہیں کرتا)',
+  'assets.admin.holds_data_yes': 'ڈیٹا محفوظ کرتا ہے',
   'assets.admin.inherited': 'اوپر والی قسم سے: {{category}}، {{kind}}۔',
   'assets.admin.life_cycle': 'لائف سائیکل',
   'assets.admin.life_cycles': 'لائف سائیکلز',

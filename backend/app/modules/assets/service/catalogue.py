@@ -864,6 +864,7 @@ async def create_product_type(
         life_cycle_id=values.get("life_cycle_id"),
         tag_pattern=values.get("tag_pattern"),
         ack_required=bool(values.get("ack_required", False)),
+        holds_data=values.get("holds_data"),
         depreciation_factor=_factor(values.get("depreciation_factor")) or DEFAULT_FACTOR,
         sort=max(
             (t.sort for t in types if t.parent_id == (parent.id if parent else None)), default=-1
@@ -904,7 +905,9 @@ async def update_product_type(  # noqa: PLR0912, PLR0913, C901 - the If-Match an
         names, name_problems = clean_names("names", values["names"])
         problems += name_problems
         wanted["names"] = names
-    for field in ("icon", "description", "life_cycle_id", "tag_pattern", "ack_required", "sort"):
+    for field in (
+        "icon", "description", "life_cycle_id", "tag_pattern", "ack_required", "holds_data", "sort",
+    ):  # fmt: skip
         if field in values:
             wanted[field] = values[field]
     if "depreciation_factor" in values:
@@ -1189,3 +1192,26 @@ def product_total(product: AssetProduct) -> Decimal | None:
     if product.price is None and product.tax is None:
         return None
     return (product.price or Decimal(0)) + (product.tax or Decimal(0))
+
+
+async def type_holds_data(session: AsyncSession, product_type_id: uuid.UUID) -> bool:
+    """Whether devices of this product type store data (B9 data-wipe, D-257).
+
+    The type's own setting, else its nearest ancestor's; a top-level type with none doesn't.
+    Read now, never cached: a disposal checks the current answer when it completes.
+    """
+    rows = {
+        t.id: (t.parent_id, t.holds_data)
+        for t in await session.execute(
+            select(AssetProductType.id, AssetProductType.parent_id, AssetProductType.holds_data)
+        )
+    }
+    current: uuid.UUID | None = product_type_id
+    for _ in range(TREE_DEPTH_MAX + 1):
+        if current is None or current not in rows:
+            return False
+        parent, own = rows[current]
+        if own is not None:
+            return bool(own)
+        current = parent
+    return False

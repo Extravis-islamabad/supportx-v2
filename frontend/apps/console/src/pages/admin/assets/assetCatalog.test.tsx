@@ -79,6 +79,7 @@ const types: AssetProductType[] = [
     life_cycle_id: null,
     tag_pattern: null,
     ack_required: false,
+    holds_data: null,
     depreciation_factor: '2.00',
     sort: 0,
     version: 1,
@@ -95,6 +96,7 @@ const types: AssetProductType[] = [
     life_cycle_id: null,
     tag_pattern: null,
     ack_required: true,
+    holds_data: null,
     depreciation_factor: '2.00',
     sort: 0,
     version: 2,
@@ -173,6 +175,38 @@ describe('console: asset catalogue', () => {
     const [sent] = fake.find('PATCH', '/api/v1/assets/settings');
     expect(sent?.body).toEqual({ cost_includes_tax: false });
     expect(sent?.headers.get('If-Match')).toBe('"3"');
+  });
+
+  it('D-257: a child type stores data as its parent unless set, and sends only a change', async () => {
+    window.history.pushState({}, '', '/admin/assets');
+    const [top, child] = types;
+    if (top === undefined || child === undefined) throw new Error('fixture');
+    const fake = catalogueApi({
+      'GET /api/v1/assets/product-types': { body: [{ ...top, holds_data: true }, child] },
+      [`PATCH /api/v1/assets/product-types/${child.id}`]: {
+        body: { ...child, holds_data: false, version: child.version + 1 },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    // The child row sits under its parent: open the parent's row first.
+    const tree = await screen.findByTestId('asset-types');
+    await within(tree).findByText('IT hardware');
+    const expand = tree.querySelector('.ant-table-row-expand-icon-collapsed');
+    if (expand !== null) fireEvent.click(expand);
+    fireEvent.click(await screen.findByTestId(`asset-type-edit-${child.api_name}`));
+    const picker = await screen.findByTestId('asset-type-holds-data');
+    // Not set on the child: it shows what it inherits, in words.
+    expect(picker.textContent).toContain('As its parent (Stores data)');
+    fireEvent.mouseDown(picker.querySelector('.ant-select-selector') ?? picker);
+    fireEvent.click(await screen.findByTitle("Doesn't store data"));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/assets/product-types/${child.id}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/assets/product-types/${child.id}`);
+    expect(sent?.body).toMatchObject({ holds_data: false });
+    expect(sent?.headers.get('If-Match')).toBe(`"${String(child.version)}"`);
   });
 
   it('?tab=products opens the Products tab (the asset form links there when there are none)', async () => {

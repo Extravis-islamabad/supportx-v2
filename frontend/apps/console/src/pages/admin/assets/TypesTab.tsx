@@ -59,6 +59,20 @@ interface Draft {
   description: string;
   // D-157: declining balance's factor on the straight-line rate (2 unless changed).
   factor: string;
+  // D-257: whether its devices store data (a disposal then needs a wipe record); null: as its
+  // parent (a top-level type with none doesn't).
+  holdsData: boolean | null;
+}
+
+/** D-257: what a type's devices resolve to, walking up from `parentId` (none: they don't). */
+function inheritedHoldsData(types: AssetProductType[], parentId: string | null): boolean {
+  const byId = new Map(types.map((x) => [x.id, x]));
+  let current = parentId === null ? undefined : byId.get(parentId);
+  for (let depth = 0; current !== undefined && depth < 10; depth += 1) {
+    if (current.holds_data !== null) return current.holds_data;
+    current = current.parent_id === null ? undefined : byId.get(current.parent_id);
+  }
+  return false;
 }
 
 /**
@@ -101,6 +115,7 @@ export function TypesTab({
             ackRequired: false,
             description: '',
             factor: '2',
+            holdsData: null,
           }
         : {
             names: type.names,
@@ -112,6 +127,7 @@ export function TypesTab({
             ackRequired: type.ack_required,
             description: type.description ?? '',
             factor: type.depreciation_factor,
+            holdsData: type.holds_data,
           },
     );
   };
@@ -137,6 +153,7 @@ export function TypesTab({
             life_cycle_id: draft.lifeCycleId,
             tag_pattern: tagPattern,
             ack_required: draft.ackRequired,
+            holds_data: draft.holdsData,
             description,
             depreciation_factor: draft.factor,
           },
@@ -153,6 +170,7 @@ export function TypesTab({
     if (draft.lifeCycleId !== editing.life_cycle_id) body.life_cycle_id = draft.lifeCycleId;
     if (tagPattern !== editing.tag_pattern) body.tag_pattern = tagPattern;
     if (draft.ackRequired !== editing.ack_required) body.ack_required = draft.ackRequired;
+    if (draft.holdsData !== editing.holds_data) body.holds_data = draft.holdsData;
     if (description !== editing.description) body.description = description;
     if (Number(draft.factor) !== Number(editing.depreciation_factor)) {
       body.depreciation_factor = draft.factor;
@@ -429,6 +447,41 @@ export function TypesTab({
             >
               {t('assets.admin.ack_required')}
             </Checkbox>
+            {/* D-257: a device that stores data needs a wipe record before it is disposed of. */}
+            <Form.Item
+              label={t('assets.admin.holds_data')}
+              extra={t('assets.admin.holds_data_help')}
+              htmlFor="asset-type-holds-data"
+              style={{ marginBlockStart: 16 }}
+            >
+              <Select<'inherit' | 'yes' | 'no'>
+                id="asset-type-holds-data"
+                value={draft.holdsData === null ? 'inherit' : draft.holdsData ? 'yes' : 'no'}
+                onChange={(value) => {
+                  setDraft({ ...draft, holdsData: value === 'inherit' ? null : value === 'yes' });
+                }}
+                options={[
+                  {
+                    value: 'inherit',
+                    label:
+                      draft.parentId === null
+                        ? t('assets.admin.holds_data_unset')
+                        : t('assets.admin.holds_data_inherit', {
+                            value: t(
+                              inheritedHoldsData(types, draft.parentId)
+                                ? 'assets.admin.holds_data_yes'
+                                : 'assets.admin.holds_data_no',
+                            ),
+                          }),
+                  },
+                  { value: 'yes', label: t('assets.admin.holds_data_yes') },
+                  { value: 'no', label: t('assets.admin.holds_data_no') },
+                ]}
+                aria-label={t('assets.admin.holds_data')}
+                style={{ width: 280 }}
+                data-testid="asset-type-holds-data"
+              />
+            </Form.Item>
           </Form>
         )}
       </Modal>

@@ -476,6 +476,10 @@ class AssetProductTypeOut(BaseModel):
     life_cycle_id: uuid.UUID | None = Field(description="None: the default life cycle.")
     tag_pattern: str | None = Field(description="None: the tenant's pattern.")
     ack_required: bool
+    holds_data: bool | None = Field(
+        description="Stores data, so a disposal needs a data-wipe record (D-257). Null: as its "
+        "parent; a top-level type with none doesn't."
+    )
     depreciation_factor: Decimal = Field(
         default=Decimal(2),
         description="Declining balance: this factor times the straight-line rate (D-157).",
@@ -498,6 +502,7 @@ class AssetProductTypeOut(BaseModel):
             life_cycle_id=row.life_cycle_id,
             tag_pattern=row.tag_pattern,
             ack_required=row.ack_required,
+            holds_data=row.holds_data,
             depreciation_factor=row.depreciation_factor,
             sort=row.sort,
             version=row.version,
@@ -519,6 +524,7 @@ class AssetProductTypeIn(BaseModel):
     life_cycle_id: uuid.UUID | None = None
     tag_pattern: str | None = Field(default=None, max_length=40)
     ack_required: bool = False
+    holds_data: bool | None = None  # D-257: null inherits the parent's
     depreciation_factor: Decimal | None = Field(
         default=None,
         gt=0,
@@ -543,6 +549,7 @@ class AssetProductTypePatch(BaseModel):
     life_cycle_id: uuid.UUID | None = None
     tag_pattern: str | None = Field(default=None, max_length=40)
     ack_required: bool | None = None
+    holds_data: bool | None = None  # D-257: sent null inherits the parent's again
     depreciation_factor: Decimal | None = Field(
         default=None,
         gt=0,
@@ -586,7 +593,15 @@ async def create_product_type(
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
 
-_NULLABLE_TYPE_FIELDS = {"parent_id", "icon", "description", "life_cycle_id", "tag_pattern"}
+# holds_data: null sent means "as its parent again" (D-257).
+_NULLABLE_TYPE_FIELDS = {
+    "parent_id",
+    "icon",
+    "description",
+    "life_cycle_id",
+    "tag_pattern",
+    "holds_data",
+}
 
 
 @router.patch(

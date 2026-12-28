@@ -175,6 +175,9 @@ class AssetProductType(TenantEntity):
     life_cycle_id: Mapped[uuid.UUID | None] = mapped_column()
     tag_pattern: Mapped[str | None] = mapped_column(String(40))
     ack_required: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # B9 data-wipe (D-257): whether a device of this type stores data, so its disposal needs a
+    # wipe record. None: as its parent (a top-level type with none: it doesn't). Placeholder 9058.
+    holds_data: Mapped[bool | None] = mapped_column(Boolean)
     sort: Mapped[int] = mapped_column(Integer, server_default="0")
     # 0136 (D-157): declining balance's factor on the straight-line rate for this type's assets.
     depreciation_factor: Mapped[Decimal] = mapped_column(Numeric(4, 2), server_default="2")

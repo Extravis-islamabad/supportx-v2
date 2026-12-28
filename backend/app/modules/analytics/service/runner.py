@@ -114,6 +114,8 @@ class ReportResult:
     # D-253: how many records behind a money measure have no amount (an asset with no price,
     # left out of the sum); None when the report has no money measure.
     unpriced: int | None = None
+    # The source's list takes no report filter: every row drills by its cell (ports.py).
+    drills_by_cell: bool = False
 
 
 class TenantSlots:
@@ -406,6 +408,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         records, periods_capped = filled.rows, filled.capped
     return ReportResult(
         unpriced=unpriced,
+        drills_by_cell=source.drills_by_cell,
         entity=source.entity,
         list_path=source.list_path,
         as_of=datetime.now(UTC),

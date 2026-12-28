@@ -142,6 +142,9 @@ class StockSource:
             fields=FIELDS,
             dimensions=DIMENSIONS,
             list_path="assets/consumables",
+            # The consumables list filters by a search and a site only, never by a report's
+            # filter: a row opens the report's own stock records (lane C's drill fix, 12-28).
+            drills_by_cell=True,
         )
 
 
