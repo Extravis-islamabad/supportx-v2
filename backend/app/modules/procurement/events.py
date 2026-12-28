@@ -200,6 +200,21 @@ class ApprovalLimitsChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class VendorScorecardComputed(DomainEvent):
+    """A vendor's scorecard was worked out again, nightly or on demand (WP-065 B8, D-229).
+
+    The vendor's ID and the periods recomputed only: never a measure (spend is money, D-164).
+    Open scorecard screens refetch through the API, which checks the rights.
+    """
+
+    event_type: ClassVar[str] = "procurement.vendor_scorecard.computed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "vendor"
+
+    vendor_id: uuid.UUID
+    periods: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
     ContractChanged,
@@ -212,4 +227,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ApprovalLimitsChanged,
     PoInvoiceChanged,
     PoInvoicePaymentDue,
+    VendorScorecardComputed,
 )

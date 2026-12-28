@@ -7085,6 +7085,31 @@
         "type": "object"
       }
     },
+    "procurement.vendor_scorecard.computed": {
+      "1": {
+        "description": "A vendor's scorecard was worked out again, nightly or on demand (WP-065 B8, D-229).\n\nThe vendor's ID and the periods recomputed only: never a measure (spend is money, D-164).\nOpen scorecard screens refetch through the API, which checks the rights.",
+        "properties": {
+          "periods": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "periods"
+        ],
+        "title": "VendorScorecardComputed",
+        "type": "object"
+      }
+    },
     "service_catalog.category.changed": {
       "1": {
         "description": "A category was added or changed.",

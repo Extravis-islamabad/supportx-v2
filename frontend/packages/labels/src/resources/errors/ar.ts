@@ -2005,6 +2005,8 @@ export const ar: LabelResource = {
   'errors.value_too_long': 'هذه القيمة طويلة جدًا.',
   'errors.vendor_in_use': 'لا تزال سجلات تذكر هذا المورد ({{used}}). اجعله غير نشط بدلًا من ذلك.',
   'errors.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
+  'errors.vendor_scorecard_recent': 'أُعيد حساب بطاقة الأداء هذه قبل أقل من دقيقة. حاول بعد قليل.',
+  'errors.vendor_scorecard_unavailable': 'لا يمكن حساب بطاقات أداء الموردين الآن. حاول لاحقًا.',
   'errors.vendor_support_drafts_only':
     'يحفظ حساب دعم Extravis مسودات سير العمل فقط. ينشرها مسؤول المستأجر ويشغّلها ويحذفها.',
   'errors.vendor_support_grants_open': 'أنهِ وصول الدعم المفتوح أولًا، ثم أوقف دعم المورّد.',

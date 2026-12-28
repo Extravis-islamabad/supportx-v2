@@ -2156,6 +2156,10 @@ export const ur: LabelResource = {
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',
+  'errors.vendor_scorecard_recent':
+    'یہ اسکور کارڈ ایک منٹ سے کم پہلے دوبارہ حساب ہوا تھا۔ تھوڑی دیر بعد کوشش کریں۔',
+  'errors.vendor_scorecard_unavailable':
+    'وینڈر اسکور کارڈ ابھی حساب نہیں ہو سکتے۔ بعد میں کوشش کریں۔',
   'errors.vendor_support_drafts_only':
     'Extravis سپورٹ اکاؤنٹ صرف ورک فلو کے مسودے محفوظ کرتا ہے۔ ٹیننٹ ایڈمن انہیں شائع، فعال، حذف اور چلاتا ہے۔',
   'errors.vendor_support_grants_open': 'پہلے کھلی سپورٹ رسائی ختم کریں، پھر وینڈر سپورٹ بند کریں۔',

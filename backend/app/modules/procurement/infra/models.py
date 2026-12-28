@@ -686,6 +686,71 @@ class PoInvoiceLine(TenantKeyed, Base):
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 2))
 
 
+SCORECARD_PERIODS = ("last_90_days", "this_year", "last_year")  # domain Period
+
+
+class VendorScorecard(TenantKeyed, Timestamps, Actors, Base):
+    """A vendor's measures over one period, computed nightly and on demand (WP-065 B8, D-229).
+
+    A snapshot, never edited by a person: each recompute overwrites the row (one per vendor and
+    period), so no `version` (rule g covers records people edit) and no soft delete (it is worked
+    out again from the records behind it). Null measures mean "no data", never zero.
+    """
+
+    __tablename__ = "vendor_scorecards"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "vendor_id"],
+            ["vendors.tenant_id", "vendors.id"],
+            name="fk_vendor_scorecards_vendor",
+        ),
+        UniqueConstraint("tenant_id", "vendor_id", "period", name="uq_vendor_scorecards_period"),
+        CheckConstraint(_codes("period", SCORECARD_PERIODS), name="period_code"),
+        CheckConstraint(
+            "on_time_pct IS NULL OR on_time_pct BETWEEN 0 AND 100", name="on_time_pct_range"
+        ),
+        CheckConstraint("sla_pct IS NULL OR sla_pct BETWEEN 0 AND 100", name="sla_pct_range"),
+        CheckConstraint(
+            "on_time_count >= 0 AND on_time_count <= lines_received AND orders_received >= 0",
+            name="deliveries",
+        ),
+        CheckConstraint(
+            "incidents_total IS NULL OR (incidents_resolved <= incidents_total"
+            " AND incidents_within_sla <= incidents_with_sla"
+            " AND incidents_with_sla <= incidents_total)",
+            name="incidents",
+        ),
+        CheckConstraint("spend >= 0", name="spend_not_negative"),
+        CheckConstraint("spend_excluded >= 0", name="spend_excluded_not_negative"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency_code"),
+        CheckConstraint("jsonb_typeof(trend) = 'array'", name="trend_array"),
+        # The list sorts by a measure within one period.
+        Index("ix_vendor_scorecards_period", "tenant_id", "period", "vendor_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    vendor_id: Mapped[uuid.UUID]
+    period: Mapped[str] = mapped_column(String(16))
+    computed_at: Mapped[datetime]
+    on_time_pct: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    lines_received: Mapped[int] = mapped_column(Integer, server_default="0")
+    on_time_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    orders_received: Mapped[int] = mapped_column(Integer, server_default="0")
+    sla_pct: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    # Null only when work_items' port refused the count (more items than one call may carry):
+    # "no data", never a silent zero (D-253's rule, applied here).
+    incidents_total: Mapped[int | None] = mapped_column(Integer)
+    incidents_resolved: Mapped[int | None] = mapped_column(Integer)
+    incidents_with_sla: Mapped[int | None] = mapped_column(Integer)
+    incidents_within_sla: Mapped[int | None] = mapped_column(Integer)
+    spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), server_default="0")
+    # Invoices in the period left out of spend because their order is not in the base currency
+    # (D-253: never converted, never a silent zero; the screen says how many).
+    spend_excluded: Mapped[int] = mapped_column(Integer, server_default="0")
+    currency: Mapped[str] = mapped_column(String(3))
+    trend: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+
+
 class ProcurementSettings(TenantKeyed, Base):
     """The tenant's procurement settings, created on first use (D-234: purchase order numbers).
 
