@@ -65,6 +65,7 @@ import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
+import { RecordVendors } from '../incidents/RecordVendors';
 import { useAccessCheck } from '../access/AccessCheck';
 
 // The guided analysis steps in order (REQ-PRB-025, Appendix A); closed ends them.
@@ -542,6 +543,18 @@ function ProblemView({
                           <RecordCis base="problems" recordId={item.id} canEdit={canEdit} />
                           <ChangeImpactPanel base="problems" recordId={item.id} />
                         </Flex>
+                      ),
+                    },
+                  ]
+                : []),
+              // BID-035: the vendors and contracts this problem concerns (procurement).
+              ...(has('procurement')
+                ? [
+                    {
+                      key: 'vendors',
+                      label: <span data-testid="prb-tab-vendors">{t('vendor_links.title')}</span>,
+                      children: (
+                        <RecordVendors base="problems" recordId={item.id} canEdit={canEdit} />
                       ),
                     },
                   ]

@@ -144,6 +144,7 @@ import { RecordAssets } from './RecordAssets';
 import { CancellationAsk } from './CancellationAsk';
 import { shownName, useHiddenPersonLabel } from '../../maskedPeople';
 import { RecordCis } from './RecordCis';
+import { RecordVendors } from './RecordVendors';
 import { useAccessCheck } from '../access/AccessCheck';
 
 const IMPACTS = ['one_person', 'team', 'department_or_site', 'organisation'] as const;
@@ -1044,6 +1045,19 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                       testId: 'inc-panel-cis',
                       children: (
                         <RecordCis base="incidents" recordId={item.id} canEdit={canEditParts} />
+                      ),
+                    },
+                  ]
+                : []),
+              // BID-035: the vendors and contracts this incident concerns (procurement).
+              ...(has('procurement')
+                ? [
+                    {
+                      key: 'vendors',
+                      title: t('vendor_links.title'),
+                      testId: 'inc-panel-vendors',
+                      children: (
+                        <RecordVendors base="incidents" recordId={item.id} canEdit={canEditParts} />
                       ),
                     },
                   ]

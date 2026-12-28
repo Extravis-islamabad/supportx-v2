@@ -56,6 +56,7 @@ import { DetailsPart, PlanPart, RiskPart, RolesPart, SchedulePart } from './Chan
 import { EMERGENCY_PATH, riskTone } from './labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
+import { RecordVendors } from '../incidents/RecordVendors';
 import { useAccessCheck } from '../access/AccessCheck';
 
 const NO_TYPING: Typing = {};
@@ -305,6 +306,16 @@ export function ChangePage() {
                 <ChangeImpactPanel recordId={c.id} />
               </Flex>
             ),
+          },
+        ]
+      : []),
+    // BID-035: the vendors and contracts this change concerns (procurement).
+    ...(has('procurement')
+      ? [
+          {
+            key: 'vendors',
+            label: <span data-testid="change-tab-vendors">{t('vendor_links.title')}</span>,
+            children: <RecordVendors base="changes" recordId={c.id} canEdit={mayEdit} />,
           },
         ]
       : []),

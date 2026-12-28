@@ -36,6 +36,7 @@ from app.modules.assets import register_linked_records, register_ticket_requeste
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
 from app.modules.organization import register_cost_centre_usage
+from app.modules.procurement import register_vendor_usage
 from app.modules.work_items.api.access_routes import build_access_router
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
@@ -124,6 +125,7 @@ from app.modules.work_items.service import (
     staff_reply_notifications,
     task_notifications,
     task_reminders,
+    vendor_links,
     view_audit,
     workflow_waits,
 )
@@ -267,6 +269,8 @@ register_ci_links(ci_links.repoint_ci_links)
 register_open_counts(ci_links.COUNTS_PORT)
 # A CI's Associations tab (WP-053 S5c, lane B's #635 port): its linked work items, visible only.
 register_ci_linked_records(ci_linked_port.PORT)
+# BID-035: a vendor still linked to a live ticket can't be deleted (procurement asks).
+register_vendor_usage(vendor_links.vendor_link_count)
 _register_ai()  # at import too: the consumers worker runs the re-embed sweep without startup
 register_types()
 register_triggers()

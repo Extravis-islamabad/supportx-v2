@@ -10,6 +10,7 @@ writes its event to the outbox in the same transaction; changes need the version
 
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -301,6 +302,48 @@ async def vendor_names(session: AsyncSession, vendor_ids: Sequence[uuid.UUID]) -
         select(Vendor.id, Vendor.name).where(Vendor.id.in_(set(vendor_ids)))
     )
     return {str(row.id): row.name for row in found}
+
+
+# The ports read this many IDs per query (purchase_orders.PORT_BATCH's value: that module
+# imports this one, so the bound is its own here); any number of IDs is answered.
+REFS_BATCH = 1_000
+
+
+@dataclass(frozen=True, slots=True)
+class VendorRef:
+    """A vendor as another module may show it (BID-035): its name, and whether it is usable.
+
+    `gone`: unknown, another tenant's (RLS) or deleted; then no name, so a record never shows a
+    bare ID. `active`: may be picked for a new link (`vendor_problem`'s rule).
+    """
+
+    id: uuid.UUID
+    name: str | None = None
+    active: bool = False
+    gone: bool = False
+
+
+async def vendor_refs(
+    session: AsyncSession, vendor_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, VendorRef]:
+    """{vendor id: the vendor}, for every ID asked (unknown or deleted ones are `gone`).
+
+    The tenant session only (RLS); any number of IDs, read REFS_BATCH at a time. No subject:
+    vendor names are already shown to whoever reads a record naming one (vendor_names).
+    """
+    wanted = list(dict.fromkeys(vendor_ids))
+    if not wanted:
+        return {}
+    found: dict[uuid.UUID, VendorRef] = {}
+    for start in range(0, len(wanted), REFS_BATCH):
+        rows = await session.execute(
+            select(Vendor.id, Vendor.name, Vendor.is_active).where(
+                Vendor.id.in_(wanted[start : start + REFS_BATCH]), Vendor.deleted_at.is_(None)
+            )
+        )
+        for row in rows:
+            found[row.id] = VendorRef(id=row.id, name=row.name, active=bool(row.is_active))
+    return {i: found.get(i, VendorRef(i, gone=True)) for i in wanted}
 
 
 async def vendor_report_names(

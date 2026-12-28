@@ -456,6 +456,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/changes/{record_id}/cis` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `cmdb` (route) |
 | DELETE | `/api/v1/changes/{record_id}/cis/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/conflicts` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/contracts` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `procurement` (route) |
+| POST | `/api/v1/changes/{record_id}/contracts` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `procurement` (route) |
+| DELETE | `/api/v1/changes/{record_id}/contracts/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `procurement` (route) |
 | GET | `/api/v1/changes/{record_id}/conversation` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/conversation` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | PATCH | `/api/v1/changes/{record_id}/conversation/{entry_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -514,6 +517,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/changes/{record_id}/timer/auto` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/timer/stop` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/typing` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/vendors` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `procurement` (route) |
+| POST | `/api/v1/changes/{record_id}/vendors` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `procurement` (route) |
+| DELETE | `/api/v1/changes/{record_id}/vendors/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `procurement` (route) |
 | GET | `/api/v1/changes/{record_id}/worklogs` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/worklogs` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | DELETE | `/api/v1/changes/{record_id}/worklogs/{worklog_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -840,6 +846,9 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/incidents/{record_id}/cis` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/cis` | `incidents.view` | incidents.view: all/site/group/own | `cmdb` (route); `incident` (module, permission) |
 | DELETE | `/api/v1/incidents/{record_id}/cis/{link_id}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
+| GET | `/api/v1/incidents/{record_id}/contracts` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission); `procurement` (route) |
+| POST | `/api/v1/incidents/{record_id}/contracts` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission); `procurement` (route) |
+| DELETE | `/api/v1/incidents/{record_id}/contracts/{link_id}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission); `procurement` (route) |
 | GET | `/api/v1/incidents/{record_id}/conversation` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/conversation` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | PATCH | `/api/v1/incidents/{record_id}/conversation/{entry_id}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
@@ -888,6 +897,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/incidents/{record_id}/timer/stop` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/typing` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/undo-merge` | `incidents.edit` | incidents.edit: all/site/group/own | `incident` (module, permission) |
+| GET | `/api/v1/incidents/{record_id}/vendors` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission); `procurement` (route) |
+| POST | `/api/v1/incidents/{record_id}/vendors` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission); `procurement` (route) |
+| DELETE | `/api/v1/incidents/{record_id}/vendors/{link_id}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission); `procurement` (route) |
 | GET | `/api/v1/incidents/{record_id}/worklogs` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/worklogs` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | DELETE | `/api/v1/incidents/{record_id}/worklogs/{worklog_id}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
@@ -1212,6 +1224,9 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/problems/{record_id}/cis` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/cis` | `problems.view` | problems.view: all/site/group/own | `cmdb` (route); `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/cis/{link_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/problems/{record_id}/contracts` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission); `procurement` (route) |
+| POST | `/api/v1/problems/{record_id}/contracts` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission); `procurement` (route) |
+| DELETE | `/api/v1/problems/{record_id}/contracts/{link_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission); `procurement` (route) |
 | GET | `/api/v1/problems/{record_id}/conversation` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/conversation` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | PATCH | `/api/v1/problems/{record_id}/conversation/{entry_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
@@ -1267,6 +1282,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/timer/stop` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/typing` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/undo-merge` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/problems/{record_id}/vendors` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission); `procurement` (route) |
+| POST | `/api/v1/problems/{record_id}/vendors` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission); `procurement` (route) |
+| DELETE | `/api/v1/problems/{record_id}/vendors/{link_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission); `procurement` (route) |
 | GET | `/api/v1/problems/{record_id}/worklogs` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/worklogs` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/worklogs/{worklog_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
@@ -1648,6 +1666,9 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/service-requests/{record_id}/cis` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/cis` | `requests.view` | requests.view: all/site/group/own | `cmdb` (route); `service_request` (module, permission) |
 | DELETE | `/api/v1/service-requests/{record_id}/cis/{link_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| GET | `/api/v1/service-requests/{record_id}/contracts` | `requests.view` | requests.view: all/site/group/own | `procurement` (route); `service_request` (module, permission) |
+| POST | `/api/v1/service-requests/{record_id}/contracts` | `requests.view` | requests.view: all/site/group/own | `procurement` (route); `service_request` (module, permission) |
+| DELETE | `/api/v1/service-requests/{record_id}/contracts/{link_id}` | `requests.view` | requests.view: all/site/group/own | `procurement` (route); `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}/conversation` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/conversation` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}/conversation/{entry_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
@@ -1686,6 +1707,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/service-requests/{record_id}/timer/auto` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/timer/stop` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/typing` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| GET | `/api/v1/service-requests/{record_id}/vendors` | `requests.view` | requests.view: all/site/group/own | `procurement` (route); `service_request` (module, permission) |
+| POST | `/api/v1/service-requests/{record_id}/vendors` | `requests.view` | requests.view: all/site/group/own | `procurement` (route); `service_request` (module, permission) |
+| DELETE | `/api/v1/service-requests/{record_id}/vendors/{link_id}` | `requests.view` | requests.view: all/site/group/own | `procurement` (route); `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/withdraw` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/{record_id}/worklogs` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/worklogs` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |

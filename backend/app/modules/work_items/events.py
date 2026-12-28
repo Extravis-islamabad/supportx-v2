@@ -477,6 +477,33 @@ class WorkItemAssetLinkChanged(DomainEvent):
     at_creation: bool = False
 
 
+class WorkItemVendorLinkChanged(DomainEvent):
+    """A vendor was linked to a record or unlinked (BID-035). IDs only.
+
+    The record's screens refresh its vendors; procurement may count a vendor's tickets later.
+    """
+
+    event_type: ClassVar[str] = "work_items.vendor_link.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item"
+
+    work_item_id: uuid.UUID
+    vendor_id: uuid.UUID
+    change: Literal["added", "removed"]
+
+
+class WorkItemContractLinkChanged(DomainEvent):
+    """A contract was linked to a record or unlinked (BID-035). IDs only."""
+
+    event_type: ClassVar[str] = "work_items.contract_link.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item"
+
+    work_item_id: uuid.UUID
+    contract_id: uuid.UUID
+    change: Literal["added", "removed"]
+
+
 class WorkItemCiLinkChanged(DomainEvent):
     """A CI was linked to a record or unlinked (WP-053 S5; REQ-CMDB-019). IDs only.
 
@@ -941,6 +968,8 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ServiceRequestReadyToFulfil,
     ServiceRequestWorkflowWaiting,
     WorkItemAssetLinkChanged,
+    WorkItemVendorLinkChanged,
+    WorkItemContractLinkChanged,
     WorkItemAssigneeUnavailable,
     WorkItemCreated,
     WorkItemWorkflowNotice,

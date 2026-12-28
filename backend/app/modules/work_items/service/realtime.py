@@ -717,6 +717,29 @@ async def _asset_link_changed(envelope: EventEnvelope, session: AsyncSession) ->
     )
 
 
+async def _vendor_link_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """A vendor or contract linked or unlinked (BID-035): the record's panel refreshes.
+
+    The staff record channel only: the portal never shows these links (BID-035 condition 2).
+    """
+    del session
+    payload = envelope.payload
+    record_id = uuid.UUID(str(payload["work_item_id"]))
+    is_vendor = "vendor_id" in payload
+    linked = payload["vendor_id"] if is_vendor else payload["contract_id"]
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, RECORD_KIND, record_id),
+                PART_CHANGED,
+                ids=(str(linked),),
+                fields=("linked_vendors" if is_vendor else "linked_contracts",),
+                actor_id=_actor(envelope),
+            )
+        ]
+    )
+
+
 async def _part_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
     """A task, worklog or link changed: the record's screens, and a task owner's own list."""
     payload = envelope.payload
@@ -930,6 +953,10 @@ ROUTES = [
     # WP-047a S5: a task moved to someone else leaves the previous owner's task lists.
     RealtimeRoute(("work_items.task.assigned",), _task_reassigned),
     RealtimeRoute(("work_items.asset_link.changed",), _asset_link_changed),
+    RealtimeRoute(
+        ("work_items.vendor_link.changed", "work_items.contract_link.changed"),
+        _vendor_link_changed,
+    ),
     # WP-047a S3a (REQ-SR-037): a question asked or answered refreshes the same screens.
     RealtimeRoute(
         ("work_items.approval.changed", "work_items.approval.clarification"), _approval_changed

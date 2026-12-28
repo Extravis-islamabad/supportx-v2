@@ -8865,6 +8865,38 @@
         "type": "object"
       }
     },
+    "work_items.contract_link.changed": {
+      "1": {
+        "description": "A contract was linked to a record or unlinked (BID-035). IDs only.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_item_id",
+          "contract_id",
+          "change"
+        ],
+        "title": "WorkItemContractLinkChanged",
+        "type": "object"
+      }
+    },
     "work_items.conversation.added": {
       "1": {
         "description": "A reply or note was saved (WP-020b). Notifications (WP-023) and email (WP-024) start here.\n\n`mentioned_ids` holds only people who may see the record (REQ-INC-063 AC2); `first_response`\nis true when this entry stamped the record's first response (REQ-INC-065).",
@@ -9983,6 +10015,38 @@
           "at"
         ],
         "title": "WorkItemTaskReminderDue",
+        "type": "object"
+      }
+    },
+    "work_items.vendor_link.changed": {
+      "1": {
+        "description": "A vendor was linked to a record or unlinked (BID-035). IDs only.\n\nThe record's screens refresh its vendors; procurement may count a vendor's tickets later.",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_item_id",
+          "vendor_id",
+          "change"
+        ],
+        "title": "WorkItemVendorLinkChanged",
         "type": "object"
       }
     },
