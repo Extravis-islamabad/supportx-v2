@@ -22,3 +22,14 @@ or any discovery source.
 installation stays manual; an unknown device is held, "add as new" refused, a decision applies
 it; past the cap a row fails in words; without software.manage nothing is recorded, and another
 tenant's run never finds this tenant's asset.
+
+**S3.** The installations list and an asset's Software tab already show the source ("Imported" /
+"Added by hand"); the target is labelled "Installed software" in the import source picker. E2e
+`installation-import.spec.ts` (an uploaded file: on the asset as imported, in the Unidentified
+view) runs at PR time.
+
+**Not in this item: S2 (sync), after 30 Jan** (the coordinator, 29 Dec): uninstalling
+import-sourced installations a finished run no longer reports, a per-source setting, default
+off, with its two safeguards. It needs a "last seen" mark on installations, a consumer of the
+run's finished event, a source setting in discovery, and a review row for held removals in the
+core (lane B).
