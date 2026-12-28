@@ -77,6 +77,7 @@ import { IncidentHistory } from '../incidents/IncidentHistory';
 import { IncidentSla } from '../incidents/IncidentSla';
 import { itemName } from './items';
 import { RecordAssets } from '../incidents/RecordAssets';
+import { RecordVendors } from '../incidents/RecordVendors';
 import { ConvertDialog, MovedBanner } from '../incidents/MergeConvert';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { useAccessCheck } from '../access/AccessCheck';
@@ -181,6 +182,7 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   const withdraw = useWithdrawRequest();
   const { can } = useAccess();
   const hasAssets = useLicence().has('assets');
+  const hasProcurement = useLicence().has('procurement');
   const [replyRequest, setReplyRequest] = useState(0);
   const [replyMode, setReplyMode] = useState<ReplyMode>('reply');
   const questions = item.data?.questions ?? [];
@@ -591,6 +593,23 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                           recordId={r.id}
                           canEdit={op('edit')?.allowed === true}
                           requesterId={r.on_behalf_of_id ?? r.requester_id}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              // BID-035: the vendors and contracts this request concerns (procurement).
+              ...(hasProcurement
+                ? [
+                    {
+                      key: 'vendors',
+                      title: t('vendor_links.title'),
+                      testId: 'sr-panel-vendors',
+                      children: (
+                        <RecordVendors
+                          base="service-requests"
+                          recordId={r.id}
+                          canEdit={op('edit')?.allowed === true}
                         />
                       ),
                     },

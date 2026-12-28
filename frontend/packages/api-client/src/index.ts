@@ -2099,6 +2099,19 @@ export {
   type RecordCis,
 } from './recordCis';
 export {
+  recordVendorKeys,
+  useLinkContracts,
+  useLinkVendors,
+  useRecordContracts,
+  useRecordVendors,
+  useUnlinkVendorOrContract,
+  type RecordContract,
+  type RecordContracts,
+  type RecordVendor,
+  type RecordVendors,
+  type VendorLinkBase,
+} from './recordVendors';
+export {
   configHistoryKeys,
   useConfigHistory,
   useConfigVersion,
