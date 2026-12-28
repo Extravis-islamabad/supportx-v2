@@ -1027,6 +1027,7 @@ export const ar: LabelResource = {
   'assets.rules.remove': 'إزالة',
   'assets.rules.remove_confirm': 'إزالة هذا الحد الأدنى؟',
   'assets.rules.reorder': 'الكمية المطلوب شراؤها',
+  'assets.rules.reorder_help': 'يُطلب بوحدات كاملة (مع التقريب لأعلى).',
   'assets.rules.reorder_needed': 'أدخل الكمية المطلوب شراؤها.',
   'assets.rules.site_help': 'اتركه فارغًا لكل المواقع.',
   'assets.rules.title': 'الحد الأدنى للمخزون',

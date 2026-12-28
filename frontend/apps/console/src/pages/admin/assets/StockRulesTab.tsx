@@ -295,7 +295,12 @@ function RuleDialog({
           />
         </Form.Item>
         {d.purchase && (
-          <Form.Item label={t('assets.rules.reorder')} required htmlFor="stock-rule-reorder">
+          <Form.Item
+            label={t('assets.rules.reorder')}
+            extra={t('assets.rules.reorder_help')}
+            required
+            htmlFor="stock-rule-reorder"
+          >
             <InputNumber<string>
               id="stock-rule-reorder"
               stringMode

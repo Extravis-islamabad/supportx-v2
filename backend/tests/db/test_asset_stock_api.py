@@ -17,12 +17,14 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.tenancy import TenantContext
 from app.modules.assets import (
+    DraftOutcome,
     register_draft_purchase_requests,
     unregister_draft_purchase_requests,
 )
 from app.modules.assets.service.notifications import SOURCE
 from app.modules.assets.service.realtime import CONSUMABLES_CHANGED, ROUTES
 from app.shared.events import EventEnvelope
+from app.shared.notifications.ports import LabelRef
 from app.shared.realtime import broadcast
 from tests.db import test_incidents_api
 from tests.db.test_assets_api import _product
@@ -424,37 +426,69 @@ async def test_035_rules_are_set_up_by_admins_and_checked(world: World) -> None:
     assert made.json()["id"] not in {r["id"] for r in listed}
 
 
-async def test_035_ac2_the_draft_purchase_request_goes_through_procurements_port(
+async def test_035_ac2_the_draft_purchase_order_goes_through_procurements_port(
     world: World,
 ) -> None:
-    """Procurement (WP-054) fills the port; until then nothing is made. A recording port here."""
+    """BID-029: once per alert, the maker gets all it needs; the alert says what became of it.
+
+    With no maker registered the alert shows why there is no draft (never silently). With one,
+    it gets the consumable (not the product), its name, vendor and cost, the reorder quantity and
+    who may request it (the rule's creator first, then its notify people); the alert's event and
+    notification carry the order and its link. Re-arming and a second fall ask once more.
+    """
     a = world.a
+    order = uuid.uuid4()
     calls: list[dict[str, Any]] = []
 
-    async def record(session: Any, **values: Any) -> uuid.UUID | None:  # noqa: ANN401 - the port's arguments
+    async def record(session: Any, **values: Any) -> DraftOutcome:  # noqa: ANN401 - the port's arguments
         del session
         calls.append(values)
-        return None
+        return DraftOutcome(order_id=order, created=len(calls) == 1)
 
     batteries = await _consumable(world, "AA batteries", api_name="batteries")
     await _receive(world, batteries, "10", a.s1)
     stock = _stock(await _detail(world, batteries), a.s1)["id"]
     made = await _rule(
         world, product_id=batteries["product_id"], min_quantity="5",
-        create_purchase_request=True, reorder_quantity="40",
+        create_purchase_request=True, reorder_quantity="40.5",
+        notify_user_ids=[str(a.tech_a), str(a.admin)],
     )  # fmt: skip
     assert made.status_code == 201, made.text
     await _allocate(world, batteries, stock, "3")  # 10 → 7: nothing
     unregister_draft_purchase_requests()
-    await _allocate(world, batteries, stock, "3")  # 7 → 4: alert, no port: none made
+    await _allocate(world, batteries, stock, "3")  # 7 → 4: alert, no maker: a reason
+    lows = await _events(world, "assets.stock.low")
+    assert lows[-1]["payload"]["purchase_order_id"] is None
+    assert lows[-1]["payload"]["draft_reason"] == "stock_draft_unavailable"
     await _receive(world, batteries, "10", a.s1)  # re-arm
     register_draft_purchase_requests(record)
     try:
-        await _allocate(world, batteries, stock, "10")  # 14 → 4: alert, the port is asked
+        await _allocate(world, batteries, stock, "10")  # 14 → 4: alert, the maker is asked
+        await _allocate(world, batteries, stock, "1")  # still low: not asked again
+        await _receive(world, batteries, "10", a.s1)  # re-arm
+        await _allocate(world, batteries, stock, "10")  # 13 → 3: asked once more
     finally:
         unregister_draft_purchase_requests()
-    assert len(calls) == 1
-    assert (calls[0]["quantity"], str(calls[0]["stock_id"])) == (Decimal(40), stock)
+    assert len(calls) == 2
+    first = calls[0]
+    assert (first["consumable_id"], str(first["stock_id"])) == (uuid.UUID(batteries["id"]), stock)
+    assert (first["quantity"], first["site_id"], first["item_text"]) == (
+        Decimal("40.5"), a.s1, "AA batteries"
+    )  # fmt: skip
+    # The rule's creator first, then its notify people, each once.
+    assert first["requester_candidates"] == (a.admin, a.tech_a)
+    assert (first["vendor_id"], first["unit_cost"]) == (None, None)  # the consumable has none
+    lows = await _events(world, "assets.stock.low")
+    made_new, already = lows[-2]["payload"], lows[-1]["payload"]
+    assert (made_new["purchase_order_id"], made_new["purchase_order_created"]) == (str(order), True)
+    assert (already["purchase_order_id"], already["purchase_order_created"]) == (str(order), False)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        context = await SOURCE.context(
+            session, "asset.stock_low", EventEnvelope.model_validate(lows[-1])
+        )
+    assert context is not None
+    assert context.variables["stock.purchase_order"] == LabelRef("stock_draft_outcome.existing")
+    assert context.variables["stock.purchase_order_link"] == f"/purchasing/orders/{order}"
 
 
 async def test_stock_tables_are_isolated_by_rls_and_the_ledger_is_append_only(

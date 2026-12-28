@@ -79,6 +79,7 @@ from app.modules.assets.service.bulk_jobs import WHEN_READ_ONLY as BULK_JOBS_REA
 from app.modules.assets.service.bulk_jobs import run_asset_bulk_jobs
 from app.modules.assets.service.catalogue import CONFIGURE, DELETE, MANAGE, REINSTATE, VIEW
 from app.modules.assets.service.consumables import (
+    DraftOutcome,
     DraftPurchaseRequests,
     register_draft_purchase_requests,
     unregister_draft_purchase_requests,
@@ -334,6 +335,7 @@ __all__ = [
     "VISIBLE_IDS_MAX",
     "AssetHandover",
     "AssetRef",
+    "DraftOutcome",
     "DraftPurchaseRequests",
     "LinkedRecord",
     "LinkedRecords",

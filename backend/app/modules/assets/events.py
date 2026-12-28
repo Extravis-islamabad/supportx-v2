@@ -212,6 +212,11 @@ class StockLow(DomainEvent):
     stock_id: uuid.UUID
     rule_id: uuid.UUID
     site_id: uuid.UUID | None = None
+    # BID-029, when the rule asks for a draft order: the new or already-open order's ID, or the
+    # code of why there is none (shown through `stock_draft_reason.<code>`). IDs and codes only.
+    purchase_order_id: uuid.UUID | None = None
+    purchase_order_created: bool | None = None
+    draft_reason: str | None = None
 
 
 class StockRuleChanged(DomainEvent):

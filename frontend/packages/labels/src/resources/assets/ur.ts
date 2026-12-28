@@ -966,6 +966,7 @@ export const ur: LabelResource = {
   'assets.rules.remove': 'ہٹائیں',
   'assets.rules.remove_confirm': 'یہ کم از کم حد ہٹائیں؟',
   'assets.rules.reorder': 'منگوانے کی مقدار',
+  'assets.rules.reorder_help': 'پوری اکائیوں میں منگوایا جاتا ہے (اوپر کی طرف پورا کیا جاتا ہے)۔',
   'assets.rules.reorder_needed': 'منگوانے کی مقدار درج کریں۔',
   'assets.rules.site_help': 'ہر سائٹ کے لیے خالی چھوڑیں۔',
   'assets.rules.title': 'کم از کم اسٹاک',
