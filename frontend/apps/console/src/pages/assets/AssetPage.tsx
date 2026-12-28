@@ -84,6 +84,7 @@ import { okFooter } from './dialogOk';
 import { DisposalCard, DisposeAssetDialog } from './Disposal';
 import { AssetFields } from './AssetForm';
 import { AssetFinancialsTab } from './Financials';
+import { useSiteNames } from './live';
 import { NO_AMOUNT, totalShown, useMoney } from './money';
 import { AssetNotes } from './Notes';
 import { LabelHistory, PrintLabelsDialog } from './PrintLabels';
@@ -219,6 +220,7 @@ export function AssetPage() {
 
 function AssetView({ asset }: { asset: AssetRecord }) {
   const t = useLabel();
+  const siteName = useSiteNames();
   const { locale, intlLocale } = useAppearance();
   const dates = useDateTime();
   const access = useAccess();
@@ -418,6 +420,13 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       t('assets.record.barcode'),
       <bdi dir="ltr">{asset.barcode}</bdi>,
       asset.barcode !== null,
+    ),
+    // BID-005: the site it is at, before where in it.
+    property(
+      'site',
+      t('assets.record.site'),
+      <bdi dir="auto">{asset.site_id === null ? '' : siteName(asset.site_id)}</bdi>,
+      asset.site_id !== null,
     ),
     property(
       'location',

@@ -30,6 +30,7 @@ import { fieldName } from '../customFields/values';
 import { nameOf } from '../admin/assets/shared';
 import { typeTree, type TypeNode } from '../admin/assets/tree';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
+import { SitePicker } from '../incidents/pickers';
 import type { AssetDraft } from './draft';
 
 /**
@@ -306,7 +307,21 @@ export function AssetFields({
         />
         {text('gl_code', 40)}
       </Flex>
-      {text('location', 200)}
+      {/* BID-005: the site, then where in it (free text). */}
+      <Flex gap={16} wrap>
+        <Form.Item label={t('assets.record.site')} htmlFor="asset-site">
+          <SitePicker
+            id="asset-site"
+            value={draft.site_id}
+            onChange={(site_id) => {
+              set({ site_id });
+            }}
+            ariaLabel={t('assets.record.site')}
+            testId="asset-site"
+          />
+        </Form.Item>
+        {text('location', 200)}
+      </Flex>
       <Form.Item label={t('assets.admin.description')} htmlFor="asset-description">
         <Input.TextArea
           id="asset-description"

@@ -920,6 +920,7 @@ export const en = {
   'assets.record.scan': 'Scan',
   'assets.record.search': 'Search by name, tag, serial or barcode',
   'assets.record.serial_number': 'Serial number',
+  'assets.record.site': 'Site',
   'assets.record.site_id': 'Site',
   'assets.record.someone': 'Someone',
   'assets.record.state': 'State',

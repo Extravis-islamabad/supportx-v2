@@ -10,6 +10,8 @@ export interface AssetDraft {
   vendor_id: string | null;
   /** The support group managing it (0183, D-172): its `group` scope. */
   managed_by_group_id: string | null;
+  /** BID-005: the site it is at (a site picker; set here, not only in bulk). */
+  site_id: string | null;
   location: string;
   /** WP-065 B7 (D-231): the organization's cost centre, picked; its code is kept beside it. */
   cost_centre_id: string | null;
@@ -33,6 +35,7 @@ export function draftOf(asset: AssetRecord | null): AssetDraft {
     barcode: asset?.barcode ?? '',
     vendor_id: asset?.vendor_id ?? null,
     managed_by_group_id: asset?.managed_by_group_id ?? null,
+    site_id: asset?.site_id ?? null,
     location: asset?.location ?? '',
     cost_centre_id: asset?.cost_centre_id ?? null,
     gl_code: asset?.gl_code ?? '',
@@ -57,6 +60,7 @@ export function bodyOf(draft: AssetDraft, before?: AssetDraft): Record<string, u
     barcode: blank(draft.barcode),
     vendor_id: draft.vendor_id,
     managed_by_group_id: draft.managed_by_group_id,
+    site_id: draft.site_id,
     location: blank(draft.location),
     cost_centre_id: draft.cost_centre_id,
     gl_code: blank(draft.gl_code),

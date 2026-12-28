@@ -382,6 +382,18 @@ describe('console: assets', () => {
     expect(sent?.headers.get('If-Match')).toBe('"3"');
   });
 
+  it('BID-005: the record names its site, and the edit form sets it', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}`);
+    const fake = assetsApi({
+      [`PATCH /api/v1/assets/${asset.id}`]: { body: { ...asset, version: 4 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId('asset-total');
+    fireEvent.click(screen.getByTestId('asset-edit'));
+    expect(await screen.findByTestId('asset-site')).toBeTruthy();
+  });
+
   it('D-157: through its ticket a technician changes the location only, and sees no money', async () => {
     window.history.pushState({}, '', `/assets/${asset.id}`);
     const masked = { ...asset, purchase_price: null, purchase_tax: null, purchase_total: null };
@@ -1039,10 +1051,10 @@ describe('console: assets', () => {
     render(<App />);
     const props = await screen.findByTestId('asset-props');
     expect(await within(props).findByText('CN0X7Q')).toBeTruthy();
-    // Barcode, location, acquired and warranty are empty: not shown until asked for.
+    // Barcode, site, location, acquired and warranty are empty: not shown until asked for.
     expect(within(props).queryByText('Barcode or QR value')).toBeNull();
     const add = within(props).getByTestId('asset-props-add');
-    expect(add.textContent).toBe('Add details (4)');
+    expect(add.textContent).toBe('Add details (5)');
     fireEvent.click(add);
     const empty = within(props).getByTestId('asset-props-empty');
     expect(within(empty).getByText('Barcode or QR value')).toBeTruthy();

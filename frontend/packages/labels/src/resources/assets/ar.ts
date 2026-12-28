@@ -981,6 +981,7 @@ export const ar: LabelResource = {
   'assets.record.scan': 'مسح',
   'assets.record.search': 'ابحث بالاسم أو الوسم أو الرقم التسلسلي أو الباركود',
   'assets.record.serial_number': 'الرقم التسلسلي',
+  'assets.record.site': 'الموقع',
   'assets.record.site_id': 'الموقع',
   'assets.record.someone': 'شخص ما',
   'assets.record.state': 'الحالة',

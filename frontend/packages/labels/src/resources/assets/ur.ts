@@ -924,6 +924,7 @@ export const ur: LabelResource = {
   'assets.record.scan': 'اسکین',
   'assets.record.search': 'نام، ٹیگ، سیریل یا بارکوڈ سے تلاش کریں',
   'assets.record.serial_number': 'سیریل نمبر',
+  'assets.record.site': 'سائٹ',
   'assets.record.site_id': 'سائٹ',
   'assets.record.someone': 'کوئی',
   'assets.record.state': 'حالت',
