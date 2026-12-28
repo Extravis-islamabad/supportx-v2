@@ -163,6 +163,26 @@ class LicenceFileProvider:
             log.error("licence_core_error", error=type(exc).__name__)  # noqa: TRY400 - no trace
             self.document, self.refusal = None, CORE_ERROR
 
+    async def prime(self) -> None:
+        """Apply the stored licence before anything reads `refusal` (the start's log, /ready).
+
+        An installation whose licence was imported (`supportx-install import-licence`) keeps it
+        in the database, and often has no licence file mounted. The file then reads as
+        `licence_unreadable`, and until the first `load` swapped in the stored licence every
+        process logged that refusal, wrote it to each tenant's system log and showed /ready
+        degraded, while running on the imported licence. A failed read changes nothing: the
+        file's answer stands, and `load` tries again (D-212: never a refusal to start).
+        """
+        if self._binding is None:
+            return
+        try:
+            current = await self._binding.current(self._clock())
+        except Exception as exc:  # noqa: BLE001 - the start never fails on this read
+            log.warning("licence_stored_unreadable_at_start", error=type(exc).__name__)
+            return
+        if current.document is not None:
+            self._use_stored(current.document, current.document_sha256)
+
     async def load(self, tenant_id: uuid.UUID, session: AsyncSession | None = None) -> Entitlement:
         """The installation licence, with the grace clock started by a failing binding check."""
         del (
