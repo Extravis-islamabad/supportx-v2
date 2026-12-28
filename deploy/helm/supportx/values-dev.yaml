@@ -32,7 +32,10 @@ postgresql:
   tls:
     verify: false
   cnpg:
-    devNodePort: 30432          # 127.0.0.1:25433 on the host (deploy/k3d/cluster.yaml)
+    # Fixed NodePorts sit in the static band (30000-30085 for the default range): Kubernetes
+    # 1.27+ draws random NodePorts from above it first, so nothing else can take them (a
+    # LoadBalancer or prerequisite Service took 30432 on #869's runs: "already allocated").
+    devNodePort: 30032          # 127.0.0.1:25433 on the host (deploy/k3d/cluster.yaml)
     storage: {size: 2Gi}
     parameters:
       shared_buffers: 128MB
@@ -65,7 +68,7 @@ objectStorage:
 # reads it on 127.0.0.1:28025).
 mailCatcher:
   enabled: true
-  devNodePort: 30825          # 127.0.0.1:28025 on the host (deploy/k3d/cluster.yaml)
+  devNodePort: 30025          # 127.0.0.1:28025 on the host (deploy/k3d/cluster.yaml)
 
 mail:
   smtpHost: supportx-mailcatcher

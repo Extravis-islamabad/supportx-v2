@@ -97,7 +97,10 @@ announcement and a migration path that removes nothing silently (Haider's rule).
 
 - `values-dev.yaml`: k3d, plain http on `supportx.localhost:8080`, the dev realm with demo users,
   demo tenants seeded, Keycloak admin API public, a NodePort to PostgreSQL on the host's loopback
-  (127.0.0.1:25433) for the e2e suite's tools. **Never** use it anywhere else.
+  (127.0.0.1:25433) for the e2e suite's tools. **Never** use it anywhere else. Its fixed
+  NodePorts (PostgreSQL 30032, the mail catcher 30025) sit in Kubernetes' static band
+  (30000-30085), where no randomly assigned NodePort can take them first; a k3d cluster made
+  before 2026-12-11 maps the old ports, so recreate it once (`make cluster-down cluster-up`).
 - `values-single-node.yaml`: one k3s VM (8 vCPU / 32 GB / 500 GB), production profile, HTTPS on
   Traefik's websecure listener with your certificate Secret (plain HTTP redirected to it), the
   base realm (no users). **Internal evaluation only** until backups (WP-014b) and Nuitka images
