@@ -23,6 +23,7 @@ from app.modules.procurement.domain.vendors import Problem, clean_vendor
 from app.modules.procurement.events import VendorAction, VendorChanged
 from app.modules.procurement.infra.models import Vendor, VendorCategoryLink
 from app.modules.procurement.service import vendor_categories as categories
+from app.modules.procurement.service import vendor_contacts as contacts
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.erasure import ERASED_ON_REQUEST
 from app.shared.events import record_event
@@ -213,6 +214,15 @@ def _all_problems(problems: list[Problem], extra: list[FieldError]) -> None:
         raise ValidationFailed(errors=errors)
 
 
+def _contact_columns(cleaned: dict[str, Any]) -> dict[str, str | None]:
+    """The old contact columns sent, taken out of the vendor's own values.
+
+    They go to the primary contact, never to the vendor's columns or history (a contact is a
+    person: item 34, Haider's option a).
+    """
+    return {c: cleaned.pop(c) for c in contacts.VENDOR_COLUMNS if c in cleaned}
+
+
 async def create_vendor(  # noqa: PLR0913 - the values, the categories, the holders port, source
     session: AsyncSession,
     subject: Subject,
@@ -237,6 +247,7 @@ async def create_vendor(  # noqa: PLR0913 - the values, the categories, the hold
         session, subject, cleaned, category_ids=category_ids, current=None, holders=holders
     )
     _all_problems(problems, extra)
+    contact = _contact_columns(cleaned)
     row = Vendor(
         id=new_id(),
         tenant_id=_tenant(session),
@@ -254,6 +265,10 @@ async def create_vendor(  # noqa: PLR0913 - the values, the categories, the hold
         _, after = await categories.set_categories(session, subject, row.id, category_ids)
         changes.append(Change("categories", None, [str(c) for c in after]))
     await _saved(session, subject, row, changes, action="created", source=source)
+    if contact:  # still version 1: one save
+        await contacts.primary_from_vendor_columns(
+            session, subject, row, contact, source=source, bump=False
+        )
     return row
 
 
@@ -290,6 +305,7 @@ async def update_vendor(  # noqa: PLR0913 - the If-Match, the source, categories
         session, subject, cleaned, category_ids=category_ids, current=row, holders=holders
     )
     _all_problems(problems, extra)
+    contact = _contact_columns(cleaned)
     changes: list[Change] = []
     for field, value in cleaned.items():
         if getattr(row, field) != value:
@@ -308,6 +324,10 @@ async def update_vendor(  # noqa: PLR0913 - the If-Match, the source, categories
             changes.append(Change("categories", [str(c) for c in before], [str(c) for c in after]))
     if changes:
         await _saved(session, subject, row, changes, action="updated", source=source)
+    if contact:
+        await contacts.primary_from_vendor_columns(
+            session, subject, row, contact, source=source, bump=not changes
+        )
     return row
 
 

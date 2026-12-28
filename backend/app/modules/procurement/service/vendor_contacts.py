@@ -10,10 +10,14 @@ migration after 30 Jan.
 Erasure (Haider Q4): the personal fields are blanked in place and `erased_at` set; the route
 audits `vendor_contact.erased` with IDs only. The contact stays as "Erased contact" so the
 vendor's history still reads in order. No contact's personal values are ever written to field
-history (the app cannot blank history: that is the migrator-owned audit erasure, for people who
-are users): a contact's lines carry its ID only, and the mirrored vendor columns are not recorded.
-Known gap: vendor history from before item 34, when contact_person / email / phone were edited
-directly on the vendor, still holds those values (lane B's review, #1139).
+history: a contact's lines carry its ID only, and the mirrored vendor columns are not recorded.
+Values sent to the vendor's old contact_person / email / phone (API clients, the asset import) go
+to its primary contact the same way (`primary_from_vendor_columns`).
+
+Vendor history from before item 34, when those columns were edited on the vendor itself, still
+held the values: Haider's option (a), 12-28, blanks them too when a contact is erased, through
+the migrator-owned `procurement_erase_vendor_contact_history` (9001; the app role cannot change
+history), bound to that erased contact. The audit log keeps only that the erasure happened.
 """
 
 import uuid
@@ -21,7 +25,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
@@ -38,6 +42,9 @@ from app.shared.ids import new_id
 VIEW = "vendors.view"
 MANAGE = "vendors.manage"
 RECORD_TYPE = "vendor"  # a contact's lines sit on the vendor's history
+# The vendor's old contact columns and the primary contact's field each one mirrors.
+VENDOR_COLUMNS: Mapping[str, str] = {"contact_person": "name", "email": "email", "phone": "phone"}
+_ERASE_HISTORY = text("SELECT procurement_erase_vendor_contact_history(:contact)")
 
 
 def _tenant(session: AsyncSession) -> uuid.UUID:
@@ -165,12 +172,17 @@ async def _saved(  # noqa: PLR0913 - one contact save: who, the vendor, the cont
     *,
     action: VendorContactChange,
     source: Source,
+    bump: bool = True,
 ) -> None:
-    """One save: the contact, the vendor's mirrored columns, its history line and two events."""
+    """One save: the contact, the vendor's mirrored columns, its history line and two events.
+
+    `bump=False`: the vendor's own save in this request already counted its version.
+    """
     row.updated_by = subject.user_id
     await session.flush()
     await _mirror_primary(session, vendor)
-    vendor.version += 1
+    if bump:
+        vendor.version += 1
     vendor.updated_by = subject.user_id
     await session.flush()
     # The vendor's history names the contact by ID and what changed, never the values (a
@@ -373,4 +385,74 @@ async def erase_contact(  # noqa: PLR0913 - the If-Match and the source
         action="erased",
         source=source,
     )
+    # The vendor's older contact history (option a): bound to this now-erased contact.
+    await session.execute(_ERASE_HISTORY, {"contact": row.id})
     return row
+
+
+async def primary_from_vendor_columns(  # noqa: PLR0913 - the vendor, what was sent, how
+    session: AsyncSession,
+    subject: Subject,
+    vendor: Vendor,
+    values: Mapping[str, str | None],
+    *,
+    source: Source,
+    bump: bool = True,
+) -> None:
+    """Values sent to the vendor's old contact columns go to its primary contact.
+
+    The caller (a vendor's create or update) holds the vendor's own right and lock; the columns
+    are then mirrored back from the contact, and history names the contact by ID only; one save
+    counts one version (`bump=False` when the vendor's own save already did). No live
+    primary (or an erased one): a new primary when anything was sent. Clearing every field of
+    the primary is refused, as a contact says something; remove it on the vendor page instead.
+    """
+    wanted = {VENDOR_COLUMNS[column]: value for column, value in values.items()}
+    primary = await session.scalar(
+        select(VendorContact)
+        .where(
+            VendorContact.vendor_id == vendor.id,
+            VendorContact.is_primary,
+            VendorContact.deleted_at.is_(None),
+            VendorContact.erased_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if primary is None:
+        if not any(wanted.values()):
+            return
+        await _demote_others(session, vendor.id, None)  # an erased primary steps down
+        row = VendorContact(
+            id=new_id(),
+            tenant_id=_tenant(session),
+            vendor_id=vendor.id,
+            is_primary=True,
+            created_by=subject.user_id,
+            **wanted,
+        )
+        session.add(row)
+        await session.flush()
+        await _saved(
+            session,
+            subject,
+            vendor,
+            row,
+            [*wanted, "is_primary"],
+            action="added",
+            source=source,
+            bump=bump,
+        )
+        return
+    changed = [field for field, value in wanted.items() if getattr(primary, field) != value]
+    if not changed:
+        return
+    after = {field: getattr(primary, field) for field in rules.CONTACT_TEXT} | wanted
+    if not rules.contact_says_something(after):
+        column = next(c for c, f in VENDOR_COLUMNS.items() if f in wanted)
+        _refuse([rules.Problem(column, "vendor_contact_empty")])
+    for field in changed:
+        setattr(primary, field, wanted[field])
+    primary.version += 1
+    await _saved(
+        session, subject, vendor, primary, changed, action="changed", source=source, bump=bump
+    )

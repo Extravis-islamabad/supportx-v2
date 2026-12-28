@@ -12,7 +12,11 @@ technicians hold vendors.view only; requesters hold no vendor right. Org B is fo
   the vendor's old columns; removing the primary promotes the next; no contact's values reach
   field history; a support session gets e-mail and phone withheld (D-180).
 - Erase (Q4): blanks the personal fields, audits IDs only, and leaves the contact unchangeable
-  (its recent-sign-in guard is checked by tests/test_recent_auth_routes.py).
+  (its recent-sign-in guard is checked by tests/test_recent_auth_routes.py). Option (a), 12-28:
+  it also blanks the vendor's older contact_person / email / phone history, only for an erased
+  contact, never other fields or another vendor's history.
+- The old contact columns sent on a vendor (API clients, the asset import) go to its primary
+  contact, never to the vendor's history.
 - RLS: org B never sees org A's categories, links or contacts.
 - A person's erasure hands their vendors to the successor.
 """
@@ -30,6 +34,7 @@ from app.core.tenancy import TenantContext
 from app.modules.procurement.infra.models import VendorContact
 from app.modules.procurement.service import person_data
 from app.modules.procurement.service import vendor_contacts as contact_service
+from app.shared.history import Change, record_changes
 from tests.db import test_incidents_api
 from tests.db.test_incidents_api import Org, World, field_codes, problem
 from tests.db.test_knowledge_api import _match, _new
@@ -256,6 +261,107 @@ async def test_erasing_a_contact_blanks_it_for_good_and_audits_ids_only(
         "PATCH", path, a, a.admin, json={"name": "Back"}, headers=_match(out["version"])
     )
     assert problem(changed) == (409, "vendor_contact_erased")
+
+
+async def _history(world: World, org: Org, vendor: dict[str, Any]) -> dict[str, list[Any]]:
+    rows = await world.sql(
+        "SELECT field, old_value::text AS old, new_value::text AS new FROM field_changes"
+        " WHERE tenant_id = $1 AND record_type = 'vendor' AND record_id = $2 ORDER BY id",
+        org.tenant,
+        uuid.UUID(vendor["id"]),
+    )
+    found: dict[str, list[Any]] = {}
+    for r in rows:
+        found.setdefault(r["field"], []).append((r["old"], r["new"]))
+    return found
+
+
+async def _old_style_history(world: World, org: Org, vendor: dict[str, Any]) -> None:
+    """Lines as a vendor got them before item 34, when its contact columns were edited."""
+    database = world.app.state.policy.database
+    async with database.tenant_session(TenantContext(org.tenant)) as session:
+        await record_changes(
+            session,
+            record_type="vendor",
+            record_id=uuid.UUID(vendor["id"]),
+            version=vendor["version"],
+            kind="updated",
+            changes=[
+                Change("contact_person", "Old Name", "Sara Khan"),
+                Change("email", None, "sara@acme.test"),
+                Change("website", None, "https://acme.test"),
+            ],
+            source="api",
+        )
+
+
+async def test_erasing_a_contact_blanks_the_vendors_older_contact_history(
+    world: World,
+) -> None:
+    a = world.a
+    vendor, other = await _vendor(world, a), await _vendor(world, a)
+    await _old_style_history(world, a, vendor)
+    await _old_style_history(world, a, other)
+    contact = (await _contact(world, a, vendor, name="Sara Khan")).json()
+    # A live contact's vendor history is never touched, even if the function is called.
+    database = world.app.state.policy.database
+    async with database.tenant_session(TenantContext(a.tenant)) as session:
+        blanked = await session.scalar(
+            text("SELECT procurement_erase_vendor_contact_history(:c)"),
+            {"c": uuid.UUID(contact["id"])},
+        )
+    assert blanked == 0
+    assert ('"Old Name"', '"Sara Khan"') in (await _history(world, a, vendor))["contact_person"]
+    erased = await world.call(
+        "POST", f"{BASE}/{vendor['id']}/contacts/{contact['id']}/erase", a, a.admin,
+        headers=_match(contact["version"]),
+    )  # fmt: skip
+    assert erased.status_code == 200, erased.text
+    after = await _history(world, a, vendor)
+    for field in ("contact_person", "email"):
+        assert after[field] == [(None, None)], field
+    assert after["website"] == [("null", '"https://acme.test"')]  # not a contact field
+    # Another vendor's history keeps its values.
+    kept = await _history(world, a, other)
+    assert kept["email"] == [("null", '"sara@acme.test"')]  # JSON null, as written
+    # The audit says that it happened, never a value.
+    (entry,) = await world.sql(
+        "SELECT details::text AS details FROM audit_entries WHERE tenant_id = $1"
+        " AND action = 'vendor_contact.erased' AND object_id = $2",
+        a.tenant,
+        vendor["id"],
+    )
+    assert "sara" not in entry["details"].lower()
+
+
+async def test_the_old_contact_columns_go_to_the_primary_contact(world: World) -> None:
+    a = world.a
+    vendor = await _vendor(world, a, contact_person="Sara Khan", email="sara@acme.test")
+    listed = await _contacts(world, a, vendor)
+    assert [(c["name"], c["email"], c["is_primary"]) for c in listed] == [
+        ("Sara Khan", "sara@acme.test", True)
+    ]
+    now = (await world.call("GET", f"{BASE}/{vendor['id']}", a, a.tech_a)).json()
+    assert (now["contact_person"], now["email"]) == ("Sara Khan", "sara@acme.test")
+    changed = await world.call(
+        "PATCH", f"{BASE}/{vendor['id']}", a, a.admin, json={"phone": "+92 51 3"},
+        headers=_match(now["version"]),
+    )  # fmt: skip
+    assert changed.status_code == 200, changed.text
+    (primary,) = await _contacts(world, a, vendor)
+    assert (primary["id"], primary["phone"]) == (listed[0]["id"], "+92 51 3")
+    # Clearing all of the primary's fields this way is refused: a contact says something.
+    cleared = await world.call(
+        "PATCH", f"{BASE}/{vendor['id']}", a, a.admin,
+        json={"contact_person": None, "email": None, "phone": None},
+        headers=_match(changed.json()["version"]),
+    )  # fmt: skip
+    assert "vendor_contact_empty" in field_codes(cleared).values()
+    # None of it is in the vendor's history: the contact's lines carry its ID only.
+    written = " ".join(f"{o} {n}" for lines in (await _history(world, a, vendor)).values()
+                       for o, n in lines)  # fmt: skip
+    for value in ("Sara Khan", "sara@acme.test", "+92 51 3"):
+        assert value not in written
 
 
 async def test_vendor_details_are_isolated_by_rls(world: World) -> None:

@@ -148,12 +148,14 @@ async def test_a_vendor_records_still_name_cannot_be_deleted(world: World) -> No
 async def test_vendor_saves_keep_history_events_audit_and_reach_screens(world: World) -> None:
     a = world.a
     vendor = (await _add(world, a, {"name": "Hooli", "email": "buy@hooli.test"})).json()
-    await _patch(world, a, vendor, {"phone": "+1 555 0100"})
+    await _patch(world, a, vendor, {"website": "https://hooli.test"})
     history = await world.sql(
         "SELECT field FROM field_changes WHERE record_type = 'vendor' AND record_id = $1",
         uuid.UUID(vendor["id"]),
     )
-    assert {"name", "email", "phone"} <= {r["field"] for r in history}
+    # Item 34 (option a): the e-mail went to the primary contact, named in history by ID only.
+    assert {"name", "website", "contact.added"} <= {r["field"] for r in history}
+    assert "email" not in {r["field"] for r in history}
     rows = await world.sql(
         "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
         " AND event_type = 'procurement.vendor.changed' ORDER BY created_at",
@@ -162,7 +164,7 @@ async def test_vendor_saves_keep_history_events_audit_and_reach_screens(world: W
     envelopes = [EventEnvelope.model_validate(json.loads(r["envelope"])) for r in rows]
     # IDs and field names only (§8.2): never the name, email or phone.
     assert all(set(e.payload) == {"vendor_id", "action", "changed_fields"} for e in envelopes)
-    assert envelopes[-1].payload["changed_fields"] == ["phone"]
+    assert envelopes[-1].payload["changed_fields"] == ["website"]
     audit = await world.sql(
         "SELECT action FROM audit_entries WHERE tenant_id = $1 AND outcome = 'done'"
         " AND action LIKE 'vendor.%'",
@@ -176,7 +178,7 @@ async def test_vendor_saves_keep_history_events_audit_and_reach_screens(world: W
     assert publication.type == VENDORS_CHANGED
     assert publication.channel == broadcast(a.tenant)
     assert publication.ids == (vendor["id"],)
-    assert publication.fields == ("phone",)
+    assert publication.fields == ("website",)
 
 
 async def test_vendors_are_isolated_by_rls(world: World) -> None:

@@ -81,6 +81,22 @@ async def _contacts(url: str, tenant: uuid.UUID) -> list[asyncpg.Record]:
         await conn.close()
 
 
+async def _definer(url: str) -> list[asyncpg.Record]:
+    """The history-erasure function: a SECURITY DEFINER the app role may run, PUBLIC may not."""
+    conn = await asyncpg.connect(url)
+    try:
+        return list(
+            await conn.fetch(
+                "SELECT p.prosecdef,"
+                " has_function_privilege('supportx_app', p.oid, 'EXECUTE') AS app,"
+                " has_function_privilege('public', p.oid, 'EXECUTE') AS everyone"
+                " FROM pg_proc p WHERE p.proname = 'procurement_erase_vendor_contact_history'"
+            )
+        )
+    finally:
+        await conn.close()
+
+
 async def _run(url: str, tenant: uuid.UUID, sql: str) -> None:
     conn = await asyncpg.connect(url)
     try:
@@ -101,8 +117,11 @@ def test_9001_copies_each_vendors_contact_and_downgrades_only_when_nothing_was_e
     assert [
         (r["vendor_id"], r["name"], r["email"], r["phone"], r["is_primary"]) for r in found
     ] == [(with_contact, "Sara Khan", "sara@acme.test", "+92 51 1", True)]
+    # Option (a): the history-erasure definer, for the app role only.
+    assert [tuple(r) for r in asyncio.run(_definer(url))] == [(True, True, False)]
     # Copies alone are not anyone's work: the downgrade goes through.
     db_testing.downgrade(url, BEFORE)
+    assert asyncio.run(_definer(url)) == []
     db_testing.migrate(url, "9001")
     assert len(asyncio.run(_contacts(url, tenant))) == 1  # copied again, once
     # A detail someone entered (an internal vendor) holds the downgrade (rule 5h).

@@ -14,6 +14,15 @@ vendor's existing contact_person / email / phone becomes its primary contact whe
 The old columns stay (read only, mirrored from the primary contact by the service) until a
 contract migration after 30 Jan.
 
+One migrator-owned SECURITY DEFINER function, through `create_definer_function` only (the app
+role has no UPDATE on `field_changes`; record history stays append-only for it), Haider's option
+(a), 12-28: `procurement_erase_vendor_contact_history(p_contact)` blanks the old and new values of
+the vendor's contact_person / email / phone history, the values written before item 34 (or by a
+client of the old columns) when they were edited on the vendor itself. Only once that contact of
+this tenant has `erased_at` set, so it can never wipe a live contact's vendor's history; it takes
+no vendor, field or value. Vendors are not a fingerprinted lifecycle record (ADR-046), so no row
+it blanks is committed to by an audit entry. The audit log keeps only that the erasure happened.
+
 Every table is tenant-scoped with RLS forced, through migrations/helpers.py only; every index
 starts with tenant_id. The downgrade refuses while any tenant has a contact that is not a copy,
 a category of its own, a link, a vendor manager or an internal vendor (rule 5h).
@@ -30,7 +39,13 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
+from migrations.helpers import (
+    create_definer_function,
+    drop_definer_function,
+    enable_actor_audit,
+    enable_tenant_rls,
+    grant_app,
+)
 
 revision: str = "9001"
 down_revision: str | None = "0295"  # main's head now; re-pointed at its queue turn
@@ -105,6 +120,27 @@ WHERE v.tenant_id = :t AND v.deleted_at IS NULL
   AND (coalesce(v.contact_person, '') <> '' OR coalesce(v.email, '') <> ''
        OR coalesce(v.phone, '') <> '')
 """
+
+# The tenant, from the transaction's setting: no parameter can name another one.
+_TENANT = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
+# The vendor's own contact columns, as its history names them (fixed here: a merged migration
+# never changes with the code).
+_CONTACT_FIELDS = "'contact_person', 'email', 'phone'"
+ERASE_HISTORY = "procurement_erase_vendor_contact_history"
+_ERASE_HISTORY = f"""
+    WITH c AS (
+        SELECT x.vendor_id FROM {CONTACTS} x
+        WHERE x.tenant_id = {_TENANT} AND x.id = p_contact AND x.erased_at IS NOT NULL
+    ), gone AS (
+        UPDATE field_changes f SET old_value = NULL, new_value = NULL
+        WHERE f.tenant_id = {_TENANT}
+          AND f.record_type = 'vendor' AND f.record_id IN (SELECT vendor_id FROM c)
+          AND f.field IN ({_CONTACT_FIELDS})
+          AND (f.old_value IS NOT NULL OR f.new_value IS NOT NULL)
+        RETURNING 1
+    )
+    SELECT count(*)::integer FROM gone
+"""  # noqa: S608 - fixed names, no input
 
 
 def upgrade() -> None:
@@ -215,6 +251,9 @@ def upgrade() -> None:
         conn.execute(sa.text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)})
         conn.execute(sa.text(_COPY_CONTACTS), {"t": str(tenant)})
     conn.execute(sa.text("SELECT set_config('app.tenant_id', '', true)"))
+    create_definer_function(
+        ERASE_HISTORY, "p_contact uuid", "integer", _ERASE_HISTORY, volatility="VOLATILE"
+    )
 
 
 def downgrade() -> None:
@@ -241,6 +280,7 @@ def downgrade() -> None:
             msg = f"9001 downgrade refused: tenant {tenant} has {held} vendor details (rule 5h)"
             raise RuntimeError(msg)
     conn.execute(sa.text("SELECT set_config('app.tenant_id', '', true)"))
+    drop_definer_function(f"{ERASE_HISTORY}(uuid)")
     for table in (CONTACTS, LINKS, CATEGORIES):
         op.drop_table(table)  # its indexes and policies go with it
     op.drop_index("ix_vendors_kind", table_name=VENDORS)
