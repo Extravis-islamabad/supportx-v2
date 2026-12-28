@@ -20,6 +20,7 @@ from app.shared.labels.dates import day_text
 from app.shared.mail import Language
 from app.shared.notifications.ports import (
     DAYS_LABEL,
+    TODAY_LABEL,
     LabelRef,
     RecordAccess,
     RecordContext,
@@ -86,20 +87,23 @@ def test_an_instant_still_moves_with_the_readers_zone() -> None:
 @pytest.mark.parametrize(
     ("language", "count", "words"),
     [
-        ("en", 1, "1 day"),
-        ("en", 2, "2 days"),
-        ("en", 3, "3 days"),
-        ("en", 11, "11 days"),
-        ("ar", 1, "يوم واحد"),
-        ("ar", 2, "يومين"),
-        ("ar", 3, "3 أيام"),
-        ("ar", 10, "10 أيام"),
-        ("ar", 11, "11 يومًا"),
-        ("ar", 100, "100 يوم"),
-        ("ur", 1, "1 دن"),
-        ("ur", 2, "2 دن"),
-        ("ur", 3, "3 دن"),
-        ("ur", 11, "11 دن"),
+        ("en", 0, "today"),
+        ("en", 1, "in 1 day"),
+        ("en", 2, "in 2 days"),
+        ("en", 3, "in 3 days"),
+        ("en", 11, "in 11 days"),
+        ("ar", 0, "اليوم"),
+        ("ar", 1, "بعد يوم واحد"),
+        ("ar", 2, "بعد يومين"),
+        ("ar", 3, "بعد 3 أيام"),
+        ("ar", 10, "بعد 10 أيام"),
+        ("ar", 11, "بعد 11 يومًا"),
+        ("ar", 100, "بعد 100 يوم"),
+        ("ur", 0, "آج"),
+        ("ur", 1, "1 دن میں"),
+        ("ur", 2, "2 دن میں"),
+        ("ur", 3, "3 دن میں"),
+        ("ur", 11, "11 دن میں"),
     ],
 )
 def test_a_count_picks_the_plural_form(language: Language, count: int, words: str) -> None:
@@ -116,6 +120,8 @@ def test_a_label_with_no_count_reads_as_before() -> None:
     [
         (7, LabelRef(DAYS_LABEL, count=7)),
         ("7", LabelRef(DAYS_LABEL, count=7)),  # an older payload's count as text
+        (0, LabelRef(TODAY_LABEL)),  # due today (or a late sweep): "today", never "in 0 days"
+        ("0", LabelRef(TODAY_LABEL)),
         (None, None),
         ("", None),
         ("soon", "soon"),
@@ -197,6 +203,31 @@ def test_the_contract_reminder_agrees_with_the_number_in_arabic(
     assert "يومًا يومًا" not in _plain(message.email.body)
 
 
+@pytest.mark.parametrize(
+    ("language", "days", "in_app"),
+    [
+        ("en", 0, "Renewal due today: Printers"),
+        ("en", 7, "Renewal due in 7 days: Printers"),
+        ("en", 30, "Renewal due in 30 days: Printers"),
+        ("ar", 0, "التجديد اليوم: Printers"),
+        ("ar", 7, "التجديد بعد 7 أيام: Printers"),
+        ("ar", 30, "التجديد بعد 30 يومًا: Printers"),
+        ("ur", 0, "تجدید آج: Printers"),
+        ("ur", 7, "تجدید 7 دن میں: Printers"),
+        ("ur", 30, "تجدید 30 دن میں: Printers"),
+    ],
+)
+def test_the_contract_reminder_reads_right_in_every_language(
+    language: Language, days: int, in_app: str
+) -> None:
+    message = _message(
+        RENEWAL,
+        {"contract.ends_on": DAY, "contract.days_left_text": days_value(days)},
+        language=language,
+    )
+    assert _plain(message.in_app) == in_app
+
+
 def test_the_contract_reminder_in_urdu() -> None:
     message = _message(
         RENEWAL, {"contract.ends_on": DAY, "contract.days_left_text": days_value(1)}, language="ur"
@@ -207,19 +238,36 @@ def test_the_contract_reminder_in_urdu() -> None:
 
 
 @pytest.mark.parametrize(
-    ("language", "in_app"),
+    ("language", "days", "in_app"),
     [
-        ("en", "Invoice 77 due in 1 day"),
-        ("ar", "الفاتورة 77 مستحقة خلال يوم واحد"),
-        ("ur", "انوائس 77 کی ادائیگی 1 دن میں"),
+        ("en", 0, "Invoice 77 due today"),
+        ("en", 1, "Invoice 77 due in 1 day"),
+        ("en", 2, "Invoice 77 due in 2 days"),
+        ("en", 3, "Invoice 77 due in 3 days"),
+        ("en", 11, "Invoice 77 due in 11 days"),
+        ("ar", 0, "الفاتورة 77 مستحقة اليوم"),
+        ("ar", 1, "الفاتورة 77 مستحقة بعد يوم واحد"),
+        ("ar", 2, "الفاتورة 77 مستحقة بعد يومين"),
+        ("ar", 3, "الفاتورة 77 مستحقة بعد 3 أيام"),
+        ("ar", 11, "الفاتورة 77 مستحقة بعد 11 يومًا"),
+        ("ur", 0, "انوائس 77 کی ادائیگی آج"),
+        ("ur", 1, "انوائس 77 کی ادائیگی 1 دن میں"),
+        ("ur", 2, "انوائس 77 کی ادائیگی 2 دن میں"),
+        ("ur", 3, "انوائس 77 کی ادائیگی 3 دن میں"),
+        ("ur", 11, "انوائس 77 کی ادائیگی 11 دن میں"),
     ],
 )
 def test_the_invoice_reminder_says_the_days_and_the_due_day(
-    language: Language, in_app: str
+    language: Language, days: int, in_app: str
 ) -> None:
     message = _message(
         INVOICE,
-        {"invoice.number": "77", "invoice.due_on": DAY, "invoice.days_left_text": days_value(1)},
+        {
+            "invoice.number": "77",
+            "invoice.due_on": DAY,
+            "invoice.days_left": str(days),
+            "invoice.days_left_text": days_value(days),
+        },
         language=language,
         zone="Asia/Karachi",
     )

@@ -62,12 +62,13 @@ export const ar: LabelResource = {
   'notification.answers.answer': 'الإجابة',
   'notification.answers.question': 'السؤال',
   'notification.answers.someone': 'شخص ما',
-  'notification.days_count_few': '{{count}} أيام',
-  'notification.days_count_many': '{{count}} يومًا',
-  'notification.days_count_one': 'يوم واحد',
-  'notification.days_count_other': '{{count}} يوم',
-  'notification.days_count_two': 'يومين',
-  'notification.days_count_zero': '{{count}} يوم',
+  'notification.due_in_few': 'بعد {{count}} أيام',
+  'notification.due_in_many': 'بعد {{count}} يومًا',
+  'notification.due_in_one': 'بعد يوم واحد',
+  'notification.due_in_other': 'بعد {{count}} يوم',
+  'notification.due_in_two': 'بعد يومين',
+  'notification.due_in_zero': 'اليوم',
+  'notification.due_today': 'اليوم',
   'notification.open_record': 'فتح {{id}}',
   'notification.table_more_rows_few': 'و{{count}} صفوف أخرى غير معروضة هنا',
   'notification.table_more_rows_many': 'و{{count}} صفًا آخر غير معروض هنا',
@@ -599,11 +600,11 @@ export const ar: LabelResource = {
   'notification_template.contract.entitlement_low.subject':
     'استُخدم {{ contract_line.percent }}%: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
-    'مرحبًا {{ recipient.name }}،\n\nينتهي العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} في {{ contract.ends_on }}، بعد {{ contract.days_left_text }}. جدّده أو اتركه ينتهي.',
+    'مرحبًا {{ recipient.name }}،\n\nينتهي العقد {{ record.display_id }} "{{ record.title }}" مع {{ contract.vendor }} في {{ contract.ends_on }}، {{ contract.days_left_text }}. جدّده أو اتركه ينتهي.',
   'notification_template.contract.renewal_due.in_app':
-    'التجديد بعد {{ contract.days_left_text }}: {{ record.title }}',
+    'التجديد {{ contract.days_left_text }}: {{ record.title }}',
   'notification_template.contract.renewal_due.subject':
-    'التجديد بعد {{ contract.days_left_text }}: {{ record.display_id }} {{ record.title }}',
+    'التجديد {{ contract.days_left_text }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.contract.renewed.body':
     'مرحبًا {{ recipient.name }}،\n\nجُدّد العقد "{{ record.title }}" مع {{ contract.vendor }}: الفترة الجديدة هي {{ record.display_id }} وتنتهي في {{ contract.ends_on }}.',
   'notification_template.contract.renewed.in_app': 'جُدّد: {{ record.title }}',
@@ -924,7 +925,7 @@ export const ar: LabelResource = {
   'notification_template.purchase_order.invoice_due.body':
     'مرحبًا {{ recipient.name }}،\n\nالفاتورة {{ invoice.number }} على أمر الشراء {{ record.display_id }} "{{ record.title }}" مستحقة في {{ invoice.due_on }}.',
   'notification_template.purchase_order.invoice_due.in_app':
-    'الفاتورة {{ invoice.number }} مستحقة خلال {{ invoice.days_left_text }}',
+    'الفاتورة {{ invoice.number }} مستحقة {{ invoice.days_left_text }}',
   'notification_template.purchase_order.invoice_due.subject':
     'فاتورة مستحقة: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
@@ -1078,11 +1079,11 @@ export const ar: LabelResource = {
   'notification_template.sign_in_secret.expiring.subject':
     'تسجيل الدخول الموحّد {{ record.title }}: صلاحية {{ notice.item }} {{ notice.left }}',
   'notification_template.software_licence.expiry_due.body':
-    'مرحبًا {{ recipient.name }}،\n\nينتهي ترخيص البرنامج {{ record.display_id }} لـ {{ record.title }} في {{ software_licence.expires_on }}، بعد {{ software_licence.days_left_text }}. جدّده أو اتركه ينتهي.',
+    'مرحبًا {{ recipient.name }}،\n\nينتهي ترخيص البرنامج {{ record.display_id }} لـ {{ record.title }} في {{ software_licence.expires_on }}، {{ software_licence.days_left_text }}. جدّده أو اتركه ينتهي.',
   'notification_template.software_licence.expiry_due.in_app':
-    'ينتهي الترخيص بعد {{ software_licence.days_left_text }}: {{ record.title }}',
+    'ينتهي الترخيص {{ software_licence.days_left_text }}: {{ record.title }}',
   'notification_template.software_licence.expiry_due.subject':
-    'ينتهي الترخيص بعد {{ software_licence.days_left_text }}: {{ record.display_id }} {{ record.title }}',
+    'ينتهي الترخيص {{ software_licence.days_left_text }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'مرحبًا {{ recipient.name }}،\n\nانتهى وصول دعم Extravis لـ {{ record.title }} ويجري حذف حسابه. اطّلع على ما أُنجز خلاله: {{ record.link }}',
   'notification_template.support_grant.ended.in_app': 'انتهى وصول الدعم لـ {{ record.title }}',
@@ -1151,7 +1152,8 @@ export const ar: LabelResource = {
   'notification_variable.connector.name': 'الموصل › الاسم',
   'notification_variable.connector.reason': 'الموصل › السبب',
   'notification_variable.contract.days_left': 'العقد › الأيام المتبقية',
-  'notification_variable.contract.days_left_text': 'العقد › الأيام المتبقية (بالكلمات)',
+  'notification_variable.contract.days_left_text':
+    'العقد › الأيام المتبقية، مثل "بعد 3 أيام" أو "اليوم"',
   'notification_variable.contract.ends_on': 'العقد › ينتهي',
   'notification_variable.contract.vendor': 'العقد › المورّد',
   'notification_variable.contract_line.description': 'بند العقد › الوصف',
@@ -1169,7 +1171,8 @@ export const ar: LabelResource = {
   'notification_variable.holdings.count': 'العهدة › العدد',
   'notification_variable.incident.count': 'عدد الحوادث',
   'notification_variable.invoice.days_left': 'الفاتورة › الأيام المتبقية',
-  'notification_variable.invoice.days_left_text': 'الفاتورة › الأيام المتبقية (بالكلمات)',
+  'notification_variable.invoice.days_left_text':
+    'الفاتورة › الأيام المتبقية، مثل "بعد 3 أيام" أو "اليوم"',
   'notification_variable.invoice.due_on': 'الفاتورة › تاريخ الاستحقاق',
   'notification_variable.invoice.number': 'الفاتورة › الرقم',
   'notification_variable.licence.days_left': 'الترخيص › الأيام المتبقية',
@@ -1217,7 +1220,8 @@ export const ar: LabelResource = {
   'notification_variable.site.name': 'الموقع',
   'notification_variable.sla.target': 'اتفاقية مستوى الخدمة › الهدف',
   'notification_variable.software_licence.days_left': 'الترخيص › الأيام المتبقية',
-  'notification_variable.software_licence.days_left_text': 'الترخيص › الأيام المتبقية (بالكلمات)',
+  'notification_variable.software_licence.days_left_text':
+    'الترخيص › الأيام المتبقية، مثل "بعد 3 أيام" أو "اليوم"',
   'notification_variable.software_licence.expires_on': 'الترخيص › ينتهي',
   'notification_variable.stock.minimum': 'المخزون › الحد الأدنى',
   'notification_variable.stock.quantity': 'المخزون › الكمية',

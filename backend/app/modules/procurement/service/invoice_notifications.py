@@ -92,7 +92,7 @@ class InvoiceNotifications:
             "invoice.number": invoice.number,
             "invoice.due_on": invoice.due_on,  # a calendar day, never shifted by a zone
             "invoice.days_left": str(envelope.payload.get("days", "")),
-            # The words with the number's plural form, for the shipped texts; `days_left` stays
+            # The phrase ("in 3 days", "today"), for the shipped texts; `days_left` stays
             # the bare number for templates a tenant wrote around it.
             "invoice.days_left_text": days_value(envelope.payload.get("days")),
         }

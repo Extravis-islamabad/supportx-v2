@@ -116,7 +116,7 @@ class LicenceNotifications:
             "record.link": link,
             "software_licence.expires_on": row.expires_on,  # a calendar day, never zone-shifted
             "software_licence.days_left": _days_left(envelope.payload.get("days")),
-            # Any number of days with its plural form ("1 day"), for the shipped texts.
+            # The phrase for any number ("in 1 day", "today"), for the shipped texts.
             "software_licence.days_left_text": days_value(envelope.payload.get("days")),
         }
         return RecordContext(

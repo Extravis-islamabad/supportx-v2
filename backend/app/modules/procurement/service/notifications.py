@@ -135,7 +135,7 @@ class ContractNotifications:
         }
         if event_code == RENEWAL_DUE:
             variables["contract.days_left"] = str(envelope.payload.get("days", ""))
-            # The words with the number's plural form ("1 day", "3 أيام"), for the shipped texts;
+            # The phrase ("in 3 days", "بعد 3 أيام", "today"), for the shipped texts;
             # `days_left` stays the bare number for templates a tenant wrote around it.
             variables["contract.days_left_text"] = days_value(envelope.payload.get("days"))
         if event_code == ENTITLEMENT_LOW:

@@ -112,23 +112,26 @@ class TableValue:
 # first.
 VariableValue = str | int | LabelRef | Localised | datetime | date | TableValue | None
 
-# The label of a number of days ("1 day", "2 days"; Arabic and Urdu forms per number).
-DAYS_LABEL = "notification.days_count"
+# When something is due, the whole phrase: "in 1 day", "in 3 days" (Arabic and Urdu forms per
+# number), and "today" for 0. A label's `_zero` form is read for Arabic only (CLDR, as i18next):
+# English and Urdu would say "in 0 days", so 0 has a label of its own.
+DAYS_LABEL = "notification.due_in"
+TODAY_LABEL = "notification.due_today"
 
 
 def days_value(days: object) -> VariableValue:
-    """A count of days as words in each reader's language, with the plural form the number takes.
+    """When something is due, as a phrase in each reader's language: "in 3 days", "today".
 
-    A bare number would need the template to add its own word for "days", which cannot agree
-    with the number in Arabic. Old payloads may carry the number as text ("30"): read too.
-    Anything else is shown as it is; nothing (None or "") is no value.
+    The phrase carries its preposition, so 0 can read "today" (a payment due today, or a late
+    sweep) and every number agrees with its words in Arabic. Old payloads may carry the number
+    as text ("30"): read too. Anything else is shown as it is; nothing (None or "") is no value.
     """
     if isinstance(days, bool):
         return str(days)
     if isinstance(days, str) and days.strip().removeprefix("-").isdigit():
         days = int(days.strip())
     if isinstance(days, int):
-        return LabelRef(DAYS_LABEL, count=days)
+        return LabelRef(TODAY_LABEL) if days == 0 else LabelRef(DAYS_LABEL, count=days)
     if days is None or days == "":
         return None
     return str(days)
