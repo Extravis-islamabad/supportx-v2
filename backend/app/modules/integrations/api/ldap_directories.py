@@ -120,6 +120,16 @@ class LdapDirectoryOut(BaseModel):
     enabled: bool
     federation_state: str | None = Field(description="pending, applied or failed.")
     federation_error: str | None = Field(description="A reason code when failed.")
+    sync_error: str | None = Field(
+        default=None,
+        description=(
+            "Why the last people run failed (a code, such as ldap_certificate_untrusted, "
+            "ldap_connection_failed or ldap_bind_refused); null when it succeeded or none ran."
+        ),
+    )
+    last_synced_at: datetime | None = Field(
+        default=None, description="When a people run last succeeded."
+    )
     people: int = Field(description="People this directory keeps.")
     version: int
 
@@ -140,6 +150,8 @@ class LdapDirectoryOut(BaseModel):
             enabled=row.enabled,
             federation_state=row.federation_state,
             federation_error=row.federation_error,
+            sync_error=view.sync_error,
+            last_synced_at=row.last_synced_at,
             people=view.people,
             version=row.version,
         )

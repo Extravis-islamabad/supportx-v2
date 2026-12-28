@@ -87,6 +87,8 @@ class DirectoryView:
     people: int
     # Its group mappings, from identity_access's table (WP-057 S5c): {external_id, name, group_id}.
     group_mappings: list[dict[str, str]]
+    # AD/LDAP only (VMQA-70): the code of its last people run when that run failed.
+    sync_error: str | None = None
 
 
 def _error(field: str, code: str) -> FieldError:

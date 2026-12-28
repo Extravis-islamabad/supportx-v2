@@ -257,6 +257,7 @@ export const ar: LabelResource = {
   'audit.action.directory.federation_failed': 'تعذّر ربط دليل AD/LDAP في خدمة الهوية',
   'audit.action.directory.federation_removed': 'أزال دليل AD/LDAP من خدمة الهوية',
   'audit.action.directory.removed': 'أزال دليلًا',
+  'audit.action.directory.sync_failed': 'تعذّرت قراءة دليل AD/LDAP',
   'audit.action.directory.sync_requested': 'بدأ مزامنة دليل',
   'audit.action.domain.added': 'أضاف نطاقًا مخصصًا',
   'audit.action.domain.certificate_uploaded': 'حمّل شهادة لنطاق مخصص',

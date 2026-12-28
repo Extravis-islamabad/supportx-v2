@@ -404,6 +404,42 @@ class KeycloakAdmin:
         )
         return dict(found or {})
 
+    async def check_ldap_connection(self, component_id: str) -> None:
+        """Keycloak's own LDAP test of the stored component: connect, then bind (VMQA-70).
+
+        `POST /testLDAPConnection` (manage-realm, so the federation account), action
+        `testAuthentication`. The body repeats the component's URL and bind DN with its ID and
+        the password's mask as Keycloak reads it back (`**********`): Keycloak then binds with
+        the password it stores, so the password never comes here. 204 is a pass; a refusal raises
+        `IdentityAdminRefused(400, <Keycloak's error code>)`, such as `SSLHandshakeFailed` (an
+        untrusted certificate), `ConnectionFailed` or `AuthenticationFailure` (checked against
+        Keycloak 26.8.1's `LDAPServerCapabilitiesManager.getErrorCode`).
+        """
+        stored = await self._json("GET", f"/components/{component_id}", missing_ok=True)
+        if stored is None:
+            raise IdentityAdminRefused(httpx.codes.NOT_FOUND, "component_missing")
+        config: dict[str, list[str]] = dict(stored.get("config") or {})
+
+        def first(key: str, default: str = "") -> str:
+            values = config.get(key) or []
+            return str(values[0]) if values else default
+
+        await self._call(
+            "POST",
+            "/testLDAPConnection",
+            json={
+                "action": "testAuthentication",
+                "componentId": component_id,
+                "connectionUrl": first("connectionUrl"),
+                "authType": first("authType", "simple"),
+                "bindDn": first("bindDn"),
+                "bindCredential": first("bindCredential"),  # Keycloak's mask, never the value
+                "useTruststoreSpi": first("useTruststoreSpi", "always"),
+                "connectionTimeout": first("connectionTimeout"),
+                "startTls": first("startTls", "false"),
+            },
+        )
+
     async def federated_users(
         self, component_id: str, *, page: int = 200
     ) -> list[dict[str, Any]]:  # Any: Keycloak's JSON

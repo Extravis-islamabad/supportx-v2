@@ -261,6 +261,7 @@ export const ur: LabelResource = {
   'audit.action.directory.federation_failed': 'شناختی سروس میں AD/LDAP ڈائریکٹری نہیں جوڑی جا سکی',
   'audit.action.directory.federation_removed': 'شناختی سروس سے AD/LDAP ڈائریکٹری ہٹائی',
   'audit.action.directory.removed': 'ڈائریکٹری ہٹائی',
+  'audit.action.directory.sync_failed': 'AD/LDAP ڈائریکٹری نہیں پڑھی جا سکی',
   'audit.action.directory.sync_requested': 'ڈائریکٹری سنک شروع کیا',
   'audit.action.domain.added': 'کسٹم ڈومین شامل کیا',
   'audit.action.domain.certificate_uploaded': 'کسٹم ڈومین کے لیے سرٹیفکیٹ اپ لوڈ کیا',

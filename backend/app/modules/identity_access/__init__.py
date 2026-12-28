@@ -175,6 +175,7 @@ from app.modules.identity_access.service.duties import DutyLookup, OpenDuty, reg
 from app.modules.identity_access.service.federation import (
     FederationFailed,
     FederationNotInstalled,
+    check_ldap_federation,
     federated_users,
     federation_installed,
     put_ldap_federation,
@@ -871,6 +872,7 @@ __all__ = [
     "authorize_stored",
     "bootstrap_first_admin",
     "check_group_grantable",
+    "check_ldap_federation",
     "contacts_masked",
     "cost_rate",
     "count_matches",

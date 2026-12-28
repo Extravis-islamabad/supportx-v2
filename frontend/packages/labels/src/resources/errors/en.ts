@@ -1662,6 +1662,11 @@ export const en = {
   'errors.last_tenant_admin': 'The organisation must keep at least one tenant administrator.',
   'errors.ldap_attribute_invalid': 'Enter a directory attribute name: letters, digits and hyphens.',
   'errors.ldap_bind_password_missing': 'No bind password is stored. Enter it again.',
+  // VMQA-70 (BID-061): why Keycloak could not read an AD/LDAP directory
+  'errors.ldap_bind_refused': 'The directory refused the bind account or its password.',
+  'errors.ldap_certificate_untrusted':
+    "The identity service does not trust the directory's certificate, so it could not connect over LDAPS.",
+  'errors.ldap_connection_failed': 'The identity service could not connect to the directory.',
   'errors.ldap_dn_invalid': 'Enter a distinguished name such as OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable':
     'The identity service did not answer. The directory will be connected when it is back.',
@@ -1675,8 +1680,11 @@ export const en = {
   // WP-040 AD/LDAP (D-130)
   'errors.ldap_host_invalid':
     "Enter the directory server's host name or IP address, without ldap:// or a path.",
+  'errors.ldap_no_people_found':
+    'The directory returned nobody, so no one was changed. Check where people are and the filter.',
   'errors.ldap_single_tenant_only':
     'AD/LDAP directories can only be connected on an installation that serves one organisation.',
+  'errors.ldap_sync_failed': 'The identity service could not bring anyone over from the directory.',
   'errors.legal_hold_not_set': 'This person is not on legal hold.',
   'errors.lifecycle_draft_exists':
     'This life cycle already has a draft. Open it, or throw it away first.',

@@ -265,6 +265,7 @@ export const en = {
   'audit.action.directory.federation_removed':
     'Removed an AD/LDAP directory from the identity service',
   'audit.action.directory.removed': 'Removed a directory',
+  'audit.action.directory.sync_failed': 'An AD/LDAP directory could not be read',
   'audit.action.directory.sync_requested': 'Started a directory sync',
   'audit.action.domain.added': 'Added a custom domain',
   'audit.action.domain.certificate_uploaded': 'Uploaded a certificate for a custom domain',

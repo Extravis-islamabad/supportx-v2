@@ -15,6 +15,7 @@ licensed as the `directory_federation` add-on.
 
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Literal, TypeVar
 
 from sqlalchemy import select
@@ -34,7 +35,11 @@ from app.modules.identity_access import (
 )
 from app.modules.integrations.domain import ldap
 from app.modules.integrations.events import DirectoryChanged
-from app.modules.integrations.infra.models import DirectoryConnector, DirectoryPersonLink
+from app.modules.integrations.infra.models import (
+    ConnectorRun,
+    DirectoryConnector,
+    DirectoryPersonLink,
+)
 from app.modules.integrations.service import secrets
 from app.modules.integrations.service.directories import (
     DirectoryRepository,
@@ -284,6 +289,23 @@ async def remove_ldap_directory(
     await _announce(session, row, "removed")
 
 
+async def last_run_error(session: AsyncSession, directory_id: uuid.UUID) -> str | None:
+    """The code of the directory's last people run when that run failed, else None."""
+    last = await session.execute(
+        select(ConnectorRun.ok, ConnectorRun.error_code)
+        .where(ConnectorRun.kind == CONNECTOR_KIND, ConnectorRun.instance_id == directory_id)
+        .order_by(ConnectorRun.finished_at.desc())
+        .limit(1)
+    )
+    found = last.first()
+    return None if found is None or found.ok else found.error_code
+
+
+async def _ldap_view(session: AsyncSession, row: DirectoryConnector) -> DirectoryView:
+    """The page's view, with why its last people run failed (VMQA-70): never a false success."""
+    return replace(await _view(session, row), sync_error=await last_run_error(session, row.id))
+
+
 async def list_ldap_directories(session: AsyncSession) -> Sequence[DirectoryView]:
     """Every AD/LDAP directory, by name."""
     rows = await session.scalars(
@@ -291,7 +313,7 @@ async def list_ldap_directories(session: AsyncSession) -> Sequence[DirectoryView
         .where(DirectoryConnector.deleted_at.is_(None), DirectoryConnector.source == LDAP)
         .order_by(DirectoryConnector.name)
     )
-    return [await _view(session, row) for row in rows]
+    return [await _ldap_view(session, row) for row in rows]
 
 
 async def get_ldap_directory(session: AsyncSession, directory_id: uuid.UUID) -> DirectoryView:
@@ -299,7 +321,7 @@ async def get_ldap_directory(session: AsyncSession, directory_id: uuid.UUID) -> 
     row = await session.get(DirectoryConnector, directory_id)
     if row is None or row.deleted_at is not None or row.source != LDAP:
         raise NotFound(code="directory_not_found")
-    return await _view(session, row)
+    return await _ldap_view(session, row)
 
 
 # --- the worker: the directory in Keycloak -------------------------------------------------------
@@ -426,6 +448,7 @@ __all__ = [
     "apply_federation",
     "create_ldap_directory",
     "get_ldap_directory",
+    "last_run_error",
     "ldap_settings",
     "list_ldap_directories",
     "remove_ldap_directory",

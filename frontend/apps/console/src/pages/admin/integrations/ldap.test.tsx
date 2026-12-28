@@ -31,6 +31,8 @@ function ldap(over: Partial<LdapDirectory> = {}): LdapDirectory {
     enabled: true,
     federation_state: 'failed',
     federation_error: 'ldap_federation_refused',
+    sync_error: null,
+    last_synced_at: null,
     people: 12,
     version: 2,
     ...over,
@@ -59,6 +61,103 @@ describe('Admin › Integrations › Directories › AD/LDAP', () => {
     expect(within(row).getByText('Not connected')).toBeTruthy();
     expect(row.textContent).toContain('The identity service refused the directory settings');
     expect(row.textContent).toContain('LDAPS (encrypted from the start)');
+  });
+
+  it('shows an untrusted certificate as a failure with what to do, never as a success', async () => {
+    // VMQA-70 (BID-061): Keycloak could not connect over LDAPS; the run recorded why.
+    window.history.pushState({}, '', PAGE);
+    api({
+      me: ADMIN,
+      routes: {
+        [`GET ${ENTRA}`]: { body: [] },
+        [`GET ${GROUPS}`]: { body: [] },
+        [`GET ${LDAP}`]: {
+          body: [
+            ldap({
+              federation_state: 'applied',
+              federation_error: null,
+              sync_error: 'ldap_certificate_untrusted',
+              people: 0,
+            }),
+          ],
+        },
+      },
+    });
+    render(<App />);
+    const state = await screen.findByTestId('ldap-sync-ldap-1');
+    expect(within(state).getByText('Failing')).toBeTruthy();
+    expect(state.textContent).toContain(
+      "The identity service does not trust the directory's certificate",
+    );
+    expect(state.textContent).toContain('Admin › Integrations › Trusted certificates');
+    const link = screen.getByTestId('ldap-trust-ldap-1');
+    expect(link.getAttribute('href')).toBe('/admin/integrations');
+    expect(link.textContent).toBe('Open Trusted certificates');
+    const row = state.closest('tr');
+    if (row === null) throw new Error('a row');
+    expect(row.textContent).not.toMatch(/imported/i);
+    expect(row.textContent).not.toContain('Last read');
+    expect(row.textContent).not.toContain('ldap_certificate_untrusted'); // no raw code
+  });
+
+  it('tells a refused bind from a connection that failed, each with its own hint', async () => {
+    window.history.pushState({}, '', PAGE);
+    api({
+      me: ADMIN,
+      routes: {
+        [`GET ${ENTRA}`]: { body: [] },
+        [`GET ${GROUPS}`]: { body: [] },
+        [`GET ${LDAP}`]: {
+          body: [
+            ldap({
+              federation_state: 'applied',
+              federation_error: null,
+              sync_error: 'ldap_bind_refused',
+            }),
+            ldap({
+              id: 'ldap-2',
+              name: 'Lab LDAP',
+              federation_state: 'applied',
+              federation_error: null,
+              sync_error: 'ldap_connection_failed',
+            }),
+          ],
+        },
+      },
+    });
+    render(<App />);
+    const bind = await screen.findByTestId('ldap-sync-ldap-1');
+    expect(bind.textContent).toContain('The directory refused the bind account or its password.');
+    expect(bind.textContent).toContain('enter its password again');
+    const connect = screen.getByTestId('ldap-sync-ldap-2');
+    expect(connect.textContent).toContain('could not connect to the directory');
+    expect(connect.textContent).toContain('Check the server, port and protection');
+    expect(screen.queryByTestId('ldap-trust-ldap-1')).toBeNull();
+    expect(screen.queryByTestId('ldap-trust-ldap-2')).toBeNull();
+  });
+
+  it('shows when a working directory was last read', async () => {
+    window.history.pushState({}, '', PAGE);
+    api({
+      me: ADMIN,
+      routes: {
+        [`GET ${ENTRA}`]: { body: [] },
+        [`GET ${GROUPS}`]: { body: [] },
+        [`GET ${LDAP}`]: {
+          body: [
+            ldap({
+              federation_state: 'applied',
+              federation_error: null,
+              last_synced_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+            }),
+          ],
+        },
+      },
+    });
+    render(<App />);
+    const state = await screen.findByTestId('ldap-sync-ldap-1');
+    expect(state.textContent).toContain('Last read');
+    expect(state.textContent).not.toContain('Failing');
   });
 
   it('says why AD/LDAP is not available here, with no add button', async () => {

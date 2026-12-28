@@ -30,6 +30,9 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.modules.identity_access import (
+    FederationFailed,
+    check_ldap_federation,
+    federated_users,
     put_ldap_federation,
     remove_ldap_federation,
     sync_ldap_federation,
@@ -263,12 +266,15 @@ def _directory(host: str) -> ldap.LdapSettings:
     )
 
 
-async def _connect(settings: Settings, stack: Stack, host: str, name: str) -> str:
+async def _connect(
+    settings: Settings, stack: Stack, host: str, name: str, *, bind_password: str | None = None
+) -> str:
     directory = _directory(host)
+    password = stack.ldap_password if bind_password is None else bind_password
     return await put_ldap_federation(
         settings,
         component=lambda realm: ldap.component(
-            directory, name=name, realm_id=realm, bind_password=stack.ldap_password
+            directory, name=name, realm_id=realm, bind_password=password
         ),
         mappers=lambda found: ldap.mappers(directory, component_id=found),
     )
@@ -279,6 +285,7 @@ async def test_a_directory_signed_by_a_trusted_private_ca_syncs_and_signs_in(
 ) -> None:
     component_id = await _connect(settings, stack, "slapd-trusted", "supportx-ldaps-trusted")
     try:
+        await check_ldap_federation(settings, component_id)  # VMQA-70: Keycloak's test passes
         counts = await sync_ldap_federation(settings, component_id, full=True)
         assert counts.get("added") == 2, counts
         # A password sign-in binds to the directory over the same LDAPS connection.
@@ -311,13 +318,20 @@ async def test_a_directory_signed_by_any_other_ca_is_refused(
     """The same Keycloak, the same settings: only the CA differs, so the list is what trusts.
 
     Keycloak's sync answers 200 with nobody imported when it can't connect (its own counts carry
-    no error), so the refusal is read where Keycloak records it: a PKIX path failure for this
-    server in its log. Read here only, never printed (CI logs are public).
+    no error). VMQA-70: so Keycloak's LDAP test runs first, and the answer the directory page
+    reads is our code for an untrusted certificate, never a success. The refusal is also read
+    where Keycloak records it: a PKIX path failure for this server in its log. Read here only,
+    never printed (CI logs are public).
     """
     component_id = await _connect(settings, stack, "slapd-untrusted", "supportx-ldaps-untrusted")
     try:
-        counts = await sync_ldap_federation(settings, component_id, full=True)
-        assert not counts.get("added"), counts  # nobody came over the untrusted connection
+        with pytest.raises(FederationFailed) as tested:
+            await check_ldap_federation(settings, component_id)
+        assert tested.value.code == "ldap_certificate_untrusted"
+        with pytest.raises(FederationFailed) as synced:
+            await sync_ldap_federation(settings, component_id, full=True)
+        assert synced.value.code == "ldap_certificate_untrusted"  # not "0 imported"
+        assert await federated_users(settings, component_id) == []  # nobody came over
         logs = _logs(stack.keycloak)
         refused = [
             line
@@ -327,3 +341,29 @@ async def test_a_directory_signed_by_any_other_ca_is_refused(
         assert refused, "Keycloak did not refuse the untrusted directory's certificate"
     finally:
         await remove_ldap_federation(settings, component_id)
+
+
+async def test_vmqa70_a_refused_bind_and_an_unreachable_server_have_their_own_codes(
+    settings: Settings, stack: Stack
+) -> None:
+    """Keycloak's test tells a wrong bind password from a server it cannot reach (BID-061)."""
+    wrong = await _connect(
+        settings,
+        stack,
+        "slapd-trusted",
+        "supportx-ldaps-wrong-bind",
+        bind_password=secrets.token_urlsafe(18),
+    )
+    try:
+        with pytest.raises(FederationFailed) as refused:
+            await sync_ldap_federation(settings, wrong, full=True)
+        assert refused.value.code == "ldap_bind_refused"
+    finally:
+        await remove_ldap_federation(settings, wrong)
+    nowhere = await _connect(settings, stack, "slapd-nowhere", "supportx-ldaps-nowhere")
+    try:
+        with pytest.raises(FederationFailed) as unreachable:
+            await check_ldap_federation(settings, nowhere)
+        assert unreachable.value.code == "ldap_connection_failed"
+    finally:
+        await remove_ldap_federation(settings, nowhere)
