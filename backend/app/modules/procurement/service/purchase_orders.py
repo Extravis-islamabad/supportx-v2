@@ -10,6 +10,9 @@ Tenant-wide rights in V1, kept apart from contracts and (B3) receiving:
 - An order names a live, active vendor, a requester (the creator by default), and optionally the
   contract it buys under (a live one with the same vendor), a delivery site and a needed-by date.
   Money is in the row's `currency`, the tenant's base currency (one until REQ-PUR-019).
+- PO-PRODUCT-CHECK: a line's new or changed product is checked when it is saved, by the check
+  its kind registered (receivers.py; assets'), so a wrong one is refused before ordering, not
+  only at receiving (`purchase_order_product_unknown`); a service line names no product.
 - Only a draft changes. Submitting asks for approval; with no approval stages for the order
   (B2 adds them through the approval port, ADR-060) it is approved at once, as a system step.
 
@@ -41,7 +44,13 @@ from app.modules.organization import (
     site_names,
 )
 from app.modules.procurement.domain import purchase_orders as rules
-from app.modules.procurement.domain.purchase_orders import Line, PoAction, PoLineKind, PoStatus
+from app.modules.procurement.domain.purchase_orders import (
+    Line,
+    LineProduct,
+    PoAction,
+    PoLineKind,
+    PoStatus,
+)
 from app.modules.procurement.events import PurchaseOrderChange, PurchaseOrderChanged
 from app.modules.procurement.infra.models import (
     Contract,
@@ -51,6 +60,7 @@ from app.modules.procurement.infra.models import (
 )
 from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import po_approvals, po_settings
+from app.modules.procurement.service.receivers import ProductKind, product_check
 from app.modules.procurement.service.vendors import vendor_problem
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.domain import InvalidTransition
@@ -588,6 +598,60 @@ def _line_errors(cleaned: _Cleaned, prefix: str, *, creating: bool) -> list[Fiel
     return errors
 
 
+_PRODUCT_KINDS: dict[PoLineKind, ProductKind] = {
+    PoLineKind.ASSET: "asset",
+    PoLineKind.CONSUMABLE: "consumable",
+    PoLineKind.SOFTWARE: "software",
+}
+
+
+def _line_product(values: Mapping[str, Any], line: PurchaseOrderLine | None) -> LineProduct:
+    """The line's kind and product after the save: what was sent, else what the line has."""
+    kind = values.get("kind", None if line is None else line.kind)
+    product = values.get("product_id", None if line is None else line.product_id)
+    return LineProduct(PoLineKind(kind), product)
+
+
+def _saved_product(line: PurchaseOrderLine) -> LineProduct:
+    return LineProduct(PoLineKind(line.kind), line.product_id)
+
+
+async def _product_errors(
+    session: AsyncSession,
+    subject: Subject,
+    lines: Sequence[tuple[str, LineProduct, LineProduct | None]],
+) -> list[FieldError]:
+    """PO-PRODUCT-CHECK: each new or changed product may be ordered on its line's kind.
+
+    `lines` holds (field prefix, the line after the save, the line as saved or None). Each
+    kind's registered check (receivers.py) runs once per save with every product to check,
+    PORT_BATCH IDs per call; a kind with none registered is not checked (receiving still is).
+    An unchanged product stays, even if since hidden or retired (vendor_problem's `current`).
+    """
+    errors: list[FieldError] = []
+    picks: list[tuple[str, LineProduct]] = []
+    for prefix, after, current in lines:
+        if rules.service_names_product(after, current):
+            errors.append(_error(f"{prefix}product_id", "purchase_order_service_no_product"))
+        pick = rules.product_to_check(after, current)
+        if pick is not None:
+            picks.append((prefix, pick))
+    usable: dict[PoLineKind, set[uuid.UUID]] = {}
+    for kind, ids in rules.products_by_kind(p for _, p in picks).items():
+        check = product_check(_PRODUCT_KINDS[kind])
+        if check is None:
+            continue
+        found = usable.setdefault(kind, set())
+        for batch in _batches(ids):
+            found |= await check(session, subject, batch)
+    errors += [
+        _error(f"{prefix}product_id", "purchase_order_product_unknown")
+        for prefix, pick in picks
+        if pick.kind in usable and pick.product_id not in usable[pick.kind]
+    ]
+    return errors
+
+
 async def create_order(
     session: AsyncSession,
     subject: Subject,
@@ -615,6 +679,11 @@ async def create_order(
         line_values.append(cleaned_line.values)
     if not errors:
         errors += await _check_refs(session, data, None)
+        errors += await _product_errors(
+            session,
+            subject,
+            [(f"lines.{i}.", _line_product(v, None), None) for i, v in enumerate(line_values)],
+        )
     _refuse(errors)
     row = PurchaseOrder(
         id=new_id(),
@@ -713,6 +782,9 @@ async def add_line(  # noqa: PLR0913 - the order, the line, the If-Match and the
     _editable(row)
     cleaned = _clean_line(values, "")
     _refuse(_line_errors(cleaned, "", creating=True))
+    _refuse(
+        await _product_errors(session, subject, [("", _line_product(cleaned.values, None), None)])
+    )
     count = int(
         await session.scalar(
             select(func.count()).where(PurchaseOrderLine.purchase_order_id == row.id)
@@ -758,6 +830,8 @@ async def update_line(  # noqa: PLR0913 - the order, the line, the If-Match and 
         if required in values and values[required] is None:
             errors.append(_error(required, "required"))
     _refuse(errors)
+    after = _line_product(cleaned.values, line)
+    _refuse(await _product_errors(session, subject, [("", after, _saved_product(line))]))
     changes: list[Change] = []
     for name, value in cleaned.values.items():
         if getattr(line, name) == value:

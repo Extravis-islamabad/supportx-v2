@@ -1,11 +1,18 @@
 """Purchase order rules (WP-065 B1): statuses, totals, submit and cancel checks. No I/O."""
 
+import uuid
 from decimal import Decimal
 
 import pytest
 
 from app.modules.procurement.domain import purchase_orders as rules
-from app.modules.procurement.domain.purchase_orders import Line, PoAction, PoStatus
+from app.modules.procurement.domain.purchase_orders import (
+    Line,
+    LineProduct,
+    PoAction,
+    PoLineKind,
+    PoStatus,
+)
 from app.shared.domain import InvalidTransition
 
 
@@ -68,3 +75,53 @@ def test_receiving_moves_an_ordered_order_by_what_has_arrived() -> None:
     assert rules.received_status([Line(2, None, 0)]) == PoStatus.ORDERED
     assert rules.received_status([Line(2, None, 1), Line(1, None, 0)]) == (PoStatus.PARTLY_RECEIVED)
     assert rules.received_status([Line(2, None, 2), Line(1, None, 1)]) == PoStatus.RECEIVED
+
+
+# --- PO-PRODUCT-CHECK: which products a save checks ---------------------------------------------
+
+_P1, _P2 = uuid.uuid4(), uuid.uuid4()
+
+
+def test_a_new_line_s_product_is_checked_and_a_line_without_one_is_not() -> None:
+    asset = LineProduct(PoLineKind.ASSET, _P1)
+    assert rules.product_to_check(asset, None) == asset
+    assert rules.product_to_check(LineProduct(PoLineKind.ASSET, None), None) is None
+
+
+def test_an_unchanged_product_on_an_existing_line_stays_unchecked() -> None:
+    """As vendor_problem's `current`: since hidden or retired, it still saves."""
+    saved = LineProduct(PoLineKind.SOFTWARE, _P1)
+    assert rules.product_to_check(LineProduct(PoLineKind.SOFTWARE, _P1), saved) is None
+
+
+def test_a_changed_product_or_kind_is_checked() -> None:
+    saved = LineProduct(PoLineKind.ASSET, _P1)
+    other = LineProduct(PoLineKind.ASSET, _P2)
+    assert rules.product_to_check(other, saved) == other
+    rekinded = LineProduct(PoLineKind.CONSUMABLE, _P1)  # the product must suit the new kind
+    assert rules.product_to_check(rekinded, saved) == rekinded
+
+
+def test_a_service_line_is_never_checked_but_naming_a_product_is_refused() -> None:
+    service = LineProduct(PoLineKind.SERVICE, _P1)
+    assert rules.product_to_check(service, None) is None
+    assert rules.service_names_product(service, None)
+    assert rules.service_names_product(service, LineProduct(PoLineKind.ASSET, _P1))
+    assert not rules.service_names_product(service, service)  # already so: not this save's doing
+    assert not rules.service_names_product(LineProduct(PoLineKind.SERVICE, None), None)
+    assert not rules.service_names_product(LineProduct(PoLineKind.ASSET, _P1), None)
+
+
+def test_products_are_grouped_per_kind_once_each_in_order() -> None:
+    picks = [
+        LineProduct(PoLineKind.ASSET, _P1),
+        LineProduct(PoLineKind.SOFTWARE, _P2),
+        LineProduct(PoLineKind.ASSET, _P2),
+        LineProduct(PoLineKind.ASSET, _P1),
+        LineProduct(PoLineKind.CONSUMABLE, None),
+    ]
+    assert rules.products_by_kind(picks) == {
+        PoLineKind.ASSET: [_P1, _P2],
+        PoLineKind.SOFTWARE: [_P2],
+    }
+    assert rules.products_by_kind([]) == {}

@@ -14,7 +14,11 @@ Public interface for other modules:
 - purchase orders: `purchase_order_lines(session, subject, ids)` → {id: PoLineRef} (a line's
   order, item, quantities, unit cost for view_costs holders only, status, vendor; restricted or
   gone) and `contract_refs(session, subject, ids)` → {id: ContractRef} (display ID, name,
-  vendor, dates, status; never the cost), for assets' licences and receiving (lane A).
+  vendor, dates, status; never the cost), for assets' licences and receiving (lane A);
+- receiving: `register_asset_receiver`, `register_consumable_receiver`,
+  `register_licence_receiver` (assets makes the records a received line becomes) and
+  `register_product_check(kind, check)` (assets says which product IDs a line of that kind may
+  name, checked when a line is saved; PO-PRODUCT-CHECK, see service/receivers.py).
 """
 
 from fastapi import FastAPI
@@ -83,12 +87,16 @@ from app.modules.procurement.service.receivers import (
     LicenceReceipt,
     LicenceReceiver,
     LicenceRef,
+    ProductCheck,
+    ProductKind,
     asset_receiver,
     consumable_receiver,
     licence_receiver,
+    product_check,
     register_asset_receiver,
     register_consumable_receiver,
     register_licence_receiver,
+    register_product_check,
 )
 from app.modules.procurement.service.vendors import (
     CREATE,
@@ -263,6 +271,9 @@ __all__ = [
     "LicenceReceiver",
     "LicenceRef",
     "PoLineRef",
+    # PO-PRODUCT-CHECK: a line's product is checked at save by the kind's registered check.
+    "ProductCheck",
+    "ProductKind",
     "SummariesPort",
     "SummaryLineOut",
     "asset_receiver",
@@ -274,6 +285,7 @@ __all__ = [
     "find_vendors",
     "licence_receiver",
     "module",
+    "product_check",
     "purchase_order_lines",
     "register_approval_engine",
     "register_asset_receiver",
@@ -281,6 +293,7 @@ __all__ = [
     "register_contract_work",
     "register_item_resolver",
     "register_licence_receiver",
+    "register_product_check",
     "register_vendor_usage",
     "unregister_item_resolver",
     "update_vendor",

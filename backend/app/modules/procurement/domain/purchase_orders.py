@@ -11,6 +11,7 @@ Pure domain code, no I/O.
   totals are the lines' sum, the sales tax on it at the order's rate, and the two together.
 """
 
+import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -117,6 +118,41 @@ class Line:
     quantity: int
     unit_cost: Decimal | None
     received: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class LineProduct:
+    """A line's kind and product, as saved (`current`) or as it would be after a save."""
+
+    kind: PoLineKind
+    product_id: uuid.UUID | None
+
+
+def product_to_check(after: LineProduct, current: LineProduct | None) -> LineProduct | None:
+    """The product a save must check (PO-PRODUCT-CHECK), or None.
+
+    None when the line names no product, is a service (`service_names_product` refuses that
+    apart), or keeps the kind and product it has: an unchanged product on an existing line
+    still saves even if since hidden or retired, as `vendor_problem`'s `current`. A new kind
+    with the same product is a change: the product must suit the new kind.
+    """
+    if after.product_id is None or after.kind is PoLineKind.SERVICE or after == current:
+        return None
+    return after
+
+
+def service_names_product(after: LineProduct, current: LineProduct | None) -> bool:
+    """A save that leaves a service line naming a product (a service has none), unless it was."""
+    return after.kind is PoLineKind.SERVICE and after.product_id is not None and after != current
+
+
+def products_by_kind(picks: Iterable[LineProduct]) -> dict[PoLineKind, list[uuid.UUID]]:
+    """The distinct product IDs per kind, first seen first: one check call per kind."""
+    found: dict[PoLineKind, dict[uuid.UUID, None]] = {}
+    for pick in picks:
+        if pick.product_id is not None:
+            found.setdefault(pick.kind, {})[pick.product_id] = None
+    return {kind: list(ids) for kind, ids in found.items()}
 
 
 def line_total(line: Line) -> Decimal | None:

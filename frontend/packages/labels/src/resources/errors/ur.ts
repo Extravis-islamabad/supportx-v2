@@ -1110,6 +1110,10 @@ export const ur: LabelResource = {
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
   'errors.field.purchase_order_contract_vendor': 'اس آرڈر کے فروش کنندہ کا معاہدہ منتخب کریں۔',
+  'errors.field.purchase_order_product_unknown':
+    'یہ پروڈکٹ اس سطر پر آرڈر نہیں کی جا سکتی: یا تو یہ موجود نہیں، یا درست قسم کی نہیں، یا خریداری آرڈرز کے لیے دستیاب نہیں۔',
+  'errors.field.purchase_order_service_no_product':
+    'سروس کی سطر کوئی پروڈکٹ نہیں بتاتی: پروڈکٹ ہٹائیں یا کوئی اور قسم منتخب کریں۔',
   'errors.field.quantity_over_max': 'آپ زیادہ سے زیادہ {{max}} مانگ سکتے ہیں۔',
   'errors.field.question_too_long': 'سوال زیادہ سے زیادہ 2,000 حروف کا ہو سکتا ہے۔',
   'errors.field.quick_sign_in_not_qa_tenant':
