@@ -12,6 +12,7 @@ import {
 import { useTenantChannel } from '@supportx/realtime';
 import { PageHeader, useLabel, useLicence, Tabs } from '@supportx/ui';
 
+import { CustomFieldsTab } from '../incidents/CustomFieldsTab';
 import { LifeCyclesTab } from './LifeCyclesTab';
 import { ProductsTab } from './ProductsTab';
 import { OverdueRuleCard } from './OverdueRuleCard';
@@ -20,7 +21,15 @@ import { StatesTab } from './StatesTab';
 import { StockRulesTab } from './StockRulesTab';
 import { TypesTab } from './TypesTab';
 
-const TAB_KEYS = ['types', 'products', 'states', 'life_cycles', 'stock_rules', 'settings'];
+const TAB_KEYS = [
+  'types',
+  'products',
+  'states',
+  'life_cycles',
+  'stock_rules',
+  'custom_fields',
+  'settings',
+];
 
 /**
  * The asset catalogue (WP-049a, D-141): product types, products, states, life cycles and the
@@ -103,6 +112,12 @@ export function AssetCatalogPage() {
             key: 'stock_rules',
             label: t('assets.rules.title'),
             children: <StockRulesTab types={types.data} />,
+          },
+          {
+            // BID-001: the fields the organisation adds to assets (their form, record, lists).
+            key: 'custom_fields',
+            label: t('assets.admin.custom_fields'),
+            children: <CustomFieldsTab entity="asset" />,
           },
           {
             key: 'settings',

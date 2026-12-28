@@ -59,6 +59,8 @@ export const en = {
   'custom_fields.filter_value': 'Value of {{field}}',
   'custom_fields.help':
     'Fields your organisation adds to incidents. Place them on templates to choose where they show and whether they are required. Changes reach open forms and records at once.',
+  'custom_fields.help_asset':
+    'Fields your organisation adds to assets. They show on the asset form and record, and lists and reports can filter by them. Changes reach open forms and records at once.',
   'custom_fields.help_change':
     'Fields your organisation adds to changes. Place them on change templates to choose where they show and whether they are required. Changes reach open forms and records at once.',
   'custom_fields.help_in.ar': 'Help text in Arabic',

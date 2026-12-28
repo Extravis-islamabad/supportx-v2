@@ -295,7 +295,9 @@ export function CustomFieldsTab({
       <Typography.Paragraph type="secondary">
         {scope === undefined
           ? // The record type's own word (QA P5-07: the change fields said "incidents").
-            t('custom_fields.help', { context: entity === 'change' ? 'change' : undefined })
+            t('custom_fields.help', {
+              context: entity === 'change' || entity === 'asset' ? entity : undefined,
+            })
           : t('cmdb.fields.help')}
       </Typography.Paragraph>
       {editing === null && <Problems problems={errors.map((e) => e.text)} testId="cf-problems" />}
@@ -1029,7 +1031,10 @@ function CustomFieldEditor({
                       </div>
                     )}
                     {/* WP-057 S3b-2b: its own route, outside this editor's draft (lane A). */}
-                    {scopeTypeId === null && <SensitiveSetting field={field} />}
+                    {/* Asset and CI fields are never sealed (NEVER_SENSITIVE: the server refuses). */}
+                    {scopeTypeId === null && entity !== 'asset' && entity !== 'ci' && (
+                      <SensitiveSetting field={field} />
+                    )}
                   </Flex>
                 ),
               },

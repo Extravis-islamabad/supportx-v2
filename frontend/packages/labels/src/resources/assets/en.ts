@@ -231,6 +231,7 @@ export const en = {
     "Your organisation's base currency: every asset is priced in it.",
   'assets.admin.currency_other': 'Bought in {{currency}}: enter the price in {{base}}.',
   'assets.admin.currency_use_base': 'Use {{base}}',
+  'assets.admin.custom_fields': 'Custom fields',
   'assets.admin.default': 'Default',
   'assets.admin.default_for_category': 'Default state of its category',
   'assets.admin.default_life_cycle': 'The default life cycle',

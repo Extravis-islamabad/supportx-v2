@@ -234,6 +234,7 @@ export const ur: LabelResource = {
     'آپ کی تنظیم کی بنیادی کرنسی: ہر اثاثے کی قیمت اسی میں ہوتی ہے۔',
   'assets.admin.currency_other': '{{currency}} میں خریدا گیا: قیمت {{base}} میں درج کریں۔',
   'assets.admin.currency_use_base': '{{base}} استعمال کریں',
+  'assets.admin.custom_fields': 'اپنی مرضی کی فیلڈز',
   'assets.admin.default': 'طے شدہ',
   'assets.admin.default_for_category': 'اپنے زمرے کی طے شدہ حالت',
   'assets.admin.default_life_cycle': 'طے شدہ لائف سائیکل',

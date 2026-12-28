@@ -229,6 +229,7 @@ export const ar: LabelResource = {
   'assets.admin.currency_base_help': 'العملة الأساسية لمؤسستك: يُسعَّر كل أصل بها.',
   'assets.admin.currency_other': 'مُشترى بعملة {{currency}}: أدخل السعر بعملة {{base}}.',
   'assets.admin.currency_use_base': 'استخدام {{base}}',
+  'assets.admin.custom_fields': 'الحقول المخصصة',
   'assets.admin.default': 'افتراضي',
   'assets.admin.default_for_category': 'الحالة الافتراضية لفئتها',
   'assets.admin.default_life_cycle': 'دورة الحياة الافتراضية',
