@@ -247,6 +247,19 @@ async def test_an_open_order_for_the_stock_is_answered_never_a_second_one(world:
     fourth = await _make(world, a, stock_id=stock, vendor_id=vendor)
     assert fourth.created is True
     assert fourth.order_id != third.order_id
+    # Reopening the rejected one now would make two live orders for one stock: refused in words
+    # (the screen shows Reopen disabled with the reason), never the index's 500 (lane A's review).
+    rejected = await _order(world, a, third.order_id)
+    states = {s["action"]: s["reason"] for s in rejected["actions"]}
+    assert states["reopen"] == "purchase_order_restock_reordered"
+    reopened = await _act(world, a, rejected, "reopen")
+    assert reopened.status_code == 409, reopened.text
+    assert reopened.json()["params"]["reason"] == "purchase_order_restock_reordered"
+    # Once the newer one is gone (cancelled), the rejected one may be reopened again.
+    newer = await _order(world, a, fourth.order_id)
+    assert (await _act(world, a, newer, "cancel", reason="Not needed")).status_code == 200
+    rejected = await _order(world, a, third.order_id)
+    assert (await _act(world, a, rejected, "reopen")).status_code == 200
 
 
 async def test_the_requester_is_the_first_active_person(world: World) -> None:

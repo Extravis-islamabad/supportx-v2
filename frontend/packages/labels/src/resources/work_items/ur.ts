@@ -46,6 +46,8 @@ export const ur: LabelResource = {
   'action_reason.purchase_order_line_cost_missing': 'ہر سطر کے لیے پہلے فی اکائی قیمت درکار ہے۔',
   'action_reason.purchase_order_no_lines': 'پہلے ایک سطر شامل کریں۔',
   'action_reason.purchase_order_partly_received': 'کچھ اشیاء پہلے ہی پہنچ چکی ہیں۔',
+  'action_reason.purchase_order_restock_reordered':
+    'اس اسٹاک کا ایک نیا آرڈر کھلا ہے؛ اس کے بجائے اسی پر کام کریں۔',
   'action_reason.purchase_order_vendor_required': 'پہلے وینڈر چنیں۔',
   'action_reason.record_closed': 'بند یا منسوخ ریکارڈ تبدیل نہیں ہو سکتے۔',
   'action_reason.relative.assignee': 'تفویض شدہ ٹیکنیشن',

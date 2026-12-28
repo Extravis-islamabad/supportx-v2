@@ -122,6 +122,8 @@ RESTOCK_OPEN = frozenset(
     }
 )
 VENDOR_REQUIRED = "purchase_order_vendor_required"
+# BID-029: a rejected restock is reopened only while no newer order holds its stock.
+RESTOCK_TAKEN = "purchase_order_restock_reordered"
 
 
 @dataclass(frozen=True)

@@ -233,8 +233,21 @@ async def _action_problems(
     """Why `action` can't be taken now (codes the UI labels), for the screen and the API alike.
 
     BID-029: a draft a low stock made may have no vendor yet; submitting it needs one first. A
-    buyer who doesn't want it cancels it (or trashes it) without choosing a vendor.
+    buyer who doesn't want it cancels it (or trashes it) without choosing a vendor. A rejected
+    restock no longer holds its stock (the next alert drafts anew), so it reopens only while no
+    newer order for that stock is open: never two live orders for one stock (lane A's review).
     """
+    if action == PoAction.REOPEN and row.source_stock_id is not None:
+        newer = await session.scalar(
+            select(PurchaseOrder.id).where(
+                PurchaseOrder.source_stock_id == row.source_stock_id,
+                PurchaseOrder.id != row.id,
+                PurchaseOrder.deleted_at.is_(None),
+                PurchaseOrder.status.in_([s.value for s in rules.RESTOCK_OPEN]),
+            )
+        )
+        if newer is not None:
+            return [rules.RESTOCK_TAKEN]
     if action in rules.MACHINE.actions_from(row.status):
         target = rules.MACHINE.apply(row.status, action)
         missing = rules.vendor_problem_for(target, has_vendor=row.vendor_id is not None)
