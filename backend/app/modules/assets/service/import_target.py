@@ -42,7 +42,13 @@ from app.modules.assets.domain.batch import (
     required_fields,
 )
 from app.modules.assets.infra.models import Asset
-from app.modules.assets.service.assets import MANAGE, VIEW, asset_scope
+from app.modules.assets.service.assets import (
+    MANAGE,
+    MONEY_FIELDS,
+    VIEW,
+    VIEW_FINANCIALS,
+    asset_scope,
+)
 from app.modules.assets.service.imports import (
     BATCH_SECONDS,
     Lookups,
@@ -319,9 +325,17 @@ class AssetsTarget:
 
         Read now, not when the row was held: who may see which asset changes, and assets narrow
         per record. One the reader may not view keeps its role but loses its id and tag (the
-        screen says "an asset you can't view"); the row's own values are the core's to guard
-        (B3, B6).
+        screen says "an asset you can't view").
+
+        The row's own values follow the asset record's field rules too (D-157): money (price,
+        tax, unit cost, depreciation settings) is dropped for a reader without
+        `assets.view_financials`, here on the server, and `hidden` names what was dropped. Any
+        holder of `assets.manage` at scope `all` reads every run of this target, a discovery
+        source's included, so the values can't be left as the file had them.
         """
+        subject = await subject_for(session, actor.tenant_id, actor.actor_id)
+        if not subject.holds(VIEW_FINANCIALS):
+            reviews = [_without_money(review) for review in reviews]
         ids = {
             uuid.UUID(str(c["id"]))
             for review in reviews
@@ -331,7 +345,6 @@ class AssetsTarget:
         }
         if not ids:
             return list(reviews)
-        subject = await subject_for(session, actor.tenant_id, actor.actor_id)
         seen: set[uuid.UUID] = set()
         if subject.holds(VIEW):
             seen = set(
@@ -471,3 +484,22 @@ def _review(
             ],
         },
     )
+
+
+# What a held row may carry that is money (D-157): the record's own plus a consumable's cost.
+_MONEY_VALUES = frozenset({*MONEY_FIELDS, "unit_cost"})
+
+
+def _without_money(review: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """A held row's payload with its money values dropped and named in `hidden`."""
+    if review is None:
+        return None
+    values = dict(review.get("values") or {})
+    hidden = sorted(k for k in values if k in _MONEY_VALUES)
+    if not hidden:
+        return review
+    return {
+        **review,
+        "values": {k: v for k, v in values.items() if k not in _MONEY_VALUES},
+        "hidden": hidden,
+    }

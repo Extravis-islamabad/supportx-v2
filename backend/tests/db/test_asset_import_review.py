@@ -18,6 +18,7 @@ from app.shared.imports.models import ImportRun
 from tests.db import test_incidents_api
 from tests.db.test_asset_bulk_merge_import_api import _asset
 from tests.db.test_assets_api import _product
+from tests.db.test_cmdb_relationships import _given
 from tests.db.test_import_core import ListReader, _db, _process
 from tests.db.test_incidents_api import Org, World
 
@@ -233,3 +234,91 @@ async def test_d246_ignore_changes_nothing_and_another_tenant_sees_no_rows(world
     assert after[0]["n"] == before[0]["n"]
     hidden = await world.call("GET", f"/imports/runs/{run_id}/rows", b, b.admin)
     assert hidden.status_code == 404, hidden.text
+
+
+async def _priced_run(world: World, org: Org, p: str) -> uuid.UUID:
+    """A real run with one held row (no serial) whose file carries a purchase price."""
+    await _product(world, org, "laptop", f"RM laptop {p}")
+    header = ["Name", "Product", "Serial number", "Purchase price"]
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(org.tenant, org.admin)) as session:
+            run = ImportRun(
+                tenant_id=org.tenant,
+                target="assets.asset",
+                actor_type=ImportActorType.USER.value,
+                actor_id=org.admin,
+                mode="add_update",
+                match_key="serial_number",
+                mapping=[COLUMNS[ImportKind.ASSETS][h.lower()] for h in header],
+                dry_run=False,
+                status=ImportRunStatus.QUEUED.value,
+            )
+            session.add(run)
+            await session.flush()
+            run_id = run.id
+    finally:
+        await database.dispose()
+    rows = [[f"Priced {p}", f"RM laptop {p}", "", "1200.00"]]
+    await _process(world, org, run_id, ListReader(header, rows))
+    return run_id
+
+
+async def _held(world: World, org: Org, run_id: uuid.UUID, user: uuid.UUID) -> dict[str, Any]:
+    got = await world.call(
+        "GET", f"/imports/runs/{run_id}/rows", org, user, params={"outcome": "needs_review"}
+    )
+    assert got.status_code == 200, got.text
+    [row] = got.json()["items"]
+    held: dict[str, Any] = row
+    return held
+
+
+async def test_held_row_money_shows_only_with_view_financials(world: World) -> None:
+    """A held row's values follow the record's field rules (D-157), on the server.
+
+    The tenant admin (view_financials) reads the price as the file had it; an asset manager at
+    scope `all` without view_financials, who reads every run of the target, gets no money value
+    (absent, never 0) and `hidden` naming it. A discovery source's run (a system actor's) is
+    masked the same way, and so is the answer to a decision on the row.
+    """
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    run_id = await _priced_run(world, a, p)
+    seen = await _held(world, a, run_id, a.admin)
+    assert seen["review"]["values"]["purchase_price"] == "1200.00"
+    assert "hidden" not in seen["review"]
+    grants = [("assets.view", "all"), ("assets.manage", "all")]
+    await _given(world, a, a.requester, f"Asset keeper {p}", grants)
+    masked = await _held(world, a, run_id, a.requester)
+    assert "purchase_price" not in masked["review"]["values"]
+    assert masked["review"]["hidden"] == ["purchase_price"]
+    assert masked["review"]["values"]["name"] == f"Priced {p}"  # the rest stays
+
+    # The same run as a discovery source's (a system actor, scheduled): still masked.
+    await world.sql(
+        "UPDATE import_runs SET actor_type = 'system', actor_id = $2, source_kind = 'rest',"
+        " source_id = $3, trigger = 'scheduled' WHERE id = $1",
+        run_id, uuid.uuid4(), uuid.uuid4(),
+    )  # fmt: skip
+    from_source = await _held(world, a, run_id, a.requester)
+    assert "purchase_price" not in from_source["review"]["values"]
+    assert from_source["review"]["hidden"] == ["purchase_price"]
+    assert (await _held(world, a, run_id, a.admin))["review"]["values"]["purchase_price"]
+
+    # The decision's answer is masked as the list is; the stored row keeps the file's values.
+    decided = await world.call(
+        "POST",
+        f"/imports/runs/{run_id}/rows/{from_source['id']}/decision",
+        a,
+        a.requester,
+        json={"decision": "reject"},
+        headers={"If-Match": f'"{from_source["version"]}"'},
+    )
+    assert decided.status_code == 200, decided.text
+    assert "purchase_price" not in decided.json()["review"]["values"]
+    assert decided.json()["review"]["hidden"] == ["purchase_price"]
+    stored = await world.sql(
+        "SELECT review FROM import_rows WHERE id = $1", uuid.UUID(from_source["id"])
+    )
+    assert _json(stored[0]["review"])["values"]["purchase_price"] == "1200.00"
