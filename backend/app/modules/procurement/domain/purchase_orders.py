@@ -108,6 +108,22 @@ REASON_REQUIRED = frozenset({PoAction.CANCEL})
 EDITABLE = frozenset({PoStatus.DRAFT})
 # The order is still open for receiving (B3).
 RECEIVABLE = frozenset({PoStatus.ORDERED, PoStatus.PARTLY_RECEIVED})
+# BID-029: an order a low stock made is still "open" for that stock while it is on its way to the
+# supplier: not once everything is in, it is closed or canceled, nor once it is rejected (lane A's
+# #1145 review: a rejected restock nobody reopens must not block that stock's drafts for good).
+# While one is open, a new alert for the same stock makes no second order.
+RESTOCK_OPEN = frozenset(
+    {
+        PoStatus.DRAFT,
+        PoStatus.PENDING_APPROVAL,
+        PoStatus.APPROVED,
+        PoStatus.ORDERED,
+        PoStatus.PARTLY_RECEIVED,
+    }
+)
+VENDOR_REQUIRED = "purchase_order_vendor_required"
+# BID-029: a rejected restock is reopened only while no newer order holds its stock.
+RESTOCK_TAKEN = "purchase_order_restock_reordered"
 
 
 @dataclass(frozen=True)
@@ -154,6 +170,17 @@ def submit_problems(lines: list[Line], *, vendor_active: bool) -> list[str]:
     if not vendor_active:
         problems.append("vendor_inactive")
     return problems
+
+
+def vendor_problem_for(target: str, *, has_vendor: bool) -> str | None:
+    """BID-029: only a draft may have no vendor; going on from draft needs one first.
+
+    The database says the same (CHECK status IN ('draft', 'canceled') OR vendor_id IS NOT NULL).
+    A buyer who doesn't want a vendor-less draft cancels it (or trashes it) without choosing one.
+    """
+    if has_vendor or target in (PoStatus.DRAFT, PoStatus.CANCELED):
+        return None
+    return VENDOR_REQUIRED
 
 
 def received_status(lines: list[Line]) -> PoStatus:

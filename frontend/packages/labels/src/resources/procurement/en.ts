@@ -333,6 +333,7 @@ export const en = {
   'purchase_order.more': 'Show more',
   'purchase_order.no_lines': 'No items yet.',
   'purchase_order.no_price': 'No price yet',
+  'purchase_order.no_vendor_yet': 'No vendor yet',
   'purchase_order.numbers.example': 'Example:',
   'purchase_order.numbers.existing_kept': 'Existing purchase orders keep their numbers.',
   'purchase_order.numbers.next': 'Next order:',
@@ -423,6 +424,9 @@ export const en = {
   'purchase_order.section.order': 'Order',
   'purchase_order.section.received': 'Received',
   'purchase_order.section.totals': 'Totals',
+  'purchase_order.stock_draft_item': 'Consumable',
+  'purchase_order.stock_draft_title': 'Restock: {{item}} at {{site}}',
+  'purchase_order.stock_draft_title_no_site': 'Restock: {{item}}',
   'purchase_order.tax_at': 'Sales tax ({{rate}}%)',
   'purchase_order.tax_rate_percent': 'Sales tax rate (%)',
   'purchase_order.type': 'Purchase order',
@@ -459,6 +463,12 @@ export const en = {
   'receipt_line_made.counted': 'Counted as received; no record made',
   'receipt_line_made.licences': 'Licences made',
   'receipt_line_made.stock': 'Added to stock',
+  'stock_draft_reason.stock_draft_no_requester':
+    'No purchase order was drafted: none of the people on this rule is active any more. Choose someone active for the rule.',
+  'stock_draft_reason.stock_draft_not_licensed':
+    'No purchase order was drafted: purchasing is not part of your plan.',
+  'stock_draft_reason.stock_draft_quantity_out_of_range':
+    'No purchase order was drafted: the quantity to order must be between 1 and 1,000,000.',
   'vendor.kind': 'Vendor',
   'vendor.no_assets': 'No assets from this vendor.',
   'vendor.no_contracts': 'No contracts with this vendor.',

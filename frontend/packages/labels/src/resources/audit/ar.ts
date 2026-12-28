@@ -491,6 +491,7 @@ export const ar: LabelResource = {
   'audit.action.procurement.settings_changed': 'غيّر ترقيم أوامر الشراء',
   'audit.action.purchase_order.approval_own_side': 'رُفضت موافقته على أمر شرائه',
   'audit.action.purchase_order.created': 'أنشأ أمر شراء',
+  'audit.action.purchase_order.created_from_stock': 'أنشأ مسودة أمر شراء لمخزون منخفض',
   'audit.action.purchase_order.deleted': 'نقل أمر شراء إلى سلة المهملات',
   'audit.action.purchase_order.invoice_accepted': 'قبِل فاتورة مُعلَّمة للمراجعة',
   'audit.action.purchase_order.invoice_added': 'أدخل فاتورة على أمر شراء',

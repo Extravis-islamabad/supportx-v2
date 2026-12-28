@@ -1033,6 +1033,7 @@ export const ar: LabelResource = {
   'errors.field.port_not_allowed': 'استخدم منفذ بريد: 993 (TLS) أو 143.',
   'errors.field.private_key_unreadable': 'تعذّرت قراءة المفتاح الخاص: الصقه غير مشفر بصيغة PEM.',
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',
+  'errors.field.purchase_order_vendor_required': 'اختر مورّدًا أولًا: لا يوجد مورّد لهذا الأمر بعد.',
   'errors.field.quantity_over_max': 'يمكنك طلب {{max}} كحد أقصى.',
   'errors.field.question_too_long': 'يمكن أن يتكون السؤال من 2000 حرف كحد أقصى.',
   'errors.field.quick_sign_in_not_qa_tenant':
@@ -1929,6 +1930,8 @@ export const ar: LabelResource = {
   'errors.standard_change_locked':
     'يحتفظ التغيير القياسي بخطته كما اعتُمدت. تعديلها يجعله تغييرًا عاديًا يحتاج إلى موافقة عادية.',
   'errors.status_not_found': 'هذه الحالة لم تعد موجودة.',
+  'errors.stock_draft_no_requester': 'لم يعد أي من الأشخاص في قاعدة المخزون نشطًا.',
+  'errors.stock_draft_quantity_out_of_range': 'يجب أن تكون الكمية المطلوبة بين 1 ومليون.',
   'errors.storage_not_configured': 'لم يُعدّ تخزين الملفات لهذا التثبيت.',
   'errors.storage_quota_exceeded':
     'مساحة تخزين الملفات لمؤسستك ممتلئة ({{used_gb}} من {{limit_gb}} غيغابايت).',

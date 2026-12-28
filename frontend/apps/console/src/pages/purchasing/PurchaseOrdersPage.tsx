@@ -201,7 +201,15 @@ export function PurchaseOrdersPage() {
             {
               key: 'vendor',
               title: t('purchase_order.field.vendor_id'),
-              render: (_, row) => <bdi>{refName(t, row, row.vendor_id)}</bdi>,
+              // BID-029: a draft a low stock made may not name its vendor yet.
+              render: (_, row) =>
+                row.vendor_id === null ? (
+                  <span data-testid="purchase-order-no-vendor">
+                    {t('purchase_order.no_vendor_yet')}
+                  </span>
+                ) : (
+                  <bdi>{refName(t, row, row.vendor_id)}</bdi>
+                ),
             },
             {
               key: 'status',

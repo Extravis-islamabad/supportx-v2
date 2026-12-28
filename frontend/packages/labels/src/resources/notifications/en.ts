@@ -416,9 +416,9 @@ export const en = {
   'notification_template.asset.state_changed.subject':
     '{{ record.display_id }} {{ record.title }}: now {{ record.status }}',
   'notification_template.asset.stock_low.body':
-    'Hello {{ recipient.name }},\n\nStock of {{ record.title }} has fallen to {{ stock.quantity }}, at or below its minimum of {{ stock.minimum }}.',
+    'Hello {{ recipient.name }},\n\nStock of {{ record.title }} has fallen to {{ stock.quantity }}, at or below its minimum of {{ stock.minimum }}.{% if stock.purchase_order %}\n\n{{ stock.purchase_order }}{% endif %}{% if stock.purchase_order_link %} {{ stock.purchase_order_link }}{% endif %}',
   'notification_template.asset.stock_low.in_app':
-    '{{ record.title }} is down to {{ stock.quantity }} (minimum {{ stock.minimum }})',
+    '{{ record.title }} is down to {{ stock.quantity }} (minimum {{ stock.minimum }}){% if stock.purchase_order %} · {{ stock.purchase_order }}{% endif %}',
   'notification_template.asset.stock_low.subject': '{{ record.title }} is at its minimum stock',
   'notification_template.asset.warranty_expiring.body':
     'Hello {{ recipient.name }},\n\nThe warranty of {{ record.display_id }} "{{ record.title }}" ends on {{ warranty.ends_on }}.',
@@ -1218,6 +1218,8 @@ export const en = {
   'notification_variable.software_licence.days_left': 'Licence › Days left',
   'notification_variable.software_licence.expires_on': 'Licence › Expires',
   'notification_variable.stock.minimum': 'Stock › Minimum',
+  'notification_variable.stock.purchase_order': 'Stock › Purchase order',
+  'notification_variable.stock.purchase_order_link': 'Stock › Purchase order link',
   'notification_variable.stock.quantity': 'Stock › Quantity',
   'notification_variable.support_grant.engineer': 'Vendor support › Engineer',
   'notification_variable.task.due_at': 'Task due time',
@@ -1243,4 +1245,8 @@ export const en = {
   'notifications.open_other': 'Notifications, {{count}} unread',
   'notifications.read_all': 'Mark all read',
   'notifications.title': 'Notifications',
+  'stock_draft_outcome.created': 'A draft purchase order was started.',
+  'stock_draft_outcome.existing': 'A purchase order for this stock is already open.',
+  'stock_draft_reason.stock_draft_unavailable':
+    'No draft purchase order: purchasing is not set up to make one.',
 } as const;
