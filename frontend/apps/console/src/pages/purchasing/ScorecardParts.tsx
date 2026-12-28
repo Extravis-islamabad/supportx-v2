@@ -32,14 +32,13 @@ export function PercentTag({
       </Typography.Text>
     );
   }
+  // The tone in words beside the number, never by colour alone (WCAG 1.4.1; lane C's #1135
+  // review): what keyboard and screen-reader users get too, with no hover needed.
   return (
-    <Tooltip title={tone == null ? undefined : t(`vendor_scorecard_tone.${tone}`)}>
-      <span>
-        <ToneTag tone={scorecardTone(tone)} testId={testId}>
-          <bdi dir="ltr">{text}</bdi>
-        </ToneTag>
-      </span>
-    </Tooltip>
+    <ToneTag tone={scorecardTone(tone)} testId={testId}>
+      <bdi dir="auto">{text}</bdi>
+      {tone != null && <> · {t(`vendor_scorecard_tone.${tone}`)}</>}
+    </ToneTag>
   );
 }
 

@@ -185,11 +185,13 @@ describe('vendor scorecards (WP-065 B8)', () => {
     const table = await screen.findByTestId('vendor-scorecards-table');
     await within(table).findByText('Dell Technologies');
     const [dellOnTime, hpOnTime] = within(table).getAllByTestId('vendor-scorecards-on-time');
-    expect(dellOnTime?.textContent).toBe('94.5%');
+    // The tone in words, never by colour alone (WCAG 1.4.1; lane C's #1135 review).
+    expect(dellOnTime?.textContent).toBe('94.5% · Watch');
     expect(dellOnTime?.getAttribute('data-tone')).toBe('warning');
     expect(hpOnTime?.textContent).toBe('No data');
     const [dellSla, hpSla] = within(table).getAllByTestId('vendor-scorecards-sla');
     expect(dellSla?.getAttribute('data-tone')).toBe('success');
+    expect(dellSla?.textContent).toContain('On target');
     expect(hpSla?.textContent).toBe('No data');
     expect(
       plain(within(table).getAllByTestId('vendor-scorecards-spend-excluded')[0]?.textContent),

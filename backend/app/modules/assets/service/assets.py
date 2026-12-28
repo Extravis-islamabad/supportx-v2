@@ -1121,7 +1121,7 @@ async def assets_by_vendor(
 ) -> dict[uuid.UUID, list[uuid.UUID]]:
     """Each vendor's live assets, by ID only (WP-065 B8: procurement's vendor scorecards).
 
-    Lane A's conditions (rule 8, 2026-12-29): "live" is `deleted_at IS NULL` only, so disposed
+    Lane A's conditions (rule 8, 2026-12-28): "live" is `deleted_at IS NULL` only, so disposed
     and retired assets are INCLUDED (their incidents happened while in service; leaving them out
     would flatter the vendor). One grouped, read-only query on the caller's tenant session for
     every vendor asked; every asked vendor is a key, with an empty list when it names no asset.
