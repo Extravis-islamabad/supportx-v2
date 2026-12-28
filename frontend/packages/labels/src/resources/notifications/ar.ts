@@ -422,9 +422,9 @@ export const ar: LabelResource = {
   'notification_template.asset.state_changed.subject':
     '{{ record.display_id }} {{ record.title }}: الحالة الآن {{ record.status }}',
   'notification_template.asset.stock_low.body':
-    'مرحبًا {{ recipient.name }}،\n\nانخفض مخزون {{ record.title }} إلى {{ stock.quantity }}، عند حده الأدنى {{ stock.minimum }} أو دونه.',
+    'مرحبًا {{ recipient.name }}،\n\nانخفض مخزون {{ record.title }} إلى {{ stock.quantity }}، عند حده الأدنى {{ stock.minimum }} أو دونه.{% if stock.purchase_order %}\n\n{{ stock.purchase_order }}{% endif %}{% if stock.purchase_order_link %} {{ stock.purchase_order_link }}{% endif %}',
   'notification_template.asset.stock_low.in_app':
-    'انخفض {{ record.title }} إلى {{ stock.quantity }} (الحد الأدنى {{ stock.minimum }})',
+    'انخفض {{ record.title }} إلى {{ stock.quantity }} (الحد الأدنى {{ stock.minimum }}){% if stock.purchase_order %} · {{ stock.purchase_order }}{% endif %}',
   'notification_template.asset.stock_low.subject': '{{ record.title }} عند الحد الأدنى للمخزون',
   'notification_template.asset.warranty_expiring.body':
     'مرحبًا {{ recipient.name }}،\n\nينتهي ضمان {{ record.display_id }} "{{ record.title }}" في {{ warranty.ends_on }}.',
@@ -1211,6 +1211,8 @@ export const ar: LabelResource = {
   'notification_variable.software_licence.days_left': 'الترخيص › الأيام المتبقية',
   'notification_variable.software_licence.expires_on': 'الترخيص › ينتهي',
   'notification_variable.stock.minimum': 'المخزون › الحد الأدنى',
+  'notification_variable.stock.purchase_order': 'المخزون › أمر الشراء',
+  'notification_variable.stock.purchase_order_link': 'المخزون › رابط أمر الشراء',
   'notification_variable.stock.quantity': 'المخزون › الكمية',
   'notification_variable.support_grant.engineer': 'دعم المورّد › المهندس',
   'notification_variable.task.due_at': 'موعد استحقاق المهمة',
@@ -1251,4 +1253,8 @@ export const ar: LabelResource = {
   'notifications.open_zero': 'الإشعارات، لا توجد إشعارات غير مقروءة',
   'notifications.read_all': 'تعليم الكل كمقروء',
   'notifications.title': 'الإشعارات',
+  'stock_draft_outcome.created': 'بدأت مسودة أمر شراء.',
+  'stock_draft_outcome.existing': 'يوجد أمر شراء مفتوح لهذا المخزون.',
+  'stock_draft_reason.stock_draft_unavailable':
+    'لا توجد مسودة أمر شراء: المشتريات غير مهيأة لإنشائها.',
 };

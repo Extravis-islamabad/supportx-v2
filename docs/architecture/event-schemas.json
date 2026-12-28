@@ -2185,6 +2185,43 @@
             "title": "Consumable Id",
             "type": "string"
           },
+          "draft_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draft Reason"
+          },
+          "purchase_order_created": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Purchase Order Created"
+          },
+          "purchase_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Purchase Order Id"
+          },
           "rule_id": {
             "format": "uuid",
             "title": "Rule Id",

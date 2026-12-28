@@ -422,9 +422,9 @@ export const ur: LabelResource = {
   'notification_template.asset.state_changed.subject':
     '{{ record.display_id }} {{ record.title }}: حالت اب {{ record.status }}',
   'notification_template.asset.stock_low.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا اسٹاک {{ stock.quantity }} تک گر گیا ہے، جو اس کی کم از کم حد {{ stock.minimum }} کے برابر یا اس سے کم ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا اسٹاک {{ stock.quantity }} تک گر گیا ہے، جو اس کی کم از کم حد {{ stock.minimum }} کے برابر یا اس سے کم ہے۔{% if stock.purchase_order %}\n\n{{ stock.purchase_order }}{% endif %}{% if stock.purchase_order_link %} {{ stock.purchase_order_link }}{% endif %}',
   'notification_template.asset.stock_low.in_app':
-    '{{ record.title }} {{ stock.quantity }} تک رہ گیا (کم از کم {{ stock.minimum }})',
+    '{{ record.title }} {{ stock.quantity }} تک رہ گیا (کم از کم {{ stock.minimum }}){% if stock.purchase_order %} · {{ stock.purchase_order }}{% endif %}',
   'notification_template.asset.stock_low.subject': '{{ record.title }} کم از کم اسٹاک پر ہے',
   'notification_template.asset.warranty_expiring.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" کی وارنٹی {{ warranty.ends_on }} کو ختم ہو رہی ہے۔',
@@ -1222,6 +1222,8 @@ export const ur: LabelResource = {
   'notification_variable.software_licence.days_left': 'لائسنس › باقی دن',
   'notification_variable.software_licence.expires_on': 'لائسنس › اختتام',
   'notification_variable.stock.minimum': 'اسٹاک › کم از کم',
+  'notification_variable.stock.purchase_order': 'اسٹاک › خریداری آرڈر',
+  'notification_variable.stock.purchase_order_link': 'اسٹاک › خریداری آرڈر کا لنک',
   'notification_variable.stock.quantity': 'اسٹاک › مقدار',
   'notification_variable.support_grant.engineer': 'وینڈر سپورٹ › انجینئر',
   'notification_variable.task.due_at': 'کام کا مقررہ وقت',
@@ -1247,4 +1249,8 @@ export const ur: LabelResource = {
   'notifications.open_other': 'اطلاعات، {{count}} نہ پڑھی ہوئی',
   'notifications.read_all': 'سب کو پڑھا ہوا نشان زد کریں',
   'notifications.title': 'اطلاعات',
+  'stock_draft_outcome.created': 'خریداری آرڈر کا مسودہ شروع کر دیا گیا۔',
+  'stock_draft_outcome.existing': 'اس اسٹاک کے لیے ایک خریداری آرڈر پہلے سے کھلا ہے۔',
+  'stock_draft_reason.stock_draft_unavailable':
+    'خریداری آرڈر کا مسودہ نہیں بنا: خریداری اسے بنانے کے لیے ترتیب نہیں دی گئی۔',
 };

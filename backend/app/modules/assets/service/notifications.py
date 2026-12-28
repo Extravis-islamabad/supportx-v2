@@ -58,6 +58,7 @@ from app.modules.identity_access import scope_filter, subject_for, user_names, w
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
     EventDefault,
+    LabelRef,
     Localised,
     NotificationCategory,
     NotificationEvent,
@@ -97,6 +98,11 @@ EVENTS: tuple[NotificationEvent, ...] = (
         variables=(
             Variable("stock.quantity", "notification_variable.stock.quantity"),
             Variable("stock.minimum", "notification_variable.stock.minimum"),
+            # BID-029: the rule's draft order: what became of it, and its link when there is one.
+            Variable("stock.purchase_order", "notification_variable.stock.purchase_order"),
+            Variable(
+                "stock.purchase_order_link", "notification_variable.stock.purchase_order_link"
+            ),
         ),
     ),
     NotificationEvent(
@@ -390,6 +396,7 @@ class AssetNotifications:
             "record.link": link,
             "stock.quantity": format(stock.quantity.normalize(), "f"),
             "stock.minimum": format(rule.min_quantity.normalize(), "f"),
+            **_draft_variables(payload),
         }
         watchers = frozenset(uuid.UUID(str(p)) for p in rule.notify_user_ids)
         return RecordContext(
@@ -609,3 +616,23 @@ SOURCE = AssetNotifications()
 def register() -> None:
     """Make assets notify (idempotent; called when the assets module is imported)."""
     register_record_source(SOURCE)
+
+
+def _draft_variables(payload: Mapping[str, object]) -> dict[str, VariableValue]:
+    """BID-029: the draft order's outcome as words (never silently none), and its link."""
+    order = payload.get("purchase_order_id")
+    reason = payload.get("draft_reason")
+    if order:
+        created = payload.get("purchase_order_created") is True
+        return {
+            "stock.purchase_order": LabelRef(
+                "stock_draft_outcome.created" if created else "stock_draft_outcome.existing"
+            ),
+            "stock.purchase_order_link": f"/purchasing/orders/{order}",
+        }
+    if reason:
+        return {
+            "stock.purchase_order": LabelRef(f"stock_draft_reason.{reason}"),
+            "stock.purchase_order_link": None,
+        }
+    return {"stock.purchase_order": None, "stock.purchase_order_link": None}

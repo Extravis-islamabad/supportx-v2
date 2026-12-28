@@ -962,6 +962,7 @@ export const en = {
   'assets.rules.remove': 'Remove',
   'assets.rules.remove_confirm': 'Remove this minimum?',
   'assets.rules.reorder': 'Quantity to order',
+  'assets.rules.reorder_help': 'Ordered in whole units (rounded up).',
   'assets.rules.reorder_needed': 'Enter the quantity to order.',
   'assets.rules.site_help': 'Leave empty for every site.',
   'assets.rules.title': 'Minimum stock',

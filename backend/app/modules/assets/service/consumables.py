@@ -99,24 +99,49 @@ RULE_RECORD_TYPE = "asset_stock_rule"
 # --- the draft purchase request port (REQ-AST-035 AC2) ------------------------------------------
 
 
-class DraftPurchaseRequests(Protocol):
-    """Makes a draft purchase request for a low stock (procurement, WP-054).
+@dataclass(frozen=True)
+class DraftOutcome:
+    """What became of a low stock's draft purchase order (BID-029; the coordinator, 29 Dec).
 
-    Called in the alert's transaction; returns the request's ID, or None when procurement is not
-    licensed. Procurement links the request to the rule and stock it names.
+    `order_id` is the new draft's, or (created False) the order already open for that stock row;
+    with no order, `reason` is a code the alert shows through `stock_draft_reason.<code>`, never
+    silently: procurement's `stock_draft_not_licensed`, `stock_draft_no_requester`, or assets'
+    `stock_draft_unavailable` when no maker is registered at all.
     """
 
-    async def __call__(  # noqa: PLR0913 - what, where, how many, and the alert it answers
+    order_id: uuid.UUID | None
+    created: bool
+    reason: str | None = None
+
+
+NO_DRAFT_MAKER = "stock_draft_unavailable"
+
+
+class DraftPurchaseRequests(Protocol):
+    """Makes the draft purchase order of a low stock (procurement; BID-029).
+
+    Called in the alert's transaction, after the alert claimed the stock row (its UPDATE holds the
+    row lock to commit, so two alerts never both ask). Procurement can't read assets' tables, so
+    everything it needs comes in: the consumable (an order line names it), its name as shown, its
+    own vendor and unit cost (base currency), and who may request it, in order (the rule's
+    creator, then its notify people: procurement takes the first active one).
+    """
+
+    async def __call__(  # noqa: PLR0913 - what, where, how many, from whom, and the alert
         self,
         session: AsyncSession,
         *,
-        product_id: uuid.UUID,
+        consumable_id: uuid.UUID,
+        item_text: str,
+        vendor_id: uuid.UUID | None,
         site_id: uuid.UUID | None,
         quantity: Decimal,
+        unit_cost: Decimal | None,
+        requester_candidates: tuple[uuid.UUID, ...],
         rule_id: uuid.UUID,
         stock_id: uuid.UUID,
-    ) -> uuid.UUID | None:
-        """The draft request's ID, or None when procurement is not licensed."""
+    ) -> DraftOutcome:
+        """The new or already-open order, or the reason there is none."""
         ...
 
 
@@ -1032,16 +1057,26 @@ async def check_minimum(
     if claimed is None:
         return False
     await session.refresh(stock)
+    # BID-029: the draft first, so the alert names its order (or why there is none).
+    draft = (
+        await _draft_request(session, consumable, stock, rule)
+        if rule.create_purchase_request and rule.reorder_quantity is not None
+        else None
+    )
     await record_event(
         session,
         StockLow(
-            consumable_id=consumable.id, stock_id=stock.id, rule_id=rule.id, site_id=stock.site_id
+            consumable_id=consumable.id,
+            stock_id=stock.id,
+            rule_id=rule.id,
+            site_id=stock.site_id,
+            purchase_order_id=None if draft is None else draft.order_id,
+            purchase_order_created=None if draft is None else draft.created,
+            draft_reason=None if draft is None else draft.reason,
         ),
         aggregate_id=consumable.id,
         aggregate_version=stock.version,
     )
-    if rule.create_purchase_request and rule.reorder_quantity is not None:
-        await _draft_request(session, consumable, stock, rule)
     return True
 
 
@@ -1050,21 +1085,25 @@ async def _draft_request(
     consumable: AssetConsumable,
     stock: AssetConsumableStock,
     rule: AssetStockRule,
-) -> None:
-    """The draft purchase request of a rule that asks for one (REQ-AST-035 AC2).
-
-    TODO(WP-054): procurement registers `DraftPurchaseRequests` and links the draft request it
-    makes. Until it does, a rule asking for one makes none: logged, never faked.
-    """
+) -> DraftOutcome:
+    """The draft purchase order of a rule that asks for one (REQ-AST-035 AC2; BID-029)."""
     if not _DRAFT_REQUESTS:
-        log.info("asset_stock_draft_request_waiting_for_procurement", rule_id=str(rule.id))
-        return
+        log.info("asset_stock_draft_request_no_maker", rule_id=str(rule.id))
+        return DraftOutcome(order_id=None, created=False, reason=NO_DRAFT_MAKER)
     assert rule.reorder_quantity is not None  # noqa: S101 - the caller checked
-    await _DRAFT_REQUESTS[0](
+    name = await session.scalar(
+        select(AssetProduct.name).where(AssetProduct.id == consumable.product_id)
+    )
+    people = [rule.created_by, *(uuid.UUID(str(p)) for p in rule.notify_user_ids)]
+    return await _DRAFT_REQUESTS[0](
         session,
-        product_id=consumable.product_id,
+        consumable_id=consumable.id,
+        item_text=name or "",
+        vendor_id=consumable.vendor_id,
         site_id=stock.site_id,
         quantity=rule.reorder_quantity,
+        unit_cost=consumable.unit_cost,
+        requester_candidates=tuple(dict.fromkeys(p for p in people if p is not None)),
         rule_id=rule.id,
         stock_id=stock.id,
     )
