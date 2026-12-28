@@ -1056,7 +1056,7 @@ export const en = {
   'assets.views.delete_ok': 'Remove',
   'assets.views.discovered_empty': 'Nothing discovered in the last 30 days.',
   'assets.views.discovered_notice':
-    'Discovery is not set up yet, so nothing has been discovered. Assets it finds will show here.',
+    'Assets a discovery source brought in during the last 30 days. Files people upload are not counted.',
   'assets.views.favourites': 'Favourites',
   'assets.views.intro':
     'Star a view to put it first in the list of views. Views you save are yours only.',

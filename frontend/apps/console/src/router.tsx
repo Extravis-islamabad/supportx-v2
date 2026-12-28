@@ -784,6 +784,14 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // BID-047: the rows a run held for a person to decide.
+            path: 'import-sources/runs/:runId/review',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/discovery/ImportReviewPage'))
+                .ImportReviewPage,
+            }),
+          },
+          {
             path: 'integrations/monitoring',
             lazy: async () => ({
               Component: (await import('./pages/admin/integrations/MonitoringPage')).MonitoringPage,

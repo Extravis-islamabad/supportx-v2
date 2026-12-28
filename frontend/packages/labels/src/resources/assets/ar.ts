@@ -1125,7 +1125,7 @@ export const ar: LabelResource = {
   'assets.views.delete_ok': 'إزالة',
   'assets.views.discovered_empty': 'لم يُكتشف شيء في آخر 30 يومًا.',
   'assets.views.discovered_notice':
-    'لم يُعدّ الاكتشاف بعد، لذا لم يُكتشف شيء. ستظهر هنا الأصول التي يجدها.',
+    'الأصول التي جلبها مصدر اكتشاف خلال آخر 30 يومًا. لا تُحتسب الملفات التي يرفعها الأشخاص.',
   'assets.views.favourites': 'المفضلة',
   'assets.views.intro': 'ميّز عرضًا بنجمة ليظهر أولًا في قائمة العروض. العروض التي تحفظها لك وحدك.',
   'assets.views.manage': 'العروض',

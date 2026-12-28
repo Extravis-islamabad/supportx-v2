@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, call } from './client';
 import type { components } from './schema';
@@ -14,6 +14,10 @@ export type ImportSourceCredential = components['schemas']['ImportSourceCredenti
 export type ImportSourceCredentialInput = components['schemas']['ImportSourceCredentialIn'];
 export type ImportTarget = components['schemas']['ImportTargetOut'];
 export type ImportPickupFile = components['schemas']['PickupFileOut'];
+/** BID-047: one import run, and a row it kept (in review: its values and candidates). */
+export type ImportRun = components['schemas']['ImportRunOut'];
+export type ImportRow = components['schemas']['ImportRowOut'];
+export type ImportDecision = components['schemas']['ImportDecision'];
 
 /** One field of an import target, as the core describes it (ADR-061 §5). */
 export interface ImportTargetField {
@@ -32,6 +36,9 @@ export const discoveryKeys = {
   targets: ['discovery', 'targets'] as const,
   pickupFolders: ['discovery', 'pickup-folders'] as const,
   pickupFiles: (id: string) => ['discovery', 'pickup-files', id] as const,
+  // Under `discovery`: a decision moves the run on, and `discovery.sources_changed` refetches.
+  importRun: (runId: string) => ['discovery', 'import-run', runId] as const,
+  reviewRows: (runId: string) => ['discovery', 'review-rows', runId] as const,
 };
 
 /** The tenant's live sources, by name. */
@@ -238,5 +245,62 @@ export function useImportSourcePickupFiles(id: string, enabled = true) {
         }),
       ),
     enabled,
+  });
+}
+
+/** BID-047: one import run (the review page's heading and how many rows remain). */
+export function useImportRun(runId: string, enabled = true) {
+  return useQuery({
+    queryKey: discoveryKeys.importRun(runId),
+    queryFn: () =>
+      call(api.GET('/api/v1/imports/runs/{run_id}', { params: { path: { run_id: runId } } })),
+    enabled,
+  });
+}
+
+/** BID-047: a run's rows in review, a page at a time (their values as the reader may see them). */
+export function useImportReviewRows(runId: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: discoveryKeys.reviewRows(runId),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/imports/runs/{run_id}/rows', {
+          params: {
+            path: { run_id: runId },
+            query: { outcome: 'needs_review', limit: 50, cursor: pageParam ?? undefined },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => (page.has_more ? page.next_cursor : null),
+    enabled,
+  });
+}
+
+/** BID-047: accept, merge into a named asset, or reject a row in review (If-Match on the row). */
+export function useDecideImportRow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (input: {
+      runId: string;
+      rowId: string;
+      version: number;
+      decision: ImportDecision;
+      mergeInto?: string | null;
+    }) =>
+      call(
+        api.POST('/api/v1/imports/runs/{run_id}/rows/{row_id}/decision', {
+          params: {
+            path: { run_id: input.runId, row_id: input.rowId },
+            header: { 'If-Match': `"${String(input.version)}"` },
+          },
+          body: { decision: input.decision, merge_into: input.mergeInto ?? null },
+        }),
+      ),
+    onSettled: (_data, _error, { runId }) => {
+      void queryClient.invalidateQueries({ queryKey: discoveryKeys.reviewRows(runId) });
+      void queryClient.invalidateQueries({ queryKey: discoveryKeys.importRun(runId) });
+    },
   });
 }

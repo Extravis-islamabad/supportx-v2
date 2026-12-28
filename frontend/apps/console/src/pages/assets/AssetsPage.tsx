@@ -785,7 +785,7 @@ export function AssetsPage() {
         trash ? (
           <ListNotice testId="assets-trash-notice">{t('assets.record.trash_notice')}</ListNotice>
         ) : view === 'recently_discovered' ? (
-          // Said plainly (the coordinator): discovery does not exist yet, so the view is empty.
+          // BID-047: what the view lists (a discovery source's assets, never a person's upload).
           <ListNotice testId="assets-discovered-notice">
             {t('assets.views.discovered_notice')}
           </ListNotice>

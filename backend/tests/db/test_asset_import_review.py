@@ -18,6 +18,7 @@ from app.shared.imports.models import ImportRun
 from tests.db import test_incidents_api
 from tests.db.test_asset_bulk_merge_import_api import _asset
 from tests.db.test_assets_api import _product
+from tests.db.test_cmdb_relationships import _given
 from tests.db.test_import_core import ListReader, _db, _process
 from tests.db.test_incidents_api import Org, World
 
@@ -26,7 +27,9 @@ world = test_incidents_api.world  # the incident world fixture, reused
 HEADER = ["Name", "Product", "Serial number"]
 
 
-async def _run(world: World, org: Org, rows: list[list[str]]) -> uuid.UUID:
+async def _run(
+    world: World, org: Org, rows: list[list[str]], source_kind: str = "upload"
+) -> uuid.UUID:
     """An add-or-update run matched by serial, for real, as the org's admin."""
     database = await _db(world)
     try:
@@ -41,6 +44,7 @@ async def _run(world: World, org: Org, rows: list[list[str]]) -> uuid.UUID:
                 mapping=[COLUMNS[ImportKind.ASSETS][h.lower()] for h in HEADER],
                 dry_run=False,
                 status=ImportRunStatus.QUEUED.value,
+                source_kind=source_kind,
             )
             session.add(run)
             await session.flush()
@@ -233,3 +237,82 @@ async def test_d246_ignore_changes_nothing_and_another_tenant_sees_no_rows(world
     assert after[0]["n"] == before[0]["n"]
     hidden = await world.call("GET", f"/imports/runs/{run_id}/rows", b, b.admin)
     assert hidden.status_code == 404, hidden.text
+
+
+async def test_bid047_held_row_money_shows_only_with_view_financials(world: World) -> None:
+    """The coordinator's note (29 Dec): a held row's values follow the record's field rules.
+
+    Money is dropped on the server for a reader without `assets.view_financials`, and named in
+    `hidden`; one who holds it sees the price as the file had it.
+    """
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    await _product(world, a, "laptop", f"RM laptop {p}")
+    header = ["Name", "Product", "Serial number", "Purchase price"]
+    database = await _db(world)
+    try:
+        async with database.tenant_session(TenantContext(a.tenant, a.admin)) as session:
+            run = ImportRun(
+                tenant_id=a.tenant,
+                target="assets.asset",
+                actor_type=ImportActorType.USER.value,
+                actor_id=a.admin,
+                mode="add_update",
+                match_key="serial_number",
+                mapping=[COLUMNS[ImportKind.ASSETS][h.lower()] for h in header],
+                dry_run=False,
+                status=ImportRunStatus.QUEUED.value,
+            )
+            session.add(run)
+            await session.flush()
+            run_id = run.id
+    finally:
+        await database.dispose()
+    rows = [[f"Priced {p}", f"RM laptop {p}", "", "1200.00"]]  # no serial: held
+    await _process(world, a, run_id, ListReader(header, rows))
+
+    async def held(user: uuid.UUID) -> dict[str, Any]:
+        got = await world.call(
+            "GET", f"/imports/runs/{run_id}/rows", a, user, params={"outcome": "needs_review"}
+        )
+        assert got.status_code == 200, got.text
+        [row] = got.json()["items"]
+        review: dict[str, Any] = row["review"]
+        return review
+
+    seen = await held(a.admin)  # the tenant admin holds view_financials
+    assert seen["values"]["purchase_price"] == "1200.00"
+    assert "hidden" not in seen
+    grants = [("assets.view", "all"), ("assets.manage", "all")]
+    await _given(world, a, a.requester, f"Asset keeper {p}", grants)
+    masked = await held(a.requester)
+    assert "purchase_price" not in masked["values"]
+    assert masked["hidden"] == ["purchase_price"]
+    assert masked["values"]["name"] == f"Priced {p}"  # the rest stays
+
+
+async def test_bid047_assets_a_discovery_source_brings_are_recently_discovered(
+    world: World,
+) -> None:
+    """A REST pull's new assets carry the serial it reported; a person's upload's never do."""
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    await _product(world, a, "laptop", f"RD laptop {p}")
+    product = f"RD laptop {p}"
+    await _run(world, a, [[f"Pulled {p}", product, f"RD-{p}-P"]], source_kind="rest")
+    await _run(world, a, [[f"Uploaded {p}", product, f"RD-{p}-U"]])
+    pulled = await _asset_row(world, a, f"RD-{p}-P")
+    uploaded = await _asset_row(world, a, f"RD-{p}-U")
+    seen = await world.call(
+        "GET", "/assets", a, a.admin, params={"view": "recently_discovered", "limit": 200}
+    )
+    assert seen.status_code == 200, seen.text
+    ids = {row["id"] for row in seen.json()["items"]}
+    assert str(pulled["id"]) in ids
+    assert str(uploaded["id"]) not in ids
+    marked = await world.sql(
+        "SELECT discovered_serial FROM assets WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        pulled["id"],
+    )
+    assert marked[0]["discovered_serial"] == f"RD-{p}-P"

@@ -17,6 +17,7 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   ApiError,
@@ -1149,13 +1150,25 @@ function RunsCard({ row }: { row: ImportSource }) {
           {
             key: 'counts',
             title: t('discovery.runs.counts'),
-            render: (_: unknown, run: ImportSourceRun) =>
-              t('discovery.runs.count_line', {
-                created: run.created,
-                updated: run.updated,
-                failed: run.failed,
-                review: run.needs_review,
-              }),
+            render: (_: unknown, run: ImportSourceRun) => (
+              <Flex vertical gap={2}>
+                {t('discovery.runs.count_line', {
+                  created: run.created,
+                  updated: run.updated,
+                  failed: run.failed,
+                  review: run.needs_review,
+                })}
+                {/* BID-047: the held rows open on their own page. */}
+                {run.needs_review > 0 && (
+                  <Link
+                    to={`/admin/import-sources/runs/${run.id}/review`}
+                    data-testid={`import-source-run-review-${run.id}`}
+                  >
+                    {t('import_review.open')}
+                  </Link>
+                )}
+              </Flex>
+            ),
           },
         ]}
       />
