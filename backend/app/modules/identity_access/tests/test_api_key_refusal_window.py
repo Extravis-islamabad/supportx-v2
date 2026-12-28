@@ -45,8 +45,10 @@ class _FakeValkey:
             del self.data[key]
 
 
-def _decide(settings: Settings, key: uuid.UUID, reason: str) -> int | None:
-    return asyncio.run(api_keys._refusal_to_write(settings, key, reason))  # noqa: SLF001 - the unit under test
+def _decide(
+    settings: Settings, key: uuid.UUID, reason: str, address: str | None = None
+) -> int | None:
+    return asyncio.run(api_keys._refusal_to_write(settings, key, reason, address))  # noqa: SLF001 - the unit under test
 
 
 def test_one_entry_per_window_then_the_next_counts_the_repeats(
@@ -80,3 +82,17 @@ def test_without_valkey_every_refusal_is_written(monkeypatch: pytest.MonkeyPatch
     settings, key = Settings(), uuid.uuid4()
     assert _decide(settings, key, "owner_managed") == 0
     assert _decide(settings, key, "owner_managed") == 0  # never held back
+
+
+def test_a_new_source_address_is_its_own_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lane C's #1143 review: a stolen key tried from another address is written down too."""
+    fake = _FakeValkey()
+    monkeypatch.setattr(api_keys, "valkey_client", lambda _settings: fake)
+    settings, key = Settings(), uuid.uuid4()
+    assert _decide(settings, key, "address_not_allowed", "203.0.113.7") == 0
+    assert _decide(settings, key, "address_not_allowed", "203.0.113.7") is None  # the same: held
+    assert _decide(settings, key, "address_not_allowed", "198.51.100.9") == 0  # a new one: written
+    assert _decide(settings, key, "tenant_ip_not_allowed", "198.51.100.9") == 0
+    # Not an address reason: one window for the key, wherever the call came from.
+    assert _decide(settings, key, "owner_managed", "203.0.113.7") == 0
+    assert _decide(settings, key, "owner_managed", "198.51.100.9") is None

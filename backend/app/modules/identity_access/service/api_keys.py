@@ -426,14 +426,21 @@ def _why_refused(*, managed: bool, key_allowed: bool) -> str:
 # audit). Audit entries are never changed, so the count rides on the next entry.
 REFUSAL_WINDOW_SECONDS = 600
 _VALKEY_DOWN = (valkey.exceptions.ValkeyError, OSError, RuntimeError, ValkeyNotConfiguredError)
+# Refused for where the call came from: each new source address is its own entry, as the address
+# is what tells a stolen key apart (lane C's #1143 review); one address retrying stays capped.
+_BY_ADDRESS = frozenset({"address_not_allowed", "tenant_ip_not_allowed"})
 
 
-async def _refusal_to_write(settings: Settings, key_id: uuid.UUID, reason: str) -> int | None:
+async def _refusal_to_write(
+    settings: Settings, key_id: uuid.UUID, reason: str, address: str | None = None
+) -> int | None:
     """None: already written in this window (counted); else how many were held back before it.
 
-    Fails open: without Valkey every refusal is written (the audit never loses one).
+    The window is per key and reason, and per source address for the address reasons. Fails
+    open: without Valkey every refusal is written (the audit never loses one).
     """
-    gate = f"api_key:refused:{key_id}:{reason}"
+    source = f":{address}" if reason in _BY_ADDRESS and address else ""
+    gate = f"api_key:refused:{key_id}:{reason}{source}"
     try:
         store = valkey_client(settings)
         if await store.set(gate, "1", nx=True, ex=REFUSAL_WINDOW_SECONDS):
@@ -461,7 +468,7 @@ async def _refused(  # noqa: PLR0913, PLR0917 - the refusal's facts, explicit
     At most one entry per key and reason every REFUSAL_WINDOW_SECONDS; the next one says how many
     refusals came in between (`repeats_since_previous`). The refusal itself is never skipped.
     """
-    held = await _refusal_to_write(settings, key_id, reason)
+    held = await _refusal_to_write(settings, key_id, reason, facts.ip)
     if held is not None:
         details: dict[str, object] = {"name": name, "reason": reason}
         if held:
