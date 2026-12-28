@@ -1107,6 +1107,10 @@ export const en = {
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
   'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
+  'errors.field.purchase_order_product_unknown':
+    "That product can't be ordered on this line: it doesn't exist, isn't the right type, or isn't available for purchase orders.",
+  'errors.field.purchase_order_service_no_product':
+    "A service line doesn't name a product: remove the product or choose another type.",
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
   'errors.field.quick_sign_in_not_qa_tenant':

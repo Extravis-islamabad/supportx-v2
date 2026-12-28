@@ -8,12 +8,24 @@ none), and passes everything the record needs, so the receiver never reads procu
 
 Added by lane A for L3, with lane B's OK (rule 8, 2026-12-17): only the receipt's shape, the
 answer's shape and the registry.
+
+PO-PRODUCT-CHECK: the same module also registers a product check per line kind, so a purchase
+order line refuses a wrong product when it is saved, not only when it is received (where the
+line would be stuck once ordered). A check gets the IDs a save names and returns the subset that
+exist in the tenant (the RLS session), aren't deleted, are visible to the Subject and are usable
+on a purchase order. Assets' semantics (lane A): an asset product exists, isn't deleted, isn't
+hidden from purchase orders and is an asset-kind type; a consumable is a live consumable
+product; software is a live, not-retired title. Saving calls each kind's check once per save
+with only the new or changed products (an unchanged product on an existing line stays, even if
+since hidden or retired, as `vendor_problem`'s `current`), PORT_BATCH IDs per call. With no check
+registered for a kind, its products are not checked (receiving still refuses a wrong one).
 """
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -157,6 +169,24 @@ def consumable_receiver() -> ConsumableReceiver | None:
     return _CONSUMABLE_RECEIVER[0] if _CONSUMABLE_RECEIVER else None
 
 
+ProductKind = Literal["asset", "consumable", "software"]
+# (session, subject, ids) -> the IDs among them that may be ordered on a line of that kind.
+ProductCheck = Callable[
+    [AsyncSession, Subject, Sequence[uuid.UUID]], Awaitable[frozenset[uuid.UUID]]
+]
+_PRODUCT_CHECKS: dict[ProductKind, ProductCheck] = {}
+
+
+def register_product_check(kind: ProductKind, check: ProductCheck) -> None:
+    """Called once at import by the module that keeps the kind's products (assets)."""
+    _PRODUCT_CHECKS[kind] = check
+
+
+def product_check(kind: ProductKind) -> ProductCheck | None:
+    """The kind's registered check, or None (the kind's products are then not checked)."""
+    return _PRODUCT_CHECKS.get(kind)
+
+
 __all__ = [
     "AssetReceipt",
     "AssetReceiver",
@@ -167,10 +197,14 @@ __all__ = [
     "LicenceReceipt",
     "LicenceReceiver",
     "LicenceRef",
+    "ProductCheck",
+    "ProductKind",
     "asset_receiver",
     "consumable_receiver",
     "licence_receiver",
+    "product_check",
     "register_asset_receiver",
     "register_consumable_receiver",
     "register_licence_receiver",
+    "register_product_check",
 ]

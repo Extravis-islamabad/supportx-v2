@@ -6,14 +6,22 @@ order right by default (each test grants what it needs); org B is there for isol
 
 import json
 import uuid
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.tenancy import TenantContext
-from app.modules.identity_access import subject_for
-from app.modules.procurement import contract_refs, purchase_order_lines
+from app.modules.identity_access import Subject, subject_for
+from app.modules.procurement import (
+    ProductKind,
+    contract_refs,
+    purchase_order_lines,
+    register_product_check,
+)
+from app.modules.procurement.service import receivers
 from app.modules.procurement.service.realtime import ORDER_CHANGED, RECEIVABLE_CHANGED, ROUTES
 from app.shared.events import EventEnvelope
 from tests.db import test_incidents_api
@@ -60,7 +68,7 @@ async def test_an_order_with_lines_is_raised_totalled_and_numbered_from_one(worl
     vendor = await _vendor(world, a, "Dell Technologies")
     lines = [
         {**LAPTOPS, "unit_cost": "350000"},
-        {"kind": "asset", "item_text": "Dell P2425H monitor", "quantity": 20, "unit_cost": "65000"},
+        {"kind": "asset", "item_text": "Monitor", "quantity": 20, "unit_cost": "65000"},
         {"kind": "asset", "item_text": "WD19S dock", "quantity": 20, "unit_cost": "52000"},
         {"kind": "service", "item_text": "ProSupport 3y", "quantity": 20, "unit_cost": "27000"},
     ]  # fmt: skip
@@ -361,3 +369,192 @@ async def test_purchase_orders_are_isolated_by_rls(world: World) -> None:
     assert field_codes(stolen) == {"vendor_id": "vendor_not_found"}
     own = await _raise(world, b, vendor=await _vendor(world, b))
     assert own.json()["display_id"] == "PO-1"  # B's own counter
+
+
+# --- PO-PRODUCT-CHECK: a line's product is checked when it is saved -----------------------------
+
+
+class _Checks:
+    """Fake product checks per kind: each answers with its `known` IDs and records its calls."""
+
+    def __init__(self) -> None:
+        self.known: dict[ProductKind, set[uuid.UUID]] = {}
+        self.calls: dict[ProductKind, list[list[uuid.UUID]]] = {}
+        self.subjects: list[Subject] = []
+
+    def register(self, kind: ProductKind, *known: uuid.UUID) -> None:
+        self.known[kind] = set(known)
+        self.calls[kind] = []
+
+        async def check(
+            session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
+        ) -> frozenset[uuid.UUID]:
+            del session  # the fake reads nothing
+            self.calls[kind].append(list(ids))
+            self.subjects.append(subject)
+            return frozenset(ids) & frozenset(self.known[kind])
+
+        register_product_check(kind, check)
+
+
+@pytest.fixture
+def checks() -> Iterator[_Checks]:
+    """No check registered at the start; whatever was (assets', later) is put back after."""
+    saved = dict(receivers._PRODUCT_CHECKS)  # noqa: SLF001 - the registry under test
+    receivers._PRODUCT_CHECKS.clear()  # noqa: SLF001
+    yield _Checks()
+    receivers._PRODUCT_CHECKS.clear()  # noqa: SLF001
+    receivers._PRODUCT_CHECKS.update(saved)  # noqa: SLF001
+
+
+async def _order_count(world: World, org: Org, vendor: str) -> int:
+    rows = await world.sql(
+        "SELECT count(*) AS n FROM purchase_orders WHERE tenant_id = $1 AND vendor_id = $2",
+        org.tenant,
+        uuid.UUID(vendor),
+    )
+    return int(rows[0]["n"])
+
+
+async def _patch_line(
+    world: World,
+    org: Org,
+    order: dict[str, Any],
+    index: int,
+    **body: Any,  # noqa: ANN401 - body fields
+) -> Any:  # noqa: ANN401 - httpx response
+    line = order["lines"][index]
+    return await world.call(
+        "PATCH", f"{BASE}/{order['id']}/lines/{line['id']}", org, org.admin,
+        json=body, headers=_match(order["version"]),
+    )  # fmt: skip
+
+
+async def test_an_unknown_product_is_refused_on_its_line_and_nothing_is_saved(
+    world: World, checks: _Checks
+) -> None:
+    a = world.a
+    known, unknown = uuid.uuid4(), uuid.uuid4()
+    checks.register("asset", known)
+    vendor = await _vendor(world, a)
+    lines = [
+        {"kind": "service", "item_text": "Installation", "quantity": 1},
+        {**LAPTOPS, "product_id": str(known)},
+        {**LAPTOPS, "product_id": str(unknown)},
+    ]
+    refused = await _raise(world, a, vendor=vendor, lines=lines)
+    assert field_codes(refused) == {"lines.2.product_id": "purchase_order_product_unknown"}
+    assert await _order_count(world, a, vendor) == 0
+    made = await _raise(world, a, vendor=vendor, lines=lines[:2])
+    assert made.status_code == 201, made.text
+    assert made.json()["lines"][1]["product_id"] == str(known)
+    assert checks.subjects[-1].user_id == a.admin  # the check sees who is saving
+    # Adding a line: the same check, the field is the line's own.
+    order = made.json()
+    added = await world.call(
+        "POST", f"{BASE}/{order['id']}/lines", a, a.admin,
+        json={**LAPTOPS, "product_id": str(unknown)}, headers=_match(order["version"]),
+    )  # fmt: skip
+    assert field_codes(added) == {"product_id": "purchase_order_product_unknown"}
+    got = (await world.call("GET", f"{BASE}/{order['id']}", a, a.admin)).json()
+    assert (got["version"], len(got["lines"])) == (order["version"], 2)
+
+
+async def test_an_unchanged_product_stays_but_a_changed_one_is_checked(
+    world: World, checks: _Checks
+) -> None:
+    """As vendor_problem's `current`: a product since hidden or retired stays on its line."""
+    a = world.a
+    title, other = uuid.uuid4(), uuid.uuid4()
+    checks.register("software", title)
+    checks.register("consumable")
+    software = {"kind": "software", "item_text": "Office 365 E3", "quantity": 5}
+    made = await _raise(
+        world, a, vendor=await _vendor(world, a), lines=[{**software, "product_id": str(title)}]
+    )
+    assert made.status_code == 201, made.text
+    order = made.json()
+    checks.known["software"].clear()  # the title was retired since
+    # The console sends the line's product back unchanged with the quantity: it still saves.
+    kept = await _patch_line(world, a, order, 0, quantity=6, product_id=str(title))
+    assert kept.status_code == 200, kept.text
+    order = kept.json()
+    assert (order["lines"][0]["quantity"], order["lines"][0]["product_id"]) == (6, str(title))
+    assert checks.calls["software"] == [[title]]  # only the create's
+    changed = await _patch_line(world, a, order, 0, product_id=str(other))
+    assert field_codes(changed) == {"product_id": "purchase_order_product_unknown"}
+    # A new kind with the same product is a change: it must suit the new kind.
+    rekinded = await _patch_line(world, a, order, 0, kind="consumable")
+    assert field_codes(rekinded) == {"product_id": "purchase_order_product_unknown"}
+    assert checks.calls["consumable"] == [[title]]
+    got = (await world.call("GET", f"{BASE}/{order['id']}", a, a.admin)).json()
+    assert (got["lines"][0]["kind"], got["lines"][0]["product_id"]) == ("software", str(title))
+
+
+async def test_with_no_check_registered_any_product_saves_as_before(
+    world: World, checks: _Checks
+) -> None:
+    del checks  # registered none
+    a = world.a
+    made = await _raise(
+        world, a, vendor=await _vendor(world, a),
+        lines=[{**LAPTOPS, "product_id": str(uuid.uuid4())}],
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+
+
+async def test_a_service_line_names_no_product(world: World, checks: _Checks) -> None:
+    del checks
+    a = world.a
+    service = {"kind": "service", "item_text": "ProSupport 3y", "quantity": 1}
+    vendor = await _vendor(world, a)
+    refused = await _raise(
+        world, a, vendor=vendor, lines=[{**service, "product_id": str(uuid.uuid4())}]
+    )
+    assert field_codes(refused) == {"lines.0.product_id": "purchase_order_service_no_product"}
+    product = uuid.uuid4()
+    order = (
+        await _raise(world, a, vendor=vendor, lines=[{**LAPTOPS, "product_id": str(product)}])
+    ).json()
+    # Turning an asset line into a service while it keeps its product is refused too.
+    turned = await _patch_line(world, a, order, 0, kind="service")
+    assert field_codes(turned) == {"product_id": "purchase_order_service_no_product"}
+    cleared = await _patch_line(world, a, order, 0, kind="service", product_id=None)
+    assert cleared.status_code == 200, cleared.text
+
+
+async def test_each_kind_s_check_runs_once_with_only_new_or_changed_products(
+    world: World, checks: _Checks
+) -> None:
+    a = world.a
+    laptop, monitor, toner, office = (uuid.uuid4() for _ in range(4))
+    checks.register("asset", laptop, monitor)
+    checks.register("consumable", toner)
+    checks.register("software", office)
+    lines = [
+        {**LAPTOPS, "product_id": str(laptop)},
+        {**LAPTOPS, "item_text": "Spare laptops", "product_id": str(laptop)},
+        {"kind": "asset", "item_text": "Monitor", "quantity": 20, "product_id": str(monitor)},
+        {"kind": "consumable", "item_text": "Toner", "quantity": 10, "product_id": str(toner)},
+        {"kind": "software", "item_text": "Office", "quantity": 5, "product_id": str(office)},
+        {"kind": "service", "item_text": "Installation", "quantity": 1},
+        {"kind": "asset", "item_text": "Free-text cables", "quantity": 3},
+    ]  # fmt: skip
+    made = await _raise(world, a, vendor=await _vendor(world, a), lines=lines)
+    assert made.status_code == 201, made.text
+    assert checks.calls == {
+        "asset": [[laptop, monitor]],  # once, each product once
+        "consumable": [[toner]],
+        "software": [[office]],
+    }
+    order = made.json()
+    # Only the quantity changes (the product sent back as it is): no check runs.
+    patched = await _patch_line(world, a, order, 3, quantity=12, product_id=str(toner))
+    assert patched.status_code == 200, patched.text
+    assert [len(c) for c in checks.calls.values()] == [1, 1, 1]
+    # A changed product: only its kind's check, with only that product.
+    order = patched.json()
+    moved = await _patch_line(world, a, order, 1, product_id=str(monitor))
+    assert moved.status_code == 200, moved.text
+    assert checks.calls["asset"] == [[laptop, monitor], [monitor]]
+    assert [len(checks.calls[k]) for k in ("consumable", "software")] == [1, 1]

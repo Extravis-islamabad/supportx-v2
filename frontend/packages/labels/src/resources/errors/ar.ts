@@ -1033,6 +1033,10 @@ export const ar: LabelResource = {
   'errors.field.port_not_allowed': 'استخدم منفذ بريد: 993 (TLS) أو 143.',
   'errors.field.private_key_unreadable': 'تعذّرت قراءة المفتاح الخاص: الصقه غير مشفر بصيغة PEM.',
   'errors.field.purchase_order_contract_vendor': 'اختر عقدًا مع مورّد هذا الطلب.',
+  'errors.field.purchase_order_product_unknown':
+    'لا يمكن طلب هذا المنتج في هذا البند: إما أنه غير موجود، أو ليس من النوع الصحيح، أو غير متاح لأوامر الشراء.',
+  'errors.field.purchase_order_service_no_product':
+    'بند الخدمة لا يحدد منتجًا: أزل المنتج أو اختر نوعًا آخر.',
   'errors.field.quantity_over_max': 'يمكنك طلب {{max}} كحد أقصى.',
   'errors.field.question_too_long': 'يمكن أن يتكون السؤال من 2000 حرف كحد أقصى.',
   'errors.field.quick_sign_in_not_qa_tenant':
