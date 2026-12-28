@@ -209,8 +209,9 @@ class ReportResultOut(BaseModel):
         default=False,
         description=(
             "Rows drill to the report's own records by their cell (POST /reports/records with "
-            "`cell`), never to the entity's list: an hour or weekday grouping, or a related "
-            "record's field. Totals then open nothing."
+            "`cell`), never to the entity's list: an hour or weekday grouping, a related "
+            "record's field, or an entity whose list takes no report filter (consumable "
+            "stock). Totals then open nothing."
         ),
     )
     names: dict[str, dict[str, str]] = Field(
@@ -248,7 +249,7 @@ class ReportResultOut(BaseModel):
             ],
             totals=list(result.totals),
             truncated=result.truncated,
-            drill_by_cell=drills_by_cell(result.groups),
+            drill_by_cell=result.drills_by_cell or drills_by_cell(result.groups),
             drill_all=result.drill_all,
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,

@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import {
   useAssetRecords,
   useChanges,
+  useCis,
   useIncidentCatalogue,
   useIncidents,
   useProblems,
@@ -25,7 +26,10 @@ export interface Drill {
   /** The list filter behind the number clicked (REQ-RPT-037). */
   filter: unknown;
   count: number | null;
-  /** The list the report's entity drills to (`list_path`, e.g. "changes"); incidents if unset. */
+  /**
+   * The list the report's entity drills to (`list_path`, e.g. "changes"); incidents if unset or
+   * "incidents". Any other list the drawer does not open says so, never opening another list.
+   */
   listPath?: string;
   /**
    * An hour or a weekday is no range of time the list could filter by (reports S4b, option B):
@@ -65,9 +69,15 @@ export function DrillDrawer({ drill, onClose }: { drill: Drill | null; onClose: 
   }
   // Each work item type drills to its own list (WP-045d S4c for changes; WP-058b S5b for
   // releases, problems and requests): the same scope and count as the chart.
-  const own = drill?.listPath === undefined ? undefined : LISTS[drill.listPath];
+  const path = drill?.listPath;
+  const own = path === undefined ? undefined : LISTS[path];
   if (drill !== null && own !== undefined) {
     return <RecordDrill drill={drill} onClose={onClose} useRows={own.useRows} route={own.route} />;
+  }
+  // Lane B's find (12-28): an unknown list once fell back to incidents, so a CMDB or stock row
+  // opened the wrong records. Only an incident report opens the incident list.
+  if (drill !== null && path !== undefined && path !== 'incidents') {
+    return <RecordDrill drill={drill} onClose={onClose} useRows={useNoRows} route="" />;
   }
   return <IncidentDrill drill={drill} onClose={onClose} />;
 }
@@ -159,13 +169,40 @@ function useAssetRows(filter: unknown): DrillRows {
   };
 }
 
-/** A report's `list_path` → its list's rows and where a row opens. Incidents are the default. */
+function useCiRows(filter: unknown): DrillRows {
+  // The CI source reports over the CI list's own query and filter fields (cmdb reporting.py),
+  // so the list takes the row's filter as it is.
+  const list = useCis({ filter: (filter ?? undefined) as FilterExpression | undefined });
+  const first = list.data?.pages[0];
+  return {
+    rows: (list.data?.pages.flatMap((page) => page.items) ?? []).map((ci) => ({
+      id: ci.id,
+      display_id: ci.display_id,
+      subject: ci.name,
+      status: '',
+    })),
+    total: first?.estimated_total ?? null,
+    pending: list.isPending,
+  };
+}
+
+/** A list the drawer cannot open with a report's filter: it says so, and lists nothing. */
+function useNoRows(): DrillRows {
+  return { rows: [], total: null, pending: false, unavailable: true };
+}
+
+/**
+ * A report's `list_path` → its list's rows and where a row opens. "incidents" opens the incident
+ * list; every source's path must be here, in names.ts NO_DRILL_LISTS, or drill by cell
+ * (backend tests/test_report_drill_lists.py).
+ */
 const LISTS: Record<string, { useRows: (filter: unknown) => DrillRows; route: string }> = {
   changes: { useRows: useChangeRows, route: 'changes' },
   releases: { useRows: useReleaseRows, route: 'releases' },
   problems: { useRows: useProblemRows, route: 'problems' },
   'service-requests': { useRows: useRequestRows, route: 'requests' },
   assets: { useRows: useAssetRows, route: 'assets' },
+  cmdb: { useRows: useCiRows, route: 'cmdb' },
 };
 
 /** A type's own list with the row's filter: same scope, same count as the chart. */
