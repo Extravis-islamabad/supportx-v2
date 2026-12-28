@@ -24,6 +24,9 @@ export const ur: LabelResource = {
   'dashboard.service_desk': 'سروس ڈیسک',
   'dashboard.service_desk.description':
     'پورے ڈیسک کا کھلا کام: قطاریں، ترجیحات، چینل اور روزانہ بہاؤ۔',
+  'dashboard.stock': 'اسٹاک اور انوینٹری',
+  'dashboard.stock.description':
+    'کیا اپنی کم از کم حد سے نیچے ہے، ہر سائٹ پر کیا رکھا ہے، اور پروڈکٹ اور حالت کے لحاظ سے اثاثے۔ ایک اسٹاک روم دیکھنے کے لیے سائٹ منتخب کریں۔',
   'dashboard_records_sort.created': 'تازہ ترین پہلے',
   'dashboard_records_sort.due': 'سب سے پہلے واجب پہلے',
   'dashboard_records_sort.priority': 'سب سے زیادہ ترجیح پہلے',
@@ -34,6 +37,9 @@ export const ur: LabelResource = {
   'dashboard_share_kind.group': 'ایک گروپ',
   'dashboard_share_kind.role': 'ایک کردار',
   'dashboard_share_kind.user': 'ایک شخص',
+  'dashboard_widget.assets_total': 'اثاثے',
+  'dashboard_widget.assets_total.description':
+    'آپ کتنے اثاثے دیکھ سکتے ہیں، تمام سائٹس پر یا منتخب سائٹ پر۔',
   'dashboard_widget.awaiting_response': 'پہلے جواب کے منتظر',
   'dashboard_widget.awaiting_response.description': 'کھلے واقعات جن کا ابھی کسی نے جواب نہیں دیا۔',
   'dashboard_widget.awaiting_response_list': 'پہلے جواب کے منتظر فہرست',
@@ -171,6 +177,12 @@ export const ur: LabelResource = {
   'dashboard_widget.sla_breaches_by_technician': 'ایس ایل اے خلاف ورزیاں بلحاظ تکنیکی ماہر',
   'dashboard_widget.sla_breaches_by_technician.description':
     'پچھلے 30 دنوں میں حل ہونے والے وہ واقعات جو سروس لیول سے چوک گئے، بلحاظ تکنیکی ماہر۔',
+  'dashboard_widget.stock_below_minimum_count': 'کم از کم سے نیچے استعمال کی اشیاء',
+  'dashboard_widget.stock_below_minimum_count.description':
+    'استعمال کی اشیاء کا اسٹاک جو ابھی اپنی کم از کم حد پر یا اس سے نیچے ہے، ہر اس سائٹ پر جو اسے رکھتی ہے۔',
+  'dashboard_widget.stock_units_total': 'اسٹاک میں یونٹس',
+  'dashboard_widget.stock_units_total.description':
+    'استعمال کی اشیاء کے کتنے یونٹس اسٹاک میں ہیں، تمام سائٹس پر یا منتخب سائٹ پر۔',
   'dashboard_widget.time_to_resolve_30_days': 'حل کا وقت (30 دن)',
   'dashboard_widget.time_to_resolve_30_days.description': 'حل کا اوسط وقت، رکے ہوئے وقت کے بغیر۔',
   'dashboard_widget.unassigned_by_site': 'سائٹ کے لحاظ سے غیر تفویض شدہ',

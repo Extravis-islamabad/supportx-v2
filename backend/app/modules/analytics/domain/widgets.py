@@ -17,6 +17,7 @@ from types import MappingProxyType
 from typing import Any
 
 from app.modules.analytics.domain.builtin import (
+    ASSETS,
     BUILTIN_REPORTS,
     CHANGES,
     INCIDENTS,
@@ -457,6 +458,23 @@ PROBLEM_WIDGETS: tuple[WidgetTemplate, ...] = (
     ),
 )
 
+# Stock and inventory's key numbers (BID-056): consumables below their minimum now, units in
+# stock and assets. Each follows the dashboard's site filter (both sources have a site), so one
+# stockroom's numbers are the filter bar away.
+_BELOW_MINIMUM = {"field": "below_minimum", "op": "eq", "value": True}
+
+
+def _stock_kpi(code: str, entity: str, measure: str, **definition: Any) -> WidgetTemplate:  # noqa: ANN401 - fields
+    report: dict[str, Any] = {"entity": entity, "measures": [measure], "chart": "kpi", **definition}
+    return WidgetTemplate(code, ASSETS, KEY_NUMBERS, KPI_SIZE, {"report": report})
+
+
+STOCK_WIDGETS: tuple[WidgetTemplate, ...] = (
+    _stock_kpi("stock_below_minimum_count", "consumable_stock", "count", filter=_BELOW_MINIMUM),
+    _stock_kpi("stock_units_total", "consumable_stock", "quantity_total"),
+    _stock_kpi("assets_total", "asset", "count"),
+)
+
 # Every built-in report, as a chart or table widget (product owner, 2026-10-28).
 FROM_REPORTS: tuple[WidgetTemplate, ...] = tuple(
     WidgetTemplate(
@@ -473,7 +491,14 @@ FROM_REPORTS: tuple[WidgetTemplate, ...] = tuple(
 CATALOGUE: Mapping[str, WidgetTemplate] = MappingProxyType(
     {
         t.code: t
-        for t in (*CURATED, *CHANGE_WIDGETS, *RELEASE_WIDGETS, *PROBLEM_WIDGETS, *FROM_REPORTS)
+        for t in (
+            *CURATED,
+            *CHANGE_WIDGETS,
+            *RELEASE_WIDGETS,
+            *PROBLEM_WIDGETS,
+            *STOCK_WIDGETS,
+            *FROM_REPORTS,
+        )
     }
 )
 # What "Add widget" offers: every entry but a built-in dashboard's own short one.
@@ -564,6 +589,16 @@ BUILTIN_DASHBOARDS: Mapping[str, DashboardBody] = MappingProxyType(
             ("report_problems_open_ageing", 6, 10, 6, 4),
             ("report_problems_accepted_ageing", 0, 14, 6, 4),
             ("report_problems_open_by_technician", 6, 14, 6, 4),
+        ),
+        # Stock and inventory (BID-056): what is short, what is held where, and the assets; one
+        # stockroom by the filter bar's site (every widget's source has a site).
+        "stock": _place(
+            ("stock_below_minimum_count", 0, 0, 4, 2),
+            ("stock_units_total", 4, 0, 4, 2),
+            ("assets_total", 8, 0, 4, 2),
+            ("report_stock_below_minimum", 0, 2, 6, 4),
+            ("report_stock_by_product_and_site", 6, 2, 6, 4),
+            ("report_assets_by_product_and_state", 0, 6, 12, 4),
         ),
         # The executive view (REQ-DSH-004): service health, SLA, satisfaction, major incidents and
         # changes, in measures only: no record lists (AC2); drill-down shows what each may list.

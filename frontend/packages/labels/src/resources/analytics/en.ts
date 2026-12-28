@@ -23,6 +23,9 @@ export const en = {
   'dashboard.service_desk': 'Service desk',
   'dashboard.service_desk.description':
     'Open work across the desk: queues, priorities, channels and the daily flow.',
+  'dashboard.stock': 'Stock and inventory',
+  'dashboard.stock.description':
+    'What is below its minimum, what is held at each site, and the assets by product and state. Pick a site to see one stockroom.',
   'dashboard_records_sort.created': 'Newest first',
   'dashboard_records_sort.due': 'Soonest due first',
   'dashboard_records_sort.priority': 'Highest priority first',
@@ -33,6 +36,9 @@ export const en = {
   'dashboard_share_kind.group': 'A group',
   'dashboard_share_kind.role': 'A role',
   'dashboard_share_kind.user': 'A person',
+  'dashboard_widget.assets_total': 'Assets',
+  'dashboard_widget.assets_total.description':
+    'How many assets you may see, across sites or at the chosen site.',
   'dashboard_widget.awaiting_response': 'Awaiting first response',
   'dashboard_widget.awaiting_response.description': 'Open incidents nobody has answered yet.',
   'dashboard_widget.awaiting_response_list': 'Awaiting first response list',
@@ -172,6 +178,12 @@ export const en = {
   'dashboard_widget.sla_breaches_by_technician': 'SLA breaches by technician',
   'dashboard_widget.sla_breaches_by_technician.description':
     'Incidents resolved in the last 30 days that missed their service level, by technician.',
+  'dashboard_widget.stock_below_minimum_count': 'Consumables below minimum',
+  'dashboard_widget.stock_below_minimum_count.description':
+    'Consumable stock at or below its minimum now, at each site that keeps it.',
+  'dashboard_widget.stock_units_total': 'Units in stock',
+  'dashboard_widget.stock_units_total.description':
+    'How many consumable units are in stock, across sites or at the chosen site.',
   'dashboard_widget.time_to_resolve_30_days': 'Time to resolve (30 days)',
   'dashboard_widget.time_to_resolve_30_days.description':
     'Average time to resolve, paused time left out.',

@@ -24,6 +24,9 @@ export const ar: LabelResource = {
   'dashboard.service_desk': 'مكتب الخدمة',
   'dashboard.service_desk.description':
     'العمل المفتوح في المكتب: قوائم الانتظار والأولويات والقنوات والتدفق اليومي.',
+  'dashboard.stock': 'المخزون والجرد',
+  'dashboard.stock.description':
+    'ما هو دون حده الأدنى، وما هو محفوظ في كل موقع، والأصول حسب المنتج والحالة. اختر موقعًا لرؤية مخزن واحد.',
   'dashboard_records_sort.created': 'الأحدث أولًا',
   'dashboard_records_sort.due': 'الأقرب استحقاقًا أولًا',
   'dashboard_records_sort.priority': 'الأعلى أولوية أولًا',
@@ -34,6 +37,9 @@ export const ar: LabelResource = {
   'dashboard_share_kind.group': 'مجموعة',
   'dashboard_share_kind.role': 'دور',
   'dashboard_share_kind.user': 'شخص',
+  'dashboard_widget.assets_total': 'الأصول',
+  'dashboard_widget.assets_total.description':
+    'عدد الأصول التي يمكنك رؤيتها، في كل المواقع أو في الموقع المختار.',
   'dashboard_widget.awaiting_response': 'بانتظار أول رد',
   'dashboard_widget.awaiting_response.description': 'حوادث مفتوحة لم يرد عليها أحد بعد.',
   'dashboard_widget.awaiting_response_list': 'قائمة بانتظار أول رد',
@@ -166,6 +172,12 @@ export const ar: LabelResource = {
   'dashboard_widget.sla_breaches_by_technician': 'تجاوزات الخدمة حسب الفني',
   'dashboard_widget.sla_breaches_by_technician.description':
     'الحوادث المحلولة في آخر 30 يومًا التي تجاوزت مستوى الخدمة، حسب الفني.',
+  'dashboard_widget.stock_below_minimum_count': 'مستهلكات دون الحد الأدنى',
+  'dashboard_widget.stock_below_minimum_count.description':
+    'مخزون المستهلكات عند حده الأدنى أو دونه الآن، في كل موقع يحتفظ به.',
+  'dashboard_widget.stock_units_total': 'الوحدات في المخزون',
+  'dashboard_widget.stock_units_total.description':
+    'عدد وحدات المستهلكات في المخزون، في كل المواقع أو في الموقع المختار.',
   'dashboard_widget.time_to_resolve_30_days': 'زمن الحل (30 يومًا)',
   'dashboard_widget.time_to_resolve_30_days.description': 'متوسط زمن الحل دون وقت الإيقاف المؤقت.',
   'dashboard_widget.unassigned_by_site': 'غير المسندة حسب الموقع',
