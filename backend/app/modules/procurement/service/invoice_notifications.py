@@ -29,6 +29,7 @@ from app.shared.notifications.ports import (
     RecordContext,
     Variable,
     VariableValue,
+    days_value,
     register_record_source,
 )
 
@@ -44,6 +45,7 @@ EVENTS: tuple[NotificationEvent, ...] = (
             Variable("invoice.number", "notification_variable.invoice.number"),
             Variable("invoice.due_on", "notification_variable.invoice.due_on"),
             Variable("invoice.days_left", "notification_variable.invoice.days_left"),
+            Variable("invoice.days_left_text", "notification_variable.invoice.days_left_text"),
         ),
     ),
 )
@@ -88,8 +90,11 @@ class InvoiceNotifications:
             "record.title": order.title,
             "record.link": link,
             "invoice.number": invoice.number,
-            "invoice.due_on": invoice.due_on.isoformat(),
+            "invoice.due_on": invoice.due_on,  # a calendar day, never shifted by a zone
             "invoice.days_left": str(envelope.payload.get("days", "")),
+            # The phrase ("in 3 days", "today"), for the shipped texts; `days_left` stays
+            # the bare number for templates a tenant wrote around it.
+            "invoice.days_left_text": days_value(envelope.payload.get("days")),
         }
         return RecordContext(
             record_id=order.id,

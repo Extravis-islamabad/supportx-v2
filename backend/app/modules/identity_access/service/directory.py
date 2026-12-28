@@ -541,6 +541,9 @@ class NotifiablePerson:
     email: str | None  # in-app notifications need no address
     language: Language | None  # None: they chose none; the site's default applies
     time_zone: str | None  # None: the site's or the tenant's zone
+    # The numeric day form they picked (dd/mm/yyyy…), for their own in-app text only; None: they
+    # chose none, and days are written out (D-155).
+    date_format: str | None = None
 
 
 async def notifiable_people(
@@ -551,7 +554,13 @@ async def notifiable_people(
         return {}
     rows = await session.execute(
         select(
-            User.id, User.display_name, User.email, User.ui_locale, User.locale, User.time_zone
+            User.id,
+            User.display_name,
+            User.email,
+            User.ui_locale,
+            User.locale,
+            User.time_zone,
+            User.date_format,
         ).where(
             User.id.in_(list(user_ids)),
             User.status == "active",
@@ -566,6 +575,7 @@ async def notifiable_people(
             email=row.email or None,
             language=_mail_language(code) if (code := row.ui_locale or row.locale) else None,
             time_zone=row.time_zone,
+            date_format=row.date_format,
         )
         for row in rows
     }
