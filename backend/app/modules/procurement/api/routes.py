@@ -15,7 +15,7 @@ from app.core.authorization import require_permission
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail
 from app.modules.audit import audited
-from app.modules.identity_access import PolicyService, Subject, get_policy
+from app.modules.identity_access import PolicyService, Subject, get_policy, user_names
 from app.modules.procurement.domain import vendors as rules
 from app.modules.procurement.domain.vendors import VendorKind
 from app.modules.procurement.infra.models import Vendor
@@ -66,6 +66,9 @@ class VendorOut(BaseModel):
     is_active: bool = Field(description="Inactive: stays on old records, not offered on new.")
     kind: VendorKind = Field(description="external: an outside supplier; internal: in-house.")
     owner_id: uuid.UUID | None = Field(description="The vendor manager (a person), if set.")
+    owner_name: str | None = Field(
+        default=None, description="The manager's name as this reader may see it (D-180)."
+    )
     category_ids: list[uuid.UUID] = Field(
         default_factory=list, description="Its categories (GET /procurement/vendor-categories)."
     )
@@ -73,8 +76,13 @@ class VendorOut(BaseModel):
     version: int
 
     @classmethod
-    def of(cls, row: Vendor, category_ids: list[uuid.UUID] | None = None) -> "VendorOut":
-        """From the row (and its categories, read by the caller in one query per page)."""
+    def of(
+        cls,
+        row: Vendor,
+        category_ids: list[uuid.UUID] | None = None,
+        names: dict[str, str] | None = None,
+    ) -> "VendorOut":
+        """From the row, with its categories and its manager's name (one query each per page)."""
         return cls(
             id=row.id,
             name=row.name,
@@ -89,6 +97,7 @@ class VendorOut(BaseModel):
             is_active=row.is_active,
             kind=VendorKind(row.kind),
             owner_id=row.owner_id,
+            owner_name=None if row.owner_id is None else (names or {}).get(str(row.owner_id)),
             category_ids=category_ids or [],
             updated_at=row.updated_at,
             version=row.version,
@@ -141,6 +150,11 @@ class VendorPatch(BaseModel):
 _REQUIRED = {"name", "is_active", "kind", "category_ids"}
 
 
+async def _owner_names(session: TenantSession, rows: list[Vendor]) -> dict[str, str]:
+    """The managers' names, masked as the reader's session says (D-180), in one query."""
+    return await user_names(session, [str(r.owner_id) for r in rows if r.owner_id is not None])
+
+
 @router.get("/vendors", summary="Vendors")
 async def list_vendors(
     session: TenantSession, query: VendorsQuery, subject: View
@@ -148,8 +162,9 @@ async def list_vendors(
     """Vendors, filtered (`is_active=`, the DSL) and paged, by name unless sorted otherwise."""
     page = await paginate(session, service.rows(subject), query)
     found = await categories.categories_of(session, [row.id for row in page.rows])
+    names = await _owner_names(session, page.rows)
     return Page[VendorOut](
-        items=[VendorOut.of(row, found[row.id]) for row in page.rows],
+        items=[VendorOut.of(row, found[row.id], names) for row in page.rows],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -183,7 +198,10 @@ async def create_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
             holders=policy,
         )
         found = await categories.categories_of(session, [row.id])
-        return Created(body=VendorOut.of(row, found[row.id]), headers={"ETag": f'"{row.version}"'})
+        names = await _owner_names(session, [row])
+        return Created(
+            body=VendorOut.of(row, found[row.id], names), headers={"ETag": f'"{row.version}"'}
+        )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
@@ -200,7 +218,7 @@ async def get_vendor(
     row = await service.get_vendor(session, subject, vendor_id)
     set_etag(response, row.version)
     found = await categories.categories_of(session, [row.id])
-    return VendorOut.of(row, found[row.id])
+    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]))
 
 
 @router.patch(
@@ -234,7 +252,7 @@ async def patch_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     )
     set_etag(response, row.version)
     found = await categories.categories_of(session, [row.id])
-    return VendorOut.of(row, found[row.id])
+    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]))
 
 
 @router.delete(

@@ -74,7 +74,7 @@ def _audit_columns(*, version: bool = True) -> list[sa.Column[Any]]:
         sa.Column("updated_by", sa.Uuid(), nullable=True),
     ]
     if version:
-        columns.append(sa.Column("version", sa.Integer(), server_default="1", nullable=False))
+        columns.append(sa.Column("version", sa.BigInteger(), server_default="1", nullable=False))
     columns.append(sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True))
     return columns
 

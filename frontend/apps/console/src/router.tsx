@@ -152,6 +152,14 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // Item 34 (VMQA-84 S1): the vendor categories, with their colours (vendors.manage).
+            path: 'vendors/categories',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/VendorCategoriesPage'))
+                .VendorCategoriesPage,
+            }),
+          },
+          {
             // REQ-CON-002: the contract types, with their colours (contracts.configure).
             path: 'contracts/types',
             lazy: async () => ({

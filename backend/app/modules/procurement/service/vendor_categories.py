@@ -247,15 +247,13 @@ async def category_problems(
     new = set(wanted) - set(current)
     if not new:
         return []
-    found = dict(
-        (
-            await session.execute(
-                select(VendorCategory.id, VendorCategory.is_active).where(
-                    VendorCategory.id.in_(new), VendorCategory.deleted_at.is_(None)
-                )
-            )
-        ).tuples()
+    rows = await session.execute(
+        select(VendorCategory.id, VendorCategory.is_active).where(
+            VendorCategory.id.in_(new), VendorCategory.deleted_at.is_(None)
+        )
     )
+    # From a list of rows: a Result has keys(), so dict(result) would read it as a mapping.
+    found = dict(list(rows.tuples()))
     if set(found) != new:
         return [_error("category_ids", "unknown_value")]
     if not all(found.values()):

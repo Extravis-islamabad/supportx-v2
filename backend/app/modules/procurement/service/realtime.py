@@ -38,6 +38,7 @@ from app.shared.realtime import (
 
 VENDORS_CHANGED = "procurement.vendors_changed"
 CONTRACT_TYPES_CHANGED = "procurement.contract_types_changed"
+VENDOR_CATEGORIES_CHANGED = "procurement.vendor_categories_changed"  # item 34
 SETTINGS_CHANGED = "procurement.settings_changed"  # D-234
 LIMITS_CHANGED = "procurement.approval_limits_changed"  # B2: the approval limits admin
 CONTRACT_KIND = "contract"
@@ -69,6 +70,47 @@ async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> Rea
                 broadcast(envelope.tenant_id),
                 VENDORS_CHANGED,
                 ids=(vendor,),
+                fields=tuple(envelope.payload.get("changed_fields", ())),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
+async def _vendor_contact_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Item 34: the vendor's page refetches its contacts.
+
+    Its ID and "contacts" only, never a name, address or phone (a contact is a person).
+    """
+    del session
+    vendor = str(envelope.payload["vendor_id"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                VENDORS_CHANGED,
+                ids=(vendor,),
+                fields=("contacts",),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
+async def _vendor_category_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Item 34: every screen showing vendor categories (pickers, lists, the admin) refetches."""
+    del session
+    category = str(envelope.payload["category_id"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                VENDOR_CATEGORIES_CHANGED,
+                ids=(category,),
                 fields=tuple(envelope.payload.get("changed_fields", ())),
                 version=envelope.aggregate_version,
             )
@@ -267,6 +309,8 @@ async def _approval_changed(envelope: EventEnvelope, session: AsyncSession) -> R
 
 ROUTES = [
     RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
+    RealtimeRoute(("procurement.vendor_contact.changed",), _vendor_contact_changed),
+    RealtimeRoute(("procurement.vendor_category.changed",), _vendor_category_changed),
     RealtimeRoute(("procurement.contract.changed",), _contract_changed),
     RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
     RealtimeRoute(("procurement.purchase_order.changed",), _order_changed),

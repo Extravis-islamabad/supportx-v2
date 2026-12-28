@@ -195,16 +195,23 @@ async def _saved(  # noqa: PLR0913 - one contact save: who, the vendor, the cont
     )
 
 
-async def _demote_others(session: AsyncSession, vendor_id: uuid.UUID, keep: uuid.UUID) -> None:
-    """Make every other live contact of the vendor not primary (one primary at most)."""
+async def _demote_others(
+    session: AsyncSession, vendor_id: uuid.UUID, keep: uuid.UUID | None
+) -> None:
+    """Make every other live contact of the vendor not primary (one primary at most).
+
+    Called BEFORE the new primary is written: the partial unique index allows one at a time.
+    """
+    conditions = [
+        VendorContact.vendor_id == vendor_id,
+        VendorContact.is_primary,
+        VendorContact.deleted_at.is_(None),
+    ]
+    if keep is not None:
+        conditions.append(VendorContact.id != keep)
     await session.execute(
         update(VendorContact)
-        .where(
-            VendorContact.vendor_id == vendor_id,
-            VendorContact.id != keep,
-            VendorContact.is_primary,
-            VendorContact.deleted_at.is_(None),
-        )
+        .where(*conditions)
         .values(is_primary=False, version=VendorContact.version + 1)
     )
 
@@ -231,6 +238,8 @@ async def add_contact(
     if count >= rules.CONTACTS_MAX:
         raise Conflict(code="vendor_contacts_too_many", params={"max": rules.CONTACTS_MAX})
     primary = bool(cleaned.pop("is_primary", False)) or count == 0
+    if primary:
+        await _demote_others(session, vendor_id, None)
     row = VendorContact(
         id=new_id(),
         tenant_id=_tenant(session),
@@ -241,8 +250,6 @@ async def add_contact(
     )
     session.add(row)
     await session.flush()
-    if primary:
-        await _demote_others(session, vendor_id, row.id)
     await _saved(
         session, subject, vendor, row, [*cleaned, "is_primary"], action="added", source=source
     )
@@ -282,13 +289,13 @@ async def update_contact(  # noqa: PLR0913 - the If-Match and the source
         # A vendor keeps a primary while it has contacts: another must be made primary instead.
         raise Conflict(code="vendor_contact_primary_needed", params={})
     changed = [field for field, value in cleaned.items() if getattr(row, field) != value]
-    for field in changed:
-        setattr(row, field, cleaned[field])
     if not changed:
         return row
-    row.version += 1
-    if cleaned.get("is_primary") is True:
+    if "is_primary" in changed:  # becoming primary: the old one steps down first
         await _demote_others(session, vendor_id, row.id)
+    for field in changed:
+        setattr(row, field, cleaned[field])
+    row.version += 1
     await _saved(session, subject, vendor, row, changed, action="changed", source=source)
     return row
 

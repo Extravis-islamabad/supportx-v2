@@ -2309,3 +2309,18 @@ export {
   type ProcurementSettings,
   type ProcurementSettingsPatch,
 } from './procurementSettings';
+export {
+  useVendorCategories,
+  useVendorCategoryChange,
+  useVendorContactChange,
+  useVendorContacts,
+  type VendorCategory,
+  type VendorCategoryChange,
+  type VendorCategoryInput,
+  type VendorCategoryPatch,
+  type VendorContact,
+  type VendorContactChange,
+  type VendorContactInput,
+  type VendorContactPatch,
+  type VendorKind,
+} from './vendorDetails';

@@ -8,23 +8,28 @@ import {
   useAssetRecords,
   useContracts,
   useVendor,
+  useVendorCategories,
   type AssetRecord,
   type Contract,
 } from '@supportx/api-client';
 import { refreshList, useListChannel, useTenantChannel } from '@supportx/realtime';
 import {
   NoAccess,
+  PersonValue,
   PropertiesPanel,
   PropertyList,
   RecordHeader,
   RecordPage,
   ToneTag,
   useAccess,
+  useAppearance,
   useLabel,
   usePageCrumbs,
 } from '@supportx/ui';
 
 import { statusTone } from './look';
+import { VendorContacts } from './VendorContacts';
+import { categoryName, categoryTone } from './vendorLook';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,10 +41,12 @@ const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 export function VendorPage() {
   const { id = '' } = useParams();
   const t = useLabel();
+  const { locale } = useAppearance();
   const { can } = useAccess();
   const valid = UUID_LIKE.test(id);
   const allowed = can('vendors.view');
   const vendor = useVendor(valid && allowed ? id : undefined);
+  const categories = useVendorCategories(valid && allowed);
   const queryClient = useQueryClient();
   usePageCrumbs([
     { label: t('assets.record.vendors'), path: '/assets/vendors' },
@@ -51,8 +58,11 @@ export function VendorPage() {
       if (event.type === 'procurement.vendors_changed') {
         void queryClient.invalidateQueries({ queryKey: queryKeys.vendors.all });
       }
+      if (event.type === 'procurement.vendor_categories_changed') {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.vendors.categories });
+      }
     },
-    { covers: [queryKeys.vendors.all] },
+    { covers: [queryKeys.vendors.all, queryKeys.vendors.categories] },
   );
   if (!allowed) return <NoAccess titleKey="assets.record.vendors" />;
   if (!valid || vendor.isError) {
@@ -64,6 +74,8 @@ export function VendorPage() {
   }
   if (vendor.isPending) return null;
   const v = vendor.data;
+  const categoryById = new Map((categories.data ?? []).map((c) => [c.id, c]));
+  const vendorCategories = v.category_ids ?? [];
   return (
     <RecordPage
       testId="vendor-record"
@@ -86,6 +98,51 @@ export function VendorPage() {
         <PropertiesPanel
           testId="vendor-panel"
           sections={[
+            {
+              // Item 34 (VMQA-84 S1): in-house or outside, who manages it, its categories.
+              key: 'details',
+              title: t('vendor.section.details'),
+              children: (
+                <PropertyList
+                  items={[
+                    {
+                      key: 'kind',
+                      label: t('vendor.kind_field'),
+                      content: (
+                        <span data-testid="vendor-kind-value">{t(`vendor_kind.${v.kind}`)}</span>
+                      ),
+                      filled: true,
+                    },
+                    {
+                      key: 'owner',
+                      label: t('vendor.owner'),
+                      content: (
+                        <PersonValue
+                          name={v.owner_id === null ? null : (v.owner_name ?? '')}
+                          nobody={t('vendor.no_owner')}
+                          testId="vendor-owner-value"
+                        />
+                      ),
+                      filled: v.owner_id !== null,
+                    },
+                    {
+                      key: 'categories',
+                      label: t('vendor.categories'),
+                      content: (
+                        <Flex gap={4} wrap data-testid="vendor-categories-value">
+                          {vendorCategories.map((cid) => (
+                            <ToneTag key={cid} tone={categoryTone(categoryById.get(cid))}>
+                              {categoryName(t, locale, categoryById.get(cid))}
+                            </ToneTag>
+                          ))}
+                        </Flex>
+                      ),
+                      filled: vendorCategories.length > 0,
+                    },
+                  ]}
+                />
+              ),
+            },
             {
               key: 'contact',
               title: t('vendor.section.contact'),
@@ -119,6 +176,7 @@ export function VendorPage() {
             <bdi>{v.description}</bdi>
           </Typography.Paragraph>
         )}
+        <VendorContacts vendorId={v.id} canManage={can('vendors.manage')} />
         {can('contracts.view') && <VendorContracts vendorId={v.id} />}
         {can('assets.view') && <VendorAssets vendorId={v.id} />}
       </Flex>
