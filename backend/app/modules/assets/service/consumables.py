@@ -70,6 +70,7 @@ from app.modules.assets.infra.models import (
 from app.modules.assets.service.assets import (
     MANAGE,
     VIEW,
+    VIEW_FINANCIALS,
     _refuse,
     _require,
     _tenant,
@@ -199,6 +200,8 @@ async def create_consumable(
 ) -> AssetConsumable:
     """Keep a consumable product in stock; `batch_tracked` is chosen now, for good (033)."""
     _require(subject, MANAGE)
+    if values.get("unit_cost") is not None:
+        _require(subject, VIEW_FINANCIALS)  # D-258: a cost is money; refused, never dropped
     problems: list[Problem] = []
     product_id = values.get("product_id")
     if product_id is None:
@@ -262,6 +265,8 @@ async def update_consumable(
 ) -> AssetConsumable:
     """Change its details (If-Match). Batch tracking stays as it was made (033 AC3)."""
     _require(subject, MANAGE)
+    if "unit_cost" in values:
+        _require(subject, VIEW_FINANCIALS)  # D-258: setting or clearing a cost is money
     row = await _live(session, consumable_id)
     if row.version != expected_version:
         raise await stale_version(
@@ -793,8 +798,14 @@ async def receive(  # noqa: PLR0913 - what arrived, where, how many, which lot, 
     happened_on: date | None = None,
     comment: str | None = None,
 ) -> AssetConsumableMovement:
-    """Stock arrived at a site: that site's quantity rises, no other's (033 AC1)."""
+    """Stock arrived at a site: that site's quantity rises, no other's (033 AC1).
+
+    D-258: receiving with a cost needs the right to see money. A purchase order's receipt goes
+    through `_received` with its order line's cost (purchasing's own money rights), not here.
+    """
     _require(subject, MANAGE)
+    if unit_cost is not None:
+        _require(subject, VIEW_FINANCIALS)
     consumable = await _live(session, consumable_id)
     return await _received(
         session, subject, consumable, site_id=site_id, quantity=quantity, batch=batch,

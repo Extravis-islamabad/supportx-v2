@@ -173,6 +173,42 @@ describe('console: consumables', () => {
     });
   });
 
+  it('D-258: without the money right the cost is neither shown nor asked for', async () => {
+    window.history.pushState({}, '', `/assets/consumables/${consumable.id}`);
+    const keeper = fakeSession(
+      { roles: ['technician'] },
+      {
+        permissions: ['assets.view', 'assets.manage'].map((key) => ({
+          key,
+          scope: 'all' as const,
+          scopes: ['all' as const],
+          conditional: false,
+        })),
+      },
+    );
+    // The server leaves the cost out for this reader (absent, never null).
+    const masked: Partial<AssetConsumableDetail> = { ...consumable };
+    delete masked.unit_cost;
+    const fake = consoleApi({
+      me: keeper,
+      routes: {
+        [`GET /api/v1/assets/consumables/${consumable.id}`]: {
+          body: masked,
+          headers: { ETag: '"2"' },
+        },
+        [`GET /api/v1/assets/consumables/${consumable.id}/ledger`]: { body: [] },
+        'GET /api/v1/organization/sites': { body: [{ id: SITE, name: 'Head office' }] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId('consumable-heading');
+    expect(screen.queryByTestId('consumable-unit-cost')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Receive' }));
+    const dialog = await screen.findByTestId('stock-dialog');
+    expect(within(dialog).queryByLabelText('Unit cost')).toBeNull();
+  });
+
   it('a stock exactly at its minimum says "At minimum"', async () => {
     window.history.pushState({}, '', `/assets/consumables/${consumable.id}`);
     const atMinimum = {

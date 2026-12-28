@@ -142,6 +142,8 @@ export function StockDialog({
   onClose: () => void;
 }) {
   const t = useLabel();
+  // D-258: a unit cost is money: only those who may see asset money see or set it.
+  const seesMoney = useAccess().can('assets.view_financials');
   const siteName = useSiteNames();
   const actions = useConsumableActions();
   const { zone } = useDateTime();
@@ -442,18 +444,20 @@ export function StockDialog({
                 }}
               />
             </Form.Item>
-            <Form.Item label={t('assets.stock.unit_cost')} htmlFor="stock-dialog-cost">
-              <InputNumber<string>
-                id="stock-dialog-cost"
-                stringMode
-                min="0"
-                step="0.01"
-                value={d.cost}
-                onChange={(cost) => {
-                  edit({ cost });
-                }}
-              />
-            </Form.Item>
+            {seesMoney && (
+              <Form.Item label={t('assets.stock.unit_cost')} htmlFor="stock-dialog-cost">
+                <InputNumber<string>
+                  id="stock-dialog-cost"
+                  stringMode
+                  min="0"
+                  step="0.01"
+                  value={d.cost}
+                  onChange={(cost) => {
+                    edit({ cost });
+                  }}
+                />
+              </Form.Item>
+            )}
           </Flex>
         )}
         {(mode === 'receive' || mode === 'allocate') && (
@@ -716,6 +720,7 @@ export function ConsumablePage() {
     return <Alert type="warning" showIcon message={t('errors.asset_consumable_not_found')} />;
   }
   const manage = access.can('assets.manage');
+  const seesMoney = access.can('assets.view_financials');
   const held = consumable.stocks.some((s) => Number(s.quantity) > 0);
   const why = manage ? undefined : t('assets.stock.manage_needed');
   const actions: RecordAction[] = (['receive', 'allocate', 'adjust', 'return'] as const).map(
@@ -799,13 +804,18 @@ export function ConsumablePage() {
                       content: t(consumable.batch_tracked ? 'assets.stock.yes' : 'assets.stock.no'),
                       filled: true,
                     },
-                    {
-                      key: 'cost',
-                      label: t('assets.stock.unit_cost'),
-                      testId: 'consumable-unit-cost',
-                      content: money(consumable.unit_cost) ?? '',
-                      filled: consumable.unit_cost !== null,
-                    },
+                    // D-258: the cost only for those who may see money (the API leaves it out).
+                    ...(seesMoney
+                      ? [
+                          {
+                            key: 'cost',
+                            label: t('assets.stock.unit_cost'),
+                            testId: 'consumable-unit-cost',
+                            content: money(consumable.unit_cost) ?? '',
+                            filled: consumable.unit_cost != null,
+                          },
+                        ]
+                      : []),
                     {
                       key: 'comment',
                       label: t('assets.stock.comment'),

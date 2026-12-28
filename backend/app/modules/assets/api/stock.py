@@ -10,10 +10,17 @@ If-Match. Quantities are exact decimals, sent and returned as strings.
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, Self, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
@@ -28,6 +35,7 @@ from app.modules.assets.infra.models import (
     AssetStockRule,
 )
 from app.modules.assets.service import bookings, consumables
+from app.modules.assets.service.assets import sees_money
 from app.modules.assets.service.catalogue import CONFIGURE_ANY, MANAGE, VIEW
 from app.modules.assets.service.linked import visible_work_items
 from app.modules.audit import audited
@@ -76,7 +84,30 @@ class AssetStockOut(BaseModel):
     version: int
 
 
-class AssetConsumableOut(BaseModel):
+class _CostWithheld(BaseModel):
+    """D-258: a consumable's unit cost is money, left out for a reader without the right.
+
+    Absent, never null or 0, for a reader without assets.view_financials, as a licence's cost is.
+    """
+
+    _cost_withheld: bool = PrivateAttr(default=False)
+
+    # Unannotated on purpose, as SoftwareLicenceOut: Pydantic then keeps the model's own schema.
+    @model_serializer(mode="wrap")
+    def _without_withheld_cost(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]  # noqa: ANN202 - see above
+        """Leave `unit_cost` out when the reader may not see it."""
+        data: dict[str, Any] = handler(self)
+        if self._cost_withheld:
+            data.pop("unit_cost", None)
+        return data
+
+    def withheld(self, *, cost: bool) -> "Self":
+        """The model, with its cost left out unless `cost` (the reader holds the right)."""
+        self._cost_withheld = not cost
+        return self
+
+
+class AssetConsumableOut(_CostWithheld):
     """A consumable kept in stock, with its stock per site."""
 
     id: uuid.UUID
@@ -156,9 +187,20 @@ async def _stocks(
     ]
 
 
-async def _out(session: TenantSession, view: consumables.ConsumableView) -> AssetConsumableOut:
+async def _out(
+    session: TenantSession, subject: Subject, view: consumables.ConsumableView
+) -> AssetConsumableOut:
+    return (await _fields(session, view, AssetConsumableOut)).withheld(cost=sees_money(subject))
+
+
+async def _fields[T: AssetConsumableOut](
+    session: TenantSession,
+    view: consumables.ConsumableView,
+    model: type[T],
+    **extra: Any,  # noqa: ANN401 - the detail's own fields
+) -> T:
     row = view.row
-    return AssetConsumableOut(
+    return model(
         id=row.id,
         product_id=row.product_id,
         product_name=view.product_name,
@@ -171,6 +213,7 @@ async def _out(session: TenantSession, view: consumables.ConsumableView) -> Asse
         total=sum((s.quantity for s in view.stocks), Decimal(0)),
         stocks=await _stocks(session, view.stocks, row.product_id),
         version=row.version,
+        **extra,
     )
 
 
@@ -194,12 +237,12 @@ async def _detail(
     session: TenantSession, subject: Subject, consumable_id: uuid.UUID
 ) -> AssetConsumableDetailOut:
     view = await consumables.consumable_view(session, subject, consumable_id)
-    base = await _out(session, view)
     sites = {s.id: s.site_id for s in view.stocks}
     lots = await consumables.batches_of(session, subject, consumable_id)
-    return AssetConsumableDetailOut(
-        **base.model_dump(), batches=[_batch_out(b, sites) for b in lots]
+    detail = await _fields(
+        session, view, AssetConsumableDetailOut, batches=[_batch_out(b, sites) for b in lots]
     )
+    return detail.withheld(cost=sees_money(subject))
 
 
 @router.get("/consumables", summary="Consumables kept in stock")
@@ -211,7 +254,7 @@ async def list_consumables(
 ) -> list[AssetConsumableOut]:
     """By product name, each with its stock per site and the minimum that applies there."""
     views = await consumables.list_consumables(session, subject, search=search, site_id=site_id)
-    return [await _out(session, v) for v in views]
+    return [await _out(session, subject, v) for v in views]
 
 
 @router.post(
@@ -303,7 +346,7 @@ async def delete_consumable(
 # --- stock movements (REQ-AST-033, 034) -------------------------------------------------------
 
 
-class AssetMovementOut(BaseModel):
+class AssetMovementOut(_CostWithheld):
     """One ledger line: what moved, by how much, the balance after, to or from whom, why."""
 
     id: uuid.UUID
@@ -336,8 +379,14 @@ async def _visible_for(
     return await visible_work_items(session, subject, ids)
 
 
-def _movement(row: AssetConsumableMovement, visible: frozenset[uuid.UUID]) -> AssetMovementOut:
-    """One ledger line; `visible` (required, no default) is the work items its reader may see."""
+def _movement(
+    row: AssetConsumableMovement, visible: frozenset[uuid.UUID], *, cost: bool
+) -> AssetMovementOut:
+    """One ledger line, as its reader may see it.
+
+    `visible` (required, no default) is the work items its reader may see; `cost` whether they
+    may see its unit cost (D-258).
+    """
     # A work item the reader can't see is never named, not even by ID (lane B, 2026-11-20).
     hidden = row.work_item_id is not None and row.work_item_id not in visible
     return AssetMovementOut(
@@ -357,7 +406,7 @@ def _movement(row: AssetConsumableMovement, visible: frozenset[uuid.UUID]) -> As
         comment=row.comment,
         created_at=row.created_at,
         created_by=row.created_by,
-    )
+    ).withheld(cost=cost)
 
 
 class AssetBatchIn(BaseModel):
@@ -469,7 +518,11 @@ async def receive(
             batch=lot, location=body.location, unit_cost=body.unit_cost,
             happened_on=body.happened_on, comment=body.comment,
         )  # fmt: skip
-        return Created(body=_movement(line, await _visible_for(session, subject, line)))
+        return Created(
+            body=_movement(
+                line, await _visible_for(session, subject, line), cost=sees_money(subject)
+            )
+        )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
@@ -503,7 +556,11 @@ async def allocate(
             work_item_id=body.work_item_id, batch_id=body.batch_id,
             happened_on=body.happened_on, comment=body.comment,
         )  # fmt: skip
-        return Created(body=_movement(line, await _visible_for(session, subject, line)))
+        return Created(
+            body=_movement(
+                line, await _visible_for(session, subject, line), cost=sees_money(subject)
+            )
+        )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
@@ -535,7 +592,11 @@ async def adjust(
             session, subject, consumable_id, stock_id=body.stock_id, change=body.change,
             batch_id=body.batch_id, comment=body.comment,
         )  # fmt: skip
-        return Created(body=_movement(line, await _visible_for(session, subject, line)))
+        return Created(
+            body=_movement(
+                line, await _visible_for(session, subject, line), cost=sees_money(subject)
+            )
+        )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
@@ -567,7 +628,11 @@ async def return_stock(
             recipient=_recipient(body.recipient_kind, body.recipient_id),
             work_item_id=body.work_item_id, batch_id=body.batch_id, comment=body.comment,
         )  # fmt: skip
-        return Created(body=_movement(line, await _visible_for(session, subject, line)))
+        return Created(
+            body=_movement(
+                line, await _visible_for(session, subject, line), cost=sees_money(subject)
+            )
+        )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 
@@ -582,7 +647,7 @@ async def consumable_ledger(
     visible = await visible_work_items(
         session, subject, [r.work_item_id for r in rows if r.work_item_id is not None]
     )
-    return [_movement(r, visible) for r in rows]
+    return [_movement(r, visible, cost=sees_money(subject)) for r in rows]
 
 
 @router.get("/consumable-allocations", summary="What was allocated from a request")
@@ -599,7 +664,7 @@ async def request_allocations(
     if work_item_id not in visible:
         raise NotFound(code="work_item_not_found")
     rows = await consumables.ledger(session, subject, work_item_id=work_item_id)
-    return [_movement(r, visible) for r in rows]
+    return [_movement(r, visible, cost=sees_money(subject)) for r in rows]
 
 
 # --- minimum stock (REQ-AST-035) ----------------------------------------------------------------

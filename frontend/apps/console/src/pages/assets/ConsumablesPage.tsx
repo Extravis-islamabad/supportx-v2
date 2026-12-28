@@ -50,6 +50,7 @@ const COMMENT_MAX = 2000;
 /** A new consumable: a product of a consumable type; batch tracking is chosen now, for good. */
 function NewConsumableDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useLabel();
+  const seesMoney = useAccess().can('assets.view_financials'); // D-258
   const navigate = useNavigate();
   const { create } = useConsumableActions();
   const types = useAssetProductTypes(open);
@@ -169,16 +170,18 @@ function NewConsumableDialog({ open, onClose }: { open: boolean; onClose: () => 
               }}
             />
           </Form.Item>
-          <Form.Item label={t('assets.stock.unit_cost')} htmlFor="consumable-new-cost">
-            <InputNumber<string>
-              id="consumable-new-cost"
-              stringMode
-              min="0"
-              step="0.01"
-              value={cost}
-              onChange={setCost}
-            />
-          </Form.Item>
+          {seesMoney && (
+            <Form.Item label={t('assets.stock.unit_cost')} htmlFor="consumable-new-cost">
+              <InputNumber<string>
+                id="consumable-new-cost"
+                stringMode
+                min="0"
+                step="0.01"
+                value={cost}
+                onChange={setCost}
+              />
+            </Form.Item>
+          )}
         </Flex>
         <Form.Item label={t('assets.stock.vendor')}>
           <Select
