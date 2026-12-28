@@ -42,6 +42,7 @@ export const en = {
   'action_reason.purchase_order_line_cost_missing': 'Every line needs a unit price first.',
   'action_reason.purchase_order_no_lines': 'Add a line first.',
   'action_reason.purchase_order_partly_received': 'Some items have arrived already.',
+  'action_reason.purchase_order_vendor_required': 'Choose a vendor first.',
   'action_reason.record_closed': 'Closed and cancelled records cannot be changed.',
   'action_reason.relative.assignee': 'the assigned technician',
   'action_reason.relative.department_head': 'the department head',

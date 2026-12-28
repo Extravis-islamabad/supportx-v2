@@ -685,6 +685,66 @@
       "decision": "D-224",
       "date": "2026-12-15",
       "why": "An SLA update target may follow its resolution target's calendar: its calendar source is null (\"Same as resolution\"); resolution and other targets always have one."
+    },
+    {
+      "break": "GET /api/v1/procurement/purchase-orders 200: response.items[].vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "POST /api/v1/procurement/purchase-orders 201: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "GET /api/v1/procurement/purchase-orders/{order_id} 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "PATCH /api/v1/procurement/purchase-orders/{order_id} 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "POST /api/v1/procurement/purchase-orders/{order_id}/lines 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "PATCH /api/v1/procurement/purchase-orders/{order_id}/lines/{line_id} 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "DELETE /api/v1/procurement/purchase-orders/{order_id}/lines/{line_id} 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "POST /api/v1/procurement/purchase-orders/{order_id}/receipts 201: response.order.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "POST /api/v1/procurement/purchase-orders/{order_id}/restore 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
+    },
+    {
+      "break": "POST /api/v1/procurement/purchase-orders/{order_id}/{action} 200: response.vendor_id changed type",
+      "decision": "D-095",
+      "date": "2026-12-29",
+      "why": "BID-029: a draft purchase order a low stock made may have no vendor yet (null) until the buyer chooses one; every other order still has one."
     }
   ]
 }

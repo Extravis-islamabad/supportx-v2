@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import {
+  ApiError,
   queryKeys,
   useDeletePurchaseOrder,
   usePurchaseOrder,
@@ -39,6 +40,7 @@ import {
   ToneTag,
   WriteButton,
   lengthLimit,
+  markHandled,
   reportError,
   useAccess,
   useAppearance,
@@ -112,6 +114,17 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
   // D-164: the server leaves money out for a reader without purchase_orders.view_costs.
   const costs = order.total !== undefined;
   const state = (key: PurchaseOrderAction) => (order.actions ?? []).find((a) => a.action === key);
+  // A refusal at a field (BID-029: no vendor chosen yet) is said in its own words here, never
+  // as the generic "check the form" notice: this page has no form to point at.
+  const failed = (error: unknown) => {
+    const field = error instanceof ApiError ? error.fieldErrors[0] : undefined;
+    if (field === undefined) {
+      reportError(error);
+      return;
+    }
+    markHandled(error);
+    void message.error(t(field.message_key, field.params));
+  };
   const run = (key: PurchaseOrderAction) => {
     const go = (reason?: string) =>
       act
@@ -119,7 +132,7 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
         .then(() => {
           void message.success(t(`purchase_order.done.${key}`, { id: order.display_id }));
         })
-        .catch(reportError);
+        .catch(failed);
     if (!ASKS_REASON.has(key)) {
       void go();
       return;
@@ -185,9 +198,17 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
           title={order.title}
           testIds={{ id: 'purchase-order-id', title: 'purchase-order-title' }}
           tags={
-            <ToneTag tone={statusTone(order.status)} testId="purchase-order-header-status">
-              {t(`purchase_order_status.${order.status}`)}
-            </ToneTag>
+            <>
+              <ToneTag tone={statusTone(order.status)} testId="purchase-order-header-status">
+                {t(`purchase_order_status.${order.status}`)}
+              </ToneTag>
+              {/* BID-029: a low stock's draft before the buyer chooses its vendor. */}
+              {order.vendor_id === null && (
+                <ToneTag tone="warning" testId="purchase-order-header-no-vendor">
+                  {t('purchase_order.no_vendor_yet')}
+                </ToneTag>
+              )}
+            </>
           }
           meta={[
             t('purchase_order.raised_by', { name: requester ?? '' }),
@@ -328,9 +349,20 @@ function PurchaseOrderRecord({ order }: { order: PurchaseOrder }) {
                       key: 'vendor',
                       label: t('purchase_order.field.vendor_id'),
                       content: (
-                        <ChipValue icon={<ShopOutlined />} testId="purchase-order-vendor">
-                          {name(order.vendor_id)}
-                        </ChipValue>
+                        <Flex vertical gap={SPACE.xs}>
+                          <ChipValue icon={<ShopOutlined />} testId="purchase-order-vendor">
+                            {name(order.vendor_id) ?? t('purchase_order.no_vendor_yet')}
+                          </ChipValue>
+                          {/* BID-029: why it can't be submitted yet, before anyone tries. */}
+                          {submit?.reason === 'purchase_order_vendor_required' && (
+                            <Typography.Text
+                              type="secondary"
+                              data-testid="purchase-order-vendor-needed"
+                            >
+                              {t('action_reason.purchase_order_vendor_required')}
+                            </Typography.Text>
+                          )}
+                        </Flex>
                       ),
                       filled: true,
                     },

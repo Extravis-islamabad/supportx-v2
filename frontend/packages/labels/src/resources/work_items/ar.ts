@@ -43,6 +43,7 @@ export const ar: LabelResource = {
   'action_reason.purchase_order_line_cost_missing': 'يحتاج كل بند إلى سعر الوحدة أولًا.',
   'action_reason.purchase_order_no_lines': 'أضف بندًا أولًا.',
   'action_reason.purchase_order_partly_received': 'وصلت بعض الأصناف بالفعل.',
+  'action_reason.purchase_order_vendor_required': 'اختر مورّدًا أولًا.',
   'action_reason.record_closed': 'لا يمكن تغيير السجلات المغلقة أو الملغاة.',
   'action_reason.relative.assignee': 'الفني المسند إليه',
   'action_reason.relative.department_head': 'رئيس القسم',

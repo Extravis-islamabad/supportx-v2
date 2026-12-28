@@ -225,7 +225,7 @@ async def summaries(
     """For the viewer's own approval rows only (the engine's contract: D-184/D-189 amounts)."""
     del viewer  # the engine only asks for the viewer's own rows, pending or decided by them
     rows = list(await session.scalars(select(PurchaseOrder).where(PurchaseOrder.id.in_(list(ids)))))
-    names = await vendor_names(session, [r.vendor_id for r in rows])
+    names = await vendor_names(session, [r.vendor_id for r in rows if r.vendor_id is not None])
     found: dict[uuid.UUID, ApprovalSummaryOut] = {}
     for row in rows:
         vendor = names.get(str(row.vendor_id), "")

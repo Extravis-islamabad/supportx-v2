@@ -506,6 +506,7 @@ export const en = {
   'audit.action.purchase_order.approval_own_side':
     'Refused an approval of their own purchase order',
   'audit.action.purchase_order.created': 'Raised a purchase order',
+  'audit.action.purchase_order.created_from_stock': 'Drafted a purchase order for a low stock',
   'audit.action.purchase_order.deleted': 'Moved a purchase order to the trash',
   'audit.action.purchase_order.invoice_accepted': 'Accepted a flagged invoice',
   'audit.action.purchase_order.invoice_added': 'Entered an invoice against a purchase order',

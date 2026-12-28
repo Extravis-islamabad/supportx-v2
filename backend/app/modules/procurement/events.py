@@ -114,6 +114,7 @@ class ContractEntitlementLow(DomainEvent):
 PurchaseOrderChange = Literal[
     "created", "updated", "status_changed", "deleted", "restored", "lines_changed"
 ]
+PurchaseOrderSource = Literal["stock_rule"]  # BID-029: what made the order, when not a person
 
 
 class PurchaseOrderChanged(DomainEvent):
@@ -121,6 +122,10 @@ class PurchaseOrderChanged(DomainEvent):
 
     WP-065 B1: IDs, the status code and changed field names only (never an amount: money is
     for readers holding purchase_orders.view_costs, D-164).
+
+    BID-029 adds `source`, defaulted, so the contract stays v1 and older events still read:
+    "stock_rule" on the `created` of a draft a low stock made (assets' stock rule), None on
+    every other save.
     """
 
     event_type: ClassVar[str] = "procurement.purchase_order.changed"
@@ -131,6 +136,7 @@ class PurchaseOrderChanged(DomainEvent):
     action: PurchaseOrderChange
     status: str
     changed_fields: list[str]
+    source: PurchaseOrderSource | None = None
 
 
 class PoReceiptRecorded(DomainEvent):

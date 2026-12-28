@@ -477,7 +477,7 @@ async def _receivable_rows(
                 makes_records=receiving.makes_records(PoLineKind(line.kind), line.product_id),
             )
         )
-    vendors = await vendor_names(session, [r.vendor_id for r in rows])
+    vendors = await vendor_names(session, [r.vendor_id for r in rows if r.vendor_id is not None])
     site_ids = [r.deliver_site_id for r in rows if r.deliver_site_id is not None]
     sites = await site_names(session, site_ids) if site_ids else {}
     return [

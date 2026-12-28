@@ -1110,6 +1110,8 @@ export const ur: LabelResource = {
   'errors.field.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
   'errors.field.purchase_order_contract_vendor': 'اس آرڈر کے فروش کنندہ کا معاہدہ منتخب کریں۔',
+  'errors.field.purchase_order_vendor_required':
+    'پہلے وینڈر چنیں: اس آرڈر کا ابھی کوئی وینڈر نہیں۔',
   'errors.field.quantity_over_max': 'آپ زیادہ سے زیادہ {{max}} مانگ سکتے ہیں۔',
   'errors.field.question_too_long': 'سوال زیادہ سے زیادہ 2,000 حروف کا ہو سکتا ہے۔',
   'errors.field.quick_sign_in_not_qa_tenant':
@@ -2063,6 +2065,8 @@ export const ur: LabelResource = {
   'errors.standard_change_locked':
     'معیاری تبدیلی اپنا منصوبہ منظور شدہ حالت میں رکھتی ہے۔ اسے بدلنے سے یہ عام تبدیلی بن جائے گی، جسے عام منظوری درکار ہے۔',
   'errors.status_not_found': 'یہ حالت اب موجود نہیں۔',
+  'errors.stock_draft_no_requester': 'اسٹاک کے اصول کا کوئی فرد اب فعال نہیں۔',
+  'errors.stock_draft_quantity_out_of_range': 'آرڈر کی مقدار 1 اور 1,000,000 کے درمیان ہونی چاہیے۔',
   'errors.storage_not_configured': 'اس تنصیب کے لیے فائل اسٹوریج ترتیب نہیں دی گئی۔',
   'errors.storage_quota_exceeded':
     'آپ کی تنظیم کا فائل اسٹوریج بھر گیا ہے ({{used_gb}} از {{limit_gb}} GB)۔',

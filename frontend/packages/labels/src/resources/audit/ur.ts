@@ -501,6 +501,7 @@ export const ur: LabelResource = {
   'audit.action.procurement.settings_changed': 'خریداری آرڈر کی نمبرنگ بدلی',
   'audit.action.purchase_order.approval_own_side': 'اپنے خریداری آرڈر کی منظوری مسترد ہوئی',
   'audit.action.purchase_order.created': 'خریداری آرڈر درج کیا',
+  'audit.action.purchase_order.created_from_stock': 'کم اسٹاک کے لیے خریداری آرڈر کا مسودہ بنایا',
   'audit.action.purchase_order.deleted': 'خریداری آرڈر ردی کی ٹوکری میں ڈالا',
   'audit.action.purchase_order.invoice_accepted': 'نشان زد انوائس قبول کی',
   'audit.action.purchase_order.invoice_added': 'پرچیز آرڈر پر انوائس درج کی',

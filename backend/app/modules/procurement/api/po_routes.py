@@ -175,7 +175,10 @@ class PurchaseOrderOut(_Withholding):
     display_id: str
     title: str
     status: PoStatus
-    vendor_id: uuid.UUID
+    vendor_id: uuid.UUID | None = Field(
+        description="Empty only on a draft a low stock made (BID-029), until a vendor is chosen; "
+        "it can't leave draft without one."
+    )
     contract_id: uuid.UUID | None
     requester_id: uuid.UUID
     cost_centre: str | None = Field(description="The cost centre's code (kept beside its ID).")

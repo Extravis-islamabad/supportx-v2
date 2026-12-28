@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ConfigProvider } from 'antd';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { fakePermissions, fakeSession, type FakeRoute } from '@supportx/api-client/testing';
+import {
+  fakePermissions,
+  fakeSession,
+  problem,
+  type FakeRoute,
+} from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 
 import { App } from '../../App';
@@ -251,6 +256,92 @@ describe('Purchase orders (WP-065 B1)', () => {
     const sent = fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)[0];
     expect(sent?.body).toMatchObject({ cost_centre_id: CENTRE });
     expect(sent?.body).not.toHaveProperty('cost_centre');
+  });
+});
+
+describe("A low stock's draft without a vendor (BID-029)", () => {
+  const vendorless = {
+    ...order,
+    title: 'Restock: Toner HP 26A at Lahore head office',
+    vendor_id: null,
+    lines: [{ ...line, kind: 'consumable', item_text: 'Toner HP 26A', quantity: 3 }],
+    actions: order.actions.map((a) =>
+      a.action === 'submit' || a.action === 'cancel'
+        ? { ...a, allowed: false, reason: 'purchase_order_vendor_required' }
+        : a,
+    ),
+    names: { [REQUESTER]: order.names[REQUESTER] },
+  };
+
+  it('the list says "No vendor yet" in words, never an empty cell or an ID', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(BUYER, vendorless);
+    window.history.pushState({}, '', '/purchasing');
+    render(<Shown />);
+    const table = await screen.findByTestId('purchase-orders-table');
+    expect((await within(table).findByTestId('purchase-order-no-vendor')).textContent).toBe(
+      'No vendor yet',
+    );
+    expect(table.textContent).not.toContain('null');
+  });
+
+  it('the order says it in its header and properties, and why it cannot be submitted', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(BUYER, vendorless);
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    expect((await screen.findByTestId('purchase-order-header-no-vendor')).textContent).toBe(
+      'No vendor yet',
+    );
+    expect(screen.getByTestId('purchase-order-vendor').textContent).toContain('No vendor yet');
+    expect(screen.getByTestId('purchase-order-vendor-needed').textContent).toBe(
+      'Choose a vendor first.',
+    );
+    expect(screen.queryByTestId('purchase-order-submit')).toBeNull();
+  });
+
+  it('editing it may start without a vendor, and the vendor is not sent until chosen', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api(BUYER, vendorless);
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-edit'));
+    const form = await screen.findByTestId('purchase-order-form');
+    expect(within(form).getByTestId('purchase-order-form-vendor').textContent).toContain(
+      'No vendor yet',
+    );
+    fireEvent.click(screen.getByTestId('purchase-order-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', `/api/v1/procurement/purchase-orders/${ORDER}`)[0];
+    expect(sent?.body).not.toHaveProperty('vendor_id');
+  });
+
+  it('a submit the server refuses for the vendor is said in words (a page opened before)', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    api(BUYER, order, {
+      [`POST /api/v1/procurement/purchase-orders/${ORDER}/submit`]: {
+        status: 422,
+        body: problem(422, 'validation_failed', {
+          errors: [
+            {
+              field: 'body.vendor_id',
+              code: 'purchase_order_vendor_required',
+              message_key: 'errors.field.purchase_order_vendor_required',
+              params: {},
+            },
+          ],
+        }),
+      },
+    });
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-submit'));
+    expect(
+      await screen.findByText('Choose a vendor first: this order has none yet.'),
+    ).toBeDefined();
+    expect(document.body.textContent).not.toContain('purchase_order_vendor_required');
   });
 });
 

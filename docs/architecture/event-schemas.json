@@ -6953,7 +6953,7 @@
     },
     "procurement.purchase_order.changed": {
       "1": {
-        "description": "A purchase order was added, changed, moved status, trashed or restored, or its lines changed.\n\nWP-065 B1: IDs, the status code and changed field names only (never an amount: money is\nfor readers holding purchase_orders.view_costs, D-164).",
+        "description": "A purchase order was added, changed, moved status, trashed or restored, or its lines changed.\n\nWP-065 B1: IDs, the status code and changed field names only (never an amount: money is\nfor readers holding purchase_orders.view_costs, D-164).\n\nBID-029 adds `source`, defaulted, so the contract stays v1 and older events still read:\n\"stock_rule\" on the `created` of a draft a low stock made (assets' stock rule), None on\nevery other save.",
         "properties": {
           "action": {
             "enum": [
@@ -6978,6 +6978,19 @@
             "format": "uuid",
             "title": "Purchase Order Id",
             "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "const": "stock_rule",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
           },
           "status": {
             "title": "Status",

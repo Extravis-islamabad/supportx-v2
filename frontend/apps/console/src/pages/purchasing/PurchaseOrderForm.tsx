@@ -45,7 +45,8 @@ function draftOf(order: PurchaseOrder | undefined): Draft {
   if (order === undefined) return { title: '', requester_id: null };
   return {
     title: order.title,
-    vendor_id: order.vendor_id,
+    // BID-029: a draft a low stock made may have no vendor yet; the buyer chooses one here.
+    vendor_id: order.vendor_id ?? undefined,
     contract_id: order.contract_id,
     requester_id: order.requester_id,
     cost_centre_id: order.cost_centre_id,
@@ -99,7 +100,10 @@ export function PurchaseOrderFormDrawer({
   const conflict = useConflict();
   const [opened, setOpened] = useState(order);
   const [key] = useState(() => crypto.randomUUID());
-  const vendor = Form.useWatch<string | undefined>('vendor_id', form) ?? order?.vendor_id;
+  const vendor =
+    Form.useWatch<string | undefined>('vendor_id', form) ?? order?.vendor_id ?? undefined;
+  // A vendor-less draft (BID-029) may be saved still without one; any other order keeps its own.
+  const vendorRequired = order?.vendor_id !== null;
   const contracts = useVendorContracts(vendor, can('contracts.view'));
   const vendorOptions = useMemo(
     () =>
@@ -137,8 +141,13 @@ export function PurchaseOrderFormDrawer({
       );
       return;
     }
+    // Not chosen yet on a vendor-less draft: left out, never sent as an empty value.
+    const { vendor_id: chosen, ...rest } = body;
     update.mutate(
-      { changes: body, version: version ?? opened?.version ?? order.version },
+      {
+        changes: chosen === '' ? rest : body,
+        version: version ?? opened?.version ?? order.version,
+      },
       {
         onSuccess: () => {
           void message.success(t('purchase_order.saved'));
@@ -197,12 +206,13 @@ export function PurchaseOrderFormDrawer({
           <Form.Item
             name="vendor_id"
             label={t('purchase_order.field.vendor_id')}
-            rules={[{ required: true }]}
+            rules={[{ required: vendorRequired }]}
             style={{ flex: '1 1 220px' }}
           >
             <Select
               showSearch
               optionFilterProp="label"
+              placeholder={vendorRequired ? undefined : t('purchase_order.no_vendor_yet')}
               data-testid="purchase-order-form-vendor"
               options={vendorOptions}
             />

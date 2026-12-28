@@ -333,6 +333,7 @@ export const ur: LabelResource = {
   'purchase_order.more': 'مزید دکھائیں',
   'purchase_order.no_lines': 'ابھی کوئی شے نہیں۔',
   'purchase_order.no_price': 'ابھی کوئی قیمت نہیں',
+  'purchase_order.no_vendor_yet': 'ابھی کوئی وینڈر نہیں',
   'purchase_order.numbers.example': 'مثال:',
   'purchase_order.numbers.existing_kept': 'موجودہ خریداری آرڈرز کے نمبر نہیں بدلتے۔',
   'purchase_order.numbers.next': 'اگلا آرڈر:',
@@ -422,6 +423,9 @@ export const ur: LabelResource = {
   'purchase_order.section.order': 'آرڈر',
   'purchase_order.section.received': 'وصول شدہ',
   'purchase_order.section.totals': 'مجموعے',
+  'purchase_order.stock_draft_item': 'استعمال کی شے',
+  'purchase_order.stock_draft_title': 'دوبارہ اسٹاک: {{site}} پر {{item}}',
+  'purchase_order.stock_draft_title_no_site': 'دوبارہ اسٹاک: {{item}}',
   'purchase_order.tax_at': 'سیلز ٹیکس ({{rate}}%)',
   'purchase_order.tax_rate_percent': 'سیلز ٹیکس کی شرح (%)',
   'purchase_order.type': 'خریداری آرڈر',
@@ -458,6 +462,12 @@ export const ur: LabelResource = {
   'receipt_line_made.counted': 'وصول شدہ شمار کیا گیا؛ کوئی ریکارڈ نہیں بنا',
   'receipt_line_made.licences': 'لائسنس بنائے گئے',
   'receipt_line_made.stock': 'اسٹاک میں شامل کیا گیا',
+  'stock_draft_reason.stock_draft_no_requester':
+    'خریداری آرڈر کا مسودہ نہیں بنا: اس اصول کا کوئی فرد اب فعال نہیں۔ اصول کے لیے کوئی فعال فرد چنیں۔',
+  'stock_draft_reason.stock_draft_not_licensed':
+    'خریداری آرڈر کا مسودہ نہیں بنا: خریداری آپ کے پلان میں شامل نہیں۔',
+  'stock_draft_reason.stock_draft_quantity_out_of_range':
+    'خریداری آرڈر کا مسودہ نہیں بنا: آرڈر کی مقدار 1 اور 1,000,000 کے درمیان ہونی چاہیے۔',
   'vendor.kind': 'وینڈر',
   'vendor.no_assets': 'اس وینڈر سے کوئی اثاثہ نہیں۔',
   'vendor.no_contracts': 'اس وینڈر کے ساتھ کوئی معاہدہ نہیں۔',

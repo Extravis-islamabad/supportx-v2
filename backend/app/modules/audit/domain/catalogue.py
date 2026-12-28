@@ -766,6 +766,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("purchase_order.deleted", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.restored", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.received", AuditCategory.RECORDS, "procurement"),  # WP-065 B3
+    # BID-029: a low stock made a draft (or could not: no active requester), the system's entry.
+    ("purchase_order.created_from_stock", AuditCategory.RECORDS, "procurement"),
     # WP-065 B5: invoices and the three-way match (accept/dispute are money decisions).
     ("purchase_order.invoice_added", AuditCategory.RECORDS, "procurement"),
     ("purchase_order.invoice_changed", AuditCategory.RECORDS, "procurement"),

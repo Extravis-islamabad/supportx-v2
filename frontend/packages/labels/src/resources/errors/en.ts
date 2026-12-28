@@ -1107,6 +1107,7 @@ export const en = {
   'errors.field.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
   'errors.field.purchase_order_contract_vendor': "Pick a contract with this order's vendor.",
+  'errors.field.purchase_order_vendor_required': 'Choose a vendor first: this order has none yet.',
   'errors.field.quantity_over_max': 'You can ask for at most {{max}}.',
   'errors.field.question_too_long': 'A question can be at most 2,000 characters.',
   'errors.field.quick_sign_in_not_qa_tenant':
@@ -2067,6 +2068,9 @@ export const en = {
   'errors.standard_change_locked':
     'A standard change keeps its plan as approved. Changing it makes this a normal change, which needs normal approval.',
   'errors.status_not_found': 'That status no longer exists.',
+  'errors.stock_draft_no_requester': 'None of the people on the stock rule is active any more.',
+  'errors.stock_draft_quantity_out_of_range':
+    'The quantity to order must be between 1 and 1,000,000.',
   'errors.storage_not_configured': 'File storage is not set up for this installation.',
   'errors.storage_quota_exceeded':
     "Your organisation's file storage is full ({{used_gb}} of {{limit_gb}} GB).",

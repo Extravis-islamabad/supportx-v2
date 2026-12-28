@@ -14,7 +14,10 @@ Public interface for other modules:
 - purchase orders: `purchase_order_lines(session, subject, ids)` → {id: PoLineRef} (a line's
   order, item, quantities, unit cost for view_costs holders only, status, vendor; restricted or
   gone) and `contract_refs(session, subject, ids)` → {id: ContractRef} (display ID, name,
-  vendor, dates, status; never the cost), for assets' licences and receiving (lane A).
+  vendor, dates, status; never the cost), for assets' licences and receiving (lane A);
+- low stock (BID-029): `make_stock_draft(session, *, consumable_id, item_text, vendor_id,
+  site_id, quantity, unit_cost, requester_candidates, rule_id, stock_id)` → `DraftOutcome`, the
+  maker for assets' `DraftPurchaseRequests` port (service/stock_drafts.py).
 """
 
 from fastapi import FastAPI
@@ -90,6 +93,7 @@ from app.modules.procurement.service.receivers import (
     register_consumable_receiver,
     register_licence_receiver,
 )
+from app.modules.procurement.service.stock_drafts import DraftOutcome, make_stock_draft
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -170,6 +174,9 @@ invoice_notifications.register()
 # WP-065 B5: an invoice's files through the shared files service (at import, for the workers;
 # again at startup, after any test that unregistered it).
 register_owner_access(INVOICE_FILES)
+# BID-029: the low-stock draft maker is registered by ASSETS, which owns the port and already
+# imports procurement (procurement never imports assets). Lane A adds, in
+# app/modules/assets/__init__.py: `register_draft_purchase_requests(make_stock_draft)`.
 
 
 async def _startup(app: FastAPI) -> None:
@@ -258,6 +265,7 @@ __all__ = [
     "ConsumableRef",
     "ContractRef",
     "CoveredItem",
+    "DraftOutcome",
     # WP-065 L3: a received software line becomes licences in assets (registered there).
     "LicenceReceipt",
     "LicenceReceiver",
@@ -273,6 +281,7 @@ __all__ = [
     "find_vendor_id",
     "find_vendors",
     "licence_receiver",
+    "make_stock_draft",
     "module",
     "purchase_order_lines",
     "register_approval_engine",

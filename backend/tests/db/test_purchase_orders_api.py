@@ -286,9 +286,11 @@ async def test_saves_keep_events_audit_and_reach_screens(world: World) -> None:
     )
     envelopes = [EventEnvelope.model_validate(json.loads(r["envelope"])) for r in rows]
     assert all(
-        set(e.payload) == {"purchase_order_id", "action", "status", "changed_fields"}
+        # BID-029: `source` (None on a person's saves; "stock_rule" on a low stock's draft).
+        set(e.payload) == {"purchase_order_id", "action", "status", "changed_fields", "source"}
         for e in envelopes
     )
+    assert all(e.payload["source"] is None for e in envelopes)
     assert [e.payload["action"] for e in envelopes] == ["created", "status_changed"]
     audit = await world.sql(
         "SELECT action FROM audit_entries WHERE tenant_id = $1 AND outcome = 'done'"

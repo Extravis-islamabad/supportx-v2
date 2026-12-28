@@ -42,7 +42,11 @@ from app.modules.organization import (
 )
 from app.modules.procurement.domain import purchase_orders as rules
 from app.modules.procurement.domain.purchase_orders import Line, PoAction, PoLineKind, PoStatus
-from app.modules.procurement.events import PurchaseOrderChange, PurchaseOrderChanged
+from app.modules.procurement.events import (
+    PurchaseOrderChange,
+    PurchaseOrderChanged,
+    PurchaseOrderSource,
+)
 from app.modules.procurement.infra.models import (
     Contract,
     PurchaseOrder,
@@ -223,6 +227,27 @@ def _domain_lines(lines: Sequence[PurchaseOrderLine]) -> list[Line]:
     return [Line(ln.quantity, ln.unit_cost, ln.received_quantity) for ln in lines]
 
 
+async def _action_problems(
+    session: AsyncSession, row: PurchaseOrder, action: PoAction, lines: list[Line]
+) -> list[str]:
+    """Why `action` can't be taken now (codes the UI labels), for the screen and the API alike.
+
+    BID-029: a draft a low stock made may have no vendor yet; nothing takes it out of draft
+    (submit, cancel) until the buyer chooses one. It can still go to the trash.
+    """
+    if action in rules.MACHINE.actions_from(row.status):
+        target = rules.MACHINE.apply(row.status, action)
+        missing = rules.vendor_problem_for(target, has_vendor=row.vendor_id is not None)
+        if missing is not None:
+            return [missing]
+    if action == PoAction.SUBMIT and row.vendor_id is not None:
+        vendor_active = await vendor_problem(session, row.vendor_id) is None
+        return rules.submit_problems(lines, vendor_active=vendor_active)
+    if action == PoAction.CANCEL:
+        return rules.cancel_problems(row.status, lines)
+    return []
+
+
 @dataclass(frozen=True)
 class ActionState:
     """One action as the screen shows it: allowed, or why not (a code the UI labels)."""
@@ -239,12 +264,7 @@ async def action_states(
     lines = _domain_lines(await lines_of(session, row.id))
     states: list[ActionState] = []
     for action in rules.MACHINE.actions:
-        problems: list[str] = []
-        if action == PoAction.SUBMIT:
-            vendor_active = await vendor_problem(session, row.vendor_id) is None
-            problems = rules.submit_problems(lines, vendor_active=vendor_active)
-        elif action == PoAction.CANCEL:
-            problems = rules.cancel_problems(row.status, lines)
+        problems = await _action_problems(session, row, PoAction(action), lines)
         if not subject.holds(ACTION_RIGHT[PoAction(action)]):
             states.append(ActionState(action, allowed=False, reason="no_permission"))
         elif action not in rules.MACHINE.actions_from(row.status):
@@ -275,7 +295,9 @@ async def names_for(
     """
     out: dict[str, RefName] = {}
     people = {str(r.requester_id) for r in rows_}
-    vendors = {r.vendor_id for r in rows_}
+    vendors = {
+        r.vendor_id for r in rows_ if r.vendor_id is not None
+    }  # BID-029: a draft may lack one
     contracts = {r.contract_id for r in rows_ if r.contract_id is not None}
     sites = {r.deliver_site_id for r in rows_ if r.deliver_site_id is not None}
     if people:
@@ -512,6 +534,7 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, the changes, how, why,
     action: PurchaseOrderChange,
     source: Source,
     reason: str | None = None,
+    made_by: PurchaseOrderSource | None = None,
 ) -> None:
     if action != "created":
         row.version += 1
@@ -535,6 +558,7 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, the changes, how, why,
             action=action,
             status=row.status,
             changed_fields=sorted({c.field for c in changes}),
+            source=made_by,
         ),
         aggregate_id=row.id,
         aggregate_version=row.version,
@@ -616,14 +640,42 @@ async def create_order(
     if not errors:
         errors += await _check_refs(session, data, None)
     _refuse(errors)
+    return await insert_draft(
+        session, subject, data, line_values, currency=await order_currency(session), source=source
+    )
+
+
+async def order_currency(session: AsyncSession) -> str:
+    """The currency a new order is in: the tenant's base currency (one until REQ-PUR-019)."""
+    return await base_currency(session)
+
+
+async def insert_draft(  # noqa: PLR0913 - who, the checked fields and lines, money and how
+    session: AsyncSession,
+    subject: Subject | None,
+    data: Mapping[str, Any],
+    line_values: Sequence[Mapping[str, Any]],
+    *,
+    currency: str,
+    source: Source,
+    made_by: PurchaseOrderSource | None = None,
+    extra: Mapping[str, Any] | None = None,
+) -> PurchaseOrder:
+    """Write a new draft from fields and lines already checked: number, lines, totals, history.
+
+    `create_order` (a person) and the low-stock maker (BID-029, `subject` None: the system) both
+    come here, so a draft is numbered, totalled, recorded and announced the same way. `extra`:
+    columns kept out of the history (the stock source IDs).
+    """
     row = PurchaseOrder(
         id=new_id(),
         tenant_id=_tenant(session),
         display_id=await po_settings.next_po_number(session),  # the tenant's format (D-234)
         status=PoStatus.DRAFT,
-        currency=await base_currency(session),
-        created_by=subject.user_id,
+        currency=currency,
+        created_by=None if subject is None else subject.user_id,
         **data,
+        **(extra or {}),
     )
     session.add(row)
     await session.flush()
@@ -633,7 +685,7 @@ async def create_order(
     await _retotal(session, row)
     changes = [Change(k, None, _history(v)) for k, v in data.items() if v is not None]
     changes += [Change("lines", None, len(line_values))] if line_values else []
-    await _saved(session, subject, row, changes, action="created", source=source)
+    await _saved(session, subject, row, changes, action="created", source=source, made_by=made_by)
     return row
 
 
@@ -833,13 +885,12 @@ async def act(  # noqa: PLR0913 - the action, its reason, the If-Match and the s
             code="purchase_order_action_not_allowed",
             params={"action": action, "status": row.status},
         ) from exc
+    # BID-029: a draft with no vendor yet leaves draft only once the buyer chooses one; the
+    # vendor field is named, so the screen points at it (the database's CHECK says the same).
+    if rules.vendor_problem_for(target, has_vendor=row.vendor_id is not None) is not None:
+        _refuse([_error("vendor_id", rules.VENDOR_REQUIRED)])
     lines = _domain_lines(await lines_of(session, row.id))
-    problems: list[str] = []
-    if action == PoAction.SUBMIT:
-        vendor_active = await vendor_problem(session, row.vendor_id) is None
-        problems = rules.submit_problems(lines, vendor_active=vendor_active)
-    elif action == PoAction.CANCEL:
-        problems = rules.cancel_problems(row.status, lines)
+    problems = await _action_problems(session, row, action, lines)
     if problems:
         raise Conflict(code="purchase_order_action_refused", params={"reason": problems[0]})
     # B2: route BEFORE moving, so an order the limits can't route is refused unchanged.

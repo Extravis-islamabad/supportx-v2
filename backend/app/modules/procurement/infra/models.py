@@ -412,6 +412,19 @@ class PurchaseOrder(TenantEntity):
             "deliver_note IS NULL OR length(deliver_note) <= 300", name="deliver_note_length"
         ),
         CheckConstraint("notes IS NULL OR length(notes) <= 10000", name="notes_length"),
+        # BID-029 (9010): only a draft may have no vendor (a low stock's draft, before the buyer
+        # chooses one); every way out of draft needs it.
+        CheckConstraint(
+            "status IN ('draft', 'canceled') OR vendor_id IS NOT NULL", name="vendor_unless_draft"
+        ),
+        # BID-029: at most one live draft per stock row (the race guard behind the dedupe).
+        Index(
+            "uq_purchase_orders_stock_draft",
+            "tenant_id",
+            "source_stock_id",
+            unique=True,
+            postgresql_where=text("status = 'draft' AND deleted_at IS NULL"),
+        ),
         Index("ix_purchase_orders_tenant_updated", "tenant_id", "updated_at", "id"),
         Index("ix_purchase_orders_tenant_status", "tenant_id", "status", "needed_by", "id"),
         Index("ix_purchase_orders_tenant_vendor", "tenant_id", "vendor_id", "id"),
@@ -424,7 +437,8 @@ class PurchaseOrder(TenantEntity):
 
     display_id: Mapped[str] = mapped_column(String(20))
     title: Mapped[str] = mapped_column(String(200))
-    vendor_id: Mapped[uuid.UUID]
+    # BID-029 (9010): empty only on a draft a low stock made, until the buyer chooses one.
+    vendor_id: Mapped[uuid.UUID | None]
     contract_id: Mapped[uuid.UUID | None]
     requester_id: Mapped[uuid.UUID]
     status: Mapped[str] = mapped_column(String(20), server_default="draft")
@@ -449,6 +463,10 @@ class PurchaseOrder(TenantEntity):
     status_changed_at: Mapped[datetime | None]
     # B2 (0278): the round of the latest submit; a decided event for another round is ignored.
     approval_round: Mapped[int] = mapped_column(Integer, server_default="0")
+    # BID-029 (9010): the assets stock rule and stock row a low-stock draft was made for, by ID
+    # (assets' tables: no foreign key, rule 5e). Empty on every order a person raised.
+    source_stock_rule_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    source_stock_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     custom: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(PO_SEARCH_VECTOR, persisted=True)
