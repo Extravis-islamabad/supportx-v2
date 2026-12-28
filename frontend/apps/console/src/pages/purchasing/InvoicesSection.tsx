@@ -7,6 +7,7 @@ import {
   DatePicker,
   Flex,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -24,7 +25,9 @@ import {
   useRecordFiles,
   type PurchaseInvoice,
   type PurchaseOrder,
+  type PurchaseOrderLine,
 } from '@supportx/api-client';
+import { useIsolate } from '@supportx/labels';
 import { useRecordChannel } from '@supportx/realtime';
 import {
   Attachments,
@@ -40,6 +43,7 @@ import {
   type Tone,
 } from '@supportx/ui';
 
+import { centsToAmount, expectedCents, groupedNumber, lineCents } from './invoiceFigures';
 import { formatMoney } from './look';
 import { SectionTitle } from './SectionTitle';
 
@@ -315,15 +319,16 @@ function Invoices({ order, manage }: { order: PurchaseOrder; manage: boolean }) 
 
 interface LineDraft {
   include: boolean;
-  quantity: number;
-  unit_cost: number;
+  quantity: number | null;
+  unit_cost: number | null;
 }
 
 interface InvoiceDraft {
   number: string;
   received_on: Dayjs;
   due_on: Dayjs | null;
-  amount: number;
+  /** The total as printed on the invoice, typed by the person: never prefilled (QA-1223-7). */
+  amount: number | null;
   comments: string;
   remind: boolean;
   lines: Record<string, LineDraft>;
@@ -335,7 +340,11 @@ function fieldName(field: string): (string | number)[] {
   return field.replace(/^body\./, '').split('.');
 }
 
-/** Enter or change an invoice: prefilled from what was received at the order's prices. */
+/**
+ * Enter or change an invoice: the lines prefilled from what was received at the order's prices;
+ * the total typed from the paper, so the three-way match compares two figures rather than one
+ * copied into the other (QA-1223-7).
+ */
 function InvoiceDialog({
   order,
   invoice,
@@ -346,6 +355,9 @@ function InvoiceDialog({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const { locale } = useAppearance();
+  const isolate = useIsolate();
+  const phone = Grid.useBreakpoint().sm === false; // 390 px: each line stacked (QA-1223-8)
   const [form] = Form.useForm<InvoiceDraft>();
   const change = usePurchaseInvoice(order.id);
   const [key] = useState(() => crypto.randomUUID());
@@ -355,7 +367,7 @@ function InvoiceDialog({
     number: invoice?.number ?? '',
     received_on: invoice ? dayjs(invoice.received_on) : dayjs(),
     due_on: invoice?.due_on ? dayjs(invoice.due_on) : null,
-    amount: Number(invoice?.amount ?? 0),
+    amount: invoice ? Number(invoice.amount) : null,
     comments: invoice?.comments ?? '',
     remind: invoice?.remind ?? false,
     lines: Object.fromEntries(
@@ -372,12 +384,31 @@ function InvoiceDialog({
       }),
     ),
   };
+  const watchedLines = Form.useWatch('lines', form) as InvoiceDraft['lines'] | undefined;
+  const watchedAmount = Form.useWatch('amount', form) as number | null | undefined;
+  const draftLines = watchedLines ?? initial.lines;
+  const ticked = lines.flatMap((ln) => {
+    const draft = draftLines[ln.id];
+    return draft?.include === true ? [draft] : [];
+  });
+  const expected = ticked.length > 0 ? expectedCents(ticked, order.tax_rate) : null;
+  const printed =
+    typeof watchedAmount === 'number' && Number.isFinite(watchedAmount)
+      ? BigInt(Math.round(watchedAmount * 100))
+      : null;
+  const money = (cents: bigint) => formatMoney(locale, order.currency, centsToAmount(cents)) ?? '';
+  const whole = groupedNumber(locale, 0);
+  const cents = groupedNumber(locale, 2);
+  const lineTotal = (lineId: string) => {
+    const draft = draftLines[lineId];
+    return money(lineCents({ quantity: draft?.quantity, unit_cost: draft?.unit_cost }));
+  };
   const save = (draft: InvoiceDraft) => {
     const body = {
       number: draft.number.trim(),
       received_on: draft.received_on.format(DAY),
       due_on: draft.due_on?.format(DAY) ?? null,
-      amount: draft.amount.toFixed(2),
+      amount: (draft.amount ?? 0).toFixed(2),
       comments: draft.comments.trim() || null,
       remind: draft.remind,
       lines: lines
@@ -414,6 +445,52 @@ function InvoiceDialog({
       reportError(error);
     });
   };
+  const quantityInput = (ln: PurchaseOrderLine) => (
+    <InputNumber
+      min={1}
+      max={1_000_000}
+      precision={0}
+      formatter={whole.formatter}
+      parser={whole.parser}
+      aria-label={t('purchase_order.invoice.line_quantity_for', { item: ln.item_text })}
+      style={{ width: '100%' }}
+      data-testid="purchase-order-invoice-line-quantity"
+    />
+  );
+  const unitCostInput = (ln: PurchaseOrderLine) => (
+    <InputNumber
+      min={0}
+      step={0.01}
+      precision={2}
+      formatter={cents.formatter}
+      parser={cents.parser}
+      aria-label={t('purchase_order.invoice.line_unit_cost_for', { item: ln.item_text })}
+      style={{ width: '100%' }}
+      data-testid="purchase-order-invoice-line-unit-cost"
+    />
+  );
+  const include = (ln: PurchaseOrderLine) => (
+    <Form.Item
+      name={['lines', ln.id, 'include']}
+      valuePropName="checked"
+      style={{ flex: '1 1 200px', margin: 0 }}
+    >
+      <Checkbox aria-label={t('purchase_order.invoice.line_include', { item: ln.item_text })}>
+        <bdi>{ln.item_text}</bdi>{' '}
+        <Typography.Text type="secondary">
+          {t('purchase_order.received_of', {
+            received: ln.received_quantity,
+            quantity: ln.quantity,
+          })}
+        </Typography.Text>
+      </Checkbox>
+    </Form.Item>
+  );
+  const total = (ln: PurchaseOrderLine) => (
+    <bdi dir="ltr" data-testid="purchase-order-invoice-line-total">
+      {lineTotal(ln.id)}
+    </bdi>
+  );
   return (
     <Modal
       open
@@ -430,7 +507,7 @@ function InvoiceDialog({
       }}
       onCancel={onClose}
       destroyOnHidden
-      width={640}
+      width={720}
       data-testid="purchase-order-invoice-dialog"
       okButtonProps={{ 'data-testid': 'purchase-order-invoice-save' }}
     >
@@ -446,18 +523,54 @@ function InvoiceDialog({
           </Form.Item>
           <Form.Item
             name="amount"
-            label={t('purchase_order.invoice.amount_in', { currency: order.currency })}
-            rules={[{ required: true }]}
-            style={{ flex: '1 1 180px' }}
+            label={t('purchase_order.invoice.printed_total')}
+            extra={t('purchase_order.invoice.printed_total_help', { currency: order.currency })}
+            rules={[
+              { required: true, message: t('purchase_order.invoice.printed_total_required') },
+            ]}
+            style={{ flex: '1 1 200px' }}
           >
             <InputNumber
               min={0}
               step={0.01}
               precision={2}
+              formatter={cents.formatter}
+              parser={cents.parser}
+              prefix={<bdi dir="ltr">{order.currency}</bdi>}
               style={{ width: '100%' }}
               data-testid="purchase-order-invoice-amount"
             />
           </Form.Item>
+          <Flex
+            vertical
+            gap={4}
+            style={{ flex: '1 1 200px', paddingBlockStart: 4 }}
+            data-testid="purchase-order-invoice-expected"
+          >
+            <Typography.Text type="secondary">
+              {t('purchase_order.invoice.expected')}
+            </Typography.Text>
+            <Typography.Text strong data-testid="purchase-order-invoice-expected-amount">
+              {expected === null ? (
+                t('purchase_order.invoice.expected_none')
+              ) : (
+                <bdi dir="ltr">{money(expected)}</bdi>
+              )}
+            </Typography.Text>
+            {Number(order.tax_rate ?? 0) > 0 && (
+              <Typography.Text type="secondary">
+                {t('purchase_order.invoice.expected_tax', {
+                  rate: isolate(Number(order.tax_rate)),
+                })}
+              </Typography.Text>
+            )}
+            {/* Words, not colour alone; said when it changes (QA-1223-7). */}
+            <div aria-live="polite" data-testid="purchase-order-invoice-difference">
+              {expected !== null && printed !== null && (
+                <Difference difference={printed - expected} money={money} />
+              )}
+            </div>
+          </Flex>
         </Flex>
         <Flex gap={12} wrap>
           <Form.Item
@@ -482,65 +595,120 @@ function InvoiceDialog({
           </Checkbox>
         </Form.Item>
         <Typography.Text strong>{t('purchase_order.invoice.lines')}</Typography.Text>
-        <Flex vertical gap={8} style={{ marginBlock: 8 }}>
-          {lines.map((ln) => (
-            <Flex
-              key={ln.id}
-              gap={12}
-              wrap
-              align="center"
-              data-testid="purchase-order-invoice-line"
-            >
-              <Form.Item
-                name={['lines', ln.id, 'include']}
-                valuePropName="checked"
-                style={{ flex: '1 1 220px', margin: 0 }}
+        {phone ? (
+          // A phone: each line a group of its own, labels above the inputs (QA-1223-8).
+          <Flex
+            vertical
+            gap={8}
+            style={{ marginBlock: 8 }}
+            data-testid="purchase-order-invoice-lines-stacked"
+          >
+            {lines.map((ln) => (
+              <Flex
+                key={ln.id}
+                vertical
+                gap={8}
+                role="group"
+                aria-label={ln.item_text}
+                data-testid="purchase-order-invoice-line"
+                style={{
+                  border: '1px solid var(--ant-color-split)',
+                  borderRadius: 8,
+                  padding: 12,
+                }}
               >
-                <Checkbox
-                  aria-label={t('purchase_order.invoice.line_include', { item: ln.item_text })}
+                {include(ln)}
+                <Form.Item
+                  name={['lines', ln.id, 'quantity']}
+                  label={t('purchase_order.invoice.line_quantity')}
+                  style={{ margin: 0 }}
                 >
-                  <bdi>{ln.item_text}</bdi>{' '}
+                  {quantityInput(ln)}
+                </Form.Item>
+                <Form.Item
+                  name={['lines', ln.id, 'unit_cost']}
+                  label={t('purchase_order.invoice.line_unit_cost')}
+                  style={{ margin: 0 }}
+                >
+                  {unitCostInput(ln)}
+                </Form.Item>
+                <Flex gap={8} justify="space-between" wrap>
                   <Typography.Text type="secondary">
-                    {t('purchase_order.received_of', {
-                      received: ln.received_quantity,
-                      quantity: ln.quantity,
-                    })}
+                    {t('purchase_order.invoice.line_total')}
                   </Typography.Text>
-                </Checkbox>
-              </Form.Item>
-              <Form.Item
-                name={['lines', ln.id, 'quantity']}
-                aria-label={t('purchase_order.invoice.line_quantity')}
-                style={{ flex: '0 1 110px', margin: 0 }}
-              >
-                <InputNumber
-                  min={1}
-                  max={1_000_000}
-                  precision={0}
-                  aria-label={t('purchase_order.invoice.line_quantity')}
-                  style={{ width: '100%' }}
-                />
-              </Form.Item>
-              <Form.Item
-                name={['lines', ln.id, 'unit_cost']}
-                style={{ flex: '0 1 150px', margin: 0 }}
-              >
-                <InputNumber
-                  min={0}
-                  step={0.01}
-                  precision={2}
-                  aria-label={t('purchase_order.invoice.line_unit_cost')}
-                  style={{ width: '100%' }}
-                />
-              </Form.Item>
+                  {total(ln)}
+                </Flex>
+              </Flex>
+            ))}
+          </Flex>
+        ) : (
+          <Flex
+            vertical
+            gap={8}
+            style={{ marginBlock: 8 }}
+            data-testid="purchase-order-invoice-lines-table"
+          >
+            <Flex gap={12} align="end" data-testid="purchase-order-invoice-line-headers">
+              <Typography.Text type="secondary" style={{ flex: '1 1 200px' }}>
+                {t('purchase_order.column.item')}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ flex: '0 0 110px' }}>
+                {t('purchase_order.invoice.line_quantity')}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ flex: '0 0 140px' }}>
+                {t('purchase_order.invoice.line_unit_cost')}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ flex: '0 0 120px', textAlign: 'end' }}>
+                {t('purchase_order.invoice.line_total')}
+              </Typography.Text>
             </Flex>
-          ))}
-        </Flex>
+            {lines.map((ln) => (
+              <Flex key={ln.id} gap={12} align="center" data-testid="purchase-order-invoice-line">
+                {include(ln)}
+                <Form.Item
+                  name={['lines', ln.id, 'quantity']}
+                  style={{ flex: '0 0 110px', margin: 0 }}
+                >
+                  {quantityInput(ln)}
+                </Form.Item>
+                <Form.Item
+                  name={['lines', ln.id, 'unit_cost']}
+                  style={{ flex: '0 0 140px', margin: 0 }}
+                >
+                  {unitCostInput(ln)}
+                </Form.Item>
+                <span style={{ flex: '0 0 120px', textAlign: 'end' }}>{total(ln)}</span>
+              </Flex>
+            ))}
+          </Flex>
+        )}
         <Form.Item name="comments" label={t('purchase_order.invoice.comments')}>
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} count={lengthLimit(2000)} />
         </Form.Item>
       </Form>
     </Modal>
+  );
+}
+
+/** The printed total against the expected one, in words with a tone (never colour alone). */
+function Difference({
+  difference,
+  money,
+}: {
+  difference: bigint;
+  money: (cents: bigint) => string;
+}) {
+  const t = useLabel();
+  const isolate = useIsolate();
+  if (difference === 0n)
+    return <Typography.Text type="success">{t('purchase_order.invoice.matches')}</Typography.Text>;
+  const under = difference < 0n;
+  return (
+    <Typography.Text type="warning">
+      {t(under ? 'purchase_order.invoice.under_by' : 'purchase_order.invoice.over_by', {
+        amount: isolate(money(under ? -difference : difference)),
+      })}
+    </Typography.Text>
   );
 }
 

@@ -7,6 +7,7 @@ import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime'
 
 import { App } from '../../App';
 import { consoleApi } from '../../test/api';
+import { formatMoney } from './look';
 
 // WP-065 B5 (PUR-011, PUR-012): an order's invoices and the three-way match on the order page.
 // Money: no section without purchase_orders.view_costs. A flagged invoice is accepted or
@@ -230,5 +231,225 @@ describe('an order’s invoices (B5)', () => {
     expect(fake.find('GET', `/api/v1/procurement/purchase-orders/${ORDER}/invoices`)).toHaveLength(
       0,
     );
+  });
+});
+
+// QA-1223-7/8: the Add invoice form. The total is the printed one, typed, never prefilled; the
+// expected figure beside it follows the ticked lines with the order's tax (the server's rule), and
+// the difference is said in words. Line inputs group thousands and name their line; a phone
+// stacks each line (the test setup's matchMedia matches nothing: a phone by default).
+describe('the Add invoice form (QA-1223-7/8)', () => {
+  const CABLES = 'a0000000-0000-7000-8000-0000000000f6';
+  const taxed = {
+    ...order,
+    tax_rate: '17.00',
+    lines: [
+      order.lines[0],
+      {
+        id: CABLES,
+        position: 1,
+        kind: 'consumable',
+        item_text: 'Cables',
+        product_id: null,
+        quantity: 10,
+        received_quantity: 0,
+        unit_cost: '1250.50',
+        line_total: '12505.00',
+      },
+    ],
+    line_count: 2,
+  };
+  const narrowMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  afterEach(() => {
+    if (narrowMedia !== undefined) Object.defineProperty(window, 'matchMedia', narrowMedia);
+  });
+  const wide = () => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: query.includes('min-width'),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
+  };
+  const ADD = `/api/v1/procurement/purchase-orders/${ORDER}/invoices`;
+
+  async function openForm(locale: 'en' | 'ar' = 'en') {
+    const fake = consoleApi({
+      me: fakeSession(
+        { roles: ['technician'], locale },
+        {
+          permissions: [
+            ...fakePermissions('technician'),
+            grant('purchase_orders.view'),
+            grant('purchase_orders.view_costs'),
+            grant('purchase_orders.edit'),
+          ],
+        },
+      ),
+      routes: {
+        ...routes(() => listing([])),
+        [`GET /api/v1/procurement/purchase-orders/${ORDER}`]: {
+          body: taxed,
+          headers: { ETag: '"6"' },
+        },
+        [`POST ${ADD}`]: () => ({ status: 201, body: listing([flagged]) }),
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-invoice-add'));
+    const dialog = await screen.findByTestId('purchase-order-invoice-dialog');
+    return { fake, dialog };
+  }
+  const typeIn = (input: HTMLElement, value: string) => {
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  };
+  const amountInput = (dialog: HTMLElement) =>
+    within(dialog).getByTestId<HTMLInputElement>('purchase-order-invoice-amount');
+  // What a reader sees: no-break spaces as spaces, no direction marks or isolates.
+  const plain = (text: string | null | undefined) =>
+    (text ?? '').replace(/\u00a0/g, ' ').replace(/[\u200e\u200f\u2066-\u2069]/g, '');
+  const expected = (dialog: HTMLElement) =>
+    plain(within(dialog).getByTestId('purchase-order-invoice-expected-amount').textContent);
+  const difference = (dialog: HTMLElement) =>
+    plain(within(dialog).getByTestId('purchase-order-invoice-difference').textContent);
+
+  it('starts the printed total empty, and will not save without it', async () => {
+    const { fake, dialog } = await openForm();
+    expect(within(dialog).getByText('Invoice total (as printed)')).toBeTruthy();
+    expect(amountInput(dialog).value).toBe('');
+    expect(within(dialog).queryByText(/copy/i)).toBeNull();
+    typeIn(within(dialog).getByTestId('purchase-order-invoice-number'), 'INV-9');
+    fireEvent.click(screen.getByTestId('purchase-order-invoice-save'));
+    expect(await within(dialog).findByText('Type the total printed on the invoice.')).toBeTruthy();
+    expect(fake.find('POST', ADD)).toHaveLength(0);
+  });
+
+  it('works out the expected figure from the ticked lines with the order’s tax, live', async () => {
+    const { dialog } = await openForm();
+    // Setup day ticked (2 received × 100) + 17% = 234.
+    await waitFor(() => {
+      expect(expected(dialog)).toBe('PKR 234');
+    });
+    expect(dialog.textContent).toContain('Includes tax at 17%');
+    // Ticking Cables (1 × 1,250.50): 1,450.50 + 246.59 (246.585 rounded half up) = 1,697.09.
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Bill Cables' }));
+    await waitFor(() => {
+      expect(expected(dialog)).toBe('PKR 1,697.09');
+    });
+    // Three setup days: 1,550.50 + 263.59 = 1,814.09.
+    typeIn(within(dialog).getByLabelText('Quantity billed for Setup day'), '3');
+    await waitFor(() => {
+      expect(expected(dialog)).toBe('PKR 1,814.09');
+    });
+    const totals = within(dialog).getAllByTestId('purchase-order-invoice-line-total');
+    expect(totals.map((el) => plain(el.textContent))).toEqual(['PKR 300', 'PKR 1,250.50']);
+    // Nothing ticked: said so, no figure.
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Bill Cables' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Bill Setup day' }));
+    await waitFor(() => {
+      expect(expected(dialog)).toBe('No lines ticked');
+    });
+  });
+
+  it('says under by, over by or matches in words, politely to screen readers', async () => {
+    const { dialog } = await openForm();
+    const said = within(dialog).getByTestId('purchase-order-invoice-difference');
+    expect(said.getAttribute('aria-live')).toBe('polite');
+    expect(said.textContent).toBe(''); // nothing typed yet
+    typeIn(amountInput(dialog), '200');
+    await waitFor(() => {
+      expect(difference(dialog)).toBe('Under by PKR 34');
+    });
+    typeIn(amountInput(dialog), '300');
+    await waitFor(() => {
+      expect(difference(dialog)).toBe('Over by PKR 66');
+    });
+    typeIn(amountInput(dialog), '234');
+    await waitFor(() => {
+      expect(difference(dialog)).toBe('Matches');
+    });
+  });
+
+  it('names each line on its inputs, groups thousands, and sends plain figures', async () => {
+    const { fake, dialog } = await openForm();
+    expect(within(dialog).getByLabelText('Quantity billed for Setup day')).toBeTruthy();
+    expect(within(dialog).getByLabelText('Unit price billed for Setup day')).toBeTruthy();
+    expect(within(dialog).getByLabelText('Quantity billed for Cables')).toBeTruthy();
+    const cablesPrice = within(dialog).getByLabelText('Unit price billed for Cables');
+    expect((cablesPrice as HTMLInputElement).value).toBe('1,250.50');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Bill Cables' }));
+    typeIn(within(dialog).getByLabelText('Quantity billed for Cables'), '1200');
+    typeIn(within(dialog).getByTestId('purchase-order-invoice-number'), 'INV-9');
+    typeIn(amountInput(dialog), '1755824.09');
+    await waitFor(() => {
+      expect(amountInput(dialog).value).toBe('1,755,824.09');
+    });
+    expect(
+      within(dialog).getByLabelText<HTMLInputElement>('Quantity billed for Cables').value,
+    ).toBe('1,200');
+    fireEvent.click(screen.getByTestId('purchase-order-invoice-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', ADD)).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', ADD);
+    expect(sent?.body).toMatchObject({
+      number: 'INV-9',
+      amount: '1755824.09',
+      lines: [
+        { line_id: LINE, quantity: 2, unit_cost: '100.00' },
+        { line_id: CABLES, quantity: 1200, unit_cost: '1250.50' },
+      ],
+    });
+  });
+
+  it('stacks each line at phone width, and lays them out in columns when wide', async () => {
+    const { dialog } = await openForm();
+    const stacked = within(dialog).getByTestId('purchase-order-invoice-lines-stacked');
+    const groups = within(stacked).getAllByRole('group');
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Setup day', 'Cables']);
+    const [first] = groups;
+    if (first === undefined) throw new Error('no line shown');
+    expect(within(first).getByText('Quantity billed')).toBeTruthy();
+    expect(within(first).getByText('Unit price billed')).toBeTruthy();
+    expect(within(dialog).queryByTestId('purchase-order-invoice-lines-table')).toBeNull();
+  });
+
+  it('shows column headers when wide', async () => {
+    wide();
+    const { dialog } = await openForm();
+    const headers = await within(dialog).findByTestId('purchase-order-invoice-line-headers');
+    expect(headers.textContent).toContain('Quantity billed');
+    expect(headers.textContent).toContain('Unit price billed');
+    expect(headers.textContent).toContain('Line total');
+    expect(within(dialog).queryByTestId('purchase-order-invoice-lines-stacked')).toBeNull();
+  });
+
+  it('reads right to left in Arabic, stacked at phone width, with no raw codes', async () => {
+    const { dialog } = await openForm('ar');
+    await waitFor(() => {
+      expect(document.documentElement.dir).toBe('rtl');
+    });
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('إجمالي الفاتورة (كما هو مطبوع)');
+    });
+    expect(dialog.textContent).toContain('المتوقع من البنود المحددة');
+    expect(within(dialog).getByTestId('purchase-order-invoice-lines-stacked')).toBeTruthy();
+    expect(within(dialog).getByLabelText(/^الكمية المفوترة لـ \W*Setup day\W*$/)).toBeTruthy();
+    typeIn(amountInput(dialog), '200');
+    await waitFor(() => {
+      expect(difference(dialog)).toBe(`أقل بمقدار ${plain(formatMoney('ar', 'PKR', '34.00'))}`);
+    });
+    expect(dialog.textContent).not.toMatch(/purchase_order\.|[a-z]+_[a-z]+/);
   });
 });
