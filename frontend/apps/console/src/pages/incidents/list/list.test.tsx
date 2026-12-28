@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testing';
 
 import { App } from '../../../App';
+import { openMoreActions } from '../../../test/actions';
 import { consoleApi, fakeSession, listCalls } from '../../../test/api';
 import type { ReportWords } from '../../reports/names';
 import {
@@ -490,6 +491,30 @@ describe('Incident list (WP-020d)', () => {
     expect(body.definition.sort).toEqual([{ field: 'resolution_due_at', desc: false }]);
     const listed = fake.find('POST', '/api/v1/incidents/list')[0]?.body as { sort?: string };
     expect(listed.sort).toBe('resolution_due_at');
+  });
+
+  it('the trash lists the most recently removed first, whatever the list order (QA BUG-16)', async () => {
+    const fake = api({
+      me: fakeSession({ roles: ['tenant_admin', 'technician'] }), // the trash needs the delete right
+      routes: routes({
+        'GET /api/v1/incidents/trash': {
+          body: { items: [], has_more: false, next_cursor: null, estimated_total: 0, people: {} },
+        },
+      }),
+    });
+    render(<App />);
+    await screen.findByTestId('inc-row-INC-7');
+    const menu = await openMoreActions('inc-header-actions');
+    fireEvent.click(within(menu).getByTestId('inc-mode'));
+    await waitFor(() => {
+      const trash = fake.find('GET', '/api/v1/incidents/trash');
+      expect(trash.length).toBeGreaterThan(0);
+      expect(new URL(String(trash[0]?.url)).searchParams.get('sort')).toBe('-updated_at');
+    });
+    // The current list keeps the due order (A-06), and nothing was saved for the trash's.
+    const first = fake.find('POST', '/api/v1/incidents/list')[0]?.body as { sort?: string };
+    expect(first.sort).toBe('resolution_due_at');
+    expect(fake.find('PUT', '/api/v1/incidents/list-settings/all')).toHaveLength(0);
   });
 
   it('REQ-INC-108: "this week" on created adds one named condition', async () => {

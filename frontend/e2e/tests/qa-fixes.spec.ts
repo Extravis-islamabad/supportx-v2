@@ -179,13 +179,18 @@ test('BUG-04: the language picked survives a reload and follows the user to anot
 test('BUG-16: long subjects are cut and Restore stays in view in the trash', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signInAs(page, 'admin', '/incidents');
-  const item = await incident(page, `E2E Long ${stamp()} ${'very long subject '.repeat(12)}`);
+  const name = `E2E Long ${stamp()}`;
+  const item = await incident(page, `${name} ${'very long subject '.repeat(12)}`);
   const removed = await call(page, 'DELETE', `/incidents/${item.id}`, { version: item.version });
   expect(removed.status()).toBe(204);
   await page.goto('/incidents');
   // Current or trash is a "More" entry since D-147 template C (one toolbar row).
   await page.getByTestId('inc-header-actions-more').click();
   await page.getByTestId('inc-mode').click();
+  // Its own row only: other specs' trashed incidents must never push it below the fold, so this
+  // checks what it is about, the row's width (#1061: the trash lists the latest removed first).
+  await page.getByTestId('inc-search').fill(name);
+  await expect(page.getByTestId('inc-table').locator('tbody tr.ant-table-row')).toHaveCount(1);
   const restore = page.getByTestId(`inc-restore-${item.display_id}`);
   await expect(restore).toBeVisible();
   await expect(restore).toBeInViewport({ ratio: 1 });

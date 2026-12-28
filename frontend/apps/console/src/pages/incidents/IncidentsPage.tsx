@@ -119,6 +119,10 @@ const SORTS = [
   'subject',
 ] as const;
 const DEFAULT_SORT = 'resolution_due_at';
+// The trash lists the most recently removed first (a removal is its last change): a due time
+// means nothing there, and the due order put a just-removed incident last, below the fold
+// (QA BUG-16 in #1061's run). Its own sort, kept on the screen, never saved to a view.
+const TRASH_SORT = '-updated_at';
 const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
 const DEFAULT_VIEW = 'open';
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -165,6 +169,7 @@ export function IncidentsPage() {
   const [trying, setTrying] = useState<FilterExpression | undefined>();
   const [editing, setEditing] = useState<ViewDraft | null>(null);
   const [search, setSearch] = useState('');
+  const [trashSort, setTrashSort] = useState<string>(TRASH_SORT);
   const [chips, setChips] = useState<SearchChip[]>([]);
   const [range, setRange] = useState<TimeRangeValue>();
   const [priority, setPriority] = useState<string>();
@@ -272,7 +277,7 @@ export function IncidentsPage() {
     );
   // A column being dragged shows its new width at once; the save follows on release.
   const [dragged, setDragged] = useState<{ key: string; width: number } | null>(null);
-  const sort = stored?.sort ?? saved?.sort ?? DEFAULT_SORT;
+  const sort = trash ? trashSort : (stored?.sort ?? saved?.sort ?? DEFAULT_SORT);
   const pageSize = stored?.page_size ?? 50;
   const saveSettings = (change: {
     columns?: ListColumn[];
@@ -298,6 +303,12 @@ export function IncidentsPage() {
       },
       { onError: reportError },
     );
+  };
+
+  // A sort chosen in the trash stays with the trash (its columns are the "all" view's).
+  const chooseSort = (next: string) => {
+    if (trash) setTrashSort(next);
+    else saveSettings({ sort: next });
   };
 
   const list = useIncidents(
@@ -909,7 +920,7 @@ export function IncidentsPage() {
           prefix={`${t('users.sort')}:`}
           value={sort}
           onChange={(next: string) => {
-            saveSettings({ sort: next });
+            chooseSort(next);
           }}
           options={[
             ...SORTS.map((s) => ({ value: s, label: t(`incidents.sort.${s}`) })),
@@ -1062,8 +1073,10 @@ export function IncidentsPage() {
                 ? spec.sortField
                 : one?.order === 'descend'
                   ? `-${spec.sortField}`
-                  : DEFAULT_SORT;
-            saveSettings({ sort: next });
+                  : trash
+                    ? TRASH_SORT
+                    : DEFAULT_SORT;
+            chooseSort(next);
           }}
           onRow={(row) =>
             trash
