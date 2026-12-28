@@ -71,9 +71,11 @@ export function ReceiveGoodsDialog({
   // consumable lines received in THIS delivery count, as on the server (lane C's #1104 note):
   // an asset-only delivery from a mixed order never asks for a site.
   const typed = Form.useWatch('lines', form) as Draft['lines'] | undefined;
-  const needsSite = waiting.some(
-    (line) => line.kind === 'consumable' && (typed?.[line.id]?.quantity ?? open(line)) > 0,
-  );
+  // Before the form has values (its first render) a line counts as its open quantity, as the
+  // form starts; a quantity the person cleared counts as nothing received (lane C's #1137 note).
+  const received = (line: (typeof waiting)[number]): number =>
+    typed === undefined ? open(line) : (typed[line.id]?.quantity ?? 0);
+  const needsSite = waiting.some((line) => line.kind === 'consumable' && received(line) > 0);
   const initial: Draft = {
     lines: Object.fromEntries(waiting.map((l) => [l.id, { quantity: open(l), serials: '' }])),
     site_id: order.deliver_site_id ?? null,

@@ -773,7 +773,8 @@ describe('The order page looks finished (VMQA-61) and warns before receiving (VM
     // None of the cables this time: only the laptops come in.
     const cables = within(dialog).getAllByTestId('purchase-order-receive-quantity')[1];
     if (cables === undefined) throw new Error('the cables line has no quantity input');
-    fireEvent.change(cables, { target: { value: '0' } });
+    // Cleared, not typed as 0 (lane C's #1137 note): still none of the cables this time.
+    fireEvent.change(cables, { target: { value: '' } });
     fireEvent.click(screen.getByTestId('purchase-order-receive-save'));
     await waitFor(() => {
       expect(
