@@ -808,6 +808,8 @@ export const ar: LabelResource = {
   'errors.field.idp_groups_saml_unsupported':
     'متابعة المجموعات تعمل مع إعدادات OpenID Connect فقط حاليًا.',
   'errors.field.import_duplicate_in_file': 'القيمة نفسها موجودة في صف سابق (الصف {{row}}).',
+  'errors.field.import_installation_needs_device':
+    'اختر الأصل المثبت عليه هذا البرنامج. صف البرنامج لا ينشئ أصلًا أبدًا.',
   'errors.field.import_merge_target_needed': 'اختر السجل الذي يُطبَّق عليه هذا الصف.',
   'errors.field.import_not_mapped': 'اختر عمودًا لهذا الحقل.',
   'errors.field.import_person_needed': 'لا يمكن تشغيل هذا الاستيراد إلا بواسطة شخص.',
@@ -819,6 +821,9 @@ export const ar: LabelResource = {
     'لا يُسمح في العنوان إلا بـ $select و$filter و$top (من 1 إلى 1000) و$orderby و$count. أي شيء آخر، مثل مفتاح أو توقيع، يوضع في بيانات الاعتماد.',
   'errors.field.import_rest_setting_not_for_auth':
     'هذا الإعداد لا ينطبق على طريقة تسجيل الدخول المختارة.',
+  'errors.field.import_review_device_ambiguous': 'أكثر من أصل يحمل هذا الوسم أو الرقم التسلسلي',
+  'errors.field.import_review_device_unknown':
+    'لا يوجد أصل يمكنك رؤيته بهذا الوسم أو الرقم التسلسلي',
   'errors.field.import_review_no_serial': 'لم يُبلَّغ عن رقم تسلسلي',
   'errors.field.import_review_serial_name_conflict':
     'الرقم التسلسلي يطابق أصلًا لكن الاسم يطابق أصلًا آخر',
@@ -835,6 +840,8 @@ export const ar: LabelResource = {
   'errors.field.import_source_url_query_not_allowed':
     'احذف الجزء الذي بعد ?. استخدم بيانات الاعتماد لأي رمز.',
   'errors.field.import_target_unknown': 'لا يمكن استيراد هذا النوع من السجلات هنا.',
+  'errors.field.import_title_cap_reached':
+    'أضاف هذا التشغيل {{max}} عنوان برنامج جديدًا. شغّله مرة أخرى لإضافة البقية.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',

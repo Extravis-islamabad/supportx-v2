@@ -866,6 +866,8 @@ export const ur: LabelResource = {
   'errors.field.idp_groups_saml_unsupported':
     'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
   'errors.field.import_duplicate_in_file': 'یہی قدر پچھلی قطار میں ہے (قطار {{row}})۔',
+  'errors.field.import_installation_needs_device':
+    'وہ اثاثہ منتخب کریں جس پر یہ سافٹ ویئر ہے۔ سافٹ ویئر کی قطار کبھی اثاثہ نہیں بناتی۔',
   'errors.field.import_merge_target_needed': 'وہ ریکارڈ منتخب کریں جس پر یہ قطار لاگو ہو۔',
   'errors.field.import_not_mapped': 'اس فیلڈ کے لیے ایک کالم منتخب کریں۔',
   'errors.field.import_person_needed': 'یہ درآمد صرف کوئی شخص چلا سکتا ہے۔',
@@ -878,6 +880,8 @@ export const ur: LabelResource = {
     'پتے میں صرف $select، $filter، $top (1 سے 1000)، $orderby اور $count ہو سکتے ہیں۔ باقی کچھ بھی، جیسے کلید یا دستخط، اسناد میں جاتا ہے۔',
   'errors.field.import_rest_setting_not_for_auth':
     'یہ ترتیب منتخب سائن ان طریقے پر لاگو نہیں ہوتی۔',
+  'errors.field.import_review_device_ambiguous': 'ایک سے زیادہ اثاثوں کا یہ ٹیگ یا سیریل ہے',
+  'errors.field.import_review_device_unknown': 'اس ٹیگ یا سیریل والا کوئی اثاثہ آپ کو نظر نہیں آتا',
   'errors.field.import_review_no_serial': 'کوئی سیریل نمبر نہیں بتایا گیا',
   'errors.field.import_review_serial_name_conflict':
     'سیریل نمبر ایک اثاثے سے ملتا ہے لیکن نام کسی دوسرے اثاثے سے',
@@ -895,6 +899,8 @@ export const ur: LabelResource = {
   'errors.field.import_source_url_query_not_allowed':
     '? کے بعد والا حصہ ہٹائیں۔ کسی بھی ٹوکن کے لیے اسناد استعمال کریں۔',
   'errors.field.import_target_unknown': 'اس قسم کے ریکارڈ یہاں امپورٹ نہیں کیے جا سکتے۔',
+  'errors.field.import_title_cap_reached':
+    'اس رن نے پہلے ہی {{max}} نئے سافٹ ویئر ٹائٹل شامل کیے۔ باقی شامل کرنے کے لیے اسے دوبارہ چلائیں۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',

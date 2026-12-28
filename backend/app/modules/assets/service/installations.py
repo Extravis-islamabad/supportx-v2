@@ -116,8 +116,12 @@ async def add_installation(  # noqa: PLR0913 - what was installed, where, for wh
     user_id: uuid.UUID | None = None,
     installed_on: date | None = None,
     source: Source = "ui",
+    origin: rules.InstallationSource = rules.InstallationSource.MANUAL,
 ) -> SoftwareInstallation:
-    """A title added by hand to an asset (REQ-SAM-005 AC2: an import never removes it)."""
+    """A title added to an asset: by hand, or by an import (`origin`, BID-002).
+
+    REQ-SAM-005 AC2: an import never removes a manual one.
+    """
     _require(subject, MANAGE)
     problems: list[Problem] = []
     asset = await session.scalar(
@@ -154,7 +158,7 @@ async def add_installation(  # noqa: PLR0913 - what was installed, where, for wh
     row = SoftwareInstallation(
         id=new_id(), tenant_id=_tenant(session), created_by=subject.user_id,
         updated_by=subject.user_id, asset_id=asset_id, title_id=title_id, title_version=version,
-        user_id=user_id, source=rules.InstallationSource.MANUAL.value, installed_on=installed_on,
+        user_id=user_id, source=origin.value, installed_on=installed_on,
     )  # fmt: skip
     session.add(row)
     await session.flush()
@@ -166,6 +170,40 @@ async def add_installation(  # noqa: PLR0913 - what was installed, where, for wh
     )  # fmt: skip
     await _installation_changed(session, row, "created", fields)
     return row
+
+
+async def record_import(  # noqa: PLR0913 - what was found, where and when
+    session: AsyncSession,
+    subject: Subject,
+    *,
+    asset_id: uuid.UUID,
+    title_id: uuid.UUID,
+    title_version: str | None = None,
+    installed_on: date | None = None,
+) -> tuple[uuid.UUID, bool]:
+    """BID-002: a title an import found on an asset; (the installation, whether it is new).
+
+    The same checks as a hand-made one (`add_installation`), with source "import". One already
+    there (by hand or by an earlier import) is left as it is and answered, so a repeated feed
+    changes nothing (REQ-SAM-005 AC2: an import never removes or rewrites a manual one).
+    """
+    version = " ".join((title_version or "").split()) or None
+    held = await session.scalar(
+        select(SoftwareInstallation.id).where(
+            SoftwareInstallation.asset_id == asset_id,
+            SoftwareInstallation.title_id == title_id,
+            func.coalesce(SoftwareInstallation.title_version, "") == (version or ""),
+            SoftwareInstallation.uninstalled_at.is_(None),
+            SoftwareInstallation.deleted_at.is_(None),
+        )
+    )
+    if held is not None:
+        return held, False
+    row = await add_installation(
+        session, subject, asset_id=asset_id, title_id=title_id, title_version=version,
+        installed_on=installed_on, source="import", origin=rules.InstallationSource.IMPORT,
+    )  # fmt: skip
+    return row.id, True
 
 
 async def uninstall(

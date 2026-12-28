@@ -127,6 +127,7 @@ export const ur: LabelResource = {
   'import_source_connector.rest': 'REST API',
   'import_target.assets.asset': 'اثاثے',
   'import_target.assets.consumable': 'استعمال کی اشیاء',
+  'import_target.assets.installation': 'انسٹال شدہ سافٹ ویئر',
   'import_target.assets.vendor': 'وینڈرز',
   'import_target.other': 'دیگر ریکارڈز',
   'nav.admin_import_sources': 'امپورٹ سورسز',

@@ -406,6 +406,110 @@ async def set_suite_members(  # noqa: PLR0913 - the change and its context, expl
     return row
 
 
+async def title_for_import(
+    session: AsyncSession, subject: Subject, *, name: str, manufacturer: str | None
+) -> tuple[SoftwareTitle, bool]:
+    """BID-002: the live title an import names, or a new "unidentified" one; (title, created).
+
+    Matched by name and maker, ignoring case and spacing (the identity's own rule). The maker is
+    a live one by name, or the survivor of a merged one; an unknown maker is created only for an
+    importer who may configure the catalogue, else the title has none (people classify the
+    Unidentified view later). A title added at the same moment by another run is read back.
+    """
+    clean = " ".join(name.split())
+    maker = await _maker_for_import(session, subject, manufacturer)
+    found = await _title_by_identity(session, clean, maker)
+    if found is not None:
+        return found, False
+    values: dict[str, Any] = {"name": clean}
+    if maker is not None:
+        values["manufacturer_id"] = str(maker)
+    try:
+        return await create_title(session, subject, values, source="import"), True
+    except Conflict:
+        again = await _title_by_identity(session, clean, maker)
+        if again is None:
+            raise
+        return again, False
+
+
+async def title_for_import_known(
+    session: AsyncSession, *, name: str, manufacturer: str | None
+) -> uuid.UUID | None:
+    """The live title an import names, never a new one (past a job's cap of new titles)."""
+    clean_maker = " ".join((manufacturer or "").split())
+    maker: uuid.UUID | None = None
+    if clean_maker:
+        row = await session.scalar(
+            select(SoftwareManufacturer)
+            .where(
+                func.lower(SoftwareManufacturer.name) == clean_maker.lower(),
+                SoftwareManufacturer.deleted_at.is_(None),
+            )
+            .order_by(SoftwareManufacturer.merged_into_id.is_not(None), SoftwareManufacturer.id)
+            .limit(1)
+        )
+        if row is None:
+            return None
+        maker = row.merged_into_id or row.id
+    found = await _title_by_identity(session, " ".join(name.split()), maker)
+    return None if found is None else found.id
+
+
+async def _title_by_identity(
+    session: AsyncSession, name: str, maker: uuid.UUID | None
+) -> SoftwareTitle | None:
+    """A live title of this name and maker, one with no version label first."""
+    found: SoftwareTitle | None = await session.scalar(
+        select(SoftwareTitle)
+        .where(
+            func.lower(SoftwareTitle.name) == name.lower(),
+            SoftwareTitle.manufacturer_id.is_(None)
+            if maker is None
+            else SoftwareTitle.manufacturer_id == maker,
+            SoftwareTitle.deleted_at.is_(None),
+        )
+        .order_by(SoftwareTitle.version_label.is_not(None), SoftwareTitle.id)
+        .limit(1)
+    )
+    return found
+
+
+async def _maker_for_import(
+    session: AsyncSession, subject: Subject, name: str | None
+) -> uuid.UUID | None:
+    """The manufacturer an import names: live by name, a merged one's survivor, or a new one."""
+    clean = " ".join((name or "").split())
+    if not clean:
+        return None
+    row = await session.scalar(
+        select(SoftwareManufacturer)
+        .where(
+            func.lower(SoftwareManufacturer.name) == clean.lower(),
+            SoftwareManufacturer.deleted_at.is_(None),
+        )
+        .order_by(SoftwareManufacturer.merged_into_id.is_not(None), SoftwareManufacturer.id)
+        .limit(1)
+    )
+    if row is not None:
+        return row.merged_into_id or row.id
+    if not subject.holds(CONFIGURE):
+        return None
+    try:
+        made = await create_manufacturer(session, subject, {"name": clean})
+    except Conflict:
+        # Another run made it a moment ago: read it back (it is live now).
+        again: uuid.UUID | None = await session.scalar(
+            select(SoftwareManufacturer.id).where(
+                func.lower(SoftwareManufacturer.name) == clean.lower(),
+                SoftwareManufacturer.deleted_at.is_(None),
+                SoftwareManufacturer.merged_into_id.is_(None),
+            )
+        )
+        return again
+    return made.id
+
+
 # --- manufacturers, categories and types ---------------------------------------------------------
 
 

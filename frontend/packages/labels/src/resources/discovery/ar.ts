@@ -124,6 +124,7 @@ export const ar: LabelResource = {
   'import_source_connector.rest': 'واجهة REST',
   'import_target.assets.asset': 'الأصول',
   'import_target.assets.consumable': 'المستهلكات',
+  'import_target.assets.installation': 'البرمجيات المثبتة',
   'import_target.assets.vendor': 'الموردون',
   'import_target.other': 'سجلات أخرى',
   'nav.admin_import_sources': 'مصادر الاستيراد',

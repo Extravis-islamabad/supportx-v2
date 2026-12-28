@@ -125,6 +125,7 @@ export const en = {
   'import_source_connector.rest': 'REST API',
   'import_target.assets.asset': 'Assets',
   'import_target.assets.consumable': 'Consumables',
+  'import_target.assets.installation': 'Installed software',
   'import_target.assets.vendor': 'Vendors',
   'import_target.other': 'Other records',
   'nav.admin_import_sources': 'Import sources',

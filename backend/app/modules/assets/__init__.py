@@ -56,6 +56,7 @@ from app.modules.assets.service import (
     erasure_mentions,
     goods_receiving,
     import_target,
+    installation_import,
     licence_notifications,
     licence_receiving,
     licences,
@@ -215,6 +216,8 @@ projection.register()  # assets joinable in other modules' reports (ADR-056)
 access_criteria.register()  # what fine-grained access rules may narrow assets to (ADR-053)
 # Assets, consumables and vendors on the shared import core (ADR-061 §9, target-first).
 import_target.register()
+# BID-002: installed software from imports and discovery sources.
+installation_import.register()
 
 
 async def _startup(app: FastAPI) -> None:

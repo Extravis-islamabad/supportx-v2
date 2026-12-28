@@ -868,6 +868,8 @@ export const en = {
   'errors.field.idp_groups_saml_unsupported':
     'Following groups works with OpenID Connect set-ups only for now.',
   'errors.field.import_duplicate_in_file': 'The same value is on an earlier row (row {{row}}).',
+  'errors.field.import_installation_needs_device':
+    'Choose the asset this software is on. A software row never makes an asset.',
   'errors.field.import_merge_target_needed': 'Choose the record to apply this row to.',
   'errors.field.import_not_mapped': 'Choose a column for this field.',
   'errors.field.import_person_needed': 'Only a person can run this import.',
@@ -880,6 +882,8 @@ export const en = {
     'Only $select, $filter, $top (1 to 1000), $orderby and $count may be in the address. Anything else, such as a key or signature, goes in the credential.',
   'errors.field.import_rest_setting_not_for_auth':
     "This setting doesn't apply to the chosen sign-in method.",
+  'errors.field.import_review_device_ambiguous': 'More than one asset has this tag or serial',
+  'errors.field.import_review_device_unknown': 'No asset you can see has this tag or serial',
   'errors.field.import_review_no_serial': 'No serial number reported',
   'errors.field.import_review_serial_name_conflict':
     'The serial matches one asset but the name matches another',
@@ -897,6 +901,8 @@ export const en = {
   'errors.field.import_source_url_query_not_allowed':
     'Remove the part after ?. Use the credential for any token.',
   'errors.field.import_target_unknown': "This kind of record can't be imported here.",
+  'errors.field.import_title_cap_reached':
+    'This run already added {{max}} new software titles. Run it again to add the rest.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
