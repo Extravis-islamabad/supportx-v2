@@ -221,7 +221,7 @@ export const ar: LabelResource = {
   'ldap_directories.security': 'الحماية',
   'ldap_directories.site_from': 'سمة الموقع',
   'ldap_directories.sync': 'مزامنة الدليل',
-  'ldap_directories.sync_failed': 'متعثّرة',
+  'ldap_directories.sync_failed': 'تفشل',
   'ldap_directories.sync_never': 'لم تتم القراءة بعد',
   'ldap_directories.title': 'AD/LDAP',
   'ldap_directories.user_filter': 'من يُنقل (اختياري)',

@@ -35,7 +35,7 @@ from app.modules.integrations.domain.ldap import from_keycloak
 from app.modules.integrations.infra.graph_directory import DirectoryUnavailableError
 from app.modules.integrations.infra.models import DirectoryConnector, DirectoryPersonLink
 from app.modules.integrations.service import identities
-from app.modules.integrations.service.directories import _announce
+from app.modules.integrations.service.directories import announce_directory
 from app.modules.integrations.service.directory_sync import (
     CONNECTOR_KIND,
     _Config,
@@ -175,7 +175,7 @@ async def _record_change(
                 object_id=row.id,
                 details={"source": "ldap"},
             )
-        await _announce(session, row, "synced")
+        await announce_directory(session, row, "synced")
 
 
 async def ldap_people_schedule(database: Database, settings: Settings) -> None:

@@ -44,9 +44,9 @@ from app.modules.integrations.service import secrets
 from app.modules.integrations.service.directories import (
     DirectoryRepository,
     DirectoryView,
-    _announce,
     _ring,
     _view,
+    announce_directory,
 )
 from app.modules.integrations.service.directory_sync import CONNECTOR_KIND
 from app.modules.licensing import Feature, require_feature
@@ -226,7 +226,7 @@ async def create_ldap_directory(  # noqa: PLR0913 - the tenant, the installation
         value=bind_password,
     )
     await session.flush()
-    await _announce(session, row, "added")
+    await announce_directory(session, row, "added")
     return await _view(session, row)
 
 
@@ -267,7 +267,7 @@ async def update_ldap_directory(  # noqa: PLR0913 - the record, the version and 
             value=bind_password,
         )
     await session.flush()
-    await _announce(session, row, "changed")
+    await announce_directory(session, row, "changed")
     return await _view(session, row)
 
 
@@ -286,7 +286,7 @@ async def remove_ldap_directory(
         )
     )
     await release_from_directory(session, people)
-    await _announce(session, row, "removed")
+    await announce_directory(session, row, "removed")
 
 
 async def last_run_error(session: AsyncSession, directory_id: uuid.UUID) -> str | None:
@@ -388,7 +388,7 @@ async def _apply(session: AsyncSession, settings: Settings, row: DirectoryConnec
         reason_code=error,
     )
     await session.flush()
-    await _announce(session, row, "synced")
+    await announce_directory(session, row, "synced")
     return "failed" if error else "applied"
 
 
