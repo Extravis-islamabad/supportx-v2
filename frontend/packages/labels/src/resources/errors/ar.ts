@@ -1931,7 +1931,7 @@ export const ar: LabelResource = {
     'يحتفظ التغيير القياسي بخطته كما اعتُمدت. تعديلها يجعله تغييرًا عاديًا يحتاج إلى موافقة عادية.',
   'errors.status_not_found': 'هذه الحالة لم تعد موجودة.',
   'errors.stock_draft_no_requester': 'لم يعد أي من الأشخاص في قاعدة المخزون نشطًا.',
-  'errors.stock_draft_quantity_out_of_range': 'يجب أن تكون الكمية المطلوبة بين 1 و1,000,000.',
+  'errors.stock_draft_quantity_out_of_range': 'يجب أن تكون الكمية المطلوبة بين 1 ومليون.',
   'errors.storage_not_configured': 'لم يُعدّ تخزين الملفات لهذا التثبيت.',
   'errors.storage_quota_exceeded':
     'مساحة تخزين الملفات لمؤسستك ممتلئة ({{used_gb}} من {{limit_gb}} غيغابايت).',

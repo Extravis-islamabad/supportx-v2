@@ -423,7 +423,7 @@ export const ur: LabelResource = {
   'purchase_order.section.order': 'آرڈر',
   'purchase_order.section.received': 'وصول شدہ',
   'purchase_order.section.totals': 'مجموعے',
-  'purchase_order.stock_draft_item': 'استعمال کی شے',
+  'purchase_order.stock_draft_item': 'قابلِ صرف شے',
   'purchase_order.stock_draft_title': 'دوبارہ اسٹاک: {{site}} پر {{item}}',
   'purchase_order.stock_draft_title_no_site': 'دوبارہ اسٹاک: {{item}}',
   'purchase_order.tax_at': 'سیلز ٹیکس ({{rate}}%)',
@@ -467,7 +467,7 @@ export const ur: LabelResource = {
   'stock_draft_reason.stock_draft_not_licensed':
     'خریداری آرڈر کا مسودہ نہیں بنا: خریداری آپ کے پلان میں شامل نہیں۔',
   'stock_draft_reason.stock_draft_quantity_out_of_range':
-    'خریداری آرڈر کا مسودہ نہیں بنا: آرڈر کی مقدار 1 اور 1,000,000 کے درمیان ہونی چاہیے۔',
+    'خریداری آرڈر کا مسودہ نہیں بنا: آرڈر کی مقدار 1 اور 10 لاکھ کے درمیان ہونی چاہیے۔',
   'vendor.kind': 'وینڈر',
   'vendor.no_assets': 'اس وینڈر سے کوئی اثاثہ نہیں۔',
   'vendor.no_contracts': 'اس وینڈر کے ساتھ کوئی معاہدہ نہیں۔',

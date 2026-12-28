@@ -2066,7 +2066,7 @@ export const ur: LabelResource = {
     'معیاری تبدیلی اپنا منصوبہ منظور شدہ حالت میں رکھتی ہے۔ اسے بدلنے سے یہ عام تبدیلی بن جائے گی، جسے عام منظوری درکار ہے۔',
   'errors.status_not_found': 'یہ حالت اب موجود نہیں۔',
   'errors.stock_draft_no_requester': 'اسٹاک کے اصول کا کوئی فرد اب فعال نہیں۔',
-  'errors.stock_draft_quantity_out_of_range': 'آرڈر کی مقدار 1 اور 1,000,000 کے درمیان ہونی چاہیے۔',
+  'errors.stock_draft_quantity_out_of_range': 'آرڈر کی مقدار 1 اور 10 لاکھ کے درمیان ہونی چاہیے۔',
   'errors.storage_not_configured': 'اس تنصیب کے لیے فائل اسٹوریج ترتیب نہیں دی گئی۔',
   'errors.storage_quota_exceeded':
     'آپ کی تنظیم کا فائل اسٹوریج بھر گیا ہے ({{used_gb}} از {{limit_gb}} GB)۔',
