@@ -273,6 +273,27 @@ async def delete_title(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+class SuiteMemberOut(BaseModel):
+    """A suite's member title, named (BID-045)."""
+
+    id: uuid.UUID
+    name: str
+    version_label: str | None
+
+
+@router.get(
+    "/titles/{title_id}/members",
+    summary="A suite's member titles",
+    responses={404: WRITE[404]},
+)
+async def get_members(
+    title_id: uuid.UUID, session: TenantSession, subject: View
+) -> list[SuiteMemberOut]:
+    """The suite's live members by name; a title that isn't a suite has none (BID-045)."""
+    rows = await service.suite_members(session, subject, title_id)
+    return [SuiteMemberOut(id=r.id, name=r.name, version_label=r.version_label) for r in rows]
+
+
 @router.put(
     "/titles/{title_id}/members",
     summary="Set a suite's member titles",

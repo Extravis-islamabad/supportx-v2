@@ -19,6 +19,7 @@ export const softwareKeys = {
   all: ['software'] as const,
   titles: (view: SoftwareTitleView, q: string) => ['software', 'titles', view, q] as const,
   title: (id: string) => ['software', 'title', id] as const,
+  members: (id: string) => ['software', 'members', id] as const,
   manufacturers: ['software', 'manufacturers'] as const,
   categories: ['software', 'categories'] as const,
   types: ['software', 'types'] as const,
@@ -46,6 +47,20 @@ export function useSoftwareTitles(view: SoftwareTitleView, q: string, enabled = 
     initialPageParam: null as string | null,
     getNextPageParam: (page) => (page.has_more ? page.next_cursor : null),
     enabled,
+  });
+}
+
+/** BID-045: a suite's member titles, by name (under `software`, so a catalogue event refetches). */
+export function useSuiteMembers(id: string | undefined) {
+  return useQuery({
+    queryKey: softwareKeys.members(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/software/titles/{title_id}/members', {
+          params: { path: { title_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined && id !== '',
   });
 }
 

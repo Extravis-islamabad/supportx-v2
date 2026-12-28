@@ -285,6 +285,22 @@ async def test_a_suite_holds_titles_but_never_another_suite(world: World) -> Non
     )
     assert done.status_code == 200, done.text
     assert done.json()["version"] == suite["version"] + 1
+    # BID-045: the members read back by name; a title that isn't a suite has none.
+    read = await world.call("GET", f"{BASE}/titles/{suite['id']}/members", a, a.admin)
+    assert read.status_code == 200, read.text
+    assert [(m["id"], m["name"]) for m in read.json()] == [(member["id"], member["name"])]
+    plain = await world.call("GET", f"{BASE}/titles/{member['id']}/members", a, a.admin)
+    assert plain.json() == []
+    # A member in the trash drops out of the list; another tenant can't read the suite.
+    gone = await world.call(
+        "DELETE", f"{BASE}/titles/{member['id']}", a, a.admin, headers=_match(member["version"])
+    )
+    assert gone.status_code == 204, gone.text
+    assert (
+        await world.call("GET", f"{BASE}/titles/{suite['id']}/members", a, a.admin)
+    ).json() == []
+    other = await world.call("GET", f"{BASE}/titles/{suite['id']}/members", world.b, world.b.admin)
+    assert other.status_code == 404, other.text
 
 
 async def test_views_and_search_take_the_text_literally(world: World) -> None:

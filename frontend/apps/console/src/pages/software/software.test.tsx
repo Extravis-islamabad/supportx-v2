@@ -130,6 +130,43 @@ describe('console: software catalogue', () => {
     });
   });
 
+  it('BID-045: a suite shows its members by name and replaces them with If-Match', async () => {
+    const suite = {
+      ...title,
+      id: '01900000-0000-7000-8000-0000000d0009',
+      name: 'Office',
+      is_suite: true,
+    };
+    const word = {
+      id: '01900000-0000-7000-8000-0000000d0010',
+      name: 'Word',
+      version_label: '2021',
+    };
+    window.history.pushState({}, '', '/software');
+    const fake = softwareApi({
+      'GET /api/v1/software/titles': { body: page([suite, title]) },
+      [`GET /api/v1/software/titles/${suite.id}/members`]: { body: [word] },
+      [`PUT /api/v1/software/titles/${suite.id}/members`]: { body: { ...suite, version: 3 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await openTitles();
+    expect(screen.queryByTestId(`software-members-${title.id}`)).toBeNull(); // not a suite
+    fireEvent.click(await screen.findByTestId(`software-members-${suite.id}`));
+    const dialog = await screen.findByTestId('suite-members');
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('Word 2021');
+    });
+    expect(dialog.textContent).not.toContain(word.id);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(fake.find('PUT', `/api/v1/software/titles/${suite.id}/members`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PUT', `/api/v1/software/titles/${suite.id}/members`);
+    expect(sent?.headers.get('If-Match')).toBe('"2"');
+    expect(sent?.body).toEqual({ member_ids: [word.id] });
+  });
+
   it('adds a title with an Idempotency-Key', async () => {
     window.history.pushState({}, '', '/software');
     const fake = softwareApi({ 'POST /api/v1/software/titles': { status: 201, body: title } });

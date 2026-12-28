@@ -1216,6 +1216,13 @@ export const ur: LabelResource = {
   'software.licences.revealed_title': 'لائسنس کیز',
   'software.licences.show_all': 'تمام لائسنس دکھائیں',
   'software.licences.unlimited': 'لامحدود',
+  'software.members.failed': 'اراکین محفوظ نہیں ہو سکے۔',
+  'software.members.help':
+    'وہ ٹائٹلز جو اس سوٹ میں شامل ہیں۔ سوٹ کی انسٹالیشن ہر ایک کے لیے گنی جاتی ہے۔',
+  'software.members.label': 'رکن ٹائٹلز',
+  'software.members.none': 'اس سوٹ میں ابھی کوئی رکن ٹائٹل نہیں۔',
+  'software.members.open': 'اراکین',
+  'software.members.title': '{{name}} میں ٹائٹلز',
   'software.merge': 'ضم کریں',
   'software.merge_help':
     'اس کے سافٹ ویئر آپ کے منتخب کردہ تیار کنندہ میں تاریخ سمیت منتقل ہو جائیں گے۔ اسے واپس نہیں کیا جا سکتا۔',

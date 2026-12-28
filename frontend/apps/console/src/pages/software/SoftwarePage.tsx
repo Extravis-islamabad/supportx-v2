@@ -49,6 +49,7 @@ import { useAssetSaveProblems } from '../assets/problems';
 import { ComplianceTab } from './ComplianceTab';
 import { InstallationsTab } from './InstallationsTab';
 import { LicencesTab } from './LicencesTab';
+import { SuiteMembers } from './SuiteMembers';
 
 const VIEWS: SoftwareTitleView[] = ['all', 'suites', 'unidentified', 'prohibited'];
 const MEANINGS = ['managed', 'prohibited', 'freeware', 'shareware', 'excluded', 'unidentified'];
@@ -189,6 +190,7 @@ function Titles() {
   }>();
   const canManage = access.can('software.manage');
   const seesCost = access.can('assets.view_financials');
+  const [membersOf, setMembersOf] = useState<SoftwareTitle>();
   const live = (manufacturers.data ?? []).filter((m) => m.merged_into_id == null);
   const byManufacturer = new Map((manufacturers.data ?? []).map((m) => [m.id, m]));
   const byCategory = new Map((categories.data ?? []).map((c) => [c.id, c]));
@@ -299,6 +301,19 @@ function Titles() {
                   <CellText title={title.name}>{title.name}</CellText>
                 )}
                 {title.is_suite && <ToneTag tone="default">{t('software.suite')}</ToneTag>}
+                {/* BID-045: a suite's members, by name; changed with software.manage. */}
+                {title.is_suite && (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => {
+                      setMembersOf(title);
+                    }}
+                    data-testid={`software-members-${title.id}`}
+                  >
+                    {t('software.members.open')}
+                  </Button>
+                )}
               </Flex>
             ),
           },
@@ -356,6 +371,15 @@ function Titles() {
             {t('assets.admin.load_more')}
           </Button>
         </Flex>
+      )}
+      {membersOf !== undefined && (
+        <SuiteMembers
+          suite={membersOf}
+          canManage={canManage}
+          onClose={() => {
+            setMembersOf(undefined);
+          }}
+        />
       )}
       <Modal
         open={editing !== undefined}

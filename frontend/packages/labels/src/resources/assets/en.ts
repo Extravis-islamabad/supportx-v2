@@ -1212,6 +1212,13 @@ export const en = {
   'software.licences.revealed_title': 'Licence keys',
   'software.licences.show_all': 'Show all licences',
   'software.licences.unlimited': 'Unlimited',
+  'software.members.failed': "The members couldn't be saved.",
+  'software.members.help':
+    'The titles this suite includes. An installation of the suite counts for each.',
+  'software.members.label': 'Member titles',
+  'software.members.none': 'This suite has no member titles yet.',
+  'software.members.open': 'Members',
+  'software.members.title': 'Titles in {{name}}',
   'software.merge': 'Merge',
   'software.merge_help':
     'Its software titles move to the manufacturer you choose, with history. This cannot be undone.',

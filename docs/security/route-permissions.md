@@ -1767,6 +1767,7 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/software/titles/{title_id}` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | POST | `/api/v1/software/titles/{title_id}/auto-allocate` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/titles/{title_id}/compliance` | `software.view` | software.view: all | `assets` (module, permission) |
+| GET | `/api/v1/software/titles/{title_id}/members` | `software.view` | software.view: all | `assets` (module, permission) |
 | PUT | `/api/v1/software/titles/{title_id}/members` | `software.manage` | software.manage: all | `assets` (module, permission) |
 | GET | `/api/v1/software/types` | `software.view` | software.view: all | `assets` (module, permission) |
 | POST | `/api/v1/software/types` | `software.configure` | software.configure: all | `assets` (module, permission) |

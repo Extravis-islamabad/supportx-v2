@@ -1304,6 +1304,12 @@ export const ar: LabelResource = {
   'software.licences.revealed_title': 'مفاتيح الترخيص',
   'software.licences.show_all': 'عرض كل التراخيص',
   'software.licences.unlimited': 'غير محدود',
+  'software.members.failed': 'تعذّر حفظ الأعضاء.',
+  'software.members.help': 'العناوين التي تتضمنها هذه الحزمة. يُحتسب تثبيت الحزمة لكل منها.',
+  'software.members.label': 'العناوين الأعضاء',
+  'software.members.none': 'لا تتضمن هذه الحزمة أي عناوين بعد.',
+  'software.members.open': 'الأعضاء',
+  'software.members.title': 'العناوين في {{name}}',
   'software.merge': 'دمج',
   'software.merge_help':
     'تنتقل برامجها إلى الشركة المصنّعة التي تختارها مع سجلّ التغييرات. لا يمكن التراجع عن ذلك.',

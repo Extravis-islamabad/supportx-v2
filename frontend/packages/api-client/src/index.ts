@@ -2123,6 +2123,7 @@ export {
   useSoftwareChange,
   useSoftwareManufacturers,
   useSoftwareTitle,
+  useSuiteMembers,
   useSoftwareTitles,
   useSoftwareTypes,
   type SoftwareCategory,

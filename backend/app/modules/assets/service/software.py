@@ -406,6 +406,22 @@ async def set_suite_members(  # noqa: PLR0913 - the change and its context, expl
     return row
 
 
+async def suite_members(
+    session: AsyncSession, subject: Subject, suite_id: uuid.UUID
+) -> list[SoftwareTitle]:
+    """A suite's live member titles, by name (BID-045: the members on screen)."""
+    row = await title(session, subject, suite_id)
+    if not row.is_suite:
+        return []
+    found = await session.scalars(
+        select(SoftwareTitle)
+        .join(SoftwareSuiteMember, SoftwareSuiteMember.member_id == SoftwareTitle.id)
+        .where(SoftwareSuiteMember.suite_id == row.id, SoftwareTitle.deleted_at.is_(None))
+        .order_by(SoftwareTitle.name, SoftwareTitle.id)
+    )
+    return list(found)
+
+
 # --- manufacturers, categories and types ---------------------------------------------------------
 
 
