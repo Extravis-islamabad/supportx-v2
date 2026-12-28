@@ -39,3 +39,11 @@ def test_an_action_missing_from_the_catalogue_never_loses_the_entry() -> None:
         "approval.decided",
         {"subject_kind": "x", "kind_action": "nothing.registered"},
     )
+
+
+def test_an_own_side_refusal_is_a_policy_refusal() -> None:
+    """Lane C's #1136 review: `approval_own_side` reads as refused (and counts toward the probing
+    alert, as every policy refusal does), never as a failure, for money and other kinds alike."""
+    from app.modules.audit.service.recording import REFUSED_CODES  # noqa: PLC0415 - the one constant
+
+    assert "approval_own_side" in REFUSED_CODES

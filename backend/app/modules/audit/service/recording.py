@@ -564,8 +564,18 @@ async def _read_logged_since(
 
 # --- refused and failed attempts (REQ-AUD-005) ---------------------------------------------------
 
+# Policy refusals (outcome refused, and counted toward the probing alert): the right is missing,
+# or the request's own side may not decide it (ADR-060 §5, `approval_own_side`, lane C's #1136
+# review: a refusal of money policy, never a failure). Anything else refused is `failed`.
 REFUSED_CODES = frozenset(
-    {"permission_denied", "entitlement_required", "read_only_mode", "not_entitled", "not_found"}
+    {
+        "permission_denied",
+        "entitlement_required",
+        "read_only_mode",
+        "not_entitled",
+        "not_found",
+        "approval_own_side",
+    }
 )
 
 
