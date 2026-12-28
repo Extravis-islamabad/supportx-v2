@@ -12,9 +12,13 @@ from typing import Any
 
 from tests.db import test_incidents_api
 from tests.db.test_cmdb_relationships import _given
+from tests.db.test_contracts_api import _add as _add_contract
+from tests.db.test_contracts_api import _grant, _vendor
+from tests.db.test_contracts_api import _type as _contract_type
 from tests.db.test_drafts_api import with_key_ring
 from tests.db.test_incidents_api import World, problem
 from tests.db.test_software_licences_api import BASE, KEY, _licence, _match, _title, _types
+from tests.db.test_users_api import seed_users
 
 world = test_incidents_api.world  # the incident world fixture, reused
 
@@ -154,3 +158,43 @@ async def test_only_software_managers_see_the_trash_and_another_tenant_sees_noth
         "POST", f"{BASE}/licences/{made.json()['id']}/restore", b, b.admin, headers=_match(0)
     )
     assert crossed.status_code == 404, crossed.text
+
+
+async def test_the_list_names_the_owner_and_restricts_the_contract(world: World) -> None:
+    """BID-046: the form's owner reads by name; a reader without contracts.view gets
+    "restricted" for the contract, never its number, name or ID.
+    """
+    a = world.a
+    vendor = await _vendor(world, a)
+    contract = (
+        await _add_contract(world, a, vendor=vendor, type_id=await _contract_type(world, a))
+    ).json()
+    title = await _title(world, a)
+    volume = (await _types(world, a))["volume"]
+    made = await _licence(
+        world, a, title_id=title["id"], licence_type_id=volume["id"], quantity=1,
+        owner_id=str(a.tech_a), contract_id=contract["id"], org_wide=True,
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+
+    async def row_for(user: uuid.UUID) -> dict[str, Any]:
+        listed = await world.call(
+            "GET", f"{BASE}/licences", a, user, params={"title_id": title["id"]}
+        )
+        assert listed.status_code == 200, listed.text
+        [row] = listed.json()["items"]
+        found: dict[str, Any] = row
+        return found
+
+    seen = await row_for(a.admin)
+    assert seen["owner_name"]  # a name, never the ID
+    assert seen["owner_name"] != str(a.tech_a)
+    assert seen["contract_restricted"] is False
+    assert contract["display_id"] in seen["contract_name"]
+    (reader,) = await seed_users(
+        world.db, a.tenant, [{"user_type": "technician", "display_name": "Holding reader",
+                              "email": f"holding.reader.{uuid.uuid4().hex[:8]}@example.test"}],
+    )  # fmt: skip
+    await _grant(world, reader, ["software.view"])
+    narrow = await row_for(reader)
+    assert (narrow["contract_name"], narrow["contract_restricted"]) == (None, True)

@@ -49,7 +49,7 @@ from app.modules.assets.infra.models import (
 )
 from app.modules.assets.service.assets import VIEW_FINANCIALS, _refuse, _require, _tenant
 from app.modules.assets.service.software import CONFIGURE, MANAGE, VIEW
-from app.modules.identity_access import Subject, active_user_ids
+from app.modules.identity_access import Subject, active_user_ids, user_names
 from app.modules.organization import cost_centre_problem, existing_departments, existing_unit_ids
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.clock import system_clock
@@ -895,6 +895,11 @@ class LicenceNames:
     vendor_restricted: bool = False
     purchase_order_display_id: str | None = None
     po_restricted: bool = False
+    # BID-046: the owner's name (identity's own masking, D-180) and the contract's reference
+    # through procurement's port: restricted without contracts.view, never its name or ID then.
+    owner: str | None = None
+    contract: str | None = None
+    contract_restricted: bool = False
 
 
 async def licence_names(
@@ -931,9 +936,14 @@ async def licence_names(
         subject,
         [r.purchase_order_line_id for r in rows if r.purchase_order_line_id is not None],
     )
+    owners = await user_names(session, [str(r.owner_id) for r in rows if r.owner_id is not None])
+    contracts = await procurement.contract_refs(
+        session, subject, [r.contract_id for r in rows if r.contract_id is not None]
+    )
     found: dict[uuid.UUID, LicenceNames] = {}
     for row in rows:
         title = titles.get(row.title_id)
+        ref = None if row.contract_id is None else contracts.get(row.contract_id)
         line = None if row.purchase_order_line_id is None else lines.get(row.purchase_order_line_id)
         found[row.id] = LicenceNames(
             title=None if title is None else title[0],
@@ -945,8 +955,16 @@ async def licence_names(
                 None if line is None or line.restricted else line.purchase_order_display_id
             ),
             po_restricted=line is not None and line.restricted,
+            owner=None if row.owner_id is None else owners.get(str(row.owner_id)),
+            contract=None if ref is None or ref.restricted or ref.gone else _contract_text(ref),
+            contract_restricted=ref is not None and ref.restricted,
         )
     return found
+
+
+def _contract_text(ref: procurement.ContractRef) -> str:
+    """A contract as a licence shows it: its number and name."""
+    return " · ".join(part for part in (ref.display_id, ref.name) if part)
 
 
 async def _licence_changed(

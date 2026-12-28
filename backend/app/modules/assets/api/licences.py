@@ -336,6 +336,10 @@ class SoftwareLicenceListItem(SoftwareLicenceOut):
     vendor_restricted: bool
     purchase_order_display_id: str | None
     purchase_order_restricted: bool
+    # BID-046: who owns it, and its contract (restricted: the reader may not see contracts).
+    owner_name: str | None = None
+    contract_name: str | None = None
+    contract_restricted: bool = False
 
     @classmethod
     def named(
@@ -354,6 +358,9 @@ class SoftwareLicenceListItem(SoftwareLicenceOut):
             vendor_restricted=found.vendor_restricted,
             purchase_order_display_id=found.purchase_order_display_id,
             purchase_order_restricted=found.po_restricted,
+            owner_name=found.owner,
+            contract_name=found.contract,
+            contract_restricted=found.contract_restricted,
         )
         out._cost_withheld = not cost
         return out

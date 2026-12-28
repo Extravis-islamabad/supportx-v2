@@ -66,6 +66,7 @@ const office: SoftwareLicenceRow = {
   vendor_restricted: false,
   purchase_order_display_id: 'PO-2026-0098',
   purchase_order_restricted: false,
+  contract_restricted: false,
 };
 const hidden: SoftwareLicenceRow = {
   ...base,
@@ -79,6 +80,7 @@ const hidden: SoftwareLicenceRow = {
   vendor_restricted: true,
   purchase_order_display_id: null,
   purchase_order_restricted: true,
+  contract_restricted: false,
 };
 const page = <T,>(items: T[]) => ({
   items,
@@ -162,6 +164,38 @@ describe('console: software licences', () => {
   });
 
   // DIBPL Annexure B item 24: a licence holds its agreement and terms.
+  it('BID-046: the form shows the owner by name and saves the whole organisation', async () => {
+    window.history.pushState({}, '', '/software');
+    const owned = {
+      ...office,
+      owner_id: '01900000-0000-7000-8000-0000000000aa',
+      owner_name: 'Sadia Pervez',
+      org_wide: false,
+      site_id: '01900000-0000-7000-8000-0000000000bb',
+      contract_id: '01900000-0000-7000-8000-0000000000cc',
+      contract_name: null,
+      contract_restricted: true,
+    };
+    const fake = licencesApi({
+      'GET /api/v1/software/licences': { body: page([owned]) },
+      [`PATCH /api/v1/software/licences/${office.id}`]: { body: { ...owned, version: 9 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    const dialog = await screen.findByTestId('licence-dialog');
+    expect(dialog.textContent).toContain('Sadia Pervez');
+    expect(dialog.textContent).toContain('Expiry reminders go to the owner.');
+    expect(dialog.textContent).not.toContain(owned.owner_id);
+    fireEvent.click(within(dialog).getByTestId('licence-org-wide'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/software/licences/${office.id}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/software/licences/${office.id}`);
+    expect(sent?.body).toMatchObject({ org_wide: true, site_id: null });
+  });
+
   it('BID-046: the trash lists trashed licences and restores one', async () => {
     window.history.pushState({}, '', '/software');
     const fake = licencesApi({

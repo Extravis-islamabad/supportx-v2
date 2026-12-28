@@ -50,6 +50,7 @@ import {
 
 import { Problems } from '../admin/incidents/shared';
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
+import { LicenceHolding } from './LicenceHolding';
 import { useAssetSaveProblems } from '../assets/problems';
 
 import { LicenceDocuments } from './LicenceDocuments';
@@ -73,7 +74,7 @@ function useLicenceTypeName() {
         : (type.name ?? '');
 }
 
-interface Draft {
+export interface Draft {
   title_id: string | null;
   licence_type_id: string | null;
   kind: 'standard' | 'upgrade';
@@ -90,6 +91,12 @@ interface Draft {
   order_id: string | null;
   purchase_order_line_id: string | null;
   cost_centre_id: string | null;
+  /** BID-046: who owns it (reminders go to them), where it is held, and its contract. */
+  owner_id: string | null;
+  department_id: string | null;
+  site_id: string | null;
+  org_wide: boolean;
+  contract_id: string | null;
   description: string;
 }
 
@@ -113,6 +120,11 @@ const draftOf = (row: SoftwareLicenceRow | null): Draft => ({
   order_id: row?.purchase_order_id ?? null,
   purchase_order_line_id: row?.purchase_order_line_id ?? null,
   cost_centre_id: row?.cost_centre_id ?? null,
+  owner_id: row?.owner_id ?? null,
+  department_id: row?.department_id ?? null,
+  site_id: row?.site_id ?? null,
+  org_wide: row?.org_wide ?? false,
+  contract_id: row?.contract_id ?? null,
   description: row?.description ?? '',
 });
 
@@ -547,6 +559,11 @@ function LicenceDialog({
       renewal_months: draft.renewal === 'custom' ? draft.renewal_months : null,
       purchase_order_line_id: draft.purchase_order_line_id,
       cost_centre_id: draft.cost_centre_id,
+      owner_id: draft.owner_id,
+      department_id: draft.department_id,
+      org_wide: draft.org_wide,
+      site_id: draft.org_wide ? null : draft.site_id,
+      contract_id: draft.contract_id,
       description: blank(draft.description),
       ...(seesCost
         ? {
@@ -783,6 +800,7 @@ function LicenceDialog({
           id="licence-cost-centre"
           testId="licence-cost-centre"
         />
+        <LicenceHolding draft={draft} set={set} row={row} />
         {access.can('purchase_orders.view') && (
           <Flex gap={12} wrap>
             <Form.Item

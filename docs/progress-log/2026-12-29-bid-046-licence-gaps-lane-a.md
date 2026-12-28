@@ -21,3 +21,10 @@ and restores with its seats intact.
 announced, not restorable twice; refused while the title or the type is gone; only software
 managers see the trash or restore; another tenant sees and restores nothing. Vitest: the trash
 view and restore, a refused restore in words, Move to trash with If-Match.
+
+**Step 2: who and where.** The licence form gains a "Who and where" section: Owner (its help says
+expiry reminders go to the owner), Department, Site or "Whole organisation", and Contract. The API
+already took and checked them all. The list carries the owner's name (identity's own masking) and
+the contract's number and name through procurement's port; a reader without `contracts.view`
+gets "restricted", never its name or ID. Tests: DB (the owner by name, the contract restricted for
+a software reader), Vitest (the owner by name, "Whole organisation" saved with no site).

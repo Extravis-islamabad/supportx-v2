@@ -62,6 +62,7 @@ const office: SoftwareLicenceRow = {
   vendor_restricted: false,
   purchase_order_display_id: null,
   purchase_order_restricted: false,
+  contract_restricted: false,
 };
 const page = <T,>(items: T[]) => ({
   items,
