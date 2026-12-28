@@ -187,17 +187,17 @@ class AssetsTarget:
         results: dict[int, RowResult] = {}
         batch: list[tuple[int, dict[str, str]]] = []
         by_serial = self.kind is ImportKind.ASSETS and match is ImportMatch.SERIAL_NUMBER
+        unserialled: list[tuple[int, dict[str, str]]] = []
         for row in rows:
             missing = [key for key in needed if key not in row.values]
-            if by_serial and missing == ["serial_number"]:
+            # A blank serial cell reads as none reported, whether the reader left it out or kept
+            # it empty (BID-007: either way the row may still match by its MAC).
+            blank_serial = by_serial and not (row.values.get("serial_number") or "").strip()
+            if blank_serial and missing in ([], ["serial_number"]):
                 # The column is mapped but this row's cell is empty (the core leaves empty cells
-                # out): no serial reported, a person's call (D-246), not a mapping error.
-                results[row.number] = _review(
-                    row.number,
-                    dict(row.values),
-                    Problem("serial_number", REVIEW_NO_SERIAL),
-                    [],
-                )
+                # out): no serial reported. BID-007: matched by its MAC when exactly one live
+                # asset holds it, else a person's call (D-246), not a mapping error.
+                unserialled.append((row.number, dict(row.values)))
             elif missing:  # the old job refuses such a file at its mapping check
                 problem = Problem(missing[0], NOT_MAPPED)
                 results[row.number] = RowResult(
@@ -205,10 +205,28 @@ class AssetsTarget:
                 )
             else:
                 batch.append((row.number, dict(row.values)))
+        by_mac: list[tuple[int, dict[str, str]]] = []
+        if unserialled:
+            # Unmatched ones join the batch, so the review names their name's and MAC's assets.
+            by_mac, unmatched = await _by_mac(session, unserialled)
+            batch += unmatched
         if batch and by_serial:
             held = await _reviews(session, batch)
             results.update(held)
             batch = [(number, values) for number, values in batch if number not in held]
+        if by_mac:
+            # BID-007: each applied to the one asset holding its MAC, by that asset's tag, as a
+            # reviewer's "link" applies a row (resolve): an update, never a new asset.
+            mac_rules = RowRules(
+                subject=subject,
+                kind=self.kind,
+                mode=ImportMode.UPDATE,
+                match_on=ImportMatch.TAG,
+                dry_run=context.dry_run,
+                lookups=lookups,
+                deadline=time.monotonic() + BATCH_SECONDS,
+            )
+            await _run(session, mac_rules, by_mac, results)
         if batch:
             how = RowRules(
                 subject=subject,
@@ -219,13 +237,7 @@ class AssetsTarget:
                 lookups=lookups,
                 deadline=time.monotonic() + BATCH_SECONDS,
             )
-            tally = Tally(problems=[])
-            used = await apply_rows(session, how, batch, tally)
-            for number, outcome in tally.rows:
-                results[number] = _result(number, outcome)
-            # Rows past the time bound are left to the core's next batch, unread.
-            for number, _ in batch[used:]:
-                results.pop(number, None)
+            await _run(session, how, batch, results)
         return [results[r.number] for r in rows if r.number in results]
 
     async def resolve(  # noqa: PLR0913 - the port's signature
@@ -398,6 +410,61 @@ __all__ = ["TARGETS", "AssetsTarget", "register"]
 
 def _field_error(field: str, code: str) -> FieldError:
     return FieldError(field=f"values.{field}", code=code, message_key=f"errors.field.{code}")
+
+
+async def _run(
+    session: AsyncSession,
+    how: RowRules,
+    batch: Sequence[tuple[int, dict[str, str]]],
+    results: dict[int, RowResult],
+) -> None:
+    """The rows through `apply_rows`, their outcomes into `results`.
+
+    Rows past the time bound are left to the core's next batch, unread.
+    """
+    tally = Tally(problems=[])
+    used = await apply_rows(session, how, batch, tally)
+    for number, outcome in tally.rows:
+        results[number] = _result(number, outcome)
+    for number, _ in batch[used:]:
+        results.pop(number, None)
+
+
+async def _by_mac(
+    session: AsyncSession, rows: Sequence[tuple[int, dict[str, str]]]
+) -> tuple[list[tuple[int, dict[str, str]]], list[tuple[int, dict[str, str]]]]:
+    """BID-007: rows with no serial, matched by MAC when exactly one live asset holds it.
+
+    Matched: the row, without a serial and with the holder's tag, to update that asset (the
+    plan's order: serial, then MAC). The rest (no MAC, a MAC nobody holds, one several live
+    assets hold, or a holder with no tag) go back as they came, for `_reviews` to hold as before
+    (no serial reported, D-246), naming the assets that hold its name or MAC: never a silent
+    re-link (the coordinator's condition).
+    """
+
+    def mac(value: str | None) -> str:
+        return identity.mac_address(value)[0] or ""
+
+    wanted = {mac(values.get("mac_address")) for _, values in rows} - {""}
+    holders: dict[str, list[Any]] = {}
+    if wanted:
+        found = await session.execute(
+            select(Asset.id, Asset.tag, Asset.mac_address).where(
+                Asset.deleted_at.is_(None), Asset.mac_address.in_(wanted)
+            )
+        )
+        for r in found:
+            holders.setdefault(r.mac_address, []).append(r)
+    matched: list[tuple[int, dict[str, str]]] = []
+    unmatched: list[tuple[int, dict[str, str]]] = []
+    for number, values in rows:
+        owners = holders.get(mac(values.get("mac_address")), [])
+        if len(owners) == 1 and owners[0].tag:
+            row_values = {k: v for k, v in values.items() if k not in {"serial_number", "tag"}}
+            matched.append((number, {**row_values, "tag": owners[0].tag}))
+        else:
+            unmatched.append((number, values))
+    return matched, unmatched
 
 
 async def _reviews(

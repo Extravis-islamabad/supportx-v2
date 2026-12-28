@@ -128,6 +128,16 @@ async def _held(world: World, org: Org, run_id: uuid.UUID) -> dict[int, dict[str
     return {row["row_number"]: row for row in got.json()["items"]}
 
 
+async def _versions(world: World, org: Org, *assets: dict[str, Any]) -> dict[str, Any]:
+    rows = await world.sql(
+        "SELECT id, name, serial_number, mac_address, version FROM assets"
+        " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+        org.tenant,
+        [uuid.UUID(x["id"]) for x in assets],
+    )
+    return {str(r["id"]): r for r in rows}
+
+
 async def test_a_serial_and_a_mac_naming_two_assets_go_to_review_never_an_overwrite(
     world: World,
 ) -> None:
@@ -140,35 +150,19 @@ async def test_a_serial_and_a_mac_naming_two_assets_go_to_review_never_an_overwr
     run_id = await _run(
         world,
         a,
-        [
-            # Alpha's serial with Beta's MAC: which device it is, is a person's call.
-            [f"Alpha {p}", product, f"MC-{p}-A", f"02-AA-00-00-{p[:2]}-{p[2:4]}"],
-            # No serial: held as before, and the asset holding its MAC is named.
-            [f"Nameless {p}", product, "", f"02:aa:00:00:{p[:2]}:{p[2:4]}"],
-        ],
+        # Alpha's serial with Beta's MAC: which device it is, is a person's call.
+        [[f"Alpha {p}", product, f"MC-{p}-A", f"02-AA-00-00-{p[:2]}-{p[2:4]}"]],
     )
     held = await _held(world, a, run_id)
-    assert set(held) == {2, 3}  # file rows: the header is 1
-    conflict, no_serial = held[2], held[3]
-    assert conflict["problems"] == [
+    assert set(held) == {2}  # file rows: the header is 1
+    assert held[2]["problems"] == [
         {"field": "mac_address", "code": "import_review_serial_mac_conflict", "params": {}}
     ]
-    assert conflict["review"]["candidates"] == [
+    assert held[2]["review"]["candidates"] == [
         {"role": "serial", "id": alpha["id"], "tag": alpha["tag"]},
         {"role": "mac", "id": beta["id"], "tag": beta["tag"]},
     ]
-    assert [pr["code"] for pr in no_serial["problems"]] == ["import_review_no_serial"]
-    assert {"role": "mac", "id": beta["id"], "tag": beta["tag"]} in no_serial["review"][
-        "candidates"
-    ]
-    # Neither asset was touched: Alpha has no MAC, Beta keeps its own and has no serial.
-    rows = await world.sql(
-        "SELECT id, serial_number, mac_address, version FROM assets"
-        " WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
-        a.tenant,
-        [uuid.UUID(alpha["id"]), uuid.UUID(beta["id"])],
-    )
-    now = {str(r["id"]): r for r in rows}
+    now = await _versions(world, a, alpha, beta)  # neither asset was touched
     assert (now[alpha["id"]]["mac_address"], now[alpha["id"]]["version"]) == (
         None,
         alpha["version"],
@@ -177,3 +171,64 @@ async def test_a_serial_and_a_mac_naming_two_assets_go_to_review_never_an_overwr
         None,
         beta["version"],
     )
+
+
+async def test_no_serial_and_one_asset_holding_the_mac_updates_that_asset(world: World) -> None:
+    """S3, the plan's order (serial, then MAC): a unique MAC finds the asset; never a new one."""
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    product = f"MAC update {p}"
+    await _product(world, a, "laptop", product)
+    held_mac = f"02:bb:00:00:{p[:2]}:{p[2:4]}"
+    # A tag: a MAC match updates its asset by tag, as a reviewer's "link" does (an untagged
+    # holder stays a person's call).
+    gamma = await _asset(world, a, f"Gamma {p}", mac_address=held_mac, tag=f"MACT-{p}")
+    run_id = await _run(world, a, [[f"Gamma renamed {p}", product, "", held_mac.upper()]])
+    assert await _held(world, a, run_id) == {}
+    run = (await world.sql("SELECT * FROM import_runs WHERE id = $1", run_id))[0]
+    assert (run["created_count"], run["updated_count"]) == (0, 1), dict(run)
+    now = (await _versions(world, a, gamma))[gamma["id"]]
+    assert now["name"] == f"Gamma renamed {p}"
+    assert now["version"] == gamma["version"] + 1
+    assert now["serial_number"] is None  # no serial reported: none is set
+
+
+async def test_no_serial_and_a_mac_two_assets_hold_goes_to_review(world: World) -> None:
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    product = f"MAC twice {p}"
+    await _product(world, a, "laptop", product)
+    shared = f"02:cc:00:00:{p[:2]}:{p[2:4]}"
+    one = await _asset(world, a, f"One {p}", mac_address=shared)
+    two = await _asset(world, a, f"Two {p}", mac_address=shared)  # a reused MAC: allowed
+    run_id = await _run(world, a, [[f"Which {p}", product, "", shared]])
+    held = await _held(world, a, run_id)
+    assert [pr["code"] for pr in held[2]["problems"]] == ["import_review_no_serial"]
+    roles = {(c["role"], c["id"]) for c in held[2]["review"]["candidates"]}
+    assert roles == {("mac", one["id"]), ("mac", two["id"])}
+    now = await _versions(world, a, one, two)
+    assert (now[one["id"]]["version"], now[two["id"]]["version"]) == (
+        one["version"],
+        two["version"],
+    )
+
+
+async def test_an_untagged_mac_holder_stays_a_persons_call(world: World) -> None:
+    """S3: the match updates by tag; a holder without one goes to review, never updated."""
+    a = world.a
+    p = uuid.uuid4().hex[:6]
+    product = f"MAC untagged {p}"
+    await _product(world, a, "laptop", product)
+    mac = f"02:dd:00:00:{p[:2]}:{p[2:4]}"
+    holder = await _asset(world, a, f"Untagged {p}", mac_address=mac)
+    await world.sql(
+        "UPDATE assets SET tag = NULL WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(holder["id"]),
+    )
+    run_id = await _run(world, a, [[f"Untagged row {p}", product, "", mac]])
+    held = await _held(world, a, run_id)
+    assert [pr["code"] for pr in held[2]["problems"]] == ["import_review_no_serial"]
+    assert [c["role"] for c in held[2]["review"]["candidates"]] == ["mac"]
+    now = (await _versions(world, a, holder))[holder["id"]]
+    assert now["version"] == holder["version"]
