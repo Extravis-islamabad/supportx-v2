@@ -69,6 +69,7 @@ export const en = {
   'audit.action.asset_consumable.deleted': 'Removed a consumable',
   'audit.action.asset_consumable.received': 'Received stock',
   'audit.action.asset_consumable.returned': 'Took stock back',
+  'audit.action.asset_consumable.transferred': 'Moved stock between sites',
   'audit.action.asset_consumable.updated': 'Changed a consumable',
   'audit.action.asset_cost.created': 'Added a cost to an asset',
   'audit.action.asset_cost.deleted': 'Removed an asset cost',

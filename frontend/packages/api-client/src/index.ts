@@ -1646,6 +1646,7 @@ export {
   useStockRuleActions,
   useStockRules,
   type AssetAdjustmentInput,
+  type AssetTransferInput,
   type AssetAllocationInput,
   type AssetAvailability,
   type AssetBatch,

@@ -310,7 +310,7 @@ class AssetMovementOut(BaseModel):
     consumable_id: uuid.UUID
     stock_id: uuid.UUID
     batch_id: uuid.UUID | None
-    kind: Literal["receive", "allocate", "adjust", "return"]
+    kind: Literal["receive", "allocate", "adjust", "return", "transfer"]
     quantity: Decimal = Field(description="Signed: an allocation is negative.")
     balance_after: Decimal
     happened_on: date
@@ -326,6 +326,9 @@ class AssetMovementOut(BaseModel):
     comment: str | None
     created_at: datetime
     created_by: uuid.UUID | None
+    transfer_id: uuid.UUID | None = Field(
+        default=None, description="BID-032: the transfer this row is half of (out or in)."
+    )
 
 
 async def _visible_for(
@@ -345,7 +348,9 @@ def _movement(row: AssetConsumableMovement, visible: frozenset[uuid.UUID]) -> As
         consumable_id=row.consumable_id,
         stock_id=row.stock_id,
         batch_id=row.batch_id,
-        kind=cast("Literal['receive', 'allocate', 'adjust', 'return']", row.kind),  # 0130's check
+        kind=cast(
+            "Literal['receive', 'allocate', 'adjust', 'return', 'transfer']", row.kind
+        ),  # 0130's check, and 9032's transfer
         quantity=row.quantity,
         balance_after=row.balance_after,
         happened_on=row.happened_on,
@@ -357,6 +362,7 @@ def _movement(row: AssetConsumableMovement, visible: frozenset[uuid.UUID]) -> As
         comment=row.comment,
         created_at=row.created_at,
         created_by=row.created_by,
+        transfer_id=row.transfer_id,
     )
 
 
@@ -409,6 +415,26 @@ class AssetAdjustmentIn(BaseModel):
     change: Annotated[Decimal, Field(description="Signed; never zero.")]
     batch_id: uuid.UUID | None = None
     comment: str = Field(max_length=2000)
+
+
+class AssetTransferIn(BaseModel):
+    """Stock moved from one site's row to another site (BID-032)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stock_id: uuid.UUID = Field(description="The row it leaves (its site).")
+    to_site_id: uuid.UUID = Field(description="The site it goes to.")
+    quantity: Annotated[Decimal, Field(gt=0, description="How much; never more than available.")]
+    batch_id: uuid.UUID | None = Field(default=None, description="The lot, when batch-tracked.")
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+class AssetTransferOut(BaseModel):
+    """Both halves of a transfer: out at the source, in at the destination."""
+
+    transfer_id: uuid.UUID
+    out: AssetMovementOut = Field(description="The row at the source site (negative).")
+    arrived: AssetMovementOut = Field(description="The row at the destination site (positive).")
 
 
 class AssetStockReturnIn(BaseModel):
@@ -536,6 +562,49 @@ async def adjust(
             batch_id=body.batch_id, comment=body.comment,
         )  # fmt: skip
         return Created(body=_movement(line, await _visible_for(session, subject, line)))
+
+    return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+
+@router.post(
+    "/consumables/{consumable_id}/transfers",
+    summary="Move stock to another site",
+    status_code=status.HTTP_201_CREATED,
+    response_model=AssetTransferOut,
+    responses=SHORT,
+    dependencies=[
+        audited(
+            "asset_consumable.transferred", object_type="asset_consumable",
+            object_param="consumable_id",
+        )
+    ],
+)  # fmt: skip
+async def transfer(
+    consumable_id: uuid.UUID,
+    body: AssetTransferIn,
+    session: TenantSession,
+    subject: Manage,
+    idempotency: Idempotency,
+) -> Response:
+    """Idempotency-Key. Never more than is available at the source, never to the same site.
+
+    assets.manage at both sites. A batch-tracked consumable names its lot, which moves too.
+    """
+
+    async def run() -> Created:
+        out, arrived = await consumables.transfer(
+            session, subject, consumable_id, stock_id=body.stock_id,
+            to_site_id=body.to_site_id, quantity=body.quantity, batch_id=body.batch_id,
+            comment=body.comment,
+        )  # fmt: skip
+        assert out.transfer_id is not None  # noqa: S101 - set by transfer()
+        return Created(
+            body=AssetTransferOut(
+                transfer_id=out.transfer_id,
+                out=_movement(out, frozenset()),  # a transfer names no work item
+                arrived=_movement(arrived, frozenset()),
+            )
+        )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
 

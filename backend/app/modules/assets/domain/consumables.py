@@ -16,12 +16,13 @@ from typing import Literal
 
 QUANTITY_MAX = Decimal("99999999999.999")  # NUMERIC(14, 3)
 QUANTITY_PLACES = 3
-MOVEMENT_KINDS = ("receive", "allocate", "adjust", "return")
+# BID-032: "transfer" moves stock between sites, as a pair of rows sharing a transfer_id.
+MOVEMENT_KINDS = ("receive", "allocate", "adjust", "return", "transfer")
 RECIPIENT_KINDS = ("user", "department", "asset")
 LOT_MAX = 120
 COMMENT_MAX = 2000
 
-MovementKind = Literal["receive", "allocate", "adjust", "return"]
+MovementKind = Literal["receive", "allocate", "adjust", "return", "transfer"]
 RecipientKind = Literal["user", "department", "asset"]
 
 

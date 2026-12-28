@@ -567,6 +567,7 @@ export const ar: LabelResource = {
   'errors.field.asset_tag_taken': 'الأصل {{asset}} يحمل هذا الوسم بالفعل.',
   'errors.field.asset_take_back_only': 'لا يمكن اختيار حالة إلا عند استرجاع الأصل.',
   'errors.field.asset_take_back_state_not_allowed': 'اختر حالة في المخزون أو قيد الإصلاح.',
+  'errors.field.asset_transfer_same_site': 'اختر موقعًا غير الموقع الذي يوجد فيه المخزون',
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',

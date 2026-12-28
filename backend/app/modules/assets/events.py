@@ -179,11 +179,11 @@ class ConsumableChanged(DomainEvent):
     changed_fields: list[str]
 
 
-StockMovementKind = Literal["receive", "allocate", "adjust", "return"]
+StockMovementKind = Literal["receive", "allocate", "adjust", "return", "transfer"]
 
 
 class StockMoved(DomainEvent):
-    """Stock of a consumable at a site moved: received, allocated, adjusted or returned.
+    """Stock of a consumable at a site moved: received, allocated, adjusted, returned or moved.
 
     `work_item_id`: the request it was allocated from (REQ-AST-034 AC2), an ID only, so the
     request's side can show it too. No quantities (§8.2): readers ask the API.
@@ -199,6 +199,8 @@ class StockMoved(DomainEvent):
     kind: StockMovementKind
     site_id: uuid.UUID | None = None
     work_item_id: uuid.UUID | None = None
+    # BID-032: a transfer's two moves (out at one site, in at the other) share it. Additive.
+    transfer_id: uuid.UUID | None = None
 
 
 class StockLow(DomainEvent):

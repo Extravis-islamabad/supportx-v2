@@ -805,6 +805,12 @@ class AssetConsumableMovement(Base):
         Index(
             "ix_asset_consumable_movements_recipient", "tenant_id", "recipient_kind", "recipient_id"
         ),
+        Index(  # BID-032 (9032): a transfer's two rows, found together
+            "ix_asset_consumable_movements_transfer",
+            "tenant_id",
+            "transfer_id",
+            postgresql_where=text("transfer_id IS NOT NULL"),
+        ),
         Index(  # 0277: one "receive" movement per receipt line
             "uq_asset_consumable_movements_tenant_receipt",
             "tenant_id",
@@ -840,6 +846,8 @@ class AssetConsumableMovement(Base):
     # 0277: set only on the movement a purchase order receipt line made.
     receipt_key: Mapped[str | None] = mapped_column(String(64))
     purchase_order_line_id: Mapped[uuid.UUID | None] = mapped_column()
+    # BID-032 (9032): the transfer this row is half of (out at one site, in at the other).
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class AssetStockRule(TenantEntity):

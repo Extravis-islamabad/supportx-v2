@@ -750,6 +750,7 @@ async def _record(  # noqa: PLR0913 - one ledger line: what, where, how much, to
     unit_cost: Decimal | None = None,
     comment: str | None = None,
     receipt: Mapping[str, Any] | None = None,
+    transfer_id: uuid.UUID | None = None,
 ) -> AssetConsumableMovement:
     """The ledger line, its event, and what the new balance means for the minimum (035).
 
@@ -763,7 +764,8 @@ async def _record(  # noqa: PLR0913 - one ledger line: what, where, how much, to
         happened_on=happened_on or system_clock.now().date(),
         recipient_kind=None if recipient is None else recipient.kind,
         recipient_id=None if recipient is None else recipient.id,
-        work_item_id=work_item_id, unit_cost=unit_cost, comment=comment, **(receipt or {}),
+        work_item_id=work_item_id, unit_cost=unit_cost, comment=comment, transfer_id=transfer_id,
+        **(receipt or {}),
     )  # fmt: skip
     session.add(line)
     await session.flush()
@@ -771,7 +773,7 @@ async def _record(  # noqa: PLR0913 - one ledger line: what, where, how much, to
         session,
         StockMoved(
             consumable_id=consumable.id, stock_id=stock.id, movement_id=line.id, kind=kind,
-            site_id=stock.site_id, work_item_id=work_item_id,
+            site_id=stock.site_id, work_item_id=work_item_id, transfer_id=transfer_id,
         ),
         aggregate_id=consumable.id,
         aggregate_version=stock.version,
@@ -940,6 +942,126 @@ async def return_stock(  # noqa: PLR0913 - which row, how many, from whom, which
         happened_on=None, batch_id=batch_id, recipient=recipient, work_item_id=work_item_id,
         comment=text_,
     )  # fmt: skip
+
+
+# --- moving stock between sites (BID-032) --------------------------------------------------------
+
+
+async def available_at(
+    session: AsyncSession, stock: AssetConsumableStock, batch: AssetConsumableBatch | None = None
+) -> Decimal:
+    """How much may leave this stock row (or this lot of it) now: the one place that says so.
+
+    Today that is what is on hand: nothing reserves consumable stock (the coordinator,
+    2026-12-29; bookings hold whole assets, not consumables). A reservation would subtract here.
+    """
+    row = batch if batch is not None else stock
+    found = await session.scalar(select(type(row).quantity).where(type(row).id == row.id))
+    return Decimal(found or 0)
+
+
+async def _stock_row(
+    session: AsyncSession, subject: Subject, consumable: AssetConsumable, site_id: uuid.UUID | None
+) -> AssetConsumableStock:
+    """The site's stock row, made at zero the first time, WITHOUT a lock (unlike `_stock_at`).
+
+    A transfer locks its two rows together, in id order (`_lock_in_order`): locking the
+    destination first, as `_stock_at` does, could deadlock with a transfer the other way.
+    """
+    found = await session.scalar(
+        select(AssetConsumableStock).where(
+            AssetConsumableStock.consumable_id == consumable.id,
+            AssetConsumableStock.site_id.is_not_distinct_from(site_id),
+        )
+    )
+    if found is not None:
+        return found
+    return await _stock_at(session, subject, consumable, site_id)  # new: nobody else holds it
+
+
+async def _manages_both(
+    session: AsyncSession, subject: Subject, from_id: uuid.UUID, to_id: uuid.UUID
+) -> bool:
+    """Whether the person may manage stock at both rows (their assets.manage scope, as a list)."""
+    found = await session.scalar(
+        select(func.count())
+        .select_from(AssetConsumableStock)
+        .where(
+            AssetConsumableStock.id.in_([from_id, to_id]),
+            scope_filter(subject, MANAGE, CONSUMABLE_STOCK),
+        )
+    )
+    return found == 2  # noqa: PLR2004 - both rows
+
+
+async def _lock_in_order(session: AsyncSession, *ids: uuid.UUID) -> None:
+    """Both stock rows locked in id order: two opposite transfers wait, never deadlock."""
+    await session.execute(
+        select(AssetConsumableStock.id)
+        .where(AssetConsumableStock.id.in_(ids))
+        .order_by(AssetConsumableStock.id)
+        .with_for_update()
+    )
+
+
+async def transfer(  # noqa: PLR0913 - which row, where to, how many, which lot, why
+    session: AsyncSession,
+    subject: Subject,
+    consumable_id: uuid.UUID,
+    *,
+    stock_id: uuid.UUID,
+    to_site_id: uuid.UUID,
+    quantity: Decimal,
+    batch_id: uuid.UUID | None = None,
+    comment: str | None = None,
+) -> tuple[AssetConsumableMovement, AssetConsumableMovement]:
+    """Move stock from one site's row to another site (BID-032): out there, in here, at once.
+
+    Never more than is available at the source (`available_at`: on hand, or the lot's); never to
+    the same site; the person manages stock at both sites. A batch-tracked consumable names its
+    lot, which moves with the same number (made at the destination the first time). Two ledger
+    rows sharing a transfer_id, two events, and the minimum checked at both sites.
+    """
+    _require(subject, MANAGE)
+    consumable = await _live(session, consumable_id)
+    text_, problems = _comment(comment)
+    problems += _quantity("quantity", quantity)
+    problems += _batch_problems(consumable, given=batch_id is not None, field="batch_id")
+    problems += await _site_problems(session, to_site_id)
+    _refuse(problems)
+    source = await _stock_of(session, consumable, stock_id)
+    if source.site_id == to_site_id:
+        _refuse([Problem("to_site_id", "asset_transfer_same_site")])
+    target = await _stock_row(session, subject, consumable, to_site_id)  # not locked yet
+    if not await _manages_both(session, subject, source.id, target.id):
+        raise PermissionDenied(params={"permission": MANAGE})
+    await _lock_in_order(session, source.id, target.id)
+    lot = None if batch_id is None else await _batch_of(session, source, batch_id)
+    if await available_at(session, source, lot) < quantity:
+        raise _short(await available_at(session, source, lot))
+    moved = new_id()
+    out_balance = await _take(session, subject, source, -quantity)
+    in_lot = None
+    if lot is not None:
+        await _take_batch(session, subject, lot, -quantity)
+        in_lot = await _receive_batch(
+            session, subject, target,
+            BatchIn(lot.lot_number, lot.reference, lot.manufactured_on, lot.expires_on),
+        )  # fmt: skip
+    in_balance = await _take(session, subject, target, quantity)
+    if in_lot is not None:
+        await _take_batch(session, subject, in_lot, quantity)
+    out = await _record(
+        session, subject, consumable, source, kind="transfer", amount=-quantity,
+        balance=out_balance, happened_on=None, batch_id=batch_id, comment=text_,
+        unit_cost=consumable.unit_cost, transfer_id=moved,
+    )  # fmt: skip
+    arrived = await _record(
+        session, subject, consumable, target, kind="transfer", amount=quantity,
+        balance=in_balance, happened_on=None, batch_id=None if in_lot is None else in_lot.id,
+        comment=text_, unit_cost=consumable.unit_cost, transfer_id=moved,
+    )  # fmt: skip
+    return out, arrived
 
 
 # --- minimum stock (REQ-AST-035) -----------------------------------------------------------------

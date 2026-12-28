@@ -71,6 +71,7 @@ export const ar: LabelResource = {
   'audit.action.asset_consumable.deleted': 'أزال مستهلكًا',
   'audit.action.asset_consumable.received': 'استلم مخزونًا',
   'audit.action.asset_consumable.returned': 'استرجع إلى المخزون',
+  'audit.action.asset_consumable.transferred': 'نقل المخزون بين المواقع',
   'audit.action.asset_consumable.updated': 'غيّر مستهلكًا',
   'audit.action.asset_cost.created': 'أضاف تكلفة إلى أصل',
   'audit.action.asset_cost.deleted': 'أزال تكلفة أصل',

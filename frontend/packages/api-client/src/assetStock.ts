@@ -22,6 +22,8 @@ export type AssetRecipientKind = S['AssetAllocationIn']['recipient_kind'];
 export type AssetReceiptInput = S['AssetReceiptIn'];
 export type AssetAllocationInput = S['AssetAllocationIn'];
 export type AssetAdjustmentInput = S['AssetAdjustmentIn'];
+/** BID-032: stock moved from one site's row to another site. */
+export type AssetTransferInput = S['AssetTransferIn'];
 export type AssetStockReturnInput = S['AssetStockReturnIn'];
 export type AssetStockRule = S['AssetStockRuleOut'];
 export type AssetStockRuleInput = S['AssetStockRuleIn'];
@@ -183,7 +185,18 @@ export function useConsumableActions() {
       ),
     onSettled: refresh,
   });
-  return { create, update, remove, receive, allocate, adjust, returnStock };
+  const transfer = useMutation({
+    meta: { silent: true },
+    mutationFn: (input: { id: string; body: AssetTransferInput; key: string }) =>
+      call(
+        api.POST('/api/v1/assets/consumables/{consumable_id}/transfers', {
+          params: { header: idempotent(input.key), path: { consumable_id: input.id } },
+          body: input.body,
+        }),
+      ),
+    onSettled: refresh,
+  });
+  return { create, update, remove, receive, allocate, adjust, returnStock, transfer };
 }
 
 /** Minimum-stock rules (REQ-AST-035). */

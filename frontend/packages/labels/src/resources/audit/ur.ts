@@ -71,6 +71,7 @@ export const ur: LabelResource = {
   'audit.action.asset_consumable.deleted': 'قابلِ صرف شے ہٹائی',
   'audit.action.asset_consumable.received': 'اسٹاک وصول کیا',
   'audit.action.asset_consumable.returned': 'اسٹاک واپس لیا',
+  'audit.action.asset_consumable.transferred': 'اسٹاک سائٹس کے درمیان منتقل کیا',
   'audit.action.asset_consumable.updated': 'قابلِ صرف شے بدلی',
   'audit.action.asset_cost.created': 'اثاثے میں لاگت شامل کی',
   'audit.action.asset_cost.deleted': 'اثاثے کی لاگت ہٹائی',

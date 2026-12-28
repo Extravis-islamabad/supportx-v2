@@ -702,6 +702,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset_consumable.allocated", AuditCategory.RECORDS, "assets"),
     ("asset_consumable.adjusted", AuditCategory.RECORDS, "assets"),
     ("asset_consumable.returned", AuditCategory.RECORDS, "assets"),
+    ("asset_consumable.transferred", AuditCategory.RECORDS, "assets"),  # BID-032
     ("asset_stock_rule.created", AuditCategory.CONFIGURATION, "assets"),
     ("asset_stock_rule.updated", AuditCategory.CONFIGURATION, "assets"),
     ("asset_stock_rule.deleted", AuditCategory.CONFIGURATION, "assets"),

@@ -611,6 +611,7 @@ export const en = {
   'errors.field.asset_tag_taken': 'Asset {{asset}} already has this tag.',
   'errors.field.asset_take_back_only': 'A state can be chosen only when taking an asset back.',
   'errors.field.asset_take_back_state_not_allowed': 'Choose an in-stock or in-repair state.',
+  'errors.field.asset_transfer_same_site': 'Choose a different site from the one the stock is at',
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",

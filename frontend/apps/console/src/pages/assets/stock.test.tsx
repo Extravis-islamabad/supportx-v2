@@ -222,6 +222,29 @@ describe('console: consumables', () => {
     ).toHaveLength(0);
   });
 
+  it('BID-032: the Move dialog asks where the stock goes before it can be sent', async () => {
+    window.history.pushState({}, '', `/assets/consumables/${consumable.id}`);
+    const fake = api();
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId('consumable-heading');
+    const move = screen.queryByRole('button', { name: 'Move to another site' });
+    if (move === null) {
+      // Lower-ranked actions sit under "More" on narrow layouts.
+      fireEvent.click(screen.getByRole('button', { name: /More/ }));
+      fireEvent.click(await screen.findByText('Move to another site'));
+    } else {
+      fireEvent.click(move);
+    }
+    const dialog = await screen.findByTestId('stock-dialog');
+    expect(dialog.textContent).toContain('Move stock to another site');
+    expect(within(dialog).getByTestId('stock-dialog-to-site')).toBeTruthy();
+    expect(within(dialog).getByTestId('stock-dialog-save').hasAttribute('disabled')).toBe(true);
+    expect(fake.find('POST', `/api/v1/assets/consumables/${consumable.id}/transfers`)).toHaveLength(
+      0,
+    );
+  });
+
   it('a refusal reads as words: the amount available, the next free day, the fixed batch choice', () => {
     const t = (key: string, params?: LabelParams) => stripIsolates(label(key, 'en', params));
     const short = new ApiError(

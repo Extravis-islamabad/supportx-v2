@@ -60,7 +60,7 @@ import { useMoney } from './money';
 
 const COMMENT_MAX = 2000;
 const RECIPIENTS: AssetRecipientKind[] = ['user', 'department', 'asset'];
-export type StockMode = 'receive' | 'allocate' | 'adjust' | 'return';
+export type StockMode = 'receive' | 'allocate' | 'adjust' | 'return' | 'transfer';
 
 function PersonName({ id }: { id: string }) {
   const t = useLabel();
@@ -114,8 +114,17 @@ const EMPTY: Draft = {
 const iso = (day: Dayjs | null) => (day === null ? null : day.format('YYYY-MM-DD'));
 
 /** Why the dialog's button cannot be used yet, or undefined. */
-function whyNot(t: ReturnType<typeof useLabel>, mode: StockMode, d: Draft, batches: boolean) {
+function whyNot(
+  t: ReturnType<typeof useLabel>,
+  mode: StockMode,
+  d: Draft,
+  batches: boolean,
+  fromSite: string | null | undefined,
+) {
   if (mode !== 'receive' && d.stockId === null) return t('assets.stock.site_needed');
+  // BID-032: a move needs another site to go to.
+  if (mode === 'transfer' && d.siteId === null) return t('assets.stock.to_site_needed');
+  if (mode === 'transfer' && d.siteId === fromSite) return t('assets.stock.same_site');
   if (d.quantity === null || d.quantity === '' || Number(d.quantity) === 0) {
     return t('assets.stock.quantity_needed');
   }
@@ -163,7 +172,9 @@ export function StockDialog({
     actions.receive.isPending ||
     actions.allocate.isPending ||
     actions.adjust.isPending ||
-    actions.returnStock.isPending;
+    actions.returnStock.isPending ||
+    actions.transfer.isPending;
+  const fromSite = consumable.stocks.find((s) => s.id === d.stockId)?.site_id;
   const failed = (error: unknown) => {
     setProblem(problemText(t, error));
   };
@@ -229,6 +240,21 @@ export function StockDialog({
         },
         done,
       );
+    } else if (mode === 'transfer' && d.stockId !== null && d.siteId !== null) {
+      actions.transfer.mutate(
+        {
+          id,
+          key,
+          body: {
+            stock_id: d.stockId,
+            to_site_id: d.siteId,
+            quantity: d.quantity,
+            batch_id: d.batchId,
+            comment,
+          },
+        },
+        done,
+      );
     } else if (mode === 'return' && d.stockId !== null) {
       actions.returnStock.mutate(
         {
@@ -250,7 +276,7 @@ export function StockDialog({
       footer={okFooter({
         okText: mode === undefined ? '' : t(`assets.stock.${mode}`),
         loading: pending,
-        whyDisabled: mode === undefined ? undefined : whyNot(t, mode, d, batches),
+        whyDisabled: mode === undefined ? undefined : whyNot(t, mode, d, batches, fromSite),
         testId: 'stock-dialog-save',
         onOk: submit,
       })}
@@ -299,6 +325,19 @@ export function StockDialog({
                 label: `${siteName(s.site_id)} (${plainQuantity(s.quantity)})`,
               }))}
               data-testid="stock-dialog-stock"
+            />
+          </Form.Item>
+        )}
+        {/* BID-032: where it goes; another site than the one it is at. */}
+        {mode === 'transfer' && (
+          <Form.Item label={t('assets.stock.to_site')} required>
+            <SitePicker
+              value={d.siteId}
+              onChange={(siteId) => {
+                edit({ siteId });
+              }}
+              ariaLabel={t('assets.stock.to_site')}
+              testId="stock-dialog-to-site"
             />
           </Form.Item>
         )}
@@ -493,6 +532,7 @@ const MOVEMENT_TONE = {
   allocate: 'info',
   adjust: 'warning',
   return: 'default',
+  transfer: 'teal', // BID-032: moved between sites
 } as const;
 
 function Ledger({ id }: { id: string }) {
@@ -529,7 +569,10 @@ function Ledger({ id }: { id: string }) {
           title: t('assets.stock.quantity'),
           align: 'end',
           render: (_, row) =>
-            row.kind === 'adjust' ? plainQuantity(row.quantity) : unsignedQuantity(row.quantity),
+            // Signed where the row says which way it went: an adjustment, a move's out or in.
+            row.kind === 'adjust' || row.kind === 'transfer'
+              ? plainQuantity(row.quantity)
+              : unsignedQuantity(row.quantity),
         },
         {
           key: 'balance',
@@ -718,19 +761,19 @@ export function ConsumablePage() {
   const manage = access.can('assets.manage');
   const held = consumable.stocks.some((s) => Number(s.quantity) > 0);
   const why = manage ? undefined : t('assets.stock.manage_needed');
-  const actions: RecordAction[] = (['receive', 'allocate', 'adjust', 'return'] as const).map(
-    (key, rank) => ({
-      key,
-      label: t(`assets.stock.${key}`),
-      allowed: manage && (key === 'receive' || consumable.stocks.length > 0),
-      whyNot: why ?? (key === 'receive' ? undefined : t('assets.stock.receive_first')),
-      onClick: () => {
-        setMode(key);
-      },
-      primary: key === 'receive' || key === 'allocate',
-      rank,
-    }),
-  );
+  const actions: RecordAction[] = (
+    ['receive', 'allocate', 'adjust', 'return', 'transfer'] as const
+  ).map((key, rank) => ({
+    key,
+    label: t(`assets.stock.${key}`),
+    allowed: manage && (key === 'receive' || consumable.stocks.length > 0),
+    whyNot: why ?? (key === 'receive' ? undefined : t('assets.stock.receive_first')),
+    onClick: () => {
+      setMode(key);
+    },
+    primary: key === 'receive' || key === 'allocate',
+    rank,
+  }));
   // Below the minimum at any site says so; only "At minimum" when none is below (F-15).
   const levels = consumable.stocks.map(stockLevelKey);
   const level = levels.includes('assets.stock.below_minimum')

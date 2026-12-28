@@ -114,6 +114,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/assets/consumables/{consumable_id}/ledger` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/consumables/{consumable_id}/receipts` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/consumables/{consumable_id}/returns` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| POST | `/api/v1/assets/consumables/{consumable_id}/transfers` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | GET | `/api/v1/assets/groups` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/groups` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | DELETE | `/api/v1/assets/groups/{group_id}` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
