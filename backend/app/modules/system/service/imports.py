@@ -17,6 +17,7 @@ import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -328,6 +329,22 @@ async def rows_of(  # noqa: PLR0913 - the run, its filter and its page, explicit
         for row, review in zip(page, shown, strict=True):
             row.review = dict(review) if review is not None else None
     return page, (page[-1].row_number if more else None)
+
+
+async def review_shown(
+    session: AsyncSession, subject: Subject, run: ImportRun, row: ImportRow
+) -> dict[str, Any] | None:  # Any: the target's payload (B3)
+    """A row's payload as this reader may see it (the target's `review_for`), never stored.
+
+    The decision's answer goes through it as the list does (lane A's money mask, 29 Dec): the
+    stored payload keeps the file's values for `resolve`, and nothing read here is written back.
+    """
+    found_target = target(run.target)
+    if found_target is None or row.review is None:
+        return row.review
+    reader = ImportActor(subject.tenant_id, ImportActorType.USER, subject.user_id)
+    [shown] = await found_target.review_for(session, reader, [row.review])
+    return dict(shown) if shown is not None else None
 
 
 async def start_for_real(

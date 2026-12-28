@@ -393,7 +393,10 @@ async def decide_row(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     note.object_id = str(run_id)
     note.details = {"row": row.row_number, "decision": body.decision.value}
     set_etag(response, row.version)
-    return ImportRowOut.of(row)
+    # As the list shows it: money the reader may not see is never in the answer either.
+    run = await imports.get(session, subject, run_id)
+    shown = await imports.review_shown(session, subject, run, row)
+    return ImportRowOut.of(row).model_copy(update={"review": shown})
 
 
 __all__ = ["router"]
