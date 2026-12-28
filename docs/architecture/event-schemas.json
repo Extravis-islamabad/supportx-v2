@@ -8313,8 +8313,21 @@
     },
     "work_items.approval.decided": {
       "1": {
-        "description": "Another record's approval completed (ADR-060 §3): its module moves the record.\n\nWritten in the deciding transaction; consumers are idempotent (the event ID, and the round:\na newer round's outcome wins).",
+        "description": "Another record's approval completed (ADR-060 §3): its module moves the record.\n\nWritten in the deciding transaction; consumers are idempotent (the event ID, and the round:\na newer round's outcome wins).\n\n`decided_by`: the person whose vote completed the round (an ID only, rule c), the vote the\nlast stage's rule ended on. `all`: the last approval, or the first rejection; `any`: the\nfirst vote; `majority`: the vote that reached the majority or made it unreachable (an exact\nsplit rejects, as other kinds have no tie chair: the vote that made the split). On an\nadministrators' row, the administrator who decided it. None when no person's vote completed\nit (the subject canceled or withdrawn, or any close by the system rather than a vote), and on\nevents written before the field existed: consumers read a missing field as None.",
         "properties": {
+          "decided_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Decided By"
+          },
           "outcome": {
             "enum": [
               "approved",

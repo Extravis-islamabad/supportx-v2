@@ -13,8 +13,10 @@ changes mid-stage, and `request_stages`, which never sees these rows.
 - `cancel(session, by, subject)`: the subject was withdrawn or deleted.
 - `state_of(session, subjects)`: pending, approved, rejected or canceled, per subject.
 
-When a subject's approval completes, `work_items.approval.decided` (kind, ID, outcome, round)
-goes to the outbox in the deciding transaction; the owning module consumes it idempotently.
+When a subject's approval completes, `work_items.approval.decided` (kind, ID, outcome, round,
+and `decided_by`: whose vote completed it, None for a cancel) goes to the outbox in the deciding
+transaction; the owning module consumes it idempotently. A money kind's own side refused at the
+decision is audited under the kind's own action (`OwnSideRefused`, ADR-060 §5).
 """
 
 import uuid
@@ -179,9 +181,16 @@ async def subject_event(session: AsyncSession, row: WorkItemApproval, change: st
     )
 
 
-async def _decided(
-    session: AsyncSession, kind: str, subject_id: uuid.UUID, outcome: SubjectOutcome, round_: int
+async def _decided(  # noqa: PLR0913 - the subject, its outcome and who completed it
+    session: AsyncSession,
+    kind: str,
+    subject_id: uuid.UUID,
+    outcome: SubjectOutcome,
+    round_: int,
+    *,
+    decided_by: uuid.UUID | None,
 ) -> None:
+    """The subject's approval completed; `decided_by`: whose vote completed it, None: no vote."""
     await record_event(
         session,
         ApprovalDecided(
@@ -189,6 +198,7 @@ async def _decided(
             subject_id=subject_id,
             outcome=outcome.value,  # type: ignore[arg-type]  # never PENDING: callers complete it
             round=round_,
+            decided_by=decided_by,
         ),
         aggregate_id=subject_id,
         aggregate_version=round_,
@@ -365,7 +375,15 @@ async def cancel(session: AsyncSession, by: uuid.UUID | None, subject: ApprovalS
     del by
     closed = await _close(session, subject.kind, subject.id, rules.ApprovalState.WITHDRAWN)
     if closed:
-        await _decided(session, subject.kind, subject.id, SubjectOutcome.CANCELED, closed[0].round)
+        # Nobody's vote completed it: the subject's module withdrew it (decided_by None).
+        await _decided(
+            session,
+            subject.kind,
+            subject.id,
+            SubjectOutcome.CANCELED,
+            closed[0].round,
+            decided_by=None,
+        )
     return bool(closed)
 
 
@@ -558,12 +576,31 @@ class Vote:
     opened: list[WorkItemApproval] = field(default_factory=list)
 
 
+class OwnSideRefused(PermissionDenied):
+    """`approval_own_side` (403), with what the attempt's audit entry names (ADR-060 §5).
+
+    The refusal rolls the decision back, so its entry is written after the rollback by the
+    decision route's error observer (`log_refusal`). A money kind's refusal is audited under the
+    kind's own action (`SubjectPolicy.audit_action`: purchase_order.approval_own_side), with the
+    subject; `audit_action` None keeps the route's generic entry. Never in the problem's params:
+    the UI sees only the kind.
+    """
+
+    def __init__(self, row: WorkItemApproval) -> None:
+        """The refused row's kind and subject, and the kind's action when it is a money kind."""
+        super().__init__(code="approval_own_side", params={"kind": row.subject_kind})
+        policy = policy_of(row.subject_kind)
+        self.subject_kind = row.subject_kind
+        self.subject_id = row.subject_id
+        self.audit_action = policy.audit_action if policy.money else None
+
+
 def check_decider(subject: Subject, row: WorkItemApproval) -> None:
     """403s in the engine's order: not an approver, then the kind's policy (§5)."""
     if not may_decide(subject, row):
         raise PermissionDenied(code="not_an_approver")
     if own_side_refused(subject, row):
-        raise PermissionDenied(code="approval_own_side", params={"kind": row.subject_kind})
+        raise OwnSideRefused(row)
 
 
 async def after_vote(session: AsyncSession, row: WorkItemApproval) -> Vote:
@@ -571,6 +608,11 @@ async def after_vote(session: AsyncSession, row: WorkItemApproval) -> Vote:
 
     The tie chair (D-146) is not offered to other kinds yet: a majority split rejects, as
     without a chair (the work-item default).
+
+    The decided event's `decided_by` is this vote's decider: the round completes only on the
+    vote that ends its last stage (`all`: the last approval or the first rejection; `any`: the
+    first vote; `majority`: the vote reaching the majority, making it unreachable, or making
+    the split), and that vote is the one deciding here.
     """
     assert row.subject_id is not None  # noqa: S101 - a subject row
     rows = [
@@ -623,7 +665,14 @@ async def after_vote(session: AsyncSession, row: WorkItemApproval) -> Vote:
         if outcome is rules.LevelOutcome.APPROVED
         else SubjectOutcome.REJECTED
     )
-    await _decided(session, row.subject_kind, row.subject_id, vote.completed, row.round)
+    await _decided(
+        session,
+        row.subject_kind,
+        row.subject_id,
+        vote.completed,
+        row.round,
+        decided_by=row.decided_by,
+    )
     return vote
 
 

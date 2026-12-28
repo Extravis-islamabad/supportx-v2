@@ -17,6 +17,7 @@ import pytest
 
 from app.core.tenancy import TenantContext
 from app.modules.procurement.service import po_approvals
+from app.modules.work_items import ApprovalSubject, StageSpec, request_approval
 from app.shared.events import EventEnvelope
 from tests.db import test_incidents_api
 from tests.db.test_contracts_api import _grant, _vendor
@@ -286,3 +287,83 @@ async def test_limits_need_the_configure_right_and_never_overlap(world: World) -
               "stages": [{"approvers": [{"kind": "person", "id": str(a.lead)}]}]},
     )  # fmt: skip
     assert field_codes(empty) == {"max_total": "approval_limit_range"}
+
+
+async def test_the_requesters_own_side_attempt_is_audited_once_under_the_po_action(
+    world: World,
+) -> None:
+    """ADR-060 §5: the refusal rolls the decision back; its ONE entry, written after the
+    rollback, carries the kind's own action (purchase_order.approval_own_side), outcome refused.
+
+    The PO path never gives the own side a row, so the one way its requester reaches a decision
+    is an administrators' row (a stage left to the administrators): opened here through the
+    engine for the admin's own order.
+    """
+    a = world.a
+    order = await _order(world, a, "500")
+    assert order["requester_id"] == str(a.admin)  # the admin raised it: its own side
+    subject = ApprovalSubject(
+        kind=po_approvals.KIND,
+        id=uuid.UUID(order["id"]),
+        title="Laptops",
+        display_id="PO-T1",
+        requester_id=a.admin,
+    )
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        await request_approval(session, a.admin, subject, [StageSpec(())])
+    [row] = await _rows(world, a, order)
+    assert row["approver_id"] is None  # the administrators': the admin may decide it, by right
+    refused = await _decide(world, a, a.admin, row, "approve")
+    assert problem(refused) == (403, "approval_own_side")
+    # Read after the 403: the entry survived the decision's rollback, once.
+    entries = await world.sql(
+        "SELECT action, outcome, reason_code, category, module, object_type,"
+        " details->>'route_action' AS route, details->>'subject_kind' AS kind,"
+        " details->>'subject_id' AS subject FROM audit_entries"
+        " WHERE tenant_id = $1 AND object_id = $2 AND outcome <> 'done'",
+        a.tenant,
+        str(row["id"]),
+    )
+    assert [tuple(e.values()) for e in entries] == [
+        (
+            "purchase_order.approval_own_side",
+            "refused",
+            "approval_own_side",
+            "security",
+            "procurement",
+            "approval",
+            "approval.decided",
+            "purchase_order",
+            order["id"],
+        )
+    ]
+    [still] = await _rows(world, a, order)
+    assert still["state"] == "pending"  # never decided, never approved automatically
+
+
+async def test_the_decided_event_names_the_decider_and_an_old_event_without_it_still_applies(
+    world: World,
+) -> None:
+    """`decided_by` is additive: an event written before it (in the outbox, or replayed) has no
+    such field, and procurement's consumer applies it the same, once."""
+    a = world.a
+    await _limit(world, a, "100", None, a.lead)
+    order = await _order(world, a, "500")
+    await _act(world, a, order, "submit")
+    [row] = await _rows(world, a, order)
+    assert (await _decide(world, a, a.lead, row, "approve")).status_code == 200
+    [raw] = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'work_items.approval.decided' AND envelope::jsonb->'payload'->>"
+        "'subject_id' = $2",
+        a.tenant,
+        order["id"],
+    )
+    envelope = json.loads(raw["envelope"])
+    assert envelope["payload"]["decided_by"] == str(a.lead)
+    del envelope["payload"]["decided_by"]  # as written before the field existed
+    old = EventEnvelope.model_validate(envelope)
+    for _ in range(2):  # idempotent: a replay changes nothing
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+            await po_approvals.on_decided(old, session)
+    assert (await _fresh(world, a, order))["status"] == "approved"

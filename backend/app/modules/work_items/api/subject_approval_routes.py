@@ -209,18 +209,31 @@ async def decide_approval(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     response: Response,
     note: Decided,
 ) -> SubjectDecisionOut:
-    """Any approval, by its ID (If-Match: its version); refusals are audited (§5)."""
-    decided = await service.decide_row(
-        session,
-        subject,
-        approval_id,
-        decision=body.decision,
-        comment=body.comment,
-        private=body.private,
-        expected_version=version,
-        channel=_channel(request),
-        source=source_of(request),
-    )
+    """Any approval, by its ID (If-Match: its version); refusals are audited (§5).
+
+    A money kind's own side refused is audited under the kind's own action (one entry, by the
+    error observer after the rollback); every other refusal as `approval.decided`.
+    """
+    try:
+        decided = await service.decide_row(
+            session,
+            subject,
+            approval_id,
+            decision=body.decision,
+            comment=body.comment,
+            private=body.private,
+            expected_version=version,
+            channel=_channel(request),
+            source=source_of(request),
+        )
+    except subject_approvals.OwnSideRefused as refused:
+        if refused.audit_action is not None:
+            note.refusal_action = refused.audit_action
+            note.refusal_details = {
+                "subject_kind": refused.subject_kind,
+                **({"subject_id": str(refused.subject_id)} if refused.subject_id else {}),
+            }
+        raise
     row = decided.row
     note.details = {"outcome": OUTCOMES[body.decision], "subject_kind": row.subject_kind}
     set_etag(response, row.version)

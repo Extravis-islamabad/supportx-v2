@@ -76,6 +76,13 @@ class AuditNote:
     details: dict[str, Any] = field(default_factory=dict)
     reason: str | None = None
     skip: bool = False  # nothing changed (an idempotent no-op): write no entry
+    # A refusal the route itself identified (a money kind's own side, ADR-060 §5): the error
+    # observer writes the attempt's ONE entry under this action instead of the route's, outcome
+    # refused, with `refusal_details` (codes and IDs the server checked before refusing, unlike
+    # `details`, which a refusal only keeps as unverified IDs). The action must be in the
+    # catalogue; an unknown one keeps the route's entry, naming it as `kind_action`.
+    refusal_action: str | None = None
+    refusal_details: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -557,8 +564,18 @@ async def _read_logged_since(
 
 # --- refused and failed attempts (REQ-AUD-005) ---------------------------------------------------
 
+# Policy refusals (outcome refused, and counted toward the probing alert): the right is missing,
+# or the request's own side may not decide it (ADR-060 §5, `approval_own_side`, lane C's #1136
+# review: a refusal of money policy, never a failure). Anything else refused is `failed`.
 REFUSED_CODES = frozenset(
-    {"permission_denied", "entitlement_required", "read_only_mode", "not_entitled", "not_found"}
+    {
+        "permission_denied",
+        "entitlement_required",
+        "read_only_mode",
+        "not_entitled",
+        "not_found",
+        "approval_own_side",
+    }
 )
 
 
@@ -611,6 +628,25 @@ def requested_ids(note: AuditNote | None) -> dict[str, Any]:
     return found
 
 
+def _refusal_action(spec: AuditRouteSpec, note: object) -> tuple[str, dict[str, str]]:
+    """The action a refused attempt is logged under, and the details the route's note adds.
+
+    The route's own action, unless its note names a refusal action (AuditNote.refusal_action):
+    then that one, the route's action kept as `route_action`, so the attempt is still ONE entry.
+    An action missing from the catalogue (a programming error) never loses the entry: the
+    route's action stands, naming it as `kind_action`.
+    """
+    if not isinstance(note, AuditNote) or not note.refusal_action:
+        return spec.action_code, {}
+    details = dict(note.refusal_details)
+    try:
+        action(note.refusal_action)
+    except KeyError:
+        log.warning("audit_refusal_action_unknown", action=note.refusal_action)
+        return spec.action_code, {**details, "kind_action": note.refusal_action}
+    return note.refusal_action, {**details, "route_action": spec.action_code}
+
+
 async def log_refusal(request: Request, status: int, code: str) -> None:
     """Error observer: write a refused/failed entry for an audited route, then check probing."""
     spec = route_spec(request)
@@ -619,6 +655,10 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
     if spec is None or not isinstance(context, TenantContext) or database is None:
         return  # not audited, or nobody signed in (401 happens before any tenant is known)
     outcome = AuditOutcome.REFUSED if code in REFUSED_CODES else AuditOutcome.FAILED
+    note = getattr(request.state, "audit_note", None)
+    action_code, own = _refusal_action(spec, note)
+    if action_code != spec.action_code:
+        outcome = AuditOutcome.REFUSED  # the route identified a policy refusal (AuditNote)
     facts = RequestFacts.of(request)
     previewing: dict[str, str] = {}
     if context.previewed_by is not None:
@@ -632,7 +672,7 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
     async with database.tenant_session(context) as session:
         await record(
             session,
-            action_code=spec.action_code,
+            action_code=action_code,
             facts=facts,
             outcome=outcome,
             reason_code=code,
@@ -641,11 +681,8 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
             details={
                 **previewing,
                 "status": status,
-                **(
-                    {"requested": requested}
-                    if (requested := requested_ids(getattr(request.state, "audit_note", None)))
-                    else {}
-                ),
+                **own,
+                **({"requested": requested} if (requested := requested_ids(note)) else {}),
             },
         )
         # A preview's refusals are never someone probing, so no probing alert (lane B's #739

@@ -619,6 +619,14 @@ class ApprovalDecided(DomainEvent):
 
     Written in the deciding transaction; consumers are idempotent (the event ID, and the round:
     a newer round's outcome wins).
+
+    `decided_by`: the person whose vote completed the round (an ID only, rule c), the vote the
+    last stage's rule ended on. `all`: the last approval, or the first rejection; `any`: the
+    first vote; `majority`: the vote that reached the majority or made it unreachable (an exact
+    split rejects, as other kinds have no tie chair: the vote that made the split). On an
+    administrators' row, the administrator who decided it. None when no person's vote completed
+    it (the subject canceled or withdrawn, or any close by the system rather than a vote), and on
+    events written before the field existed: consumers read a missing field as None.
     """
 
     event_type: ClassVar[str] = "work_items.approval.decided"
@@ -629,6 +637,7 @@ class ApprovalDecided(DomainEvent):
     subject_id: uuid.UUID
     outcome: SubjectOutcomeCode
     round: int
+    decided_by: uuid.UUID | None = None
 
 
 ClarificationChange = Literal["asked", "answered", "ended"]
