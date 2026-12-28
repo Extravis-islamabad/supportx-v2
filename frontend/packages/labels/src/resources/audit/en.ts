@@ -979,6 +979,7 @@ export const en = {
   'audit.object.user': 'Person',
   'audit.object.user_preview': 'Portal preview',
   'audit.object.vendor': 'Vendor',
+  'audit.object.vendor_category': 'Vendor category',
   'audit.object.verified_domain': 'Verified domain',
   'audit.object.work_item': 'Record',
   'audit.object.work_item_settings': 'Record type settings',

@@ -950,6 +950,7 @@ export const ar: LabelResource = {
   'audit.object.user': 'شخص',
   'audit.object.user_preview': 'معاينة البوابة',
   'audit.object.vendor': 'مورّد',
+  'audit.object.vendor_category': 'فئة المورّدين',
   'audit.object.verified_domain': 'نطاق موثّق',
   'audit.object.work_item': 'سجل',
   'audit.object.work_item_settings': 'إعدادات نوع السجل',

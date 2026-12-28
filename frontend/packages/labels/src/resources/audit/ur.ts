@@ -973,6 +973,7 @@ export const ur: LabelResource = {
   'audit.object.user': 'فرد',
   'audit.object.user_preview': 'پورٹل کا پیش منظر',
   'audit.object.vendor': 'فروشندہ',
+  'audit.object.vendor_category': 'وینڈر زمرہ',
   'audit.object.verified_domain': 'تصدیق شدہ ڈومین',
   'audit.object.work_item': 'ریکارڈ',
   'audit.object.work_item_settings': 'ریکارڈ کی قسم کی ترتیبات',
