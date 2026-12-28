@@ -45,4 +45,14 @@ describe('useSummaryLines', () => {
     expect(needed).not.toContain('2026-12-18');
     expect(needed).not.toBe('');
   });
+
+  it('a whole-number `count` picks the plural form (lane B)', () => {
+    const lines = linesIn('en');
+    const [one, many] = lines([
+      { key: 'layout.alerts_count', params: { count: '1' } },
+      { key: 'layout.alerts_count', params: { count: '4' } },
+    ]);
+    expect(one).toBe('1 alert');
+    expect(many).toBe('4 alerts');
+  });
 });

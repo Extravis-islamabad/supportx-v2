@@ -376,6 +376,10 @@ describe('the approvals card on a request (R-09)', () => {
     const card = await screen.findByTestId('portal-service-request-approvals');
     const sara = within(card).getByTestId('portal-approval-ap-1');
     expect(within(sara).getByText('Approved')).toBeDefined();
+    // QA-1223-2: the shared tones (readable in light: Ant Design's green tag read 2.21:1).
+    expect(within(sara).getByTestId('portal-approval-state-ap-1').getAttribute('data-tone')).toBe(
+      'success',
+    );
     expect(within(sara).getByText('Sara Khan')).toBeDefined();
     expect(sara.textContent).toContain('Decided');
     expect(within(sara).getByText('Fine by me')).toBeDefined();
@@ -386,7 +390,8 @@ describe('the approvals card on a request (R-09)', () => {
     const steps = screen.getByTestId('portal-service-request-steps');
     expect(within(steps).getByTestId('portal-step-1-finish').textContent).toBe('Done');
     expect(within(steps).getByTestId('portal-step-2-process').textContent).toBe('In progress');
-    expect(within(steps).getByTestId('portal-step-3-wait').textContent).toBe('Next');
+    // QA-1223-1: only the first open step comes next; the one after it is later.
+    expect(within(steps).getByTestId('portal-step-3-wait').textContent).toBe('Later');
   });
 });
 

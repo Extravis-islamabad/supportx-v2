@@ -240,22 +240,35 @@ export interface KpiTileProps {
   /** Colour of the number for a state (overdue in red). */
   tone?: 'default' | 'danger' | 'warning' | 'success';
   testId?: string;
+  /** Fill the height it is given, so the tiles of a row line up (QA-1223-3: the portal home). */
+  fill?: boolean;
+  /** Wrap a long label and hint instead of cutting them with "…" (QA-1223-3: a lone tile on a phone). */
+  wrapLabel?: boolean;
 }
 
 /** A dashboard number (D-124): large value, compact height (88 px), opens its list. */
-export function KpiTile({ label, value, hint, onClick, tone = 'default', testId }: KpiTileProps) {
+export function KpiTile({
+  label,
+  value,
+  hint,
+  onClick,
+  tone = 'default',
+  testId,
+  fill = false,
+  wrapLabel = false,
+}: KpiTileProps) {
   const { token } = theme.useToken();
   // Outside an AppearanceProvider (a bare test render) it reads as the light theme (lane C).
   const mode = useContext(AppearanceContext)?.mode ?? 'light';
   const colour = kpiToneColour(mode, tone, token.colorText);
   const body = (
     <Flex vertical justify="center" style={{ minHeight: 64 }}>
-      <Typography.Text type="secondary" style={{ fontSize: TYPE.data }} ellipsis>
+      <Typography.Text type="secondary" style={{ fontSize: TYPE.data }} ellipsis={!wrapLabel}>
         {label}
       </Typography.Text>
       <span style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.2, color: colour }}>{value}</span>
       {hint !== undefined && (
-        <Typography.Text type="secondary" style={{ fontSize: TYPE.meta }} ellipsis>
+        <Typography.Text type="secondary" style={{ fontSize: TYPE.meta }} ellipsis={!wrapLabel}>
           {hint}
         </Typography.Text>
       )}
@@ -265,6 +278,7 @@ export function KpiTile({ label, value, hint, onClick, tone = 'default', testId 
     <Card
       size="small"
       hoverable={onClick !== undefined}
+      style={fill ? { height: '100%' } : undefined}
       styles={{ body: { padding: `${String(SPACE.xs)}px ${String(SPACE.sm)}px` } }}
       onClick={onClick}
       onKeyDown={(event) => {

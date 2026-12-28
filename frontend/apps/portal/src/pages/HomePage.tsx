@@ -84,12 +84,16 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
   }
   if (data === undefined) return null;
   // R-04 (Haider 12-17): the console's KPI cards, each opening its list as a real link.
+  // QA-1223-3: every card in a row as tall as the tallest, so a status line under one number
+  // never leaves the others short.
   const card = (to: string | null, testId: string, tile: ReactNode) => (
-    <Col xs={12} md={6}>
+    <Col xs={12} md={6} style={{ display: 'flex' }}>
       {to === null ? (
-        <div data-testid={testId}>{tile}</div>
+        <div data-testid={testId} style={{ flex: 1 }}>
+          {tile}
+        </div>
       ) : (
-        <Link to={to} data-testid={testId} style={{ display: 'block' }}>
+        <Link to={to} data-testid={testId} style={{ display: 'block', flex: 1 }}>
           {tile}
         </Link>
       )}
@@ -103,6 +107,8 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
       to,
       `portal-summary-open-${kind}`,
       <KpiTile
+        fill
+        wrapLabel
         label={label}
         value={rows.reduce((n, e) => n + e.count, 0)}
         hint={listFormat(rows.map((e) => `${t(`portal_status.${e.status}`)}: ${String(e.count)}`))}
@@ -125,6 +131,8 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
             '/approvals',
             'portal-summary-approvals',
             <KpiTile
+              fill
+              wrapLabel
               label={t('portal.home.approvals')}
               value={data.approvals}
               tone={data.approvals > 0 ? 'warning' : 'default'}
@@ -134,6 +142,8 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
           null,
           'portal-summary-due-soon',
           <KpiTile
+            fill
+            wrapLabel
             label={t('portal.home.due_soon')}
             value={data.due_soon}
             tone={data.due_soon > 0 ? 'warning' : 'default'}
@@ -143,7 +153,7 @@ function Summary({ serviceRequests }: { serviceRequests: boolean }) {
           card(
             '/tasks',
             'portal-summary-tasks',
-            <KpiTile label={t('portal.home.tasks')} value={data.tasks} />,
+            <KpiTile fill wrapLabel label={t('portal.home.tasks')} value={data.tasks} />,
           )}
       </Row>
     </section>
