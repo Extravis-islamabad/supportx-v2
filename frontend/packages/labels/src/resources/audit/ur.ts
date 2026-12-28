@@ -700,6 +700,7 @@ export const ur: LabelResource = {
   'audit.action.software.licence_deleted': 'سافٹ ویئر لائسنس ہٹایا',
   'audit.action.software.licence_keys_revealed': 'سافٹ ویئر لائسنس کیز ظاہر کیں',
   'audit.action.software.licence_renewed': 'سافٹ ویئر لائسنس کی تجدید کی',
+  'audit.action.software.licence_restored': 'سافٹ ویئر لائسنس بحال کیا',
   'audit.action.software.licence_saved': 'سافٹ ویئر لائسنس محفوظ کیا',
   'audit.action.software.licence_type_deleted': 'سافٹ ویئر لائسنس قسم ہٹائی',
   'audit.action.software.licence_type_saved': 'سافٹ ویئر لائسنس قسم محفوظ کی',

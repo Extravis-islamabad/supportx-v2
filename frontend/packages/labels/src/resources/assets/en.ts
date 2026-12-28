@@ -1159,6 +1159,8 @@ export const en = {
   'software.licences.col.software': 'Software',
   'software.licences.col.type': 'Licence type',
   'software.licences.col.vendor': 'Vendor',
+  'software.licences.delete': 'Move to trash',
+  'software.licences.delete_confirm': 'Move {{id}} to the trash? It can be restored.',
   'software.licences.documents': 'Agreement and terms',
   'software.licences.documents_help': 'The licence agreement and its terms and conditions',
   'software.licences.edit': 'Licence {{id}}',
@@ -1205,13 +1207,19 @@ export const en = {
   'software.licences.renewal.sent_other': '{{count}} days before: reminded',
   'software.licences.renewal.title': 'Renewal',
   'software.licences.renewal.until': 'Renew until',
+  'software.licences.restore': 'Restore',
+  'software.licences.restore_failed': "The licence couldn't be restored.",
   'software.licences.restricted': 'Restricted',
   'software.licences.reveal': 'Reveal',
   'software.licences.revealed_help':
     'This reveal is recorded in the audit log. Close this window when you are done.',
   'software.licences.revealed_title': 'Licence keys',
   'software.licences.show_all': 'Show all licences',
+  'software.licences.trash_notice':
+    'Licences in the trash. Restore one to use it again, as it was.',
   'software.licences.unlimited': 'Unlimited',
+  'software.licences.view.live': 'Licences',
+  'software.licences.view.trash': 'Trash',
   'software.merge': 'Merge',
   'software.merge_help':
     'Its software titles move to the manufacturer you choose, with history. This cannot be undone.',

@@ -491,7 +491,7 @@ class SoftwareLicenceChanged(DomainEvent):
 
     licence_id: uuid.UUID
     title_id: uuid.UUID
-    change: Literal["created", "updated", "deleted"]
+    change: Literal["created", "updated", "deleted", "restored"]  # restored: BID-046
     changed_fields: list[str]
 
 

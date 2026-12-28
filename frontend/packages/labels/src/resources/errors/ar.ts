@@ -1867,6 +1867,12 @@ export const ar: LabelResource = {
   'errors.software_licence_keys_unreadable':
     'لا يمكن قراءة مفاتيح الترخيص هذه الآن. حاول لاحقًا أو تواصل مع المسؤول.',
   'errors.software_licence_not_found': 'لم يُعثر على هذا الترخيص.',
+  'errors.software_licence_restore_title_gone':
+    'عنوان البرنامج الخاص به في سلة المحذوفات. استعد العنوان أولًا.',
+  'errors.software_licence_restore_type_gone':
+    'تمت إزالة نوع الترخيص الخاص به، لذا لا يمكن أن يعود الترخيص كما كان.',
+  'errors.software_licence_restore_upgrade_gone':
+    'الترخيص الذي يرقّيه في سلة المحذوفات. استعده أولًا.',
   'errors.software_licence_right_in_use': 'ما زال مقعد مخصّص يستخدم هذا الحق. حرّر ذلك المقعد أولًا.',
   'errors.software_licence_type_built_in':
     'لا يمكن تغيير نوع الترخيص المضمّن إلا في خياراته، ولا يمكن إزالته.',

@@ -2010,6 +2010,12 @@ export const en = {
   'errors.software_licence_keys_unreadable':
     'These licence keys cannot be read right now. Try again later or contact your administrator.',
   'errors.software_licence_not_found': 'This licence was not found.',
+  'errors.software_licence_restore_title_gone':
+    'Its software title is in the trash. Restore the title first.',
+  'errors.software_licence_restore_type_gone':
+    "Its licence type has been removed, so the licence can't come back as it was.",
+  'errors.software_licence_restore_upgrade_gone':
+    'The licence it upgrades is in the trash. Restore that one first.',
   'errors.software_licence_right_in_use':
     'This right is still used by an allocated seat. Release that seat first.',
   'errors.software_licence_type_built_in':

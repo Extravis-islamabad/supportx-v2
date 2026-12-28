@@ -20,6 +20,8 @@ export interface SoftwareLicencesQuery {
   purchaseOrderId?: string;
   /** Ending within this many days (the renewals card). */
   expiringWithin?: number;
+  /** BID-046: the trashed licences instead (software.manage). */
+  trash?: boolean;
 }
 
 /** Under the software root, so every software event refetches licences too. */
@@ -45,6 +47,7 @@ export function useSoftwareLicences(query: SoftwareLicencesQuery, enabled = true
               title_id: query.titleId,
               purchase_order_id: query.purchaseOrderId,
               expiring_within: query.expiringWithin,
+              trash: query.trash === true ? true : undefined,
               limit: 50,
               cursor: pageParam ?? undefined,
               include_total: pageParam === null,
@@ -99,6 +102,8 @@ export type SoftwareLicenceChange =
   | { kind: 'create'; key: string; body: SoftwareLicenceInput }
   | { kind: 'update'; id: string; version: number; body: SoftwareLicencePatch }
   | { kind: 'delete'; id: string; version: number }
+  // BID-046: back from the trash as it was.
+  | { kind: 'restore'; id: string }
   // L6 (REQ-SAM-019 AC2): no date moves it one renewal period on.
   | { kind: 'renew'; id: string; version: number; expiresOn: string | null }
   | { kind: 'create_type'; key: string; body: SoftwareLicenceTypeInput }
@@ -124,6 +129,12 @@ async function send(change: SoftwareLicenceChange): Promise<unknown> {
       return call(
         api.DELETE('/api/v1/software/licences/{licence_id}', {
           params: { header: ifMatch(change.version), path: { licence_id: change.id } },
+        }),
+      );
+    case 'restore':
+      return call(
+        api.POST('/api/v1/software/licences/{licence_id}/restore', {
+          params: { path: { licence_id: change.id } },
         }),
       );
     case 'renew':

@@ -1,0 +1,23 @@
+### 2026-12-29 — Licences: trash and restore, form fields, licence types admin (BID-046, lane A)
+
+**Why.** The bid QA code check found three gaps on licences: no way to delete one on screen, no
+owner, site, department or contract on the form (the API took them), and no screen for the
+tenant's own licence types. Plan approved by the coordinator on 29 Dec, order: trash and restore,
+then the fields, then the types; with the condition that a trashed licence appears in the trash
+and restores with its seats intact.
+
+**Step 1: trash and restore.**
+- Main could trash a licence (refused while it holds seats or an upgrade names it) but had no
+  trash and no restore. `GET /software/licences?trash=true` lists the trashed (software.manage);
+  `POST /software/licences/{id}/restore` brings one back as it was: number, quantity, keys (still
+  sealed), dates, order line. Refused in words while its title or licence type is gone, or the
+  licence it upgrades is in the trash. Audited (`software.licence_restored`), field history
+  ("restored"), the licence event with change "restored" (additive).
+- No shared trash exists (each list keeps its own), so the Licences tab gains a Trash view with
+  Restore; the licence dialog gains "Move to trash" with a confirmation naming its number.
+- Labels en/ar/ur.
+
+**Tests.** DB: trashed → listed → restored with the same number, quantity and keys, audited and
+announced, not restorable twice; refused while the title or the type is gone; only software
+managers see the trash or restore; another tenant sees and restores nothing. Vitest: the trash
+view and restore, a refused restore in words, Move to trash with If-Match.

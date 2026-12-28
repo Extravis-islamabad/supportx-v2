@@ -1163,6 +1163,8 @@ export const ur: LabelResource = {
   'software.licences.col.software': 'سافٹ ویئر',
   'software.licences.col.type': 'لائسنس قسم',
   'software.licences.col.vendor': 'وینڈر',
+  'software.licences.delete': 'ردی کی ٹوکری میں ڈالیں',
+  'software.licences.delete_confirm': '{{id}} کو ردی کی ٹوکری میں ڈالیں؟ اسے بحال کیا جا سکتا ہے۔',
   'software.licences.documents': 'معاہدہ اور شرائط',
   'software.licences.documents_help': 'لائسنس کا معاہدہ اور اس کی شرائط و ضوابط',
   'software.licences.edit': 'لائسنس {{id}}',
@@ -1209,13 +1211,19 @@ export const ur: LabelResource = {
   'software.licences.renewal.sent_other': '{{count}} دن پہلے: یاد دہانی بھیجی گئی',
   'software.licences.renewal.title': 'تجدید',
   'software.licences.renewal.until': 'اس تاریخ تک تجدید',
+  'software.licences.restore': 'بحال کریں',
+  'software.licences.restore_failed': 'لائسنس بحال نہیں ہو سکا۔',
   'software.licences.restricted': 'محدود',
   'software.licences.reveal': 'ظاہر کریں',
   'software.licences.revealed_help':
     'یہ ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔ کام ختم ہونے پر یہ کھڑکی بند کریں۔',
   'software.licences.revealed_title': 'لائسنس کیز',
   'software.licences.show_all': 'تمام لائسنس دکھائیں',
+  'software.licences.trash_notice':
+    'ردی کی ٹوکری میں لائسنس۔ کسی کو دوبارہ ویسے ہی استعمال کرنے کے لیے بحال کریں۔',
   'software.licences.unlimited': 'لامحدود',
+  'software.licences.view.live': 'لائسنس',
+  'software.licences.view.trash': 'ردی کی ٹوکری',
   'software.merge': 'ضم کریں',
   'software.merge_help':
     'اس کے سافٹ ویئر آپ کے منتخب کردہ تیار کنندہ میں تاریخ سمیت منتقل ہو جائیں گے۔ اسے واپس نہیں کیا جا سکتا۔',

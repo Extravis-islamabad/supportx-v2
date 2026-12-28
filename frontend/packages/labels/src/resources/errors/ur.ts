@@ -2007,6 +2007,12 @@ export const ur: LabelResource = {
   'errors.software_licence_keys_unreadable':
     'یہ لائسنس کیز ابھی پڑھی نہیں جا سکتیں۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
   'errors.software_licence_not_found': 'یہ لائسنس نہیں ملا۔',
+  'errors.software_licence_restore_title_gone':
+    'اس کا سافٹ ویئر ٹائٹل ردی کی ٹوکری میں ہے۔ پہلے ٹائٹل بحال کریں۔',
+  'errors.software_licence_restore_type_gone':
+    'اس کی لائسنس کی قسم ہٹا دی گئی ہے، اس لیے لائسنس پہلے جیسا واپس نہیں آ سکتا۔',
+  'errors.software_licence_restore_upgrade_gone':
+    'جس لائسنس کو یہ اپ گریڈ کرتا ہے وہ ردی کی ٹوکری میں ہے۔ پہلے اسے بحال کریں۔',
   'errors.software_licence_right_in_use':
     'اس حق کو ابھی ایک مختص نشست استعمال کر رہی ہے۔ پہلے وہ نشست واپس لیں۔',
   'errors.software_licence_type_built_in':

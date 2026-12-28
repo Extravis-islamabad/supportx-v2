@@ -680,6 +680,7 @@ export const ar: LabelResource = {
   'audit.action.software.licence_deleted': 'أزال ترخيص برنامج',
   'audit.action.software.licence_keys_revealed': 'كشف مفاتيح ترخيص برنامج',
   'audit.action.software.licence_renewed': 'تجديد ترخيص برنامج',
+  'audit.action.software.licence_restored': 'استعاد ترخيص برنامج',
   'audit.action.software.licence_saved': 'حفظ ترخيص برنامج',
   'audit.action.software.licence_type_deleted': 'أزال نوع ترخيص برنامج',
   'audit.action.software.licence_type_saved': 'حفظ نوع ترخيص برنامج',

@@ -707,6 +707,7 @@ export const en = {
   'audit.action.software.licence_deleted': 'Removed a software licence',
   'audit.action.software.licence_keys_revealed': 'Revealed software licence keys',
   'audit.action.software.licence_renewed': 'Renewed a software licence',
+  'audit.action.software.licence_restored': 'Restored a software licence',
   'audit.action.software.licence_saved': 'Saved a software licence',
   'audit.action.software.licence_type_deleted': 'Removed a software licence type',
   'audit.action.software.licence_type_saved': 'Saved a software licence type',

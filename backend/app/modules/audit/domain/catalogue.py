@@ -790,6 +790,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("software.licence_saved", AuditCategory.RECORDS, "assets"),
     ("software.licence_renewed", AuditCategory.RECORDS, "assets"),
     ("software.licence_deleted", AuditCategory.RECORDS, "assets"),
+    ("software.licence_restored", AuditCategory.RECORDS, "assets"),  # BID-046
     ("software.licence_type_saved", AuditCategory.CONFIGURATION, "assets"),
     ("software.licence_type_deleted", AuditCategory.CONFIGURATION, "assets"),
     ("software.licence_keys_revealed", AuditCategory.SECURITY, "assets"),

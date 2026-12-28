@@ -113,7 +113,7 @@ _IDS = frozenset(
     }
 )
 _TEXTS = {"name": 200, "option": 100, "description": 4000}
-LicenceChange = Literal["created", "updated", "deleted"]
+LicenceChange = Literal["created", "updated", "deleted", "restored"]
 
 # The licence list: filter and sort on these; never on the cost (D-164: money is no filter or
 # sort key for anyone) and never on the keys.
@@ -413,10 +413,18 @@ def licence_rows(
     title_id: uuid.UUID | None = None,
     purchase_order_id: uuid.UUID | None = None,
     expiring_within: int | None = None,
+    trash: bool = False,
 ) -> Select[Any]:
-    """The live licences, newest first: of one title, from one order, or ending within n days."""
+    """The live licences, newest first: of one title, from one order, or ending within n days.
+
+    `trash` (BID-046): the trashed ones instead, for those who may restore them (software.manage).
+    """
     _require(subject, VIEW)
-    query = select(SoftwareLicence).where(SoftwareLicence.deleted_at.is_(None))
+    if trash:
+        _require(subject, MANAGE)
+    query = select(SoftwareLicence).where(
+        SoftwareLicence.deleted_at.is_not(None) if trash else SoftwareLicence.deleted_at.is_(None)
+    )
     if title_id is not None:
         query = query.where(SoftwareLicence.title_id == title_id)
     if purchase_order_id is not None:
@@ -794,6 +802,49 @@ async def delete_licence(
     await _licence_changed(session, row, "deleted", [])
 
 
+async def restore_licence(
+    session: AsyncSession, subject: Subject, licence_id: uuid.UUID, *, source: Source
+) -> SoftwareLicence:
+    """Back from the trash exactly as it was (BID-046): its seats, keys and number unchanged.
+
+    Its seats come back free: a licence holding seats can't be trashed (delete_licence), so none
+    were allocated while it was away. Refused, in words, while its title or licence type is in the
+    trash, or the licence it upgrades is. A removed cost centre can't be named: the cost centre
+    count includes the trash (D-231), so one a trashed licence names is never removed.
+    """
+    _require(subject, MANAGE)
+    row = await session.scalar(
+        select(SoftwareLicence)
+        .where(SoftwareLicence.id == licence_id, SoftwareLicence.deleted_at.is_not(None))
+        .with_for_update()
+    )
+    if row is None:
+        raise NotFound(code="software_licence_not_found")
+    if await _live(session, SoftwareTitle, row.title_id, lock="share") is None:
+        raise Conflict(code="software_licence_restore_title_gone")
+    if await _live(session, SoftwareLicenceType, row.licence_type_id, lock="share") is None:
+        raise Conflict(code="software_licence_restore_type_gone")
+    if row.upgrades_id is not None and (
+        await _live(session, SoftwareLicence, row.upgrades_id, lock="share") is None
+    ):
+        raise Conflict(code="software_licence_restore_upgrade_gone")
+    row.deleted_at = None
+    row.version += 1
+    row.updated_by = subject.user_id
+    await session.flush()
+    await record_changes(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=row.id,
+        version=row.version,
+        kind="restored",
+        changes=[],
+        source=source,
+    )
+    await _licence_changed(session, row, "restored", [])
+    return row
+
+
 async def cost_centre_count_of(session: AsyncSession, cost_centre_id: uuid.UUID) -> int:
     """How many licences name a cost centre, the trash's too (D-231, as assets count theirs).
 
@@ -929,6 +980,7 @@ __all__ = [
     "licence_names",
     "licence_rows",
     "licence_types",
+    "restore_licence",
     "reveal_keys",
     "sees_money",
     "update_licence",

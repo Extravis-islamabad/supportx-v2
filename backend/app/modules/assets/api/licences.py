@@ -73,7 +73,9 @@ LicencesQuery = Annotated[
     Depends(
         list_query(
             service.LICENCE_LIST_FIELDS,
-            extra_parameters=frozenset({"title_id", "purchase_order_id", "expiring_within"}),
+            extra_parameters=frozenset(
+                {"title_id", "purchase_order_id", "expiring_within", "trash"}
+            ),
         )
     ),
 ]
@@ -417,6 +419,9 @@ async def list_licences(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and fi
     expiring_within: Annotated[
         int | None, Query(ge=0, le=service.EXPIRING_MAX_DAYS, description="Ending within n days.")
     ] = None,
+    trash: Annotated[  # noqa: FBT002 - a FastAPI query parameter, never called positionally
+        bool, Query(description="The trashed licences instead (software.manage); BID-046.")
+    ] = False,
 ) -> Page[SoftwareLicenceListItem]:
     """The live licences, named for the list: of one title, from one order, or ending soon."""
     rows = service.licence_rows(
@@ -424,6 +429,7 @@ async def list_licences(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and fi
         title_id=title_id,
         purchase_order_id=purchase_order_id,
         expiring_within=expiring_within,
+        trash=trash,
     )
     page = await paginate(session, rows, query)
     cost = service.sees_money(subject)
@@ -531,6 +537,29 @@ async def delete_licence(
         session, subject, licence_id, expected_version=version, source=source_of(request)
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/licences/{licence_id}/restore",
+    summary="Restore a software licence from the trash",
+    responses=WRITE,
+    dependencies=[
+        audited(
+            "software.licence_restored", object_type="software_licence", object_param="licence_id"
+        )
+    ],
+)
+async def restore_licence(
+    licence_id: uuid.UUID,
+    session: TenantSession,
+    subject: Manage,
+    request: Request,
+    response: Response,
+) -> SoftwareLicenceOut:
+    """Back as it was (BID-046); refused while its title, type or upgraded licence is gone."""
+    row = await service.restore_licence(session, subject, licence_id, source=source_of(request))
+    set_etag(response, row.version)
+    return SoftwareLicenceOut.of(row, cost=service.sees_money(subject))
 
 
 class SoftwareLicenceRenewIn(BaseModel):

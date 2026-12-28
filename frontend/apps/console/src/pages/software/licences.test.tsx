@@ -162,6 +162,72 @@ describe('console: software licences', () => {
   });
 
   // DIBPL Annexure B item 24: a licence holds its agreement and terms.
+  it('BID-046: the trash lists trashed licences and restores one', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`POST /api/v1/software/licences/${office.id}/restore`]: { body: { ...office, version: 9 } },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId(`licence-${office.id}`);
+    fireEvent.click(within(screen.getByTestId('licences-view')).getByText('Trash'));
+    expect(await screen.findByTestId('licences-trash-notice')).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        fake
+          .find('GET', '/api/v1/software/licences')
+          .some((c) => c.url.searchParams.get('trash') === 'true'),
+      ).toBe(true);
+    });
+    fireEvent.click(await screen.findByTestId(`licence-restore-${office.id}`));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/software/licences/${office.id}/restore`)).toHaveLength(1);
+    });
+  });
+
+  it('BID-046: a refused restore says why in words', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`POST /api/v1/software/licences/${office.id}/restore`]: {
+        status: 409,
+        body: {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'software_licence_restore_title_gone',
+          message_key: 'errors.software_licence_restore_title_gone',
+          params: {},
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId(`licence-${office.id}`);
+    fireEvent.click(within(screen.getByTestId('licences-view')).getByText('Trash'));
+    fireEvent.click(await screen.findByTestId(`licence-restore-${office.id}`));
+    expect((await screen.findByTestId('licences-restore-problem')).textContent).toBe(
+      'Its software title is in the trash. Restore the title first.',
+    );
+  });
+
+  it('BID-046: a manager moves a licence to the trash with If-Match after confirming', async () => {
+    window.history.pushState({}, '', '/software');
+    const fake = licencesApi({
+      [`DELETE /api/v1/software/licences/${office.id}`]: { status: 204 },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId(`licence-${office.id}`));
+    fireEvent.click(await screen.findByTestId('licence-delete'));
+    const confirm = await screen.findByRole('tooltip');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Move to trash' }));
+    await waitFor(() => {
+      expect(fake.find('DELETE', `/api/v1/software/licences/${office.id}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('DELETE', `/api/v1/software/licences/${office.id}`);
+    expect(sent?.headers.get('If-Match')).toBe(`"${String(office.version)}"`);
+  });
+
   it('an existing licence shows its agreement and terms, and a manager may add more', async () => {
     window.history.pushState({}, '', '/software');
     const fake = licencesApi({

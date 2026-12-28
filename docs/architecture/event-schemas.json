@@ -2069,7 +2069,8 @@
             "enum": [
               "created",
               "updated",
-              "deleted"
+              "deleted",
+              "restored"
             ],
             "title": "Change",
             "type": "string"

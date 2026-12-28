@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   DatePicker,
   Flex,
@@ -6,13 +7,15 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
+  Segmented,
   Select,
   Table,
   Tag,
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FC } from 'react';
 import { useSearchParams } from 'react-router';
 
 import {
@@ -50,6 +53,7 @@ import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { useAssetSaveProblems } from '../assets/problems';
 
 import { LicenceDocuments } from './LicenceDocuments';
+import { problemText } from '../assets/problemText';
 import { LicenceRenewal } from './LicenceRenewal';
 import { LicenceRights } from './LicenceRights';
 
@@ -130,7 +134,13 @@ export function LicencesTab() {
   const order = params.get('order') ?? undefined;
   const linked = params.get('licence') ?? undefined;
   const [expiring, setExpiring] = useState<number>();
-  const licences = useSoftwareLicences({ purchaseOrderId: order, expiringWithin: expiring });
+  // BID-046: the trash, for those who manage software (as each list keeps its own).
+  const [trash, setTrash] = useState(false);
+  const licences = useSoftwareLicences(
+    trash ? { trash: true } : { purchaseOrderId: order, expiringWithin: expiring },
+  );
+  const restore = useSoftwareLicenceChange();
+  const [restoreProblem, setRestoreProblem] = useState<string | null>(null);
   const renewals = useSoftwareLicences({ expiringWithin: RENEWAL_DAYS });
   const types = useSoftwareLicenceTypes();
   const [editing, setEditing] = useState<{ row: SoftwareLicenceRow | null; key: string }>();
@@ -195,23 +205,41 @@ export function LicencesTab() {
         </div>
       </Flex>
       <Flex justify="space-between" gap={8} wrap style={{ marginBottom: 12 }}>
-        {/* L6 (REQ-SAM-019): the licences ending soon, as the renewals card counts them. */}
-        <Select
-          allowClear
-          value={expiring}
-          onChange={(value: number | undefined) => {
-            setExpiring(value);
-          }}
-          placeholder={t('software.licences.expiring.any')}
-          aria-label={t('software.licences.expiring.label')}
-          style={{ minWidth: 200 }}
-          options={EXPIRING_DAYS.map((days) => ({
-            value: days,
-            label: t('software.licences.expiring.within', { count: days }),
-          }))}
-          data-testid="licences-expiring"
-        />
-        {canManage && (
+        <Flex gap={8} wrap>
+          {canManage && (
+            <Segmented<'live' | 'trash'>
+              value={trash ? 'trash' : 'live'}
+              onChange={(value) => {
+                setTrash(value === 'trash');
+                setRestoreProblem(null);
+              }}
+              options={[
+                { value: 'live', label: t('software.licences.view.live') },
+                { value: 'trash', label: t('software.licences.view.trash') },
+              ]}
+              data-testid="licences-view"
+            />
+          )}
+          {/* L6 (REQ-SAM-019): the licences ending soon, as the renewals card counts them. */}
+          {!trash && (
+            <Select
+              allowClear
+              value={expiring}
+              onChange={(value: number | undefined) => {
+                setExpiring(value);
+              }}
+              placeholder={t('software.licences.expiring.any')}
+              aria-label={t('software.licences.expiring.label')}
+              style={{ minWidth: 200 }}
+              options={EXPIRING_DAYS.map((days) => ({
+                value: days,
+                label: t('software.licences.expiring.within', { count: days }),
+              }))}
+              data-testid="licences-expiring"
+            />
+          )}
+        </Flex>
+        {canManage && !trash && (
           <WriteButton
             type="primary"
             onClick={() => {
@@ -235,6 +263,24 @@ export function LicencesTab() {
           </Button>
         </Flex>
       )}
+      {trash && (
+        <Alert
+          type="info"
+          showIcon
+          message={t('software.licences.trash_notice')}
+          style={{ marginBottom: 12 }}
+          data-testid="licences-trash-notice"
+        />
+      )}
+      {restoreProblem !== null && (
+        <Alert
+          type="error"
+          showIcon
+          message={restoreProblem}
+          style={{ marginBottom: 12 }}
+          data-testid="licences-restore-problem"
+        />
+      )}
       <Table<SoftwareLicenceRow>
         size="small"
         rowKey="id"
@@ -250,7 +296,8 @@ export function LicencesTab() {
             render: (_: unknown, row: SoftwareLicenceRow) => {
               const name = [row.title_name, row.title_version].filter(Boolean).join(' ');
               // Everyone who may read software opens the licence: managers to change it, the
-              // others read-only with its documents (QA-1221-5).
+              // others read-only with its documents (QA-1221-5). In the trash: restore only.
+              if (trash) return <CellText title={name}>{name}</CellText>;
               return (
                 <Button
                   type="link"
@@ -319,6 +366,40 @@ export function LicencesTab() {
                 ? t('software.licences.perpetual')
                 : formatDay(row.expires_on),
           },
+          ...(trash
+            ? [
+                {
+                  key: 'restore',
+                  title: '',
+                  render: (_: unknown, row: SoftwareLicenceRow) => (
+                    <WriteButton
+                      size="small"
+                      loading={
+                        restore.isPending &&
+                        restore.variables.kind === 'restore' &&
+                        restore.variables.id === row.id
+                      }
+                      onClick={() => {
+                        setRestoreProblem(null);
+                        restore.mutate(
+                          { kind: 'restore', id: row.id },
+                          {
+                            onError: (error) => {
+                              setRestoreProblem(
+                                problemText(t, error) ?? t('software.licences.restore_failed'),
+                              );
+                            },
+                          },
+                        );
+                      }}
+                      data-testid={`licence-restore-${row.id}`}
+                    >
+                      {t('software.licences.restore')}
+                    </WriteButton>
+                  ),
+                },
+              ]
+            : []),
           {
             key: 'keys',
             title: t('software.licences.col.keys'),
@@ -532,7 +613,34 @@ function LicenceDialog({
               </Button>,
             ],
           }
-        : {})}
+        : row === null
+          ? {}
+          : {
+              // BID-046: a licence can go to the trash (and come back from it, as it was).
+              footer: (_: unknown, { OkBtn, CancelBtn }: { OkBtn: FC; CancelBtn: FC }) => (
+                <Flex justify="space-between" gap={8} wrap>
+                  <Popconfirm
+                    title={t('software.licences.delete_confirm', { id: row.display_id })}
+                    okText={t('software.licences.delete')}
+                    cancelText={t('actions.cancel')}
+                    onConfirm={() => {
+                      change.mutate(
+                        { kind: 'delete', id: row.id, version: version ?? row.version },
+                        { onSuccess: onClose, onError: show },
+                      );
+                    }}
+                  >
+                    <Button danger data-testid="licence-delete">
+                      {t('software.licences.delete')}
+                    </Button>
+                  </Popconfirm>
+                  <Flex gap={8}>
+                    <CancelBtn />
+                    <OkBtn />
+                  </Flex>
+                </Flex>
+              ),
+            })}
       onCancel={onClose}
       confirmLoading={change.isPending}
       destroyOnHidden
