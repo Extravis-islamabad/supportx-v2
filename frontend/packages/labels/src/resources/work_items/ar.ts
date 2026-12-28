@@ -217,7 +217,7 @@ export const ar: LabelResource = {
   'catalog_admin.approval.link_only_why.link_only_approvers':
     'يجب أن يكون كل موافق شخصًا واحدًا: شخصًا مسمّى، أو المدير، أو مديره، أو رئيس القسم.',
   'catalog_admin.approval.link_only_why.link_only_fulfilment_steps':
-    'له مهام تنفيذ: قد تمنح مهمةٌ صلاحية وصول أو تسلّم أصلًا.',
+    'له مهام تنفيذ: قد تمنح مهمةٌ صلاحية وصول أو تُسلِّم أصلًا.',
   'catalog_admin.approval.link_only_why.link_only_has_cost': 'له سعر أو تكلفة داخلية أو خيار مسعّر.',
   'catalog_admin.approval.link_only_why.link_only_not_service': 'لعناصر طلبات الخدمة فقط.',
   'catalog_admin.approval.link_only_why.link_only_workflow':

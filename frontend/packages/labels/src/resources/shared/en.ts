@@ -130,6 +130,7 @@ export const en = {
   'dev_sign_in.app_console': 'Console',
   'dev_sign_in.app_portal': 'Portal',
   'dev_sign_in.as': 'Sign in as {{persona}}',
+  'dev_sign_in.note': 'For demonstration and test environments only.',
   'dev_sign_in.reason.account_locked':
     'Keycloak has locked this account for a few minutes after failed attempts.',
   'dev_sign_in.reason.credentials_refused':
@@ -146,8 +147,7 @@ export const en = {
     'We e-mailed {{email}} a link to set up two-step sign-in. Open it in the local mail catcher (Mailpit) within 15 minutes.',
   'dev_sign_in.title': 'Demo sign-in',
   'dev_sign_in.unavailable':
-    'This quick sign-in isn’t available here. It works only on the local dev stack with make dev-quick-sign-in.',
-  'dev_sign_in.warning': 'For demonstration and test environments only.',
+    'Demo sign-in isn’t available here. It has to be turned on for this organisation first.',
   'entitlement_reason.expired': 'The licence or subscription has expired.',
   'entitlement_reason.licence_binding':
     "This installation's licence binding could not be confirmed, so SupportX is read-only. Contact Extravis to re-issue the licence.",

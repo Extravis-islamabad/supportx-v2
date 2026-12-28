@@ -98,7 +98,7 @@ export function DevSignInPage() {
               style={{ fontSize: 12 }}
               data-testid="dev-sign-in-note"
             >
-              {t('dev_sign_in.warning')}
+              {t('dev_sign_in.note')}
             </Typography.Text>
             {personas === undefined && <Spin />}
             {personas === null && (

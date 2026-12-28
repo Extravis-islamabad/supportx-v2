@@ -83,11 +83,12 @@ docker run --rm --network host --user "$(id -u):$(id -g)" \
   ${passed[@]+"${passed[@]}"} ${hosts[@]+"${hosts[@]}"} \
   "$PLAYWRIGHT_IMAGE" \
   bash -c '
-    # Fail fast, with the name, if a tenant address does not resolve here: the same resolver
-    # the tests use, before any test runs.
+    # Fail fast, with the name, if a tenant address does not resolve here to 127.0.0.1 (where the
+    # dev servers listen, #1130): the same resolver the tests use, before any test runs. Any other
+    # address (an IPv6-only answer, a stale entry) fails here, not as ECONNREFUSED in a spec.
     for name in '"${TENANT_HOSTS[*]}"'; do
-      getent hosts "$name" >/dev/null || {
-        echo "::error::$name does not resolve in the Playwright container (expected 127.0.0.1 from --add-host)" >&2
+      getent hosts "$name" | grep -q "^127\.0\.0\.1[[:space:]]" || {
+        echo "::error::$name does not resolve to 127.0.0.1 in the Playwright container (from --add-host)" >&2
         exit 1
       }
     done
