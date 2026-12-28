@@ -733,6 +733,46 @@ describe('Reports', () => {
       }
     });
 
+    it('a stock report refreshes when stock moves (lane A find, 29 Dec)', async () => {
+      // Stock reports follow the consumables' live list: a stock movement (the consumable's ID
+      // only) reaches it and the open report runs again, no reload.
+      const channel = 't:demo:queue:consumables';
+      const realtime = scriptedRealtime();
+      setDefaultClientFactory(realtime.factory);
+      try {
+        const stock = {
+          ...RESULT,
+          entity: 'consumable_stock',
+          list_path: 'consumables',
+          rows: [
+            { keys: ['p1'], values: [8], drill: { field: 'product_id', op: 'eq', value: 'p1' } },
+          ],
+          totals: [8],
+        };
+        const fake = api({
+          me: fakeSession(),
+          routes: routes({
+            'POST /api/v1/reports/run': { body: stock },
+            'GET /api/v1/realtime/lists/consumables': { body: { channels: [channel] } },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-table');
+        await waitFor(() => {
+          expect(realtime.channels()).toContain(channel);
+        });
+        const before = fake.find('POST', '/api/v1/reports/run').length;
+        act(() => {
+          realtime.publish(channel, { type: 'assets.consumables_changed', ids: ['c1'] });
+        });
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run').length).toBeGreaterThan(before);
+        });
+      } finally {
+        setDefaultClientFactory(inertClientFactory);
+      }
+    });
+
     it('a CMDB report drills down to the CI list with the row filter (lane B find, 12-28)', async () => {
       const ci = { ...fakeIncident({ display_id: 'CI-4', subject: '' }), name: 'Core switch' };
       const fake = api({
