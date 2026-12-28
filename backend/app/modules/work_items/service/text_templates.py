@@ -17,6 +17,7 @@ A resolution template names categories: for a record in one of them it is offere
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import func, literal, or_, select
@@ -52,6 +53,7 @@ from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 from app.shared.labels import label
+from app.shared.labels.dates import day_text
 from app.shared.notifications.ports import LabelRef, Localised, TableValue, VariableValue
 from app.shared.richtext import is_blank, sanitize_html
 
@@ -383,18 +385,22 @@ async def delete(  # noqa: PLR0913 - the template, its version and the context, 
     await _changed(session, wtype, removed, "deleted", source)
 
 
-def _localise(value: VariableValue, language: str) -> str | None:
+def _localise(value: VariableValue, language: str) -> str | None:  # noqa: PLR0911 - one return per kind of value
     if value is None:
         return None
     if isinstance(value, TableValue):  # a reply template shows a table as its one line
         return label("notification.table_rows", language, count=len(value.rows))
     if isinstance(value, LabelRef):
+        if value.count is not None:  # the plural form the number takes ("1 day", "3 أيام")
+            return label(value.key, language, count=value.count)
         return label(value.key, language)
     if isinstance(value, Localised):
         own = value.texts.get(language) or value.texts.get("en")
         if own:
             return own
         return label(value.fallback, language) if value.fallback else None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return day_text(value, language)  # a reply is shared: written out (D-155)
     return str(value)
 
 

@@ -62,6 +62,8 @@ export const ur: LabelResource = {
   'notification.answers.answer': 'جواب',
   'notification.answers.question': 'سوال',
   'notification.answers.someone': 'کوئی شخص',
+  'notification.days_count_one': '1 دن',
+  'notification.days_count_other': '{{count}} دن',
   'notification.open_record': '{{id}} کھولیں',
   'notification.table_more_rows_one': 'اور 1 قطار جو یہاں نہیں دکھائی گئی',
   'notification.table_more_rows_other': 'اور {{count}} قطاریں جو یہاں نہیں دکھائی گئیں',
@@ -595,11 +597,11 @@ export const ur: LabelResource = {
   'notification_template.contract.entitlement_low.subject':
     '{{ contract_line.percent }}% استعمال: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ {{ record.display_id }} "{{ record.title }}" {{ contract.ends_on }} کو، {{ contract.days_left }} دن میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ {{ record.display_id }} "{{ record.title }}" {{ contract.ends_on }} کو، {{ contract.days_left_text }} میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
   'notification_template.contract.renewal_due.in_app':
-    'تجدید {{ contract.days_left }} دن میں: {{ record.title }}',
+    'تجدید {{ contract.days_left_text }} میں: {{ record.title }}',
   'notification_template.contract.renewal_due.subject':
-    'تجدید {{ contract.days_left }} دن میں: {{ record.display_id }} {{ record.title }}',
+    'تجدید {{ contract.days_left_text }} میں: {{ record.display_id }} {{ record.title }}',
   'notification_template.contract.renewed.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ contract.vendor }} کے ساتھ معاہدہ "{{ record.title }}" تجدید ہو گیا: نئی مدت {{ record.display_id }} ہے اور {{ contract.ends_on }} کو ختم ہوگی۔',
   'notification_template.contract.renewed.in_app': 'تجدید ہوئی: {{ record.title }}',
@@ -920,7 +922,7 @@ export const ur: LabelResource = {
   'notification_template.purchase_order.invoice_due.body':
     'السلام علیکم {{ recipient.name }}،\n\nپرچیز آرڈر {{ record.display_id }} "{{ record.title }}" کی انوائس {{ invoice.number }} کی ادائیگی {{ invoice.due_on }} کو ہے۔',
   'notification_template.purchase_order.invoice_due.in_app':
-    'انوائس {{ invoice.number }} کی ادائیگی {{ invoice.days_left }} دن میں',
+    'انوائس {{ invoice.number }} کی ادائیگی {{ invoice.days_left_text }} میں',
   'notification_template.purchase_order.invoice_due.subject':
     'انوائس کی ادائیگی: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
@@ -1077,11 +1079,11 @@ export const ur: LabelResource = {
   'notification_template.sign_in_secret.expiring.subject':
     'سنگل سائن آن {{ record.title }}: {{ notice.item }} {{ notice.left }}',
   'notification_template.software_licence.expiry_due.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا سافٹ ویئر لائسنس {{ record.display_id }} {{ software_licence.expires_on }} کو، {{ software_licence.days_left }} میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا سافٹ ویئر لائسنس {{ record.display_id }} {{ software_licence.expires_on }} کو، {{ software_licence.days_left_text }} میں ختم ہو رہا ہے۔ اس کی تجدید کریں یا اسے ختم ہونے دیں۔',
   'notification_template.software_licence.expiry_due.in_app':
-    'لائسنس {{ software_licence.days_left }} میں ختم: {{ record.title }}',
+    'لائسنس {{ software_licence.days_left_text }} میں ختم: {{ record.title }}',
   'notification_template.software_licence.expiry_due.subject':
-    'لائسنس {{ software_licence.days_left }} میں ختم: {{ record.display_id }} {{ record.title }}',
+    'لائسنس {{ software_licence.days_left_text }} میں ختم: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'سلام {{ recipient.name }}،\n\n{{ record.title }} کی Extravis سپورٹ رسائی ختم ہو گئی ہے اور ان کا اکاؤنٹ ہٹایا جا رہا ہے۔ دیکھیں اس دوران کیا کیا گیا: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
@@ -1156,6 +1158,7 @@ export const ur: LabelResource = {
   'notification_variable.connector.name': 'کنیکٹر › نام',
   'notification_variable.connector.reason': 'کنیکٹر › وجہ',
   'notification_variable.contract.days_left': 'معاہدہ › باقی دن',
+  'notification_variable.contract.days_left_text': 'معاہدہ › باقی دن (الفاظ میں)',
   'notification_variable.contract.ends_on': 'معاہدہ › اختتام',
   'notification_variable.contract.vendor': 'معاہدہ › فروش کنندہ',
   'notification_variable.contract_line.description': 'معاہدے کی سطر › تفصیل',
@@ -1173,6 +1176,7 @@ export const ur: LabelResource = {
   'notification_variable.holdings.count': 'ہولڈنگز › تعداد',
   'notification_variable.incident.count': 'واقعات کی تعداد',
   'notification_variable.invoice.days_left': 'انوائس › باقی دن',
+  'notification_variable.invoice.days_left_text': 'انوائس › باقی دن (الفاظ میں)',
   'notification_variable.invoice.due_on': 'انوائس › ادائیگی کی تاریخ',
   'notification_variable.invoice.number': 'انوائس › نمبر',
   'notification_variable.licence.days_left': 'لائسنس › باقی دن',
@@ -1220,6 +1224,7 @@ export const ur: LabelResource = {
   'notification_variable.site.name': 'مقام',
   'notification_variable.sla.target': 'ایس ایل اے › ہدف',
   'notification_variable.software_licence.days_left': 'لائسنس › باقی دن',
+  'notification_variable.software_licence.days_left_text': 'لائسنس › باقی دن (الفاظ میں)',
   'notification_variable.software_licence.expires_on': 'لائسنس › اختتام',
   'notification_variable.stock.minimum': 'اسٹاک › کم از کم',
   'notification_variable.stock.quantity': 'اسٹاک › مقدار',

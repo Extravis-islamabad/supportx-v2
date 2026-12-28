@@ -36,6 +36,7 @@ from app.shared.notifications.ports import (
     RecordContext,
     Variable,
     VariableValue,
+    days_value,
     register_record_source,
 )
 
@@ -50,7 +51,10 @@ EVENTS: tuple[NotificationEvent, ...] = (
         RENEWAL_DUE,
         NotificationCategory.FOLLOWING,
         EventDefault(enabled=True, recipients=(OWNER, NAMED)),
-        variables=(Variable("contract.days_left", "notification_variable.contract.days_left"),),
+        variables=(
+            Variable("contract.days_left", "notification_variable.contract.days_left"),
+            Variable("contract.days_left_text", "notification_variable.contract.days_left_text"),
+        ),
     ),
     NotificationEvent(
         RENEWED,
@@ -126,10 +130,14 @@ class ContractNotifications:
             "record.title": record.name,
             "record.link": link,
             "contract.vendor": vendor.name if vendor is not None else "",
-            "contract.ends_on": record.ends_on.isoformat() if record.ends_on else "",
+            # A calendar day: in the reader's language and form, never shifted by a zone.
+            "contract.ends_on": record.ends_on,
         }
         if event_code == RENEWAL_DUE:
             variables["contract.days_left"] = str(envelope.payload.get("days", ""))
+            # The words with the number's plural form ("1 day", "3 أيام"), for the shipped texts;
+            # `days_left` stays the bare number for templates a tenant wrote around it.
+            variables["contract.days_left_text"] = days_value(envelope.payload.get("days"))
         if event_code == ENTITLEMENT_LOW:
             line = await session.get(ContractLine, uuid.UUID(str(envelope.payload["line_id"])))
             if line is None or line.deleted_at is not None:

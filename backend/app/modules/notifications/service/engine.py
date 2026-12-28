@@ -18,7 +18,7 @@ out; the `notifications__mail_waiting` schedule hands the waiting ones over once
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -90,6 +90,7 @@ from app.shared.events import (
     record_event,
 )
 from app.shared.labels import RTL_LANGUAGES, label
+from app.shared.labels.dates import day_text
 from app.shared.mail import (
     Language,
     MailLink,
@@ -208,14 +209,27 @@ def _zone(name: str | None) -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
-def localise(value: VariableValue, language: Language, zone: ZoneInfo) -> str | None:  # noqa: PLR0911 - one return per kind of value
-    """A variable's value as the recipient reads it (a table: one line, "3 rows")."""
+def _label_of(value: LabelRef, language: Language) -> str:
+    """A label value; its count picks the plural form ("1 day", "3 أيام")."""
+    if value.count is None:
+        return label(value.key, language)
+    return label(value.key, language, count=value.count)
+
+
+def localise(  # noqa: PLR0911 - one return per kind of value
+    value: VariableValue, language: Language, zone: ZoneInfo, date_format: str | None = None
+) -> str | None:
+    """A variable's value as the recipient reads it (a table: one line, "3 rows").
+
+    `date_format`: how a calendar day is written, the reader's own numeric form; None writes it
+    out ("28 Dec 2026", D-155). A day is never moved by `zone`; an instant always is.
+    """
     if value is None:
         return None
     if isinstance(value, TableValue):
         return label("notification.table_rows", language, count=len(value.rows))
     if isinstance(value, LabelRef):
-        return label(value.key, language)
+        return _label_of(value, language)
     if isinstance(value, Localised):
         own = value.texts.get(language)
         if own:
@@ -223,8 +237,10 @@ def localise(value: VariableValue, language: Language, zone: ZoneInfo) -> str | 
         if value.fallback is not None:
             return label(value.fallback, language)
         return value.texts.get("en")
-    if isinstance(value, datetime):
+    if isinstance(value, datetime):  # before `date`: a datetime is a date too
         return value.astimezone(zone).strftime("%Y-%m-%d %H:%M")
+    if isinstance(value, date):
+        return day_text(value, language, date_format)
     return str(value)
 
 
@@ -238,7 +254,7 @@ def _cell(value: object, language: Language) -> str:
     if value is None:
         return ""
     if isinstance(value, LabelRef):
-        return cut(label(value.key, language))
+        return cut(_label_of(value, language))
     if isinstance(value, Localised):
         own = value.texts.get(language) or value.texts.get("en")
         return cut(own or (label(value.fallback, language) if value.fallback else ""))
@@ -389,6 +405,27 @@ def _mark_missing(values: dict[str, str | None], offered: frozenset[str], mark: 
             values[name] = f"{mark}{name}{mark}"
 
 
+def _own_day_form(
+    values: dict[str, str | None],
+    chosen: Mapping[str, VariableValue],
+    language: Language,
+    zone: ZoneInfo,
+    date_format: str | None,
+) -> dict[str, str | None]:
+    """`values` with each calendar day in the reader's own numeric form, for their in-app text.
+
+    D-155: a numeric form the person picked shows on their own screens only; the e-mail is
+    shared and keeps the written-out day. None: they picked none, `values` as they are.
+    """
+    if date_format is None:
+        return values
+    return values | {
+        name: _no_marks(localise(value, language, zone, date_format))
+        for name, value in chosen.items()
+        if isinstance(value, date) and not isinstance(value, datetime)
+    }
+
+
 def compose(  # noqa: PLR0913 - the event, the record, the person and their reading of it
     code: str,
     *,
@@ -416,6 +453,9 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     render through the same sandbox and reach only `values`, which hold what this reader may
     see (the save refused any name the event does not offer).
 
+    Calendar days (`date` values) are written out in the e-mail, as everything shared is
+    (D-155); the in-app text, on the reader's own screen, uses the numeric form they picked.
+
     `email_links`: where the recipient's own one-time links go in the e-mail (markers: the mail
     sender makes the links at send, D-132), never in the in-app text; elsewhere a placeholder.
     `own`: this recipient's own values over the context's (the source's RecipientVariables).
@@ -439,6 +479,7 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     for name in SECRET_VARIABLES & offered:
         values[name] = SECRET_PLACEHOLDER
     _mark_missing(values, offered, missing)
+    in_app_values = _own_day_form(values, chosen, language, zone, person.date_format)
     own_texts = templates or {}
 
     def text(part: str) -> str:
@@ -448,7 +489,7 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     in_app_text, failed = _render_or_shipped(
         (text("in_app"), ""),
         (_template(code, "in_app", language), ""),
-        values,
+        in_app_values,
         own=bool(own_texts.get("in_app")),
     )
     in_app = in_app_text.subject

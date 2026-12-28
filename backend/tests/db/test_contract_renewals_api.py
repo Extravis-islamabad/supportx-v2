@@ -15,6 +15,7 @@ from app.core.tenancy import TenantContext
 from app.modules.procurement.service import contracts as service
 from app.modules.procurement.service import notifications
 from app.shared.events import EventEnvelope
+from app.shared.notifications.ports import DAYS_LABEL, LabelRef
 from tests.db import test_incidents_api
 from tests.db.test_contracts_api import _act, _add, _type, _vendor
 from tests.db.test_incidents_api import World, field_codes, problem
@@ -220,7 +221,11 @@ async def test_reminders_go_to_the_owner_and_named_people_who_read_contracts(
         assert context is not None
         assert context.relatives[notifications.OWNER] == frozenset({a.admin})
         assert context.relatives[notifications.NAMED] == frozenset({a.tech_b})
+        # The bare number as before; the words with their plural form beside it; the end date
+        # as a calendar day (no zone).
         assert context.variables["contract.days_left"] == "7"
+        assert context.variables["contract.days_left_text"] == LabelRef(DAYS_LABEL, count=7)
+        assert context.variables["contract.ends_on"] == TODAY + timedelta(days=5)
         assert "cost" not in json.dumps({k: str(v) for k, v in context.variables.items()})
         assert (await source.access(session, a.tech_b, contract_id_of(contract))).value == "full"
         assert (await source.access(session, a.requester, contract_id_of(contract))).value == (

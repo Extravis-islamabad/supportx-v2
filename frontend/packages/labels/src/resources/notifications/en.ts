@@ -60,6 +60,8 @@ export const en = {
   'notification.answers.answer': 'Answer',
   'notification.answers.question': 'Question',
   'notification.answers.someone': 'Someone',
+  'notification.days_count_one': '{{count}} day',
+  'notification.days_count_other': '{{count}} days',
   'notification.open_record': 'Open {{id}}',
   'notification.table_more_rows_one': 'and 1 more row, not shown here',
   'notification.table_more_rows_other': 'and {{count}} more rows, not shown here',
@@ -590,11 +592,11 @@ export const en = {
   'notification_template.contract.entitlement_low.subject':
     '{{ contract_line.percent }}% used: {{ record.display_id }} {{ contract_line.description }}',
   'notification_template.contract.renewal_due.body':
-    'Hello {{ recipient.name }},\n\nThe contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} ends on {{ contract.ends_on }}, in {{ contract.days_left }} days. Renew it or let it end.',
+    'Hello {{ recipient.name }},\n\nThe contract {{ record.display_id }} "{{ record.title }}" with {{ contract.vendor }} ends on {{ contract.ends_on }}, in {{ contract.days_left_text }}. Renew it or let it end.',
   'notification_template.contract.renewal_due.in_app':
-    'Renewal due in {{ contract.days_left }} days: {{ record.title }}',
+    'Renewal due in {{ contract.days_left_text }}: {{ record.title }}',
   'notification_template.contract.renewal_due.subject':
-    'Renewal due in {{ contract.days_left }} days: {{ record.display_id }} {{ record.title }}',
+    'Renewal due in {{ contract.days_left_text }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.contract.renewed.body':
     'Hello {{ recipient.name }},\n\nThe contract "{{ record.title }}" with {{ contract.vendor }} was renewed: the new period is {{ record.display_id }} and ends on {{ contract.ends_on }}.',
   'notification_template.contract.renewed.in_app': 'Renewed: {{ record.title }}',
@@ -915,7 +917,7 @@ export const en = {
   'notification_template.purchase_order.invoice_due.body':
     'Hello {{ recipient.name }},\n\nInvoice {{ invoice.number }} on purchase order {{ record.display_id }} "{{ record.title }}" is due on {{ invoice.due_on }}.',
   'notification_template.purchase_order.invoice_due.in_app':
-    'Invoice {{ invoice.number }} due in {{ invoice.days_left }} days',
+    'Invoice {{ invoice.number }} due in {{ invoice.days_left_text }}',
   'notification_template.purchase_order.invoice_due.subject':
     'Invoice due: {{ record.display_id }} {{ record.title }}',
   'notification_template.release.public_reply.body':
@@ -1072,11 +1074,11 @@ export const en = {
   'notification_template.sign_in_secret.expiring.subject':
     'Single sign-on {{ record.title }}: the {{ notice.item }} {{ notice.left }}',
   'notification_template.software_licence.expiry_due.body':
-    'Hello {{ recipient.name }},\n\nThe software licence {{ record.display_id }} for {{ record.title }} expires on {{ software_licence.expires_on }}, in {{ software_licence.days_left }}. Renew it or let it lapse.',
+    'Hello {{ recipient.name }},\n\nThe software licence {{ record.display_id }} for {{ record.title }} expires on {{ software_licence.expires_on }}, in {{ software_licence.days_left_text }}. Renew it or let it lapse.',
   'notification_template.software_licence.expiry_due.in_app':
-    'Licence expires in {{ software_licence.days_left }}: {{ record.title }}',
+    'Licence expires in {{ software_licence.days_left_text }}: {{ record.title }}',
   'notification_template.software_licence.expiry_due.subject':
-    'Licence expires in {{ software_licence.days_left }}: {{ record.display_id }} {{ record.title }}',
+    'Licence expires in {{ software_licence.days_left_text }}: {{ record.display_id }} {{ record.title }}',
   'notification_template.support_grant.ended.body':
     'Hello {{ recipient.name }},\n\nThe Extravis support access of {{ record.title }} has ended and their account is being removed. See what was done during it: {{ record.link }}',
   'notification_template.support_grant.ended.in_app':
@@ -1152,6 +1154,7 @@ export const en = {
   'notification_variable.connector.name': 'Connector › Name',
   'notification_variable.connector.reason': 'Connector › Reason',
   'notification_variable.contract.days_left': 'Contract › Days left',
+  'notification_variable.contract.days_left_text': 'Contract › Days left (in words)',
   'notification_variable.contract.ends_on': 'Contract › Ends',
   'notification_variable.contract.vendor': 'Contract › Vendor',
   'notification_variable.contract_line.description': 'Contract line › Description',
@@ -1169,6 +1172,7 @@ export const en = {
   'notification_variable.holdings.count': 'Holdings › Count',
   'notification_variable.incident.count': 'Number of incidents',
   'notification_variable.invoice.days_left': 'Invoice › Days left',
+  'notification_variable.invoice.days_left_text': 'Invoice › Days left (in words)',
   'notification_variable.invoice.due_on': 'Invoice › Due',
   'notification_variable.invoice.number': 'Invoice › Number',
   'notification_variable.licence.days_left': 'Licence › Days left',
@@ -1216,6 +1220,7 @@ export const en = {
   'notification_variable.site.name': 'Site',
   'notification_variable.sla.target': 'SLA › Target',
   'notification_variable.software_licence.days_left': 'Licence › Days left',
+  'notification_variable.software_licence.days_left_text': 'Licence › Days left (in words)',
   'notification_variable.software_licence.expires_on': 'Licence › Expires',
   'notification_variable.stock.minimum': 'Stock › Minimum',
   'notification_variable.stock.quantity': 'Stock › Quantity',

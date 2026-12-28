@@ -31,6 +31,7 @@ from app.shared.notifications.ports import (
     RecordContext,
     Variable,
     VariableValue,
+    days_value,
     register_record_source,
 )
 
@@ -47,6 +48,7 @@ EVENTS: tuple[NotificationEvent, ...] = (
         EventDefault(enabled=True, recipients=(OWNER,)),
         variables=(
             Variable("software_licence.days_left", f"{_VARIABLE}.days_left"),
+            Variable("software_licence.days_left_text", f"{_VARIABLE}.days_left_text"),
             Variable("software_licence.expires_on", f"{_VARIABLE}.expires_on"),
         ),
     ),
@@ -112,8 +114,10 @@ class LicenceNotifications:
             "record.display_id": row.display_id,
             "record.title": title.name if title is not None else row.display_id,
             "record.link": link,
-            "software_licence.expires_on": row.expires_on.isoformat(),
+            "software_licence.expires_on": row.expires_on,  # a calendar day, never zone-shifted
             "software_licence.days_left": _days_left(envelope.payload.get("days")),
+            # Any number of days with its plural form ("1 day"), for the shipped texts.
+            "software_licence.days_left_text": days_value(envelope.payload.get("days")),
         }
         return RecordContext(
             record_id=row.id,

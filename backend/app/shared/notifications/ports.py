@@ -19,7 +19,7 @@ Registered at import time of the owning module, so the API and the workers both 
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
@@ -62,6 +62,9 @@ class LabelRef:
     """A variable value shown through the shared labels, in each recipient's language."""
 
     key: str  # e.g. "priority.p1"
+    # Picks the plural form and fills `{{count}}`, as i18next does on screen ("1 day", "3 أيام",
+    # "11 يومًا"). None: the plain label, as before.
+    count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -103,8 +106,32 @@ class TableValue:
                     raise ValueError(msg)
 
 
-# What a variable may hold. Datetimes are shown in the recipient's zone and language.
-VariableValue = str | int | LabelRef | Localised | datetime | TableValue | None
+# What a variable may hold. Datetimes are shown in the recipient's zone and language. A `date`
+# is a calendar day (a contract's end, an invoice's due date): written in the reader's language
+# and date form, never shifted by a time zone. A `datetime` is a `date` too: renderers test it
+# first.
+VariableValue = str | int | LabelRef | Localised | datetime | date | TableValue | None
+
+# The label of a number of days ("1 day", "2 days"; Arabic and Urdu forms per number).
+DAYS_LABEL = "notification.days_count"
+
+
+def days_value(days: object) -> VariableValue:
+    """A count of days as words in each reader's language, with the plural form the number takes.
+
+    A bare number would need the template to add its own word for "days", which cannot agree
+    with the number in Arabic. Old payloads may carry the number as text ("30"): read too.
+    Anything else is shown as it is; nothing (None or "") is no value.
+    """
+    if isinstance(days, bool):
+        return str(days)
+    if isinstance(days, str) and days.strip().removeprefix("-").isdigit():
+        days = int(days.strip())
+    if isinstance(days, int):
+        return LabelRef(DAYS_LABEL, count=days)
+    if days is None or days == "":
+        return None
+    return str(days)
 
 
 @dataclass(frozen=True)
