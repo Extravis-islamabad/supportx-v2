@@ -240,8 +240,38 @@ class VendorContactChanged(DomainEvent):
     changed_fields: list[str]
 
 
+VendorDocumentChange = Literal["added", "changed", "removed"]
+
+
+class VendorDocumentChanged(DomainEvent):
+    """A vendor's document was added, changed or removed (item 34 S2). IDs and field names only."""
+
+    event_type: ClassVar[str] = "procurement.vendor_document.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "vendor"
+
+    vendor_id: uuid.UUID
+    document_id: uuid.UUID
+    action: VendorDocumentChange
+    changed_fields: list[str]
+
+
+class VendorDocumentExpiring(DomainEvent):
+    """A vendor document's expiry reminder was reached (item 34 S2; once per lead time)."""
+
+    event_type: ClassVar[str] = "procurement.vendor_document.expiring"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "vendor"
+
+    vendor_id: uuid.UUID
+    document_id: uuid.UUID
+    days: int
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     VendorChanged,
+    VendorDocumentChanged,
+    VendorDocumentExpiring,
     VendorCategoryChanged,
     VendorContactChanged,
     ContractChanged,

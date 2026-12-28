@@ -175,6 +175,9 @@ export function VendorsPage() {
           count={total === undefined ? undefined : String(total)}
           extra={
             <Flex gap={8} wrap>
+              <Link to="/assets/vendors/documents-expiring" data-testid="vendor-expiring-link">
+                {t('vendor.expiring.title')}
+              </Link>
               {canManage && (
                 <Link to="/assets/vendors/categories" data-testid="vendor-categories-link">
                   {t('vendor.categories_admin.open')}

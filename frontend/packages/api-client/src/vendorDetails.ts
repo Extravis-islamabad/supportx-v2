@@ -146,3 +146,88 @@ export function useVendorContactChange(vendorId: string) {
     },
   });
 }
+
+// --- documents (item 34 S2: a type, an expiry date and reminders) -------------------------
+
+export type VendorDocument = S['VendorDocumentOut'];
+export type VendorDocumentInput = S['VendorDocumentIn'];
+export type VendorDocumentPatch = S['VendorDocumentPatch'];
+export type VendorDocumentType = S['VendorDocumentOut']['document_type'];
+export type ExpiringVendorDocument = S['ExpiringDocumentOut'];
+
+/** A vendor's live documents, soonest to expire first (its `documents` field refetches them). */
+export function useVendorDocuments(vendorId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.vendors.documents(vendorId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/vendors/{vendor_id}/documents', {
+          params: { path: { vendor_id: vendorId } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+/** Documents expired or expiring within 30 days, soonest first, with their vendor's name. */
+export function useExpiringVendorDocuments(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.vendors.expiring,
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/vendor-documents/expiring', {
+          params: { query: { limit: 200 } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+export type VendorDocumentChange =
+  | { kind: 'add'; key: string; body: VendorDocumentInput }
+  | { kind: 'update'; id: string; version: number; body: VendorDocumentPatch }
+  | { kind: 'remove'; id: string; version: number };
+
+/** Add, change or remove one of a vendor's documents; the vendor's queries refetch after. */
+export function useVendorDocumentChange(vendorId: string) {
+  const queryClient = useQueryClient();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: queryKeys.vendors.all });
+  const path = { vendor_id: vendorId };
+  return useMutation({
+    mutationFn: async (change: VendorDocumentChange): Promise<VendorDocument | undefined> => {
+      switch (change.kind) {
+        case 'add':
+          return call(
+            api.POST('/api/v1/procurement/vendors/{vendor_id}/documents', {
+              params: { header: { 'Idempotency-Key': change.key }, path },
+              body: change.body,
+            }),
+          );
+        case 'update':
+          return call(
+            api.PATCH('/api/v1/procurement/vendors/{vendor_id}/documents/{document_id}', {
+              params: {
+                header: ifMatch(change.version),
+                path: { ...path, document_id: change.id },
+              },
+              body: change.body,
+            }),
+          );
+        case 'remove':
+          await call(
+            api.DELETE('/api/v1/procurement/vendors/{vendor_id}/documents/{document_id}', {
+              params: {
+                header: ifMatch(change.version),
+                path: { ...path, document_id: change.id },
+              },
+            }),
+          );
+          return undefined;
+      }
+    },
+    onSuccess: refresh,
+    onError: (error: unknown) => {
+      if (error instanceof ApiError && error.isConflict) refresh();
+    },
+  });
+}

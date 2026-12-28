@@ -152,6 +152,14 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // Item 34 S2: every vendor's documents expired or expiring within 30 days.
+            path: 'vendors/documents-expiring',
+            lazy: async () => ({
+              Component: (await import('./pages/contracts/ExpiringDocumentsPage'))
+                .ExpiringDocumentsPage,
+            }),
+          },
+          {
             // Item 34 (VMQA-84 S1): the vendor categories, with their colours (vendors.manage).
             path: 'vendors/categories',
             lazy: async () => ({

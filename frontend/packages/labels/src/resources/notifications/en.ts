@@ -96,6 +96,7 @@ export const en = {
   'notification_area.software_licence': 'Software licences',
   'notification_area.support_grant': 'Vendor support access',
   'notification_area.task': 'Tasks',
+  'notification_area.vendor_document': 'Vendor documents',
   'notification_area.verified_domain': 'Verified domains',
   'notification_area.work_item_view': 'Saved views',
   'notification_category.approval': 'Approvals',
@@ -251,6 +252,8 @@ export const en = {
   'notification_event.task.assigned': 'A task is given to you',
   'notification_event.task.overdue': 'Your task is overdue',
   'notification_event.task.starts_soon': 'Your task starts soon',
+  'notification_event.vendor_document.expiring':
+    'A document of a vendor you manage is about to expire',
   'notification_event.verified_domain.lapsed': 'A verified domain is no longer verified',
   'notification_event.work_item_view.unshared': 'A view you shared was made private',
   'notification_preferences.col.category': 'Kind',
@@ -321,6 +324,7 @@ export const en = {
   'notification_recipient.tenant_admins': 'The tenant administrators',
   'notification_recipient.the_person': 'The person it is about',
   'notification_recipient.topic_owner': 'Topic owner',
+  'notification_recipient.vendor_manager': 'Vendor manager (else those who manage vendors)',
   'notification_recipient.view_owner': "The view's owner",
   'notification_recipient.workflow_audience': 'People the workflow names',
   'notification_rules.any_priority': 'Any priority',
@@ -1123,6 +1127,12 @@ export const en = {
     '{{ task.title }} starts at {{ task.starts_at }}',
   'notification_template.task.starts_soon.subject':
     'Starts soon: {{ task.title }} ({{ record.display_id }})',
+  'notification_template.vendor_document.expiring.body':
+    'Hello {{ recipient.name }},\n\nThe {{ vendor_document.type }} of {{ record.title }}{% if vendor_document.reference %} ({{ vendor_document.reference }}){% endif %} expires on {{ vendor_document.expires_on }}. Days left: {{ vendor_document.days_left }}.\n\nRenew it with the vendor and add the new one: {{ record.link }}',
+  'notification_template.vendor_document.expiring.in_app':
+    '{{ vendor_document.type }} of {{ record.title }} expires on {{ vendor_document.expires_on }} (days left: {{ vendor_document.days_left }})',
+  'notification_template.vendor_document.expiring.subject':
+    '{{ vendor_document.type }} of {{ record.title }} expires on {{ vendor_document.expires_on }}',
   'notification_template.verified_domain.lapsed.body':
     'Hello {{ recipient.name }},\n\nSupportX could not find the verification record of {{ record.title }} for three days, so the domain is no longer verified and sign-ins in it are no longer sent to your single sign-on. Publish the record again and check it in Sign-in and security: {{ record.link }}',
   'notification_template.verified_domain.lapsed.in_app':
@@ -1225,6 +1235,10 @@ export const en = {
   'notification_variable.task.title': 'Task title',
   'notification_variable.unavailable.person': 'Unassigned › Person',
   'notification_variable.unavailable.reason': 'Unassigned › Why',
+  'notification_variable.vendor_document.days_left': 'Document › Days left',
+  'notification_variable.vendor_document.expires_on': 'Document › Expires on',
+  'notification_variable.vendor_document.reference': 'Document › Reference',
+  'notification_variable.vendor_document.type': 'Document › Type',
   'notification_variable.verified_domain.domain': 'Domain › Name',
   'notification_variable.wait.kind': 'Workflow › What it waits for',
   'notification_variable.warranty.ends_on': 'Warranty › Ends on',

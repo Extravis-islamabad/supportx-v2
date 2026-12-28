@@ -35,6 +35,7 @@ from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contract_lines as contract_line_service
 from app.modules.procurement.service import contracts as contract_service
 from app.modules.procurement.service import (
+    document_notifications,
     invoice_notifications,
     person_data,
     po_approvals,
@@ -44,6 +45,7 @@ from app.modules.procurement.service import invoices as invoice_service
 from app.modules.procurement.service import notifications as contract_notifications
 from app.modules.procurement.service import purchase_orders as po_service
 from app.modules.procurement.service import receiving as receiving_service
+from app.modules.procurement.service import vendor_documents as vendor_document_service
 from app.modules.procurement.service.approvals_port import (
     ApprovalEngine,
     ApprovalRequestSubject,
@@ -91,6 +93,7 @@ from app.modules.procurement.service.receivers import (
     register_consumable_receiver,
     register_licence_receiver,
 )
+from app.modules.procurement.service.vendor_documents import VENDOR_DOCUMENTS
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -168,21 +171,25 @@ contract_notifications.register()
 register_owner_access(CONTRACT_DOCUMENTS)
 # WP-065 B5: payment reminders through the same engine (never a second sender).
 invoice_notifications.register()
+document_notifications.register()  # item 34 S2: vendor document expiry reminders
 # WP-065 B5: an invoice's files through the shared files service (at import, for the workers;
 # again at startup, after any test that unregistered it).
 register_owner_access(INVOICE_FILES)
+register_owner_access(VENDOR_DOCUMENTS)
 
 
 async def _startup(app: FastAPI) -> None:
     del app
     register_owner_access(CONTRACT_DOCUMENTS)
     register_owner_access(INVOICE_FILES)
+    register_owner_access(VENDOR_DOCUMENTS)
 
 
 async def _shutdown(app: FastAPI) -> None:
     del app
     unregister_owner_access(CONTRACT_DOCUMENTS.owner_types)
     unregister_owner_access(INVOICE_FILES.owner_types)
+    unregister_owner_access(VENDOR_DOCUMENTS.owner_types)
 
 
 module = ModuleSpec(
@@ -236,6 +243,13 @@ module = ModuleSpec(
             3600,
             invoice_service.reminder_sweep,
             when_read_only=invoice_service.WHEN_READ_ONLY,
+        ),
+        # Item 34 S2: vendor document expiry reminders, hourly so each tenant's day is caught.
+        ScheduleSpec(
+            "procurement__vendor_document_reminders",
+            3600,
+            vendor_document_service.reminder_sweep,
+            when_read_only=vendor_document_service.WHEN_READ_ONLY,
         ),
     ],
 )

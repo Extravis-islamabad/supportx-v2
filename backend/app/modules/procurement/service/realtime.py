@@ -18,7 +18,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.procurement.infra.models import Contract, PurchaseOrder
+from app.modules.procurement.infra.models import Contract, PurchaseOrder, Vendor
 from app.modules.procurement.service.contracts import DELETE as CONTRACTS_DELETE
 from app.modules.procurement.service.contracts import VIEW as CONTRACTS_VIEW
 from app.modules.procurement.service.purchase_orders import DELETE as ORDERS_DELETE
@@ -42,6 +42,9 @@ VENDOR_CATEGORIES_CHANGED = "procurement.vendor_categories_changed"  # item 34
 SETTINGS_CHANGED = "procurement.settings_changed"  # D-234
 LIMITS_CHANGED = "procurement.approval_limits_changed"  # B2: the approval limits admin
 CONTRACT_KIND = "contract"
+# Item 34 S2: a vendor's own channel, where the files service says `files.changed` for its
+# documents (a scan finishing); everything else about vendors stays on the tenant broadcast.
+VENDOR_KIND = "vendor"
 CONTRACT_CHANGED = "procurement.contract.changed"
 CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
 ORDER_KIND = "purchase_order"
@@ -93,6 +96,25 @@ async def _vendor_contact_changed(
                 VENDORS_CHANGED,
                 ids=(vendor,),
                 fields=("contacts",),
+                version=envelope.aggregate_version,
+            )
+        ]
+    )
+
+
+async def _vendor_document_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Item 34 S2: the vendor's page and the expiring view refetch its documents (IDs only)."""
+    del session
+    vendor = str(envelope.payload["vendor_id"])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                VENDORS_CHANGED,
+                ids=(vendor,),
+                fields=("documents",),
                 version=envelope.aggregate_version,
             )
         ]
@@ -165,6 +187,20 @@ async def _limits_changed(envelope: EventEnvelope, session: AsyncSession) -> Rea
             )
         ]
     )
+
+
+async def _vendor_channel(request: ChannelRequest) -> ChannelAccess | None:
+    """Whoever reads vendors may follow a live vendor of their tenant (RLS keeps it to theirs)."""
+    try:
+        vendor_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    if not request.subject.holds("vendors.view"):
+        return None
+    found = await request.session.scalar(
+        select(Vendor.id).where(Vendor.id == vendor_id, Vendor.deleted_at.is_(None))
+    )
+    return None if found is None else ChannelAccess(presence=False)
 
 
 async def _contract_channel(request: ChannelRequest) -> ChannelAccess | None:
@@ -278,6 +314,7 @@ async def _order_changed(envelope: EventEnvelope, session: AsyncSession) -> Real
 CHANNELS = [
     CONTRACTS.spec(),
     ChannelSpec(kind=CONTRACT_KIND, authorize=_contract_channel),
+    ChannelSpec(kind=VENDOR_KIND, authorize=_vendor_channel),
     ORDERS.spec(),
     ChannelSpec(kind=ORDER_KIND, authorize=_order_channel),
     RECEIVABLE.spec(),
@@ -310,6 +347,7 @@ async def _approval_changed(envelope: EventEnvelope, session: AsyncSession) -> R
 ROUTES = [
     RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
     RealtimeRoute(("procurement.vendor_contact.changed",), _vendor_contact_changed),
+    RealtimeRoute(("procurement.vendor_document.changed",), _vendor_document_changed),
     RealtimeRoute(("procurement.vendor_category.changed",), _vendor_category_changed),
     RealtimeRoute(("procurement.contract.changed",), _contract_changed),
     RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),

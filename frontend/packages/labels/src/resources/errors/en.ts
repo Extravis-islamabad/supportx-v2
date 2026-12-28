@@ -1397,6 +1397,7 @@ export const en = {
   'errors.field.vendor_category_built_in': "A built-in category's name can't be changed.",
   'errors.field.vendor_category_inactive': 'This category is retired and can no longer be chosen.',
   'errors.field.vendor_contact_empty': 'Give a name, an e-mail or a phone number.',
+  'errors.field.vendor_document_expires_before_issued': 'The expiry date is before the issue date.',
   'errors.field.vendor_inactive': "This vendor is inactive and can't be picked.",
   'errors.field.vendor_name_taken': 'Another vendor has this name.',
   'errors.field.vendor_not_found': 'This vendor no longer exists.',
@@ -2171,6 +2172,8 @@ export const en = {
   'errors.vendor_contact_not_found': 'This contact no longer exists.',
   'errors.vendor_contact_primary_needed': 'Make another contact the primary one instead.',
   'errors.vendor_contacts_too_many': 'A vendor can have up to {{max}} contacts.',
+  'errors.vendor_document_not_found': 'This vendor document no longer exists.',
+  'errors.vendor_documents_too_many': 'A vendor can have up to {{max}} documents.',
   'errors.vendor_in_use': 'Records still name this vendor ({{used}}). Make it inactive instead.',
   'errors.vendor_not_found': 'This vendor no longer exists.',
   'errors.vendor_support_drafts_only':

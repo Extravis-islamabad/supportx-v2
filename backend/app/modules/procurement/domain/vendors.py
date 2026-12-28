@@ -5,6 +5,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
@@ -169,3 +170,69 @@ def clean_contact(
 def contact_says_something(fields: Mapping[str, Any]) -> bool:
     """Whether a contact has a name, an e-mail or a phone (the table's CHECK, as a rule)."""
     return any(fields.get(name) for name in ("name", "email", "phone"))
+
+
+# --- documents (item 34 S2, Haider Q2: a type, an expiry date and reminders) ------------------
+
+
+class DocumentType(StrEnum):
+    """A vendor document's kind (labels `vendor_document_type.*`)."""
+
+    TRADE_LICENCE = "trade_licence"
+    TAX_REGISTRATION = "tax_registration"  # the NTN certificate, named generically
+    INSURANCE = "insurance"
+    NDA = "nda"
+    BANK_LETTER = "bank_letter"
+    OTHER = "other"
+
+
+# Expiry reminders, days before (each sent once per period; the longer ones passed over when a
+# document is added late). A procurement setting may override them later.
+DOCUMENT_REMINDER_DAYS: tuple[int, ...] = (30, 7)
+DOCUMENT_REFERENCE_MAX = SHORT_MAX
+DOCUMENTS_MAX = 100  # documents on one vendor
+EXPIRING_DAYS = 30  # the "Documents expiring" view: expired, or expiring within this many days
+
+
+def _day(value: object) -> date | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value))
+
+
+def clean_document(
+    values: Mapping[str, Any], *, creating: bool
+) -> tuple[dict[str, Any], list[Problem]]:
+    """A document's sent fields, trimmed, and what is wrong with them (a type when new)."""
+    cleaned: dict[str, Any] = {}
+    problems: list[Problem] = []
+    if "document_type" in values:
+        if values["document_type"] not in {t.value for t in DocumentType}:
+            problems.append(Problem("document_type", "invalid_value"))
+        else:
+            cleaned["document_type"] = str(values["document_type"])
+    elif creating:
+        problems.append(Problem("document_type", "required"))
+    for field, limit in (("reference", DOCUMENT_REFERENCE_MAX), ("notes", TEXT_MAX)):
+        if field in values:
+            text = _text(values[field])
+            if text is not None and len(text) > limit:
+                problems.append(Problem(field, "value_too_long", {"max": limit}))
+            else:
+                cleaned[field] = text
+    for field in ("issued_on", "expires_on"):
+        if field in values:
+            try:
+                cleaned[field] = _day(values[field])
+            except ValueError:
+                problems.append(Problem(field, "invalid_value"))
+    return cleaned, problems
+
+
+def dates_problem(issued_on: date | None, expires_on: date | None) -> Problem | None:
+    """An expiry before the issue date (the table's CHECK, as a rule)."""
+    if issued_on is not None and expires_on is not None and expires_on < issued_on:
+        return Problem("expires_on", "vendor_document_expires_before_issued")
+    return None

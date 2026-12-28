@@ -29,6 +29,7 @@ import {
 
 import { statusTone } from './look';
 import { VendorContacts } from './VendorContacts';
+import { VendorDocuments } from './VendorDocuments';
 import { categoryName, categoryTone } from './vendorLook';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -177,6 +178,7 @@ export function VendorPage() {
           </Typography.Paragraph>
         )}
         <VendorContacts vendorId={v.id} canManage={can('vendors.manage')} />
+        <VendorDocuments vendorId={v.id} />
         {can('contracts.view') && <VendorContracts vendorId={v.id} />}
         {can('assets.view') && <VendorAssets vendorId={v.id} />}
       </Flex>

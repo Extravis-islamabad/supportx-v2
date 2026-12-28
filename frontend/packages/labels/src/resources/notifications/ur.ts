@@ -98,6 +98,7 @@ export const ur: LabelResource = {
   'notification_area.software_licence': 'سافٹ ویئر لائسنس',
   'notification_area.support_grant': 'وینڈر سپورٹ رسائی',
   'notification_area.task': 'کام',
+  'notification_area.vendor_document': 'وینڈر دستاویزات',
   'notification_area.verified_domain': 'تصدیق شدہ ڈومینز',
   'notification_area.work_item_view': 'محفوظ منظر',
   'notification_category.approval': 'منظوریاں',
@@ -257,6 +258,8 @@ export const ur: LabelResource = {
   'notification_event.task.assigned': 'آپ کو ایک کام دیا گیا',
   'notification_event.task.overdue': 'آپ کا کام تاخیر کا شکار ہے',
   'notification_event.task.starts_soon': 'آپ کا کام جلد شروع ہو رہا ہے',
+  'notification_event.vendor_document.expiring':
+    'آپ کے زیرِ انتظام وینڈر کی ایک دستاویز کی میعاد ختم ہونے والی ہے',
   'notification_event.verified_domain.lapsed': 'تصدیق شدہ ڈومین اب تصدیق شدہ نہیں رہا',
   'notification_event.work_item_view.unshared': 'آپ کا شیئر کیا ہوا منظر نجی کر دیا گیا',
   'notification_preferences.col.category': 'قسم',
@@ -327,6 +330,7 @@ export const ur: LabelResource = {
   'notification_recipient.tenant_admins': 'ادارے کے ایڈمنسٹریٹرز',
   'notification_recipient.the_person': 'متعلقہ شخص',
   'notification_recipient.topic_owner': 'موضوع کا مالک',
+  'notification_recipient.vendor_manager': 'وینڈر منیجر (ورنہ وینڈرز کا انتظام کرنے والے)',
   'notification_recipient.view_owner': 'منظر کا مالک',
   'notification_recipient.workflow_audience': 'ورک فلو میں نامزد افراد',
   'notification_rules.any_priority': 'کوئی بھی ترجیح',
@@ -1127,6 +1131,12 @@ export const ur: LabelResource = {
     '{{ task.title }} {{ task.starts_at }} پر شروع ہوگا',
   'notification_template.task.starts_soon.subject':
     'جلد شروع: {{ task.title }} ({{ record.display_id }})',
+  'notification_template.vendor_document.expiring.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا {{ vendor_document.type }}{% if vendor_document.reference %} ({{ vendor_document.reference }}){% endif %} {{ vendor_document.expires_on }} کو ختم ہو رہا ہے۔ باقی دن: {{ vendor_document.days_left }}۔\n\nوینڈر سے اس کی تجدید کروائیں اور نئی دستاویز شامل کریں: {{ record.link }}',
+  'notification_template.vendor_document.expiring.in_app':
+    '{{ record.title }} کا {{ vendor_document.type }} {{ vendor_document.expires_on }} کو ختم ہو رہا ہے (باقی دن: {{ vendor_document.days_left }})',
+  'notification_template.vendor_document.expiring.subject':
+    '{{ record.title }} کا {{ vendor_document.type }} {{ vendor_document.expires_on }} کو ختم ہو رہا ہے',
   'notification_template.verified_domain.lapsed.body':
     'السلام علیکم {{ recipient.name }}،\n\nSupportX تین دن تک {{ record.title }} کا تصدیقی ریکارڈ نہیں ڈھونڈ سکا، اس لیے یہ ڈومین اب تصدیق شدہ نہیں اور اس کے سائن اِن اب آپ کے سنگل سائن آن پر نہیں بھیجے جاتے۔ ریکارڈ دوبارہ شائع کریں اور سائن اِن اور سکیورٹی میں اسے جانچیں: {{ record.link }}',
   'notification_template.verified_domain.lapsed.in_app':
@@ -1229,6 +1239,10 @@ export const ur: LabelResource = {
   'notification_variable.task.title': 'کام کا عنوان',
   'notification_variable.unavailable.person': 'غیر تفویض › فرد',
   'notification_variable.unavailable.reason': 'غیر تفویض › وجہ',
+  'notification_variable.vendor_document.days_left': 'دستاویز › باقی دن',
+  'notification_variable.vendor_document.expires_on': 'دستاویز › میعاد ختم ہونے کی تاریخ',
+  'notification_variable.vendor_document.reference': 'دستاویز › حوالہ',
+  'notification_variable.vendor_document.type': 'دستاویز › قسم',
   'notification_variable.verified_domain.domain': 'ڈومین › نام',
   'notification_variable.wait.kind': 'ورک فلو › کس کا انتظار ہے',
   'notification_variable.warranty.ends_on': 'وارنٹی › ختم ہونے کی تاریخ',

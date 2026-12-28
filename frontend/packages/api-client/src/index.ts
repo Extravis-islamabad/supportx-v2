@@ -2323,4 +2323,13 @@ export {
   type VendorContactInput,
   type VendorContactPatch,
   type VendorKind,
+  useExpiringVendorDocuments,
+  useVendorDocumentChange,
+  useVendorDocuments,
+  type ExpiringVendorDocument,
+  type VendorDocument,
+  type VendorDocumentChange,
+  type VendorDocumentInput,
+  type VendorDocumentPatch,
+  type VendorDocumentType,
 } from './vendorDetails';

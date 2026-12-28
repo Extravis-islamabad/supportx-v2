@@ -1298,6 +1298,7 @@ export const ar: LabelResource = {
   'errors.field.vendor_category_built_in': 'لا يمكن تغيير اسم فئة مدمجة.',
   'errors.field.vendor_category_inactive': 'هذه الفئة متوقفة عن الاستخدام ولم يعد ممكنًا اختيارها.',
   'errors.field.vendor_contact_empty': 'أدخل اسمًا أو بريدًا إلكترونيًا أو رقم هاتف.',
+  'errors.field.vendor_document_expires_before_issued': 'تاريخ انتهاء الصلاحية قبل تاريخ الإصدار.',
   'errors.field.vendor_inactive': 'هذا المورد غير نشط ولا يمكن اختياره.',
   'errors.field.vendor_name_taken': 'يوجد مورد آخر بهذا الاسم.',
   'errors.field.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
@@ -2018,6 +2019,8 @@ export const ar: LabelResource = {
   'errors.vendor_contact_not_found': 'لم تعد جهة الاتصال هذه موجودة.',
   'errors.vendor_contact_primary_needed': 'اجعل جهة اتصال أخرى هي الرئيسية بدلًا من ذلك.',
   'errors.vendor_contacts_too_many': 'يمكن أن يكون للمورّد {{max}} جهة اتصال على الأكثر.',
+  'errors.vendor_document_not_found': 'لم يعد مستند المورّد هذا موجودًا.',
+  'errors.vendor_documents_too_many': 'يمكن أن يكون للمورّد {{max}} مستند على الأكثر.',
   'errors.vendor_in_use': 'لا تزال سجلات تذكر هذا المورد ({{used}}). اجعله غير نشط بدلًا من ذلك.',
   'errors.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
   'errors.vendor_support_drafts_only':

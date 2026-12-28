@@ -106,6 +106,7 @@ export const ar: LabelResource = {
   'notification_area.software_licence': 'تراخيص البرامج',
   'notification_area.support_grant': 'وصول دعم المورّد',
   'notification_area.task': 'المهام',
+  'notification_area.vendor_document': 'مستندات المورّدين',
   'notification_area.verified_domain': 'النطاقات الموثّقة',
   'notification_area.work_item_view': 'العروض المحفوظة',
   'notification_category.approval': 'الموافقات',
@@ -258,6 +259,7 @@ export const ar: LabelResource = {
   'notification_event.task.assigned': 'أُسندت إليك مهمة',
   'notification_event.task.overdue': 'مهمتك متأخرة',
   'notification_event.task.starts_soon': 'مهمتك تبدأ قريبًا',
+  'notification_event.vendor_document.expiring': 'مستند لمورّد تديره على وشك انتهاء صلاحيته',
   'notification_event.verified_domain.lapsed': 'لم يعد نطاق موثّق موثّقًا',
   'notification_event.work_item_view.unshared': 'تم جعل عرض شاركته خاصًا',
   'notification_preferences.col.category': 'النوع',
@@ -327,6 +329,7 @@ export const ar: LabelResource = {
   'notification_recipient.tenant_admins': 'مسؤولو المؤسسة',
   'notification_recipient.the_person': 'الشخص المعني',
   'notification_recipient.topic_owner': 'مالك الموضوع',
+  'notification_recipient.vendor_manager': 'مدير المورّد (وإلا فمن يديرون المورّدين)',
   'notification_recipient.view_owner': 'مالك العرض',
   'notification_recipient.workflow_audience': 'الأشخاص الذين يحدّدهم سير العمل',
   'notification_rules.any_priority': 'أي أولوية',
@@ -1118,6 +1121,12 @@ export const ar: LabelResource = {
   'notification_template.task.starts_soon.in_app': 'تبدأ {{ task.title }} في {{ task.starts_at }}',
   'notification_template.task.starts_soon.subject':
     'تبدأ قريبًا: {{ task.title }} ({{ record.display_id }})',
+  'notification_template.vendor_document.expiring.body':
+    'مرحبًا {{ recipient.name }}،\n\nتنتهي صلاحية {{ vendor_document.type }} لدى {{ record.title }}{% if vendor_document.reference %} ({{ vendor_document.reference }}){% endif %} في {{ vendor_document.expires_on }}. الأيام المتبقية: {{ vendor_document.days_left }}.\n\nجدّده مع المورّد وأضف المستند الجديد: {{ record.link }}',
+  'notification_template.vendor_document.expiring.in_app':
+    'تنتهي صلاحية {{ vendor_document.type }} لدى {{ record.title }} في {{ vendor_document.expires_on }} (الأيام المتبقية: {{ vendor_document.days_left }})',
+  'notification_template.vendor_document.expiring.subject':
+    'تنتهي صلاحية {{ vendor_document.type }} لدى {{ record.title }} في {{ vendor_document.expires_on }}',
   'notification_template.verified_domain.lapsed.body':
     'مرحبًا {{ recipient.name }}،\n\nتعذّر على SupportX العثور على سجل التحقق للنطاق {{ record.title }} لمدة ثلاثة أيام، لذا لم يعد النطاق موثّقًا ولم تعد عمليات تسجيل الدخول فيه تُوجَّه إلى تسجيل الدخول الموحّد لديكم. انشروا السجل مرة أخرى وتحققوا منه في تسجيل الدخول والأمان: {{ record.link }}',
   'notification_template.verified_domain.lapsed.in_app':
@@ -1218,6 +1227,10 @@ export const ar: LabelResource = {
   'notification_variable.task.title': 'عنوان المهمة',
   'notification_variable.unavailable.person': 'غير مُسند › الشخص',
   'notification_variable.unavailable.reason': 'غير مُسند › السبب',
+  'notification_variable.vendor_document.days_left': 'المستند › الأيام المتبقية',
+  'notification_variable.vendor_document.expires_on': 'المستند › تاريخ انتهاء الصلاحية',
+  'notification_variable.vendor_document.reference': 'المستند › المرجع',
+  'notification_variable.vendor_document.type': 'المستند › النوع',
   'notification_variable.verified_domain.domain': 'النطاق › الاسم',
   'notification_variable.wait.kind': 'سير العمل › ما ينتظره',
   'notification_variable.warranty.ends_on': 'الضمان › ينتهي في',

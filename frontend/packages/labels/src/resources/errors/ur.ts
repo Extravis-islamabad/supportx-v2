@@ -1403,6 +1403,8 @@ export const ur: LabelResource = {
   'errors.field.vendor_category_inactive':
     'یہ زمرہ ریٹائر ہو چکا ہے اور اب منتخب نہیں کیا جا سکتا۔',
   'errors.field.vendor_contact_empty': 'نام، ای میل یا فون نمبر درج کریں۔',
+  'errors.field.vendor_document_expires_before_issued':
+    'میعاد ختم ہونے کی تاریخ اجرا کی تاریخ سے پہلے ہے۔',
   'errors.field.vendor_inactive': 'یہ وینڈر غیر فعال ہے اور منتخب نہیں ہو سکتا۔',
   'errors.field.vendor_name_taken': 'کسی اور وینڈر کا یہی نام ہے۔',
   'errors.field.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',
@@ -2171,6 +2173,8 @@ export const ur: LabelResource = {
   'errors.vendor_contact_not_found': 'یہ رابطہ اب موجود نہیں۔',
   'errors.vendor_contact_primary_needed': 'اس کے بجائے کسی اور رابطے کو بنیادی بنائیں۔',
   'errors.vendor_contacts_too_many': 'ایک وینڈر کے زیادہ سے زیادہ {{max}} رابطے ہو سکتے ہیں۔',
+  'errors.vendor_document_not_found': 'یہ وینڈر دستاویز اب موجود نہیں۔',
+  'errors.vendor_documents_too_many': 'ایک وینڈر کی زیادہ سے زیادہ {{max}} دستاویزات ہو سکتی ہیں۔',
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',

@@ -7162,6 +7162,75 @@
         "type": "object"
       }
     },
+    "procurement.vendor_document.changed": {
+      "1": {
+        "description": "A vendor's document was added, changed or removed (item 34 S2). IDs and field names only.",
+        "properties": {
+          "action": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "document_id",
+          "action",
+          "changed_fields"
+        ],
+        "title": "VendorDocumentChanged",
+        "type": "object"
+      }
+    },
+    "procurement.vendor_document.expiring": {
+      "1": {
+        "description": "A vendor document's expiry reminder was reached (item 34 S2; once per lead time).",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "document_id",
+          "days"
+        ],
+        "title": "VendorDocumentExpiring",
+        "type": "object"
+      }
+    },
     "service_catalog.category.changed": {
       "1": {
         "description": "A category was added or changed.",

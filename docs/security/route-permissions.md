@@ -1324,6 +1324,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/procurement/vendor-categories` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendor-categories/{category_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/vendor-categories/{category_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/vendor-documents/expiring` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
@@ -1334,6 +1335,10 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}/contacts/{contact_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/vendors/{vendor_id}/contacts/{contact_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors/{vendor_id}/contacts/{contact_id}/erase` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/vendors/{vendor_id}/documents` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/vendors/{vendor_id}/documents` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
+| DELETE | `/api/v1/procurement/vendors/{vendor_id}/documents/{document_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
+| PATCH | `/api/v1/procurement/vendors/{vendor_id}/documents/{document_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | POST | `/api/v1/public/action-links/peek` | public | - | - |
 | POST | `/api/v1/public/action-links/use` | public | - | - |
 | GET | `/api/v1/public/branding` | public | - | - |

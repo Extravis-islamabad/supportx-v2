@@ -755,6 +755,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("vendor_contact.updated", AuditCategory.RECORDS, "procurement"),
     ("vendor_contact.removed", AuditCategory.RECORDS, "procurement"),
     ("vendor_contact.erased", AuditCategory.DATA, "procurement"),
+    # Item 34 S2: vendor documents (their files are audited by the files service).
+    ("vendor_document.added", AuditCategory.RECORDS, "procurement"),
+    ("vendor_document.updated", AuditCategory.RECORDS, "procurement"),
+    ("vendor_document.removed", AuditCategory.RECORDS, "procurement"),
     # Contracts (REQ-CON-001..005, 012; WP-054 S1).
     ("contract.created", AuditCategory.RECORDS, "procurement"),
     ("contract.updated", AuditCategory.RECORDS, "procurement"),

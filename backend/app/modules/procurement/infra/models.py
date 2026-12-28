@@ -94,6 +94,82 @@ class Vendor(TenantEntity):
     owner_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
+VENDOR_DOCUMENT_TYPES = (  # domain vendors.DocumentType
+    "trade_licence",
+    "tax_registration",
+    "insurance",
+    "nda",
+    "bank_letter",
+    "other",
+)
+
+
+class VendorDocument(TenantEntity):
+    """A vendor's document (item 34 S2, Haider Q2): a type, a reference, dates and its files.
+
+    Its files live in the shared files service (owner `vendor_document`); an expiry date makes
+    reminders (`vendor_document_reminders`), at the tenant's lead times, to the vendor manager.
+    """
+
+    __tablename__ = "vendor_documents"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_vendor_documents_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "vendor_id"],
+            ["vendors.tenant_id", "vendors.id"],
+            name="fk_vendor_documents_vendor",
+        ),
+        CheckConstraint(_codes("document_type", VENDOR_DOCUMENT_TYPES), name="type_code"),
+        CheckConstraint("notes IS NULL OR length(notes) <= 2000", name="notes_length"),
+        CheckConstraint(
+            "expires_on IS NULL OR issued_on IS NULL OR expires_on >= issued_on",
+            name="expires_after_issued",
+        ),
+        Index("ix_vendor_documents_vendor", "tenant_id", "vendor_id"),
+        Index(
+            "ix_vendor_documents_expires",
+            "tenant_id",
+            "expires_on",
+            postgresql_where="deleted_at IS NULL AND expires_on IS NOT NULL",
+        ),
+    )
+
+    vendor_id: Mapped[uuid.UUID] = mapped_column()
+    document_type: Mapped[str] = mapped_column(String(32))
+    reference: Mapped[str | None] = mapped_column(String(120))
+    issued_on: Mapped[date | None] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class VendorDocumentReminder(TenantKeyed, Base):
+    """An expiry reminder due for one period of a vendor document, written once (item 34 S2)."""
+
+    __tablename__ = "vendor_document_reminders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "document_id"],
+            ["vendor_documents.tenant_id", "vendor_documents.id"],
+            name="fk_vendor_document_reminders_document",
+        ),
+        UniqueConstraint(
+            "tenant_id",
+            "document_id",
+            "expires_on",
+            "days",
+            name="uq_vendor_document_reminders_due",
+        ),
+        CheckConstraint("days >= 0", name="days_not_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    document_id: Mapped[uuid.UUID]
+    expires_on: Mapped[date] = mapped_column(Date)
+    days: Mapped[int] = mapped_column(Integer)
+    # False: passed over (a longer lead time already gone when the document was added or edited).
+    sent: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+
 class VendorCategory(TenantEntity):
     """A vendor category (item 34, Haider Q1): built-ins by label, a tenant's own by its names."""
 

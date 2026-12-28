@@ -50,6 +50,8 @@ class OwnerType(StrEnum):
     CONTRACT = "contract"
     # A purchase order's invoice: the vendor's PDF or scan (WP-065 B5, PUR-011; 0285).
     PURCHASE_INVOICE = "purchase_invoice"
+    # A vendor's document: its licence, certificate or policy (item 34 S2, Haider Q2; 9002).
+    VENDOR_DOCUMENT = "vendor_document"
 
 
 class Action(StrEnum):
