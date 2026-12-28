@@ -1132,6 +1132,70 @@ class WorkItemAsset(TenantEntity):
     source: Mapped[str] = mapped_column(String(20), server_default="ui")
 
 
+class WorkItemVendor(TenantEntity):
+    """A vendor linked to a work item (BID-035). Unlinking soft-deletes the row.
+
+    Only the vendor's ID: work items never read procurement tables (CLAUDE.md rule e). A vendor
+    is checked with `procurement.vendor_problem` and named with `procurement.vendor_names`.
+    """
+
+    __tablename__ = "work_item_vendors"
+    __table_args__ = (
+        _work_item_fk("fk_work_item_vendors_work_item"),
+        Index(
+            "uq_wiv_tenant_item_vendor",
+            "tenant_id",
+            "work_item_id",
+            "vendor_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_wiv_tenant_vendor",
+            "tenant_id",
+            "vendor_id",
+            "work_item_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    work_item_id: Mapped[uuid.UUID]
+    vendor_id: Mapped[uuid.UUID]
+    source: Mapped[str] = mapped_column(String(20), server_default="ui")
+
+
+class WorkItemContract(TenantEntity):
+    """A contract linked to a work item (BID-035). Unlinking soft-deletes the row.
+
+    Only the contract's ID (rule e); checked and named with `procurement.contract_refs`, so a
+    contract the reader may not see is never named, and a removed one reads as removed.
+    """
+
+    __tablename__ = "work_item_contracts"
+    __table_args__ = (
+        _work_item_fk("fk_work_item_contracts_work_item"),
+        Index(
+            "uq_wic_tenant_item_contract",
+            "tenant_id",
+            "work_item_id",
+            "contract_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_wic_tenant_contract",
+            "tenant_id",
+            "contract_id",
+            "work_item_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    work_item_id: Mapped[uuid.UUID]
+    contract_id: Mapped[uuid.UUID]
+    source: Mapped[str] = mapped_column(String(20), server_default="ui")
+
+
 class WorkItemCi(TenantEntity):
     """A configuration item linked to a work item (WP-053 S5; REQ-CMDB-019). Unlinking soft-deletes.
 

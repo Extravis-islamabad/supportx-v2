@@ -94,6 +94,7 @@ from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
     VIEW,
+    VendorRef,
     create_vendor,
     find_vendor,
     find_vendor_id,
@@ -102,6 +103,7 @@ from app.modules.procurement.service.vendors import (
     update_vendor,
     vendor_names,
     vendor_problem,
+    vendor_refs,
     vendor_report_names,
 )
 from app.modules.procurement.service.work_port import register_contract_work
@@ -265,6 +267,7 @@ __all__ = [
     "PoLineRef",
     "SummariesPort",
     "SummaryLineOut",
+    "VendorRef",
     "asset_receiver",
     "consumable_receiver",
     "contract_refs",
@@ -286,4 +289,5 @@ __all__ = [
     "update_vendor",
     "vendor_names",
     "vendor_problem",
+    "vendor_refs",
 ]

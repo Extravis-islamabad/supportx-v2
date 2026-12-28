@@ -60,6 +60,7 @@ from app.modules.work_items.api.problem_routes import (
     add_problem_routes,
 )
 from app.modules.work_items.api.settings_routes import add_settings_routes
+from app.modules.work_items.api.vendor_routes import add_vendor_routes
 from app.modules.work_items.domain import change_risk as risk_rules
 from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain import reapproval as reapproval_rules
@@ -165,6 +166,15 @@ CONFLICT: Responses = {
 
 # REQ-AST-025: the record types that link assets (the incident and request forms, e-mail).
 _WITH_ASSETS = frozenset({WorkItemTypeCode.INCIDENT, WorkItemTypeCode.SERVICE_REQUEST})
+# BID-035: the types whose records may name the vendors and contracts they concern.
+_WITH_VENDORS = frozenset(
+    {
+        WorkItemTypeCode.INCIDENT,
+        WorkItemTypeCode.SERVICE_REQUEST,
+        WorkItemTypeCode.PROBLEM,
+        WorkItemTypeCode.CHANGE,
+    }
+)
 
 
 class BreachReasonIn(BaseModel):
@@ -4692,6 +4702,9 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
     # WP-053 S5 (REQ-CMDB-019): CIs on incidents, requests, problems, changes and releases.
     if ci_links.links_cis(wtype):
         add_ci_routes(router, wtype)
+    # BID-035: the vendors and contracts a ticket concerns.
+    if wtype.code in _WITH_VENDORS:
+        add_vendor_routes(router, wtype)
     # REQ-NTF-025 (Release 1): a notification by hand from a problem or a change.
     if wtype.code in {WorkItemTypeCode.PROBLEM, WorkItemTypeCode.CHANGE}:
         add_notify_routes(router, wtype)
