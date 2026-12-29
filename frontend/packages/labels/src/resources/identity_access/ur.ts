@@ -718,8 +718,8 @@ export const ur: LabelResource = {
   'permission.assets.delete': 'اثاثے حذف کریں (ردی کی ٹوکری میں منتقل کریں)',
   'permission.assets.delete.description':
     'اثاثے ردی کی ٹوکری میں منتقل کریں۔ اثاثوں کے انتظام میں اب یہ شامل نہیں، اور وینڈر سپورٹ کو یہ کبھی نہیں ملتا۔',
-  'permission.assets.edit_disposed': 'تلف شدہ اثاثے بدلیں',
-  'permission.assets.edit_disposed.description': 'تلف ہونے کے بعد اثاثہ بدلیں، ہر بار وجہ بتا کر۔',
+  'permission.assets.edit_disposed': 'خارج شدہ اثاثے بدلیں',
+  'permission.assets.edit_disposed.description': 'خارج ہونے کے بعد اثاثہ بدلیں، ہر بار وجہ بتا کر۔',
   'permission.assets.manage': 'اثاثوں کا انتظام کریں',
   'permission.assets.manage.description': 'اثاثے شامل اور تبدیل کریں۔',
   'permission.assets.reinstate': 'ریٹائرڈ اثاثے واپس لائیں',

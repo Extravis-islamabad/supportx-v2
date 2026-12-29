@@ -13,7 +13,7 @@ import { expectAccessible, signInAs } from './helpers';
  * conditions (12-21):
  * (a) the barcode reader's WASM comes from our own server, and a scan works with every request
  *     to anywhere else blocked (air-gapped installs);
- * (c) when the camera is refused, the page says to type the tag, and typing still works.
+ * (c) when the camera is refused, the page says to type the code, and typing still works.
  *
  * The camera is Chromium's fake one playing a Y4M video of a Code 128 barcode of the order's
  * number, made at test time (barcode.ts). Suite data only: a fresh vendor, software title and
@@ -263,7 +263,7 @@ test("item 22 (4a): the receiving sheet's own QR code opens the order on the pho
   }
 });
 
-test('a refused camera says to type the tag, and typing still works', async ({ browser }) => {
+test('a refused camera says to type the code, and typing still works', async ({ browser }) => {
   test.setTimeout(120_000);
   const stamp = String(Date.now());
   // No camera permission: headless Chromium refuses the camera (or finds none) without asking.
@@ -277,7 +277,7 @@ test('a refused camera says to type the tag, and typing still works', async ({ b
     await page.getByTestId('receive-scan-order-camera').click();
     const problem = page.getByTestId('camera-scanner-problem');
     await expect(problem).toBeVisible(SCAN);
-    await expect(problem).toContainText(/type the tag/i);
+    await expect(problem).toContainText(/type the code/i);
     expect(['scan.camera_refused', 'scan.camera_unavailable', 'scan.camera_missing']).toContain(
       await problem.getAttribute('data-problem'),
     );

@@ -13,7 +13,7 @@ const CameraScanner = lazy(() => import('./CameraScanner'));
  * (`onScan`), and the field clears for the next, so a run of serials needs no tapping. Typing a
  * code and pressing Enter does the same. The camera button is always there: the browser's own
  * reader where it has one, else the bundled ZXing reader (iPhone); when the camera can't start,
- * it says why and to type the tag (a lazy chunk; asked for only on tap).
+ * it says why and to type the code (a lazy chunk; asked for only on tap).
  *
  * `keepAfterScan` makes it a page's one find field (VMQA-67, the receive list): the text stays
  * after Enter and every keystroke reaches `onType`, so the same field filters as you type and

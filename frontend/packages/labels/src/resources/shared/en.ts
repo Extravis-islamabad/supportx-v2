@@ -778,12 +778,12 @@ export const en = {
   'scan.camera': 'Scan with the camera',
   'scan.camera_close': 'Stop scanning',
   'scan.camera_insecure':
-    'The camera needs a secure connection this device trusts. Type the tag instead.',
-  'scan.camera_missing': 'No camera was found on this device. Type the tag instead.',
+    'The camera needs a secure connection this device trusts. Type the code instead.',
+  'scan.camera_missing': 'No camera was found on this device. Type the code instead.',
   'scan.camera_refused':
-    'Camera access was refused. Allow it in the browser settings, or type the tag.',
+    'Camera access was refused. Allow it in the browser settings, or type the code.',
   'scan.camera_unavailable':
-    'The camera could not be opened. Allow camera access, or type the tag.',
+    'The camera could not be opened. Allow camera access, or type the code.',
   'scan.camera_view': 'Camera view for scanning',
   'scan.placeholder': 'Scan or type, then press Enter',
   'search.find_incident': 'Find an incident by ID, words, requester or status',

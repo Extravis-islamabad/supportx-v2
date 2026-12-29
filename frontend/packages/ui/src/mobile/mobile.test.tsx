@@ -96,7 +96,7 @@ describe('ScanField', () => {
     fireEvent.click(screen.getByTestId('scan-field-camera'));
     const problem = await screen.findByTestId('camera-scanner-problem');
     expect(problem.getAttribute('data-problem')).toBe('scan.camera_insecure');
-    expect(problem.textContent).toMatch(/type the tag/i);
+    expect(problem.textContent).toMatch(/type the code/i);
     expect(screen.getByRole('textbox', { name: 'Serial number' })).toBeDefined();
   });
 });

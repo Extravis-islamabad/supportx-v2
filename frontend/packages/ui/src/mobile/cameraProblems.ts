@@ -10,7 +10,7 @@ export function cameraBlocked(): boolean {
   );
 }
 
-/** Why the camera could not start, as the person can act on it; each ends in "type the tag". */
+/** Why the camera could not start, as the person can act on it; each ends in "type the code" (BID-022: the same field reads tags, serials and order numbers). */
 export function problemOf(error: unknown): LabelKey {
   const name = error instanceof DOMException ? error.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'scan.camera_refused';

@@ -69,7 +69,7 @@ export const ur: LabelResource = {
   'appearance.theme.light': 'ہلکا',
   'appearance.theme.system': 'سسٹم کے مطابق',
   'appearance.title': 'ظاہری شکل',
-  'approval_subject.asset_disposal': 'اثاثے کا اخراج',
+  'approval_subject.asset_disposal': 'اثاثے کی تلفی',
   'approval_subject.purchase_order': 'خریداری آرڈر',
   'approval_subject_outcome.approved': 'منظور شدہ',
   'approval_subject_outcome.canceled': 'منسوخ',
@@ -775,10 +775,10 @@ export const ur: LabelResource = {
   'scan.camera': 'کیمرے سے اسکین کریں',
   'scan.camera_close': 'اسکین بند کریں',
   'scan.camera_insecure':
-    'کیمرے کو ایسا محفوظ کنکشن درکار ہے جس پر یہ آلہ بھروسہ کرے۔ اس کے بجائے ٹیگ لکھیں۔',
-  'scan.camera_missing': 'اس آلے پر کوئی کیمرا نہیں ملا۔ اس کے بجائے ٹیگ لکھیں۔',
+    'کیمرے کو ایسا محفوظ کنکشن درکار ہے جس پر یہ آلہ بھروسہ کرے۔ اس کے بجائے کوڈ لکھیں۔',
+  'scan.camera_missing': 'اس آلے پر کوئی کیمرا نہیں ملا۔ اس کے بجائے کوڈ لکھیں۔',
   'scan.camera_refused':
-    'کیمرے تک رسائی سے انکار کیا گیا۔ براؤزر کی ترتیبات میں اجازت دیں یا ٹیگ لکھیں۔',
+    'کیمرے تک رسائی سے انکار کیا گیا۔ براؤزر کی ترتیبات میں اجازت دیں یا کوڈ لکھیں۔',
   'scan.camera_unavailable': 'کیمرا نہیں کھل سکا۔ کیمرے کی اجازت دیں یا کوڈ لکھیں۔',
   'scan.camera_view': 'اسکین کے لیے کیمرے کا منظر',
   'scan.placeholder': 'اسکین کریں یا لکھیں، پھر Enter دبائیں',
