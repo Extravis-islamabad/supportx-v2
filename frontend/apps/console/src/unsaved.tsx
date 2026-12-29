@@ -67,7 +67,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
     if (currentLocation.pathname === nextLocation.pathname) return false;
     const held = holding();
     if (held.length === 0) return false;
-    // A page's own question first: a drawer over a changed page is still "Discard".
+    // A page's own question first: with a drawer open over a changed page, the page's question.
     wording.current =
       held.map((id) => rules.current.get(id)?.wording).find((w) => w !== undefined) ?? DISCARD;
     return true;
