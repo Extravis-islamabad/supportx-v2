@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // ECharts itself needs a canvas; a stand-in does what matters here: it resizes when asked and,
 // like ECharts' aria component, writes role="img" on its container at every setOption.
 const fake = vi.hoisted(() => ({
+  used: [] as unknown[],
   resize: vi.fn(),
   dispose: vi.fn(),
   setOption: vi.fn(),
@@ -12,7 +13,10 @@ const fake = vi.hoisted(() => ({
 }));
 
 vi.mock('echarts/core', () => ({
-  use: () => undefined,
+  use: (parts: unknown) => {
+    const list: unknown[] = Array.isArray(parts) ? (parts as unknown[]) : [parts];
+    fake.used.push(...list);
+  },
   init: (dom: HTMLElement) => ({
     on: () => undefined,
     resize: () => {
@@ -33,6 +37,7 @@ vi.mock('echarts/core', () => ({
 }));
 
 const { Chart } = await import('./Chart');
+const { LegacyGridContainLabel } = await import('echarts/features');
 
 class FakeObserver {
   static last: FakeObserver | null = null;
@@ -122,5 +127,13 @@ describe('Chart', () => {
   it('leaves a chart with nothing to reach an image', () => {
     render(<Chart option={option} ariaLabel="Tickets" />);
     expect(screen.getByTestId('chart').getAttribute('role')).toBe('img');
+  });
+});
+
+describe('QA-BID-008: grids lay out by containLabel, as kit.ts asks', () => {
+  it('registers ECharts 6 LegacyGridContainLabel, without which an RTL line chart collapsed', () => {
+    // Without it ECharts 6 ignores `containLabel` and uses its outer-bounds layout, which
+    // squeezed the mirrored "Created vs resolved" plot to 0 px at some tile widths in Arabic.
+    expect(fake.used).toContain(LegacyGridContainLabel);
   });
 });

@@ -14,6 +14,7 @@ import {
   type EChartsCoreOption,
   type EChartsType,
 } from 'echarts/core';
+import { LegacyGridContainLabel } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
 import {
   useContext,
@@ -43,6 +44,12 @@ registerEcharts([
   LegendComponent,
   TitleComponent,
   AriaComponent,
+  // QA-BID-008: every grid here sets `containLabel` (kit.ts). ECharts 6 honours it only with this
+  // feature; without it a grid falls back to the new outer-bounds layout, which squeezed a
+  // mirrored (RTL, inverted) line chart's plot to 0 px at some tile widths ("Created vs
+  // resolved" in Arabic at a 569 px tile: every point at one edge, no dates). Measured in
+  // Chromium on the live option: a 471–546 px band collapsed without it, none 400–1000 with it.
+  LegacyGridContainLabel,
   CanvasRenderer,
 ]);
 
