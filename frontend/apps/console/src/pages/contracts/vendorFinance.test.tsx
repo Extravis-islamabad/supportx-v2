@@ -67,11 +67,14 @@ const base = {
 const withBank = {
   ...base,
   bank_details_allowed: true,
+  bank_reveal_allowed: true,
   bank_name: 'Example Bank',
   bank_account_title: 'Acme Ltd',
   bank_iban_last4: '6702',
 };
-const withoutBank = { ...base, bank_details_allowed: false };
+const withoutBank = { ...base, bank_details_allowed: false, bank_reveal_allowed: false };
+// Sees purchase costs (the mask) without vendors.reveal_bank_details (D-256).
+const maskOnly = { ...withBank, bank_reveal_allowed: false };
 
 function api(vendor: object, locale: 'en' | 'ar' | 'ur' = 'en') {
   const fake = consoleApi({
@@ -141,6 +144,15 @@ describe('Vendor tax, terms, address and bank details (item 34 S3)', () => {
     fireEvent.click(screen.getByTestId('vendor-iban-reveal'));
     expect((await screen.findByTestId('vendor-iban-clear')).textContent).toBe(IBAN);
     expect(fake.find('POST', `/api/v1/procurement/vendors/${VENDOR}/bank/reveal`)).toHaveLength(1);
+  });
+
+  it('shows the mask but no reveal without the reveal right', async () => {
+    const fake = api(maskOnly);
+    window.history.pushState({}, '', `/assets/vendors/${VENDOR}`);
+    render(<Shown />);
+    expect((await screen.findByTestId('vendor-iban-masked')).textContent).toBe('•••• 6702');
+    expect(screen.queryByTestId('vendor-iban-reveal')).toBeNull();
+    expect(fake.find('POST', `/api/v1/procurement/vendors/${VENDOR}/bank/reveal`)).toHaveLength(0);
   });
 
   it('the form sends changed details, and a new IBAN only when one is typed', async () => {

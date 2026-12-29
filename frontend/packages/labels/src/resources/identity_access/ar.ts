@@ -1251,6 +1251,9 @@ export const ar: LabelResource = {
   'permission.vendors.create.description': 'إضافة مورد، حتى من نموذج آخر.',
   'permission.vendors.manage': 'إدارة الموردين',
   'permission.vendors.manage.description': 'تعديل الموردين وإيقافهم وحذفهم.',
+  'permission.vendors.reveal_bank_details': 'كشف أرقام الحسابات المصرفية للموردين',
+  'permission.vendors.reveal_bank_details.description':
+    'عرض رقم الآيبان الكامل للمورد، لا آخر أربعة أرقام فقط. يتطلب صلاحية عرض تكاليف الشراء؛ يُسجَّل كل كشف في سجل التدقيق.',
   'permission.vendors.view': 'عرض الموردين',
   'permission.vendors.view.description': 'عرض الموردين وتفاصيلهم واختيارهم في السجلات.',
   'permission.work_items.approve_any': 'البت في الموافقات البديلة',

@@ -266,6 +266,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         ),
         # WP-065 B1: a purchase order is commercial too; its prices are money (D-164).
         **_never("costs", "purchase_orders.view_costs"),
+        # D-256: a vendor's IBAN in clear is a payment secret, as licence keys are.
+        **_never("costs", "vendors.reveal_bank_details"),
         # WP-065 B5: an invoice is money; matching it is finance's.
         **_never("costs", "purchase_orders.match_invoices"),
         **_never(

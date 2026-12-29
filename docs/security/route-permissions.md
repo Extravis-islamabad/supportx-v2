@@ -2570,6 +2570,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `users.view_cost_rates` | all | all |
 | tenant_admin | `vendors.create` | all | all |
 | tenant_admin | `vendors.manage` | all | all |
+| tenant_admin | `vendors.reveal_bank_details` | all | all |
 | tenant_admin | `vendors.view` | all | all |
 | tenant_admin | `work_items.approve_any` | all | all |
 | tenant_admin | `work_items.view_department` | all | all |

@@ -1,9 +1,14 @@
 """A vendor's bank details: bank, account title and IBAN (item 34 S3, D-256).
 
-Haider (2026-12-28): visible only with the money right, masked by default, every reveal audited,
-as licence keys are. Who that is lives in ONE place, `may_handle_bank_details`: reading the
-masked details, changing them and revealing the IBAN all ask it, so the right Haider names is a
-one-line change here.
+Haider (2026-12-28, D-256): visible only with the money right, masked by default, every reveal
+audited, the same pattern as licence keys (2026-12-29): a dedicated reveal right on top of seeing
+them, as `software.reveal_keys` is. So, all in this file:
+
+- see them, the IBAN masked (•••• last four): `purchase_orders.view_costs` (`may_see_bank_details`);
+- change them: that and `vendors.manage` (`CHANGE_RIGHTS`);
+- reveal the IBAN in clear: that and `vendors.reveal_bank_details` (`may_reveal_iban`), with a
+  recent sign-in and an audit entry (the route). Administrators hold it; vendor support never
+  does (support_access.py).
 
 The IBAN is sealed with the field cipher (`field.procurement.vendor_iban`, bound to the vendor);
 only its last four characters are kept in clear, for the mask. History records THAT a bank field
@@ -34,15 +39,21 @@ from app.shared.history.config import REDACTED
 
 IBAN = purpose(module="procurement", what="vendor_iban")
 
-# PENDING Haider (coordinator 2026-12-29): which right gates bank details. Until he answers,
-# the narrowest of the existing rights: a vendor manager who also sees purchase costs (D-164).
-# Reusing purchase_orders.view_costs alone would let every buyer (D-254) see and reveal IBANs.
-BANK_RIGHTS: tuple[str, ...] = ("vendors.manage", "purchase_orders.view_costs")
+MONEY = "purchase_orders.view_costs"  # purchasing's money right (D-164)
+REVEAL = "vendors.reveal_bank_details"
+SEE_RIGHTS: tuple[str, ...] = (MONEY,)
+CHANGE_RIGHTS: tuple[str, ...] = ("vendors.manage", MONEY)
+REVEAL_RIGHTS: tuple[str, ...] = (MONEY, REVEAL)
 
 
-def may_handle_bank_details(subject: Subject) -> bool:
-    """THE policy check for bank details: see them masked, change them, reveal the IBAN."""
-    return all(subject.holds(right) for right in BANK_RIGHTS)
+def may_see_bank_details(subject: Subject) -> bool:
+    """Whether the reader sees the bank details at all (the IBAN masked); else they are absent."""
+    return all(subject.holds(right) for right in SEE_RIGHTS)
+
+
+def may_reveal_iban(subject: Subject) -> bool:
+    """Whether the reader may reveal the IBAN in clear (the screen offers it only then)."""
+    return all(subject.holds(right) for right in REVEAL_RIGHTS)
 
 
 def bank_fields_sent(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -50,9 +61,9 @@ def bank_fields_sent(values: Mapping[str, Any]) -> dict[str, Any]:
     return {k: values[k] for k in BANK_FIELDS if k in values}
 
 
-def require_bank_right(subject: Subject) -> None:
+def _require(subject: Subject, rights: tuple[str, ...]) -> None:
     """403 naming the first right the subject lacks (the screen says which)."""
-    for right in BANK_RIGHTS:
+    for right in rights:
         if not subject.holds(right):
             raise PermissionDenied(params={"permission": right})
 
@@ -75,7 +86,7 @@ def check_bank_details(
     sent = bank_fields_sent(values)
     if not sent:
         return {}, []
-    require_bank_right(subject)
+    _require(subject, CHANGE_RIGHTS)
     return clean_bank_details(sent)
 
 
@@ -132,7 +143,7 @@ async def reveal_iban(
     """
     if not subject.holds("vendors.view"):
         raise PermissionDenied(params={"permission": "vendors.view"})
-    require_bank_right(subject)
+    _require(subject, REVEAL_RIGHTS)
     row = await session.scalar(
         select(Vendor).where(Vendor.id == vendor_id, Vendor.deleted_at.is_(None))
     )

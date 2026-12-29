@@ -35,8 +35,14 @@ Haider's S3 scope (12-28, through the coordinator), decision D-256. On the backu
   "این ٹی این"), each with its full meaning in a tooltip, on the form (the field's tooltip) and on
   the vendor's page (the label, keyboard-focusable). New labels `vendor.field.ntn_meaning` and
   `vendor.field.bank_iban_meaning` in all three languages; Arabic keeps its spelled-out words.
+- **Rights (Haider 12-29, D-256 point 5):** the mask with `purchase_orders.view_costs`; changes
+  with that and `vendors.manage`; the reveal with that and the new `vendors.reveal_bank_details`
+  (administrators by default, never vendor support; labels in three languages). The response's
+  `bank_reveal_allowed` hides the Reveal button from a reader who sees only the mask. DB test:
+  the money right alone sees the mask and gets 403 naming the reveal right, then reveals once
+  granted it. Console test: the mask without the button.
 
 ## Left
 
-- Haider's answer on the right (one line), then the e2e journey and the RTL check of the IBAN.
+- The e2e journey and the RTL check of the IBAN.
 - Re-point after S2 at its queue turn (real migration number from the coordinator).

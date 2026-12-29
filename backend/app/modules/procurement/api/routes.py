@@ -126,7 +126,11 @@ class VendorOut(_Withholding):
     country: str | None = Field(default=None, description="ISO 3166-1 alpha-2.")
     bank_details_allowed: bool = Field(
         default=False,
-        description="The reader may see, change and reveal the bank details (one policy check).",
+        description="The reader sees the bank details, the IBAN masked (purchasing's money right).",
+    )
+    bank_reveal_allowed: bool = Field(
+        default=False,
+        description="The reader may also reveal the IBAN in clear (vendors.reveal_bank_details).",
     )
     bank_name: str | None = Field(default=None, description=_BANK_NOTE)
     bank_account_title: str | None = Field(default=None, description=_BANK_NOTE)
@@ -146,11 +150,12 @@ class VendorOut(_Withholding):
         names: dict[str, str] | None = None,
         *,
         bank: bool = False,
+        reveal: bool = False,
     ) -> "VendorOut":
         """From the row, with its categories and its manager's name (one query each per page).
 
-        `bank`: the reader passes `vendor_bank.may_handle_bank_details`; else the bank fields
-        are left out of the response entirely.
+        `bank`: the reader passes `vendor_bank.may_see_bank_details`; else the bank fields are
+        left out of the response entirely. `reveal`: `vendor_bank.may_reveal_iban`.
         """
         out = cls(
             id=row.id,
@@ -179,6 +184,7 @@ class VendorOut(_Withholding):
             postal_code=row.postal_code,
             country=row.country,
             bank_details_allowed=bank,
+            bank_reveal_allowed=bank and reveal,
             bank_name=row.bank_name if bank else None,
             bank_account_title=row.bank_account_title if bank else None,
             bank_iban_last4=row.bank_iban_last4 if bank else None,
@@ -284,11 +290,16 @@ async def list_vendors(
 ) -> Page[VendorOut]:
     """Vendors, filtered (`is_active=`, the DSL) and paged, by name unless sorted otherwise."""
     page = await paginate(session, service.rows(subject), query)
-    bank = vendor_bank.may_handle_bank_details(subject)
+    bank = vendor_bank.may_see_bank_details(subject)
     found = await categories.categories_of(session, [row.id for row in page.rows])
     names = await _owner_names(session, page.rows)
     return Page[VendorOut](
-        items=[VendorOut.of(row, found[row.id], names, bank=bank) for row in page.rows],
+        items=[
+            VendorOut.of(
+                row, found[row.id], names, bank=bank, reveal=vendor_bank.may_reveal_iban(subject)
+            )
+            for row in page.rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -325,9 +336,11 @@ async def create_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         )
         found = await categories.categories_of(session, [row.id])
         names = await _owner_names(session, [row])
-        bank = vendor_bank.may_handle_bank_details(subject)
+        bank = vendor_bank.may_see_bank_details(subject)
         return Created(
-            body=VendorOut.of(row, found[row.id], names, bank=bank),
+            body=VendorOut.of(
+                row, found[row.id], names, bank=bank, reveal=vendor_bank.may_reveal_iban(subject)
+            ),
             headers={"ETag": f'"{row.version}"'},
         )
 
@@ -346,8 +359,14 @@ async def get_vendor(
     row = await service.get_vendor(session, subject, vendor_id)
     set_etag(response, row.version)
     found = await categories.categories_of(session, [row.id])
-    bank = vendor_bank.may_handle_bank_details(subject)
-    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]), bank=bank)
+    bank = vendor_bank.may_see_bank_details(subject)
+    return VendorOut.of(
+        row,
+        found[row.id],
+        await _owner_names(session, [row]),
+        bank=bank,
+        reveal=vendor_bank.may_reveal_iban(subject),
+    )
 
 
 @router.patch(
@@ -383,8 +402,14 @@ async def patch_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     )
     set_etag(response, row.version)
     found = await categories.categories_of(session, [row.id])
-    bank = vendor_bank.may_handle_bank_details(subject)
-    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]), bank=bank)
+    bank = vendor_bank.may_see_bank_details(subject)
+    return VendorOut.of(
+        row,
+        found[row.id],
+        await _owner_names(session, [row]),
+        bank=bank,
+        reveal=vendor_bank.may_reveal_iban(subject),
+    )
 
 
 @router.delete(
@@ -428,7 +453,7 @@ async def reveal_vendor_iban(  # noqa: PLR0913, PLR0917 - the route's dependenci
         audited("vendor.iban_revealed", object_type="vendor", object_param="vendor_id"),
     ],
 ) -> VendorIbanOut:
-    """The IBAN in clear, for the bank details right only (D-256); every reveal is audited.
+    """The IBAN in clear (D-256): the money right and `vendors.reveal_bank_details`; audited.
 
     The audit entry names who, when and the vendor: never the IBAN or any part of it.
     """

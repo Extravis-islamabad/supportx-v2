@@ -438,22 +438,25 @@ function VendorBank({ vendor: v }: { vendor: VendorData }) {
                   <bdi dir="ltr" data-testid="vendor-iban-masked">
                     {`•••• ${last4}`}
                   </bdi>
-                  <Button
-                    type="link"
-                    size="small"
-                    loading={reveal.isPending}
-                    onClick={() => {
-                      reveal.mutate(v.id, {
-                        onSuccess: (found) => {
-                          setShown(found.iban);
-                        },
-                        onError: reportError,
-                      });
-                    }}
-                    data-testid="vendor-iban-reveal"
-                  >
-                    {t('vendor.iban.reveal')}
-                  </Button>
+                  {/* D-256: the reveal is its own right on top of seeing the mask (the server's word). */}
+                  {v.bank_reveal_allowed && (
+                    <Button
+                      type="link"
+                      size="small"
+                      loading={reveal.isPending}
+                      onClick={() => {
+                        reveal.mutate(v.id, {
+                          onSuccess: (found) => {
+                            setShown(found.iban);
+                          },
+                          onError: reportError,
+                        });
+                      }}
+                      data-testid="vendor-iban-reveal"
+                    >
+                      {t('vendor.iban.reveal')}
+                    </Button>
+                  )}
                 </Flex>
               ),
             filled: last4 !== null,

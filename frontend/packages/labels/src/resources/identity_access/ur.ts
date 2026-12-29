@@ -1269,6 +1269,9 @@ export const ur: LabelResource = {
   'permission.vendors.create.description': 'وینڈر شامل کریں، کسی دوسرے فارم سے بھی۔',
   'permission.vendors.manage': 'وینڈرز کا انتظام کریں',
   'permission.vendors.manage.description': 'وینڈرز میں تبدیلی، غیر فعال اور حذف کریں۔',
+  'permission.vendors.reveal_bank_details': 'وینڈرز کے بینک اکاؤنٹ نمبر ظاہر کریں',
+  'permission.vendors.reveal_bank_details.description':
+    'وینڈر کا پورا IBAN دیکھیں، صرف آخری چار نہیں۔ خریداری کی لاگت دیکھنے کا اختیار ضروری ہے؛ ہر بار ظاہر کرنا آڈٹ لاگ میں درج ہوتا ہے۔',
   'permission.vendors.view': 'وینڈرز دیکھیں',
   'permission.vendors.view.description':
     'وینڈرز اور ان کی تفصیلات دیکھیں، اور ریکارڈز پر انہیں منتخب کریں۔',

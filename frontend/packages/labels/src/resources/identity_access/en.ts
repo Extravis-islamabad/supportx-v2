@@ -1275,6 +1275,9 @@ export const en = {
   'permission.vendors.create.description': 'Add a vendor, also from another form.',
   'permission.vendors.manage': 'Manage vendors',
   'permission.vendors.manage.description': 'Change, deactivate and delete vendors.',
+  'permission.vendors.reveal_bank_details': 'Reveal vendor bank account numbers',
+  'permission.vendors.reveal_bank_details.description':
+    'See the full IBAN of a vendor, not only its last four. Needs the right to see purchase costs; every reveal is recorded in the audit log.',
   'permission.vendors.view': 'See vendors',
   'permission.vendors.view.description': 'See vendors and their details, and pick them on records.',
   'permission.work_items.approve_any': 'Decide fallback approvals',

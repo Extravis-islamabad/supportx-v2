@@ -94,6 +94,7 @@ const vendor: Vendor = {
   owner_id: null,
   category_ids: [],
   bank_details_allowed: false,
+  bank_reveal_allowed: false,
   updated_at: '2026-11-05T00:00:00Z',
   version: 1,
 };

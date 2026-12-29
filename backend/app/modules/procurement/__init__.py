@@ -40,6 +40,7 @@ from app.modules.procurement.service import (
     person_data,
     po_approvals,
     po_settings,
+    vendor_bank,
 )
 from app.modules.procurement.service import invoices as invoice_service
 from app.modules.procurement.service import notifications as contract_notifications
@@ -124,6 +125,9 @@ PERMISSIONS = (
     PermissionSpec(VIEW, FEATURE, defaults=(("technician", "all"),)),
     PermissionSpec(CREATE, FEATURE),
     PermissionSpec(MANAGE, FEATURE),
+    # D-256 (Haider 12-29): a vendor's IBAN in clear, audited each time, as licence keys are;
+    # administrators by default, never vendor support (support_access.py).
+    PermissionSpec(vendor_bank.REVEAL, FEATURE),
     PermissionSpec(contract_service.VIEW, FEATURE, defaults=(("technician", "all"),)),
     PermissionSpec(contract_service.CREATE, FEATURE),
     PermissionSpec(contract_service.EDIT, FEATURE),

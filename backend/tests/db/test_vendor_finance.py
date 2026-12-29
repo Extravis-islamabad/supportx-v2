@@ -1,15 +1,18 @@
 """A vendor's tax numbers, terms, address and bank details over HTTP (item 34 S3, D-256).
 
-The incident world: org A's admin holds every permission, so both bank details rights
-(`vendor_bank.BANK_RIGHTS`); its technicians hold vendors.view only; tech_c is also given
-vendors.manage alone here (a vendor manager without the bank right). Org B is for isolation.
+The incident world: org A's admin holds every permission, so every bank details right
+(`vendor_bank`: see with purchase_orders.view_costs, change with vendors.manage too, reveal with
+vendors.reveal_bank_details too; D-256); its technicians hold vendors.view only; tech_c is also
+given vendors.manage alone (a vendor manager without the money right), tech_b the money right
+and then the reveal right. Org B is for isolation.
 
 - Tax numbers, terms and the structured address are plain fields: saved, checked, in history.
 - Bank details: only with the bank right. Without it the response leaves them out entirely
   (absent, not null) and a change to any is refused (403). The IBAN is checked (mod-97), sealed
   (never in the row, history, outbox or logs in clear), shown by its last four only.
 - Reveal: the IBAN in clear, `no-store`, a recent sign-in, an audit entry each time naming
-  neither the IBAN nor any part of it; 403 without the right; another tenant's vendor is 404.
+  neither the IBAN nor any part of it; 403 without the reveal right even with the mask in sight;
+  another tenant's vendor is 404.
 """
 
 import logging
@@ -147,7 +150,7 @@ async def test_bank_details_are_sealed_masked_and_withheld_without_the_right(
     assert not BANK & set(mine[0])
     # A vendor manager without the bank right may change the rest, never a bank field.
     await _grant(world, a.tech_c, ["vendors.view", "vendors.manage"])
-    assert not set(vendor_bank.BANK_RIGHTS) <= {"vendors.view", "vendors.manage"}
+    assert not set(vendor_bank.CHANGE_RIGHTS) <= {"vendors.view", "vendors.manage"}
     current = (await world.call("GET", f"{BASE}/{vendor['id']}", a, a.admin)).json()
     for body in ({"bank_name": "Other"}, {"bank_iban": None}):
         refused = await _patch(world, a, a.tech_c, current, **body)
@@ -180,6 +183,19 @@ async def test_revealing_the_iban_needs_the_right_a_recent_sign_in_and_is_audite
     refused = await world.call("POST", f"{BASE}/{vendor['id']}/bank/reveal", a, a.tech_a)
     assert refused.status_code == 403, refused.text
     assert "iban" not in refused.json()
+    # D-256: the money right shows the mask; the reveal is its own right on top of it.
+    await _grant(world, a.tech_b, ["vendors.view", "purchase_orders.view_costs"])
+    masked = (await world.call("GET", f"{BASE}/{vendor['id']}", a, a.tech_b)).json()
+    assert (masked["bank_details_allowed"], masked["bank_reveal_allowed"]) == (True, False)
+    assert masked["bank_iban_last4"] == "6702"
+    not_yet = await world.call("POST", f"{BASE}/{vendor['id']}/bank/reveal", a, a.tech_b)
+    assert problem(not_yet)[0] == 403
+    assert not_yet.json()["params"]["permission"] == "vendors.reveal_bank_details"
+    await _grant(world, a.tech_b, ["vendors.reveal_bank_details"])
+    may = (await world.call("GET", f"{BASE}/{vendor['id']}", a, a.tech_b)).json()
+    assert may["bank_reveal_allowed"] is True
+    revealed = await world.call("POST", f"{BASE}/{vendor['id']}/bank/reveal", a, a.tech_b)
+    assert revealed.json() == {"iban": IBAN}
     # Another tenant never learns the vendor exists.
     assert problem(await world.call("POST", f"{BASE}/{vendor['id']}/bank/reveal", b, b.admin)) == (
         404,
