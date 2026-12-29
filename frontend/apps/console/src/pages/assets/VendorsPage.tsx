@@ -1,9 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Checkbox, Flex, Form, Input, Modal, Popconfirm, Table } from 'antd';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
-import { queryKeys, useVendorChange, useVendors, type Vendor } from '@supportx/api-client';
+import {
+  queryKeys,
+  useVendor,
+  useVendorChange,
+  useVendors,
+  type Vendor,
+} from '@supportx/api-client';
 import { useTenantChannel } from '@supportx/realtime';
 import {
   CellText,
@@ -71,6 +77,20 @@ export function VendorsPage() {
   const change = useVendorChange();
   const { problems, show, clear } = useAssetSaveProblems();
   const [editing, setEditing] = useState<Editing>();
+  // `?edit=<id>`: the vendor's own page opens this form (lane A's S1 note (c)); closing it goes
+  // back there.
+  const [params] = useSearchParams();
+  const editId = params.get('edit');
+  const fromPage = useVendor(
+    editId !== null && allowed && access.can('vendors.manage') ? editId : undefined,
+  );
+  const target = fromPage.data;
+  // Opened once per vendor (React's adjust-state-while-rendering), not again on a live refetch.
+  const [openedFor, setOpenedFor] = useState<string>();
+  if (target !== undefined && openedFor !== target.id) {
+    setOpenedFor(target.id);
+    setEditing({ vendor: target, draft: draftOf(target), key: crypto.randomUUID() });
+  }
   useTenantChannel(
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched it
@@ -88,6 +108,10 @@ export function VendorsPage() {
     clear();
     setEditing({ vendor, draft: draftOf(vendor), key: crypto.randomUUID() });
   };
+  const done = () => {
+    setEditing(undefined);
+    if (editId !== null) void navigate(`/assets/vendors/${editId}`, { replace: true });
+  };
   const save = () => {
     if (editing === undefined) return;
     // The name is checked here before sending; the server still refuses an empty one.
@@ -103,7 +127,7 @@ export function VendorsPage() {
       ]),
     );
     const close = () => {
-      setEditing(undefined);
+      done();
     };
     if (editing.vendor === null) {
       const body = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null));
@@ -240,9 +264,7 @@ export function VendorsPage() {
         okText={t('actions.save')}
         cancelText={t('actions.cancel')}
         onOk={save}
-        onCancel={() => {
-          setEditing(undefined);
-        }}
+        onCancel={done}
         confirmLoading={change.isPending}
         destroyOnHidden
         data-testid="vendor-dialog"

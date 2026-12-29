@@ -341,6 +341,54 @@ describe('Contracts (WP-054 S1b)', () => {
     expect(screen.getByTestId('vendor-panel').textContent).toContain('Imran');
   });
 
+  it("a vendor's page shows its fax and edits it in the list's form, then returns (S1 note c)", async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const acme = {
+      id: VENDOR,
+      name: 'Acme Supplies',
+      contact_person: 'Imran',
+      email: null,
+      phone: null,
+      fax: '+92 51 1234567',
+      website: null,
+      currency: 'USD',
+      address: null,
+      description: null,
+      is_active: true,
+      updated_at: now,
+      version: 1,
+    };
+    const fake = api({
+      [`GET /api/v1/procurement/vendors/${VENDOR}`]: { body: acme },
+      'GET /api/v1/procurement/vendors': {
+        body: { items: [acme], next_cursor: null, has_more: false, estimated_total: 1 },
+      },
+      [`PATCH /api/v1/procurement/vendors/${VENDOR}`]: {
+        body: { ...acme, contact_person: 'Sana', version: 2 },
+      },
+    });
+    window.history.pushState({}, '', `/assets/vendors/${VENDOR}`);
+    render(<Shown />);
+    const panel = await screen.findByTestId('vendor-panel');
+    expect(panel.textContent).toContain('Fax');
+    expect(panel.textContent).toContain('+92 51 1234567');
+    fireEvent.click(screen.getByTestId('vendor-edit'));
+    const dialog = await screen.findByTestId('vendor-dialog');
+    const person = within(dialog).getByDisplayValue('Imran');
+    fireEvent.change(person, { target: { value: 'Sana' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/procurement/vendors/${VENDOR}`)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', `/api/v1/procurement/vendors/${VENDOR}`)[0]?.body).toEqual({
+      contact_person: 'Sana',
+    });
+    // Back on the vendor's own page.
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/assets/vendors/${VENDOR}`);
+    });
+  });
+
   it('renewal (WP-065 B4): an active contract says when it renews, its reminders, and renews', async () => {
     setDefaultClientFactory(inertClientFactory);
     const ends = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);

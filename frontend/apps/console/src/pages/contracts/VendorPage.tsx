@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Flex, Result, Table, Typography } from 'antd';
 import { useMemo } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import {
   queryKeys,
@@ -41,6 +41,7 @@ export function VendorPage() {
   const allowed = can('vendors.view');
   const vendor = useVendor(valid && allowed ? id : undefined);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   usePageCrumbs([
     { label: t('assets.record.vendors'), path: '/assets/vendors' },
     { label: vendor.data?.name ?? '' },
@@ -73,6 +74,17 @@ export function VendorPage() {
           displayId={t('vendor.kind')}
           copyable={false}
           title={v.name}
+          // Lane A's S1 note (c): edit from the vendor's own page, in the list's one form.
+          extra={
+            can('vendors.manage') ? (
+              <Button
+                onClick={() => void navigate(`/assets/vendors?edit=${v.id}`)}
+                data-testid="vendor-edit"
+              >
+                {t('actions.edit')}
+              </Button>
+            ) : undefined
+          }
           tags={
             v.is_active ? undefined : (
               <ToneTag tone="default" testId="vendor-inactive">
@@ -96,6 +108,7 @@ export function VendorPage() {
                       ['contact_person', v.contact_person],
                       ['email', v.email],
                       ['phone', v.phone],
+                      ['fax', v.fax],
                       ['website', v.website],
                       ['currency', v.currency],
                       ['address', v.address],
