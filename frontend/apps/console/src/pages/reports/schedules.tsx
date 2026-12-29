@@ -316,7 +316,7 @@ export function ScheduleButton({
         onSuccess: () => {
           setOpen(false);
           setKey(crypto.randomUUID());
-          void message.success(t('reports.save'));
+          void message.success(t('reports.schedule_saved'));
         },
         onError: (error) => {
           problem.show(error);
@@ -595,7 +595,7 @@ export function SchedulesButton() {
                 ),
                 <Popconfirm
                   key="delete"
-                  title={t('reports.delete_confirm', { name: isolate(item.title) })}
+                  title={t('reports.schedule_delete_confirm', { name: isolate(item.title) })}
                   okText={t('reports.delete')}
                   cancelText={t('reports.cancel')}
                   onConfirm={() => {

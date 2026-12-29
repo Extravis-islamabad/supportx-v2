@@ -1140,6 +1140,7 @@ export const ur: LabelResource = {
   'reports.schedule': 'شیڈول',
   'reports.schedule_day_of_month': 'مہینے کا دن',
   'reports.schedule_days': 'ان دنوں',
+  'reports.schedule_delete_confirm': '“{{name}}” کا شیڈول حذف کریں؟ رپورٹ برقرار رہے گی۔',
   'reports.schedule_end': 'اختتام (اختیاری)',
   'reports.schedule_frequency': 'کتنی بار',
   'reports.schedule_groups': 'گروپس',
@@ -1148,6 +1149,7 @@ export const ur: LabelResource = {
   'reports.schedule_recipients_hint':
     'ہر شخص کو اپنی فائل ملتی ہے جس میں صرف وہ ریکارڈز ہوں جو وہ دیکھ سکتا ہے، اس کی زبان میں۔',
   'reports.schedule_save_first': 'پہلے رپورٹ محفوظ کریں: شیڈول محفوظ یا بلٹ اِن رپورٹس بھیجتے ہیں۔',
+  'reports.schedule_saved': 'شیڈول محفوظ ہو گیا',
   'reports.schedule_start': 'آغاز',
   'reports.schedule_status': 'حالت',
   'reports.schedule_time': 'وقت',

@@ -1147,6 +1147,7 @@ export const en = {
   'reports.schedule': 'Schedule',
   'reports.schedule_day_of_month': 'Day of the month',
   'reports.schedule_days': 'On these days',
+  'reports.schedule_delete_confirm': 'Delete the schedule for “{{name}}”? The report stays.',
   'reports.schedule_end': 'Ending (optional)',
   'reports.schedule_frequency': 'How often',
   'reports.schedule_groups': 'Groups',
@@ -1155,6 +1156,7 @@ export const en = {
   'reports.schedule_recipients_hint':
     'Each person gets their own file with only the records they may see, in their language.',
   'reports.schedule_save_first': 'Save the report first: schedules send saved or built-in reports.',
+  'reports.schedule_saved': 'Schedule saved',
   'reports.schedule_start': 'Starting',
   'reports.schedule_status': 'Status',
   'reports.schedule_time': 'At',

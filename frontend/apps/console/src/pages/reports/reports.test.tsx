@@ -356,6 +356,61 @@ describe('Reports', () => {
     expect(call?.headers.get('If-Match')).toBe('"4"');
   });
 
+  it('deleting a schedule asks about the schedule, not the report, and deletes only the schedule', async () => {
+    window.history.pushState({}, '', '/reports');
+    const schedule = {
+      id: '01900000-0000-7000-8000-00000000s002',
+      owner_id: '01900000-0000-7000-8000-000000000101',
+      title: 'Stock below minimum',
+      report_ref: 'builtin:incidents_open_by_priority',
+      frequency: 'daily',
+      at_time: '07:00:00',
+      time_zone: 'Asia/Karachi',
+      start_date: '2026-10-01',
+      end_date: null,
+      weekdays: [0, 1, 2, 3, 4],
+      day_of_month: null,
+      recipient_users: [],
+      recipient_groups: [],
+      format: 'xlsx',
+      content: 'summary',
+      message: null,
+      status: 'active',
+      paused_reason: null,
+      next_run_at: '2026-11-02T02:00:00Z',
+      last_run_at: null,
+      last_result: null,
+      last_sent: 0,
+      last_failed: 0,
+      version: 2,
+    };
+    const fake = api({
+      me: fakeSession({ roles: ['tenant_admin', 'technician'] }),
+      routes: routes({
+        'GET /api/v1/reports/schedules': { body: { mail_configured: true, items: [schedule] } },
+        [`DELETE /api/v1/reports/schedules/${schedule.id}`]: { status: 204 },
+      }),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('report-schedules'));
+    fireEvent.click(await screen.findByTestId(`schedule-delete-${schedule.id}`));
+    const asked = await screen.findByText(/Delete the schedule for/);
+    expect(asked.textContent).toContain('Stock below minimum');
+    expect(asked.textContent).toContain('The report stays.');
+    expect(document.body.textContent).not.toContain('Delete the report');
+    const confirm = screen
+      .getAllByRole('button', { name: 'Delete' })
+      .find((b) => b.closest('.ant-popover') !== null);
+    if (confirm === undefined) throw new Error('no Delete in the confirm');
+    fireEvent.click(confirm);
+    await waitFor(() => {
+      expect(fake.find('DELETE', `/api/v1/reports/schedules/${schedule.id}`)).toHaveLength(1);
+    });
+    expect(fake.find('DELETE', '/api/v1/reports/builtin:incidents_open_by_priority')).toHaveLength(
+      0,
+    );
+  });
+
   it('a notice link opens the schedules list (/reports?schedules=open), and closing it drops the query', async () => {
     window.history.pushState({}, '', '/reports?schedules=open');
     api({
@@ -480,6 +535,35 @@ describe('Reports', () => {
   describe('viewer', () => {
     beforeEach(() => {
       window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
+    });
+
+    it('saving a schedule says the schedule was saved, not the button word "Save" (polish)', async () => {
+      const group = '01900000-0000-7000-8000-0000000000g1';
+      const fake = api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }),
+        routes: routes({
+          'GET /api/v1/reports/schedules': { body: { mail_configured: true, items: [] } },
+          'GET /api/v1/organization/groups': {
+            body: [{ id: group, name: 'Service desk', disabled: false }],
+          },
+          'POST /api/v1/reports/schedules': { status: 201, body: { id: 'x' } },
+        }),
+      });
+      render(<App />);
+      const open = await screen.findByTestId('report-schedule');
+      await waitFor(() => {
+        expect(screen.getByTestId('report-schedule').hasAttribute('disabled')).toBe(false);
+      });
+      fireEvent.click(open);
+      const dialog = await screen.findByRole('dialog');
+      const groups = within(dialog).getByRole('combobox', { name: 'Groups' });
+      fireEvent.mouseDown(groups);
+      fireEvent.click(await screen.findByTitle('Service desk'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(fake.find('POST', '/api/v1/reports/schedules')).toHaveLength(1);
+      });
+      expect(await screen.findByText('Schedule saved')).toBeTruthy();
     });
 
     it('offers Email only with the scheduling right, and disables it while mail is not set up (REQ-RPT-057)', async () => {

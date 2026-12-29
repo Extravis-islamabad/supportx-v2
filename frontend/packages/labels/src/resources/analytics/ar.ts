@@ -1152,6 +1152,7 @@ export const ar: LabelResource = {
   'reports.schedule': 'جدولة',
   'reports.schedule_day_of_month': 'يوم الشهر',
   'reports.schedule_days': 'في هذه الأيام',
+  'reports.schedule_delete_confirm': 'هل تريد حذف جدولة «{{name}}»؟ يبقى التقرير كما هو.',
   'reports.schedule_end': 'ينتهي في (اختياري)',
   'reports.schedule_frequency': 'التكرار',
   'reports.schedule_groups': 'المجموعات',
@@ -1160,6 +1161,7 @@ export const ar: LabelResource = {
   'reports.schedule_recipients_hint':
     'يحصل كل شخص على ملفه الخاص بالسجلات التي يحق له رؤيتها فقط وبلغته.',
   'reports.schedule_save_first': 'احفظ التقرير أولًا: تُرسل الجدولات التقارير المحفوظة أو المضمّنة.',
+  'reports.schedule_saved': 'تم حفظ الجدول',
   'reports.schedule_start': 'يبدأ في',
   'reports.schedule_status': 'الحالة',
   'reports.schedule_time': 'في الساعة',
