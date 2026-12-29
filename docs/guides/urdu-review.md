@@ -37,6 +37,18 @@ suggestion. A screenshot helps.
 | Errors                 | Anywhere                                              | Messages after a refused or invalid action (e.g. save a form with a required field empty)             |
 | Portal                 | <http://localhost:5174>                               | Home, catalog, my requests                                                                            |
 
+## Acronyms stay in English, with a tooltip
+
+Product owner, 2026-12-14: in Urdu, an industry acronym that IT staff already know stays in
+Latin letters, never spelled out in Urdu script, and carries an Urdu tooltip with its full
+meaning. CMDB in the sidebar is the first case; SLA, CAB and the like follow when they come up,
+and so do IBAN and NTN on a vendor's bank and tax details. The meaning is its own label (for
+example `vendor.field.ntn_meaning`), translated into all three languages. The rule covers Urdu
+only: Arabic keeps its own words.
+
+When reviewing, flag an acronym written in Urdu script (such as "این ٹی این") and one with no
+tooltip.
+
 ## Label files
 
 The Urdu text lives in `frontend/packages/labels/src/resources/<module>/ur.ts`, one file per
