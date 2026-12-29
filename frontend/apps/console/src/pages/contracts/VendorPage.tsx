@@ -349,7 +349,7 @@ type VendorData = NonNullable<ReturnType<typeof useVendor>['data']>;
  * with its full meaning in a tooltip, reachable by keyboard too.
  */
 const acronym = (label: string, meaning: string) => (
-  <Tooltip title={meaning}>
+  <Tooltip title={meaning} trigger={['hover', 'focus']}>
     <abbr tabIndex={0} style={{ cursor: 'help' }}>
       {label}
     </abbr>

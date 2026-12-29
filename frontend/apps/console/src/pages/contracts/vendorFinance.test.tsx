@@ -127,8 +127,7 @@ describe('Vendor tax, terms, address and bank details (item 34 S3)', () => {
       ['IBAN', 'بین الاقوامی بینک اکاؤنٹ نمبر'],
     ] as const) {
       const abbr = screen.getByText(term, { selector: 'abbr' });
-      fireEvent.focus(abbr);
-      fireEvent.mouseEnter(abbr);
+      fireEvent.focus(abbr); // the keyboard opens it, not only the mouse
       expect(await screen.findByText(meaning)).toBeTruthy();
     }
   });
