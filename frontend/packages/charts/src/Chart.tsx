@@ -14,7 +14,6 @@ import {
   type EChartsCoreOption,
   type EChartsType,
 } from 'echarts/core';
-import { LegacyGridContainLabel } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
 import {
   useContext,
@@ -28,7 +27,7 @@ import {
 
 import { needsPatterns, nextPoint } from './a11y';
 import { withTokenColours } from './themeColours';
-import { mirrorForRtl } from './rtl';
+import { mirrorForRtl, reversedCategories } from './rtl';
 
 // Only what the charts use is registered: keeps the ECharts chunk small (tree-shaken core).
 registerEcharts([
@@ -44,12 +43,6 @@ registerEcharts([
   LegendComponent,
   TitleComponent,
   AriaComponent,
-  // QA-BID-008: every grid here sets `containLabel` (kit.ts). ECharts 6 honours it only with this
-  // feature; without it a grid falls back to the new outer-bounds layout, which squeezed a
-  // mirrored (RTL, inverted) line chart's plot to 0 px at some tile widths ("Created vs
-  // resolved" in Arabic at a 569 px tile: every point at one edge, no dates). Measured in
-  // Chromium on the live option: a 471–546 px band collapsed without it, none 400–1000 with it.
-  LegacyGridContainLabel,
   CanvasRenderer,
 ]);
 
@@ -154,13 +147,21 @@ export function Chart({
       ),
     [option, ariaLabel, direction, token],
   );
+  // QA-BID-008: in right to left a line's or a bar's points are drawn in reverse order (rtl.ts),
+  // so ECharts' data index counts from the other end. Clicks, keyboard focus and the tooltip
+  // map through this, both ways (n - 1 - i), and callers keep their own category order.
+  const reversed = reversedCategories(option, direction === 'rtl');
+  const toData = useRef((index: number) => index);
+  useEffect(() => {
+    toData.current = (index: number) => (reversed === null ? index : reversed - 1 - index);
+  }, [reversed]);
 
   useEffect(() => {
     if (ref.current === null) return;
     const instance = init(ref.current, undefined, { renderer: 'canvas' });
     chart.current = instance;
     instance.on('click', (event) => {
-      if (typeof event.dataIndex === 'number') select.current?.(event.dataIndex);
+      if (typeof event.dataIndex === 'number') select.current?.(toData.current(event.dataIndex));
     });
     // The chart follows its own box, not only the window: a widget added or resized in a
     // dashboard's edit mode changes its card with the window unchanged (lane A's busy-hours QA,
@@ -195,8 +196,9 @@ export function Chart({
     const instance = chart.current;
     if (instance === null) return;
     instance.dispatchAction({ type: 'downplay' });
-    instance.dispatchAction({ type: 'highlight', dataIndex: index });
-    instance.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: index });
+    const drawn = toData.current(index);
+    instance.dispatchAction({ type: 'highlight', dataIndex: drawn });
+    instance.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: drawn });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if ((event.key === 'Enter' || event.key === ' ') && active >= 0 && onSelect) {
