@@ -39,6 +39,7 @@ import {
 } from '@supportx/ui';
 
 import { IncidentPicker } from '../incidents/IncidentPicker';
+import { lastDay } from './period';
 
 const PERIODS: readonly ContractLinePeriod[] = ['term', 'per_year', 'per_month'];
 const UNITS: readonly ContractEntitlementUnit[] = ['none', 'hours', 'call_outs'];
@@ -211,7 +212,7 @@ export function ContractLines({ contract }: { contract: Contract }) {
                       end:
                         line.usage.period_end === null
                           ? '…'
-                          : dates.formatDay(line.usage.period_end),
+                          : dates.formatDay(lastDay(line.usage.period_end)),
                     })}
                   </Typography.Text>
                 </>
