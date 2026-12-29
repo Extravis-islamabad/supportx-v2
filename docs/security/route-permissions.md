@@ -1843,6 +1843,16 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | auditor | `roles.view` | all | all |
 | auditor | `sites.view` | all | all |
 | auditor | `users.view` | all | all |
+| buyer | `contracts.view` | all | all |
+| buyer | `profile.edit` | own | own |
+| buyer | `purchase_orders.cancel` | all | all |
+| buyer | `purchase_orders.create` | all | all |
+| buyer | `purchase_orders.edit` | all | all |
+| buyer | `purchase_orders.view` | all | all |
+| buyer | `purchase_orders.view_costs` | all | all |
+| buyer | `sites.view` | all | all |
+| buyer | `users.view` | all | all |
+| buyer | `vendors.view` | all | all |
 | change_manager | `changes.approve` | all | all |
 | change_manager | `changes.create` | all | all |
 | change_manager | `changes.emergency_override` | all | all |

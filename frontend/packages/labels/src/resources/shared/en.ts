@@ -720,6 +720,10 @@ export const en = {
   'role.auditor.description':
     'Reads, searches, exports and verifies the audit log and reads access settings; changes nothing.',
   'role.auditor.scope': 'The audit log, read-only',
+  'role.buyer': 'Buyer',
+  'role.buyer.description':
+    'Raises purchase orders and sees their prices. Never sees asset values or contract costs.',
+  'role.buyer.scope': 'Every purchase order',
   'role.change_manager': 'Change manager',
   'role.change_manager.description':
     'Runs changes from request to review and schedules the change advisory board.',

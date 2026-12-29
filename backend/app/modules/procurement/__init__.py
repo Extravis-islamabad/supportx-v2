@@ -116,11 +116,18 @@ FEATURE = "procurement"
 # Technicians see vendors and contracts (asset forms show and pick them, the asset and CI pages
 # show their contracts); adding and changing them is for admins and the roles they make, until
 # the product owner says otherwise.
+# D-254 point 6: the built-in buyer raises, edits and cancels orders and sees their prices
+# (purchase_orders.view_costs), reading the vendors and contracts to pick from. Never receiving
+# (the storekeeper's, D-254 3), matching invoices, asset money or contract costs; approving is the
+# order limits' named approvers', never the raiser (ADR-060 §5).
+BUYER = "buyer"
 PERMISSIONS = (
-    PermissionSpec(VIEW, FEATURE, defaults=(("technician", "all"),)),
+    PermissionSpec(VIEW, FEATURE, defaults=(("technician", "all"), (BUYER, "all"))),
     PermissionSpec(CREATE, FEATURE),
     PermissionSpec(MANAGE, FEATURE),
-    PermissionSpec(contract_service.VIEW, FEATURE, defaults=(("technician", "all"),)),
+    PermissionSpec(
+        contract_service.VIEW, FEATURE, defaults=(("technician", "all"), (BUYER, "all"))
+    ),
     PermissionSpec(contract_service.CREATE, FEATURE),
     PermissionSpec(contract_service.EDIT, FEATURE),
     PermissionSpec(contract_service.CANCEL, FEATURE),
@@ -130,13 +137,14 @@ PERMISSIONS = (
     # D-164: a contract's cost (admins and the roles they make; no built-in role holds it).
     PermissionSpec(contract_service.VIEW_COSTS, FEATURE),
     # WP-065 B1: purchasing, apart from contracts and (B3) receiving. Admins and the roles they
-    # make, until the product owner says otherwise; the money right (D-164) on no built-in role.
-    PermissionSpec(po_service.VIEW, FEATURE),
-    PermissionSpec(po_service.CREATE, FEATURE),
-    PermissionSpec(po_service.EDIT, FEATURE),
-    PermissionSpec(po_service.CANCEL, FEATURE),
+    # make, until the product owner says otherwise; the buyer (D-254) holds view, create, edit,
+    # cancel and the purchase money right (view_costs), never delete.
+    PermissionSpec(po_service.VIEW, FEATURE, defaults=((BUYER, "all"),)),
+    PermissionSpec(po_service.CREATE, FEATURE, defaults=((BUYER, "all"),)),
+    PermissionSpec(po_service.EDIT, FEATURE, defaults=((BUYER, "all"),)),
+    PermissionSpec(po_service.CANCEL, FEATURE, defaults=((BUYER, "all"),)),
     PermissionSpec(po_service.DELETE, FEATURE),
-    PermissionSpec(po_service.VIEW_COSTS, FEATURE),
+    PermissionSpec(po_service.VIEW_COSTS, FEATURE, defaults=((BUYER, "all"),)),
     # D-234: the purchase order number format (admins, and any role they give it to).
     PermissionSpec(po_settings.CONFIGURE, FEATURE),
     # WP-065 B3: receiving goods, apart from buying (a store-keeper may hold it alone). Admins

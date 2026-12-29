@@ -194,6 +194,7 @@ async def test_roles_lifecycle_with_etags(world: World) -> None:
         "change_manager",
         "release_manager",
         "purchase_manager",
+        "buyer",  # D-254 point 6: grants from procurement's defaults
         "department_viewer",
     }
 

@@ -55,6 +55,9 @@ CHANGE_MANAGER = "change_manager"
 RELEASE_MANAGER = "release_manager"
 # Purchases and contracts (WP-054 declares its permissions for this key).
 PURCHASE_MANAGER = "purchase_manager"
+# D-254 point 6: raises purchase orders and sees their prices (purchase_orders.view_costs), never
+# asset or contract money; its procurement grants come from procurement's PermissionSpec defaults.
+BUYER = "buyer"
 # The requests of the person's own department in the portal, read-only, no technician fields.
 # A department's head holds the same right by default, computed from `departments.head_id`.
 DEPARTMENT_VIEWER = "department_viewer"
@@ -76,6 +79,7 @@ SYSTEM_ROLES = (
     CHANGE_MANAGER,
     RELEASE_MANAGER,
     PURCHASE_MANAGER,
+    BUYER,
     DEPARTMENT_VIEWER,
     PROBLEM_MANAGER,
 )
@@ -240,6 +244,12 @@ SYSTEM_ROLE_GRANTS: Mapping[str, tuple[tuple[str, Scope], ...]] = MappingProxyTy
             ("users.view", "all"),
             ("sites.view", "all"),
             ("assets.view", "all"),
+        ),
+        # D-254: finds the people and sites an order names; its purchasing rights are procurement's.
+        BUYER: (
+            ("profile.edit", "own"),
+            ("users.view", "all"),
+            ("sites.view", "all"),
         ),
         # work_items gives it `work_items.view_department` (PermissionSpec.defaults).
         DEPARTMENT_VIEWER: (("profile.edit", "own"),),

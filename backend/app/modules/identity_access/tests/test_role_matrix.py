@@ -18,6 +18,7 @@ import pytest
 
 from app.core.modules import discover_modules
 from app.modules.identity_access.domain.permissions import (
+    BUYER,
     CHANGE_MANAGER,
     RELEASE_MANAGER,
     SERVICE_DESK_MANAGER,
@@ -216,3 +217,37 @@ def test_a_team_lead_works_its_groups_changes_and_views_the_others() -> None:
             }
         )
         assert grants.keys().isdisjoint(TENANT_WIDE)
+
+
+# D-254: the buyer's rights, exactly, and the rights it must never hold, by name (the coordinator,
+# 29 Dec: named, so "money" is never ambiguous next to purchase_orders.view_costs).
+BUYER_GRANTS = {
+    "profile.edit",
+    "users.view",
+    "sites.view",
+    "vendors.view",
+    "contracts.view",
+    "purchase_orders.view",
+    "purchase_orders.view_costs",
+    "purchase_orders.create",
+    "purchase_orders.edit",
+    "purchase_orders.cancel",
+}
+BUYER_NEVER = {
+    "assets.view_financials",  # asset book values and depreciation: the asset manager's
+    "contracts.view_costs",  # contract costs: the contract manager's
+    "purchase_orders.receive",  # receiving: the storekeeper's (D-254 3)
+    "purchase_orders.match_invoices",  # accepting or disputing invoices: finance
+    "users.view_cost_rates",  # a person's cost per hour
+}
+
+
+def test_the_buyer_holds_exactly_its_purchasing_rights_and_no_other_money() -> None:
+    """D-254: purchase prices, never asset or contract money, receiving or invoice matching."""
+    catalogue = _catalogue()
+    for technician_scope in ("group", "all"):
+        keys = {k for k, _ in catalogue.system_grants(BUYER, technician_scope=technician_scope)}
+        assert keys == BUYER_GRANTS
+        assert not keys & BUYER_NEVER
+    # The named rights exist, so the guard can't pass on a typo.
+    assert set(catalogue.permissions) >= BUYER_NEVER

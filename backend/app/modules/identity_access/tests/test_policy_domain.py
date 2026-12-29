@@ -144,7 +144,7 @@ def test_system_role_matrix(permission: str) -> None:
 def test_only_asset_managers_and_admins_see_asset_money() -> None:
     """WP-049b s2: costs, depreciation and book value need assets.view_financials."""
     assert subject_for("asset_manager").holds("assets.view_financials")
-    for role in ("technician", "requester", "team_lead", "purchase_manager", "site_admin"):
+    for role in ("technician", "requester", "team_lead", "purchase_manager", "buyer", "site_admin"):
         assert not subject_for(role).holds("assets.view_financials"), role
     assert not subject_for("asset_manager", features=frozenset()).holds("assets.view_financials")
 

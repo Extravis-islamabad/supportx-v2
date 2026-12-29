@@ -738,6 +738,9 @@ export const ar: LabelResource = {
   'role.auditor.description':
     'يقرأ سجل التدقيق ويبحث فيه ويصدّره ويتحقق منه ويقرأ إعدادات الوصول، ولا يغيّر شيئًا.',
   'role.auditor.scope': 'سجل التدقيق للقراءة فقط',
+  'role.buyer': 'مسؤول المشتريات',
+  'role.buyer.description': 'يُنشئ أوامر الشراء ويرى أسعارها، ولا يرى قيم الأصول أو تكاليف العقود.',
+  'role.buyer.scope': 'كل أوامر الشراء',
   'role.change_manager': 'مدير التغييرات',
   'role.change_manager.description':
     'يدير التغييرات من الطلب إلى المراجعة ويجدول مجلس استشارات التغيير.',

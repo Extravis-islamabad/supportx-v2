@@ -157,6 +157,70 @@
    "all"
   ]
  },
+ "buyer@all": {
+  "contracts.view": [
+   "all"
+  ],
+  "profile.edit": [
+   "own"
+  ],
+  "purchase_orders.cancel": [
+   "all"
+  ],
+  "purchase_orders.create": [
+   "all"
+  ],
+  "purchase_orders.edit": [
+   "all"
+  ],
+  "purchase_orders.view": [
+   "all"
+  ],
+  "purchase_orders.view_costs": [
+   "all"
+  ],
+  "sites.view": [
+   "all"
+  ],
+  "users.view": [
+   "all"
+  ],
+  "vendors.view": [
+   "all"
+  ]
+ },
+ "buyer@group": {
+  "contracts.view": [
+   "all"
+  ],
+  "profile.edit": [
+   "own"
+  ],
+  "purchase_orders.cancel": [
+   "all"
+  ],
+  "purchase_orders.create": [
+   "all"
+  ],
+  "purchase_orders.edit": [
+   "all"
+  ],
+  "purchase_orders.view": [
+   "all"
+  ],
+  "purchase_orders.view_costs": [
+   "all"
+  ],
+  "sites.view": [
+   "all"
+  ],
+  "users.view": [
+   "all"
+  ],
+  "vendors.view": [
+   "all"
+  ]
+ },
  "change_manager@all": {
   "changes.approve": [
    "all"

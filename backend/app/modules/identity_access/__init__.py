@@ -87,6 +87,7 @@ from app.modules.identity_access.domain.mentions import (
 from app.modules.identity_access.domain.mentions import redact as redact_matches
 from app.modules.identity_access.domain.permissions import (
     ASSET_MANAGER,
+    BUYER,
     CHANGE_MANAGER,
     DEPARTMENT_VIEWER,
     IDENTITY_PERMISSIONS,
@@ -800,6 +801,7 @@ SignInAddressJobHealth = client_addresses.JobHealth
 
 __all__ = [
     "ASSET_MANAGER",
+    "BUYER",
     "CHANGE_MANAGER",
     "DEPARTMENT_VIEWER",
     "ERASED_ON_REQUEST",
