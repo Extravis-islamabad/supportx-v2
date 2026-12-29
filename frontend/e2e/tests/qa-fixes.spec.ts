@@ -309,3 +309,35 @@ test('BUG-13: reloading a record leaves no "you, in another window" ghost', asyn
   await page.waitForTimeout(3_000);
   await expect(page.getByTestId('presence')).toHaveCount(0);
 });
+
+test('QA-BID-009: a text box counter never covers the hint under it, on a phone', async ({
+  page,
+}) => {
+  // "0 / 2000" under Impact details sat on its hint at 390 px (visual matrix, 29 Dec). Ant Design
+  // places the counter outside the box; the box keeps room for it when a hint follows.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, 'admin', '/incidents/new');
+  const box = page.getByTestId('inc-impact-details');
+  await expect(box).toBeVisible();
+  const item = page.locator('.ant-form-item').filter({ has: box });
+  const count = await settledBox(item.locator('.ant-input-data-count'));
+  const hint = await settledBox(item.locator('.ant-form-item-extra'));
+  expect(count).not.toBeNull();
+  expect(hint).not.toBeNull();
+  // The counter ends above the hint's first line.
+  expect((count?.y ?? 0) + (count?.height ?? 0)).toBeLessThanOrEqual(hint?.y ?? 0);
+
+  // A box whose counter shows only past its limit (lengthLimit without `always`) keeps no empty
+  // gap above its hint while under the limit (lane B's #1157 review): the announcement body.
+  await page.goto('/announcements/new');
+  const body = page.getByTestId('ann-body');
+  await expect(body).toBeVisible();
+  const bodyItem = page.locator('.ant-form-item').filter({ has: body });
+  await expect(bodyItem.locator('.ant-input-data-count')).toBeEmpty();
+  const wrapper = await settledBox(bodyItem.locator('.ant-input-textarea-show-count'));
+  const bodyHint = await settledBox(bodyItem.locator('.ant-form-item-extra'));
+  expect(wrapper).not.toBeNull();
+  expect(bodyHint).not.toBeNull();
+  // Ant Design's own spacing between a box and its hint is a few pixels, never the counter's 22.
+  expect((bodyHint?.y ?? 0) - ((wrapper?.y ?? 0) + (wrapper?.height ?? 0))).toBeLessThan(12);
+});
