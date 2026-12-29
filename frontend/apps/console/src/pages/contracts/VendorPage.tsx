@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Flex, Modal, Result, Table, Typography } from 'antd';
-import { useMemo, useState } from 'react';
+import { Button, Card, Flex, Modal, Result, Table, Tooltip, Typography } from 'antd';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
@@ -175,7 +175,11 @@ export function VendorPage() {
               children: (
                 <PropertyList
                   items={[
-                    ltrItem('ntn', t('vendor.field.ntn'), v.ntn),
+                    ltrItem(
+                      'ntn',
+                      acronym(t('vendor.field.ntn'), t('vendor.field.ntn_meaning')),
+                      v.ntn,
+                    ),
                     ltrItem(
                       'sales_tax_number',
                       t('vendor.field.sales_tax_number'),
@@ -340,7 +344,19 @@ function VendorAssets({ vendorId }: { vendorId: string }) {
 
 type VendorData = NonNullable<ReturnType<typeof useVendor>['data']>;
 
-const ltrItem = (key: string, label: string, value: string | null | undefined) => ({
+/**
+ * An acronym kept as is (IBAN, NTN; Haider 12-14: Urdu keeps industry acronyms in Latin letters)
+ * with its full meaning in a tooltip, reachable by keyboard too.
+ */
+const acronym = (label: string, meaning: string) => (
+  <Tooltip title={meaning}>
+    <abbr tabIndex={0} style={{ cursor: 'help' }}>
+      {label}
+    </abbr>
+  </Tooltip>
+);
+
+const ltrItem = (key: string, label: ReactNode, value: string | null | undefined) => ({
   key,
   label,
   content: value ? (
@@ -415,7 +431,7 @@ function VendorBank({ vendor: v }: { vendor: VendorData }) {
           },
           {
             key: 'bank_iban',
-            label: t('vendor.field.bank_iban'),
+            label: acronym(t('vendor.field.bank_iban'), t('vendor.field.bank_iban_meaning')),
             content:
               last4 === null ? null : (
                 <Flex gap={8} align="center" wrap>

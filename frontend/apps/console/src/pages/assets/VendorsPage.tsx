@@ -536,7 +536,13 @@ interface SectionProps {
 function VendorDetailFields({ draft, onChange }: SectionProps) {
   const t = useLabel();
   const text = (field: Detail, max: number) => (
-    <Form.Item key={field} label={t(`vendor.field.${field}`)} htmlFor={`vendor-${field}`}>
+    <Form.Item
+      key={field}
+      label={t(`vendor.field.${field}`)}
+      // An acronym kept as is (Haider, 12-14) carries its full meaning in a tooltip.
+      tooltip={field === 'ntn' ? t('vendor.field.ntn_meaning') : undefined}
+      htmlFor={`vendor-${field}`}
+    >
       <Input
         id={`vendor-${field}`}
         dir={LTR_DETAILS.has(field) ? 'ltr' : 'auto'}
@@ -607,6 +613,7 @@ function VendorBankFields({ draft, last4, onChange }: SectionProps & { last4: st
       ))}
       <Form.Item
         label={t('vendor.field.bank_iban')}
+        tooltip={t('vendor.field.bank_iban_meaning')}
         htmlFor="vendor-bank_iban"
         extra={
           last4 === null

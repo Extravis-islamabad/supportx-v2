@@ -28,10 +28,11 @@ const right = (key: string) => ({
   scopes: ['all' as const],
   conditional: false,
 });
-const MANAGER = fakeSession(
-  { roles: ['technician'] },
-  { permissions: [right('vendors.view'), right('vendors.create'), right('vendors.manage')] },
-);
+const manager = (locale: 'en' | 'ar' | 'ur') =>
+  fakeSession(
+    { roles: ['technician'], locale },
+    { permissions: [right('vendors.view'), right('vendors.create'), right('vendors.manage')] },
+  );
 
 const base = {
   id: VENDOR,
@@ -72,9 +73,9 @@ const withBank = {
 };
 const withoutBank = { ...base, bank_details_allowed: false };
 
-function api(vendor: object) {
+function api(vendor: object, locale: 'en' | 'ar' | 'ur' = 'en') {
   const fake = consoleApi({
-    me: MANAGER,
+    me: manager(locale),
     routes: {
       [`GET /api/v1/procurement/vendors/${VENDOR}`]: { body: vendor },
       'GET /api/v1/procurement/vendor-categories': { body: [] },
@@ -113,6 +114,23 @@ describe('Vendor tax, terms, address and bank details (item 34 S3)', () => {
     // Without the bank right there is no bank section at all.
     expect(screen.queryByText('Bank details')).toBeNull();
     expect(screen.queryByTestId('vendor-iban-masked')).toBeNull();
+  });
+
+  it('keeps IBAN and NTN as acronyms in Urdu, with the full meaning in a tooltip', async () => {
+    // Haider 12-14: industry acronyms stay in Latin letters in Urdu, explained in a tooltip.
+    api(withBank, 'ur');
+    window.history.pushState({}, '', `/assets/vendors/${VENDOR}`);
+    render(<Shown />);
+    await screen.findByTestId('vendor-iban-masked');
+    for (const [term, meaning] of [
+      ['NTN', 'قومی ٹیکس نمبر'],
+      ['IBAN', 'بین الاقوامی بینک اکاؤنٹ نمبر'],
+    ] as const) {
+      const abbr = screen.getByText(term, { selector: 'abbr' });
+      fireEvent.focus(abbr);
+      fireEvent.mouseEnter(abbr);
+      expect(await screen.findByText(meaning)).toBeTruthy();
+    }
   });
 
   it('masks the IBAN and reveals it once, in a dialog, through the audited call', async () => {

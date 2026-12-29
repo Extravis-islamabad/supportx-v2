@@ -4,6 +4,7 @@ Haider's S3 scope (12-28, through the coordinator), decision D-256. On the backu
 `backup/vmqa-84-s3` (from S2); no PR until S1 and S2 are on main (no stacked PRs).
 
 ## What changed
+
 - **Tax and payment:** NTN and sales-tax number (letters, digits, hyphens), payment terms in
   days (0 = on receipt, up to 365) and a note. On the vendor's page and form.
 - **Structured address:** two lines, city, province or region, postcode and an ISO country
@@ -22,6 +23,7 @@ Haider's S3 scope (12-28, through the coordinator), decision D-256. On the backu
   forms, which the labels plural test refuses.
 
 ## Tests
+
 - Domain: IBAN check, mask, normalising, tax-number shape, terms range (22).
 - DB: details saved and in history; bank fields sealed, withheld without the right, refused
   (403) for a vendor manager without it, never in clear in row, history, outbox or logs; reveal
@@ -29,7 +31,12 @@ Haider's S3 scope (12-28, through the coordinator), decision D-256. On the backu
   another tenant.
 - Console: the page's sections, the mask and the reveal dialog, the form's body, no bank fields
   without the right.
+- **Acronyms (Haider's 12-14 rule):** in Urdu, IBAN and NTN stay in Latin letters (NTN was
+  "این ٹی این"), each with its full meaning in a tooltip, on the form (the field's tooltip) and on
+  the vendor's page (the label, keyboard-focusable). New labels `vendor.field.ntn_meaning` and
+  `vendor.field.bank_iban_meaning` in all three languages; Arabic keeps its spelled-out words.
 
 ## Left
+
 - Haider's answer on the right (one line), then the e2e journey and the RTL check of the IBAN.
 - Re-point after S2 at its queue turn (real migration number from the coordinator).
