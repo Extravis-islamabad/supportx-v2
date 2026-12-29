@@ -21,7 +21,12 @@ from app.modules.assets import (
     unregister_draft_purchase_requests,
 )
 from app.modules.assets.service.notifications import SOURCE
-from app.modules.assets.service.realtime import CONSUMABLES_CHANGED, CONSUMABLES_LIST, ROUTES
+from app.modules.assets.service.realtime import (
+    CATALOGUE_CHANGED,
+    CONSUMABLES_CHANGED,
+    CONSUMABLES_LIST,
+    ROUTES,
+)
 from app.shared.events import EventEnvelope
 from app.shared.realtime import QUEUE, Channel, broadcast
 from tests.db import test_incidents_api
@@ -523,6 +528,20 @@ async def test_a_stock_change_refreshes_consumable_screens_live_with_ids_only(wo
 
     assert await token(a.admin) == 200
     assert await token(a.requester) == 403
+
+    # A minimum changing reruns an open stock report too (its rows' minimum and "below minimum"
+    # come from the rule; lane B, #1149), and the catalogue screens still refetch.
+    types = await _types(world)
+    made = await _rule(world, product_type_id=types["toner_and_ink"], min_quantity="3")
+    assert made.status_code == 201, made.text
+    ruled = EventEnvelope.model_validate((await _events(world, "assets.stock_rule.changed"))[-1])
+    route = next(r for r in ROUTES if ruled.event_type in r.event_types)
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        effects = await route.route(ruled, session)
+    assert {(p.channel, p.type, p.ids) for p in effects.publications} == {
+        (broadcast(a.tenant), CATALOGUE_CHANGED, ()),
+        (consumables, CONSUMABLES_CHANGED, ()),
+    }
     # A consumable that still holds stock is not removed.
     fresh = await _detail(world, toner)
     kept = await world.call(

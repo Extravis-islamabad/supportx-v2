@@ -335,6 +335,26 @@ async def _consumable_changed(envelope: EventEnvelope, session: AsyncSession) ->
     )
 
 
+async def _stock_rule_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """A minimum-stock rule: set-up like the catalogue, and a stock report's rows too.
+
+    The stock reports read each row's minimum and "below minimum" from the rule, so an open one
+    must refresh when a minimum changes, not only when stock next moves (lane B, #1149). No IDs:
+    a rule names a consumable and a site, and the report reruns whole either way.
+    """
+    effects = await _catalogue_changed(envelope, session)
+    return RealtimeEffects(
+        publications=[
+            *effects.publications,
+            Publication(
+                Channel(envelope.tenant_id, QUEUE, CONSUMABLES_LIST.name),
+                CONSUMABLES_CHANGED,
+                actor_id=_actor(envelope),
+            ),
+        ]
+    )
+
+
 BOOKINGS_CHANGED = "assets.bookings_changed"
 
 
@@ -523,8 +543,9 @@ ROUTES = [
     ),
     # A merge moving a booking or a loan (REQ-AST-052, R1) refreshes the same screens.
     RealtimeRoute(("assets.booking.changed", "assets.booking.moved"), _booking_changed),
-    # Minimum-stock rules are set-up, like the catalogue: every asset screen refetches.
-    RealtimeRoute(("assets.stock_rule.changed",), _catalogue_changed),
+    # Minimum-stock rules are set-up, like the catalogue: every asset screen refetches, and an
+    # open stock report reruns (its rows' minimum and "below minimum" come from the rule).
+    RealtimeRoute(("assets.stock_rule.changed",), _stock_rule_changed),
     RealtimeRoute(("assets.loan.changed", "assets.loan.moved"), _loan_changed),
     RealtimeRoute(("assets.group.changed",), _group_changed),
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
