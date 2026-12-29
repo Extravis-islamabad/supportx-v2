@@ -91,6 +91,7 @@ async def test_each_contract_reads_its_live_linked_tickets_in_the_window(world: 
     assert ticket.type == "incident"
     assert ticket.first_responded_at == responded
     assert ticket.resolved_at is None
+    assert (ticket.status_category, ticket.closed_at) == ("open", None)
     assert (ticket.response_sla_state, ticket.response_breached) == ("met", False)
     assert (ticket.resolution_sla_state, ticket.resolution_breached) == ("met", True)
     # Half-open on created_at: a window ending at the ticket's creation leaves it out, and one
@@ -100,6 +101,15 @@ async def test_each_contract_reads_its_live_linked_tickets_in_the_window(world: 
     assert before == {ids[0]: []}
     after = await _times(world, a.tenant, ids[:1], created, created + timedelta(seconds=1))
     assert [t.id for t in after[ids[0]]] == [ticket.id]
+    # Canceled without a resolution: no resolved_at, so the caller judges it at closed_at.
+    closed = datetime.now(UTC)
+    await world.sql(
+        "UPDATE work_items SET status_category = 'canceled', closed_at = $2 WHERE id = $1",
+        ticket.id,
+        closed,
+    )
+    (ended,) = (await _times(world, a.tenant, ids[:1], created, now + timedelta(hours=1)))[ids[0]]
+    assert (ended.status_category, ended.closed_at, ended.resolved_at) == ("canceled", closed, None)
 
 
 async def test_another_tenant_never_reads_a_contracts_tickets(world: World) -> None:

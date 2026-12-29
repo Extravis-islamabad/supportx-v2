@@ -23,6 +23,11 @@ ends as `met`**: `*_breached` is True once the target was ever breached, so the 
 missed when the flag is set, met when the state is `met` and it is not, open while running,
 warning or paused, and none when stopped or without an SLA.
 
+`status_category` is the ticket's status meaning now: `open`, `paused`, `resolved`, `closed` or
+`canceled`. `closed_at` is when it reached `closed` or `canceled` (None before). A ticket
+canceled, or closed without being resolved, has no `resolved_at`: under a contract target the
+caller judges it at `closed_at` when the category is `closed` or `canceled` (lane B's plan §3).
+
 Without it registered, the measure fails closed (`vendor_scorecard_unavailable`), never zero.
 """
 
@@ -46,6 +51,8 @@ class TicketTimes:
     created_at: datetime
     first_responded_at: datetime | None
     resolved_at: datetime | None
+    closed_at: datetime | None
+    status_category: str
     response_sla_state: str | None
     resolution_sla_state: str | None
     response_breached: bool
