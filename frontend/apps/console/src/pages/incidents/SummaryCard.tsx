@@ -13,6 +13,7 @@ import {
   useLabel,
   useAccess,
 } from '@supportx/ui';
+import { AiText } from './AiText';
 
 // The conversation summary at the top of the record's panel (WP-038, REQ-INC-137): made on
 // request through the AI gateway, kept until a newer reply or note makes it stale (live, from
@@ -133,14 +134,7 @@ export function SummaryCard({ recordId }: { recordId: string }) {
               <Typography.Text type="secondary">{t('ai.in_progress')}</Typography.Text>
             </Flex>
           ) : (
-            <Typography.Paragraph
-              dir="auto"
-              aria-live="polite"
-              style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
-              data-testid="ai-summary-streaming"
-            >
-              {streamed.text}
-            </Typography.Paragraph>
+            <AiText text={streamed.text} live testId="ai-summary-streaming" />
           )}
           <AiNotice />
         </Flex>
@@ -166,13 +160,7 @@ export function SummaryCard({ recordId }: { recordId: string }) {
               </ToneTag>
             )}
           </Flex>
-          <Typography.Paragraph
-            dir="auto"
-            style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
-            data-testid="ai-summary-text"
-          >
-            {data.summary}
-          </Typography.Paragraph>
+          <AiText text={data.summary} testId="ai-summary-text" />
           <Typography.Text
             type="secondary"
             style={{ fontSize: 12 }}

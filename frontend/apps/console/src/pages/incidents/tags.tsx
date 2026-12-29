@@ -1,9 +1,9 @@
 import { EditOutlined, InfoCircleOutlined, WarningOutlined } from '@ant-design/icons';
-import { Badge, Tag, Tooltip } from 'antd';
+import { Badge, Tag, Tooltip, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { useIncidentCatalogue, type IncidentCatalogue, type Priority } from '@supportx/api-client';
-import { useAppearance, useLabel } from '@supportx/ui';
+import { CellText, useAppearance, useLabel } from '@supportx/ui';
 
 import { scaleLabel, statusLabel } from './labels';
 import { PRIORITY_COLOURS } from './priorityColours';
@@ -33,7 +33,16 @@ export function StatusTag({
 }
 
 /** Priority, with a marker when set by hand (REQ-INC-010) or defaulted (REQ-INC-011). */
-export function PriorityTag({ priority, source }: { priority: Priority; source: string }) {
+export function PriorityTag({
+  priority,
+  source,
+  defaultMarker = true,
+}: {
+  priority: Priority;
+  source: string;
+  /** A-16 (Haider 12-17): lists leave out the "defaulted" (i); the record page keeps it. */
+  defaultMarker?: boolean;
+}) {
   const t = useLabel();
   const { locale } = useAppearance();
   const catalogue = useIncidentCatalogue();
@@ -49,7 +58,7 @@ export function PriorityTag({ priority, source }: { priority: Priority; source: 
           <EditOutlined aria-label={t('priority_source.manual')} style={{ marginInlineStart: 4 }} />
         </Tooltip>
       )}
-      {source === 'default' && (
+      {source === 'default' && defaultMarker && (
         // An icon with its name, as the manual pencil: a bare "*" read as a stray asterisk
         // and had no role (QA10V-17).
         <Tooltip title={t('priority_source.default')}>
@@ -166,5 +175,20 @@ export function SlaTag({
         </span>
       </Tag>
     </Tooltip>
+  );
+}
+
+/**
+ * A list's technician cell (A-05, Haider 12-17): the name, or "Unassigned" in grey, never a blank
+ * cell a reader takes for a missing value.
+ */
+export function TechnicianCell({ name }: { name: string }) {
+  const t = useLabel();
+  return name === '' ? (
+    <Typography.Text type="secondary" data-testid="list-unassigned">
+      {t('work_item.unassigned')}
+    </Typography.Text>
+  ) : (
+    <CellText>{name}</CellText>
   );
 }

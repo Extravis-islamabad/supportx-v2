@@ -107,7 +107,22 @@ import { searchOf } from './searchOf';
 import { restoredStanding } from './slaWords';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 
-const SORTS = ['-updated_at', '-created_at', 'priority', 'display_number', 'subject'] as const;
+// A-06 (Haider 12-17): the due time ascending puts the overdue first, then the soonest due; a
+// record with no due time comes last (the server sorts NULLs last ascending). It is the default
+// until the person picks another order.
+const SORTS = [
+  'resolution_due_at',
+  '-updated_at',
+  '-created_at',
+  'priority',
+  'display_number',
+  'subject',
+] as const;
+const DEFAULT_SORT = 'resolution_due_at';
+// The trash lists the most recently removed first (a removal is its last change): a due time
+// means nothing there, and the due order put a just-removed incident last, below the fold
+// (QA BUG-16 in #1061's run). Its own sort, kept on the screen, never saved to a view.
+const TRASH_SORT = '-updated_at';
 const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
 const DEFAULT_VIEW = 'open';
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -118,7 +133,10 @@ const LISTS_CHANGED = 'work_items.lists_changed';
 const ELLIPSIS = new Set(['subject', 'requester_id', 'technician_id', 'group_id']);
 const STICKY = new Set(['display_id', 'subject']);
 const SELECT_WIDTH = 40;
-const SUBJECT_MIN = 180;
+// A-04 (Haider 12-17): the subject keeps at least about 40 characters at 1440.
+const SUBJECT_MIN = 280;
+// The trash's Restore column, counted in the table's least width.
+const RESTORE_WIDTH = 130;
 // A problem from at most this many chosen incidents (their IDs go in the new form's address).
 const PROBLEM_FROM_MAX = 100;
 const VIEWS_CHANGED = 'work_items.views_changed';
@@ -151,6 +169,7 @@ export function IncidentsPage() {
   const [trying, setTrying] = useState<FilterExpression | undefined>();
   const [editing, setEditing] = useState<ViewDraft | null>(null);
   const [search, setSearch] = useState('');
+  const [trashSort, setTrashSort] = useState<string>(TRASH_SORT);
   const [chips, setChips] = useState<SearchChip[]>([]);
   const [range, setRange] = useState<TimeRangeValue>();
   const [priority, setPriority] = useState<string>();
@@ -242,8 +261,11 @@ export function IncidentsPage() {
   // The table's least width: every column at its width, but the subject at its minimum, since it
   // takes whatever room is left (D-147 template C). The table fits its card at 1280 and 1440, and
   // scrolls sideways only below that, or when someone chooses many or wide columns.
+  // The trash has no selection column but a Restore column pinned to the end: both count, or
+  // the table outgrows its scrolling box and Restore leaves the screen at 1280 (QA BUG-16; the
+  // coordinator's 12-23 measurement: the subject got 90 px there).
   const tableWidth =
-    SELECT_WIDTH +
+    (trash ? RESTORE_WIDTH : SELECT_WIDTH) +
     columns.reduce(
       (sum, c) =>
         sum +
@@ -255,7 +277,7 @@ export function IncidentsPage() {
     );
   // A column being dragged shows its new width at once; the save follows on release.
   const [dragged, setDragged] = useState<{ key: string; width: number } | null>(null);
-  const sort = stored?.sort ?? saved?.sort ?? '-updated_at';
+  const sort = trash ? trashSort : (stored?.sort ?? saved?.sort ?? DEFAULT_SORT);
   const pageSize = stored?.page_size ?? 50;
   const saveSettings = (change: {
     columns?: ListColumn[];
@@ -281,6 +303,12 @@ export function IncidentsPage() {
       },
       { onError: reportError },
     );
+  };
+
+  // A sort chosen in the trash stays with the trash (its columns are the "all" view's).
+  const chooseSort = (next: string) => {
+    if (trash) setTrashSort(next);
+    else saveSettings({ sort: next });
   };
 
   const list = useIncidents(
@@ -892,7 +920,7 @@ export function IncidentsPage() {
           prefix={`${t('users.sort')}:`}
           value={sort}
           onChange={(next: string) => {
-            saveSettings({ sort: next });
+            chooseSort(next);
           }}
           options={[
             ...SORTS.map((s) => ({ value: s, label: t(`incidents.sort.${s}`) })),
@@ -1045,8 +1073,10 @@ export function IncidentsPage() {
                 ? spec.sortField
                 : one?.order === 'descend'
                   ? `-${spec.sortField}`
-                  : '-updated_at';
-            saveSettings({ sort: next });
+                  : trash
+                    ? TRASH_SORT
+                    : DEFAULT_SORT;
+            chooseSort(next);
           }}
           onRow={(row) =>
             trash
@@ -1151,7 +1181,7 @@ export function IncidentsPage() {
                     key: 'restore',
                     title: t('incidents.restore'),
                     fixed: 'right' as const, // always in view, however wide the table (QA BUG-16)
-                    width: 130,
+                    width: RESTORE_WIDTH,
                     render: (_: unknown, row: IncidentListItem) => <RestoreButton row={row} />,
                   },
                 ]

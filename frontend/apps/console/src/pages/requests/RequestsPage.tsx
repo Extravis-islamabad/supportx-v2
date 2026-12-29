@@ -42,7 +42,7 @@ import {
 
 import { searchOf } from '../incidents/searchOf';
 import { personName } from '../incidents/labels';
-import { PriorityTag, SlaTag, StatusTag } from '../incidents/tags';
+import { PriorityTag, SlaTag, StatusTag, TechnicianCell } from '../incidents/tags';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { SEARCH_DELAY_MS, useDebounced } from '../../useDebounced';
 import { itemName } from './items';
@@ -81,12 +81,14 @@ const SELECT_WIDTH = 48;
 // shows whole (lane C: a cut date-time hides the part people scan for).
 const FIT_MINS = {
   id: 90,
-  subject: 110,
-  item: 110,
+  // A-14 (Haider 12-17): at least about 40 characters of the subject, and the item readable.
+  subject: 280,
+  item: 160,
   status: 170,
   priority: 130,
   technician: 110,
-  due: 160,
+  // A-16: "Overdue by 15 h 24 min" whole, never cut to "…".
+  due: 200,
   approval: 100,
   updated: 160,
 };
@@ -521,7 +523,11 @@ export function RequestsPage() {
               width: widths.width('priority'),
               onHeaderCell: () => widths.header('priority'),
               render: (_, row) => (
-                <PriorityTag priority={row.priority} source={row.priority_source} />
+                <PriorityTag
+                  priority={row.priority}
+                  source={row.priority_source}
+                  defaultMarker={false}
+                />
               ),
             },
             {
@@ -530,8 +536,9 @@ export function RequestsPage() {
               width: widths.width('technician'),
               onHeaderCell: () => widths.header('technician'),
               ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
+              // A-05: an empty cell reads "Unassigned", in grey, never blank.
               render: (_, row) => (
-                <CellText>{personName(people, row.technician_id, hidden)}</CellText>
+                <TechnicianCell name={personName(people, row.technician_id, hidden)} />
               ),
             },
             {
@@ -556,14 +563,14 @@ export function RequestsPage() {
               width: widths.width('approval'),
               onHeaderCell: () => widths.header('approval'),
               ellipsis: { showTitle: true }, // the whole value on hover (R5-UX-18)
-              // Said once (QA-2026-11-11 V-16): while the status itself is "Awaiting approval",
-              // the column stays empty; it names the outcome once there is one.
+              // A-15 (Haider 12-17, over QA V-16's "said once"): "Pending" while it waits, so the
+              // column is never empty on a request awaiting approval; blank only with none needed.
               render: (_, row) =>
-                row.approval_status == null ||
-                row.approval_status === 'not_needed' ||
-                (row.approval_status === 'pending' && row.status === 'awaiting_approval')
+                row.approval_status == null || row.approval_status === 'not_needed'
                   ? ''
-                  : t(`approval_status.${row.approval_status}`),
+                  : row.approval_status === 'pending'
+                    ? t('requests.approval_pending') // the status chip already says "Awaiting"
+                    : t(`approval_status.${row.approval_status}`),
             },
             {
               key: 'updated',

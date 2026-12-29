@@ -114,9 +114,15 @@ describe('chart kit (REQ-RPT-044)', () => {
       type: 'bar',
       categories: ['Islamabad headquarters'],
       series: [{ name: 'Open', values: [3] }],
-    }) as { yAxis: unknown; xAxis: { axisLabel: { overflow: string } } };
-    expect(Array.isArray(option.yAxis)).toBe(false);
-    expect(option.xAxis.axisLabel.overflow).toBe('break');
+    }) as {
+      xAxis: unknown;
+      yAxis: { type: string; axisLabel: { overflow: string } };
+    };
+    // A-03 (#1061): a name over 12 characters runs across, beside its bar: one value axis
+    // (across the bottom), and the name wraps between words, never cut.
+    expect(Array.isArray(option.xAxis)).toBe(false);
+    expect(option.yAxis.type).toBe('category');
+    expect(option.yAxis.axisLabel.overflow).toBe('break');
   });
 
   it("VMQA-56: a second axis's bars never stack onto the first axis's", () => {

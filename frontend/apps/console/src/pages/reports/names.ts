@@ -27,6 +27,9 @@ import {
   statusLabel,
 } from '../incidents/labels';
 
+/** Who has a record: an empty bucket of these is "Unassigned" (A-02). */
+const UNASSIGNED_FIELDS = new Set(['technician_id', 'group_id']);
+
 // Words for everything a report shows (rule d): grouping values (codes, admin values, records
 // by name, date buckets), field names and measure values. Report results carry codes and ids;
 // the names come from the lists the console already has, so no code ever reaches the screen.
@@ -313,7 +316,11 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
 
   const key = (group: ReportGroup, value: unknown): string => {
     if (value === null || value === undefined || value === '') {
-      // BID-055: an asset with no department or cost centre says so in its own words.
+      // A-02 (Haider 12-17): nobody on it reads "Unassigned" (the empty technician or group
+      // bucket), never "Not set"; only the words change, the bucket's own value (null) still
+      // drives its drill-down (lane A). BID-055: an asset with no department or cost centre
+      // says so in its own words.
+      if (UNASSIGNED_FIELDS.has(group.field)) return t('work_item.unassigned');
       const own = NOT_SET_BY_FIELD[group.field];
       return t(own ?? 'reports.not_set');
     }

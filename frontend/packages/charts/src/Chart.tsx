@@ -2,6 +2,8 @@ import { ConfigProvider, theme } from 'antd';
 import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart } from 'echarts/charts';
 import {
   AriaComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
   GridComponent,
   LegendComponent,
   TitleComponent,
@@ -43,6 +45,9 @@ registerEcharts([
   LegendComponent,
   TitleComponent,
   AriaComponent,
+  // A-03: bars running across with many names scroll (wheel and a thin slider).
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
   CanvasRenderer,
 ]);
 

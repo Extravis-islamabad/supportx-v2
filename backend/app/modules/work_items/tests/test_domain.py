@@ -283,13 +283,25 @@ def test_req_wi_001_ac2_a_type_is_a_registry_entry() -> None:
 def test_every_field_problem_code_is_registered_for_labels() -> None:
     """Field codes built from (field, code) pairs must be in FIELD_PROBLEMS (the label check)."""
     found: set[str] = set()
-    pair = re.compile(r'\(\s*"[a-z_]+",\s*"([a-z_]+)"\s*\)')
+    # A (field, code) pair, unless it is a membership test (`x in ("a", "b")`) or a module
+    # constant (`NAME = ("a", "b")`): those are sets of values, never a field problem (lane A,
+    # #1055: ("met", "breached") and ("asset", "ci") failed this test). Comments are left out.
+    pair = re.compile(
+        r"(?P<pre>\bin\s*|^[ \t]*[A-Z_][A-Z0-9_]*(?:\s*:\s*[^=\n]+)?\s*=\s*)?"
+        r'\(\s*"[a-z_]+",\s*"(?P<code>[a-z_]+)"\s*\)',
+        re.MULTILINE,
+    )
+    comment = re.compile(r'#[^\n"]*$', re.MULTILINE)
     keyword = re.compile(r'field_code="([a-z_]+)"')
+    # The pattern itself: a raised pair counts; a membership test and a constant do not.
+    probe = 'raise _errors([("x", "bad")])\nif k in ("a", "b"):\nKINDS = ("c", "d")\n'
+    assert [m["code"] for m in pair.finditer(probe) if not m["pre"]] == ["bad"]
     for source in (Path(__file__).parents[1]).rglob("*.py"):
         if "tests" in source.parts:
             continue
-        text = source.read_text(encoding="utf-8")
-        found |= set(pair.findall(text)) | set(keyword.findall(text))
+        text = comment.sub("", source.read_text(encoding="utf-8"))
+        found |= {m["code"] for m in pair.finditer(text) if not m["pre"]}
+        found |= set(keyword.findall(text))
     # Pairs that are not field problems: unit kinds, role scopes, field-name tuples, notification
     # recipient kinds (service/notifications.py).
     found -= {
@@ -298,29 +310,21 @@ def test_every_field_problem_code_is_registered_for_labels() -> None:
         "group",
         "all",
         "own",
-        "on_behalf_of_id",
         "technician_id",
         "followers",
         "group_head",
-        "close_requires",
-        "worklog_type",
-        "awaiting_fulfilment",  # the service request view codes (work_items.SR_VIEW_CODES)
-        "service_ids",  # a downtime's two CI fields, ("ci_ids", "service_ids") (WP-053 S5)
     }
     found -= {s.code for s in RELEASE_MODEL.statuses}  # releases' seeded moves (from, to)
     found -= {s.code for s in CHANGE_MODEL.statuses}  # changes' seeded moves (WP-045a)
     found -= set(RELEASE_DEPLOYED_STAGES)  # the stages a "deployed" release is in (WP-058b S5a)
     # A release's own field names: (start, end) pairs and (name, limit) checks, not problems.
-    found -= set(DETAIL_FIELDS) | {"change_reason", "risk_chosen"}  # change field-name pairs too
-    found -= {"stage_rules"}  # a template's stage settings, ("stage_path", "stage_rules")
-    # S4: date pairs and a role event's holder lists, ("starts_at", "ends_at") and the like.
-    found -= {"ends_at", "users_after", "groups_after"}
+    found -= set(DETAIL_FIELDS)
     # WP-044c: a repeat rule's match and outcome codes, and a notification's condition fields.
-    found -= {"category_site", "dismissed", "status_category"}
+    found -= {"status_category"}
     # WP-045b: a board mapping's (key, unit kind) pairs and the change-only settings' names.
     found -= {"template", "cab_every_match"}
-    # S5b: a rule's joiners ("and", "or"), a section's flags and a layout's default label place.
-    found -= {"or", "collapsed", "top"}
+    # S5b: a layout's default label place.
+    found -= {"top"}
     # The boards', the change windows' and the text templates' codes come from their own sets.
     known = (
         FIELD_PROBLEMS

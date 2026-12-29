@@ -85,9 +85,16 @@ export function EditableValue({
   children,
   testId,
   focusTrigger = false,
+  quiet = false,
 }: {
   /** The field's name, for the edit button's name ("Edit Urgency"). */
   label: string;
+  /**
+   * No edge at rest, only on hover (A-07, Haider 12-17): a record's title reads as plain text,
+   * as the service request's does, and still edits on a click. The pencil stays, so it is never
+   * mistaken for read only.
+   */
+  quiet?: boolean;
   onEdit: () => void;
   empty?: boolean;
   children: ReactNode;
@@ -137,7 +144,11 @@ export function EditableValue({
         minHeight: 22,
         // A light edge at rest, so a value that edits never looks like a read-only one (R5-UX-13;
         // not a dotted underline, which means "has a tooltip" elsewhere); stronger on hover.
-        boxShadow: `0 0 0 1px ${hover ? token.colorBorder : token.colorBorderSecondary}`,
+        boxShadow: hover
+          ? `0 0 0 1px ${token.colorBorder}`
+          : quiet
+            ? undefined
+            : `0 0 0 1px ${token.colorBorderSecondary}`,
         background: hover ? token.colorFillTertiary : undefined,
       }}
     >
