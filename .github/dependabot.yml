@@ -3,10 +3,17 @@
 # 2026-11-02): they get a planned upgrade after the pilot. `ignore` applies to version updates
 # only, so security updates, majors included, still come through. Every PR must pass CI and
 # Security.
+#
+# FREEZE (Haider, 29 Dec): version updates are paused with `open-pull-requests-limit: 0` on every
+# entry until after the 8 Jan demo (revert PR prepared for 9 Jan). Security updates are NOT
+# affected: GitHub's options reference says security update PRs "are subject to a separate,
+# fixed limit of 10 open pull requests", which "cannot be configured using
+# open-pull-requests-limit". Each security PR during the freeze goes to Haider.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    open-pull-requests-limit: 0 # FREEZE: version updates paused (see the top)
     schedule:
       interval: weekly
       day: monday
@@ -18,6 +25,7 @@ updates:
 
   - package-ecosystem: uv
     directory: /backend
+    open-pull-requests-limit: 0 # FREEZE: version updates paused (see the top)
     schedule:
       interval: weekly
       day: monday
@@ -38,6 +46,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /frontend
+    open-pull-requests-limit: 0 # FREEZE: version updates paused (see the top)
     schedule:
       interval: weekly
       day: monday
