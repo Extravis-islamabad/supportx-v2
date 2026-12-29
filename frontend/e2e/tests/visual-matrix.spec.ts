@@ -1,13 +1,21 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type ConsoleMessage, type Page, type Route } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type ConsoleMessage,
+  type Page,
+  type Route,
+} from '@playwright/test';
 
 import { PORTAL_URL, passwordOf, SEEDED, USERS } from '../stack';
 import { markDemoSession, mockPersonas } from './demoSignInMocks';
 import { FAKE, ME, asHoldManager, mockErasures, mockPeopleList } from './erasureMocks';
 import { PO_PATH, mockPurchaseOrder } from './purchaseOrderMocks';
 import { signIn } from './helpers';
+import { sample, type Sample } from './leakMetrics';
 
 // The daily visual review (product owner, 2026-11-04): every console and portal screen across
 // navigation layouts, themes, languages and widths (the nightly set below, `nightly`), as JPEG
@@ -242,8 +250,17 @@ const SHOT_TIMEOUT = 30_000;
 // shot is recorded `timed_out` and the run goes on with a fresh page (the nightly ran its one test
 // silently into the step's 75-minute limit from 2026-11-21, so a stuck screen hid every other).
 const SHOT_DEADLINE = 60_000;
-// The index is written every this many shots too, so a run cut off still keeps what it shot.
+// The index is written every this many shots too, so a run cut off still keeps what it shot,
+// with a sample of where time goes (leakMetrics.ts: the browser's heap, DOM and open pages, the
+// API's answer times, the runner and the host), to tell a browser slowdown from a server one.
 const INDEX_EVERY = 25;
+// A fresh browser context, signed in again, after this many shots of one: every shard slowed
+// over its run (29 Dec: shard 2 from 7.9 s to 22.1 s a shot) though each shot is a new document,
+// so the slowdown sits in what a context keeps (cache, storage, the browser process), not in one
+// page. The samples on either side of a restart show what it gave back. 0 never restarts.
+const RESTART_EVERY = Number(process.env.VISUAL_RESTART_EVERY ?? 150);
+// This shard's samples (written with the index).
+const samples: (Sample & { shot_s: number | null; restarted?: boolean })[] = [];
 
 const click = (testId: string) => async (page: Page) => {
   await page.getByTestId(testId).first().click({ timeout: STATE_TIMEOUT });
@@ -2735,6 +2752,7 @@ function writeIndex(shots: readonly Shot[], skipped: readonly string[], done: bo
         done,
         shots,
         skipped: [...new Set(skipped)],
+        metrics: samples,
         summary: {
           shots: shots.length,
           errors: shots.filter((s) => s.error).length,
@@ -2755,24 +2773,58 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
   const mine = shardScreens(SCREENS.filter(wanted));
   const shots: Shot[] = [];
   const skipped: string[] = [];
+  const startedAt = Date.now();
+  // Each shot's seconds, for the mean of the last INDEX_EVERY in each sample.
+  const seconds: number[] = [];
+
+  /** A new context for `app`, signed in (layout and language are kept with the person). */
+  const open = async (app: 'console' | 'e2e' | 'portal') => {
+    // The console keeps the config's own base URL: passing undefined would drop it.
+    const opened: BrowserContext = await browser.newContext({
+      baseURL: app === 'portal' ? PORTAL_URL : test.info().project.use.baseURL,
+    });
+    const first = await opened.newPage();
+    first.setDefaultTimeout(SHOT_TIMEOUT);
+    if (app === 'console') {
+      expect(SHOWCASE_PASSWORD, 'SUPPORTX_SHOWCASE_PASSWORD').not.toBe('');
+      await signIn(first, 'admin@showcase.test', SHOWCASE_PASSWORD, '/');
+    } else if (app === 'e2e') {
+      await signIn(first, USERS.tech.email, passwordOf('tech'), '/');
+    } else {
+      await signIn(first, SEEDED.arabic.email, SEEDED.arabic.password, `${PORTAL_URL}/`);
+    }
+    return { context: opened, page: first };
+  };
+
+  /** A sample after the latest shot (on the page that took it), into the index. */
+  const measure = async (app: string, current: Page, restarted = false) => {
+    const recent = seconds.slice(-INDEX_EVERY);
+    const taken = await sample(browser, current, shots.length, startedAt, {
+      // A list the person may read: the portal's requester has no staff lists.
+      list: app === 'portal' ? undefined : '/api/v1/incidents?limit=25',
+    }).catch(() => undefined);
+    if (taken === undefined) return;
+    samples.push({
+      ...taken,
+      shot_s:
+        recent.length === 0
+          ? null
+          : Math.round((recent.reduce((a, b) => a + b, 0) / recent.length) * 10) / 10,
+      ...(restarted ? { restarted } : {}),
+    });
+    console.log(
+      `visual-matrix: sample at ${String(shots.length)}${restarted ? ' (restarted)' : ''}: ` +
+        `heap ${String(taken.heap_mb)} MB, ${String(taken.pages)} pages, ` +
+        `ready ${String(taken.ready_ms)} ms, list ${String(taken.list_ms)} ms, ` +
+        `runner ${String(taken.runner_rss_mb)} MB, host free ${String(taken.host_free_mb)} MB`,
+    );
+  };
 
   for (const app of ['console', 'e2e', 'portal'] as const) {
     const screens = mine.filter((s) => s.app === app);
     if (screens.length === 0) continue;
-    // The console keeps the config's own base URL: passing undefined would drop it.
-    const context = await browser.newContext({
-      baseURL: app === 'portal' ? PORTAL_URL : test.info().project.use.baseURL,
-    });
-    let page = await context.newPage();
-    page.setDefaultTimeout(SHOT_TIMEOUT);
-    if (app === 'console') {
-      expect(SHOWCASE_PASSWORD, 'SUPPORTX_SHOWCASE_PASSWORD').not.toBe('');
-      await signIn(page, 'admin@showcase.test', SHOWCASE_PASSWORD, '/');
-    } else if (app === 'e2e') {
-      await signIn(page, USERS.tech.email, passwordOf('tech'), '/');
-    } else {
-      await signIn(page, SEEDED.arabic.email, SEEDED.arabic.password, `${PORTAL_URL}/`);
-    }
+    let { context, page } = await open(app);
+    let sinceRestart = 0;
     const records = app === 'console' ? await findRecords(page) : {};
     const before = (await (
       await page.request.get(`/api/v1/users/${(await me(page)).id}`)
@@ -2806,6 +2858,19 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
               for (const screen of screens) {
                 if (screen.sideOnly && layout !== 'side') continue;
                 if (!nightly({ layout, theme, width, lang, screen: screen.key })) continue;
+                if (RESTART_EVERY > 0 && sinceRestart >= RESTART_EVERY) {
+                  await measure(app, page);
+                  await context.close().catch(() => undefined);
+                  ({ context, page } = await open(app));
+                  // The theme lives in this browser's storage: set again in the new context.
+                  await page.goto('/');
+                  await page.evaluate((mode) => {
+                    window.localStorage.setItem('supportx.theme_mode', mode);
+                  }, theme);
+                  await page.setViewportSize({ width, height: 900 });
+                  sinceRestart = 0;
+                  await measure(app, page, true);
+                }
                 const path = typeof screen.path === 'string' ? screen.path : screen.path(records);
                 const label = `${screen.key}${screen.state ? `~${screen.state.name}` : ''}`;
                 if (path === undefined) {
@@ -2851,13 +2916,19 @@ test(`visual matrix, shard ${String(SHARD)}/${String(SHARDS)}`, async ({ browser
                   );
                 }
                 shots.push(shot);
-                if (shots.length % INDEX_EVERY === 0) writeIndex(shots, skipped, false);
+                seconds.push((Date.now() - started) / 1000);
+                sinceRestart += 1;
+                if (shots.length % INDEX_EVERY === 0) {
+                  await measure(app, page);
+                  writeIndex(shots, skipped, false);
+                }
               }
             }
           }
         }
       }
     } finally {
+      await measure(app, page);
       await prefer(
         page,
         app === 'portal'

@@ -1,0 +1,218 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { signIn } from './helpers';
+import { chart, sample, type Sample } from './leakMetrics';
+
+// The SPA soak (the coordinator and lane C, 29 Dec): a support agent keeps one console tab open
+// all day, which the visual matrix never does (each of its shots is a fresh document). One tab,
+// signed in, the same round of in-app route changes again and again with no reload: incidents,
+// records, dashboards (ECharts), the CMDB map, reports and back home. After each round (about 25
+// changes) a forced GC, then the heap, DOM nodes, listeners and the API's answer times. If the
+// heap after GC keeps growing round after round, `leak_suspected` is set (a finding, ticket
+// QA-BID-010; never a failure: only a crash of the spec turns the job red).
+//
+// Run by the "Visual matrix" workflow's soak job (VISUAL_SOAK=1); skipped everywhere else.
+
+const RUN = process.env.VISUAL_SOAK === '1';
+const OUT = process.env.VISUAL_OUT ?? 'visual-matrix';
+const SHOWCASE_PASSWORD = process.env.SUPPORTX_SHOWCASE_PASSWORD ?? '';
+const ROUNDS = Number(process.env.VISUAL_SOAK_ROUNDS ?? 8);
+// A round's first load fetches each screen's code once: round 2 is the baseline.
+const BASELINE_ROUND = 2;
+// A leak, when the heap after GC is this much above the baseline at the end and rose in each of
+// the last three rounds (noise from one round never counts).
+const GROWTH_MB = 10;
+const GROWTH_SHARE = 0.15;
+
+interface Round {
+  round: number;
+  /** Each change's time to a settled page, ms. */
+  change_ms: number[];
+  sample: Sample;
+}
+
+/** Some records to open, read through the API (nothing is created). */
+async function records(page: Page): Promise<Record<string, string | undefined>> {
+  const first = async (url: string, key: 'id' | 'ref' = 'id') => {
+    const response = await page.request.get(url);
+    if (!response.ok()) return undefined;
+    const body = (await response.json()) as unknown;
+    const items = Array.isArray(body) ? body : ((body as { items?: unknown[] }).items ?? []);
+    return (items[0] as Record<string, string> | undefined)?.[key];
+  };
+  return {
+    incident: await first('/api/v1/incidents?limit=1'),
+    request: await first('/api/v1/service-requests?limit=1'),
+    asset: await first('/api/v1/assets?limit=1'),
+    ci: await first('/api/v1/cmdb/cis?limit=1'),
+    dashboard: await first('/api/v1/dashboards', 'ref'),
+  };
+}
+
+/** One round: list → record → back, across the modules, ending at home every time. */
+function round(r: Record<string, string | undefined>): string[] {
+  const maybe = (id: string | undefined, path: (id: string) => string) =>
+    id === undefined ? [] : [path(id)];
+  return [
+    '/incidents',
+    ...maybe(r.incident, (id) => `/incidents/${id}`),
+    '/incidents',
+    '/requests',
+    ...maybe(r.request, (id) => `/requests/${id}`),
+    '/problems',
+    '/changes/calendar',
+    '/my-tasks',
+    '/knowledge',
+    '/dashboards',
+    ...maybe(r.dashboard, (ref) => `/dashboards/${ref}`),
+    '/',
+    '/assets',
+    ...maybe(r.asset, (id) => `/assets/${id}`),
+    '/assets/consumables',
+    '/cmdb',
+    ...maybe(r.ci, (id) => `/cmdb/${id}`),
+    ...maybe(r.ci, (id) => `/cmdb/${id}?tab=map`),
+    '/cmdb/views',
+    '/reports',
+    '/reports/builtin/incidents_open_by_priority',
+    '/releases',
+    '/admin/incidents',
+    '/incidents',
+    '/',
+  ];
+}
+
+/**
+ * An in-app route change, as a link would make it: a history entry and a popstate the router
+ * follows, never a new document. Resolves once the page has settled.
+ */
+async function go(page: Page, path: string): Promise<number> {
+  const started = Date.now();
+  await page.evaluate((to) => {
+    const index = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    window.history.pushState(
+      { usr: null, key: Math.random().toString(36).slice(2, 10), idx: index + 1 },
+      '',
+      to,
+    );
+    window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state as unknown }));
+  }, path);
+  await page
+    .locator('main')
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .catch(() => undefined);
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
+  await page.waitForTimeout(300);
+  return Date.now() - started;
+}
+
+/** Whether the heap after GC kept growing: above the baseline by both margins, rising at the end. */
+function leakSuspected(rounds: readonly Round[]): boolean {
+  const heap = rounds.map((r) => r.sample.heap_mb);
+  const base = heap[BASELINE_ROUND - 1];
+  const last = heap.at(-1);
+  if (base == null || last == null || heap.length < BASELINE_ROUND + 3) return false;
+  const tail = heap.slice(-4);
+  const rising = tail.every((v, i) => i === 0 || (v != null && (tail[i - 1] ?? 0) < v));
+  return rising && last - base > GROWTH_MB && last - base > base * GROWTH_SHARE;
+}
+
+test.skip(!RUN, 'the SPA soak runs in the Visual matrix workflow (VISUAL_SOAK=1)');
+
+test('SPA soak: one console tab, the same rounds of route changes, heap after GC', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(60 * 60_000);
+  mkdirSync(OUT, { recursive: true });
+  expect(SHOWCASE_PASSWORD, 'SUPPORTX_SHOWCASE_PASSWORD').not.toBe('');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, 'admin@showcase.test', SHOWCASE_PASSWORD, '/');
+  const routes = round(await records(page));
+  // A mark on this document: still there at the end proves no change reloaded the page.
+  await page.evaluate(() => {
+    (window as { soakMark?: boolean }).soakMark = true;
+  });
+  const startedAt = Date.now();
+  const start = await sample(browser, page, 0, startedAt, {
+    gc: true,
+    list: '/api/v1/incidents?limit=25',
+  });
+  const rounds: Round[] = [];
+  const failed: string[] = [];
+  let changes = 0;
+
+  const write = (done: boolean) => {
+    const suspected = leakSuspected(rounds);
+    const base = rounds[BASELINE_ROUND - 1]?.sample;
+    const last = rounds.at(-1)?.sample;
+    writeFileSync(
+      `${OUT}/soak.json`,
+      JSON.stringify(
+        {
+          done,
+          routes,
+          rounds_planned: ROUNDS,
+          changes,
+          failed,
+          start,
+          rounds,
+          verdict: {
+            leak_suspected: suspected,
+            baseline_round: BASELINE_ROUND,
+            heap_growth_mb:
+              base?.heap_mb != null && last?.heap_mb != null
+                ? Math.round((last.heap_mb - base.heap_mb) * 10) / 10
+                : null,
+            nodes_growth:
+              base?.nodes != null && last?.nodes != null ? last.nodes - base.nodes : null,
+            listeners_growth:
+              base?.listeners != null && last?.listeners != null
+                ? last.listeners - base.listeners
+                : null,
+            ready_ms: [start.ready_ms, last?.ready_ms ?? null],
+            list_ms: [start.list_ms, last?.list_ms ?? null],
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    const samples = [start, ...rounds.map((r) => r.sample)];
+    writeFileSync(`${OUT}/soak-heap.svg`, chart(samples, 'heap_mb', 'JS heap after GC (MB)'));
+    writeFileSync(`${OUT}/soak-nodes.svg`, chart(samples, 'nodes', 'DOM nodes after GC'));
+  };
+
+  for (let n = 1; n <= ROUNDS; n += 1) {
+    const change_ms: number[] = [];
+    for (const path of routes) {
+      try {
+        change_ms.push(await go(page, path));
+      } catch (error) {
+        // A screen that breaks is a finding; the soak goes on.
+        failed.push(
+          `${String(n)} ${path}: ${error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error)}`,
+        );
+      }
+      changes += 1;
+    }
+    const after = await sample(browser, page, changes, startedAt, {
+      gc: true,
+      list: '/api/v1/incidents?limit=25',
+    });
+    rounds.push({ round: n, change_ms, sample: after });
+    const mean = change_ms.reduce((a, b) => a + b, 0) / Math.max(change_ms.length, 1);
+    console.log(
+      `spa-soak: round ${String(n)}/${String(ROUNDS)}: heap ${String(after.heap_mb)} MB, ` +
+        `${String(after.nodes)} nodes, ${String(after.listeners)} listeners, ` +
+        `change ${String(Math.round(mean))} ms, ready ${String(after.ready_ms)} ms`,
+    );
+    write(false);
+  }
+  write(true);
+  // Still on the console's own document: a reload anywhere would make the soak prove nothing.
+  expect(await page.evaluate(() => (window as { soakMark?: boolean }).soakMark)).toBe(true);
+});
