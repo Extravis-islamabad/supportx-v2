@@ -799,7 +799,8 @@ async def assets_by_code(
 ) -> list[Asset]:
     """The assets a scanned code names, among those the subject may see (BID-033; lane A's rule).
 
-    1. A label's link or an ID: that asset, if visible.
+    1. A label's link: that asset, if visible. A bare ID: that asset if visible, else on to 2
+       and 3 (some vendors print GUID serials and barcodes).
     2. Else an exact tag (unique per tenant; what labels print), ignoring case: it wins outright.
     3. Else serial or barcode, ignoring case: every visible match (up to `limit`), by tag. The
        scope is inside the query, so an asset the subject can't see never hides, joins or
@@ -812,8 +813,15 @@ async def assets_by_code(
     if not text:
         raise NotFound(code="asset_not_found")
     linked = _linked_id(text)
-    if linked is not None:
+    if linked is not None and "/" in text:  # a label's link: that asset, or nothing
         return [await _visible(session, subject, linked)]
+    if linked is not None:
+        # A bare ID, or a serial or barcode a vendor printed as a GUID (lane A): the asset with
+        # that ID if visible, else on to the tag and serial search (scoped, so it tells nothing).
+        try:
+            return [await _visible(session, subject, linked)]
+        except NotFound:
+            pass
     lowered = text.lower()
     visible = and_(Asset.deleted_at.is_(None), asset_scope(subject))
     tagged = await session.scalar(

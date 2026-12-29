@@ -21,8 +21,13 @@ with the coordinator's three conditions and lane A's matcher rule. On the backup
 - **Audit scan box:** a camera button beside the code field (the shared lazy reader,
   `ScanCamera`); each code read marks as Enter does, one after another until closed.
 
+- **Lane A's review (12-29):** a bare UUID that names no visible asset falls through to the
+  tag and serial search (vendors print GUID serials and barcodes); a link stays strict.
+  Behaviour change for the PR text: the audit scan now asks for assets.view first, so an auditor
+  without it gets 403 where it was 404 (they could never scan before either).
+
 ## Tests
-- DB: link, ID, tag, serial, barcode, ignoring case; a tag beats another's serial and barcode;
+- DB: link, ID, tag, serial, barcode, ignoring case; a GUID-shaped serial found by it; a tag beats another's serial and barcode;
   a shared code lists both and the audit scan refuses it; an invisible asset never counts,
   hides or joins the list, and its tag or link is the same 404 as nothing; another tenant 404;
   no asset right 403. The audit scan tests stay green.

@@ -67,7 +67,7 @@ async def test_a_tag_wins_over_another_assets_serial_and_barcode(world: World) -
     assert [m["id"] for m in found.json()] == [tagged["id"]]
 
 
-async def test_a_shared_code_lists_every_visible_match_and_the_audit_scan_refuses_it(
+async def test_a_shared_barcode_or_serial_lists_every_visible_match_and_the_audit_refuses_it(
     world: World,
 ) -> None:
     a = world.a
@@ -111,3 +111,17 @@ async def test_an_asset_you_cannot_see_is_not_found_and_never_counts(world: Worl
     assert problem(await _lookup(world, b, b.admin, near["tag"])) == nothing
     # No asset right at all: refused before any lookup.
     assert (await _lookup(world, a, a.requester2, near["tag"])).status_code == 403
+
+
+async def test_a_guid_serial_is_found_by_it_and_a_link_stays_strict(world: World) -> None:
+    """Lane A: some vendors print GUID serials; a bare UUID naming no asset falls through."""
+    a = world.a
+    guid = str(uuid.uuid4())
+    asset = await _asset(world, a, "GUID serial", serial_number=guid)
+    found = await _lookup(world, a, a.admin, guid.upper())
+    assert [m["id"] for m in found.json()] == [asset["id"]]
+    # A link naming no asset never falls through to the serial search.
+    assert problem(await _lookup(world, a, a.admin, f"https://desk/assets/{guid}")) == (
+        404,
+        "asset_not_found",
+    )
