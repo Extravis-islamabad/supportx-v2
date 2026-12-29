@@ -81,7 +81,7 @@ import { SelectPageBox } from '../incidents/list/ColumnChooser';
 import { AssetColumnChooser } from './AssetColumns';
 import { pinsState, usePaneWidth } from './pinning';
 import { columnCatalogue, FIRST_COLUMN, shownColumns, type AssetColumnKey } from './columns';
-import { NO_AMOUNT } from './money';
+import { moneyText, NO_AMOUNT } from './money';
 import { MyExportsButton } from '../reports/exports';
 
 /**
@@ -398,14 +398,7 @@ export function AssetsPage() {
   };
   // In the asset's own currency, as its purchase card shows it; a dash while unknown.
   const money = (asset: AssetRecord, amount: string | null | undefined): string =>
-    amount == null
-      ? NO_AMOUNT
-      : new Intl.NumberFormat(
-          intlLocale,
-          asset.currency === null
-            ? { minimumFractionDigits: 2 }
-            : { style: 'currency', currency: asset.currency },
-        ).format(Number(amount));
+    amount == null ? NO_AMOUNT : moneyText(intlLocale, asset.currency, amount);
   const text = (value: string | null | undefined, dir: 'auto' | 'ltr' = 'auto') => (
     <CellText>
       <bdi dir={dir}>{value ?? ''}</bdi>

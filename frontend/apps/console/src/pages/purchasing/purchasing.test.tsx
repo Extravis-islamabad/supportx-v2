@@ -252,6 +252,39 @@ describe('Purchase orders (WP-065 B1)', () => {
     expect(sent?.body).toMatchObject({ cost_centre_id: CENTRE });
     expect(sent?.body).not.toHaveProperty('cost_centre');
   });
+
+  it('QA-BID-001: a buyer who may not list people sees who raised it, and no people list is asked for', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    // The bank's buyer: purchasing rights and vendors, never users.view.
+    const buyer = fakeSession(
+      { roles: ['buyer'], user_type: 'technician', display_name: 'Usman Siddiqui' },
+      {
+        permissions: [
+          ...grants(['view', 'create', 'edit', 'cancel', 'view_costs']),
+          { key: 'vendors.view', scope: 'all', scopes: ['all'], conditional: false },
+        ],
+      },
+    );
+    const fake = api(buyer);
+    window.history.pushState({}, '', '/purchasing/orders/new');
+    const view = render(<Shown />);
+    const form = await screen.findByTestId('purchase-order-form');
+    expect(within(form).getByTestId('purchase-order-form-requester-fixed').textContent).toBe(
+      'Usman Siddiqui',
+    );
+    expect(within(form).queryByTestId('purchase-order-form-requester')).toBeNull();
+    view.unmount();
+
+    // Editing a draft: the order's own requester, by name, never the raw ID (rule d).
+    window.history.pushState({}, '', `/purchasing/orders/${ORDER}`);
+    render(<Shown />);
+    fireEvent.click(await screen.findByTestId('purchase-order-edit'));
+    const edit = await screen.findByTestId('purchase-order-form');
+    expect(within(edit).getByTestId('purchase-order-form-requester-fixed').textContent).toBe(
+      'Ayesha Siddiqui',
+    );
+    expect(fake.find('GET', '/api/v1/users')).toHaveLength(0);
+  });
 });
 
 describe('Receiving goods (WP-065 B3-2)', () => {

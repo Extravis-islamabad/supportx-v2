@@ -163,7 +163,7 @@ describe('asset financials (REQ-AST-036..038)', () => {
     const scheduleText = schedule.textContent;
     expect(scheduleText).toContain('PKR');
     expect(scheduleText).not.toContain('$');
-    expect(within(tab).getByTestId('asset-costs-table').textContent).toContain('$');
+    expect(within(tab).getByTestId('asset-costs-table').textContent).toMatch(/USD\s200/); // D-251: the code
   });
 
   it('shows the four totals, where each depreciation setting came from, and the schedule', async () => {
@@ -172,10 +172,10 @@ describe('asset financials (REQ-AST-036..038)', () => {
     restore = fake.restore;
     render(<App />);
     const tab = await screen.findByTestId('asset-financials');
-    expect(within(tab).getByTestId('asset-fin-purchase').textContent).toBe('$1,200.00');
-    expect(within(tab).getByTestId('asset-fin-book-value').textContent).toBe('$800.00');
-    expect(within(tab).getByTestId('asset-fin-operational').textContent).toBe('$200.00');
-    expect(within(tab).getByTestId('asset-fin-total').textContent).toBe('$1,400.00');
+    expect(within(tab).getByTestId('asset-fin-purchase').textContent).toMatch(/^USD\s1,200$/);
+    expect(within(tab).getByTestId('asset-fin-book-value').textContent).toMatch(/^USD\s800$/);
+    expect(within(tab).getByTestId('asset-fin-operational').textContent).toMatch(/^USD\s200$/);
+    expect(within(tab).getByTestId('asset-fin-total').textContent).toMatch(/^USD\s1,400$/);
     // AC2: the method came from the product, the life was set on the asset.
     expect(within(tab).getByTestId('asset-depreciation-method-shown').textContent).toBe(
       'Straight lineFrom the product',
@@ -183,13 +183,13 @@ describe('asset financials (REQ-AST-036..038)', () => {
     expect(within(tab).getByTestId('asset-terms-from-asset').textContent).toBe('Set on this asset');
     const schedule = within(tab).getByTestId('asset-depreciation-schedule');
     expect(within(schedule).getByText('Year 3')).toBeTruthy();
-    expect(within(schedule).getAllByText('$400.00').length).toBeGreaterThan(0);
+    expect(within(schedule).getAllByText(/^USD\s400$/).length).toBeGreaterThan(0);
     // Cost lines, by their kind's label (never the code).
     const costs = within(tab).getByTestId('asset-costs-table');
     expect(within(costs).getByText('Service')).toBeTruthy();
     expect(within(costs).getByText('New battery')).toBeTruthy();
     // The side panel shows the value too, and the properties the cost centre and GL code.
-    expect((await screen.findByTestId('asset-panel-book-value')).textContent).toBe('$800.00');
+    expect((await screen.findByTestId('asset-panel-book-value')).textContent).toMatch(/^USD\s800$/);
     expect(screen.getByText('CC-10')).toBeTruthy();
     expect(screen.getByText('GL-6100')).toBeTruthy();
   });

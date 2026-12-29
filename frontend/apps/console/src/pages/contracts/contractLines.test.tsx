@@ -148,6 +148,9 @@ describe('a contract’s line items (B6)', () => {
     expect(within(line).getByTestId('contract-line-used').textContent).toBe(
       '3 of 12 used · 9 left',
     );
+    // QA-BID-003: the API's end is exclusive (2028-01-01), so the year shown ends on 31 Dec.
+    expect(line.textContent).toContain('to 31 Dec 2027');
+    expect(line.textContent).not.toContain('1 Jan 2028');
     const [named, restricted] = within(line).getAllByTestId('contract-line-work-item');
     if (named === undefined || restricted === undefined) throw new Error('two linked items');
     expect(within(named).getByRole('link').getAttribute('href')).toBe(`/incidents/${INCIDENT}`);

@@ -1397,6 +1397,84 @@ describe('the asset list selection for view-only people (WP-049b s3)', () => {
   });
 });
 
+describe('a disposed asset is read-only but for assets.edit_disposed (QA-BID-005)', () => {
+  const disposedState: AssetState = {
+    ...state,
+    id: '01900000-0000-7000-8000-00000000a005',
+    code: 'disposed',
+    names: { en: 'Disposed' },
+    category: 'disposed',
+  };
+  const gone = { ...asset, state_id: disposedState.id };
+  const holding = (...keys: string[]) =>
+    fakeSession(
+      {},
+      {
+        permissions: keys.map((key) => ({
+          key,
+          scope: 'all' as const,
+          scopes: ['all' as const],
+          conditional: false,
+        })),
+      },
+    );
+  const routes = {
+    'GET /api/v1/assets/product-types': { body: [type] },
+    'GET /api/v1/assets/states': { body: [state, disposedState] },
+    'GET /api/v1/procurement/vendors': { body: page([vendor]) },
+    [`GET /api/v1/assets/${asset.id}`]: { body: gone, headers: { ETag: '"4"' } },
+    [`GET /api/v1/assets/${asset.id}/history`]: { body: { items: [], next_cursor: null } },
+    [`GET /api/v1/assets/${asset.id}/moves`]: { body: [] },
+    [`GET /api/v1/assets/${asset.id}/disposal`]: { status: 404, body: {} },
+  };
+
+  it('without the right: no Edit and no Change state where the life cycle has no move out', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}`);
+    const fake = consoleApi({ me: holding('assets.view', 'assets.manage'), routes });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId('asset-copy-open');
+    expect(screen.queryByTestId('asset-edit')).toBeNull();
+    expect(screen.queryByTestId('asset-move-open')).toBeNull();
+  });
+
+  it('with it: Edit asks for a reason, says so on the field, and sends it with the change', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}`);
+    const fake = consoleApi({
+      me: holding('assets.view', 'assets.manage', 'assets.edit_disposed'),
+      routes: {
+        ...routes,
+        [`PATCH /api/v1/assets/${asset.id}`]: {
+          body: { ...gone, barcode: 'BC-1', version: 5 },
+          headers: { ETag: '"5"' },
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-edit'));
+    expect(await screen.findByTestId('asset-edit-disposed-note')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('asset-save'));
+    const form = screen.getByTestId('asset-edit-form');
+    expect(await within(form).findByText('This field is required.')).toBeTruthy();
+    expect(screen.queryByTestId('asset-edit-problems')?.textContent ?? '').toBe('');
+    expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)).toHaveLength(0);
+    fireEvent.change(screen.getByTestId('asset-edit-reason'), {
+      target: { value: 'Label reprinted after disposal audit' },
+    });
+    fireEvent.change(screen.getByTestId('asset-name'), { target: { value: 'Old laptop' } });
+    fireEvent.click(screen.getByTestId('asset-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/assets/${asset.id}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/assets/${asset.id}`);
+    expect(sent?.body).toMatchObject({
+      name: 'Old laptop',
+      reason: 'Label reprinted after disposal audit',
+    });
+  });
+});
+
 describe('department names on the asset list (QA-BID-002)', () => {
   const finance = '01900000-0000-7000-8000-00000000d001';
   const held = { ...asset, owner_user_id: null, department_id: finance };

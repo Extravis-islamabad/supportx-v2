@@ -43,6 +43,7 @@ import {
   RichTextView,
 } from '@supportx/ui';
 
+import { LinkedOrders } from '../purchasing/LinkedOrders';
 import { ContractLines } from './ContractLines';
 import { ContractFormDrawer } from './ContractForm';
 import { ContractDocuments } from './ContractDocuments';
@@ -439,6 +440,16 @@ function ContractRecord({ contract }: { contract: Contract }) {
             label: t('contract.tab.renewals'),
             children: <RenewalsTab contract={contract} />,
           },
+          // QA-BID-004 (bid item 37): the orders raised against this contract.
+          ...(can('purchase_orders.view')
+            ? [
+                {
+                  key: 'orders',
+                  label: t('purchase_order.linked_title'),
+                  children: <LinkedOrders contractId={contract.id} testId="contract-orders" />,
+                },
+              ]
+            : []),
         ]}
         data-testid="contract-tabs"
       />

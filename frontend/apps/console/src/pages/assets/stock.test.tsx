@@ -169,7 +169,7 @@ describe('console: consumables', () => {
     expect(screen.getByTestId('consumable-low').textContent).toBe('Below minimum');
     // The base currency comes from the instance settings (USD in the test console).
     await waitFor(() => {
-      expect(screen.getByTestId('consumable-unit-cost').textContent).toContain('$12.50');
+      expect(screen.getByTestId('consumable-unit-cost').textContent).toMatch(/USD\s12\.50/);
     });
   });
 

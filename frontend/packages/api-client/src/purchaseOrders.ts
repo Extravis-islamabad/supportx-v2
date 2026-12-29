@@ -21,7 +21,22 @@ export type PurchaseOrderLineKind = PurchaseOrderLine['kind'];
 export interface PurchaseOrdersQuery {
   view: PurchaseOrderView;
   search?: string;
+  /** A vendor's orders (its page; bid item 21, QA-BID-004). */
+  vendorId?: string;
+  /** The orders raised against a contract (its page; bid item 37, QA-BID-004). */
+  contractId?: string;
   limit?: number;
+}
+
+/** The list's filter: a title search, a vendor and a contract, all that are given. */
+function filterOf(query: PurchaseOrdersQuery): string | undefined {
+  const parts = [
+    ...(query.search ? [{ field: 'title', op: 'contains', value: query.search }] : []),
+    ...(query.vendorId ? [{ field: 'vendor_id', op: 'eq', value: query.vendorId }] : []),
+    ...(query.contractId ? [{ field: 'contract_id', op: 'eq', value: query.contractId }] : []),
+  ];
+  if (parts.length === 0) return undefined;
+  return JSON.stringify(parts.length === 1 ? parts[0] : { and: parts });
 }
 
 const ifMatch = (version: number) => ({ 'If-Match': `"${String(version)}"` });
@@ -36,9 +51,7 @@ export function usePurchaseOrders(query: PurchaseOrdersQuery, enabled = true) {
           params: {
             query: {
               view: query.view,
-              filter: query.search
-                ? JSON.stringify({ field: 'title', op: 'contains', value: query.search })
-                : undefined,
+              filter: filterOf(query),
               limit: query.limit ?? 50,
               cursor: pageParam ?? undefined,
               include_total: pageParam === null,
