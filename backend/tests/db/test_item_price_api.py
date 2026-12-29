@@ -11,7 +11,7 @@ from typing import Any
 
 from conftest import assign_system_role, create_tenant
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
-from tests.db.test_approvals_api import approvals, fresh, manager_of
+from tests.db.test_approvals_api import approvals, decide, fresh, manager_of
 from tests.db.test_catalog_api import add as add_item
 from tests.db.test_fulfilment_api import done, tasks
 from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
@@ -186,6 +186,55 @@ async def test_fulfilment_freezes_the_charge_once(world: World) -> None:
             a.requester,
         )
         assert (await fresh(world, a, record))["charge_department_id"] == str(depts[0]["id"])
+
+
+async def test_the_charged_department_is_named_only_with_the_charge(world: World) -> None:
+    """QA-BID-002 follow-up: the charged department's name rides with its ID (lane B, 30 Dec).
+
+    A `view_costs` reader gets it (no `departments.view` needed); a technician without
+    `view_costs` and the request's approver get neither the ID nor the name (D-184).
+    """
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    made = await world.call(
+        "POST", "/organization/departments", a, a.admin, json={"name": f"Charged {tag}"}
+    )
+    assert made.status_code == 201, made.text
+    department = made.json()
+    await world.sql(
+        "UPDATE users SET department_id = $3 WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        a.requester,
+        uuid.UUID(department["id"]),
+    )
+    try:
+        await manager_of(world, a.requester, a.tech_b)
+        item = await priced(
+            world,
+            a,
+            approval={"approvers": [{"kind": "requested_for_manager"}]},
+            plan=[{"title": {"en": "Order"}}],
+        )
+        record = await raised(world, a, item, "air")
+        [entry] = await approvals(world, a, a.tech_b, record)
+        decided = await decide(world, a, a.tech_b, record, entry, "approve")
+        assert decided.status_code == 200, decided.text
+        [order] = await tasks(world, a, record)
+        await done(world, a, record, order)
+        seen = await world.call("GET", f"{SR}/{record['id']}", a, a.admin)
+        assert seen.json()["charge_department_id"] == department["id"]
+        assert seen.json()["charge_department_name"] == f"Charged {tag}"
+        for reader in (a.tech_a, a.tech_b):  # no view_costs; the approver
+            got = await world.call("GET", f"{SR}/{record['id']}", a, reader)
+            if got.status_code == 200:
+                assert got.json()["charge_department_id"] is None
+                assert got.json()["charge_department_name"] is None
+    finally:
+        await world.sql(
+            "UPDATE users SET department_id = NULL WHERE tenant_id = $1 AND id = $2",
+            a.tenant,
+            a.requester,
+        )
 
 
 async def test_a_cost_centre_comes_from_the_form_answer(world: World) -> None:

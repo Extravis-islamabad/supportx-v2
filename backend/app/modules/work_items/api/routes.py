@@ -892,6 +892,13 @@ class WorkItemOut(BaseModel):
         default=None, description="Service requests: what fulfilment charged (view_costs)."
     )
     charge_department_id: uuid.UUID | None = None
+    charge_department_name: str | None = Field(
+        default=None,
+        description=(
+            "Service requests: the charged department's name, read live; withheld with the ID"
+            " (view_costs), null if it was removed. No `departments.view` needed."
+        ),
+    )
     charge_cost_centre: str | None = None
     charged_at: datetime | None = None
     custom: dict[str, Any] = Field(description="Custom field values by key (WP-026).")
@@ -1010,6 +1017,9 @@ class WorkItemOut(BaseModel):
         # Opened and stripped by the service (custom_values.visible_custom, WP-057 S3b-2); a view
         # built without it shows no custom values rather than raw stored ones.
         values["custom"] = view.custom if view.custom is not None else {}
+        # Not a column: the service read it live, and withholds it with the charge-back (D-184).
+        named = not withheld & {"charge_department_id", "charge_department_name"}
+        values["charge_department_name"] = view.charge_department_name if named else None
         values["needed_earlier"] = sr_rules.needed_earlier(
             values.get("needed_by"), values.get("expected_delivery_at")
         )

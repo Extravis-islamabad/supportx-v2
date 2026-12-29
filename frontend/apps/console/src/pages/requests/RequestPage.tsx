@@ -673,7 +673,7 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                   )}
                   {r.charge_department_id != null && (
                     <Descriptions.Item label={t('work_item.field.charge_department_id')}>
-                      <DepartmentName id={r.charge_department_id} />
+                      <DepartmentName id={r.charge_department_id} name={r.charge_department_name} />
                     </Descriptions.Item>
                   )}
                   {r.charge_cost_centre != null && (

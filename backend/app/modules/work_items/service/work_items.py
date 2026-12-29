@@ -81,6 +81,7 @@ from app.modules.identity_access import (
 )
 from app.modules.organization import (
     default_desk_id,
+    department_names,
     existing_departments,
     existing_unit_ids,
     memberships,
@@ -368,6 +369,9 @@ class WorkItemView:
     custom: dict[str, Any] | None = None
     # Custom keys whose sealed value did not open (shown "unreadable", ADR-050), never empty.
     unreadable: frozenset[str] = frozenset()
+    # Service requests: the charged department's name, read live (QA-BID-002 follow-up), so a
+    # reader without `departments.view` sees it; None whenever the charge-back is withheld.
+    charge_department_name: str | None = None
 
 
 def _now() -> datetime:
@@ -734,7 +738,21 @@ async def _view(  # noqa: C901, PLR0912 - one state per action and operation, fl
         review_required=closing.review_required(cat, record),
         custom=shown.values,
         unreadable=shown.unreadable,
+        charge_department_name=await _charge_department_name(session, record, unseen.all),
     )
+
+
+async def _charge_department_name(
+    session: AsyncSession, record: WorkItem, withheld: frozenset[str]
+) -> str | None:
+    """The charged department's name, unless the charge-back or its ID is withheld (D-184).
+
+    Read live through the organization's public names (rule 5e); a removed department: None.
+    """
+    department = record.charge_department_id
+    if department is None or withheld & {"charge_department_id", "charge_department_name"}:
+        return None
+    return (await department_names(session, [department])).get(department)
 
 
 async def _handed_away(
@@ -1977,7 +1995,13 @@ ESTIMATE_FIELDS = frozenset(
     {"estimated_cost", "estimate_period", "approved_estimate", "approved_estimate_period"}
 )
 CHARGE_FIELDS = frozenset(
-    {"charged_amount", "charge_department_id", "charge_cost_centre", "charged_at"}
+    {
+        "charged_amount",
+        "charge_department_id",
+        "charge_department_name",  # output only, withheld with the ID (lane B, 30 Dec)
+        "charge_cost_centre",
+        "charged_at",
+    }
 )
 
 
