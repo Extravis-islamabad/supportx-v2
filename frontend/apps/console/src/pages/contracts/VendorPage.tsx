@@ -24,6 +24,7 @@ import {
   usePageCrumbs,
 } from '@supportx/ui';
 
+import { LinkedOrders } from '../purchasing/LinkedOrders';
 import { statusTone } from './look';
 
 const UUID_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,6 +121,8 @@ export function VendorPage() {
           </Typography.Paragraph>
         )}
         {can('contracts.view') && <VendorContracts vendorId={v.id} />}
+        {/* QA-BID-004 (bid item 21): the vendor's orders, below its contracts. */}
+        {can('purchase_orders.view') && <LinkedOrders vendorId={v.id} testId="vendor-orders" />}
         {can('assets.view') && <VendorAssets vendorId={v.id} />}
       </Flex>
     </RecordPage>

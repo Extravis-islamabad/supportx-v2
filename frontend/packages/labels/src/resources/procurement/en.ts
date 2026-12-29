@@ -322,6 +322,9 @@ export const en = {
   'purchase_order.line.remove': 'Remove {{item}}',
   'purchase_order.line.remove_confirm': 'Remove {{item}} from this order?',
   'purchase_order.line.remove_ok': 'Remove',
+  'purchase_order.linked_more': 'Show more orders',
+  'purchase_order.linked_none': 'No purchase orders yet.',
+  'purchase_order.linked_title': 'Purchase orders',
   'purchase_order.matching.amount': 'Tolerance (amount)',
   'purchase_order.matching.amount_help':
     "…or this much, in the order's currency. Either one is enough.",

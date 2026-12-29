@@ -341,6 +341,69 @@ describe('Contracts (WP-054 S1b)', () => {
     expect(screen.getByTestId('vendor-panel').textContent).toContain('Imran');
   });
 
+  it('QA-BID-004: the vendor and contract pages list their purchase orders, totals only with the cost right', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const ORDER = 'a0000000-0000-7000-8000-0000000000d1';
+    const right = (key: string) => ({
+      key,
+      scope: 'all' as const,
+      scopes: ['all' as const],
+      conditional: false,
+    });
+    const buyer = fakeSession(
+      { roles: ['tenant_admin'] },
+      {
+        permissions: [
+          ...(MANAGER.permissions ?? []),
+          right('purchase_orders.view'),
+          right('vendors.view'),
+        ],
+      },
+    );
+    const order = {
+      id: ORDER,
+      display_id: 'PO-2026-0002',
+      title: 'Laptops on the warranty contract',
+      status: 'ordered',
+      vendor_id: VENDOR,
+      contract_id: CONTRACT,
+      currency: 'USD',
+      total: '1200.00',
+      names: {},
+    };
+    const fake = api(
+      {
+        'GET /api/v1/procurement/purchase-orders': {
+          body: { items: [order], next_cursor: null, has_more: false, estimated_total: 1 },
+        },
+      },
+      buyer,
+    );
+    window.history.pushState({}, '', `/assets/vendors/${VENDOR}`);
+    const view = render(<Shown />);
+    const orders = await screen.findByTestId('vendor-orders');
+    const id = await within(orders).findByText('PO-2026-0002');
+    expect(id.closest('a')?.getAttribute('href')).toBe(`/purchasing/orders/${ORDER}`);
+    expect(orders.textContent).toContain('Ordered');
+    expect(orders.textContent).not.toContain('1,200'); // no purchase_orders.view_costs
+    const asked = (field: string, value: string) =>
+      fake.find('GET', '/api/v1/procurement/purchase-orders').some((c) => {
+        const filter = c.url.searchParams.get('filter') ?? '';
+        return filter.includes(field) && filter.includes(value);
+      });
+    expect(asked('vendor_id', VENDOR)).toBe(true);
+    view.unmount();
+
+    window.history.pushState({}, '', `/assets/contracts/${CONTRACT}`);
+    render(<Shown />);
+    fireEvent.click(
+      within(await screen.findByTestId('contract-tabs')).getByText('Purchase orders'),
+    );
+    const onContract = await screen.findByTestId('contract-orders');
+    expect(await within(onContract).findByText('PO-2026-0002')).toBeTruthy();
+    expect(asked('contract_id', CONTRACT)).toBe(true);
+  });
+
   it('renewal (WP-065 B4): an active contract says when it renews, its reminders, and renews', async () => {
     setDefaultClientFactory(inertClientFactory);
     const ends = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);

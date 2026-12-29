@@ -322,6 +322,9 @@ export const ur: LabelResource = {
   'purchase_order.line.remove': '{{item}} ہٹائیں',
   'purchase_order.line.remove_confirm': '{{item}} اس آرڈر سے ہٹائیں؟',
   'purchase_order.line.remove_ok': 'ہٹائیں',
+  'purchase_order.linked_more': 'مزید آرڈر دکھائیں',
+  'purchase_order.linked_none': 'ابھی خریداری کا کوئی آرڈر نہیں۔',
+  'purchase_order.linked_title': 'خریداری کے آرڈر',
   'purchase_order.matching.amount': 'گنجائش (رقم)',
   'purchase_order.matching.amount_help':
     '…یا اتنی رقم، آرڈر کی کرنسی میں۔ دونوں میں سے کوئی ایک کافی ہے۔',

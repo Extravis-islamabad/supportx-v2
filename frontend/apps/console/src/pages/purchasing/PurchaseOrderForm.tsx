@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import {
   ApiError,
   useCreatePurchaseOrder,
+  useSession,
   useUnits,
   useUpdatePurchaseOrder,
   useVendorContracts,
@@ -25,6 +26,7 @@ import {
 
 import { CostCentrePicker } from '../costCentres/CostCentrePicker';
 import { UserPicker } from '../incidents/pickers';
+import { refName } from './look';
 
 interface Draft {
   title: string;
@@ -91,6 +93,11 @@ export function PurchaseOrderFormDrawer({
   const t = useLabel();
   const { message } = App.useApp();
   const { can } = useAccess();
+  const session = useSession();
+  // QA-BID-001: only someone who may list people picks who raised it; GET /users answers 403
+  // otherwise (a buyer). The server makes the raiser the requester when none is sent, so the
+  // others see that name, read-only, and the form never asks for the people list.
+  const pickPeople = can('users.view');
   const [form] = Form.useForm<Draft>();
   const vendors = useVendors(true);
   const sites = useUnits('sites');
@@ -226,14 +233,24 @@ export function PurchaseOrderFormDrawer({
             </Form.Item>
           )}
         </Flex>
-        <Form.Item name="requester_id" label={t('purchase_order.field.requester_id')}>
-          <UserPicker
-            value={null}
-            onChange={() => undefined}
-            ariaLabel={t('purchase_order.field.requester_id')}
-            testId="purchase-order-form-requester"
-          />
-        </Form.Item>
+        {pickPeople ? (
+          <Form.Item name="requester_id" label={t('purchase_order.field.requester_id')}>
+            <UserPicker
+              value={null}
+              onChange={() => undefined}
+              ariaLabel={t('purchase_order.field.requester_id')}
+              testId="purchase-order-form-requester"
+            />
+          </Form.Item>
+        ) : (
+          <Form.Item label={t('purchase_order.field.requester_id')}>
+            <span data-testid="purchase-order-form-requester-fixed">
+              {order === undefined
+                ? (session.data?.user.display_name ?? '')
+                : refName(t, order, order.requester_id)}
+            </span>
+          </Form.Item>
+        )}
         <Flex gap={12} wrap>
           {/* WP-065 B7 (0271): the organization's cost centres; a retired one on the order
               stays shown by its code. */}
