@@ -548,6 +548,7 @@ __all__ = [
     "StageSpec",
     "SubjectOutcome",
     "SubjectPolicy",
+    "TimesRefused",
     "TooManyIds",
     "add_requester_reply",
     "approval_approvers_of",
@@ -571,6 +572,8 @@ __all__ = [
     "register_subject_kind",
     "request_approval",
     "resolution_notified",
+    # B8 (lane B's contract service targets): ticket times per contract, registered below.
+    "ticket_times_for_contracts",
     "unregister_open_work",
     "unregister_requester_channel",
     "unregister_subject_kind",
@@ -579,3 +582,13 @@ __all__ = [
     "visible_incidents",
     "worklog_minutes",
 ]
+
+# B8 contract service targets (lane B's 9014; agreed 29 Dec, rule 8): procurement can't import
+# work_items, so the ticket times behind a contract's targets register with it here.
+from app.modules.procurement import register_ticket_times  # noqa: E402 - after the port
+from app.modules.work_items.service.ticket_times import (  # noqa: E402 - after the port
+    TimesRefused,
+    ticket_times_for_contracts,
+)
+
+register_ticket_times(ticket_times_for_contracts)

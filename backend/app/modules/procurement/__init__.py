@@ -90,6 +90,11 @@ from app.modules.procurement.service.receivers import (
     register_consumable_receiver,
     register_licence_receiver,
 )
+from app.modules.procurement.service.ticket_times_port import (
+    TicketTimes,
+    TicketTimesForContracts,
+    register_ticket_times,
+)
 from app.modules.procurement.service.vendors import (
     CREATE,
     MANAGE,
@@ -267,6 +272,8 @@ __all__ = [
     "PoLineRef",
     "SummariesPort",
     "SummaryLineOut",
+    "TicketTimes",
+    "TicketTimesForContracts",
     "VendorRef",
     "asset_receiver",
     "consumable_receiver",
@@ -284,6 +291,7 @@ __all__ = [
     "register_contract_work",
     "register_item_resolver",
     "register_licence_receiver",
+    "register_ticket_times",
     "register_vendor_usage",
     "unregister_item_resolver",
     "update_vendor",
