@@ -2164,7 +2164,8 @@ export const en = {
   'errors.value_too_long': 'This value is too long.',
   'errors.vendor_category_built_in': "A built-in category can't be removed. Retire it instead.",
   'errors.vendor_category_exists': 'A category with this code already exists.',
-  'errors.vendor_category_in_use': '{{count}} vendors have this category. Retire it instead.',
+  'errors.vendor_category_in_use_one': '1 vendor has this category. Retire it instead.',
+  'errors.vendor_category_in_use_other': '{{count}} vendors have this category. Retire it instead.',
   'errors.vendor_category_not_found': 'This vendor category no longer exists.',
   'errors.vendor_contact_erased':
     "This contact's personal data was erased, so it can't be changed.",
