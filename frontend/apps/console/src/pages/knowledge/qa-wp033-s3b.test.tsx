@@ -37,6 +37,13 @@ const FIRST = fakeKbArticle({
   drafts: { en: { ...REVIEW, title: 'Printer jams', change_note: null } },
   can_approve: true,
 });
+// A draft being written (its editor is open, not locked).
+const DRAFTING = fakeKbArticle({
+  id: '01900000-0000-7000-8000-00000000b003',
+  display_id: 'KB-3',
+  published: {},
+  drafts: { en: { ...REVIEW, status: 'draft', title: 'Printer jams', change_note: null } },
+});
 const row = (article: typeof IN_REVIEW, title: string) => ({
   id: article.id,
   display_id: article.display_id,
@@ -424,5 +431,35 @@ describe('New article (REQ-KB-001)', () => {
     });
     expect(fake.find('POST', '/api/v1/knowledge/articles')).toHaveLength(1);
     expect(screen.queryByText('Leave without saving?')).toBeNull();
+  });
+
+  // QA-BID-010: the editor reports to the console's one guard (no blocker of its own, which was
+  // sometimes not asked): the browser's question before the tab closes, and its own on leaving.
+  it('a changed new article asks the browser before the tab closes', async () => {
+    window.history.pushState({}, '', `/knowledge/articles/new?topic=${TOPIC.id}`);
+    api({});
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('kb-title'), { target: { value: 'Printer jams' } });
+    await waitFor(() => {
+      const closing = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(closing);
+      expect(closing.defaultPrevented).toBe(true);
+    });
+  });
+
+  it('a draft with unsaved changes asks with its own words before leaving, and Stay keeps it', async () => {
+    const editing = `/knowledge/articles/${DRAFTING.id}/edit/en`;
+    window.history.pushState({}, '', editing);
+    api({ [`GET /api/v1/knowledge/articles/${DRAFTING.id}`]: { body: DRAFTING } });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('kb-edit-title'), {
+      target: { value: 'Printer jams, again' },
+    });
+    // Before the autosave runs: the change is not saved yet.
+    fireEvent.click(screen.getByTestId('kb-done'));
+    const ask = await screen.findByRole('dialog', {}, { timeout: 10_000 });
+    expect(within(ask).getAllByText('Your latest changes are not saved yet.')).not.toHaveLength(0);
+    fireEvent.click(within(ask).getByRole('button', { name: 'Stay' }));
+    expect(window.location.pathname).toBe(editing);
   });
 });

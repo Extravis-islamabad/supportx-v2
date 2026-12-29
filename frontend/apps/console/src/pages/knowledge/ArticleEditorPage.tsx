@@ -1,19 +1,7 @@
-import {
-  App,
-  Alert,
-  Button,
-  Card,
-  Flex,
-  Form,
-  Input,
-  Result,
-  Select,
-  Space,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Flex, Form, Input, Result, Select, Space, Typography } from 'antd';
 import { TreeSelect } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
   ApiError,
@@ -42,7 +30,9 @@ import {
   useAppearance,
   useConflict,
   useLabel,
+  useReportUnsaved,
   WriteButton,
+  type LeaveWording,
 } from '@supportx/ui';
 
 import { showFieldErrors } from './formErrors';
@@ -64,44 +54,29 @@ const treeOptions = (nodes: TopicNode[]): TreeOption[] =>
 
 /**
  * Leaving with unsaved changes asks first (in-app navigation and closing the tab). Returns
- * `allowLeave`: call it right before a navigation that follows a save. The blocker reads it live,
+ * `allowLeave`: call it right before a navigation that follows a save. The guard reads it live,
  * so the save's own navigation is not stopped by the `dirty` of the render before the save
  * (setDirty(false) and navigate run in the same tick).
+ *
+ * Reported to the console's one guard (unsaved.tsx) with the editor's own question, never a
+ * blocker of its own: React Router asks only the last blocker registered, so a second one was
+ * sometimes not asked and a changed article left without a word (QA-BID-010). The guard also
+ * asks the browser before the tab closes while the article is dirty.
  */
 function useLeaveGuard(dirty: boolean): () => void {
-  const t = useLabel();
-  const { modal } = App.useApp();
   const allowed = useRef(false);
-  const blocker = useBlocker(() => dirty && !allowed.current);
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    modal.confirm({
-      title: t('knowledge.leave_title'),
-      content: t('knowledge.leave_explain'),
-      okText: t('knowledge.leave'),
-      cancelText: t('knowledge.stay'),
-      onOk: () => {
-        blocker.proceed();
-      },
-      onCancel: () => {
-        blocker.reset();
-      },
-    });
-  }, [blocker, modal, t]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [dirty]);
+  useReportUnsaved(dirty, false, { allow: () => allowed.current, wording: LEAVE_ARTICLE });
   return () => {
     allowed.current = true;
   };
 }
+
+const LEAVE_ARTICLE: LeaveWording = {
+  title: 'knowledge.leave_title',
+  body: 'knowledge.leave_explain',
+  ok: 'knowledge.leave',
+  cancel: 'knowledge.stay',
+};
 
 interface NewArticleForm {
   title: string;
