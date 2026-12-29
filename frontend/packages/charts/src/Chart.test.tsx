@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ECharts itself needs a canvas; a stand-in does what matters here: it resizes when asked and,
@@ -8,13 +10,17 @@ const fake = vi.hoisted(() => ({
   resize: vi.fn(),
   dispose: vi.fn(),
   setOption: vi.fn(),
+  dispatch: vi.fn(),
+  click: null as ((event: { dataIndex?: number }) => void) | null,
   disposed: false,
 }));
 
 vi.mock('echarts/core', () => ({
   use: () => undefined,
   init: (dom: HTMLElement) => ({
-    on: () => undefined,
+    on: (name: string, handler: (event: { dataIndex?: number }) => void) => {
+      if (name === 'click') fake.click = handler;
+    },
     resize: () => {
       fake.resize();
       dom.setAttribute('role', 'img'); // ECharts' aria stage runs again on a resize
@@ -24,7 +30,9 @@ vi.mock('echarts/core', () => ({
       fake.dispose();
     },
     isDisposed: () => fake.disposed,
-    dispatchAction: () => undefined,
+    dispatchAction: (action: unknown) => {
+      fake.dispatch(action);
+    },
     setOption: (option: unknown) => {
       fake.setOption(option);
       dom.setAttribute('role', 'img');
@@ -52,6 +60,8 @@ class FakeObserver {
 beforeEach(() => {
   fake.resize.mockClear();
   fake.setOption.mockClear();
+  fake.dispatch.mockClear();
+  fake.click = null;
   fake.disposed = false;
   FakeObserver.last = null;
   vi.stubGlobal('ResizeObserver', FakeObserver);
@@ -122,5 +132,55 @@ describe('Chart', () => {
   it('leaves a chart with nothing to reach an image', () => {
     render(<Chart option={option} ariaLabel="Tickets" />);
     expect(screen.getByTestId('chart').getAttribute('role')).toBe('img');
+  });
+});
+
+describe('QA-BID-008: right to left draws the points reversed and maps indices back', () => {
+  const days = {
+    xAxis: { type: 'category', data: ['1 Dec', '2 Dec', '3 Dec'] },
+    yAxis: { type: 'value' },
+    series: [{ type: 'line', data: [1, 2, 3] }],
+  };
+  const inRtl = (ui: ReactElement) => <ConfigProvider direction="rtl">{ui}</ConfigProvider>;
+
+  it('a click on the drawn first point drills into the last category, and the reverse', () => {
+    const onSelect = vi.fn();
+    render(inRtl(<Chart option={days} ariaLabel="Days" onSelect={onSelect} />));
+    const drawn = fake.setOption.mock.lastCall?.[0] as {
+      xAxis: { data: string[]; inverse?: boolean };
+      series: { data: number[] }[];
+    };
+    expect(drawn.xAxis.data).toEqual(['3 Dec', '2 Dec', '1 Dec']);
+    expect(drawn.xAxis.inverse).toBeUndefined();
+    expect(drawn.series[0]?.data).toEqual([3, 2, 1]);
+    act(() => {
+      fake.click?.({ dataIndex: 0 });
+    });
+    expect(onSelect).toHaveBeenLastCalledWith(2); // "3 Dec", in the caller's own order
+    act(() => {
+      fake.click?.({ dataIndex: 2 });
+    });
+    expect(onSelect).toHaveBeenLastCalledWith(0);
+  });
+
+  it('keyboard focus highlights the drawn point of the category it names', () => {
+    const points = ['1 Dec: 1', '2 Dec: 2', '3 Dec: 3'];
+    render(inRtl(<Chart option={days} ariaLabel="Days" points={points} roleDescription="chart" />));
+    const chart = screen.getByTestId('chart');
+    fireEvent.keyDown(chart, { key: 'Home' }); // the first category, "1 Dec", drawn at index 2
+    expect(fake.dispatch).toHaveBeenCalledWith({ type: 'highlight', dataIndex: 2 });
+    expect(fake.dispatch).toHaveBeenCalledWith({ type: 'showTip', seriesIndex: 0, dataIndex: 2 });
+    expect(screen.getByTestId('chart-point').textContent).toBe('1 Dec: 1');
+  });
+
+  it('left to right is untouched: same order, same indices', () => {
+    const onSelect = vi.fn();
+    render(<Chart option={days} ariaLabel="Days" onSelect={onSelect} />);
+    const drawn = fake.setOption.mock.lastCall?.[0] as { xAxis: { data: string[] } };
+    expect(drawn.xAxis.data).toEqual(['1 Dec', '2 Dec', '3 Dec']);
+    act(() => {
+      fake.click?.({ dataIndex: 0 });
+    });
+    expect(onSelect).toHaveBeenLastCalledWith(0);
   });
 });

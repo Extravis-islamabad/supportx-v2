@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mirrorForRtl } from './rtl';
+import { mirrorForRtl, reversedCategories } from './rtl';
 
 describe('mirrorForRtl', () => {
   it('R5-UX-40: an inverted date axis keeps its first and last labels inside the card', () => {
@@ -35,5 +35,67 @@ describe('mirrorForRtl', () => {
       yAxis: { position: string }[];
     };
     expect(mirrored.yAxis.map((axis) => axis.position)).toEqual(['right', 'left']);
+  });
+});
+
+describe('QA-BID-008: a category x axis mirrors by reversing, never by inverse', () => {
+  const line = {
+    xAxis: {
+      type: 'category',
+      data: ['1 Dec', '2 Dec', '3 Dec'],
+      axisLabel: { alignMinLabel: 'left', alignMaxLabel: 'right', hideOverlap: true },
+    },
+    yAxis: { type: 'value' },
+    series: [
+      { type: 'line', data: [1, 2, 3] },
+      { type: 'bar', data: [{ value: 4, itemStyle: { color: 'red' } }, 5, 6] },
+    ],
+  };
+
+  it('reverses the categories and each series, keeps the edge alignments, sets no inverse', () => {
+    const mirrored = mirrorForRtl(line, true) as {
+      xAxis: { inverse?: boolean; data: string[]; axisLabel: Record<string, unknown> };
+      series: { data: unknown[] }[];
+    };
+    // ECharts 6's layout squeezed an inverted x axis's plot to 0 px at some widths.
+    expect(mirrored.xAxis.inverse).toBeUndefined();
+    expect(mirrored.xAxis.data).toEqual(['3 Dec', '2 Dec', '1 Dec']);
+    expect(mirrored.series[0]?.data).toEqual([3, 2, 1]);
+    expect(mirrored.series[1]?.data).toEqual([6, 5, { value: 4, itemStyle: { color: 'red' } }]);
+    // Reversed, the first category drawn (left) is the last one: alignments stay as they are.
+    expect(mirrored.xAxis.axisLabel.alignMinLabel).toBe('left');
+    expect(mirrored.xAxis.axisLabel.alignMaxLabel).toBe('right');
+    // The caller's own option is never changed (the table and exports read it in order).
+    expect(line.xAxis.data).toEqual(['1 Dec', '2 Dec', '3 Dec']);
+    expect(line.series[0]?.data).toEqual([1, 2, 3]);
+  });
+
+  it('says how many categories it reversed, so Chart maps indices back; none in LTR', () => {
+    expect(reversedCategories(line, true)).toBe(3);
+    expect(reversedCategories(line, false)).toBeNull();
+    expect(reversedCategories({ series: [{ type: 'pie', data: [1] }] }, true)).toBeNull();
+  });
+
+  it('leaves a heatmap on inverse, as before (its tooltip reads the column from the cell)', () => {
+    const heat = {
+      xAxis: { type: 'category', data: ['Mon', 'Tue'] },
+      yAxis: { type: 'category', data: ['9', '10'] },
+      series: [{ type: 'heatmap', data: [{ value: [0, 0, 5] }, { value: [1, 0, 7] }] }],
+    };
+    const mirrored = mirrorForRtl(heat, true) as {
+      xAxis: { inverse: boolean; data: string[] };
+      series: { data: unknown[] }[];
+    };
+    expect(mirrored.xAxis.inverse).toBe(true);
+    expect(mirrored.xAxis.data).toEqual(['Mon', 'Tue']);
+    expect(mirrored.series[0]?.data).toEqual([{ value: [0, 0, 5] }, { value: [1, 0, 7] }]);
+    expect(reversedCategories(heat, true)).toBeNull();
+  });
+
+  it('keeps inverse for an axis whose shape it does not know (several x axes)', () => {
+    const two = mirrorForRtl({ xAxis: [{ type: 'category' }, { type: 'category' }] }, true) as {
+      xAxis: { inverse: boolean }[];
+    };
+    expect(two.xAxis.map((axis) => axis.inverse)).toEqual([true, true]);
   });
 });
