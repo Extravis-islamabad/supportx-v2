@@ -4,8 +4,9 @@
 # downloads the artifact each evening.
 #
 # Never a required check, never on PRs: nightly and on demand only. Warnings never fail the job;
-# only a crash of the spec turns it red. Six shards, each on its own stack (one sixth of the
-# screens), merged into one artifact kept 7 days.
+# only a crash of the spec turns it red. Six shards nightly (a filtered run: its `shards` input),
+# each on its own stack, merged into one artifact kept 7 days; the findings by screen and element
+# go to the step summary, so a run is judged without the download.
 name: Visual matrix
 
 on:
@@ -17,7 +18,8 @@ on:
         description: >-
           Only these screens (comma-separated keys from visual-matrix.spec.ts; a trailing *
           matches a prefix, e.g. "incidents,incident,admin-*"). Empty: every screen. A filtered
-          run uses one shard, so a template PR shoots only what it migrates (D-147).
+          run uses `shards` shards (default 1), so a template PR shoots only what it migrates
+          (D-147).
         required: false
         default: ""
       full:
@@ -29,6 +31,17 @@ on:
         type: boolean
         required: false
         default: true
+      shards:
+        description: >-
+          With a screens filter: how many shards (each its own runner and stack) split the
+          filtered screens, balanced by shot count. One shard fits about an hour of shots
+          before the 90-minute limit; a few areas at full size need 2 or 3. Each shard counts
+          against the queued-runs gate (at most 5 queued) and the org's concurrent jobs, so
+          pick the fewest that fit. Ignored without a filter: the nightly always uses 6.
+        type: choice
+        options: ["1", "2", "3", "4", "6"]
+        required: false
+        default: "1"
 
 permissions:
   contents: read
@@ -39,13 +52,16 @@ concurrency:
 
 jobs:
   shots:
-    name: screens ${{ matrix.shard }}/${{ inputs.screens != '' && 1 || 6 }}
+    name: screens ${{ matrix.shard }}/${{ inputs.screens != '' && inputs.shards || 6 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.screens != '' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+        # A filtered run's own count (the shards input), else the nightly's six: one fixed map, so
+        # no extra job works the list out.
+        shard: >-
+          ${{ fromJSON(fromJSON('{"1":"[1]","2":"[1,2]","3":"[1,2,3]","4":"[1,2,3,4]","6":"[1,2,3,4,5,6]"}')[inputs.screens != '' && inputs.shards || '6']) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,7 +131,7 @@ jobs:
           VISUAL_SCREENS: ${{ inputs.screens }} # through env, never into the script text
           # The full matrix only for a filtered run (the nightly set otherwise, 12-27).
           VISUAL_FULL: ${{ inputs.full && inputs.screens != '' && '1' || '0' }}
-          VISUAL_SHARD: ${{ matrix.shard }}/${{ inputs.screens != '' && 1 || 6 }}
+          VISUAL_SHARD: ${{ matrix.shard }}/${{ inputs.screens != '' && inputs.shards || 6 }}
           VISUAL_MATRIX: "1"
           VISUAL_OUT: ${{ github.workspace }}/frontend/e2e/visual-matrix
           SUPPORTX_CONSOLE_URL: http://localhost:5173
@@ -185,7 +201,7 @@ jobs:
         id: index
         env:
           # Through env, never into the script text.
-          SHARDS: ${{ inputs.screens != '' && 1 || 6 }}
+          SHARDS: ${{ inputs.screens != '' && inputs.shards || 6 }}
         run: |
           mkdir -p visual-matrix
           python3 - <<'EOF'
@@ -247,6 +263,19 @@ jobs:
               out.write(f"shots={len(shots)}\n")
           EOF
           du -sh visual-matrix
+      # The findings by screen and by element, so a run is judged from its page without
+      # downloading the artifact (lane C, 12-29). Test IDs and tags only, never the page's text
+      # (the repository is public); the step summary only, nothing in the log.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ always() }}
+        with:
+          persist-credentials: false
+          sparse-checkout: deploy/scripts/visual-matrix-summary.py
+          sparse-checkout-cone-mode: false
+          path: checkout
+      - name: Findings in the step summary
+        if: ${{ always() && hashFiles('visual-matrix/index.json') != '' }}
+        run: python3 checkout/deploy/scripts/visual-matrix-summary.py visual-matrix/index.json >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the visual matrix
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

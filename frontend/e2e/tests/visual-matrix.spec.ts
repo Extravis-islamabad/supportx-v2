@@ -1674,7 +1674,8 @@ function checks(): string[] {
   };
   const name = (el: Element) =>
     (el.getAttribute('data-testid') ?? el.tagName.toLowerCase()) +
-    (el.textContent ? `:${el.textContent.trim().slice(0, 24)}` : '');
+    // No `|` in the text: it separates an overlap's two names (the run summary splits on it).
+    (el.textContent ? `:${el.textContent.trim().slice(0, 24).replace(/\|/g, '/')}` : '');
   const boxes = [
     ...document.querySelectorAll('button, input, select, textarea, h1, h2, h3, .ant-btn'),
   ].filter(shown);
