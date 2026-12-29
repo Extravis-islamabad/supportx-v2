@@ -372,17 +372,21 @@ class AssetListPage(Page[AssetOut]):
     """A page of assets with the names its columns show (REQ-AST-047's default columns).
 
     Holders by display name, parent assets by tag or name (one the caller may not see is left
-    out), products by name. Departments and sites come from the organisation's own lists.
+    out), products by name, departments by name. Departments come with the page because seeing
+    assets doesn't include `departments.view` (QA-BID-002: a storekeeper's list asked for the
+    department list and got 403); a screen whose user holds it may still read the live list.
+    Sites come from the organisation's own list.
     """
 
     people: dict[str, str] = Field(default_factory=dict, description="Holder ID -> name.")
     parents: dict[str, str] = Field(default_factory=dict, description="Parent ID -> tag/name.")
     products: dict[str, str] = Field(default_factory=dict, description="Product ID -> name.")
+    departments: dict[str, str] = Field(default_factory=dict, description="Department ID -> name.")
 
 
 async def _names(
     session: AsyncSession, subject: Subject, rows: list[Asset]
-) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+) -> tuple[dict[str, str], dict[str, str], dict[str, str], dict[str, str]]:
     people = await user_names(
         session, sorted({str(r.owner_user_id) for r in rows if r.owner_user_id})
     )
@@ -400,7 +404,9 @@ async def _names(
         if product_ids
         else {}
     )
-    return people, parents, products
+    department_ids = sorted({r.department_id for r in rows if r.department_id})
+    departments = {str(k): v for k, v in (await department_names(session, department_ids)).items()}
+    return people, parents, products, departments
 
 
 async def _page(  # noqa: PLR0913 - the list's parts, explicit
@@ -418,7 +424,7 @@ async def _page(  # noqa: PLR0913 - the list's parts, explicit
         session, subject, search=search, view=view, product_type=product_type, trash=trash
     )
     page = await paginate(session, statement, query)
-    people, parents, products = await _names(session, subject, list(page.rows))
+    people, parents, products, departments = await _names(session, subject, list(page.rows))
     return AssetListPage(
         items=[AssetOut.of(row, subject) for row in page.rows],
         next_cursor=page.next_cursor,
@@ -427,6 +433,7 @@ async def _page(  # noqa: PLR0913 - the list's parts, explicit
         people=people,
         parents=parents,
         products=products,
+        departments=departments,
     )
 
 

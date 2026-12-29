@@ -1474,3 +1474,56 @@ describe('a disposed asset is read-only but for assets.edit_disposed (QA-BID-005
     });
   });
 });
+
+describe('department names on the asset list (QA-BID-002)', () => {
+  const finance = '01900000-0000-7000-8000-00000000d001';
+  const held = { ...asset, owner_user_id: null, department_id: finance };
+  const listed = { ...page([held]), departments: { [finance]: 'Finance' } };
+
+  it('a storekeeper without departments.view reads the page names and never asks for the list', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = consoleApi({
+      me: fakeSession(
+        {},
+        {
+          permissions: ['assets.view'].map((key) => ({
+            key,
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          })),
+        },
+      ),
+      routes: {
+        'GET /api/v1/assets': { body: listed },
+        'GET /api/v1/assets/product-types': { body: [type] },
+        'GET /api/v1/assets/states': { body: [state] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const row = (await screen.findByTestId(`asset-row-${asset.id}`)).closest('tr') as HTMLElement;
+    expect(await within(row).findByText('Finance')).toBeTruthy();
+    expect(fake.find('GET', '/api/v1/organization/departments')).toHaveLength(0);
+  });
+
+  it('someone with departments.view reads the live list, so a rename shows at once', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = consoleApi({
+      me: fakeSession({ roles: ['tenant_admin'] }),
+      routes: {
+        'GET /api/v1/assets': { body: listed },
+        'GET /api/v1/assets/product-types': { body: [type] },
+        'GET /api/v1/assets/states': { body: [state] },
+        'GET /api/v1/organization/departments': {
+          body: [{ id: finance, name: 'Finance and Accounts' }],
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const row = (await screen.findByTestId(`asset-row-${asset.id}`)).closest('tr') as HTMLElement;
+    expect(await within(row).findByText('Finance and Accounts')).toBeTruthy();
+    expect(fake.find('GET', '/api/v1/organization/departments')).toHaveLength(1);
+  });
+});
