@@ -75,13 +75,22 @@ export function UserPicker({
   disabled,
   testId,
   ariaLabel,
-}: PickerProps) {
+  activeOnly = false,
+}: PickerProps & {
+  /** Only active people: where the server refuses a deactivated one (QA-BID-005). */
+  activeOnly?: boolean;
+}) {
   const t = useLabel();
   const hidden = useHiddenPersonLabel(); // D-180: masked names read as a stand-in
   const spoken = useSpoken();
   const [search, setSearch] = useState('');
   // Server search: half a name, a typo, Arabic or Urdu spellings, or the email (WP-027).
-  const users = useUsers({ q: search, sort: 'display_name', limit: 20 });
+  const users = useUsers({
+    q: search,
+    sort: 'display_name',
+    limit: 20,
+    filter: activeOnly ? { field: 'status', op: 'eq', value: 'active' } : undefined,
+  });
   const rows = useMemo(() => users.data?.pages.flatMap((p) => p.items) ?? [], [users.data]);
   const options = rows.map((u) => {
     // Deactivated people stay findable (old records), marked as such (WP-021).

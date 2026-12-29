@@ -84,7 +84,7 @@ import { okFooter } from './dialogOk';
 import { DisposalCard, DisposeAssetDialog } from './Disposal';
 import { AssetFields } from './AssetForm';
 import { AssetFinancialsTab } from './Financials';
-import { NO_AMOUNT, totalShown, useMoney } from './money';
+import { moneyText, NO_AMOUNT, totalShown, useMoney } from './money';
 import { AssetNotes } from './Notes';
 import { LabelHistory, PrintLabelsDialog } from './PrintLabels';
 import { LinkedRecordsPanel } from './LinkedRecords';
@@ -241,6 +241,9 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   const change = useAssetRecordChange();
   const { problems, show, clear } = useAssetSaveProblems();
   const [editing, setEditing] = useState<{ draft: AssetDraft; base: number }>();
+  // QA-BID-005: why a disposed asset is changed (required there, kept in its history).
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string>();
   const [changedElsewhere, setChangedElsewhere] = useState(false);
   const [dialog, setDialog] = useState<'move' | 'copy' | 'dispose'>();
   const [printing, setPrinting] = useState(false);
@@ -342,31 +345,52 @@ function AssetView({ asset }: { asset: AssetRecord }) {
     .sort((a, b) => a.sort_order - b.sort_order);
   // Dispose (REQ-AST-017) only where the life cycle has a way into a disposed state from here.
   const moves = useAssetMoves(manage || throughTicket ? asset.id : undefined);
+  // QA-BID-005 (REQ-AST-017 AC3): a disposed asset is read-only. Only assets.edit_disposed
+  // edits it, each change with a reason kept in its history; its state changes only where its
+  // life cycle has a move out (the seeded one has none).
+  const disposed = state?.category === 'disposed';
+  const editable = manage && (!disposed || access.can('assets.edit_disposed'));
   const disposedIds = new Set(
     (states.data ?? []).filter((x) => x.category === 'disposed').map((x) => x.id),
   );
+  // On a disposed asset, "Change state" only where its life cycle lists an allowed move out.
+  const canMove = !disposed || (moves.data ?? []).some((m) => m.allowed);
   const canDispose =
     manage && (moves.data ?? []).some((m) => m.allowed && disposedIds.has(m.to_state_id));
   const money = (amount: string | null | undefined) =>
-    amount === null || amount === undefined
-      ? '—'
-      : asset.currency === null
-        ? new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 2 }).format(Number(amount))
-        : new Intl.NumberFormat(intlLocale, { style: 'currency', currency: asset.currency }).format(
-            Number(amount),
-          );
+    amount === null || amount === undefined ? '—' : moneyText(intlLocale, asset.currency, amount);
   const save = () => {
     if (editing === undefined) return;
     clear();
+    setReasonError(undefined);
     const body = bodyOf(editing.draft, draftOf(asset));
+    if (disposed) {
+      const why = reason.trim();
+      if (why === '') {
+        setReasonError(t('errors.field.required'));
+        return;
+      }
+      body.reason = why;
+    }
     change.mutate(
       { kind: 'update', id: asset.id, version: editing.base, body },
       {
         onSuccess: () => {
           setEditing(undefined);
+          setReason('');
           setChangedElsewhere(false);
         },
-        onError: show,
+        onError: (error) => {
+          // The reason's own refusal shows under its field, never as an unnamed line on top.
+          const own =
+            error instanceof ApiError
+              ? error.fieldErrors.find((f) => f.field === 'reason' || f.field === 'body.reason')
+              : undefined;
+          if (own !== undefined) setReasonError(t(own.message_key, own.params ?? {}));
+          if (own === undefined || (error instanceof ApiError && error.fieldErrors.length > 1)) {
+            show(error);
+          }
+        },
       },
     );
   };
@@ -389,7 +413,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
     key,
     label,
     filled,
-    content: manage ? (
+    content: editable ? (
       <EditableValue label={label} onEdit={startEditing} empty={!filled}>
         {value}
       </EditableValue>
@@ -584,31 +608,38 @@ function AssetView({ asset }: { asset: AssetRecord }) {
     }));
   // The record's actions on one row (D-155): the state change first, then edit and copy; the
   // destructive ones in "More actions", the delete confirmed.
+  const moveAction: RecordAction = {
+    key: 'move',
+    label: t('assets.move.open'),
+    allowed: true,
+    primary: true,
+    rank: 1,
+    icon: <SwapOutlined aria-hidden />,
+    onClick: () => {
+      setDialog('move');
+    },
+    testId: 'asset-move-open',
+  };
+  // QA-BID-005: a disposed asset's location is an edit like any other (assets.edit_disposed
+  // with a reason), never one a ticket gives.
   const ticketActions: RecordAction[] = [
-    {
-      key: 'move',
-      label: t('assets.move.open'),
-      allowed: true,
-      primary: true,
-      rank: 1,
-      icon: <SwapOutlined aria-hidden />,
-      onClick: () => {
-        setDialog('move');
-      },
-      testId: 'asset-move-open',
-    },
-    {
-      key: 'location',
-      label: t('assets.record.change_location'),
-      allowed: true,
-      primary: true,
-      rank: 2,
-      icon: <EditOutlined aria-hidden />,
-      onClick: () => {
-        setLocating(asset.location ?? '');
-      },
-      testId: 'asset-location-open',
-    },
+    ...(canMove ? [moveAction] : []),
+    ...(disposed
+      ? []
+      : [
+          {
+            key: 'location',
+            label: t('assets.record.change_location'),
+            allowed: true,
+            primary: true,
+            rank: 2,
+            icon: <EditOutlined aria-hidden />,
+            onClick: () => {
+              setLocating(asset.location ?? '');
+            },
+            testId: 'asset-location-open',
+          },
+        ]),
   ];
   // Labels (REQ-AST-039) for everyone who may see the asset: its QR code or barcode.
   const labelAction: RecordAction = {
@@ -631,29 +662,22 @@ function AssetView({ asset }: { asset: AssetRecord }) {
       ? [...ticketActions, labelAction, ...raiseActions]
       : [labelAction, ...raiseActions]
     : [
-        {
-          key: 'move',
-          label: t('assets.move.open'),
-          allowed: true,
-          primary: true,
-          rank: 1,
-          icon: <SwapOutlined aria-hidden />,
-          onClick: () => {
-            setDialog('move');
-          },
-          testId: 'asset-move-open',
-        },
-        {
-          key: 'edit',
-          label: t('actions.edit'),
-          allowed: editing === undefined,
-          whyNot: t('assets.record.editing_now'),
-          primary: true,
-          rank: 2,
-          icon: <EditOutlined aria-hidden />,
-          onClick: startEditing,
-          testId: 'asset-edit',
-        },
+        ...(canMove ? [moveAction] : []),
+        ...(editable
+          ? [
+              {
+                key: 'edit',
+                label: t('actions.edit'),
+                allowed: editing === undefined,
+                whyNot: t('assets.record.editing_now'),
+                primary: true,
+                rank: 2,
+                icon: <EditOutlined aria-hidden />,
+                onClick: startEditing,
+                testId: 'asset-edit',
+              },
+            ]
+          : []),
         {
           key: 'copy',
           label: t('assets.copy.open'),
@@ -714,6 +738,35 @@ function AssetView({ asset }: { asset: AssetRecord }) {
         />
       )}
       <Problems problems={problems} testId="asset-edit-problems" />
+      {disposed && (
+        <>
+          <Alert
+            type="info"
+            showIcon
+            message={t('assets.record.disposed_edit_note')}
+            data-testid="asset-edit-disposed-note"
+          />
+          <Form.Item
+            label={t('assets.record.change_reason')}
+            required
+            validateStatus={reasonError === undefined ? undefined : 'error'}
+            help={reasonError}
+            layout="vertical"
+            style={{ marginBottom: 0 }}
+          >
+            <Input.TextArea
+              value={reason}
+              count={lengthLimit(1000)}
+              autoSize={{ minRows: 2, maxRows: 6 }}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setReasonError(undefined);
+              }}
+              data-testid="asset-edit-reason"
+            />
+          </Form.Item>
+        </>
+      )}
       <AssetFields
         creating={false}
         draft={editing.draft}
@@ -733,6 +786,8 @@ function AssetView({ asset }: { asset: AssetRecord }) {
         <Button
           onClick={() => {
             setEditing(undefined);
+            setReason('');
+            setReasonError(undefined);
             clear();
           }}
         >

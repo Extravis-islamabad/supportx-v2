@@ -856,6 +856,7 @@ export const en = {
   'assets.record.all': 'Assets',
   'assets.record.barcode': 'Barcode or QR value',
   'assets.record.change_location': 'Change location',
+  'assets.record.change_reason': 'Reason for the change',
   'assets.record.changed_elsewhere':
     "Someone else changed this asset. Saving keeps your edits only if nothing they changed is in them; otherwise you'll be asked to reload.",
   'assets.record.contact_person': 'Contact person',
@@ -868,6 +869,8 @@ export const en = {
   'assets.record.depreciation_method': 'Depreciation method',
   'assets.record.description': 'Description',
   'assets.record.details': 'Details',
+  'assets.record.disposed_edit_note':
+    'This asset is disposed. Each change is kept in its history with your reason.',
   'assets.record.edit_vendor': 'Edit vendor',
   'assets.record.editing_now': 'Already editing: save or cancel first',
   'assets.record.email': 'Email',

@@ -39,6 +39,7 @@ import {
 } from '@supportx/ui';
 
 import { UserPicker } from '../incidents/pickers';
+import { moneyText } from './money';
 
 const METHODS: AssetDisposalInput['method'][] = [
   'resale',
@@ -211,6 +212,7 @@ export function DisposeAssetDialog({
             onChange={setApprover}
             testId="asset-dispose-approver"
             ariaLabel={t('assets.dispose.approved_by')}
+            activeOnly
           />
         </Form.Item>
       </Form>
@@ -232,17 +234,7 @@ export function DisposalCard({ asset, canManage }: { asset: AssetRecord; canMana
   // The reason a person typed (free text), not a code.
   const statedWhy = record.reason;
   const certificates = (files.data ?? []).filter((f) => f.owner_type === 'asset_disposal');
-  const money =
-    record.cost === null
-      ? '—'
-      : record.currency === null
-        ? new Intl.NumberFormat(intlLocale, { minimumFractionDigits: 2 }).format(
-            Number(record.cost),
-          )
-        : new Intl.NumberFormat(intlLocale, {
-            style: 'currency',
-            currency: record.currency,
-          }).format(Number(record.cost));
+  const money = record.cost === null ? '—' : moneyText(intlLocale, record.currency, record.cost);
   const upload = (file: File) => {
     setUploading(true);
     uploadFile(file, { ownerType: 'asset_disposal', ownerId: record.id })

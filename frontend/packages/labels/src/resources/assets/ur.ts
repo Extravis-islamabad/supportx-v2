@@ -860,6 +860,7 @@ export const ur: LabelResource = {
   'assets.record.all': 'اثاثے',
   'assets.record.barcode': 'بارکوڈ یا QR قدر',
   'assets.record.change_location': 'مقام بدلیں',
+  'assets.record.change_reason': 'تبدیلی کی وجہ',
   'assets.record.changed_elsewhere':
     'کسی اور نے یہ اثاثہ تبدیل کیا ہے۔ آپ کی تبدیلیاں تب ہی محفوظ ہوں گی جب ان سے نہ ٹکرائیں، ورنہ دوبارہ لوڈ کرنے کو کہا جائے گا۔',
   'assets.record.contact_person': 'رابطہ شخص',
@@ -872,6 +873,8 @@ export const ur: LabelResource = {
   'assets.record.depreciation_method': 'فرسودگی کا طریقہ',
   'assets.record.description': 'تفصیل',
   'assets.record.details': 'تفصیلات',
+  'assets.record.disposed_edit_note':
+    'یہ اثاثہ تلف کیا جا چکا ہے۔ ہر تبدیلی آپ کی بتائی ہوئی وجہ کے ساتھ اس کی تاریخ میں محفوظ رہتی ہے۔',
   'assets.record.edit_vendor': 'وینڈر میں ترمیم کریں',
   'assets.record.editing_now': 'ترمیم پہلے سے جاری ہے: پہلے محفوظ یا منسوخ کریں',
   'assets.record.email': 'ای میل',

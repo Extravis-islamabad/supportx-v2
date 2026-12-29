@@ -288,9 +288,11 @@ describe('Incident parts (WP-020e)', () => {
     render(<App />);
     const totals = await screen.findByTestId('inc-worklog-totals');
     await waitFor(() => {
-      expect(totals.textContent).toContain('$60.00');
+      expect(totals.textContent).toMatch(/USD\s60(?!\d)/);
     });
-    expect(screen.getByTestId(`inc-worklog-cost-${WORKLOG.id}`).textContent).toContain('$60.00');
+    expect(screen.getByTestId(`inc-worklog-cost-${WORKLOG.id}`).textContent).toMatch(
+      /USD\s60(?!\d)/,
+    );
     fireEvent.click(screen.getByTestId('inc-worklog-open'));
     const form = await screen.findByTestId('inc-worklog-form');
     fireEvent.click(within(form).getByTestId('inc-cost-add'));

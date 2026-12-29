@@ -917,6 +917,7 @@ export const ar: LabelResource = {
   'assets.record.all': 'الأصول',
   'assets.record.barcode': 'قيمة الباركود أو QR',
   'assets.record.change_location': 'تغيير الموقع',
+  'assets.record.change_reason': 'سبب التغيير',
   'assets.record.changed_elsewhere':
     'عدّل شخص آخر هذا الأصل. يُحفظ تعديلك فقط إن لم يتعارض مع تعديله، وإلا سيُطلب منك إعادة التحميل.',
   'assets.record.contact_person': 'جهة الاتصال',
@@ -929,6 +930,8 @@ export const ar: LabelResource = {
   'assets.record.depreciation_method': 'طريقة الاستهلاك',
   'assets.record.description': 'الوصف',
   'assets.record.details': 'التفاصيل',
+  'assets.record.disposed_edit_note':
+    'تم التخلص من هذا الأصل. يُحفظ كل تغيير في سجله مع السبب الذي تذكره.',
   'assets.record.edit_vendor': 'تعديل المورد',
   'assets.record.editing_now': 'التعديل جارٍ بالفعل: احفظ أو ألغِ أولًا',
   'assets.record.email': 'البريد الإلكتروني',
