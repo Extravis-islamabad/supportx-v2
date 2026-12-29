@@ -8,6 +8,7 @@ If-Match. Quantities are exact decimals, sent and returned as strings.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
@@ -32,7 +33,7 @@ from app.modules.assets.service.catalogue import CONFIGURE_ANY, MANAGE, VIEW
 from app.modules.assets.service.linked import visible_work_items
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
-from app.modules.organization import site_names
+from app.modules.organization import department_names, site_names
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
@@ -316,6 +317,9 @@ class AssetMovementOut(BaseModel):
     happened_on: date
     recipient_kind: Literal["user", "department", "asset"] | None
     recipient_id: uuid.UUID | None
+    recipient_name: str | None = Field(
+        default=None, description="A department recipient's name, read live; null otherwise."
+    )
     work_item_id: uuid.UUID | None = Field(
         description="The request it was allocated from; none when it's a record you can't see."
     )
@@ -582,7 +586,7 @@ async def consumable_ledger(
     visible = await visible_work_items(
         session, subject, [r.work_item_id for r in rows if r.work_item_id is not None]
     )
-    return [_movement(r, visible) for r in rows]
+    return await _named_movements(session, rows, visible)
 
 
 @router.get("/consumable-allocations", summary="What was allocated from a request")
@@ -599,7 +603,29 @@ async def request_allocations(
     if work_item_id not in visible:
         raise NotFound(code="work_item_not_found")
     rows = await consumables.ledger(session, subject, work_item_id=work_item_id)
-    return [_movement(r, visible) for r in rows]
+    return await _named_movements(session, rows, visible)
+
+
+async def _named_movements(
+    session: TenantSession,
+    rows: Sequence[AssetConsumableMovement],
+    visible: frozenset[uuid.UUID],
+) -> list[AssetMovementOut]:
+    """Ledger lines with each department recipient's name (no `departments.view` needed)."""
+    ids = sorted(
+        {r.recipient_id for r in rows if r.recipient_kind == "department" and r.recipient_id}
+    )
+    names = await department_names(session, ids)
+    return [
+        _movement(r, visible).model_copy(
+            update={
+                "recipient_name": names.get(r.recipient_id)
+                if r.recipient_kind == "department" and r.recipient_id
+                else None
+            }
+        )
+        for r in rows
+    ]
 
 
 # --- minimum stock (REQ-AST-035) ----------------------------------------------------------------
@@ -740,6 +766,9 @@ class AssetBookingOut(BaseModel):
     asset_id: uuid.UUID
     borrower_id: uuid.UUID
     department_id: uuid.UUID | None
+    department_name: str | None = Field(
+        default=None, description="That department's name, read live; null if it was removed."
+    )
     starts_at: datetime
     ends_at: datetime
     status: Literal["booked", "handed_over", "cancelled"]
@@ -803,7 +832,15 @@ async def list_bookings(  # noqa: PLR0913 - the calendar's filters
         session, subject, asset_id=asset_id, product_id=product_id, site_id=site_id,
         start=start, end=end, include_closed=include_closed,
     )  # fmt: skip
-    return [_booking_out(r) for r in rows]
+    names = await department_names(
+        session, sorted({r.department_id for r in rows if r.department_id})
+    )
+    return [
+        _booking_out(r).model_copy(
+            update={"department_name": names.get(r.department_id) if r.department_id else None}
+        )
+        for r in rows
+    ]
 
 
 @router.post(

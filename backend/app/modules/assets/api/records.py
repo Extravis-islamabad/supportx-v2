@@ -115,6 +115,13 @@ class AssetOut(BaseModel):
     )
     owner_user_id: uuid.UUID | None = Field(default=None, description="Held by this person.")
     department_id: uuid.UUID | None = Field(default=None, description="Held by a department.")
+    department_name: str | None = Field(
+        default=None,
+        description=(
+            "That department's name, read live; seeing the asset is enough (no "
+            "`departments.view`). Null when it holds none or was removed."
+        ),
+    )
     parent_asset_id: uuid.UUID | None = Field(default=None, description="Fitted to this asset.")
     location: str | None
     purchase_order_id: uuid.UUID | None
@@ -180,6 +187,10 @@ class AssetOut(BaseModel):
             updated_at=row.updated_at,
             version=row.version,
         )
+
+    def named(self, department: str | None) -> "AssetOut":
+        """With its holding department's name (QA-BID-002 follow-up), when it has one."""
+        return self.model_copy(update={"department_name": department})
 
 
 class AssetIn(BaseModel):
@@ -426,7 +437,10 @@ async def _page(  # noqa: PLR0913 - the list's parts, explicit
     page = await paginate(session, statement, query)
     people, parents, products, departments = await _names(session, subject, list(page.rows))
     return AssetListPage(
-        items=[AssetOut.of(row, subject) for row in page.rows],
+        items=[
+            AssetOut.of(row, subject).named(departments.get(str(row.department_id)))
+            for row in page.rows
+        ],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -548,7 +562,10 @@ async def get_asset(
             raise NotFound(code="asset_merged", params={"survivor_id": str(survivor)}) from None
         raise
     set_etag(response, row.version)
-    return AssetOut.of(row, subject)
+    names = await department_names(session, [row.department_id] if row.department_id else [])
+    return AssetOut.of(row, subject).named(
+        names.get(row.department_id) if row.department_id else None
+    )
 
 
 class AssetAccessOut(BaseModel):
@@ -1175,6 +1192,10 @@ class AssetHoldingOut(BaseModel):
     asset_id: uuid.UUID
     holder_kind: str
     holder_id: uuid.UUID
+    holder_name: str | None = Field(
+        default=None,
+        description="A department holder's name, read live (no `departments.view` needed).",
+    )
     started_at: datetime
     ended_at: datetime | None
     source: str
@@ -1312,7 +1333,18 @@ async def asset_holdings(
     asset_id: uuid.UUID, session: TenantSession, subject: View
 ) -> list[AssetHoldingOut]:
     """Newest first; the open one is the current holder (REQ-AST-019 AC1)."""
-    return [AssetHoldingOut.of(r) for r in await ownership.holdings(session, subject, asset_id)]
+    rows = await ownership.holdings(session, subject, asset_id)
+    names = await department_names(
+        session, sorted({r.holder_id for r in rows if r.holder_kind == "department"})
+    )
+    return [
+        AssetHoldingOut.of(r).model_copy(
+            update={
+                "holder_name": names.get(r.holder_id) if r.holder_kind == "department" else None
+            }
+        )
+        for r in rows
+    ]
 
 
 # --- relationships (REQ-AST-027) -----------------------------------------------------------------

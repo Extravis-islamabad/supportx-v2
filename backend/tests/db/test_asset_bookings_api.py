@@ -303,6 +303,25 @@ async def test_030_loans_have_display_ids_a_site_and_may_go_to_a_department(worl
     )
     held = (await world.call("GET", f"{BASE}/{lent['assets'][0]['id']}", a, a.admin)).json()
     assert (held["department_id"], held["owner_user_id"]) == (department.json()["id"], None)
+    # QA-BID-002 follow-up: the department's name comes with the record, its holdings and the
+    # register, so a reader without `departments.view` (a storekeeper) never sees it blank.
+    assert held["department_name"] == "Loans training"
+    asset_id = lent["assets"][0]["id"]
+    holdings = (await world.call("GET", f"{BASE}/{asset_id}/holdings", a, a.tech_a)).json()
+    assert [(h["holder_kind"], h["holder_name"]) for h in holdings if h["ended_at"] is None] == [
+        ("department", "Loans training")
+    ]
+    listed = (await world.call("GET", f"{BASE}/loans", a, a.tech_a)).json()
+    [named] = [x for x in listed if x["id"] == lent["id"]]
+    assert named["department_name"] == "Loans training"
+    assert all(x["department_name"] is None for x in listed if x["department_id"] is None)
+    projector = await _projector(world, "Department booking")
+    booked = await _book(world, projector, _day(3), _day(4), department_id=department.json()["id"])
+    assert booked.status_code == 201, booked.text
+    ahead = await world.call(
+        "GET", f"{BASE}/bookings", a, a.tech_a, params={"asset_id": projector["id"]}
+    )
+    assert [b["department_name"] for b in ahead.json()] == ["Loans training"]
     unknown = await world.call(
         "POST", f"{BASE}/loans", a, a.admin,
         json={"borrower_id": str(a.requester), "asset_ids": [lent["assets"][0]["id"]],

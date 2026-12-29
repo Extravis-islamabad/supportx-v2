@@ -37,6 +37,7 @@ from app.modules.assets.service import acknowledgements, groups, loans, ownershi
 from app.modules.assets.service import catalogue as service
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
+from app.modules.organization import department_names
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, Page, list_query, paginate
@@ -1277,6 +1278,9 @@ class LoanOut(BaseModel):
     display_id: str | None = Field(default=None, description="LN-1; loans before 0130 have none.")
     borrower_id: uuid.UUID
     department_id: uuid.UUID | None = None
+    department_name: str | None = Field(
+        default=None, description="That department's name, read live; null if it was removed."
+    )
     site_id: uuid.UUID | None = None
     booking_id: uuid.UUID | None = Field(default=None, description="The booking handed over.")
     starts_at: datetime
@@ -1391,7 +1395,15 @@ async def list_loans(
     ids = [r.id for r in rows]
     items = await loans.loan_assets(session, ids, subject)
     hidden = await loans.hidden_loan_items(session, ids, subject)
-    return [await _loan_out(session, subject, r, items[r.id], hidden[r.id]) for r in rows]
+    names = await department_names(
+        session, sorted({r.department_id for r in rows if r.department_id})
+    )
+    return [
+        (await _loan_out(session, subject, r, items[r.id], hidden[r.id])).model_copy(
+            update={"department_name": names.get(r.department_id) if r.department_id else None}
+        )
+        for r in rows
+    ]
 
 
 @router.post(

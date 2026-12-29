@@ -1507,6 +1507,53 @@ describe('department names on the asset list (QA-BID-002)', () => {
     expect(fake.find('GET', '/api/v1/organization/departments')).toHaveLength(0);
   });
 
+  it('a storekeeper reads the holding department on the record and in who held it', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}?tab=relations`);
+    const fake = consoleApi({
+      me: fakeSession(
+        {},
+        {
+          permissions: ['assets.view'].map((key) => ({
+            key,
+            scope: 'all' as const,
+            scopes: ['all' as const],
+            conditional: false,
+          })),
+        },
+      ),
+      routes: {
+        'GET /api/v1/assets/product-types': { body: [type] },
+        'GET /api/v1/assets/states': { body: [state] },
+        [`GET /api/v1/assets/${asset.id}`]: {
+          body: { ...held, department_name: 'Finance' },
+          headers: { ETag: '"3"' },
+        },
+        [`GET /api/v1/assets/${asset.id}/history`]: { body: { items: [], next_cursor: null } },
+        [`GET /api/v1/assets/${asset.id}/holdings`]: {
+          body: [
+            {
+              asset_id: asset.id,
+              holder_kind: 'department',
+              holder_id: finance,
+              holder_name: 'Finance',
+              started_at: '2026-11-01T09:00:00Z',
+              ended_at: null,
+              source: 'ui',
+              assigned_by: null,
+            },
+          ],
+        },
+        [`GET /api/v1/assets/${asset.id}/links`]: { body: [] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const card = await screen.findByTestId('asset-holder');
+    // The holder line and the open holding in "who held it": both named, never blank.
+    expect((await within(card).findAllByText('Finance')).length).toBeGreaterThanOrEqual(2);
+    expect(fake.find('GET', '/api/v1/organization/departments')).toHaveLength(0);
+  });
+
   it('someone with departments.view reads the live list, so a rename shows at once', async () => {
     window.history.pushState({}, '', '/assets');
     const fake = consoleApi({

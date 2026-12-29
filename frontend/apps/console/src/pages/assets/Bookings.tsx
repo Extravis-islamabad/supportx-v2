@@ -277,7 +277,9 @@ export function AssetBookings({ asset, manage }: { asset: AssetRecord; manage: b
             render: (_, b) => (
               <Flex vertical gap={0}>
                 <Person id={b.borrower_id} />
-                {b.department_id !== null && <DepartmentName id={b.department_id} />}
+                {b.department_id !== null && (
+                  <DepartmentName id={b.department_id} name={b.department_name} />
+                )}
               </Flex>
             ),
           },

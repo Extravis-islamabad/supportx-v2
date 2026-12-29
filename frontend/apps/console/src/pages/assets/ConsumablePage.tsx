@@ -73,7 +73,8 @@ function Recipient({ row }: { row: AssetMovement }) {
   const t = useLabel();
   if (row.recipient_id === null || row.recipient_kind === null) return null;
   if (row.recipient_kind === 'user') return <PersonName id={row.recipient_id} />;
-  if (row.recipient_kind === 'department') return <DepartmentName id={row.recipient_id} />;
+  if (row.recipient_kind === 'department')
+    return <DepartmentName id={row.recipient_id} name={row.recipient_name} />;
   return <Link to={`/assets/${row.recipient_id}`}>{t('assets.stock.an_asset')}</Link>;
 }
 

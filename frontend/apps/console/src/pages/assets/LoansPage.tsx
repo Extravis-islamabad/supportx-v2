@@ -71,7 +71,7 @@ function Borrower({ loan }: { loan: AssetLoan }) {
   if (loan.department_id == null) return <CellText>{person}</CellText>;
   return (
     <Space direction="vertical" size={0}>
-      <DepartmentName id={loan.department_id} />
+      <DepartmentName id={loan.department_id} name={loan.department_name} />
       <Typography.Text type="secondary">
         {t('assets.loans.collected_by', { name: person })}
       </Typography.Text>

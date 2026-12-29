@@ -260,6 +260,9 @@ async def test_034_ac1_allocating_more_than_in_stock_names_what_is_available(
     ]
     assert ledger[0]["comment"] == "New starter"
     assert ledger[1]["recipient_kind"] == "department"
+    # QA-BID-002 follow-up: a department recipient comes named; a person never is (their name
+    # is the people lookup's).
+    assert (ledger[1]["recipient_name"], ledger[0]["recipient_name"]) == ("Stock finance", None)
     assert ledger[0]["created_by"] == str(a.admin)
     # Back to stock, and corrected with a reason (never below zero).
     back = await world.call(

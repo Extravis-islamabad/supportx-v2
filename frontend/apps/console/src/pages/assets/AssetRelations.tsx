@@ -68,14 +68,14 @@ function PersonName({ id }: { id: string }) {
 }
 
 /**
- * A department's name, read from the department list. Without `departments.view` (a
- * storekeeper, QA-BID-002) the list is never asked for, so no refusal shows; the name stays
- * empty, as an unknown department's does.
+ * A department's name: the live department list's (renames show at once) for those with
+ * `departments.view`, else `name`, the one the record brings (a storekeeper, QA-BID-002: the
+ * list is never asked for, so no refusal shows). Empty for a removed department, never its ID.
  */
-export function DepartmentName({ id }: { id: string }) {
+export function DepartmentName({ id, name }: { id: string; name?: string | null }) {
   const departments = useStructure('departments', useAccess().can('departments.view'), true);
   const found = (departments.data ?? []).find((d) => d.id === id) as { name?: string } | undefined;
-  return <bdi dir="auto">{found?.name ?? ''}</bdi>;
+  return <bdi dir="auto">{found?.name ?? name ?? ''}</bdi>;
 }
 
 /** Another asset, searched by tag, serial or name (the list's own search). */
@@ -116,7 +116,9 @@ export function AssetPicker({
 function Holder({ asset }: { asset: AssetRecord }) {
   const t = useLabel();
   if (asset.owner_user_id != null) return <PersonName id={asset.owner_user_id} />;
-  if (asset.department_id != null) return <DepartmentName id={asset.department_id} />;
+  if (asset.department_id != null) {
+    return <DepartmentName id={asset.department_id} name={asset.department_name} />;
+  }
   if (asset.parent_asset_id != null) {
     return <Link to={`/assets/${asset.parent_asset_id}`}>{t('assets.holder.fitted_to_open')}</Link>;
   }
@@ -579,7 +581,7 @@ export function AssetRelations({
                 {h.holder_kind === 'user' ? (
                   <PersonName id={h.holder_id} />
                 ) : h.holder_kind === 'department' ? (
-                  <DepartmentName id={h.holder_id} />
+                  <DepartmentName id={h.holder_id} name={h.holder_name} />
                 ) : (
                   <Link to={`/assets/${h.holder_id}`}>{t('assets.holder.fitted_to_open')}</Link>
                 )}
