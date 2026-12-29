@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import type { AssetProductType, AssetRecord, AssetState, Vendor } from '@supportx/api-client';
 
 import { App } from '../../App';
-import { fakePermissions } from '@supportx/api-client/testing';
+import { fakePermissions, problem } from '@supportx/api-client/testing';
 
 import { consoleApi, fakeSession } from '../../test/api';
 
@@ -1472,6 +1472,47 @@ describe('a disposed asset is read-only but for assets.edit_disposed (QA-BID-005
       name: 'Old laptop',
       reason: 'Label reprinted after disposal audit',
     });
+  });
+
+  it('a refused reason shows under its field once, never again in the problems on top', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}`);
+    const fake = consoleApi({
+      me: holding('assets.view', 'assets.manage', 'assets.edit_disposed'),
+      routes: {
+        ...routes,
+        [`PATCH /api/v1/assets/${asset.id}`]: {
+          status: 422,
+          body: problem(422, 'validation_failed', {
+            errors: [
+              {
+                field: 'reason',
+                code: 'too_long',
+                message_key: 'errors.field.too_long',
+                params: {},
+              },
+              {
+                field: 'name',
+                code: 'required',
+                message_key: 'errors.field.required',
+                params: {},
+              },
+            ],
+          }),
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-edit'));
+    fireEvent.change(await screen.findByTestId('asset-edit-reason'), {
+      target: { value: 'Label reprinted' },
+    });
+    fireEvent.click(screen.getByTestId('asset-save'));
+    const form = screen.getByTestId('asset-edit-form');
+    expect(await within(form).findAllByText('This is too long.')).toHaveLength(1);
+    const problems = await screen.findByTestId('asset-edit-problems');
+    expect(problems.textContent).toContain('This field is required.');
+    expect(problems.textContent).not.toContain('This is too long.');
   });
 });
 

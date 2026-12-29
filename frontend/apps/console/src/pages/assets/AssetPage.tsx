@@ -239,7 +239,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   const types = useAssetProductTypes();
   const states = useAssetStates();
   const change = useAssetRecordChange();
-  const { problems, show, clear } = useAssetSaveProblems();
+  const { problems, show, showBeside, clear } = useAssetSaveProblems();
   const [editing, setEditing] = useState<{ draft: AssetDraft; base: number }>();
   // QA-BID-005: why a disposed asset is changed (required there, kept in its history).
   const [reason, setReason] = useState('');
@@ -381,15 +381,14 @@ function AssetView({ asset }: { asset: AssetRecord }) {
           setChangedElsewhere(false);
         },
         onError: (error) => {
-          // The reason's own refusal shows under its field, never as an unnamed line on top.
+          // The reason's own refusal shows under its field only, never listed again on top.
+          const onReason = ['reason', 'body.reason'];
           const own =
             error instanceof ApiError
-              ? error.fieldErrors.find((f) => f.field === 'reason' || f.field === 'body.reason')
+              ? error.fieldErrors.find((f) => onReason.includes(f.field))
               : undefined;
           if (own !== undefined) setReasonError(t(own.message_key, own.params ?? {}));
-          if (own === undefined || (error instanceof ApiError && error.fieldErrors.length > 1)) {
-            show(error);
-          }
+          showBeside(error, onReason);
         },
       },
     );
