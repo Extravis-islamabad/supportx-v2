@@ -24,9 +24,16 @@ missed when the flag is set, met when the state is `met` and it is not, open whi
 warning or paused, and none when stopped or without an SLA.
 
 `status_category` is the ticket's status meaning now: `open`, `paused`, `resolved`, `closed` or
-`canceled`. `closed_at` is when it reached `closed` or `canceled` (None before). A ticket
-canceled, or closed without being resolved, has no `resolved_at`: under a contract target the
-caller judges it at `closed_at` when the category is `closed` or `canceled` (lane B's plan §3).
+`canceled`. How a ticket ended, as work_items stamps it:
+- `ended_at`: `closed_at` when the category is `closed`; the last status change when it is
+  `canceled` (the cancel itself: a canceled ticket never gets `closed_at`, and undoing the cancel
+  moves it out of `canceled`); None otherwise.
+- `ended_unresolved`: True when canceled, or when closed without a resolution before it (closing
+  stamps `resolved_at` with the same instant as `closed_at` when it was unset, so a ticket never
+  resolved before closing has `resolved_at == closed_at`; a rejected request is one). False
+  otherwise, including a ticket resolved and then closed.
+The caller judges a ticket at `ended_at` only when `ended_unresolved` is set, otherwise at
+`resolved_at` (lane B's plan §3).
 
 Without it registered, the measure fails closed (`vendor_scorecard_unavailable`), never zero.
 """
@@ -51,8 +58,9 @@ class TicketTimes:
     created_at: datetime
     first_responded_at: datetime | None
     resolved_at: datetime | None
-    closed_at: datetime | None
     status_category: str
+    ended_at: datetime | None
+    ended_unresolved: bool
     response_sla_state: str | None
     resolution_sla_state: str | None
     response_breached: bool

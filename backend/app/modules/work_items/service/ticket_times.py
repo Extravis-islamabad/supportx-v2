@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.procurement import TicketTimes
-from app.modules.work_items.domain.lifecycle import DefaultStatus
+from app.modules.work_items.domain.lifecycle import DefaultStatus, StatusCategory
 from app.modules.work_items.infra.models import WorkItem, WorkItemContract
 
 MAX_CONTRACTS = 10_000  # contract IDs in one call
@@ -66,6 +66,7 @@ async def _tickets(
         WorkItem.resolved_at,
         WorkItem.closed_at,
         WorkItem.status_category,
+        WorkItem.status_changed_at,
         WorkItem.first_response_sla_state,
         WorkItem.resolution_sla_state,
         WorkItem.first_response_breached,
@@ -77,22 +78,44 @@ async def _tickets(
         WorkItem.created_at >= since,
         WorkItem.created_at < until,
     )
-    return {
-        row.id: TicketTimes(
+    found: dict[uuid.UUID, TicketTimes] = {}
+    for row in await session.execute(statement):
+        ended_at, unresolved = _ended(
+            row.status_category, row.closed_at, row.status_changed_at, row.resolved_at
+        )
+        found[row.id] = TicketTimes(
             id=row.id,
             type=row.type,
             created_at=row.created_at,
             first_responded_at=row.first_responded_at,
             resolved_at=row.resolved_at,
-            closed_at=row.closed_at,
             status_category=row.status_category,
+            ended_at=ended_at,
+            ended_unresolved=unresolved,
             response_sla_state=row.first_response_sla_state,
             resolution_sla_state=row.resolution_sla_state,
             response_breached=bool(row.first_response_breached),
             resolution_breached=bool(row.resolution_breached),
         )
-        for row in await session.execute(statement)
-    }
+    return found
+
+
+def _ended(
+    category: str,
+    closed_at: datetime | None,
+    status_changed_at: datetime,
+    resolved_at: datetime | None,
+) -> tuple[datetime | None, bool]:
+    """When the ticket ended and whether unresolved (the rules in `ticket_times_port.py`).
+
+    Closing stamps `resolved_at = closed_at` (one `now`) when it was unset, so equal stamps mean
+    no resolution before the close; a missing `resolved_at` is taken the same way.
+    """
+    if category == StatusCategory.CANCELED:
+        return status_changed_at, True
+    if category == StatusCategory.CLOSED:
+        return closed_at, resolved_at is None or resolved_at == closed_at
+    return None, False
 
 
 async def ticket_times_for_contracts(
