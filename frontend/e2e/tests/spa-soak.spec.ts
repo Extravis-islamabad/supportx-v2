@@ -25,6 +25,9 @@ const BASELINE_ROUND = 2;
 // the last three rounds (noise from one round never counts).
 const GROWTH_MB = 10;
 const GROWTH_SHARE = 0.15;
+// failed[] keeps this many lines (each at most FAILED_CHARS), with the full count beside it.
+const FAILED_KEPT = 50;
+const FAILED_CHARS = 200;
 
 interface Round {
   round: number;
@@ -118,6 +121,21 @@ async function go(page: Page, path: string): Promise<number> {
     .catch(() => undefined);
   await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
   await page.waitForTimeout(300);
+  // The router must have followed: if it ever ignored the synthetic change, every change would
+  // "succeed" on the same page and the soak would measure nothing, a false "no leak" (lane B).
+  // A screen may go one level deeper on its own (a settings page opening its first section) or
+  // add to the query, so the target's path is a prefix and its query items must be there.
+  const want = new URL(path, page.url());
+  const now = new URL(page.url());
+  const followed =
+    (now.pathname === want.pathname ||
+      now.pathname.startsWith(`${want.pathname.replace(/\/$/, '')}/`)) &&
+    [...want.searchParams].every(([key, value]) => now.searchParams.get(key) === value);
+  if (!followed) {
+    const error = new Error('route not followed');
+    error.name = 'RouteNotFollowed';
+    throw error;
+  }
   return Date.now() - started;
 }
 
@@ -156,6 +174,7 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
   });
   const rounds: Round[] = [];
   const failed: string[] = [];
+  let failures = 0;
   let changes = 0;
 
   const write = (done: boolean) => {
@@ -170,6 +189,7 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
           routes: routes.map((path) => named(path, ids)),
           rounds_planned: ROUNDS,
           changes,
+          failures,
           failed,
           start,
           rounds,
@@ -207,9 +227,14 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
       } catch (error) {
         // A screen that breaks is a finding; the soak goes on.
         // The route's name and the error's kind only (its message can name the page's URL).
-        failed.push(
-          `round ${String(n)} ${named(path, ids)}: ${error instanceof Error ? error.name : 'error'}`,
-        );
+        failures += 1;
+        if (failed.length < FAILED_KEPT)
+          failed.push(
+            `round ${String(n)} ${named(path, ids)}: ${error instanceof Error ? error.name : 'error'}`.slice(
+              0,
+              FAILED_CHARS,
+            ),
+          );
       }
       changes += 1;
     }
@@ -227,6 +252,8 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
     write(false);
   }
   write(true);
+  // A soak whose changes mostly failed measured nothing: red, never a quiet "no leak".
+  expect(failures, 'route changes that failed or were not followed').toBeLessThan(changes / 2);
   // Still on the console's own document: a reload anywhere would make the soak prove nothing.
   expect(await page.evaluate(() => (window as { soakMark?: boolean }).soakMark)).toBe(true);
 });

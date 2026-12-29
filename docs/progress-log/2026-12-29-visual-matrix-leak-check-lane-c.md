@@ -23,7 +23,11 @@ alone could hide one, and a support agent keeps one tab open all day (the coordi
     incidents, a record, requests, dashboards (ECharts), assets, CMDB with its map, reports and
     back home;
   - after each round, a forced GC, then the heap, DOM nodes, listeners and the API's times;
-  - `soak.json` plus two small SVG curves in the artifact;
+  - each change is checked against the page's own address: a change the router did not follow
+    is a failure, and a soak where most changes failed turns the job red, so it can't silently
+    measure nothing (lane B's review);
+  - `soak.json` (routes by name, never record IDs; at most 50 failure lines) plus two small SVG
+    curves in the artifact;
   - `leak_suspected` when the heap after GC ends 10 MB and 15 % above round 2 and rose in each of
     the last three rounds. That's a finding to ticket as QA-BID-010, never a red job.
 
