@@ -1,42 +1,23 @@
-import { App } from 'antd';
-import { useEffect, useRef } from 'react';
-import { useBlocker } from 'react-router';
+import { useReportUnsaved, type LeaveWording } from '@supportx/ui';
 
-import { useLabel } from '@supportx/ui';
+const LEAVE: LeaveWording = {
+  title: 'settings.leave_title',
+  body: 'settings.leave_body',
+  ok: 'settings.leave_ok',
+  cancel: 'settings.leave_stay',
+};
 
 /**
  * Leaving a settings page with unsaved changes asks first (QA6S-SHELL-05): a link, the menu or
- * the back button inside the app. Closing or reloading the tab is asked by `StickySaveBar`.
+ * the back button inside the app. Closing or reloading the tab is asked too.
  * `allow`, read when a move starts: true lets the page's own moves through (after saving a copy).
+ *
+ * The page reports in to the console's one guard (unsaved.tsx) with its own question, never a
+ * blocker of its own: React Router asks only the last blocker registered, so two could not both
+ * work, and a changed page was sometimes left without a word (QA-BID-010).
  */
 export function useLeaveGuard(dirty: boolean, allow?: () => boolean): void {
-  const t = useLabel();
-  const { modal } = App.useApp();
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname && !(allow?.() ?? false),
-  );
-  // One question per attempt: the effect runs again while the blocker stays blocked.
-  const asking = useRef(false);
-  useEffect(() => {
-    if (blocker.state !== 'blocked' || asking.current) return;
-    asking.current = true;
-    modal.confirm({
-      title: t('settings.leave_title'),
-      content: t('settings.leave_body'),
-      okText: t('settings.leave_ok'),
-      cancelText: t('settings.leave_stay'),
-      okButtonProps: { danger: true },
-      onOk: () => {
-        asking.current = false;
-        blocker.proceed();
-      },
-      onCancel: () => {
-        asking.current = false;
-        blocker.reset();
-      },
-    });
-  }, [blocker, modal, t]);
+  useReportUnsaved(dirty, false, { allow, wording: LEAVE });
 }
 
 /**

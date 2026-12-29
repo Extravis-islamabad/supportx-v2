@@ -1,11 +1,12 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createMemoryRouter, Link, Outlet, RouterProvider, useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppearanceProvider, EditDialog, EditDrawer, useReportUnsaved } from '@supportx/ui';
 
+import { useLeaveGuard } from './pages/admin/useLeaveGuard';
 import { UnsavedGuardProvider } from './unsaved';
 
 // Lane C's #868 review: one router blocker for the whole console, however many surfaces are
@@ -215,3 +216,120 @@ function drawerSetup() {
     </AppearanceProvider>,
   );
 }
+
+// QA-BID-010: React Router asks only the last blocker registered. A page that held its own beside
+// the console's was asked or not by mount order: mounted in the same commit as the layout (a
+// direct link, a reload), the layout's blocker registered last and let a changed page go.
+
+/** A settings-like page: its own question, its own move let through after a save. */
+function GuardedPage() {
+  const [dirty, setDirty] = useState(false);
+  const own = useRef(false);
+  const navigate = useNavigate();
+  useLeaveGuard(dirty, () => own.current);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setDirty(true);
+        }}
+      >
+        change
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          own.current = true;
+          void navigate('/away');
+        }}
+      >
+        save and go
+      </button>
+      <Link to="/away">away</Link>
+    </>
+  );
+}
+
+/** The page and the guard in ONE first commit: the order that let a changed page go. */
+function pageSetup(drawer = false) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <UnsavedGuardProvider>
+            <Outlet />
+          </UnsavedGuardProvider>
+        ),
+        children: [
+          {
+            path: '/',
+            element: (
+              <>
+                <GuardedPage />
+                {drawer && <Surface name="drawer" />}
+              </>
+            ),
+          },
+          { path: '/away', element: <span>arrived</span> },
+        ],
+      },
+    ],
+    { initialEntries: ['/'] },
+  );
+  render(
+    <AppearanceProvider>
+      <AntApp>
+        <RouterProvider router={router} />
+      </AntApp>
+    </AppearanceProvider>,
+  );
+  return router;
+}
+
+describe('QA-BID-010: a page with its own question still has one blocker', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('a changed page mounted with the layout asks its own question, and Stay keeps it', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const router = pageSetup();
+    fireEvent.click(screen.getByText('change'));
+    fireEvent.click(screen.getByText('away'));
+    const ask = await screen.findByRole('dialog');
+    expect(within(ask).getAllByText('Leave without saving?')).not.toHaveLength(0);
+    expect(router.state.location.pathname).toBe('/');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => {
+      expect(
+        router.state.blockers.size === 0 ||
+          [...router.state.blockers.values()].every((b) => b.state === 'unblocked'),
+      ).toBe(true);
+    });
+    expect(router.state.location.pathname).toBe('/');
+    // One blocker only: react-router's "one blocker at a time" warning never comes.
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('one blocker');
+  });
+
+  it("the page's own move after a save goes through without a question", async () => {
+    const router = pageSetup();
+    fireEvent.click(screen.getByText('change'));
+    fireEvent.click(screen.getByText('save and go'));
+    expect(await screen.findByText('arrived')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/away');
+    expect(screen.queryByText('Leave without saving?')).toBeNull();
+  });
+
+  it("with a dirty drawer over a changed page, the page's question is asked, once", async () => {
+    pageSetup(true);
+    fireEvent.click(screen.getByText('change'));
+    fireEvent.click(screen.getByText('toggle drawer'));
+    fireEvent.click(screen.getByText('away'));
+    await screen.findAllByText('Leave without saving?');
+    expect(screen.queryByText('Discard your changes?')).toBeNull();
+    await waitFor(() => {
+      expect(document.querySelectorAll('.ant-modal-confirm')).toHaveLength(1);
+    });
+  });
+});
