@@ -2012,8 +2012,16 @@ export const ar: LabelResource = {
   'errors.value_too_long': 'هذه القيمة طويلة جدًا.',
   'errors.vendor_category_built_in': 'لا يمكن إزالة فئة مدمجة. أوقف استخدامها بدلًا من ذلك.',
   'errors.vendor_category_exists': 'توجد فئة بهذا الرمز بالفعل.',
-  'errors.vendor_category_in_use':
-    'لدى {{count}} من المورّدين هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_in_use_few':
+    'لدى {{count}} مورّدين هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_in_use_many':
+    'لدى {{count}} مورّدًا هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_in_use_one': 'لدى مورّد واحد هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_in_use_other':
+    'لدى {{count}} مورّد هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_in_use_two': 'لدى مورّدَين هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
+  'errors.vendor_category_in_use_zero':
+    'لا يوجد مورّدون لديهم هذه الفئة. أوقف استخدامها بدلًا من ذلك.',
   'errors.vendor_category_not_found': 'لم تعد فئة المورّدين هذه موجودة.',
   'errors.vendor_contact_erased': 'مُحيت البيانات الشخصية لجهة الاتصال هذه، لذا لا يمكن تغييرها.',
   'errors.vendor_contact_not_found': 'لم تعد جهة الاتصال هذه موجودة.',
