@@ -29,7 +29,7 @@ alone could hide one, and a support agent keeps one tab open all day (the coordi
   - `soak.json` (routes by name, never record IDs; at most 50 failure lines) plus two small SVG
     curves in the artifact;
   - `leak_suspected` when the heap after GC ends 10 MB and 15 % above round 2 and rose in each of
-    the last three rounds. That's a finding to ticket as QA-BID-010, never a red job.
+    the last three rounds. That's a finding for a new QA-BID ticket, never a red job.
 
 ## Tests
 - The merge script was run on made-up shard and soak files (notes, warnings, summary table).

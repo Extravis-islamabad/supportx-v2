@@ -225,7 +225,7 @@ jobs:
           if os.path.exists("visual-matrix/soak.json"):
               soak = json.load(open("visual-matrix/soak.json"))
               if soak["verdict"]["leak_suspected"]:
-                  notes.append("SPA soak: the heap after GC kept growing (QA-BID-010; soak.json, "
+                  notes.append("SPA soak: the heap after GC kept growing (a new QA-BID ticket; soak.json, "
                                "soak-heap.svg)")
               if not soak["done"]:
                   notes.append("SPA soak was cut off before it finished")

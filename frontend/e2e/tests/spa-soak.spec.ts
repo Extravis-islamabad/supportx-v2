@@ -10,8 +10,8 @@ import { chart, sample, type Sample } from './leakMetrics';
 // signed in, the same round of in-app route changes again and again with no reload: incidents,
 // records, dashboards (ECharts), the CMDB map, reports and back home. After each round (about 25
 // changes) a forced GC, then the heap, DOM nodes, listeners and the API's answer times. If the
-// heap after GC keeps growing round after round, `leak_suspected` is set (a finding, ticket
-// QA-BID-010; never a failure: only a crash of the spec turns the job red).
+// heap after GC keeps growing round after round, `leak_suspected` is set (a finding for a new
+// QA-BID ticket; never a failure: only a crash of the spec turns the job red).
 //
 // Run by the "Visual matrix" workflow's soak job (VISUAL_SOAK=1); skipped everywhere else.
 
@@ -127,9 +127,10 @@ async function go(page: Page, path: string): Promise<number> {
   // add to the query, so the target's path is a prefix and its query items must be there.
   const want = new URL(path, page.url());
   const now = new URL(page.url());
+  // Home ("/") is compared exactly: every path starts with it (lane B's #1159 review).
   const followed =
     (now.pathname === want.pathname ||
-      now.pathname.startsWith(`${want.pathname.replace(/\/$/, '')}/`)) &&
+      (want.pathname !== '/' && now.pathname.startsWith(`${want.pathname.replace(/\/$/, '')}/`))) &&
     [...want.searchParams].every(([key, value]) => now.searchParams.get(key) === value);
   if (!followed) {
     const error = new Error('route not followed');
