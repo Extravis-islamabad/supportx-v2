@@ -5,7 +5,10 @@
 #
 # Never a required check, never on PRs: nightly and on demand only. Warnings never fail the job;
 # only a crash of the spec turns it red. Six shards, each on its own stack (one sixth of the
-# screens), merged into one artifact kept 7 days.
+# screens), merged into one artifact kept 7 days. Each shard samples where its time goes every 25
+# shots (`metrics` in index.json) and restarts its browser context every 150 shots. A seventh
+# job, the SPA soak (frontend/e2e/tests/spa-soak.spec.ts, nightly only), keeps one console tab
+# open through rounds of in-app route changes and records the heap after GC (soak.json).
 name: Visual matrix
 
 on:
@@ -39,13 +42,14 @@ concurrency:
 
 jobs:
   shots:
-    name: screens ${{ matrix.shard }}/${{ inputs.screens != '' && 1 || 6 }}
+    name: ${{ matrix.shard == 'soak' && 'SPA soak' || format('screens {0}/{1}', matrix.shard, inputs.screens != '' && 1 || 6) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.screens != '' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}
+        # "soak": the SPA soak, with the full nightly only (a screens filter is a template check).
+        shard: ${{ fromJSON(inputs.screens != '' && '["1"]' || '["1", "2", "3", "4", "5", "6", "soak"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,7 +120,8 @@ jobs:
           # The full matrix only for a filtered run (the nightly set otherwise, 12-27).
           VISUAL_FULL: ${{ inputs.full && inputs.screens != '' && '1' || '0' }}
           VISUAL_SHARD: ${{ matrix.shard }}/${{ inputs.screens != '' && 1 || 6 }}
-          VISUAL_MATRIX: "1"
+          VISUAL_MATRIX: ${{ matrix.shard != 'soak' && '1' || '' }}
+          VISUAL_SOAK: ${{ matrix.shard == 'soak' && '1' || '' }}
           VISUAL_OUT: ${{ github.workspace }}/frontend/e2e/visual-matrix
           SUPPORTX_CONSOLE_URL: http://localhost:5173
           SUPPORTX_PORTAL_URL: http://localhost:5174
@@ -124,10 +129,11 @@ jobs:
           part: run
           args: |
             test
-            tests/visual-matrix.spec.ts
+            ${{ matrix.shard == 'soak' && 'tests/spa-soak.spec.ts' || 'tests/visual-matrix.spec.ts' }}
           env: |
             SUPPORTX_SHOWCASE_PASSWORD
             VISUAL_MATRIX
+            VISUAL_SOAK
             VISUAL_OUT
             VISUAL_SHARD
             VISUAL_SCREENS
@@ -192,6 +198,7 @@ jobs:
           import glob, json, os
           expected = int(os.environ["SHARDS"])
           shots, skipped, shards, seen, unfinished = [], set(), [], set(), []
+          metrics = {}
           for path in sorted(glob.glob("visual-matrix/index-*.json")):
               part = json.load(open(path))
               shards.append(part["shard"])
@@ -201,6 +208,7 @@ jobs:
                   unfinished.append(part["shard"])
               shots += part["shots"]
               skipped |= set(part["skipped"])
+              metrics[part["shard"]] = part.get("metrics", [])
               os.remove(path)
           shots.sort(key=lambda s: s["file"])
           missing = [n for n in range(1, expected + 1) if n not in seen]
@@ -212,6 +220,30 @@ jobs:
           if not shots:
               notes.append("no shots at all in this run")
           timed_out = [s for s in shots if s.get("timed_out")]
+          # The SPA soak's verdict (its own job; absent from a filtered run).
+          soak = None
+          if os.path.exists("visual-matrix/soak.json"):
+              soak = json.load(open("visual-matrix/soak.json"))
+              if soak["verdict"]["leak_suspected"]:
+                  notes.append("SPA soak: the heap after GC kept growing (a new QA-BID ticket; soak.json, "
+                               "soak-heap.svg)")
+              if not soak["done"]:
+                  notes.append("SPA soak was cut off before it finished")
+          elif expected > 1:
+              notes.append("no SPA soak result (its job failed in setup)")
+          # The API's own answer time, first and last sample of each shard: a server that slows
+          # matters on the demo stack too (the coordinator, 29 Dec), so it is said loudly.
+          def ends(samples, key):
+              values = [m[key] for m in samples if m.get(key) is not None]
+              return (values[0], values[-1]) if values else (None, None)
+          slower = []
+          for shard, samples in sorted(metrics.items()):
+              for key in ("ready_ms", "list_ms"):
+                  first, last = ends(samples, key)
+                  if first is not None and last is not None and last > max(3 * first, first + 200):
+                      slower.append(f"shard {shard}: {key} {first} -> {last}")
+          for line in slower:
+              notes.append(f"API answer time grew over the run ({line})")
           summary = {
               "shards": shards,
               "shots": len(shots),
@@ -223,7 +255,8 @@ jobs:
               "timed_out": [s["file"] for s in timed_out],
           }
           json.dump({"summary": summary, "skipped": sorted(skipped), "shots": shots,
-                     "notes": notes},
+                     "notes": notes, "metrics": metrics,
+                     "soak": None if soak is None else soak["verdict"]},
                     open("visual-matrix/index.json", "w"), indent=2)
           print(json.dumps(summary))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
@@ -231,6 +264,28 @@ jobs:
                         f"{expected} shards.\n\n")
               for note in notes:
                   out.write(f"- **{note}**\n")
+              # Where each shard's time went, first and last sample (heap of the latest shot's
+              # page, pages open, the API's answer times, the runner's memory).
+              if metrics:
+                  out.write("\n#### Where the time went (first → last sample)\n\n"
+                            "| shard | s/shot | heap MB | pages | ready ms | list ms | runner MB |"
+                            " host free MB | restarts |\n|---|---|---|---|---|---|---|---|---|\n")
+                  for shard, samples in sorted(metrics.items()):
+                      def pair(key):
+                          first, last = ends(samples, key)
+                          return "–" if first is None else f"{first} → {last}"
+                      restarts = sum(1 for m in samples if m.get("restarted"))
+                      out.write(f"| {shard} | {pair('shot_s')} | {pair('heap_mb')} | "
+                                f"{pair('pages')} | {pair('ready_ms')} | {pair('list_ms')} | "
+                                f"{pair('runner_rss_mb')} | {pair('host_free_mb')} | "
+                                f"{restarts} |\n")
+              if soak is not None:
+                  v = soak["verdict"]
+                  out.write(f"\n#### SPA soak\n\n{soak['changes']} route changes in one tab; "
+                            f"heap after GC {v['heap_growth_mb']} MB from round "
+                            f"{v['baseline_round']}, DOM nodes {v['nodes_growth']}, listeners "
+                            f"{v['listeners_growth']}; leak suspected: "
+                            f"**{'yes' if v['leak_suspected'] else 'no'}**.\n")
               # Never a quiet green (the coordinator, 2026-12-16): each shot that passed its 60 s
               # deadline is named here and as a warning, for the daily scheduled-run check.
               if timed_out:
@@ -242,6 +297,10 @@ jobs:
                                 f"{s['theme']} | {s['lang']} | {s['width']} |\n")
           for s in timed_out:
               print(f"::warning title=Visual matrix shot timed out::{s['file']}")
+          for line in slower:
+              print(f"::warning title=API answer time grew::{line}")
+          if soak is not None and soak["verdict"]["leak_suspected"]:
+              print("::warning title=SPA soak::the heap after GC kept growing (soak.json)")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"missing={' '.join(str(n) for n in missing)}\n")
               out.write(f"shots={len(shots)}\n")
