@@ -141,6 +141,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/assets/loans` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/loans` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/loans/{loan_id}/returns` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| GET | `/api/v1/assets/lookup` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/merge-preview` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/merges` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | GET | `/api/v1/assets/mine` | signed_in | - | `assets` (module) |

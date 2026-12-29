@@ -65,7 +65,7 @@ from app.modules.assets.service.assets import (
     _refuse,
     _require,
     _tenant,
-    _visible,
+    asset_by_code,
     staff_rows,
     update_asset,
 )
@@ -842,33 +842,6 @@ async def mark_item(  # noqa: PLR0913 - the item, its version, what was found an
     return item
 
 
-async def _asset_by_code(session: AsyncSession, subject: Subject, code: str) -> Asset:
-    """The asset a scanned code names: its link, ID, tag, serial or barcode (ignoring case)."""
-    text = code.strip()
-    candidate = text.rstrip("/").rsplit("/", 1)[-1]
-    try:
-        asset_id: uuid.UUID | None = uuid.UUID(candidate)
-    except ValueError:
-        asset_id = None
-    if asset_id is None:
-        lowered = text.lower()
-        asset_id = await session.scalar(
-            select(Asset.id)
-            .where(
-                Asset.deleted_at.is_(None),
-                or_(
-                    func.lower(Asset.tag) == lowered,
-                    func.lower(Asset.serial_number) == lowered,
-                    func.lower(Asset.barcode) == lowered,
-                ),
-            )
-            .limit(1)
-        )
-    if asset_id is None:
-        raise NotFound(code="asset_not_found")
-    return await _visible(session, subject, asset_id)
-
-
 async def scan_mark(  # noqa: PLR0913 - the audit, the code and where it was seen
     session: AsyncSession,
     subject: Subject,
@@ -882,7 +855,7 @@ async def scan_mark(  # noqa: PLR0913 - the audit, the code and where it was see
     """Mark the scanned asset: its expected item, or a new unexpected one (the auditor sees it)."""
     audit = await _running_for_auditor(session, subject, audit_id)
     site = await _seen_site(session, seen_site_id)
-    asset = await _asset_by_code(session, subject, code)
+    asset = await asset_by_code(session, subject, code)
     item = await session.scalar(
         select(AssetAuditItem)
         .where(AssetAuditItem.audit_id == audit.id, AssetAuditItem.asset_id == asset.id)

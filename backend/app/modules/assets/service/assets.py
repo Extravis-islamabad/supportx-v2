@@ -780,6 +780,77 @@ async def _visible(
     return row
 
 
+# --- finding an asset by a scanned code (BID-033) ---------------------------------------------
+
+CODE_MATCHES_MAX = 20  # a scan naming more than this many assets lists the first 20
+
+
+def _linked_id(code: str) -> uuid.UUID | None:
+    """The asset ID a label's link or a bare ID carries, else None."""
+    candidate = code.rstrip("/").rsplit("/", 1)[-1]
+    try:
+        return uuid.UUID(candidate)
+    except ValueError:
+        return None
+
+
+async def assets_by_code(
+    session: AsyncSession, subject: Subject, code: str, *, limit: int = CODE_MATCHES_MAX
+) -> list[Asset]:
+    """The assets a scanned code names, among those the subject may see (BID-033; lane A's rule).
+
+    1. A label's link or an ID: that asset, if visible.
+    2. Else an exact tag (unique per tenant; what labels print), ignoring case: it wins outright.
+    3. Else serial or barcode, ignoring case: every visible match (up to `limit`), by tag. The
+       scope is inside the query, so an asset the subject can't see never hides, joins or
+       outnumbers a visible one.
+
+    None found and "found but not visible" are the same 404 `asset_not_found` (never "exists").
+    """
+    _require(subject, VIEW)
+    text = code.strip()
+    if not text:
+        raise NotFound(code="asset_not_found")
+    linked = _linked_id(text)
+    if linked is not None:
+        return [await _visible(session, subject, linked)]
+    lowered = text.lower()
+    visible = and_(Asset.deleted_at.is_(None), asset_scope(subject))
+    tagged = await session.scalar(
+        select(Asset).where(visible, func.lower(Asset.tag) == lowered).limit(1)
+    )
+    if tagged is not None:
+        return [tagged]
+    found = list(
+        await session.scalars(
+            select(Asset)
+            .where(
+                visible,
+                or_(
+                    func.lower(Asset.serial_number) == lowered, func.lower(Asset.barcode) == lowered
+                ),
+            )
+            .order_by(Asset.tag, Asset.id)
+            .limit(limit)
+        )
+    )
+    if not found:
+        raise NotFound(code="asset_not_found")
+    return found
+
+
+async def asset_by_code(session: AsyncSession, subject: Subject, code: str) -> Asset:
+    """The one asset a scanned code names (the audit's scan box): 409 when it names several.
+
+    `asset_code_ambiguous`: two visible assets share the serial or barcode; the auditor marks
+    the right one by hand rather than the scan picking one for them.
+    """
+    found = await assets_by_code(session, subject, code, limit=2)
+    if len(found) > 1:
+        raise Conflict(code="asset_code_ambiguous")
+    return found[0]
+
+
 async def writable(
     session: AsyncSession, subject: Subject, asset_id: uuid.UUID
 ) -> tuple[Asset, bool]:

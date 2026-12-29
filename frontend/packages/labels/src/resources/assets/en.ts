@@ -966,6 +966,14 @@ export const en = {
   'assets.rules.site_help': 'Leave empty for every site.',
   'assets.rules.title': 'Minimum stock',
   'assets.rules.type_needed': 'Choose the product type.',
+  'assets.scan.camera_hint':
+    "The camera works on a secure (https) address. If it can't start, type the code or use a handheld scanner.",
+  'assets.scan.field': 'Tag, serial number or barcode',
+  'assets.scan.help':
+    "Scan an asset's label with the camera or a handheld scanner, or type its tag, serial number or barcode and press Enter.",
+  'assets.scan.title': 'Find by scan',
+  'assets.scan.which_one': '1 asset has this code. Which one?',
+  'assets.scan.which_other': '{{count}} assets have this code. Which one?',
   'assets.scans.changes': 'What changed',
   'assets.scans.no_changes': 'Nothing changed',
   'assets.scans.none': 'No scans yet.',

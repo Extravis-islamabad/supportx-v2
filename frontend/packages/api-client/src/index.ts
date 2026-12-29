@@ -1557,6 +1557,8 @@ export {
   useAssetTypeCounts,
   useVendorChange,
   useVendors,
+  useAssetLookup,
+  type AssetCodeMatch,
   type AssetHistoryEntry,
   type AssetHistoryFilters,
   type AssetHistorySource,

@@ -1031,6 +1031,18 @@ export const ar: LabelResource = {
   'assets.rules.site_help': 'اتركه فارغًا لكل المواقع.',
   'assets.rules.title': 'الحد الأدنى للمخزون',
   'assets.rules.type_needed': 'اختر نوع المنتج.',
+  'assets.scan.camera_hint':
+    'تعمل الكاميرا على عنوان آمن (https). إن لم تبدأ، اكتب الرمز أو استخدم ماسحًا يدويًا.',
+  'assets.scan.field': 'الرمز أو الرقم التسلسلي أو الباركود',
+  'assets.scan.help':
+    'امسح ملصق الأصل بالكاميرا أو بماسح يدوي، أو اكتب رمزه أو رقمه التسلسلي أو الباركود واضغط Enter.',
+  'assets.scan.title': 'البحث بالمسح',
+  'assets.scan.which_few': '{{count}} أصول تحمل هذا الرمز. أيّها؟',
+  'assets.scan.which_many': '{{count}} أصلًا يحمل هذا الرمز. أيّها؟',
+  'assets.scan.which_one': 'أصل واحد يحمل هذا الرمز. أيّها؟',
+  'assets.scan.which_other': '{{count}} أصل يحمل هذا الرمز. أيّها؟',
+  'assets.scan.which_two': 'أصلان يحملان هذا الرمز. أيّهما؟',
+  'assets.scan.which_zero': 'لا أصول تحمل هذا الرمز.',
   'assets.scans.changes': 'ما تغيّر',
   'assets.scans.no_changes': 'لم يتغير شيء',
   'assets.scans.none': 'لا عمليات مسح بعد.',

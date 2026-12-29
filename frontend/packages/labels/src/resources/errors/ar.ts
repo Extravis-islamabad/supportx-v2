@@ -105,6 +105,7 @@ export const ar: LabelResource = {
   'errors.asset_bulk_empty': 'اختر أصلًا واحدًا على الأقل.',
   'errors.asset_bulk_job_not_found': 'لم يُعثر على هذا التغيير الجماعي.',
   'errors.asset_bulk_too_many': 'اختر {{max}} أصلًا على الأكثر في المرة الواحدة.',
+  'errors.asset_code_ambiguous': 'يحمل أكثر من أصل هذا الرمز. علّم الأصل الصحيح يدويًا.',
   'errors.asset_consumable_batch_tracking_fixed':
     'يُختار التتبع بالدفعات عند إضافة المستهلك ولا يمكن تغييره لاحقًا. أضف المنتج كمستهلك جديد بدلًا من ذلك.',
   'errors.asset_consumable_exists': 'هذا المنتج محفوظ كمستهلك بالفعل.',

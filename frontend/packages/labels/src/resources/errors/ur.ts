@@ -113,6 +113,8 @@ export const ur: LabelResource = {
   'errors.asset_bulk_empty': 'کم از کم ایک اثاثہ منتخب کریں۔',
   'errors.asset_bulk_job_not_found': 'یہ اجتماعی تبدیلی نہیں ملی۔',
   'errors.asset_bulk_too_many': 'ایک بار میں زیادہ سے زیادہ {{max}} اثاثے منتخب کریں۔',
+  'errors.asset_code_ambiguous':
+    'ایک سے زیادہ اثاثوں کا یہی کوڈ ہے۔ درست اثاثے کو ہاتھ سے نشان زد کریں۔',
   'errors.asset_consumable_batch_tracking_fixed':
     'بیچ ٹریکنگ قابلِ صرف شے شامل کرتے وقت طے ہوتی ہے اور بعد میں نہیں بدلتی۔ اس کے بجائے پروڈکٹ کو نئی شے کے طور پر شامل کریں۔',
   'errors.asset_consumable_exists': 'یہ پروڈکٹ پہلے سے قابلِ صرف شے کے طور پر رکھی ہے۔',

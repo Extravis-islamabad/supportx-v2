@@ -1,8 +1,9 @@
-import { AuditOutlined } from '@ant-design/icons';
+import { AuditOutlined, CameraOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   App,
+  Button,
   Flex,
   Form,
   Input,
@@ -46,6 +47,7 @@ import {
   RecordHeader,
   RecordPage,
   RowActions,
+  ScanCamera,
   ToneTag,
   useAccess,
   useAppearance,
@@ -86,10 +88,13 @@ function ScanBox({ audit }: { audit: AssetAudit }) {
   const [code, setCode] = useState('');
   const [site, setSite] = useState<string | null>(audit.site_ids[0] ?? null);
   const [said, setSaid] = useState<{ ok: boolean; text: string }>();
-  const submit = () => {
-    if (code.trim() === '') return;
+  // BID-033: the camera reads codes one after another; each marks as Enter does.
+  const [camera, setCamera] = useState(false);
+  const mark = (raw: string) => {
+    const scanned = raw.trim();
+    if (scanned === '') return;
     scan.mutate(
-      { code: code.trim(), seenSiteId: site, key: crypto.randomUUID() },
+      { code: scanned, seenSiteId: site, key: crypto.randomUUID() },
       {
         onSuccess: (item) => {
           setCode('');
@@ -106,6 +111,9 @@ function ScanBox({ audit }: { audit: AssetAudit }) {
         },
       },
     );
+  };
+  const submit = () => {
+    mark(code);
   };
   return (
     <Flex vertical gap={8} data-testid="audit-scan">
@@ -127,6 +135,15 @@ function ScanBox({ audit }: { audit: AssetAudit }) {
             data-testid="audit-scan-code"
           />
         </Form.Item>
+        <Button
+          icon={<CameraOutlined />}
+          aria-label={t('scan.camera')}
+          aria-expanded={camera}
+          onClick={() => {
+            setCamera((open) => !open);
+          }}
+          data-testid="audit-scan-camera"
+        />
         <Form.Item label={t('assets.audits.seen_at')} style={{ margin: 0, minWidth: 200 }}>
           <SitePicker
             value={site}
@@ -147,6 +164,13 @@ function ScanBox({ audit }: { audit: AssetAudit }) {
           {t('assets.audits.mark_scanned')}
         </WriteButton>
       </Flex>
+      <ScanCamera
+        open={camera}
+        onCode={mark}
+        onClose={() => {
+          setCamera(false);
+        }}
+      />
       {said !== undefined && (
         <Alert
           type={said.ok ? 'success' : 'error'}

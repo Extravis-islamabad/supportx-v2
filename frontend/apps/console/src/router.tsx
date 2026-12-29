@@ -145,6 +145,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // BID-033: find an asset by scanning its label or typing its code.
+            path: 'scan',
+            lazy: async () => ({
+              Component: (await import('./pages/assets/AssetScanPage')).AssetScanPage,
+            }),
+          },
+          {
             // WP-054 S1 (REQ-CON-001..005, 012): contracts, a new one, and one contract.
             path: 'contracts',
             lazy: async () => ({

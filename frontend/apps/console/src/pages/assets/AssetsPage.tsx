@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ApartmentOutlined } from '@ant-design/icons';
+import { ApartmentOutlined, ScanOutlined } from '@ant-design/icons';
 import { App, Button, Flex, Grid, Input, Select, Table, Typography } from 'antd';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -689,6 +689,21 @@ export function AssetsPage() {
             <HeaderActions
               testId="assets-header-actions"
               buttons={[
+                {
+                  // BID-033: find one by scanning its label (a phone's camera or a scanner).
+                  key: 'scan',
+                  node: (
+                    <Button
+                      icon={<ScanOutlined />}
+                      onClick={() => {
+                        void navigate('/assets/scan');
+                      }}
+                      data-testid="assets-find-by-scan"
+                    >
+                      {t('assets.scan.title')}
+                    </Button>
+                  ),
+                },
                 {
                   key: 'export',
                   node: <AssetListExport filter={exportFilter} title={t('nav.assets')} />,

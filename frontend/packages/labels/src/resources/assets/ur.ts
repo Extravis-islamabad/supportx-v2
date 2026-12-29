@@ -970,6 +970,14 @@ export const ur: LabelResource = {
   'assets.rules.site_help': 'ہر سائٹ کے لیے خالی چھوڑیں۔',
   'assets.rules.title': 'کم از کم اسٹاک',
   'assets.rules.type_needed': 'پروڈکٹ کی قسم منتخب کریں۔',
+  'assets.scan.camera_hint':
+    'کیمرا محفوظ (https) پتے پر چلتا ہے۔ اگر شروع نہ ہو تو کوڈ لکھیں یا ہینڈ ہیلڈ اسکینر استعمال کریں۔',
+  'assets.scan.field': 'ٹیگ، سیریل نمبر یا بارکوڈ',
+  'assets.scan.help':
+    'اثاثے کا لیبل کیمرے یا ہینڈ ہیلڈ اسکینر سے اسکین کریں، یا اس کا ٹیگ، سیریل نمبر یا بارکوڈ لکھ کر Enter دبائیں۔',
+  'assets.scan.title': 'اسکین سے تلاش',
+  'assets.scan.which_one': '1 اثاثے کا یہ کوڈ ہے۔ کون سا؟',
+  'assets.scan.which_other': '{{count}} اثاثوں کا یہ کوڈ ہے۔ کون سا؟',
   'assets.scans.changes': 'کیا بدلا',
   'assets.scans.no_changes': 'کچھ نہیں بدلا',
   'assets.scans.none': 'ابھی کوئی اسکین نہیں۔',

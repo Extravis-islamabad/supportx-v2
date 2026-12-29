@@ -113,6 +113,7 @@ export const en = {
   'errors.asset_bulk_empty': 'Choose at least one asset.',
   'errors.asset_bulk_job_not_found': 'This bulk change was not found.',
   'errors.asset_bulk_too_many': 'Choose at most {{max}} assets at once.',
+  'errors.asset_code_ambiguous': 'More than one asset has this code. Mark the right one by hand.',
   'errors.asset_consumable_batch_tracking_fixed':
     'Batch tracking is chosen when a consumable is added and cannot be switched later. Add the product again as a new consumable instead.',
   'errors.asset_consumable_exists': 'This product is already kept as a consumable.',

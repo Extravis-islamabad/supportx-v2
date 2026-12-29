@@ -168,6 +168,24 @@ describe('asset audits (REQ-AST-042, 043)', () => {
     expect(sent?.body).toMatchObject({ name: 'Q4 count', kind: 'technician', site_ids: [] });
   });
 
+  it('the scan box opens the camera beside the code field (BID-033)', async () => {
+    window.history.pushState({}, '', `/assets/audits/${audit.id}`);
+    const fake = api(['technician']);
+    restore = fake.restore;
+    render(<App />);
+    const camera = await screen.findByTestId('audit-scan-camera');
+    expect(camera.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(camera);
+    expect(camera.getAttribute('aria-expanded')).toBe('true');
+    // No camera here (a test page has none): it says so, and typing stays the way in.
+    expect(
+      await screen.findByText(
+        'The camera needs a secure connection this device trusts. Type the tag instead.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId('audit-scan-code')).toBeTruthy();
+  });
+
   it('an auditor marks by scanning and sees the progress move live (043 AC3)', async () => {
     const realtime = scriptedRealtime();
     setDefaultClientFactory(realtime.factory);

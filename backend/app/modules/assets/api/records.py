@@ -492,6 +492,37 @@ async def type_counts(
     )
 
 
+class AssetCodeMatchOut(BaseModel):
+    """An asset a scanned code names: enough to open it or pick it from a short list."""
+
+    id: uuid.UUID
+    tag: str | None
+    name: str
+
+
+CODE_MAX = 500  # a label's link with room to spare; a tag, serial or barcode is far shorter
+
+
+@router.get(
+    "/lookup",
+    summary="The assets a scanned code names",
+    responses={404: {"model": ProblemDetail, "description": "asset_not_found"}},
+)
+async def lookup_asset(
+    session: TenantSession,
+    subject: View,
+    code: Annotated[str, Query(min_length=1, max_length=CODE_MAX)],
+) -> list[AssetCodeMatchOut]:
+    """BID-033: a label's link or ID, else a tag, else a serial or barcode (ignoring case).
+
+    One asset for a link, an ID or a tag; for a serial or barcode every visible match (up to
+    20, by tag), so the screen asks which when several share it. Only assets you may see; none
+    and "not yours to see" are the same 404 `asset_not_found`. Read only: no audit entry.
+    """
+    found = await service.assets_by_code(session, subject, code)
+    return [AssetCodeMatchOut(id=a.id, tag=a.tag, name=a.name) for a in found]
+
+
 @router.post(
     "",
     summary="Add an asset",

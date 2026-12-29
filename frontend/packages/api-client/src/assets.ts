@@ -872,6 +872,20 @@ export function useAssetActions() {
   return { move, copy, bulkMove, dispose };
 }
 
+export type AssetCodeMatch = S['AssetCodeMatchOut'];
+
+/**
+ * The assets a scanned code names (BID-033): a label's link or ID, a tag, else a serial or
+ * barcode (every visible match, so the screen can ask which). Asked once per scan, never cached.
+ */
+export function useAssetLookup() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (code: string) =>
+      call(api.GET('/api/v1/assets/lookup', { params: { query: { code } } })),
+  });
+}
+
 /** Vendors by name (`activeOnly`: what new records may pick, REQ-PUR-001 AC2). */
 export function useVendors(activeOnly = false, enabled = true) {
   return useInfiniteQuery({
