@@ -295,3 +295,23 @@ async def test_digits_are_western_unless_the_person_chooses_arabic_indic(bff: Bf
     assert (await patch({"urdu_script": "nastaliq"})).status_code == 200
     assert (await bff.me()).json()["user"]["urdu_script"] == "nastaliq"
     assert (await patch({"urdu_script": "kufi"})).status_code == 422
+
+
+async def test_the_session_carries_the_profile_s_job_title_for_the_top_bar(bff: Bff) -> None:  # noqa: F811
+    """QA-BID-006 (Haider: H1): /auth/me names the person's job as their profile has it.
+
+    Trimmed; none or blank reads as null, so the header falls back to the role.
+    """
+    admin = bff.user("a", email="jobtitle@demo.test", locale="en", roles=("tenant_admin",))
+    await bff.login(admin)
+    me = (await bff.me()).json()["user"]
+    assert me["job_title"] is None
+    conn = await asyncpg.connect(bff.db.admin_url)
+    try:
+        for stored, shown in (("  Finance controller ", "Finance controller"), ("   ", None)):
+            await conn.execute(
+                "UPDATE users SET job_title = $1 WHERE id = $2", stored, uuid.UUID(me["id"])
+            )
+            assert (await bff.me()).json()["user"]["job_title"] == shown
+    finally:
+        await conn.close()

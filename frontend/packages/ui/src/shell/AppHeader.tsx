@@ -168,7 +168,11 @@ export function AppHeader({
           label: (
             <Flex vertical style={{ lineHeight: 1.3 }} data-testid="user-menu-who">
               <Typography.Text strong>{session.user.display_name}</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text
+                type="secondary"
+                style={{ fontSize: 12, maxWidth: 240 }}
+                ellipsis={{ tooltip: roleText ?? headerRole(t, session.user) }}
+              >
                 {roleText ?? headerRole(t, session.user)}
               </Typography.Text>
             </Flex>
@@ -372,9 +376,11 @@ export function AppHeader({
                   <Typography.Text strong data-testid="user-name">
                     {session.user.display_name}
                   </Typography.Text>
+                  {/* A long job title ends in "…" with the whole of it on hover (QA-BID-006). */}
                   <Typography.Text
                     type="secondary"
-                    style={{ fontSize: 12 }}
+                    style={{ fontSize: 12, maxWidth: 200 }}
+                    ellipsis={{ tooltip: roleText ?? headerRole(t, session.user) }}
                     data-testid="user-role"
                   >
                     {roleText ?? headerRole(t, session.user)}
