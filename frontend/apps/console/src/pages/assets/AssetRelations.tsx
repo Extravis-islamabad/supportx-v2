@@ -35,6 +35,7 @@ import {
   EmptyText,
   lengthLimit,
   reportError,
+  useAccess,
   useAppearance,
   useDateTime,
   useLabel,
@@ -66,8 +67,13 @@ function PersonName({ id }: { id: string }) {
   return <bdi dir="auto">{user.data?.display_name ?? t('audit.ui.erased_person')}</bdi>;
 }
 
+/**
+ * A department's name, read from the department list. Without `departments.view` (a
+ * storekeeper, QA-BID-002) the list is never asked for, so no refusal shows; the name stays
+ * empty, as an unknown department's does.
+ */
 export function DepartmentName({ id }: { id: string }) {
-  const departments = useStructure('departments');
+  const departments = useStructure('departments', useAccess().can('departments.view'), true);
   const found = (departments.data ?? []).find((d) => d.id === id) as { name?: string } | undefined;
   return <bdi dir="auto">{found?.name ?? ''}</bdi>;
 }

@@ -522,3 +522,21 @@ async def test_taking_back_may_send_it_to_repair_as_the_persons_own_move(world: 
     # Nobody holds it now: nothing to take back, refused rather than a 200 that moves nothing.
     again = await take_back({"then_state_id": states["in_stock"]}, done.json()["version"])
     assert field_codes(again) == {"then_state_id": "asset_not_held"}
+
+
+async def test_the_list_page_names_its_rows_departments(world: World) -> None:
+    """QA-BID-002: seeing assets doesn't include the department list, so the page names them."""
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    asset = await _asset(world, f"Department named {tag}")
+    dept = await world.call(
+        "POST", "/organization/departments", a, a.admin, json={"name": f"Stores {tag}"}
+    )
+    assert dept.status_code == 201, dept.text
+    held = await _hold(world, asset, "department", dept.json()["id"])
+    assert held.status_code == 200, held.text
+    listed = await world.call("GET", f"{BASE}?search=Department+named+{tag}", a, a.tech_a)
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    assert [row["id"] for row in body["items"]] == [asset["id"]]
+    assert body["departments"] == {dept.json()["id"]: f"Stores {tag}"}

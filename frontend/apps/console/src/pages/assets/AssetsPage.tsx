@@ -198,7 +198,10 @@ export function AssetsPage() {
     () => new Map((counts.data?.types ?? []).map((c) => [c.product_type_id, c.count])),
     [counts.data],
   );
-  const departments = useStructure('departments', allowed, true);
+  // QA-BID-002: seeing assets doesn't include the department list (403 for a storekeeper). The
+  // page brings its rows' department names; the live list (renames show at once) only for
+  // those who may read it.
+  const departments = useStructure('departments', allowed && access.can('departments.view'), true);
   const siteName = useSiteNames();
   const types = useAssetProductTypes(allowed);
   const states = useAssetStates(allowed);
@@ -332,13 +335,15 @@ export function AssetsPage() {
   const endSide: 'right' | undefined = narrow ? undefined : 'right';
   if (!allowed) return <NoAccess titleKey="nav.assets" />;
   const page = list.data?.pages;
-  const nameIn = (pick: 'people' | 'parents' | 'products', id: string | null | undefined) =>
-    id == null ? '' : (page?.map((p) => p[pick]?.[id]).find((n) => n !== undefined) ?? '');
+  const nameIn = (
+    pick: 'people' | 'parents' | 'products' | 'departments',
+    id: string | null | undefined,
+  ) => (id == null ? '' : (page?.map((p) => p[pick]?.[id]).find((n) => n !== undefined) ?? ''));
   const departmentName = (id: string | null | undefined) =>
     id == null
       ? ''
       : (((departments.data ?? []).find((d) => d.id === id) as { name?: string } | undefined)
-          ?.name ?? '');
+          ?.name ?? nameIn('departments', id));
   // The list as filtered now, as the list API's filter: what "save as a view" keeps.
   const currentFilter = (): Record<string, unknown> | null => {
     // The saved view's own filter stays in: a search or a tree node narrows the view, never
