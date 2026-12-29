@@ -226,9 +226,17 @@ async def test_the_charged_department_is_named_only_with_the_charge(world: World
         assert seen.json()["charge_department_name"] == f"Charged {tag}"
         for reader in (a.tech_a, a.tech_b):  # no view_costs; the approver
             got = await world.call("GET", f"{SR}/{record['id']}", a, reader)
-            if got.status_code == 200:
-                assert got.json()["charge_department_id"] is None
-                assert got.json()["charge_department_name"] is None
+            assert got.status_code == 200, got.text
+            assert got.json()["charge_department_id"] is None
+            assert got.json()["charge_department_name"] is None
+        # A removed department keeps its name: the request was charged to it (lane B).
+        await world.sql(
+            "UPDATE departments SET deleted_at = now() WHERE tenant_id = $1 AND id = $2",
+            a.tenant,
+            uuid.UUID(department["id"]),
+        )
+        kept = await world.call("GET", f"{SR}/{record['id']}", a, a.admin)
+        assert kept.json()["charge_department_name"] == f"Charged {tag}"
     finally:
         await world.sql(
             "UPDATE users SET department_id = NULL WHERE tenant_id = $1 AND id = $2",

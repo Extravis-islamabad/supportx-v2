@@ -896,7 +896,8 @@ class WorkItemOut(BaseModel):
         default=None,
         description=(
             "Service requests: the charged department's name, read live; withheld with the ID"
-            " (view_costs), null if it was removed. No `departments.view` needed."
+            " (view_costs). A removed department keeps its name; null only for an unknown ID."
+            " No `departments.view` needed."
         ),
     )
     charge_cost_centre: str | None = None

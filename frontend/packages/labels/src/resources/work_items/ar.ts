@@ -3645,6 +3645,7 @@ export const ar: LabelResource = {
   'work_item.field.channel': 'القناة',
   'work_item.field.charge_cost_centre': 'مركز التكلفة المحمَّل',
   'work_item.field.charge_department_id': 'القسم المحمَّل',
+  'work_item.field.charge_department_name': 'اسم القسم المحمَّل',
   'work_item.field.charged_amount': 'المبلغ المحمَّل',
   'work_item.field.charged_at': 'تاريخ التحميل',
   'work_item.field.closed_at': 'وقت الإغلاق',

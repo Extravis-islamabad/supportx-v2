@@ -370,7 +370,8 @@ class WorkItemView:
     # Custom keys whose sealed value did not open (shown "unreadable", ADR-050), never empty.
     unreadable: frozenset[str] = frozenset()
     # Service requests: the charged department's name, read live (QA-BID-002 follow-up), so a
-    # reader without `departments.view` sees it; None whenever the charge-back is withheld.
+    # reader without `departments.view` sees it; None whenever the charge-back is withheld. A
+    # removed department keeps its name; None only for an unknown ID.
     charge_department_name: str | None = None
 
 
@@ -747,7 +748,8 @@ async def _charge_department_name(
 ) -> str | None:
     """The charged department's name, unless the charge-back or its ID is withheld (D-184).
 
-    Read live through the organization's public names (rule 5e); a removed department: None.
+    Read live through the organization's public names (rule 5e). A removed department keeps
+    its name (the request was charged to it); None only for an unknown ID.
     """
     department = record.charge_department_id
     if department is None or withheld & {"charge_department_id", "charge_department_name"}:

@@ -767,7 +767,7 @@ class AssetBookingOut(BaseModel):
     borrower_id: uuid.UUID
     department_id: uuid.UUID | None
     department_name: str | None = Field(
-        default=None, description="That department's name, read live; null if it was removed."
+        default=None, description="That department's name, read live; a removed one keeps its name."
     )
     starts_at: datetime
     ends_at: datetime

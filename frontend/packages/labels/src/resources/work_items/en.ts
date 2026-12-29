@@ -3289,6 +3289,7 @@ export const en = {
   'work_item.field.channel': 'Channel',
   'work_item.field.charge_cost_centre': 'Charged cost centre',
   'work_item.field.charge_department_id': 'Charged department',
+  'work_item.field.charge_department_name': 'Charged department name',
   'work_item.field.charged_amount': 'Charged amount',
   'work_item.field.charged_at': 'Charged on',
   'work_item.field.closed_at': 'Closed at',

@@ -70,7 +70,7 @@ function PersonName({ id }: { id: string }) {
 /**
  * A department's name: the live department list's (renames show at once) for those with
  * `departments.view`, else `name`, the one the record brings (a storekeeper, QA-BID-002: the
- * list is never asked for, so no refusal shows). Empty for a removed department, never its ID.
+ * list is never asked for, so no refusal shows). Empty for an unknown department, never its ID.
  */
 export function DepartmentName({ id, name }: { id: string; name?: string | null }) {
   const departments = useStructure('departments', useAccess().can('departments.view'), true);

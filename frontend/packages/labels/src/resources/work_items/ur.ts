@@ -3302,6 +3302,7 @@ export const ur: LabelResource = {
   'work_item.field.channel': 'ذریعہ',
   'work_item.field.charge_cost_centre': 'جس لاگت مرکز سے وصول کیا گیا',
   'work_item.field.charge_department_id': 'جس شعبے سے وصول کیا گیا',
+  'work_item.field.charge_department_name': 'جس شعبے سے وصول کیا گیا، اس کا نام',
   'work_item.field.charged_amount': 'وصول شدہ رقم',
   'work_item.field.charged_at': 'وصولی کی تاریخ',
   'work_item.field.closed_at': 'بندش کا وقت',

@@ -1279,7 +1279,7 @@ class LoanOut(BaseModel):
     borrower_id: uuid.UUID
     department_id: uuid.UUID | None = None
     department_name: str | None = Field(
-        default=None, description="That department's name, read live; null if it was removed."
+        default=None, description="That department's name, read live; a removed one keeps its name."
     )
     site_id: uuid.UUID | None = None
     booking_id: uuid.UUID | None = Field(default=None, description="The booking handed over.")

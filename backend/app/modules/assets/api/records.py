@@ -119,7 +119,7 @@ class AssetOut(BaseModel):
         default=None,
         description=(
             "That department's name, read live; seeing the asset is enough (no "
-            "`departments.view`). Null when it holds none or was removed."
+            "`departments.view`). A removed department keeps its name; null when it holds none."
         ),
     )
     parent_asset_id: uuid.UUID | None = Field(default=None, description="Fitted to this asset.")
