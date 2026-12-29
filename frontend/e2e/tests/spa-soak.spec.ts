@@ -33,6 +33,18 @@ interface Round {
   sample: Sample;
 }
 
+/**
+ * A route as it is written down: each record's ID replaced by its kind (`/incidents/:incident`).
+ * The repo and its CI artifacts are public, so soak.json and the log carry numbers and route
+ * names only, never a record's ID or anything read from a page.
+ */
+function named(path: string, r: Record<string, string | undefined>): string {
+  return Object.entries(r).reduce(
+    (out, [kind, id]) => (id === undefined || id === '' ? out : out.split(id).join(`:${kind}`)),
+    path,
+  );
+}
+
 /** Some records to open, read through the API (nothing is created). */
 async function records(page: Page): Promise<Record<string, string | undefined>> {
   const first = async (url: string, key: 'id' | 'ref' = 'id') => {
@@ -131,7 +143,8 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
   expect(SHOWCASE_PASSWORD, 'SUPPORTX_SHOWCASE_PASSWORD').not.toBe('');
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, 'admin@showcase.test', SHOWCASE_PASSWORD, '/');
-  const routes = round(await records(page));
+  const ids = await records(page);
+  const routes = round(ids);
   // A mark on this document: still there at the end proves no change reloaded the page.
   await page.evaluate(() => {
     (window as { soakMark?: boolean }).soakMark = true;
@@ -154,7 +167,7 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
       JSON.stringify(
         {
           done,
-          routes,
+          routes: routes.map((path) => named(path, ids)),
           rounds_planned: ROUNDS,
           changes,
           failed,
@@ -193,8 +206,9 @@ test('SPA soak: one console tab, the same rounds of route changes, heap after GC
         change_ms.push(await go(page, path));
       } catch (error) {
         // A screen that breaks is a finding; the soak goes on.
+        // The route's name and the error's kind only (its message can name the page's URL).
         failed.push(
-          `${String(n)} ${path}: ${error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error)}`,
+          `round ${String(n)} ${named(path, ids)}: ${error instanceof Error ? error.name : 'error'}`,
         );
       }
       changes += 1;
