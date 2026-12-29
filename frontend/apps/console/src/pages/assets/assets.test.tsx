@@ -93,6 +93,7 @@ const vendor: Vendor = {
   kind: 'external',
   owner_id: null,
   category_ids: [],
+  bank_details_allowed: false,
   updated_at: '2026-11-05T00:00:00Z',
   version: 1,
 };

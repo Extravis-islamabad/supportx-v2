@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Flex, Result, Table, Typography } from 'antd';
-import { useMemo } from 'react';
+import { Button, Card, Flex, Modal, Result, Table, Typography } from 'antd';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
   queryKeys,
   useAssetRecords,
   useContracts,
+  useRevealVendorIban,
   useVendor,
   useVendorCategories,
   type AssetRecord,
@@ -20,6 +21,7 @@ import {
   PropertyList,
   RecordHeader,
   RecordPage,
+  reportError,
   ToneTag,
   useAccess,
   useAppearance,
@@ -156,7 +158,6 @@ export function VendorPage() {
                       ['phone', v.phone],
                       ['website', v.website],
                       ['currency', v.currency],
-                      ['address', v.address],
                     ] as const
                   ).map(([key, value]) => ({
                     key,
@@ -167,6 +168,57 @@ export function VendorPage() {
                 />
               ),
             },
+            {
+              // Item 34 S3 (D-256): tax numbers and payment terms.
+              key: 'tax',
+              title: t('vendor.section.tax_payment'),
+              children: (
+                <PropertyList
+                  items={[
+                    ltrItem('ntn', t('vendor.field.ntn'), v.ntn),
+                    ltrItem(
+                      'sales_tax_number',
+                      t('vendor.field.sales_tax_number'),
+                      v.sales_tax_number,
+                    ),
+                    {
+                      key: 'payment_terms',
+                      label: t('vendor.field.payment_terms_days'),
+                      content:
+                        v.payment_terms_days === null ||
+                        v.payment_terms_days === undefined ? null : (
+                          <span data-testid="vendor-terms-value">
+                            {v.payment_terms_days === 0
+                              ? t('vendor.terms.on_receipt')
+                              : t('vendor.terms.days', { count: v.payment_terms_days })}
+                            {v.payment_terms_note ? (
+                              <>
+                                {' · '}
+                                <bdi dir="auto">{v.payment_terms_note}</bdi>
+                              </>
+                            ) : null}
+                          </span>
+                        ),
+                      filled: v.payment_terms_days !== null && v.payment_terms_days !== undefined,
+                    },
+                  ]}
+                />
+              ),
+            },
+            {
+              key: 'address',
+              title: t('vendor.section.address'),
+              children: <VendorAddress vendor={v} />,
+            },
+            ...(v.bank_details_allowed
+              ? [
+                  {
+                    key: 'bank',
+                    title: t('vendor.section.bank'),
+                    children: <VendorBank vendor={v} />,
+                  },
+                ]
+              : []),
           ]}
         />
       }
@@ -283,5 +335,136 @@ function VendorAssets({ vendorId }: { vendorId: string }) {
         </Flex>
       )}
     </Card>
+  );
+}
+
+type VendorData = NonNullable<ReturnType<typeof useVendor>['data']>;
+
+const ltrItem = (key: string, label: string, value: string | null | undefined) => ({
+  key,
+  label,
+  content: value ? (
+    <bdi dir="ltr" data-testid={`vendor-${key}-value`}>
+      {value}
+    </bdi>
+  ) : null,
+  filled: Boolean(value),
+});
+
+/** The structured address (item 34 S3); the old free text only when none is entered yet. */
+function VendorAddress({ vendor: v }: { vendor: VendorData }) {
+  const t = useLabel();
+  const lines = [
+    v.address_line1,
+    v.address_line2,
+    [v.postal_code, v.city].filter(Boolean).join(' '),
+    v.region,
+  ].filter((line): line is string => Boolean(line));
+  const structured = lines.length > 0 || Boolean(v.country);
+  return (
+    <PropertyList
+      items={[
+        {
+          key: 'address',
+          label: structured ? t('vendor.field.address') : t('vendor.field.address_before'),
+          content: structured ? (
+            <Flex vertical data-testid="vendor-address-value">
+              {lines.map((line) => (
+                <bdi key={line} dir="auto">
+                  {line}
+                </bdi>
+              ))}
+            </Flex>
+          ) : v.address ? (
+            <bdi dir="auto" data-testid="vendor-address-before">
+              {v.address}
+            </bdi>
+          ) : null,
+          filled: structured || Boolean(v.address),
+        },
+        ltrItem('country', t('vendor.field.country'), v.country),
+      ]}
+    />
+  );
+}
+
+/**
+ * Bank details (D-256): shown only to the bank right (the server leaves them out otherwise),
+ * the IBAN by its last four; Reveal shows it once in a dialog, audited, never cached.
+ */
+function VendorBank({ vendor: v }: { vendor: VendorData }) {
+  const t = useLabel();
+  const reveal = useRevealVendorIban();
+  const [shown, setShown] = useState<string | null>();
+  const last4 = v.bank_iban_last4 ?? null;
+  return (
+    <>
+      <PropertyList
+        items={[
+          {
+            key: 'bank_name',
+            label: t('vendor.field.bank_name'),
+            content: v.bank_name ? <bdi dir="auto">{v.bank_name}</bdi> : null,
+            filled: Boolean(v.bank_name),
+          },
+          {
+            key: 'bank_account_title',
+            label: t('vendor.field.bank_account_title'),
+            content: v.bank_account_title ? <bdi dir="auto">{v.bank_account_title}</bdi> : null,
+            filled: Boolean(v.bank_account_title),
+          },
+          {
+            key: 'bank_iban',
+            label: t('vendor.field.bank_iban'),
+            content:
+              last4 === null ? null : (
+                <Flex gap={8} align="center" wrap>
+                  <bdi dir="ltr" data-testid="vendor-iban-masked">
+                    {`•••• ${last4}`}
+                  </bdi>
+                  <Button
+                    type="link"
+                    size="small"
+                    loading={reveal.isPending}
+                    onClick={() => {
+                      reveal.mutate(v.id, {
+                        onSuccess: (found) => {
+                          setShown(found.iban);
+                        },
+                        onError: reportError,
+                      });
+                    }}
+                    data-testid="vendor-iban-reveal"
+                  >
+                    {t('vendor.iban.reveal')}
+                  </Button>
+                </Flex>
+              ),
+            filled: last4 !== null,
+          },
+        ]}
+      />
+      <Modal
+        open={shown !== undefined}
+        title={t('vendor.iban.revealed_title')}
+        onCancel={() => {
+          setShown(undefined); // the IBAN leaves memory with the dialog
+        }}
+        footer={null}
+        destroyOnHidden
+        data-testid="vendor-iban-revealed"
+      >
+        <Typography.Paragraph type="secondary">
+          {t('vendor.iban.revealed_help')}
+        </Typography.Paragraph>
+        {shown && (
+          <Typography.Paragraph copyable code>
+            <bdi dir="ltr" data-testid="vendor-iban-clear">
+              {shown}
+            </bdi>
+          </Typography.Paragraph>
+        )}
+      </Modal>
+    </>
   );
 }

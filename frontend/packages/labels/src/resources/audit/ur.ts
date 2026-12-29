@@ -758,6 +758,7 @@ export const ur: LabelResource = {
   'audit.action.user.type_changed': 'کسی فرد کی صارف کی قسم تبدیل کی',
   'audit.action.vendor.created': 'وینڈر شامل کیا',
   'audit.action.vendor.deleted': 'وینڈر حذف کیا',
+  'audit.action.vendor.iban_revealed': 'وینڈر کا IBAN ظاہر کیا',
   'audit.action.vendor.updated': 'وینڈر میں تبدیلی کی',
   'audit.action.vendor_category.created': 'وینڈر زمرہ شامل کیا',
   'audit.action.vendor_category.deleted': 'وینڈر زمرہ ہٹایا',

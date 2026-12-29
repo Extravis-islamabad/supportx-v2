@@ -18,6 +18,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -74,6 +75,19 @@ class Vendor(TenantEntity):
         CheckConstraint(_codes("kind", VENDOR_KINDS), name="kind_code"),
         Index("ix_vendors_owner", "tenant_id", "owner_id"),
         Index("ix_vendors_kind", "tenant_id", "kind"),
+        # Item 34 S3 (D-256): terms in whole days, an ISO country, and an IBAN never without
+        # its mask.
+        CheckConstraint(
+            "payment_terms_days IS NULL OR payment_terms_days BETWEEN 0 AND 365",
+            name="payment_terms_days_range",
+        ),
+        CheckConstraint("country IS NULL OR country ~ '^[A-Z]{2}$'", name="country_code"),
+        CheckConstraint(
+            "(bank_iban_sealed IS NULL) = (bank_iban_last4 IS NULL)", name="iban_mask_pair"
+        ),
+        CheckConstraint(
+            "bank_iban_sealed IS NULL OR bank_iban_sealed LIKE 'sx2:%'", name="iban_sealed"
+        ),
     )
 
     name: Mapped[str] = mapped_column(String(200))
@@ -92,6 +106,25 @@ class Vendor(TenantEntity):
     # The vendor manager: a person (organization's, never a foreign key, rule e), who receives
     # the vendor's scorecards (WP-065 B8) and document reminders (S2).
     owner_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Item 34 S3 (D-256): tax numbers, payment terms and a structured address (the old
+    # free-text `address` stays, never parsed).
+    ntn: Mapped[str | None] = mapped_column(String(32))
+    sales_tax_number: Mapped[str | None] = mapped_column(String(32))
+    payment_terms_days: Mapped[int | None] = mapped_column(SmallInteger)
+    payment_terms_note: Mapped[str | None] = mapped_column(String(200))
+    address_line1: Mapped[str | None] = mapped_column(String(200))
+    address_line2: Mapped[str | None] = mapped_column(String(200))
+    city: Mapped[str | None] = mapped_column(String(120))
+    region: Mapped[str | None] = mapped_column(String(120))
+    postal_code: Mapped[str | None] = mapped_column(String(20))
+    country: Mapped[str | None] = mapped_column(String(2))
+    # Bank details: one named policy check decides who sees, changes or reveals them. The IBAN
+    # is sealed (field.procurement.vendor_iban, bound to the vendor); only its last four are
+    # kept in clear, for the mask.
+    bank_name: Mapped[str | None] = mapped_column(String(120))
+    bank_account_title: Mapped[str | None] = mapped_column(String(200))
+    bank_iban_sealed: Mapped[str | None] = mapped_column(Text)
+    bank_iban_last4: Mapped[str | None] = mapped_column(String(4))
 
 
 VENDOR_DOCUMENT_TYPES = (  # domain vendors.DocumentType

@@ -16,12 +16,15 @@ from typing import Any, Protocol
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
 from app.modules.identity_access import Subject, user_names
+from app.modules.procurement.domain.vendor_finance import clean_vendor_details
 from app.modules.procurement.domain.vendors import Problem, clean_vendor
 from app.modules.procurement.events import VendorAction, VendorChanged
 from app.modules.procurement.infra.models import Vendor, VendorCategoryLink
+from app.modules.procurement.service import vendor_bank
 from app.modules.procurement.service import vendor_categories as categories
 from app.modules.procurement.service import vendor_contacts as contacts
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
@@ -214,6 +217,20 @@ def _all_problems(problems: list[Problem], extra: list[FieldError]) -> None:
         raise ValidationFailed(errors=errors)
 
 
+def _cleaned(
+    subject: Subject, values: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any], list[Problem]]:
+    """The vendor's plain fields, its bank fields (403 without the bank right), and problems.
+
+    Item 34 S3: tax numbers, terms and the structured address are plain columns; the bank
+    fields go through `vendor_bank` (sealed IBAN, redacted history).
+    """
+    cleaned, problems = clean_vendor(values)
+    details, found = clean_vendor_details(values)
+    bank, bank_found = vendor_bank.check_bank_details(subject, values)
+    return {**cleaned, **details}, bank, [*problems, *found, *bank_found]
+
+
 def _contact_columns(cleaned: dict[str, Any]) -> dict[str, str | None]:
     """The old contact columns sent, taken out of the vendor's own values.
 
@@ -231,6 +248,7 @@ async def create_vendor(  # noqa: PLR0913 - the values, the categories, the hold
     source: Source,
     category_ids: Sequence[uuid.UUID] | None = None,
     holders: PermissionHolders | None = None,
+    settings: Settings | None = None,
 ) -> Vendor:
     """A new, active vendor (vendors.create, also inline from another form: AC3).
 
@@ -238,7 +256,7 @@ async def create_vendor(  # noqa: PLR0913 - the values, the categories, the hold
     sends none of them.
     """
     _require(subject, CREATE)
-    cleaned, problems = clean_vendor(values)
+    cleaned, bank, problems = _cleaned(subject, values)
     if "name" not in cleaned and not any(p.field == "name" for p in problems):
         problems.append(Problem("name", "required"))
     if "name" in cleaned and await _name_taken(session, cleaned["name"], None):
@@ -264,6 +282,7 @@ async def create_vendor(  # noqa: PLR0913 - the values, the categories, the hold
     if category_ids:
         _, after = await categories.set_categories(session, subject, row.id, category_ids)
         changes.append(Change("categories", None, [str(c) for c in after]))
+    changes += await vendor_bank.apply_bank_details(session, row, bank, settings=settings)
     await _saved(session, subject, row, changes, action="created", source=source)
     if contact:  # still version 1: one save
         await contacts.primary_from_vendor_columns(
@@ -282,6 +301,7 @@ async def update_vendor(  # noqa: PLR0913 - the If-Match, the source, categories
     source: Source,
     category_ids: Sequence[uuid.UUID] | None = None,
     holders: PermissionHolders | None = None,
+    settings: Settings | None = None,
 ) -> Vendor:
     """Change the fields sent (vendors.manage). Making a vendor inactive keeps it on records.
 
@@ -298,7 +318,7 @@ async def update_vendor(  # noqa: PLR0913 - the If-Match, the source, categories
             record_type=RECORD_TYPE,
             record_id=row.id,
         )
-    cleaned, problems = clean_vendor(values)
+    cleaned, bank, problems = _cleaned(subject, values)
     if "name" in cleaned and await _name_taken(session, cleaned["name"], row.id):
         problems.append(Problem("name", "vendor_name_taken"))
     extra = await _extra_problems(
@@ -322,6 +342,7 @@ async def update_vendor(  # noqa: PLR0913 - the If-Match, the source, categories
         before, after = await categories.set_categories(session, subject, row.id, category_ids)
         if before != after:
             changes.append(Change("categories", [str(c) for c in before], [str(c) for c in after]))
+    changes += await vendor_bank.apply_bank_details(session, row, bank, settings=settings)
     if changes:
         await _saved(session, subject, row, changes, action="updated", source=source)
     if contact:

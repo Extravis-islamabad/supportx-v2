@@ -1330,6 +1330,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/vendors/{vendor_id}/bank/reveal` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors/{vendor_id}/contacts` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors/{vendor_id}/contacts` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}/contacts/{contact_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |

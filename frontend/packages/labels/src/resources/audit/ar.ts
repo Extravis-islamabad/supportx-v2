@@ -736,6 +736,7 @@ export const ar: LabelResource = {
   'audit.action.user.type_changed': 'غيّر نوع المستخدم لشخص',
   'audit.action.vendor.created': 'أضاف موردًا',
   'audit.action.vendor.deleted': 'حذف موردًا',
+  'audit.action.vendor.iban_revealed': 'كشف رقم الآيبان لمورد',
   'audit.action.vendor.updated': 'عدّل موردًا',
   'audit.action.vendor_category.created': 'أضاف فئة مورّدين',
   'audit.action.vendor_category.deleted': 'أزال فئة مورّدين',

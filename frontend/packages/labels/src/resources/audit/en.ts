@@ -765,6 +765,7 @@ export const en = {
   'audit.action.user.type_changed': 'Changed a person’s user type',
   'audit.action.vendor.created': 'Added a vendor',
   'audit.action.vendor.deleted': 'Deleted a vendor',
+  'audit.action.vendor.iban_revealed': "Revealed a vendor's IBAN",
   'audit.action.vendor.updated': 'Changed a vendor',
   'audit.action.vendor_category.created': 'Added a vendor category',
   'audit.action.vendor_category.deleted': 'Removed a vendor category',

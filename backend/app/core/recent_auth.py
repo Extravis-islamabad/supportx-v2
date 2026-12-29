@@ -71,6 +71,8 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "POST /api/v1/identity/invitations/{invitation_id}/link",  # hands over a password (SEC-021)
     # WP-065 L2 (REQ-SAM-011): a software licence's keys in clear.
     "POST /api/v1/software/licences/{licence_id}/keys/reveal",
+    # Item 34 S3 (D-256): a vendor's IBAN in clear.
+    "POST /api/v1/procurement/vendors/{vendor_id}/bank/reveal",
     # Who may do what: roles, their permissions and who holds them.
     "POST /api/v1/roles",
     "PATCH /api/v1/roles/{role_id}",

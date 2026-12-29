@@ -1405,12 +1405,15 @@ export const ur: LabelResource = {
   'errors.field.vendor_contact_empty': 'نام، ای میل یا فون نمبر درج کریں۔',
   'errors.field.vendor_document_expires_before_issued':
     'میعاد ختم ہونے کی تاریخ اجرا کی تاریخ سے پہلے ہے۔',
+  'errors.field.vendor_iban_invalid': 'یہ درست IBAN نہیں ہے۔ حروف اور ان کی تعداد چیک کریں۔',
   'errors.field.vendor_inactive': 'یہ وینڈر غیر فعال ہے اور منتخب نہیں ہو سکتا۔',
   'errors.field.vendor_name_taken': 'کسی اور وینڈر کا یہی نام ہے۔',
   'errors.field.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',
   'errors.field.vendor_owner_not_allowed':
     'یہ شخص وینڈر نہیں دیکھ سکتا، اس لیے کسی وینڈر کا منتظم نہیں ہو سکتا۔',
   'errors.field.vendor_support_disabled': 'اس ادارے کے لیے وینڈر سپورٹ بند ہے۔',
+  'errors.field.vendor_tax_number_invalid':
+    'صرف حروف، ہندسے اور ہائفن استعمال کریں، جیسے 1234567-8۔',
   'errors.field.view_filter_not_shareable':
     'یہ منظر ایسے فیلڈ پر فلٹر کرتا ہے جو کچھ لوگ نہیں دیکھ سکتے، اس لیے یہ صرف نجی رہ سکتا ہے۔ اسے شیئر کرنے کے لیے وہ شرط ہٹا دیں۔',
   'errors.field.view_filter_sealed_value':
@@ -2175,6 +2178,8 @@ export const ur: LabelResource = {
   'errors.vendor_contacts_too_many': 'ایک وینڈر کے زیادہ سے زیادہ {{max}} رابطے ہو سکتے ہیں۔',
   'errors.vendor_document_not_found': 'یہ وینڈر دستاویز اب موجود نہیں۔',
   'errors.vendor_documents_too_many': 'ایک وینڈر کی زیادہ سے زیادہ {{max}} دستاویزات ہو سکتی ہیں۔',
+  'errors.vendor_iban_unreadable':
+    'یہ IBAN ابھی پڑھا نہیں جا سکتا۔ بعد میں کوشش کریں یا منتظم سے رابطہ کریں۔',
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',

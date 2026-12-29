@@ -747,6 +747,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("vendor.created", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    # Item 34 S3 (D-256): who saw a vendor's IBAN in clear, never the IBAN.
+    ("vendor.iban_revealed", AuditCategory.SECURITY, "procurement"),
     # Item 34 (VMQA-84 S1): vendor categories and contacts; an erasure is a data action (Q4).
     ("vendor_category.created", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor_category.updated", AuditCategory.CONFIGURATION, "procurement"),

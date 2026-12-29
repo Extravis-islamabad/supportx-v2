@@ -1398,11 +1398,15 @@ export const en = {
   'errors.field.vendor_category_inactive': 'This category is retired and can no longer be chosen.',
   'errors.field.vendor_contact_empty': 'Give a name, an e-mail or a phone number.',
   'errors.field.vendor_document_expires_before_issued': 'The expiry date is before the issue date.',
+  'errors.field.vendor_iban_invalid':
+    "This isn't a valid IBAN. Check the characters and their count.",
   'errors.field.vendor_inactive': "This vendor is inactive and can't be picked.",
   'errors.field.vendor_name_taken': 'Another vendor has this name.',
   'errors.field.vendor_not_found': 'This vendor no longer exists.',
   'errors.field.vendor_owner_not_allowed': 'This person may not see vendors, so cannot manage one.',
   'errors.field.vendor_support_disabled': 'Vendor support is turned off for this organisation.',
+  'errors.field.vendor_tax_number_invalid':
+    'Use letters, digits and hyphens only, such as 1234567-8.',
   'errors.field.view_filter_not_shareable':
     "This view filters on a field some people can't see, so it can only stay private. Remove that condition to share it.",
   'errors.field.view_filter_sealed_value':
@@ -2174,6 +2178,8 @@ export const en = {
   'errors.vendor_contacts_too_many': 'A vendor can have up to {{max}} contacts.',
   'errors.vendor_document_not_found': 'This vendor document no longer exists.',
   'errors.vendor_documents_too_many': 'A vendor can have up to {{max}} documents.',
+  'errors.vendor_iban_unreadable':
+    'This IBAN cannot be read right now. Try again later or contact your administrator.',
   'errors.vendor_in_use': 'Records still name this vendor ({{used}}). Make it inactive instead.',
   'errors.vendor_not_found': 'This vendor no longer exists.',
   'errors.vendor_support_drafts_only':

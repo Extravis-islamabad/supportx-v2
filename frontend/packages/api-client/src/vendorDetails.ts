@@ -231,3 +231,19 @@ export function useVendorDocumentChange(vendorId: string) {
     },
   });
 }
+
+/**
+ * A vendor's IBAN in clear (item 34 S3, D-256): the bank details right only, audited on the
+ * server, and never put in the query cache, so it leaves memory with the dialog that showed it.
+ */
+export function useRevealVendorIban() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (vendorId: string) =>
+      call(
+        api.POST('/api/v1/procurement/vendors/{vendor_id}/bank/reveal', {
+          params: { path: { vendor_id: vendorId } },
+        }),
+      ),
+  });
+}

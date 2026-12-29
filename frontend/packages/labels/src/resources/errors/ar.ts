@@ -1299,12 +1299,14 @@ export const ar: LabelResource = {
   'errors.field.vendor_category_inactive': 'هذه الفئة متوقفة عن الاستخدام ولم يعد ممكنًا اختيارها.',
   'errors.field.vendor_contact_empty': 'أدخل اسمًا أو بريدًا إلكترونيًا أو رقم هاتف.',
   'errors.field.vendor_document_expires_before_issued': 'تاريخ انتهاء الصلاحية قبل تاريخ الإصدار.',
+  'errors.field.vendor_iban_invalid': 'رقم الآيبان غير صالح. تحقق من الأحرف وعددها.',
   'errors.field.vendor_inactive': 'هذا المورد غير نشط ولا يمكن اختياره.',
   'errors.field.vendor_name_taken': 'يوجد مورد آخر بهذا الاسم.',
   'errors.field.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
   'errors.field.vendor_owner_not_allowed':
     'لا يمكن لهذا الشخص رؤية المورّدين، لذا لا يمكنه إدارة مورّد.',
   'errors.field.vendor_support_disabled': 'دعم المورّد متوقف لهذه المؤسسة.',
+  'errors.field.vendor_tax_number_invalid': 'استخدم الأحرف والأرقام والشرطات فقط، مثل 1234567-8.',
   'errors.field.view_filter_not_shareable':
     'يُصفّي هذا العرض حسب حقل لا يستطيع بعض الأشخاص رؤيته، لذا يبقى خاصًا فقط. أزِل هذا الشرط لمشاركته.',
   'errors.field.view_filter_sealed_value':
@@ -2021,6 +2023,8 @@ export const ar: LabelResource = {
   'errors.vendor_contacts_too_many': 'يمكن أن يكون للمورّد {{max}} جهة اتصال على الأكثر.',
   'errors.vendor_document_not_found': 'لم يعد مستند المورّد هذا موجودًا.',
   'errors.vendor_documents_too_many': 'يمكن أن يكون للمورّد {{max}} مستند على الأكثر.',
+  'errors.vendor_iban_unreadable':
+    'لا يمكن قراءة رقم الآيبان هذا الآن. حاول لاحقًا أو تواصل مع المسؤول.',
   'errors.vendor_in_use': 'لا تزال سجلات تذكر هذا المورد ({{used}}). اجعله غير نشط بدلًا من ذلك.',
   'errors.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
   'errors.vendor_support_drafts_only':

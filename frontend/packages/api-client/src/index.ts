@@ -2326,6 +2326,7 @@ export {
   useExpiringVendorDocuments,
   useVendorDocumentChange,
   useVendorDocuments,
+  useRevealVendorIban,
   type ExpiringVendorDocument,
   type VendorDocument,
   type VendorDocumentChange,

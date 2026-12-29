@@ -6,19 +6,30 @@ Reading vendors needs `vendors.view`; adding one `vendors.create`; changing or d
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from app.core.authorization import require_permission
+from app.core.config import Settings
 from app.core.database import TenantSession
-from app.core.errors import ProblemDetail
-from app.modules.audit import audited
+from app.core.errors import ProblemDetail, ServiceUnavailable
+from app.core.recent_auth import RecentAuth
+from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import PolicyService, Subject, get_policy, user_names
+from app.modules.procurement.domain import vendor_finance as finance
 from app.modules.procurement.domain import vendors as rules
 from app.modules.procurement.domain.vendors import VendorKind
 from app.modules.procurement.infra.models import Vendor
+from app.modules.procurement.service import vendor_bank
 from app.modules.procurement.service import vendor_categories as categories
 from app.modules.procurement.service import vendors as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
@@ -50,7 +61,37 @@ VendorsQuery = Annotated[ListQuery, Depends(list_query(service.VENDOR_FIELDS))]
 Policy = Annotated[PolicyService, Depends(get_policy)]
 
 
-class VendorOut(BaseModel):
+def _settings(request: Request) -> Settings:
+    """The running app's settings: the field keys a vendor's IBAN is sealed with (ADR-050)."""
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+AppSettings = Annotated[Settings, Depends(_settings)]
+
+
+_BANK_NOTE = "Absent without the bank details right (D-256)."
+BANK_OUT = frozenset({"bank_name", "bank_account_title", "bank_iban_last4"})
+
+
+class _Withholding(BaseModel):
+    """Leaves the bank fields out entirely for a reader without the right: absent, never null.
+
+    As po_routes' money fields (D-164): unannotated serializer on purpose, so OpenAPI keeps the
+    model's own schema.
+    """
+
+    _withheld: frozenset[str] = PrivateAttr(default=frozenset())
+
+    @model_serializer(mode="wrap")
+    def _without_withheld(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]  # noqa: ANN202 - see above
+        data: dict[str, Any] = handler(self)
+        for name in self._withheld:
+            data.pop(name, None)
+        return data
+
+
+class VendorOut(_Withholding):
     """A vendor (REQ-PUR-001)."""
 
     id: uuid.UUID
@@ -72,6 +113,28 @@ class VendorOut(BaseModel):
     category_ids: list[uuid.UUID] = Field(
         default_factory=list, description="Its categories (GET /procurement/vendor-categories)."
     )
+    # Item 34 S3 (D-256): tax numbers, payment terms and a structured address.
+    ntn: str | None = None
+    sales_tax_number: str | None = None
+    payment_terms_days: int | None = Field(default=None, description="0: on receipt.")
+    payment_terms_note: str | None = None
+    address_line1: str | None = None
+    address_line2: str | None = None
+    city: str | None = None
+    region: str | None = None
+    postal_code: str | None = None
+    country: str | None = Field(default=None, description="ISO 3166-1 alpha-2.")
+    bank_details_allowed: bool = Field(
+        default=False,
+        description="The reader may see, change and reveal the bank details (one policy check).",
+    )
+    bank_name: str | None = Field(default=None, description=_BANK_NOTE)
+    bank_account_title: str | None = Field(default=None, description=_BANK_NOTE)
+    bank_iban_last4: str | None = Field(
+        default=None,
+        description=_BANK_NOTE + " The IBAN's last four only; null: none stored. The whole "
+        "IBAN only through POST .../bank/reveal (audited).",
+    )
     updated_at: datetime
     version: int
 
@@ -81,9 +144,15 @@ class VendorOut(BaseModel):
         row: Vendor,
         category_ids: list[uuid.UUID] | None = None,
         names: dict[str, str] | None = None,
+        *,
+        bank: bool = False,
     ) -> "VendorOut":
-        """From the row, with its categories and its manager's name (one query each per page)."""
-        return cls(
+        """From the row, with its categories and its manager's name (one query each per page).
+
+        `bank`: the reader passes `vendor_bank.may_handle_bank_details`; else the bank fields
+        are left out of the response entirely.
+        """
+        out = cls(
             id=row.id,
             name=row.name,
             currency=row.currency,
@@ -99,9 +168,31 @@ class VendorOut(BaseModel):
             owner_id=row.owner_id,
             owner_name=None if row.owner_id is None else (names or {}).get(str(row.owner_id)),
             category_ids=category_ids or [],
+            ntn=row.ntn,
+            sales_tax_number=row.sales_tax_number,
+            payment_terms_days=row.payment_terms_days,
+            payment_terms_note=row.payment_terms_note,
+            address_line1=row.address_line1,
+            address_line2=row.address_line2,
+            city=row.city,
+            region=row.region,
+            postal_code=row.postal_code,
+            country=row.country,
+            bank_details_allowed=bank,
+            bank_name=row.bank_name if bank else None,
+            bank_account_title=row.bank_account_title if bank else None,
+            bank_iban_last4=row.bank_iban_last4 if bank else None,
             updated_at=row.updated_at,
             version=row.version,
         )
+        out._withheld = frozenset() if bank else BANK_OUT
+        return out
+
+
+class VendorIbanOut(BaseModel):
+    """A vendor's IBAN in clear (D-256); every reveal is audited."""
+
+    iban: str | None = Field(description="null: none stored.")
 
 
 class VendorIn(BaseModel):
@@ -121,6 +212,22 @@ class VendorIn(BaseModel):
     kind: VendorKind | None = None
     owner_id: uuid.UUID | None = None
     category_ids: list[uuid.UUID] | None = Field(default=None, max_length=rules.CATEGORIES_MAX)
+    # Item 34 S3 (D-256); the bank fields need the bank details right (403 otherwise).
+    ntn: str | None = Field(default=None, max_length=finance.TAX_MAX)
+    sales_tax_number: str | None = Field(default=None, max_length=finance.TAX_MAX)
+    payment_terms_days: int | None = Field(default=None, ge=0, le=finance.TERMS_DAYS_MAX)
+    payment_terms_note: str | None = Field(default=None, max_length=finance.TERMS_NOTE_MAX)
+    address_line1: str | None = Field(default=None, max_length=finance.LINE_MAX)
+    address_line2: str | None = Field(default=None, max_length=finance.LINE_MAX)
+    city: str | None = Field(default=None, max_length=finance.PLACE_MAX)
+    region: str | None = Field(default=None, max_length=finance.PLACE_MAX)
+    postal_code: str | None = Field(default=None, max_length=finance.POSTAL_MAX)
+    country: str | None = Field(default=None, min_length=2, max_length=2)
+    bank_name: str | None = Field(default=None, max_length=finance.BANK_NAME_MAX)
+    bank_account_title: str | None = Field(default=None, max_length=finance.ACCOUNT_TITLE_MAX)
+    bank_iban: str | None = Field(
+        default=None, max_length=60, description="Spaces allowed; checked (mod-97) and sealed."
+    )
 
 
 class VendorPatch(BaseModel):
@@ -145,6 +252,22 @@ class VendorPatch(BaseModel):
         max_length=rules.CATEGORIES_MAX,
         description="Replaces the vendor's categories; leave out to keep them.",
     )
+    # Item 34 S3 (D-256); the bank fields need the bank details right (403 otherwise).
+    ntn: str | None = Field(default=None, max_length=finance.TAX_MAX)
+    sales_tax_number: str | None = Field(default=None, max_length=finance.TAX_MAX)
+    payment_terms_days: int | None = Field(default=None, ge=0, le=finance.TERMS_DAYS_MAX)
+    payment_terms_note: str | None = Field(default=None, max_length=finance.TERMS_NOTE_MAX)
+    address_line1: str | None = Field(default=None, max_length=finance.LINE_MAX)
+    address_line2: str | None = Field(default=None, max_length=finance.LINE_MAX)
+    city: str | None = Field(default=None, max_length=finance.PLACE_MAX)
+    region: str | None = Field(default=None, max_length=finance.PLACE_MAX)
+    postal_code: str | None = Field(default=None, max_length=finance.POSTAL_MAX)
+    country: str | None = Field(default=None, min_length=2, max_length=2)
+    bank_name: str | None = Field(default=None, max_length=finance.BANK_NAME_MAX)
+    bank_account_title: str | None = Field(default=None, max_length=finance.ACCOUNT_TITLE_MAX)
+    bank_iban: str | None = Field(
+        default=None, max_length=60, description="Spaces allowed; checked (mod-97) and sealed."
+    )
 
 
 _REQUIRED = {"name", "is_active", "kind", "category_ids"}
@@ -161,10 +284,11 @@ async def list_vendors(
 ) -> Page[VendorOut]:
     """Vendors, filtered (`is_active=`, the DSL) and paged, by name unless sorted otherwise."""
     page = await paginate(session, service.rows(subject), query)
+    bank = vendor_bank.may_handle_bank_details(subject)
     found = await categories.categories_of(session, [row.id for row in page.rows])
     names = await _owner_names(session, page.rows)
     return Page[VendorOut](
-        items=[VendorOut.of(row, found[row.id], names) for row in page.rows],
+        items=[VendorOut.of(row, found[row.id], names, bank=bank) for row in page.rows],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -185,6 +309,7 @@ async def create_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     idempotency: Idempotency,
     request: Request,
     policy: Policy,
+    settings: AppSettings,
 ) -> Response:
     """A new, active vendor (also inline from another form). Send an Idempotency-Key."""
 
@@ -196,11 +321,14 @@ async def create_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
             source=source_of(request),
             category_ids=body.category_ids,
             holders=policy,
+            settings=settings,
         )
         found = await categories.categories_of(session, [row.id])
         names = await _owner_names(session, [row])
+        bank = vendor_bank.may_handle_bank_details(subject)
         return Created(
-            body=VendorOut.of(row, found[row.id], names), headers={"ETag": f'"{row.version}"'}
+            body=VendorOut.of(row, found[row.id], names, bank=bank),
+            headers={"ETag": f'"{row.version}"'},
         )
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
@@ -218,7 +346,8 @@ async def get_vendor(
     row = await service.get_vendor(session, subject, vendor_id)
     set_etag(response, row.version)
     found = await categories.categories_of(session, [row.id])
-    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]))
+    bank = vendor_bank.may_handle_bank_details(subject)
+    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]), bank=bank)
 
 
 @router.patch(
@@ -236,6 +365,7 @@ async def patch_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     response: Response,
     request: Request,
     policy: Policy,
+    settings: AppSettings,
 ) -> VendorOut:
     """Change the fields sent (If-Match); `category_ids` replaces the vendor's categories."""
     sent = body.model_dump(include=body.model_fields_set - {"category_ids"})
@@ -249,10 +379,12 @@ async def patch_vendor(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         source=source_of(request),
         category_ids=body.category_ids,
         holders=policy,
+        settings=settings,
     )
     set_etag(response, row.version)
     found = await categories.categories_of(session, [row.id])
-    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]))
+    bank = vendor_bank.may_handle_bank_details(subject)
+    return VendorOut.of(row, found[row.id], await _owner_names(session, [row]), bank=bank)
 
 
 @router.delete(
@@ -273,3 +405,36 @@ async def delete_vendor(
     await service.delete_vendor(
         session, subject, vendor_id, expected_version=version, source=source_of(request)
     )
+
+
+@router.post(
+    "/vendors/{vendor_id}/bank/reveal",
+    summary="Reveal a vendor's IBAN",
+    responses={
+        404: {"model": ProblemDetail, "description": "vendor_not_found"},
+        503: {"model": ProblemDetail, "description": "vendor_iban_unreadable"},
+    },
+    # A secret, as licence keys (REQ-SEC-027): a recent confirmation first.
+    dependencies=[RecentAuth],
+)
+async def reveal_vendor_iban(  # noqa: PLR0913, PLR0917 - the route's dependencies
+    vendor_id: uuid.UUID,
+    session: TenantSession,
+    subject: View,
+    response: Response,
+    settings: AppSettings,
+    note: Annotated[
+        AuditNote,
+        audited("vendor.iban_revealed", object_type="vendor", object_param="vendor_id"),
+    ],
+) -> VendorIbanOut:
+    """The IBAN in clear, for the bank details right only (D-256); every reveal is audited.
+
+    The audit entry names who, when and the vendor: never the IBAN or any part of it.
+    """
+    iban, stored = await vendor_bank.reveal_iban(session, subject, vendor_id, settings=settings)
+    if stored and iban is None:
+        raise ServiceUnavailable(code="vendor_iban_unreadable")
+    note.details = {"stored": stored}
+    response.headers["Cache-Control"] = "no-store"  # a secret: never kept by a browser or proxy
+    return VendorIbanOut(iban=iban)

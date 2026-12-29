@@ -1,5 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Flex, Form, Input, Modal, Popconfirm, Select, Table } from 'antd';
+import {
+  Button,
+  Checkbox,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Select,
+  Table,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -43,12 +55,47 @@ const FIELDS = [
   ['description', 2000],
 ] as const;
 type Field = (typeof FIELDS)[number][0];
-type Draft = Record<Field, string> & {
-  is_active: boolean;
-  kind: VendorKind;
-  owner_id: string | null;
-  category_ids: string[];
-};
+// Item 34 S3 (D-256): tax numbers, payment terms and a structured address. Codes and numbers
+// read left to right inside a right-to-left screen.
+const DETAILS = [
+  ['ntn', 32],
+  ['sales_tax_number', 32],
+  ['payment_terms_note', 200],
+  ['address_line1', 200],
+  ['address_line2', 200],
+  ['city', 120],
+  ['region', 120],
+  ['postal_code', 20],
+  ['country', 2],
+] as const;
+type Detail = (typeof DETAILS)[number][0];
+// The address lines, city ... country: DETAILS after the tax and terms fields.
+const ADDRESS = DETAILS.slice(3);
+const LTR_DETAILS: ReadonlySet<Detail> = new Set([
+  'ntn',
+  'sales_tax_number',
+  'postal_code',
+  'country',
+]);
+// Bank details: offered only when the server says this reader holds the bank right (one
+// policy check there, D-256), so only on a vendor already saved. The IBAN is never read back:
+// a new one is typed in full, or the stored one removed.
+const BANK = [
+  ['bank_name', 120],
+  ['bank_account_title', 200],
+] as const;
+type BankField = (typeof BANK)[number][0];
+type Draft = Record<Field, string> &
+  Record<Detail, string> &
+  Record<BankField, string> & {
+    is_active: boolean;
+    kind: VendorKind;
+    owner_id: string | null;
+    category_ids: string[];
+    payment_terms_days: number | null;
+    bank_iban: string;
+    remove_iban: boolean;
+  };
 const KINDS: VendorKind[] = ['external', 'internal'];
 // `checked`: a save was tried, so a missing name is marked under its field (QA10-P4-39).
 interface Editing {
@@ -69,6 +116,20 @@ const draftOf = (vendor: Vendor | null): Draft => ({
   kind: vendor?.kind ?? 'external',
   owner_id: vendor?.owner_id ?? null,
   category_ids: vendor?.category_ids ?? [],
+  ntn: vendor?.ntn ?? '',
+  sales_tax_number: vendor?.sales_tax_number ?? '',
+  payment_terms_note: vendor?.payment_terms_note ?? '',
+  address_line1: vendor?.address_line1 ?? '',
+  address_line2: vendor?.address_line2 ?? '',
+  city: vendor?.city ?? '',
+  region: vendor?.region ?? '',
+  postal_code: vendor?.postal_code ?? '',
+  country: vendor?.country ?? '',
+  payment_terms_days: vendor?.payment_terms_days ?? null,
+  bank_name: vendor?.bank_name ?? '',
+  bank_account_title: vendor?.bank_account_title ?? '',
+  bank_iban: '',
+  remove_iban: false,
 });
 
 const sameIds = (a: readonly string[], b: readonly string[]) =>
@@ -136,6 +197,13 @@ export function VendorsPage() {
       if (editing.draft.kind !== 'external') body.kind = editing.draft.kind; // the default
       if (editing.draft.owner_id !== null) body.owner_id = editing.draft.owner_id;
       if (editing.draft.category_ids.length > 0) body.category_ids = editing.draft.category_ids;
+      for (const [field] of DETAILS) {
+        const value = blank(editing.draft[field]);
+        if (value !== null) body[field] = value;
+      }
+      if (editing.draft.payment_terms_days !== null) {
+        body.payment_terms_days = editing.draft.payment_terms_days;
+      }
       change.mutate(
         { kind: 'create', key: editing.key, body: body as never },
         { onSuccess: close, onError: show },
@@ -154,6 +222,20 @@ export function VendorsPage() {
     if (editing.draft.owner_id !== before.owner_id) body.owner_id = editing.draft.owner_id;
     if (!sameIds(editing.draft.category_ids, before.category_ids)) {
       body.category_ids = editing.draft.category_ids;
+    }
+    for (const [field] of DETAILS) {
+      if (editing.draft[field] !== before[field]) body[field] = blank(editing.draft[field]);
+    }
+    if (editing.draft.payment_terms_days !== before.payment_terms_days) {
+      body.payment_terms_days = editing.draft.payment_terms_days;
+    }
+    if (editing.vendor.bank_details_allowed) {
+      for (const [field] of BANK) {
+        if (editing.draft[field] !== before[field]) body[field] = blank(editing.draft[field]);
+      }
+      if (editing.draft.remove_iban) body.bank_iban = null;
+      else if (editing.draft.bank_iban.trim() !== '')
+        body.bank_iban = editing.draft.bank_iban.trim();
     }
     change.mutate(
       { kind: 'update', id: editing.vendor.id, version: editing.vendor.version, body },
@@ -409,6 +491,21 @@ export function VendorsPage() {
                 data-testid="vendor-categories"
               />
             </Form.Item>
+            <VendorDetailFields
+              draft={editing.draft}
+              onChange={(draft) => {
+                setEditing({ ...editing, draft });
+              }}
+            />
+            {editing.vendor?.bank_details_allowed === true && (
+              <VendorBankFields
+                draft={editing.draft}
+                last4={editing.vendor.bank_iban_last4 ?? null}
+                onChange={(draft) => {
+                  setEditing({ ...editing, draft });
+                }}
+              />
+            )}
             {editing.vendor !== null && (
               <Checkbox
                 checked={editing.draft.is_active}
@@ -427,5 +524,120 @@ export function VendorsPage() {
         )}
       </Modal>
     </ListPage>
+  );
+}
+
+interface SectionProps {
+  draft: Draft;
+  onChange: (draft: Draft) => void;
+}
+
+/** Item 34 S3: tax numbers, payment terms and the structured address. */
+function VendorDetailFields({ draft, onChange }: SectionProps) {
+  const t = useLabel();
+  const text = (field: Detail, max: number) => (
+    <Form.Item key={field} label={t(`vendor.field.${field}`)} htmlFor={`vendor-${field}`}>
+      <Input
+        id={`vendor-${field}`}
+        dir={LTR_DETAILS.has(field) ? 'ltr' : 'auto'}
+        count={lengthLimit(max)}
+        value={draft[field]}
+        onChange={(event) => {
+          const value = field === 'country' ? event.target.value.toUpperCase() : event.target.value;
+          onChange({ ...draft, [field]: value });
+        }}
+        data-testid={`vendor-${field}`}
+      />
+    </Form.Item>
+  );
+  return (
+    <>
+      <Typography.Title level={5} data-testid="vendor-section-tax">
+        {t('vendor.section.tax_payment')}
+      </Typography.Title>
+      {text('ntn', 32)}
+      {text('sales_tax_number', 32)}
+      <Form.Item
+        label={t('vendor.field.payment_terms_days')}
+        htmlFor="vendor-payment_terms_days"
+        extra={t('vendor.field.payment_terms_days_help')}
+      >
+        <InputNumber
+          id="vendor-payment_terms_days"
+          min={0}
+          max={365}
+          precision={0}
+          value={draft.payment_terms_days}
+          onChange={(days) => {
+            onChange({ ...draft, payment_terms_days: days ?? null });
+          }}
+          data-testid="vendor-payment_terms_days"
+        />
+      </Form.Item>
+      {text('payment_terms_note', 200)}
+      <Typography.Title level={5} data-testid="vendor-section-address">
+        {t('vendor.section.address')}
+      </Typography.Title>
+      {ADDRESS.map(([field, max]) => text(field, max))}
+    </>
+  );
+}
+
+/** Bank details (D-256): the bank right only; the IBAN by its last four, never read back. */
+function VendorBankFields({ draft, last4, onChange }: SectionProps & { last4: string | null }) {
+  const t = useLabel();
+  return (
+    <>
+      <Typography.Title level={5} data-testid="vendor-section-bank">
+        {t('vendor.section.bank')}
+      </Typography.Title>
+      {BANK.map(([field, max]) => (
+        <Form.Item key={field} label={t(`vendor.field.${field}`)} htmlFor={`vendor-${field}`}>
+          <Input
+            id={`vendor-${field}`}
+            dir="auto"
+            count={lengthLimit(max)}
+            value={draft[field]}
+            onChange={(event) => {
+              onChange({ ...draft, [field]: event.target.value });
+            }}
+            data-testid={`vendor-${field}`}
+          />
+        </Form.Item>
+      ))}
+      <Form.Item
+        label={t('vendor.field.bank_iban')}
+        htmlFor="vendor-bank_iban"
+        extra={
+          last4 === null
+            ? t('vendor.field.bank_iban_help_new')
+            : t('vendor.field.bank_iban_help_stored', { last4 })
+        }
+      >
+        <Input
+          id="vendor-bank_iban"
+          dir="ltr"
+          autoComplete="off"
+          disabled={draft.remove_iban}
+          placeholder={last4 === null ? undefined : `•••• ${last4}`}
+          value={draft.bank_iban}
+          onChange={(event) => {
+            onChange({ ...draft, bank_iban: event.target.value.toUpperCase() });
+          }}
+          data-testid="vendor-bank_iban"
+        />
+      </Form.Item>
+      {last4 !== null && (
+        <Checkbox
+          checked={draft.remove_iban}
+          onChange={(event) => {
+            onChange({ ...draft, remove_iban: event.target.checked, bank_iban: '' });
+          }}
+          data-testid="vendor-remove-iban"
+        >
+          {t('vendor.field.bank_iban_remove')}
+        </Checkbox>
+      )}
+    </>
   );
 }
