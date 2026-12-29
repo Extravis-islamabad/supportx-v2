@@ -41,10 +41,13 @@ suggestion. A screenshot helps.
 
 Product owner, 2026-12-14: in Urdu, an industry acronym that IT staff already know stays in
 Latin letters, never spelled out in Urdu script, and carries an Urdu tooltip with its full
-meaning. CMDB in the sidebar is the first case; SLA, CAB and the like follow when they come up,
-and so do IBAN and NTN on a vendor's bank and tax details. The meaning is its own label (for
-example `vendor.field.ntn_meaning`), translated into all three languages. The rule covers Urdu
-only: Arabic keeps its own words.
+meaning. It covers CMDB, SLA and CAB everywhere in the Urdu labels, and IBAN and NTN on a
+vendor's bank and tax details. Where the acronym is a name on its own (the sidebar's CMDB, the
+setup pages CMDB and SLA, the CMDB page title, the CAB pack) the UI's `Acronym` component
+(`@supportx/ui`) shows the meaning on hover and, where it is its own keyboard stop, on focus.
+The meanings are labels of their own (`term.cmdb`, `term.sla`, `term.cab`;
+`vendor.field.ntn_meaning`), translated into all three languages. The rule covers Urdu only:
+Arabic keeps its own words. A plain "board" (a change board that is not the CAB) stays "بورڈ".
 
 When reviewing, flag an acronym written in Urdu script (such as "این ٹی این") and one with no
 tooltip.

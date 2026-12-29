@@ -7,6 +7,8 @@ export interface NavItem {
   key: string;
   path: string;
   labelKey: LabelKey;
+  /** An acronym label's full meaning, shown in a tooltip (CMDB; product owner 2026-12-14). */
+  meaningKey?: LabelKey;
   icon?: ReactNode;
   /** Licence feature the section needs (WP-009); none = every edition. */
   feature?: Feature;

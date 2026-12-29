@@ -6,6 +6,7 @@ import {
   RightOutlined,
 } from '@ant-design/icons';
 import { Button, ConfigProvider, Grid, Layout, Menu, Tooltip, theme, type MenuProps } from 'antd';
+import { Acronym } from '../Acronym';
 import { Drawer } from '../Drawer';
 import { useContext, useState, type ReactNode } from 'react';
 
@@ -80,11 +81,13 @@ export function AppShell({
 
   const items: MenuProps['items'] = nav.map((item) => {
     const text = t(item.labelKey);
+    const meaning = item.meaningKey === undefined ? undefined : t(item.meaningKey);
+    const named = meaning === undefined ? text : <Acronym meaning={meaning}>{text}</Acronym>;
     // A plain count, never antd's Badge (its animation grew the portal's first load, #973).
     const counted =
       item.count !== undefined && item.count > 0 ? (
         <>
-          {text}
+          {named}
           <span
             style={{
               marginInlineStart: 6,
@@ -103,18 +106,18 @@ export function AppShell({
           </span>
         </>
       ) : (
-        text
+        named
       );
     return {
       key: item.key,
       icon: item.icon,
       'data-testid': `nav-${item.key}`,
       // Icon-only menus still need a name for screen readers and a tooltip for everyone.
-      title: text,
+      title: meaning === undefined ? text : `${text} (${meaning})`,
       label: item.locked ? (
         <Tooltip title={t('licence.upgrade_hint')} placement="right">
           <span>
-            {text} <LockOutlined aria-label={t('licence.locked')} />
+            {named} <LockOutlined aria-label={t('licence.locked')} />
           </span>
         </Tooltip>
       ) : linkTo === undefined ? (

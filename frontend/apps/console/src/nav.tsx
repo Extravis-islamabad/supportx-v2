@@ -110,6 +110,7 @@ export const NAV: readonly NavItem[] = [
     key: 'cmdb',
     path: '/cmdb',
     labelKey: 'nav.cmdb',
+    meaningKey: 'term.cmdb',
     icon: <ClusterOutlined />,
     feature: 'cmdb',
     permissions: ['cmdb.view'],

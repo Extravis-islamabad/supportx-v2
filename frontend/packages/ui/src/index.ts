@@ -18,6 +18,7 @@ export { AppearanceControls } from './AppearanceControls';
 export { EmptyState } from './EmptyState';
 export { EmptyText } from './EmptyText';
 export { AiNotice } from './AiNotice';
+export { Acronym } from './Acronym';
 export { loadedEmpty } from './loadedEmpty';
 export { ToneTag } from './ToneTag';
 export { MonetxLink } from './MonetxLink';

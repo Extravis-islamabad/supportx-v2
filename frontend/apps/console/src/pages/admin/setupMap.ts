@@ -24,6 +24,8 @@ export interface SetupPage {
   group: SetupGroup;
   /** `nav.admin_<labelKey>`: the page name. */
   labelKey: LabelKey;
+  /** An acronym name's full meaning, in a tooltip (CMDB, SLA; product owner 2026-12-14). */
+  meaningKey?: LabelKey;
   permission: string;
   /** Other permissions that also open the page. */
   also?: string | readonly string[];
@@ -205,6 +207,7 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     key: 'cmdb',
     group: 'assets',
     labelKey: 'nav.admin_cmdb',
+    meaningKey: 'term.cmdb',
     permission: 'cmdb.configure',
   },
   {
@@ -232,6 +235,7 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     key: 'sla',
     group: 'automation_sla',
     labelKey: 'nav.admin_sla',
+    meaningKey: 'term.sla',
     permission: 'sla.view',
     listedBy: ['sla.manage'],
   },

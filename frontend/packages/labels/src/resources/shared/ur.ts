@@ -496,7 +496,7 @@ export const ur: LabelResource = {
   'nav.admin_roles': 'کردار',
   'nav.admin_security': 'سائن اِن اور سیکیورٹی',
   'nav.admin_service_accounts': 'سروس اکاؤنٹس',
-  'nav.admin_sla': 'ایس ایل اے',
+  'nav.admin_sla': 'SLA',
   'nav.admin_users': 'افراد',
   // Announcements, field history, action reasons (WP-012)
   'nav.announcements': 'اعلانات',
@@ -1138,7 +1138,7 @@ export const ur: LabelResource = {
   'setup.page.branding.description': 'لوگو، رنگ اور پورٹل کی شکل۔',
   'setup.page.branding.keywords': 'برانڈنگ، لوگو، رنگ، تھیم، پورٹل، شکل',
   'setup.page.catalog.description':
-    'وہ کیٹیگریز اور آئٹمز جو لوگ مانگتے ہیں: ان کے فارم، منظوری، گروپ، ایس ایل اے اور تکمیل کے کام، ہر زبان میں۔',
+    'وہ کیٹیگریز اور آئٹمز جو لوگ مانگتے ہیں: ان کے فارم، منظوری، گروپ، SLA اور تکمیل کے کام، ہر زبان میں۔',
   'setup.page.catalog.keywords': 'کیٹلاگ، آئٹمز، فارم، سروس درخواستیں',
   'setup.page.change-boards.description':
     'تبدیلیاں کون منظور کرتا ہے: ہر بورڈ کے اراکین، چیئر، اصول اور جن تبدیلیوں کا وہ جائزہ لیتا ہے۔',
@@ -1224,6 +1224,9 @@ export const ur: LabelResource = {
   'shell.not_found_body': 'اس پتے پر کچھ نہیں ہے۔',
   'stepper.decrease': 'کم: {{name}}',
   'stepper.increase': 'زیادہ: {{name}}',
+  'term.cab': 'تبدیلی مشاورتی بورڈ',
+  'term.cmdb': 'کنفیگریشن مینجمنٹ ڈیٹا بیس',
+  'term.sla': 'سروس لیول معاہدہ',
   'user_type.requester': 'درخواست گزار',
   'user_type.service': 'انٹیگریشن',
   'user_type.technician': 'ٹیکنیشن',

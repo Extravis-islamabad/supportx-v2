@@ -18,6 +18,7 @@ import {
 } from '@supportx/api-client';
 import { useRecordChannel } from '@supportx/realtime';
 import {
+  Acronym,
   EmptyText,
   RichTextView,
   TimeZoneNote,
@@ -111,7 +112,11 @@ export function ChangePack() {
     <Flex vertical gap={24} data-testid="change-pack" style={{ maxWidth: 960 }}>
       <Flex justify="space-between" align="flex-start" gap={16} wrap>
         <div>
-          <Typography.Text type="secondary">{t('changes.pack.title')}</Typography.Text>
+          <Typography.Text type="secondary">
+            <Acronym meaning={t('term.cab')} focusable>
+              {t('changes.pack.title')}
+            </Acronym>
+          </Typography.Text>
           <Typography.Title level={1} style={{ fontSize: 24, marginTop: 4 }}>
             <bdi dir="ltr">{c.display_id}</bdi> {c.subject}
           </Typography.Title>

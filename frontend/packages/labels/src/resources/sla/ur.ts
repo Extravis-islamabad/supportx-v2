@@ -9,7 +9,7 @@ export const ur: LabelResource = {
   'sla.amount.hours_other': '{{count}} گھنٹے',
   'sla.amount.minutes_one': '{{count}} منٹ',
   'sla.amount.minutes_other': '{{count}} منٹ',
-  'sla.breach_reason.ask': 'ایس ایل اے کی خلاف ورزی کیوں ہوئی؟',
+  'sla.breach_reason.ask': 'SLA کی خلاف ورزی کیوں ہوئی؟',
   'sla.breach_reason.choose': 'ایک وجہ منتخب کریں',
   'sla.breach_reason.required': 'لازمی: سب سے موزوں وجہ منتخب کریں۔',
   'sla.breach_reasons.add': 'وجہ شامل کریں',
@@ -202,8 +202,8 @@ export const ur: LabelResource = {
   'sla.settings.warning_percent': 'انتباہ پر',
   'sla.settings.warning_percent_help': 'ہدف کا وہ حصہ جو انتباہ کے وقت گزر چکا ہو۔',
   'sla.sites.hint':
-    'ایک سائٹ ٹیننٹ کی عمومی ایس ایل اے پالیسیاں، اپنی پالیسیاں، یا ان کی اپنی نقل استعمال کر سکتی ہے۔ اس کی اپنی پالیسیاں پہلے دیکھی جاتی ہیں۔',
-  'sla.sites.mode_for': '{{site}} کی ایس ایل اے پالیسیاں',
+    'ایک سائٹ ٹیننٹ کی عمومی SLA پالیسیاں، اپنی پالیسیاں، یا ان کی اپنی نقل استعمال کر سکتی ہے۔ اس کی اپنی پالیسیاں پہلے دیکھی جاتی ہیں۔',
+  'sla.sites.mode_for': '{{site}} کی SLA پالیسیاں',
   'sla.sites.none': 'ابھی کوئی سائٹ نہیں۔',
   'sla.sites.own_count_one': 'اپنی {{count}} پالیسی، پہلے دیکھی جاتی ہے۔',
   'sla.sites.own_count_other': 'اپنی {{count}} پالیسیاں، پہلے دیکھی جاتی ہیں۔',
@@ -296,7 +296,7 @@ export const ur: LabelResource = {
   'sla_reapply_failure.read_only':
     'نہیں چلا: چلنے کے وقت لائسنس صرف پڑھنے کے لیے تھا۔ لائسنس بحال ہونے کے بعد دوبارہ شروع کریں۔',
   'sla_reapply_failure.rights_lost':
-    'رک گیا کیونکہ اسے شروع کرنے والا اب ایس ایل اے کا انتظام نہیں کر سکتا۔ جس کے پاس یہ اختیار ہو وہ دوبارہ شروع کرے۔',
+    'رک گیا کیونکہ اسے شروع کرنے والا اب SLA کا انتظام نہیں کر سکتا۔ جس کے پاس یہ اختیار ہو وہ دوبارہ شروع کرے۔',
   'sla_reapply_status.done':
     'مکمل: {{total}} میں سے {{done}} پر دوبارہ لاگو، {{skipped}} اس دوران بند ہونے پر چھوڑے گئے۔',
   'sla_reapply_status.failed':

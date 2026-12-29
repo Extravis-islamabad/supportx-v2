@@ -2,7 +2,7 @@ import { Card, Col, Empty, Input, Row, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
-import { useAccess, useLabel } from '@supportx/ui';
+import { Acronym, useAccess, useLabel } from '@supportx/ui';
 
 import { matches, pagesFor, SETUP_GROUPS, type SetupPage } from './setupMap';
 
@@ -93,7 +93,13 @@ export function SetupHome() {
                   <Col key={page.key} xs={24} md={12} xl={8}>
                     <Card size="small" style={{ height: '100%' }}>
                       <Link to={`/admin/${page.key}`} data-testid={`setup-page-${page.key}`}>
-                        <Typography.Text strong>{t(page.labelKey)}</Typography.Text>
+                        <Typography.Text strong>
+                          {page.meaningKey === undefined ? (
+                            t(page.labelKey)
+                          ) : (
+                            <Acronym meaning={t(page.meaningKey)}>{t(page.labelKey)}</Acronym>
+                          )}
+                        </Typography.Text>
                       </Link>
                       <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
                         {t(`setup.page.${page.key}.description`)}

@@ -1,10 +1,11 @@
 import { MenuOutlined } from '@ant-design/icons';
 import { Alert, Button, Grid, Typography, theme } from 'antd';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import {
   HEADER_HEIGHT,
+  Acronym,
   Drawer,
   NoAccess,
   PageHeader,
@@ -42,7 +43,7 @@ function MenuLink({
   to: string;
   current: boolean;
   testId: string;
-  children: string;
+  children: ReactNode;
   /** After a plain click: the phone drawer closes. */
   onPick?: () => void;
 }) {
@@ -116,7 +117,11 @@ function SetupMenu({
                     testId={`admin-sections-${page.key}`}
                     onPick={onPick}
                   >
-                    {t(page.labelKey)}
+                    {page.meaningKey === undefined ? (
+                      t(page.labelKey)
+                    ) : (
+                      <Acronym meaning={t(page.meaningKey)}>{t(page.labelKey)}</Acronym>
+                    )}
                   </MenuLink>
                 </li>
               ))}

@@ -1159,7 +1159,7 @@ export const ur: LabelResource = {
   'permission.reports.view.description': 'رپورٹس اور ڈیش بورڈز کھولیں۔',
   'permission.reports.view_people_measures': 'فرداً فرداً پیمائشیں دیکھیں',
   'permission.reports.view_people_measures.description':
-    'ہر نامزد شخص کے ایس ایل اے، جواب اور حل کے اعداد دیکھیں (ٹیکنیشن اسکور کارڈ)۔ گروپ دائرہ: صرف صارف کے اپنے گروپس کے ریکارڈز۔ ہر شخص اپنے اعداد ہمیشہ دیکھتا ہے۔',
+    'ہر نامزد شخص کے SLA، جواب اور حل کے اعداد دیکھیں (ٹیکنیشن اسکور کارڈ)۔ گروپ دائرہ: صرف صارف کے اپنے گروپس کے ریکارڈز۔ ہر شخص اپنے اعداد ہمیشہ دیکھتا ہے۔',
   'permission.requests.add_note': 'درخواستوں پر نجی نوٹس شامل کریں',
   'permission.requests.add_note.description': 'سروس درخواستوں پر صرف عملے کے لیے نوٹس لکھیں۔',
   'permission.requests.approve': 'سروس درخواستیں منظور کریں',
@@ -1229,11 +1229,10 @@ export const ur: LabelResource = {
   'permission.sites.manage.description': 'سائٹس بنائیں، ان کے نام بدلیں اور ارکان تبدیل کریں۔',
   'permission.sites.view': 'سائٹس دیکھیں',
   'permission.sites.view.description': 'ادارے کی سائٹس اور ان کے ارکان دیکھیں۔',
-  'permission.sla.manage': 'ایس ایل اے سیٹ اپ کا انتظام کریں',
-  'permission.sla.manage.description':
-    'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں بنائیں اور بدلیں۔',
-  'permission.sla.view': 'ایس ایل اے سیٹ اپ دیکھیں',
-  'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں دیکھیں۔',
+  'permission.sla.manage': 'SLA سیٹ اپ کا انتظام کریں',
+  'permission.sla.manage.description': 'کام کے کیلنڈر، تعطیلات اور SLA پالیسیاں بنائیں اور بدلیں۔',
+  'permission.sla.view': 'SLA سیٹ اپ دیکھیں',
+  'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور SLA پالیسیاں دیکھیں۔',
   'permission.software.configure': 'سافٹ ویئر کیٹلاگ ترتیب دیں',
   'permission.software.configure.description':
     'سافٹ ویئر مینوفیکچررز (اور انہیں ضم کرنا)، زمرے اور اقسام رکھیں۔',
@@ -1321,7 +1320,7 @@ export const ur: LabelResource = {
   'permission_module.roles': 'کردار',
   'permission_module.settings': 'ترتیبات',
   'permission_module.sites': 'سائٹس',
-  'permission_module.sla': 'ایس ایل اے',
+  'permission_module.sla': 'SLA',
   'permission_module.software': 'سافٹ ویئر',
   'permission_module.surveys': 'سروے',
   'permission_module.users': 'صارفین',

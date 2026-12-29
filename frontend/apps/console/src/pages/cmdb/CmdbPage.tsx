@@ -14,6 +14,7 @@ import {
 } from '@supportx/api-client';
 import { refreshList, refreshRecord, useListChannel, useTenantChannel } from '@supportx/realtime';
 import {
+  Acronym,
   FilterBar,
   ListPage,
   NoAccess,
@@ -127,7 +128,11 @@ export function CmdbPage() {
       testId="cmdb-list"
       header={
         <PageHeader
-          title={t('cmdb.title')}
+          title={
+            <Acronym meaning={t('term.cmdb')} focusable>
+              {t('cmdb.title')}
+            </Acronym>
+          }
           count={total == null ? undefined : String(total)}
           testId="cmdb-header"
           extra={

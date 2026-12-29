@@ -624,8 +624,7 @@ export const ur: LabelResource = {
   'errors.field.brand_image_too_small': 'یہ تصویر بہت چھوٹی ہے: ہر طرف کم از کم 16 پکسل۔',
   'errors.field.brand_image_unreadable':
     'یہ تصویر پڑھی نہیں جا سکی۔ PNG، JPEG، WebP یا ICO فائل استعمال کریں۔',
-  'errors.field.breach_reason_required':
-    'ایس ایل اے کی خلاف ورزی ہوئی: حل کرنے سے پہلے وجہ بتائیں۔',
+  'errors.field.breach_reason_required': 'SLA کی خلاف ورزی ہوئی: حل کرنے سے پہلے وجہ بتائیں۔',
   'errors.field.bucket_not_allowed':
     'صرف تاریخ والی فیلڈز کو دن، ہفتے یا مہینے کے مطابق گروپ کیا جا سکتا ہے۔',
   'errors.field.bucket_required':
@@ -1982,7 +1981,7 @@ export const ur: LabelResource = {
     'اس مرحلے کے بعد کوئی ایک اگلا مرحلہ نہیں، اس لیے اسے چھوڑا نہیں جا سکتا؛ اسے دوبارہ آزمائیں یا کسی منتخب مرحلے سے ورک فلو دوبارہ چلائیں۔',
   'errors.sla_fallback_required':
     'ڈیفالٹ پالیسی حذف نہیں ہو سکتی: یہ تب لاگو ہوتی ہے جب کوئی اور پالیسی لاگو نہ ہو۔',
-  'errors.sla_policy_not_found': 'یہ ایس ایل اے پالیسی موجود نہیں یا حذف کر دی گئی ہے۔',
+  'errors.sla_policy_not_found': 'یہ SLA پالیسی موجود نہیں یا حذف کر دی گئی ہے۔',
   'errors.sla_reapply_job_not_found': 'دوبارہ لاگو کرنے کا یہ کام موجود نہیں یا ہٹا دیا گیا ہے۔',
   'errors.sla_record_type_not_found': 'اس قسم کے ریکارڈ کے لیے سروس کے اہداف دستیاب نہیں۔',
   'errors.sla_target_done':
