@@ -34,3 +34,10 @@ overrides:
   # (.nvmrc: 24). Its parse/build API is unchanged; XML, file and binary round-trips through
   # simple-plist were checked on 12-22.
   'plist@<5.0.1': 5.0.1
+  # node-forge (CVE-2026-159117, high, fixed in 1.5.0; CVE-2026-161164, high, fixed in 1.4.6):
+  # 1.4.3 via @expo/cli and @expo/code-signing-certificates 0.0.7 (^1.4.0; Expo's update code
+  # signing, dev tooling only, never in the app bundle or the web images). Trivy failed every PR
+  # on it (29 Dec). 1.5.0 is 27 Dec: taken before two weeks under D-259 (a security fix, after
+  # the publisher, tag and changelog check). Expo's signing paths (self-signed cert, sign and
+  # verify, a development cert from a CSR) were checked against 1.5.0 on 12-29.
+  'node-forge@<1.5.0': 1.5.0
