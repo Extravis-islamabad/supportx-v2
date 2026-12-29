@@ -38,6 +38,34 @@ describe('QA6-SH-01: the top bar names the role, not the user type', () => {
     expect(screen.getByTestId('user-role').textContent).toBe('Tenant administrator');
   });
 
+  it('QA-BID-006 (H1): the job title on the profile wins, isolated; a blank one falls back', () => {
+    const user = { roles: ['technician', 'tenant_admin'], user_type: 'technician' };
+    expect(headerRole(t, { ...user, job_title: '  Finance controller ' })).toBe(
+      '\u2068Finance controller\u2069',
+    );
+    expect(headerRole(t, { ...user, job_title: '   ' })).toBe('role.tenant_admin');
+    expect(headerRole(t, { ...user, job_title: null })).toBe('role.tenant_admin');
+    // An Urdu title stays whole inside an English label (and the reverse).
+    expect(`${headerRole(t, { ...user, job_title: 'مالیاتی کنٹرولر' })} · approver`).toBe(
+      '\u2068مالیاتی کنٹرولر\u2069 · approver',
+    );
+  });
+
+  it('QA-BID-006 (H1): the header shows the title, a long one cut with the whole on hover', () => {
+    const long = 'Senior finance controller, treasury and procurement oversight, head office';
+    const session = fakeSession({ roles: ['technician'] }, {});
+    session.user = { ...session.user, job_title: long };
+    render(
+      <AppearanceProvider>
+        <AppHeader appName="app.console.name" session={session} onLogout={() => undefined} />
+      </AppearanceProvider>,
+    );
+    const role = screen.getByTestId('user-role');
+    expect(role.textContent).toContain('Senior finance controller');
+    expect(role.textContent).not.toContain('Technician');
+    expect(role.className).toContain('ellipsis');
+  });
+
   it('QA 12-13 C-17: the top bar stays in view while the page scrolls', () => {
     render(
       <AppearanceProvider>

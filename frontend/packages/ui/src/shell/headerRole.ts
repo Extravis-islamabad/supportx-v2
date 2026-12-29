@@ -13,11 +13,19 @@ const HEADER_ROLES = [
   'requester',
 ] as const;
 
-/** The signed-in person's role for the top bar, else their user type (custom roles only). */
+/**
+ * What the top bar says the signed-in person does: their job title when their profile has one
+ * (QA-BID-006, Haider's H1: "Finance controller", not "Technician"), else their most senior
+ * built-in role, else their user type (custom roles only). A title is free text in any script, so
+ * it comes back isolated (FSI…PDI): it stays whole in right-to-left text and inside another label
+ * ("Finance controller · approver" in the portal).
+ */
 export function headerRole(
   t: (key: string) => string,
-  user: { roles?: readonly string[]; user_type: string },
+  user: { roles?: readonly string[]; user_type: string; job_title?: string | null },
 ): string {
+  const title = user.job_title?.trim();
+  if (title) return `\u2068${title}\u2069`;
   const held = new Set(user.roles ?? []);
   const role = HEADER_ROLES.find((key) => held.has(key));
   return role === undefined ? t(`user_type.${user.user_type}`) : t(`role.${role}`);

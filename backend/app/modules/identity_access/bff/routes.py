@@ -197,6 +197,12 @@ class UserOut(BaseModel):
     chosen: list[str] = Field(
         default_factory=list, description="The preferences the person set (not defaults)."
     )
+    # QA-BID-006 (Haider: H1): the top bar names the person's job, as their profile says
+    # ("Finance controller"), else their most senior built-in role. Profile data: here only,
+    # never in a realtime payload or a log.
+    job_title: str | None = Field(
+        default=None, description="The job title on the person's profile; null when none."
+    )
 
 
 # Preferences a person may leave to the default (WP-042): applied at read time, never copied.
@@ -870,6 +876,7 @@ async def _describe(request: Request, session: Session) -> MeResponse:
                         User.time_zone,
                         User.ui_locale,
                         User.site_id,
+                        User.job_title,
                         *(getattr(User, name) for name in _PERSONAL),
                     ).where(User.id == session.user_uuid)
                 )
@@ -900,6 +907,8 @@ async def _describe(request: Request, session: Session) -> MeResponse:
                         "names_masked": grant.mask_names,  # D-180: the grant's tick (0188)
                     }
         described["user"]["nav_layout"] = (row.nav_layout if row else None) or NavLayout.SIDE
+        title = (row.job_title or "").strip() if row is not None else ""
+        described["user"]["job_title"] = title or None  # blank reads as none
         described["user"]["form_density"] = (
             row.form_density if row else None
         ) or FormDensity.COMFORTABLE
