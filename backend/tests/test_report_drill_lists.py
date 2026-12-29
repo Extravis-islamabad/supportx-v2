@@ -50,7 +50,7 @@ def _no_drill_lists() -> set[str]:
 def test_the_reader_finds_the_known_sources() -> None:
     # A guard that reads nothing proves nothing: the sources known today must be found.
     paths = _source_paths()
-    assert {"cmdb", "assets", "assets/consumables", "survey_results", "worklogs"} <= set(paths)
+    assert {"cmdb", "assets", "consumables", "survey_results", "worklogs"} <= set(paths)
     assert {"changes", "service-requests"} <= _drawer_lists()
 
 

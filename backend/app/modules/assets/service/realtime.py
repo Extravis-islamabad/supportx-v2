@@ -79,6 +79,26 @@ class _NarrowableList(LiveList):
 LIST = _NarrowableList("assets", VIEW)
 
 
+class _WholeList(LiveList):
+    """A list whose rows reach every holder of its right: one channel for all of them.
+
+    For lists whose live messages name only records every holder may already know of (a
+    consumable's ID: consumables are tenant-wide, and the tenant channel carried the same IDs).
+    """
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The list's one channel for any holder of the right (any scope), else none."""
+        if subject.grants.get(self.permission):
+            return [Channel(tenant_id, QUEUE, self.name)]
+        return []
+
+
+# Stock reports follow the consumables' own list (their list_path "consumables"): a stock change
+# reaches it (the consumable's ID only), so an open stock report refreshes (rule c). Lane A's
+# find (29 Dec): before, "assets/consumables" named no live list and the reports stood still.
+CONSUMABLES_LIST = _WholeList("consumables", VIEW)
+
+
 async def _record_channel(request: ChannelRequest) -> ChannelAccess | None:
     try:
         asset_id = uuid.UUID(request.channel.key or "")
@@ -139,6 +159,7 @@ async def _licence_channel(request: ChannelRequest) -> ChannelAccess | None:
 
 CHANNELS = [
     LIST.spec(),
+    CONSUMABLES_LIST.spec(),
     ChannelSpec(kind=RECORD_KIND, authorize=_record_channel),
     ChannelSpec(kind=AUDIT_KIND, authorize=_audit_channel),
     ChannelSpec(kind=LICENCE_KIND, authorize=_licence_channel),
@@ -293,15 +314,43 @@ async def _consumable_changed(envelope: EventEnvelope, session: AsyncSession) ->
     The consumable's ID only; quantities are read through the API, which checks permissions.
     """
     del session
+    ids = (str(envelope.payload["consumable_id"]),)
     return RealtimeEffects(
         publications=[
             Publication(
                 broadcast(envelope.tenant_id),
                 CONSUMABLES_CHANGED,
-                ids=(str(envelope.payload["consumable_id"]),),
+                ids=ids,
                 version=envelope.aggregate_version,
                 actor_id=_actor(envelope),
-            )
+            ),
+            # The consumables' live list, which stock reports follow (IDs only).
+            Publication(
+                Channel(envelope.tenant_id, QUEUE, CONSUMABLES_LIST.name),
+                CONSUMABLES_CHANGED,
+                ids=ids,
+                version=envelope.aggregate_version,
+            ),
+        ]
+    )
+
+
+async def _stock_rule_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """A minimum-stock rule: set-up like the catalogue, and a stock report's rows too.
+
+    The stock reports read each row's minimum and "below minimum" from the rule, so an open one
+    must refresh when a minimum changes, not only when stock next moves (lane B, #1149). No IDs:
+    a rule names a consumable and a site, and the report reruns whole either way.
+    """
+    effects = await _catalogue_changed(envelope, session)
+    return RealtimeEffects(
+        publications=[
+            *effects.publications,
+            Publication(
+                Channel(envelope.tenant_id, QUEUE, CONSUMABLES_LIST.name),
+                CONSUMABLES_CHANGED,
+                actor_id=_actor(envelope),
+            ),
         ]
     )
 
@@ -494,8 +543,9 @@ ROUTES = [
     ),
     # A merge moving a booking or a loan (REQ-AST-052, R1) refreshes the same screens.
     RealtimeRoute(("assets.booking.changed", "assets.booking.moved"), _booking_changed),
-    # Minimum-stock rules are set-up, like the catalogue: every asset screen refetches.
-    RealtimeRoute(("assets.stock_rule.changed",), _catalogue_changed),
+    # Minimum-stock rules are set-up, like the catalogue: every asset screen refetches, and an
+    # open stock report reruns (its rows' minimum and "below minimum" come from the rule).
+    RealtimeRoute(("assets.stock_rule.changed",), _stock_rule_changed),
     RealtimeRoute(("assets.loan.changed", "assets.loan.moved"), _loan_changed),
     RealtimeRoute(("assets.group.changed",), _group_changed),
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
