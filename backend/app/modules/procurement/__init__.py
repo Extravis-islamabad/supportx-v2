@@ -30,6 +30,7 @@ from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.receipt_routes import router as receipt_router
 from app.modules.procurement.api.routes import router
 from app.modules.procurement.api.settings_routes import router as settings_router
+from app.modules.procurement.api.vendor_detail_routes import router as vendor_detail_router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contract_lines as contract_line_service
 from app.modules.procurement.service import contracts as contract_service
@@ -189,6 +190,7 @@ module = ModuleSpec(
     # receipt_router and invoice_router before po_router: their fixed paths (".../receipts",
     # ".../invoices") must win over the orders' generic POST ".../{action}" (first match wins).
     routers=[
+        vendor_detail_router,  # item 34: vendor categories and contacts
         router,
         contract_line_router,  # before contract_router: ".../lines" over its POST ".../{action}"
         contract_router,

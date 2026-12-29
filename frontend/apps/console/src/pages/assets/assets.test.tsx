@@ -90,6 +90,9 @@ const vendor: Vendor = {
   fax: null,
   website: null,
   is_active: true,
+  kind: 'external',
+  owner_id: null,
+  category_ids: [],
   updated_at: '2026-11-05T00:00:00Z',
   version: 1,
 };

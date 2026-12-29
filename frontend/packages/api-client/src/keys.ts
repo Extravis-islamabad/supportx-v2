@@ -168,6 +168,10 @@ export const queryKeys = {
   vendors: {
     all: ['vendors'] as const, // procurement.vendors_changed refetches everything here
     list: (activeOnly: boolean) => ['vendors', 'list', activeOnly] as const,
+    // Item 34: under `vendors`, so procurement.vendors_changed ("contacts") refetches them.
+    contacts: (id: string) => ['vendors', 'contacts', id] as const,
+    // Not under `vendors`: procurement.vendor_categories_changed refetches these alone.
+    categories: ['vendor-categories'] as const,
   },
   procurementSettings: ['procurement', 'settings'] as const, // D-234: PO numbering
   purchaseOrders: {

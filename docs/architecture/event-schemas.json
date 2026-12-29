@@ -7085,6 +7085,83 @@
         "type": "object"
       }
     },
+    "procurement.vendor_category.changed": {
+      "1": {
+        "description": "A vendor category was added, renamed, recoloured, reordered, retired or removed.\n\nIDs and changed field names only: the category pickers and admin list follow live.",
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category_id",
+          "action",
+          "changed_fields"
+        ],
+        "title": "VendorCategoryChanged",
+        "type": "object"
+      }
+    },
+    "procurement.vendor_contact.changed": {
+      "1": {
+        "description": "A vendor's contact was added, changed, removed or erased (Haider Q4).\n\nIDs and changed field *names* only, never a name, address or phone (personal data).",
+        "properties": {
+          "action": {
+            "enum": [
+              "added",
+              "changed",
+              "removed",
+              "erased"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "title": "Vendor Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "contact_id",
+          "action",
+          "changed_fields"
+        ],
+        "title": "VendorContactChanged",
+        "type": "object"
+      }
+    },
     "service_catalog.category.changed": {
       "1": {
         "description": "A category was added or changed.",
