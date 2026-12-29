@@ -2169,7 +2169,9 @@ export const ur: LabelResource = {
   'errors.vendor_category_built_in':
     'پہلے سے موجود زمرہ ہٹایا نہیں جا سکتا۔ اس کے بجائے اسے ریٹائر کریں۔',
   'errors.vendor_category_exists': 'اس کوڈ کا زمرہ پہلے سے موجود ہے۔',
-  'errors.vendor_category_in_use': '{{count}} وینڈرز کا یہ زمرہ ہے۔ اس کے بجائے اسے ریٹائر کریں۔',
+  'errors.vendor_category_in_use_one': '1 وینڈر کا یہ زمرہ ہے۔ اس کے بجائے اسے ریٹائر کریں۔',
+  'errors.vendor_category_in_use_other':
+    '{{count}} وینڈرز کا یہ زمرہ ہے۔ اس کے بجائے اسے ریٹائر کریں۔',
   'errors.vendor_category_not_found': 'یہ وینڈر زمرہ اب موجود نہیں۔',
   'errors.vendor_contact_erased':
     'اس رابطے کا ذاتی ڈیٹا مٹا دیا گیا ہے، اس لیے اسے تبدیل نہیں کیا جا سکتا۔',
