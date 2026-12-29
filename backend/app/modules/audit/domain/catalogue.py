@@ -688,6 +688,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset.disposed", AuditCategory.RECORDS, "assets"),
     ("asset.disposal_requested", AuditCategory.RECORDS, "assets"),  # WP-065 B9 (D-232)
     ("asset.disposal_request_withdrawn", AuditCategory.RECORDS, "assets"),  # WP-065 B9
+    # B9 data-wipe (D-257): how a device's data was wiped before its disposal.
+    ("asset_disposal_wipe.recorded", AuditCategory.RECORDS, "assets"),
+    ("asset_disposal_wipe.changed", AuditCategory.RECORDS, "assets"),
+    ("asset_disposal_wipe.removed", AuditCategory.RECORDS, "assets"),
     ("asset.assigned", AuditCategory.RECORDS, "assets"),
     ("asset.handed_over", AuditCategory.RECORDS, "assets"),  # WP-047a S5: a fulfilment hand-over
     ("asset.unassigned", AuditCategory.RECORDS, "assets"),

@@ -589,8 +589,26 @@ DISPOSAL_REQUEST_EVENTS: tuple[type[DisposalRequestEvent], ...] = (
 )
 
 
+class DisposalWipeChanged(DomainEvent):
+    """An asset's data-wipe record was recorded, changed, removed or used by its disposal.
+
+    B9 data-wipe (D-257). IDs and changed field names only (rule 5c); the version is the
+    envelope's.
+    """
+
+    event_type: ClassVar[str] = "assets.disposal_wipe.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "asset_disposal_wipe"
+
+    wipe_id: uuid.UUID
+    asset_id: uuid.UUID
+    change: Literal["recorded", "changed", "removed", "consumed"]
+    changed_fields: list[str]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     *DISPOSAL_REQUEST_EVENTS,
+    DisposalWipeChanged,
     SoftwareAllocationChanged,
     SoftwareInstallationChanged,
     SoftwareLicenceChanged,

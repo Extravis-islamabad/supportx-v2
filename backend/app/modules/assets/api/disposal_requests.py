@@ -167,6 +167,10 @@ class DisposalRequestCardOut(BaseModel):
     approval_required: bool = Field(
         description="Whether disposing of the asset needs an approved request now (D-232)."
     )
+    wipe_required: bool = Field(
+        description="Whether disposing of the asset needs a data-wipe record first (D-257): its "
+        "type, or one above it, stores data. The record: GET /assets/{asset_id}/disposal-wipe."
+    )
     stages: list[DisposalStageOut]
     mine: DisposalMineOut | None
     names: dict[str, str] = Field(description="Display names of the people named, by ID.")
@@ -229,6 +233,7 @@ async def current_request(
         if found.request is None
         else DisposalRequestOut.of(found.request, cost_hidden=found.cost_hidden),
         approval_required=found.approval_required,
+        wipe_required=found.wipe_required,
         stages=[
             DisposalStageOut(
                 number=s.number,

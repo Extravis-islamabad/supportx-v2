@@ -64,6 +64,7 @@ from app.modules.assets.infra.models import (
     AssetSettings,
     AssetState,
 )
+from app.modules.assets.service import disposal_wipes
 from app.modules.assets.service.assets import (
     DELETE,
     RECORD_TYPE,
@@ -76,7 +77,7 @@ from app.modules.assets.service.assets import (
     _visible,
 )
 from app.modules.assets.service.catalogue import SETTINGS_RECORD, _fresh, require_configure
-from app.modules.assets.service.disposal_requests import needs_approval
+from app.modules.assets.service.disposal_requests import disposal_refusal
 from app.modules.assets.service.moves import _life_cycle_id, _missing, _moves
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access import Subject, subject_for
@@ -96,6 +97,12 @@ TRASH_PAUSED = "asset_overdue_rule.trash_paused"
 # The UI shows it as action_reason.<code> under the refusal (rule d).
 TRASH_NEEDS_ALL = "trash_rule_needs_tenant_wide_delete"
 RUNS_LISTED = 20
+# The one disposal check's refusals (disposal_requests.disposal_refusal) as a skipped asset's
+# reason (labels asset_overdue_skip.<reason>).
+_SKIP_REASONS = {
+    "asset_disposal_needs_approval": "approval_required",  # D-232
+    "asset_disposal_wipe_required": "wipe_required",  # D-257
+}
 
 
 # --- scans ------------------------------------------------------------------------------------
@@ -536,13 +543,15 @@ async def _act(session: AsyncSession, row: Asset, terms: RuleTerms) -> dict[str,
     before = await session.get(AssetState, before_state)
     kind = await session.get(AssetProductType, row.product_type_id)
     assert target is not None  # noqa: S101 - checked when saved; a foreign key holds the rest
-    if await needs_approval(session, row, target):
+    refused = await disposal_refusal(session, row, target)
+    if refused is not None:
         # D-232 (lane A's item 3): a rule never disposes of an asset that needs an approved
-        # request; skipped and listed, like any move it may not make.
+        # request, nor (D-257) a device that stores data with no wipe record; skipped and listed,
+        # like any move it may not make.
         return {
             "asset_id": str(row.id),
             "action": "skipped",
-            "reason": "approval_required",
+            "reason": _SKIP_REASONS[refused],
             "from_state_id": str(before_state),
         }
     assert before is not None  # noqa: S101
@@ -551,6 +560,8 @@ async def _act(session: AsyncSession, row: Asset, terms: RuleTerms) -> dict[str,
         kind.category, kind.kind, target.category
     ):
         await _reserve(session)
+    if target.category == AssetStateCategory.DISPOSED:  # D-257: the record used up, said so
+        await disposal_wipes.settle(session, None, row, source="rule")
     row.state_id = target.id
     await _saved(
         session, None, row, [Change("state_id", str(before_state), str(target.id))],

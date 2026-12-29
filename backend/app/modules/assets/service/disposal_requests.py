@@ -11,6 +11,9 @@
   rule's own move. Every path to a disposed-category state (the move, bulk moves, an audit's fix,
   the disposal itself) hits it; without an approved request for that asset (or an asset above it
   whose request covers its fitted components) it refuses `asset_disposal_needs_approval`.
+  D-257 adds the data wipe to the same check (`disposal_refusal`): a device whose type stores
+  data, with no live wipe record, is refused `asset_disposal_wipe_required` (disposal_wipes.py),
+  approved request or not; the request stays approved and its completion is checked.
 - **The engine** (work_items, through procurement's public approvals port: assets can't import
   work_items, the same cycle as procurement's): kind `asset_disposal`, money (the requester, or
   anyone deciding for them, never approves; a refusal is audited). A stage that resolves only to
@@ -76,6 +79,7 @@ from app.modules.assets.service.assets import (
     _visible,
     currency_problems,
 )
+from app.modules.assets.service.disposal_wipes import wipe_refusal, wipe_required
 from app.modules.identity_access import Subject, active_user_ids, role_member_ids, user_names
 from app.modules.organization import active_groups, cost_centre_refs, users_in_groups
 from app.modules.procurement import (
@@ -196,6 +200,25 @@ async def needs_approval(
     return await applies_to(session, asset)
 
 
+async def disposal_refusal(
+    session: AsyncSession,
+    asset: Asset,
+    target: AssetState,
+    approval: AssetDisposalRequest | None = None,
+) -> str | None:
+    """Why moving `asset` to `target` is refused now (a code), or None: the one check's answer.
+
+    First the approval (D-232: `asset_disposal_needs_approval`), then the data wipe (D-257:
+    `asset_disposal_wipe_required`, the type's answer read now). A target that is not a
+    disposed-category state: None (today's behaviour exactly).
+    """
+    if target.category != AssetStateCategory.DISPOSED:
+        return None
+    if await needs_approval(session, asset, target, approval):
+        return "asset_disposal_needs_approval"
+    return await wipe_refusal(session, asset)
+
+
 async def require_approval(
     session: AsyncSession,
     asset: Asset,
@@ -206,10 +229,12 @@ async def require_approval(
 
     Setting off, or a target that is not a disposed-category state: nothing changes (today's
     behaviour exactly). Otherwise only an approved request for the asset (or the asset that holds
-    it, for fitted components), handed down by `complete`, lets the move through.
+    it, for fitted components), handed down by `complete`, lets the move through; and a device
+    that stores data needs its live wipe record (D-257), whichever way it is disposed of.
     """
-    if await needs_approval(session, asset, target, approval):
-        raise Conflict(code="asset_disposal_needs_approval")
+    code = await disposal_refusal(session, asset, target, approval)
+    if code is not None:
+        raise Conflict(code=code)
 
 
 # --- who approves: the stages, resolved now ----------------------------------------------------
@@ -694,6 +719,8 @@ class RequestView:
     request: AssetDisposalRequest | None  # None: the asset has had no request
     # Whether disposing of it needs an approved request now (the page's "Request disposal").
     approval_required: bool
+    # D-257: whether disposing of it needs a data-wipe record first (its type stores data, now).
+    wipe_required: bool
     cost_hidden: bool  # the viewer lacks assets.view_financials (D-157/D-164)
     stages: tuple[StageView, ...]
     mine: MineView | None
@@ -757,6 +784,7 @@ async def current_request(
     """
     asset = await _visible(session, subject, asset_id)
     required = await applies_to(session, asset)
+    wipe = await wipe_required(session, asset)
     row = await session.scalar(
         select(AssetDisposalRequest)
         .where(AssetDisposalRequest.asset_id == asset_id, AssetDisposalRequest.deleted_at.is_(None))
@@ -767,6 +795,7 @@ async def current_request(
         return RequestView(
             request=None,
             approval_required=required,
+            wipe_required=wipe,
             cost_hidden=not subject.holds(VIEW_FINANCIALS),
             stages=(),
             mine=None,
@@ -791,6 +820,7 @@ async def current_request(
     return RequestView(
         request=row,
         approval_required=required,
+        wipe_required=wipe,
         cost_hidden=not subject.holds(VIEW_FINANCIALS),
         stages=stages,
         mine=None

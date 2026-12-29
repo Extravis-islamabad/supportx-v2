@@ -117,6 +117,8 @@ export const queryKeys = {
     // WP-065 B9 (D-232): an asset's latest disposal request, and the approval setting.
     disposalRequest: (id: string) => ['assets', 'disposal-request', id] as const,
     disposalApproval: ['assets', 'disposal-approval'] as const,
+    // D-257: an asset's data-wipe record (and whether it needs one).
+    disposalWipe: (id: string) => ['assets', 'disposal-wipe', id] as const,
     holdings: (id: string) => ['assets', 'holdings', id] as const,
     links: (id: string) => ['assets', 'links', id] as const,
     components: (id: string) => ['assets', 'components', id] as const,

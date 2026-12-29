@@ -135,6 +135,11 @@ export const ur: LabelResource = {
   'errors.asset_disposal_request_open': 'اس اثاثے کی تلفی کی ایک درخواست پہلے سے کھلی ہے۔',
   'errors.asset_disposal_too_many_approvers':
     'منظوری کا مرحلہ {{stage}} {{max}} سے زیادہ لوگوں پر مشتمل ہے۔ منتظم سے اسے محدود کرنے کو کہیں۔',
+  'errors.asset_disposal_wipe_exists':
+    'اس اثاثے کا ڈیٹا مٹانے کا ریکارڈ پہلے سے موجود ہے: نیا بنانے کے بجائے اسی میں تبدیلی کریں۔',
+  'errors.asset_disposal_wipe_not_found': 'اس اثاثے کا ڈیٹا مٹانے کا کوئی ریکارڈ (اب) موجود نہیں۔',
+  'errors.asset_disposal_wipe_required':
+    'یہ آلہ ڈیٹا محفوظ کرتا ہے: اسے تلف کرنے سے پہلے درج کریں کہ اس کا ڈیٹا کیسے مٹایا گیا۔',
   'errors.asset_disposed_read_only':
     'یہ اثاثہ تلف ہو چکا ہے، اس لیے صرف پڑھا جا سکتا ہے۔ اسے بدلنے کے لیے تلف شدہ اثاثے بدلنے کی اجازت درکار ہے۔',
   'errors.asset_field_not_allowed':
@@ -619,6 +624,14 @@ export const ur: LabelResource = {
   'errors.field.asset_take_back_only': 'حالت صرف اثاثہ واپس لیتے وقت منتخب کی جا سکتی ہے۔',
   'errors.field.asset_take_back_state_not_allowed': 'اسٹاک میں یا مرمت میں والی حالت منتخب کریں۔',
   'errors.field.asset_type_not_consumable': 'قابلِ صرف پروڈکٹ کی قسم منتخب کریں۔',
+  'errors.field.asset_wipe_certificate_not_clean':
+    'اس فائل کی جانچ ابھی جاری ہے یا اسے روک دیا گیا ہے: جانچ مکمل ہونے کا انتظار کریں یا کوئی اور فائل اپ لوڈ کریں۔',
+  'errors.field.asset_wipe_certificate_required':
+    'سرٹیفکیٹ شامل کریں: اس طریقے کے لیے سرٹیفکیٹ ضروری ہے۔',
+  'errors.field.asset_wipe_date_in_future': 'ڈیٹا مٹانے کی تاریخ آج کے بعد کی نہیں ہو سکتی۔',
+  'errors.field.asset_wipe_note_required': 'بتائیں کہ کیا کیا گیا۔',
+  'errors.field.asset_wipe_person_required': 'وہ شخص منتخب کریں جس نے ڈیٹا مٹایا۔',
+  'errors.field.asset_wipe_vendor_required': 'وہ وینڈر منتخب کریں جس نے ڈیٹا مٹایا۔',
   'errors.field.assignment_from_identity_provider':
     'یہ رسائی گروپ میپنگ سے آتی ہے۔ یہ تب بدلتی ہے جب فرد کا گروپ بدلے، یا کوئی منتظم میپنگ ہٹا دے۔',
   'errors.field.assignment_test_field_unknown': 'یہ ایسی فیلڈ نہیں جو یہاں نئے ریکارڈ میں ہو۔',

@@ -135,12 +135,15 @@ export function DisposalRequestCard({
   card,
   request,
   canManage,
+  wipeWaits = false,
 }: {
   asset: AssetRecord;
   card: AssetDisposalRequestCard;
   /** The card's request, non-null: the page shows no card for an asset with none. */
   request: NonNullable<AssetDisposalRequestCard['request']>;
   canManage: boolean;
+  /** D-257: the device stores data and has no data-wipe record yet: Dispose waits, said why. */
+  wipeWaits?: boolean;
 }) {
   const t = useLabel();
   const { withdraw, complete } = useAssetDisposalRequestActions();
@@ -200,12 +203,23 @@ export function DisposalRequestCard({
             />
           </Flex>
         )}
+        {canManage && request.status === 'approved' && wipeWaits && (
+          <Typography.Text
+            type="secondary"
+            id="asset-disposal-request-wipe-waits"
+            data-testid="asset-disposal-request-wipe-waits"
+          >
+            {t('errors.asset_disposal_wipe_required')}
+          </Typography.Text>
+        )}
         {canManage && open && (
           <Flex gap={8} wrap data-testid="asset-disposal-request-actions">
             {request.status === 'approved' && (
               <WriteButton
                 type="primary"
                 danger
+                disabled={wipeWaits}
+                aria-describedby={wipeWaits ? 'asset-disposal-request-wipe-waits' : undefined}
                 onClick={() => {
                   setProblem(null);
                   setConfirming(true);

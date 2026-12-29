@@ -16,6 +16,9 @@
 - **Disposal approval (WP-065 B9; D-232):** a move into a disposed-category state is refused
   (`asset_disposal_needs_approval`) where the tenant's setting asks for approval and no approved
   request is handed down: the one check every path into disposed goes through (lane A's item 3).
+- **Data wipe (D-257):** the same check refuses a device whose type stores data without a live
+  wipe record (`asset_disposal_wipe_required`); a move into a disposed state then consumes the
+  record and the history names the rule that applied (`disposal_wipes.settle`).
 """
 
 import uuid
@@ -37,6 +40,7 @@ from app.modules.assets.infra.models import (
     AssetProductType,
     AssetState,
 )
+from app.modules.assets.service import disposal_wipes
 from app.modules.assets.service.assets import (
     MANAGE,
     RECORD_TYPE,
@@ -46,7 +50,7 @@ from app.modules.assets.service.assets import (
     _visible,
     writable,
 )
-from app.modules.assets.service.disposal_requests import needs_approval, require_approval
+from app.modules.assets.service.disposal_requests import disposal_refusal, require_approval
 from app.modules.assets.service.ticket_access import ticket_grants
 from app.modules.identity_access import Subject
 from app.shared.history import Change, Source
@@ -194,6 +198,10 @@ async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match,
     counted = counts_toward_limit(kind.category, kind.kind, before.category)
     if not counted and counts_toward_limit(kind.category, kind.kind, target.category):
         await _reserve(session)
+    if target.category == AssetStateCategory.DISPOSED:
+        # D-257: the record is used up and the rule said, just before the move's own save (so
+        # the move stays the newest line of the history, as before).
+        await disposal_wipes.settle(session, subject.user_id, row, source=source)
     old = row.state_id
     row.state_id = target.id
     await _saved(
@@ -251,7 +259,8 @@ async def move_quietly(
         or target.reason_required
         or (move.permission is not None and not subject.holds(move.permission))
         or _missing(row, tuple(move.required_fields or ()))
-        or await needs_approval(session, row, target)  # D-232: never disposed automatically
+        # D-232, D-257: never disposed automatically past the approval or the data wipe.
+        or await disposal_refusal(session, row, target) is not None
     ):
         return row
     return await move_asset(

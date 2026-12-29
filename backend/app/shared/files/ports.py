@@ -50,6 +50,8 @@ class OwnerType(StrEnum):
     CONTRACT = "contract"
     # A purchase order's invoice: the vendor's PDF or scan (WP-065 B5, PUR-011; 0285).
     PURCHASE_INVOICE = "purchase_invoice"
+    # A data-wipe certificate before an asset is disposed of (B9 data-wipe, D-257; 9013).
+    ASSET_DISPOSAL_WIPE = "asset_disposal_wipe"
 
 
 class Action(StrEnum):

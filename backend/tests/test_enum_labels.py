@@ -213,6 +213,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "DisposalStageIn.rule": "po_approval_rule",
     "DisposalApprovalMode": "asset_disposal_approval_mode",
     "DisposalRequestStatus": "asset_disposal_request_status",
+    "DataWipeMethod": "asset_wipe_method",  # D-257: how a device's data was wiped
     "AcknowledgementOut.status": "asset_ack_status",
     "AssetGroupIn.kind": "asset_group_kind",
     "LoanOut.status": "asset_loan_status",

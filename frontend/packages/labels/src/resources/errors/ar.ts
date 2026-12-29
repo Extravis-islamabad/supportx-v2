@@ -125,6 +125,11 @@ export const ar: LabelResource = {
   'errors.asset_disposal_request_open': 'لهذا الأصل طلب تخلّص مفتوح بالفعل.',
   'errors.asset_disposal_too_many_approvers':
     'تضم مرحلة الموافقة {{stage}} أكثر من {{max}} شخصًا. اطلب من المسؤول تضييقها.',
+  'errors.asset_disposal_wipe_exists':
+    'لهذا الأصل سجل مسح بيانات بالفعل: عدّل ذلك السجل بدلًا من إنشاء سجل جديد.',
+  'errors.asset_disposal_wipe_not_found': 'لا يوجد لهذا الأصل سجل مسح بيانات (بعد الآن).',
+  'errors.asset_disposal_wipe_required':
+    'هذا الجهاز يخزّن بيانات: سجّل كيف مُسحت بياناته قبل التخلّص منه.',
   'errors.asset_disposed_read_only':
     'تم التخلّص من هذا الأصل، لذا فهو للقراءة فقط. يتطلب تغييره صلاحية تغيير الأصول المتخلَّص منها.',
   'errors.asset_field_not_allowed':
@@ -583,6 +588,13 @@ export const ar: LabelResource = {
   'errors.field.asset_take_back_only': 'لا يمكن اختيار حالة إلا عند استرجاع الأصل.',
   'errors.field.asset_take_back_state_not_allowed': 'اختر حالة في المخزون أو قيد الإصلاح.',
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
+  'errors.field.asset_wipe_certificate_not_clean':
+    'هذا الملف لا يزال قيد الفحص أو تم حظره: انتظر انتهاء الفحص أو ارفع ملفًا آخر.',
+  'errors.field.asset_wipe_certificate_required': 'أضف الشهادة: هذه الطريقة تتطلّب شهادة.',
+  'errors.field.asset_wipe_date_in_future': 'لا يمكن أن يكون تاريخ المسح بعد اليوم.',
+  'errors.field.asset_wipe_note_required': 'اذكر ما الذي تم فعله.',
+  'errors.field.asset_wipe_person_required': 'اختر الشخص الذي مسح البيانات.',
+  'errors.field.asset_wipe_vendor_required': 'اختر المورّد الذي مسح البيانات.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',
   'errors.field.assignment_test_field_unknown': 'هذا ليس حقلاً يحمله سجل جديد هنا.',

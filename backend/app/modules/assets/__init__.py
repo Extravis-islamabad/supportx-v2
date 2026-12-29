@@ -42,6 +42,7 @@ from app.modules.assets.api.audits import router as audits_router
 from app.modules.assets.api.batch import router as batch_router
 from app.modules.assets.api.compliance import router as compliance_router
 from app.modules.assets.api.disposal_requests import router as disposal_requests_router
+from app.modules.assets.api.disposal_wipes import router as disposal_wipes_router
 from app.modules.assets.api.financials import router as financials_router
 from app.modules.assets.api.installations import router as installations_router
 from app.modules.assets.api.labels import router as labels_router
@@ -55,6 +56,7 @@ from app.modules.assets.events import EVENTS
 from app.modules.assets.service import (
     access_criteria,
     disposal_requests,
+    disposal_wipes,
     erasure_mentions,
     goods_receiving,
     import_target,
@@ -205,6 +207,8 @@ PERMISSIONS = (
 
 # Assets name vendors: a vendor they still name cannot be deleted (procurement asks).
 register_vendor_usage(assets_naming_vendor)
+# D-257: a data-wipe record by a vendor's service names it too.
+register_vendor_usage(disposal_wipes.wipes_naming_vendor)
 # WP-065 L3: procurement's receiving makes licences here (it can't import assets: a cycle).
 register_licence_receiver(licence_receiving.receive_from_po)
 # WP-065 (0277): received asset lines make assets; consumable lines raise the stock.
@@ -253,6 +257,7 @@ module = ModuleSpec(
         batch_router,
         # WP-065 B9: /assets/settings/disposal-approval is not an asset ID (before the record).
         disposal_requests_router,
+        disposal_wipes_router,  # D-257: /assets/{id}/disposal-wipe
         records_router,
         software_router,  # /software/... (WP-065 L1): its own prefix
         licences_router,  # /software/licences, /software/licence-types (WP-065 L2)

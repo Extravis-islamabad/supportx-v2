@@ -7,6 +7,7 @@ export const en = {
   'file_kind.pdf': 'PDF',
   'file_owner_type.asset': 'Asset',
   'file_owner_type.asset_disposal': 'Disposal certificate',
+  'file_owner_type.asset_disposal_wipe': 'Data-wipe certificate',
   'file_owner_type.branding': 'Branding',
   'file_owner_type.contract': 'Contract',
   'file_owner_type.conversation_entry': 'Reply or note',

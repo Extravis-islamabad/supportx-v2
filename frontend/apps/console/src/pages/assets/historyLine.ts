@@ -143,6 +143,38 @@ function disposalRequestLine(change: HistoryChange, words: LineWords): string {
   return words.t(`assets.history.disposal_request.${status}`);
 }
 
+// D-257: the data-wipe record (`data_wipe`: its method before and after) and, at disposal, the
+// record used (`data_wipe_check`: its method; none is written without a record). The method in
+// words, isolated; an unknown code reads as a plain "changed", never the code.
+export const WIPE_METHODS = new Set([
+  'overwrite',
+  'cryptographic_erase',
+  'degauss',
+  'physical_destruction',
+  'vendor_service',
+  'other',
+]);
+
+function wipeMethod(value: unknown, words: LineWords): string | null {
+  return typeof value === 'string' && WIPE_METHODS.has(value)
+    ? isolate(words.t(`asset_wipe_method.${value}`))
+    : null;
+}
+
+function dataWipeLine(change: HistoryChange, words: LineWords): string {
+  const method = wipeMethod(change.new, words);
+  if (change.field === 'data_wipe_check') {
+    return method === null
+      ? words.t('assets.history.data_wipe.changed')
+      : words.t('assets.history.data_wipe_check.recorded', { method });
+  }
+  if (!present(change.new)) return words.t('assets.history.data_wipe.removed');
+  if (!present(change.old) && method !== null) {
+    return words.t('assets.history.data_wipe.recorded', { method });
+  }
+  return words.t('assets.history.data_wipe.changed');
+}
+
 /**
  * "Field: old → new", "Field: set to new", "Field: cleared", or "Field changed" when its values
  * have no words (hidden money, long text, a custom field, anything unknown).
@@ -150,6 +182,9 @@ function disposalRequestLine(change: HistoryChange, words: LineWords): string {
 export function historyLine(change: HistoryChange, words: LineWords): string {
   if (change.field === 'relationship') return relationshipLine(change, words);
   if (change.field === 'disposal_request') return disposalRequestLine(change, words);
+  if (change.field === 'data_wipe' || change.field === 'data_wipe_check') {
+    return dataWipeLine(change, words);
+  }
   if (change.field === 'scan') return words.t('assets.history.scan_recorded');
   const label = words.field(change.field);
   if (change.hidden === true || LONG.has(change.field) || change.field.startsWith('custom.')) {

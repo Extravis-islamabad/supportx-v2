@@ -9,6 +9,7 @@ export const ar: LabelResource = {
   'file_kind.pdf': 'PDF',
   'file_owner_type.asset': 'الأصل',
   'file_owner_type.asset_disposal': 'شهادة التخلّص',
+  'file_owner_type.asset_disposal_wipe': 'شهادة مسح البيانات',
   'file_owner_type.branding': 'العلامة التجارية',
   'file_owner_type.contract': 'العقد',
   'file_owner_type.conversation_entry': 'رد أو ملاحظة',

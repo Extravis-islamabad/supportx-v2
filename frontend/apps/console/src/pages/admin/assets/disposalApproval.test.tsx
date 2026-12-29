@@ -56,6 +56,7 @@ const hardware: AssetProductType = {
   life_cycle_id: null,
   tag_pattern: null,
   ack_required: false,
+  holds_data: null,
   depreciation_factor: '2.00',
   sort: 0,
   version: 1,

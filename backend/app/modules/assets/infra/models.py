@@ -511,6 +511,47 @@ class AssetDisposalRequest(TenantEntity):
     disposal_id: Mapped[uuid.UUID | None]
 
 
+class AssetDisposalWipe(TenantEntity):
+    """How an asset's data was wiped before it is disposed of (9013, placeholder; D-257).
+
+    One live record per asset not yet disposed; disposing of the asset consumes it
+    (`consumed_at`). The vendor is procurement's and the certificate a file of the shared files
+    service: neither is a foreign key.
+    """
+
+    __tablename__ = "asset_disposal_wipes"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_asset_disposal_wipes_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "asset_id"],
+            ["assets.tenant_id", "assets.id"],
+            name="fk_asset_disposal_wipes_asset",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "wiped_by_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_asset_disposal_wipes_wiped_by",
+        ),
+        Index(
+            "uq_asset_disposal_wipes_live",
+            "tenant_id",
+            "asset_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL AND consumed_at IS NULL"),
+        ),
+        Index("ix_asset_disposal_wipes_asset", "tenant_id", "asset_id", "created_at"),
+    )
+
+    asset_id: Mapped[uuid.UUID]
+    method: Mapped[str] = mapped_column(String(30))
+    note: Mapped[str | None] = mapped_column(Text)
+    wiped_on: Mapped[date] = mapped_column(Date)
+    wiped_by_id: Mapped[uuid.UUID | None]
+    vendor_id: Mapped[uuid.UUID | None]
+    certificate_file_id: Mapped[uuid.UUID | None]
+    consumed_at: Mapped[datetime | None]
+
+
 class AssetAssignment(TenantEntity):
     """One holding of an asset (migration 0111; REQ-AST-019): by whom, from when to when.
 

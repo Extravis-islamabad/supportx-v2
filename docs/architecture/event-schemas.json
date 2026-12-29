@@ -1553,6 +1553,48 @@
         "type": "object"
       }
     },
+    "assets.disposal_wipe.changed": {
+      "1": {
+        "description": "An asset's data-wipe record was recorded, changed, removed or used by its disposal.\n\nB9 data-wipe (D-257). IDs and changed field names only (rule 5c); the version is the\nenvelope's.",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "change": {
+            "enum": [
+              "recorded",
+              "changed",
+              "removed",
+              "consumed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "wipe_id": {
+            "format": "uuid",
+            "title": "Wipe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wipe_id",
+          "asset_id",
+          "change",
+          "changed_fields"
+        ],
+        "title": "DisposalWipeChanged",
+        "type": "object"
+      }
+    },
     "assets.erased_holder.items": {
       "1": {
         "description": "A person being erased still holds assets (ADR-052; the coordinator, 2026-11-16).\n\nTheir open assignments and loans stay open (ending them would invent a fact); the asset team\nhears once which assets to recover. IDs and counts only: never the person's old name.",

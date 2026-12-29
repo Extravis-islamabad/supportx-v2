@@ -190,6 +190,10 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/assets/{asset_id}/disposal-requests` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/{asset_id}/disposal-requests/{request_id}/complete` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/{asset_id}/disposal-requests/{request_id}/withdraw` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| DELETE | `/api/v1/assets/{asset_id}/disposal-wipe` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| GET | `/api/v1/assets/{asset_id}/disposal-wipe` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| POST | `/api/v1/assets/{asset_id}/disposal-wipe` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
+| PUT | `/api/v1/assets/{asset_id}/disposal-wipe` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | POST | `/api/v1/assets/{asset_id}/dispose` | `assets.manage` | assets.manage: all/site/group | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/financials` | `assets.view_financials` | assets.view_financials: all | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/history` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |

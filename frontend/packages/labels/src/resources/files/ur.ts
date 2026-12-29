@@ -9,6 +9,7 @@ export const ur: LabelResource = {
   'file_kind.pdf': 'PDF',
   'file_owner_type.asset': 'اثاثہ',
   'file_owner_type.asset_disposal': 'تلفی کا سرٹیفکیٹ',
+  'file_owner_type.asset_disposal_wipe': 'ڈیٹا مٹانے کا سرٹیفکیٹ',
   'file_owner_type.branding': 'برانڈنگ',
   'file_owner_type.contract': 'معاہدہ',
   'file_owner_type.conversation_entry': 'جواب یا نوٹ',

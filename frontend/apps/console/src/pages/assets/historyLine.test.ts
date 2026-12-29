@@ -21,6 +21,12 @@ const labels: Record<string, string> = {
   'assets.history.disposal_request.approved': 'Disposal request approved',
   'assets.history.disposal_request.completed': 'Disposed of as approved',
   'assets.history.disposal_request.changed': 'Disposal request changed',
+  'assets.history.data_wipe.recorded': 'Data wipe recorded: {{method}}',
+  'assets.history.data_wipe.changed': 'Data-wipe record changed',
+  'assets.history.data_wipe.removed': 'Data-wipe record removed',
+  'assets.history.data_wipe_check.recorded': 'Disposed of after a data wipe: {{method}}',
+  'asset_wipe_method.degauss': 'Degauss',
+  'asset_wipe_method.overwrite': 'Overwrite',
   'asset_depreciation.straight_line': 'Straight line',
   'asset_depreciation.declining_balance': 'Declining balance',
 };
@@ -175,5 +181,25 @@ describe('historyLine (VMQA-79)', () => {
     expect(line('approved', 'completed')).toBe('Disposed of as approved');
     // An unknown status: plain words, never the code.
     expect(line('pending', 'something_new')).toBe('Disposal request changed');
+  });
+});
+
+describe('the data-wipe lines (D-257)', () => {
+  const line = (field: string, old: unknown, next: unknown) =>
+    historyLine({ field, old, new: next }, words);
+
+  it('says the record was made, changed or removed, with the method in words', () => {
+    expect(line('data_wipe', null, 'degauss')).toBe('Data wipe recorded: Degauss');
+    expect(line('data_wipe', 'degauss', 'overwrite')).toBe('Data-wipe record changed');
+    expect(line('data_wipe', 'degauss', null)).toBe('Data-wipe record removed');
+  });
+
+  it('names the rule that applied at disposal, never a code', () => {
+    expect(line('data_wipe_check', null, 'overwrite')).toBe(
+      'Disposed of after a data wipe: Overwrite',
+    );
+    const unknown = line('data_wipe_check', null, 'laser_ablation');
+    expect(unknown).toBe('Data-wipe record changed');
+    expect(unknown).not.toContain('laser_ablation');
   });
 });

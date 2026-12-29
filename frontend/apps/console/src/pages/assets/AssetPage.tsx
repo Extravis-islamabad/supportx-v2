@@ -29,6 +29,7 @@ import {
   useAssetLinked,
   useAssetRecord,
   useAssetDisposalRequest,
+  useAssetDisposalWipe,
   useAssetMoves,
   useAssetSettings,
   useCustomFields,
@@ -84,6 +85,8 @@ import { ageBetween, basisDay } from './age';
 import { okFooter } from './dialogOk';
 import { DisposalCard, DisposeAssetDialog, type DisposeMode } from './Disposal';
 import { DisposalRequestCard } from './DisposalRequestCard';
+import { wipeMissing } from './dataWipe';
+import { DisposalWipeCard } from './DisposalWipe';
 import { AssetFields } from './AssetForm';
 import { AssetFinancialsTab } from './Financials';
 import { NO_AMOUNT, totalShown, useMoney } from './money';
@@ -251,6 +254,8 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   const [raising, setRaising] = useState<RaiseKind>();
   // WP-065 B9 (D-232): the latest disposal request, if any (null: none).
   const disposalRequest = useAssetDisposalRequest(asset.id);
+  // D-257: whether disposing of it needs a data-wipe record, and the record.
+  const disposalWipe = useAssetDisposalWipe(asset.id);
   const viewers = useRecordChannel(
     'asset',
     asset.id,
@@ -272,6 +277,12 @@ function AssetView({ asset }: { asset: AssetRecord }) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.assets.disposalRequest(asset.id),
         });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.assets.history(asset.id) });
+        return;
+      }
+      // D-257: its data-wipe record recorded, changed, removed or used by the disposal.
+      if (parts.includes('disposal_wipe')) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.assets.disposalWipe(asset.id) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.assets.history(asset.id) });
         return;
       }
@@ -309,6 +320,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
     {
       covers: [
         queryKeys.assets.disposalRequest(asset.id),
+        queryKeys.assets.disposalWipe(asset.id),
         queryKeys.files.record('asset', asset.id),
         queryKeys.assets.scans(asset.id),
         queryKeys.assets.linked(asset.id),
@@ -369,6 +381,9 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   const [approvalNeeded, setApprovalNeeded] = useState<boolean>();
   const disposeMode: DisposeMode =
     (approvalNeeded ?? disposalRequest.data?.approval_required ?? false) ? 'request' : 'direct';
+  // D-257: a device that stores data waits for its data-wipe record before it is disposed of
+  // (asking for approval needs none yet: the approved request's Dispose waits instead).
+  const wipeWaits = wipeMissing(disposalWipe.data);
   const money = (amount: string | null | undefined) =>
     amount === null || amount === undefined
       ? '—'
@@ -697,7 +712,8 @@ function AssetView({ asset }: { asset: AssetRecord }) {
                 label: t(
                   disposeMode === 'request' ? 'assets.dispose_request.open' : 'assets.dispose.open',
                 ),
-                allowed: true,
+                allowed: disposeMode === 'request' || !wipeWaits,
+                whyNot: t('errors.asset_disposal_wipe_required'),
                 danger: true,
                 onClick: () => {
                   setDialog('dispose');
@@ -942,8 +958,14 @@ function AssetView({ asset }: { asset: AssetRecord }) {
                     card={disposalRequest.data}
                     request={disposalRequest.data.request}
                     canManage={manage}
+                    wipeWaits={wipeWaits}
                   />
                 )}
+                <DisposalWipeCard
+                  asset={asset}
+                  canManage={manage}
+                  disposed={state?.category === 'disposed'}
+                />
                 {state?.category === 'disposed' && (
                   <DisposalCard asset={asset} canManage={manage} />
                 )}

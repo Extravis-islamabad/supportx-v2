@@ -86,6 +86,7 @@ function card(
   const decided = status !== 'pending';
   return {
     approval_required: true,
+    wipe_required: false,
     request: {
       id: REQUEST,
       asset_id: ASSET,
@@ -145,6 +146,8 @@ function api(
           { to_state_id: disposed.id, reason_required: false, required_fields: [], allowed: true },
         ],
       },
+      // D-257: its type stores no data here (DisposalWipe.test.tsx covers the section).
+      [`GET /api/v1/assets/${ASSET}/disposal-wipe`]: { body: { required: false, record: null } },
       [`GET /api/v1/assets/${ASSET}/disposal-request`]: () => {
         const body = found();
         // No request yet: a 200 with `request` null (never a 404), approval not asked for.
@@ -152,6 +155,7 @@ function api(
           ? {
               body: {
                 approval_required: body?.approval_required ?? false,
+                wipe_required: false,
                 request: null,
                 stages: [],
                 mine: null,

@@ -480,6 +480,28 @@ async def _disposal_request_changed(
     )
 
 
+# D-257: a data-wipe record recorded, changed, removed or used by the disposal refreshes the asset
+# page's data-wipe section and history (`fields`: disposal_wipe). IDs only; the record through the
+# API (its vendor masked there for those who may not see vendors).
+DISPOSAL_WIPE_FIELD = "disposal_wipe"
+
+
+async def _disposal_wipe_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    asset_id = uuid.UUID(str(envelope.payload["asset_id"]))
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, RECORD_KIND, asset_id),
+                ASSET_CHANGED,
+                ids=(str(asset_id), str(envelope.payload["wipe_id"])),
+                fields=(DISPOSAL_WIPE_FIELD,),
+                actor_id=_actor(envelope),
+            )
+        ]
+    )
+
+
 # Every vote of a disposal request's round (the engine's `work_items.approval.subject_changed`),
 # not only the end: other people on the asset's page see a stage move on, as on a purchase order
 # (B2-UI). The payload names the request; its asset is looked up. IDs only.
@@ -545,6 +567,7 @@ async def _work_item_moved(envelope: EventEnvelope, session: AsyncSession) -> Re
 
 ROUTES = [
     RealtimeRoute(DISPOSAL_REQUEST_EVENTS, _disposal_request_changed),
+    RealtimeRoute(("assets.disposal_wipe.changed",), _disposal_wipe_changed),
     RealtimeRoute(("work_items.approval.subject_changed",), _disposal_vote),
     RealtimeRoute(("work_items.asset_link.changed",), _link_changed),
     RealtimeRoute(("work_items.work_item.status_changed",), _work_item_moved),

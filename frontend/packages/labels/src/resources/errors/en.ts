@@ -135,6 +135,11 @@ export const en = {
   'errors.asset_disposal_request_open': 'This asset already has an open disposal request.',
   'errors.asset_disposal_too_many_approvers':
     'Approval stage {{stage}} names more than {{max}} people. Ask an administrator to narrow it.',
+  'errors.asset_disposal_wipe_exists':
+    'This asset already has a data-wipe record: change that one instead.',
+  'errors.asset_disposal_wipe_not_found': 'This asset has no data-wipe record (any more).',
+  'errors.asset_disposal_wipe_required':
+    'This device stores data: record how it was wiped before disposing of it.',
   'errors.asset_disposed_read_only':
     'This asset is disposed, so it is read-only. Changing it needs the permission to change disposed assets.',
   'errors.asset_field_not_allowed':
@@ -629,6 +634,13 @@ export const en = {
   'errors.field.asset_take_back_only': 'A state can be chosen only when taking an asset back.',
   'errors.field.asset_take_back_state_not_allowed': 'Choose an in-stock or in-repair state.',
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
+  'errors.field.asset_wipe_certificate_not_clean':
+    'This file is still being checked, or was blocked: wait for the check, or upload another file.',
+  'errors.field.asset_wipe_certificate_required': 'Add the certificate: this method needs one.',
+  'errors.field.asset_wipe_date_in_future': "The wipe can't be dated after today.",
+  'errors.field.asset_wipe_note_required': 'Say what was done.',
+  'errors.field.asset_wipe_person_required': 'Choose the person who wiped it.',
+  'errors.field.asset_wipe_vendor_required': 'Choose the vendor who wiped it.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
   'errors.field.assignment_test_field_unknown': 'This is not a field a new record has here.',
