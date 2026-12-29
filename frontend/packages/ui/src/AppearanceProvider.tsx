@@ -108,6 +108,11 @@ const PAGE_CSS =
   '@media (hover: none), (pointer: coarse) { .sx-edit-trigger { opacity: 1; } } ' +
   // No space before a label's colon (en typography; D-147 polish).
   '.ant-descriptions-item-label::after { margin-inline-start: 0 !important; } ' +
+  // QA-BID-009: Ant Design hangs a text box's "0 / 2000" counter 22px below the box, where the
+  // field's hint or error sits; with one below, the box keeps that room so neither covers the
+  // other ("Impact details" at 390px). A field with no hint keeps the item's own margin for it.
+  '.ant-form-item-control:has(.ant-form-item-additional) .ant-input-textarea-show-count ' +
+  '{ margin-bottom: 22px; } ' +
   '.ant-table-content { overflow-x: auto; } ' +
   // A table that scrolls sideways fades out at the edge its rows go under, in the table's own
   // colour (--sx-table-fade, set from the theme), in both directions (tableFade.ts).

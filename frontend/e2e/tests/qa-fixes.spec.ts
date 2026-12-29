@@ -309,3 +309,21 @@ test('BUG-13: reloading a record leaves no "you, in another window" ghost', asyn
   await page.waitForTimeout(3_000);
   await expect(page.getByTestId('presence')).toHaveCount(0);
 });
+
+test('QA-BID-009: a text box counter never covers the hint under it, on a phone', async ({
+  page,
+}) => {
+  // "0 / 2000" under Impact details sat on its hint at 390 px (visual matrix, 29 Dec). Ant Design
+  // places the counter outside the box; the box keeps room for it when a hint follows.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAs(page, 'admin', '/incidents/new');
+  const box = page.getByTestId('inc-impact-details');
+  await expect(box).toBeVisible();
+  const item = page.locator('.ant-form-item').filter({ has: box });
+  const count = await settledBox(item.locator('.ant-input-data-count'));
+  const hint = await settledBox(item.locator('.ant-form-item-extra'));
+  expect(count).not.toBeNull();
+  expect(hint).not.toBeNull();
+  // The counter ends above the hint's first line.
+  expect((count?.y ?? 0) + (count?.height ?? 0)).toBeLessThanOrEqual(hint?.y ?? 0);
+});
