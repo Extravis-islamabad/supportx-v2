@@ -2,7 +2,7 @@
 
 - Any common MAC form, an IPv6 written long and a hostname in capitals are kept normalised; a
   wrong value is refused with its own code (labelled, never the cell); "" clears.
-- The list filters by MAC address as kept.
+- The list filters by MAC address as kept; search finds a MAC (any form) or an IP (item 7 a).
 - Import (D-246, the coordinator's condition): a row whose serial is one asset's while its MAC is
   another live asset's is held for a person, never an overwrite of either; a row with no serial
   names the asset holding its MAC as a candidate.
@@ -93,6 +93,25 @@ async def test_the_list_filters_by_mac_address(world: World) -> None:
     )
     assert found.status_code == 200, found.text
     assert [x["name"] for x in found.json()["items"]] == [f"Filtered {tag}"]
+
+
+async def test_search_finds_an_asset_by_its_mac_in_any_form_or_its_ip(world: World) -> None:
+    """Item 7 (a): search finds a device by MAC (any common form) or by IP."""
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    mac = f"02:00:00:{tag[0:2]}:{tag[2:4]}:{tag[4:6]}"
+    ip = f"10.{int(tag[0:2], 16)}.{int(tag[2:4], 16)}.{int(tag[4:6], 16) or 1}"
+    await _asset(world, a, f"Device {tag}", mac_address=mac, ip_address=ip)
+    await _asset(world, a, f"Bystander {tag}")
+
+    async def names(query: str) -> list[str]:
+        found = await world.call("GET", f"{BASE}?{query}", a, a.admin)
+        assert found.status_code == 200, found.text
+        return [x["name"] for x in found.json()["items"]]
+
+    dashed = mac.upper().replace(":", "-")
+    assert await names(f"search={dashed}") == [f"Device {tag}"]
+    assert await names(f"search={ip}") == [f"Device {tag}"]
 
 
 async def _run(world: World, org: Org, rows: list[list[str]]) -> uuid.UUID:

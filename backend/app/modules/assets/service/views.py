@@ -27,6 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import metadata
+from app.modules.assets.domain import identity
 from app.modules.assets.domain.catalogue import AssetStateCategory, descendants
 from app.modules.assets.domain.scans import ScanResult
 from app.modules.assets.domain.views import (
@@ -189,9 +190,28 @@ async def listed(  # noqa: PLR0913 - the list's parts, explicit
     if text:
         words = await ENGINE.match(session, TEXT, text)
         # REQ-AST-052 AC2: a merged asset's tag, serial or barcode finds its survivor.
-        alias = Asset.id.in_(alias_survivors(text))
-        statement = statement.where(alias if words is None else or_(words.predicate, alias))
+        found: list[ColumnElement[bool]] = [Asset.id.in_(alias_survivors(text))]
+        if words is not None:
+            found.append(words.predicate)
+        if (device := _device(text)) is not None:
+            found.append(device)
+        statement = statement.where(or_(*found))
     return statement
+
+
+def _device(text: str) -> ColumnElement[bool] | None:
+    """Item 7 (a): a search that is a MAC or an IP address finds the asset holding it.
+
+    Normalised as the asset keeps it (assets/domain/identity.py), so "AA-BB-CC-DD-EE-FF" finds
+    aa:bb:cc:dd:ee:ff; an IP by its exact host. Anything else: None (the words search only).
+    """
+    mac, _ = identity.mac_address(text)
+    if mac is not None:
+        return Asset.mac_address == mac
+    ip, _ = identity.ip_address(text)
+    if ip is not None:
+        return func.host(Asset.ip_address) == ip
+    return None
 
 
 async def type_counts(
