@@ -19,7 +19,9 @@ import {
   useAppearance,
   useDateTime,
   useLabel,
+  useSummaryLines,
   WriteButton,
+  type SummaryLine,
 } from '@supportx/ui';
 
 import { formatMoney } from '../purchasing/look';
@@ -31,17 +33,8 @@ const MY_APPROVALS_CHANGED = 'work_items.my_approvals_changed';
 // the D-184 facts), so without it the card has no link: never a link to a page that refuses.
 const OPENS: Record<string, string> = { purchase_order: 'purchase_orders.view' };
 
-// A fact's param carrying a calendar day as an ISO date (procurement's needed-by): shown in the
-// reader's own date format, never as the raw string.
-const DAY_PARAMS = new Set(['date']);
-
-interface Fact {
-  key: string;
-  params: Record<string, string>;
-}
-
 /** The facts worth a line: one with an empty value (a name withheld or gone) is left out. */
-function shownFacts(lines: readonly Fact[] | null | undefined): Fact[] {
+function shownFacts(lines: readonly SummaryLine[] | null | undefined): SummaryLine[] {
   return (lines ?? []).filter((f) => Object.values(f.params).every((v) => v.trim() !== ''));
 }
 
@@ -52,23 +45,15 @@ function shownFacts(lines: readonly Fact[] | null | undefined): Fact[] {
  * Each card shows only the inbox summary the engine hands its approver (D-184: title, kind, the
  * amount and currency, at most two facts, the record's console link) and never anything else of
  * the record (no vendor contacts). The facts are label keys with params (a purchase order's
- * vendor and needed-by date, Haider 12-30), worded here, a day in the reader's date format. Approve and Reject go to the one decision endpoint with the
+ * vendor and needed-by date, Haider 12-30), worded by the shared useSummaryLines (a calendar day
+ * in the reader's date format). Approve and Reject go to the one decision endpoint with the
  * row's version. Live on the personal channel: a new approval, or one decided elsewhere.
  */
 export function MyApprovalsSection() {
   const t = useLabel();
   const { locale } = useAppearance();
-  const { relative, formatDay } = useDateTime();
-  const word = (fact: Fact) =>
-    t(
-      fact.key,
-      Object.fromEntries(
-        Object.entries(fact.params).map(([name, value]) => [
-          name,
-          DAY_PARAMS.has(name) ? formatDay(value) : value,
-        ]),
-      ),
-    );
+  const { relative } = useDateTime();
+  const linesOf = useSummaryLines();
   const queryClient = useQueryClient();
   const { can } = useAccess();
   const found = useMySubjectApprovals();
@@ -164,14 +149,14 @@ export function MyApprovalsSection() {
                       <bdi dir="ltr">{amount}</bdi>
                     </Typography.Text>
                   )}
-                  {shownFacts(a.summary?.lines).map((fact, i) => (
+                  {linesOf(shownFacts(a.summary?.lines)).map((line, i) => (
                     <Typography.Text
-                      key={`${fact.key}-${String(i)}`}
+                      key={`${String(i)}-${line}`}
                       type="secondary"
                       data-testid={`my-approval-subject-fact-${key}`}
                       style={{ overflowWrap: 'anywhere' }}
                     >
-                      {word(fact)}
+                      {line}
                     </Typography.Text>
                   ))}
                 </Flex>

@@ -193,7 +193,7 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
     expect(within(card).getByTestId('my-approval-subject-approve-PO-2027-0007')).toBeTruthy();
   });
 
-  it('shows only the facts it has: no needed-by date, and no line for a name left empty', async () => {
+  it('shows only the facts it has: no date, no line for an empty name', async () => {
     setDefaultClientFactory(inertClientFactory);
     const noDate = {
       ...po,
