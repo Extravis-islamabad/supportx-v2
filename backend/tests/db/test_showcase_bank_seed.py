@@ -384,9 +384,15 @@ JOURNEYS = {
         "sites.view",
         "assets.view",
         "software.view",
+        "contracts.view",  # Haider 12-30 (D1)
     ),
     seed.BANK_CONTRACT_MANAGER.email: ("contracts.edit", "assets.view"),
-    seed.BANK_FINANCE.email: ("purchase_orders.view", "purchase_orders.view_costs"),
+    seed.BANK_FINANCE.email: (
+        "purchase_orders.view",
+        "purchase_orders.view_costs",
+        "sites.view",  # Haider 12-30 (D1): stage 2 sees the order's site and contract
+        "contracts.view",
+    ),
 }
 
 
@@ -481,6 +487,43 @@ def test_a_stack_seeded_before_loses_the_technician_role_and_gains_the_rights_on
     assert {seed.BANK_APPROVER.email, seed.BANK_ASSET_MANAGER.email} <= asyncio.run(
         _holders_of(database.migrator_url, "technician")
     )
+    assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
+
+
+async def _as_before_d1(migrator_url: str) -> None:
+    """The stack as seeded before 12-30: finance without sites.view and contracts.view, the
+    storekeeper without contracts.view."""
+    conn = await _tenant_conn(migrator_url)
+    try:
+        for name, rights in (
+            (procurement.FINANCE, ["sites.view", "contracts.view"]),
+            (bank.STOREKEEPER.name, ["contracts.view"]),
+        ):
+            await conn.execute(
+                "DELETE FROM role_permissions p USING roles r WHERE p.role_id = r.id"
+                " AND r.tenant_id = $1 AND r.name = $2 AND p.permission = ANY($3::text[])",
+                seed.BANK.tenant_id,
+                name,
+                rights,
+            )
+    finally:
+        await conn.close()
+
+
+def test_a_stack_seeded_before_d1_gains_the_finance_and_store_rights_once(
+    bank_seeded: tuple[db_testing.ThrowawayDatabase, FakeKeycloak, seed.Report],
+) -> None:
+    """Haider 12-30 (D1): add-only on a seeded stack; never a price right for the storekeeper."""
+    database, keycloak, _ = bank_seeded
+    asyncio.run(_as_before_d1(database.migrator_url))
+    again = asyncio.run(_run(database, keycloak))
+    assert f"role {procurement.FINANCE} gained sites.view, contracts.view" in again.purchasing
+    assert f"role {bank.STOREKEEPER.name} gained contracts.view" in again.purchasing
+    finance = asyncio.run(_role_rights(database.migrator_url, procurement.FINANCE))
+    assert {"sites.view", "contracts.view"} <= finance
+    storekeeper = asyncio.run(_role_rights(database.migrator_url, bank.STOREKEEPER.name))
+    assert "contracts.view" in storekeeper
+    assert not storekeeper & PRICE_RIGHTS
     assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
 
 
