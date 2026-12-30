@@ -110,7 +110,24 @@ describe('QA-BID-008: a category x axis mirrors by reversing, never by inverse',
       },
       series: [{ type: 'bar' }],
     };
-    for (const option of [short, fromDataset]) {
+    // Points that name their category by index: after reversing, 0 would be the last category.
+    const byIndex = {
+      xAxis: { type: 'category', data: ['1 Dec', '2 Dec'] },
+      series: [
+        {
+          type: 'line',
+          data: [
+            [0, 1],
+            [1, 2],
+          ],
+        },
+      ],
+    };
+    const byIndexObjects = {
+      xAxis: { type: 'category', data: ['1 Dec', '2 Dec'] },
+      series: [{ type: 'bar', data: [{ value: [0, 1] }, { value: [1, 2] }] }],
+    };
+    for (const option of [short, fromDataset, byIndex, byIndexObjects]) {
       const mirrored = mirrorForRtl(option, true) as {
         xAxis: { inverse: boolean; data: string[] };
         series: unknown;
@@ -131,6 +148,27 @@ describe('QA-BID-008: a category x axis mirrors by reversing, never by inverse',
     const mirrored = mirrorForRtl(gaps, true) as { series: { data: unknown[] }[] };
     expect(mirrored.series[0]?.data).toEqual([3, null, 1]);
     expect(reversedCategories(gaps, true)).toBe(3);
+  });
+
+  it('still reverses points that name their category ([name, value]): each keeps its own', () => {
+    const named = {
+      xAxis: { type: 'category', data: ['1 Dec', '2 Dec'] },
+      series: [
+        {
+          type: 'line',
+          data: [
+            ['1 Dec', 1],
+            ['2 Dec', 2],
+          ],
+        },
+      ],
+    };
+    const mirrored = mirrorForRtl(named, true) as { series: { data: unknown[] }[] };
+    expect(mirrored.series[0]?.data).toEqual([
+      ['2 Dec', 2],
+      ['1 Dec', 1],
+    ]);
+    expect(reversedCategories(named, true)).toBe(2);
   });
 
   it('keeps inverse for an axis whose shape it does not know (several x axes)', () => {

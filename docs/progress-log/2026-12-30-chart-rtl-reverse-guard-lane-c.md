@@ -12,6 +12,9 @@ series has exactly one point per category.
   - a series drawn from a `dataset`.
   Reversed, such a series would sit against the wrong categories. Gaps given as nulls still count
   as one point per category and are reversed.
+- Points that name their category by index (`[0, 3]`, `{ value: [0, 3] }`) also keep `inverse`: the
+  index counts into the axis list, so after reversing, 0 would be the last category. Points that
+  name their category (`["1 Dec", 3]`) are still reversed. Lane B asked for this after their review.
 - **No chart on main is affected today.** Every chart goes through `kitOption`, and each caller
   gives one value per category, with null for a gap:
   - reports and dashboard widgets (`Results`);
@@ -21,7 +24,8 @@ series has exactly one point per category.
 
 ## Tests
 - Vitest `rtl.test.ts`:
-  - a short series and a dataset-only series keep `inverse`, with their data unchanged and no index
-    mapping;
+  - a short series, a dataset-only series and index-named points keep `inverse`, with their data
+    unchanged and no index mapping;
+  - points that name their category are reversed whole;
   - a series with null gaps is still reversed.
 - The charts package's other tests.

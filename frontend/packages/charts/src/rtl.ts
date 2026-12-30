@@ -72,7 +72,9 @@ export function reversedCategories(option: EChartsCoreOption, rtl: boolean): num
  *
  * "One point per category" is checked, not assumed (lane B's #1158 review): a series with fewer
  * or more points than categories, or one drawn from a dataset (no data list of its own), would
- * sit against the wrong categories once both are reversed. Such a chart keeps `inverse`.
+ * sit against the wrong categories once both are reversed. Such a chart keeps `inverse`. So does
+ * one whose points name their category by index (`[0, 3]`, `{ value: [0, 3] }`): the index counts
+ * into the axis list, so after reversing, 0 would be the last category.
  */
 function categoryCount(option: EChartsCoreOption): number | null {
   const axis = option.xAxis;
@@ -82,7 +84,17 @@ function categoryCount(option: EChartsCoreOption): number | null {
   const series = option.series === undefined ? [] : ([option.series].flat() as Axis[]);
   if (series.some((s) => s.type !== 'line' && s.type !== 'bar')) return null;
   if (series.some((s) => !Array.isArray(s.data) || s.data.length !== data.length)) return null;
+  if (series.some((s) => (s.data as unknown[]).some(indexedPoint))) return null;
   return data.length;
+}
+
+/** A point that names its category by index: `[0, 3]` or `{ value: [0, 3] }`. */
+function indexedPoint(point: unknown): boolean {
+  const value =
+    point !== null && typeof point === 'object' && !Array.isArray(point)
+      ? (point as Axis).value
+      : point;
+  return Array.isArray(value) && typeof value[0] === 'number';
 }
 
 /** Each line's or bar's points in the mirrored order (one per category). */
