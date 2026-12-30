@@ -59,6 +59,9 @@ STOREKEEPER = BankRole(
         "sites.view",
         "assets.view",
         "software.view",
+        # Haider 12-30 (D1): the order's contract named on the order, not "restricted"; read
+        # only, never contracts.view_costs (D-254: no prices in stores).
+        "contracts.view",
     ),
 )
 ASSET_MANAGER = BankRole(
@@ -99,6 +102,9 @@ BANK_ROLES = (STOREKEEPER, ASSET_MANAGER, CONTRACT_MANAGER, PURCHASE_APPROVER)
 # Haider 12-27: the bank's buyer has no technician role either; picking a product, a software
 # title and the delivery site on an order needs these beside the shared buyer role's own.
 BUYER_EXTRA = ("assets.view", "software.view", "sites.view")
+# Haider 12-30 (D1): finance approves the order's second stage; the order's delivery site and
+# contract are named for it, not "restricted". The showcase's finance role is left as it is.
+FINANCE_EXTRA = ("sites.view", "contracts.view")
 # Haider 12-27: the bank's business people work in purchasing, stores, contracts and finance
 # only; the technician role (incidents, requests, problems, changes, releases, the CMDB) is off.
 NO_TECHNICIAN_KEY = "technician"
@@ -199,6 +205,11 @@ async def ensure_roles(
     if buyer is not None:
         made += await _top_up(
             admin, buyer, (*procurement.ROLES[procurement.BUYER][1], *BUYER_EXTRA)
+        )
+    finance = have.get(procurement.FINANCE)
+    if finance is not None:
+        made += await _top_up(
+            admin, finance, (*procurement.ROLES[procurement.FINANCE][1], *FINANCE_EXTRA)
         )
     for role in BANK_ROLES:
         row = have.get(role.name)

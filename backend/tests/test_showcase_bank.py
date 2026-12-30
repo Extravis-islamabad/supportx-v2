@@ -102,7 +102,8 @@ def test_the_storekeeper_receives_but_never_approves() -> None:
     """Lane B 12-21: view + receive; approvers come from the limit bands, never this role.
 
     Haider 12-27: with no technician role, the sites, assets and licences a receipt shows come
-    from this role too; nothing to approve and no money.
+    from this role too; nothing to approve and no money. Haider 12-30 (D1): the order's contract
+    named (read only, never its costs).
     """
     assert set(bank.STOREKEEPER.rights) == {
         "purchase_orders.view",
@@ -110,10 +111,18 @@ def test_the_storekeeper_receives_but_never_approves() -> None:
         "sites.view",
         "assets.view",
         "software.view",
+        "contracts.view",
     }
-    assert not {"purchase_orders.view_costs", "assets.view_financials"} & set(
-        bank.STOREKEEPER.rights
-    )
+    assert not {
+        "purchase_orders.view_costs",
+        "assets.view_financials",
+        "contracts.view_costs",
+    } & set(bank.STOREKEEPER.rights)
+
+
+def test_finance_sees_the_orders_site_and_contract() -> None:
+    """Haider 12-30 (D1): stage 2 names the order's delivery site and contract, read only."""
+    assert set(bank.FINANCE_EXTRA) == {"sites.view", "contracts.view"}
     assert not any("approve" in right for role in bank.BANK_ROLES for right in role.rights)
 
 
