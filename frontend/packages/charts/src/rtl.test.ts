@@ -92,6 +92,47 @@ describe('QA-BID-008: a category x axis mirrors by reversing, never by inverse',
     expect(reversedCategories(heat, true)).toBeNull();
   });
 
+  it('keeps inverse when a series has not one point per category, or no data list of its own', () => {
+    const short = {
+      xAxis: { type: 'category', data: ['1 Dec', '2 Dec', '3 Dec'] },
+      series: [
+        { type: 'line', data: [1, 2, 3] },
+        { type: 'line', data: [4, 5] },
+      ],
+    };
+    const fromDataset = {
+      xAxis: { type: 'category', data: ['1 Dec', '2 Dec'] },
+      dataset: {
+        source: [
+          ['1 Dec', 1],
+          ['2 Dec', 2],
+        ],
+      },
+      series: [{ type: 'bar' }],
+    };
+    for (const option of [short, fromDataset]) {
+      const mirrored = mirrorForRtl(option, true) as {
+        xAxis: { inverse: boolean; data: string[] };
+        series: unknown;
+      };
+      // Reversed, the short series' points would sit against the wrong dates.
+      expect(mirrored.xAxis.inverse).toBe(true);
+      expect(mirrored.xAxis.data).toEqual(option.xAxis.data);
+      expect(mirrored.series).toEqual(option.series);
+      expect(reversedCategories(option, true)).toBeNull();
+    }
+  });
+
+  it('still reverses a series whose gaps are nulls (one point per category)', () => {
+    const gaps = {
+      xAxis: { type: 'category', data: ['1 Dec', '2 Dec', '3 Dec'] },
+      series: [{ type: 'line', data: [1, null, 3] }],
+    };
+    const mirrored = mirrorForRtl(gaps, true) as { series: { data: unknown[] }[] };
+    expect(mirrored.series[0]?.data).toEqual([3, null, 1]);
+    expect(reversedCategories(gaps, true)).toBe(3);
+  });
+
   it('keeps inverse for an axis whose shape it does not know (several x axes)', () => {
     const two = mirrorForRtl({ xAxis: [{ type: 'category' }, { type: 'category' }] }, true) as {
       xAxis: { inverse: boolean }[];
