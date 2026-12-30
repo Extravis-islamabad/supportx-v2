@@ -61,7 +61,10 @@ const po = {
     portal_link: null,
     amount: '780000.00',
     currency: 'PKR',
-    lines: [{ key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell' } }],
+    lines: [
+      { key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell Technologies' } },
+      { key: 'procurement.approval_summary.needed_by', params: { date: '2027-01-20' } },
+    ],
   },
 };
 
@@ -120,7 +123,14 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
       /^PKR\s780,000$/,
     );
     expect(within(card).getByRole('link').getAttribute('href')).toBe(po.summary.console_link);
-    expect(card.textContent).not.toContain('Dell'); // the card keeps to the D-184 facts it shows
+    // The summary's facts (D-184, Haider 12-30): worded through labels, the day formatted.
+    const facts = within(card).getAllByTestId('my-approval-subject-fact-PO-2027-0007');
+    expect(facts.map((f) => f.textContent)).toEqual([
+      'Vendor: Dell Technologies',
+      expect.stringMatching(/^Needed by \S/),
+    ]);
+    expect(card.textContent).not.toContain('2027-01-20'); // never the raw ISO date
+    expect(card.textContent).not.toContain('procurement.approval_summary'); // never a raw key
     // A disposal waits too: a kind with no link and no amount still shows, by its label.
     waiting = [po, disposal];
     await waitFor(() => {
@@ -132,6 +142,7 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
     const other = await screen.findByTestId('my-approval-subject-DSP-3');
     expect(within(other).queryByRole('link')).toBeNull();
     expect(within(other).queryByTestId('my-approval-subject-amount-DSP-3')).toBeNull();
+    expect(within(other).queryByTestId('my-approval-subject-fact-DSP-3')).toBeNull(); // no facts
   });
 
   it('approves in place with the row version', async () => {
@@ -180,6 +191,47 @@ describe('approvals waiting for me, on My tasks (B2-UI)', () => {
     expect(card.textContent).toContain('Branch laptops');
     expect(within(card).queryByRole('link')).toBeNull();
     expect(within(card).getByTestId('my-approval-subject-approve-PO-2027-0007')).toBeTruthy();
+  });
+
+  it('shows only the facts it has: no date, no line for an empty name', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const noDate = {
+      ...po,
+      summary: {
+        ...po.summary,
+        lines: [
+          { key: 'procurement.approval_summary.vendor', params: { vendor: 'Dell Technologies' } },
+        ],
+      },
+    };
+    const noName = {
+      ...po,
+      approval_id: 'a0000000-0000-7000-8000-0000000003b5',
+      display_id: 'PO-2027-0008',
+      summary: {
+        ...po.summary,
+        lines: [
+          { key: 'procurement.approval_summary.vendor', params: { vendor: '' } },
+          { key: 'procurement.approval_summary.needed_by', params: { date: '2027-01-20' } },
+        ],
+      },
+    };
+    const fake = api(() => [noDate, noName]);
+    restore = fake.restore;
+    window.history.pushState({}, '', '/my-tasks');
+    render(<Shown />);
+    const card = await screen.findByTestId('my-approval-subject-PO-2027-0007');
+    expect(
+      within(card)
+        .getAllByTestId('my-approval-subject-fact-PO-2027-0007')
+        .map((f) => f.textContent),
+    ).toEqual(['Vendor: Dell Technologies']);
+    expect(card.textContent).not.toContain('Needed by');
+    const other = await screen.findByTestId('my-approval-subject-PO-2027-0008');
+    const facts = within(other).getAllByTestId('my-approval-subject-fact-PO-2027-0008');
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.textContent).toMatch(/^Needed by \S/);
+    expect(other.textContent).not.toContain('Vendor:');
   });
 
   it('is hidden when nothing waits', async () => {
