@@ -123,6 +123,8 @@ export const ur: LabelResource = {
   'errors.asset_cost_not_found': 'لاگت کی یہ سطر اب موجود نہیں۔',
   'errors.asset_disposal_approval_not_required':
     'یہ اثاثہ براہ راست تلف کیا جا سکتا ہے: اس کی تلفی کے لیے منظوری درکار نہیں۔',
+  'errors.asset_disposal_component_wipe_required':
+    'اس کا پرزہ {{asset}} ڈیٹا محفوظ کرتا ہے: دونوں کو ساتھ تلف کرنے سے پہلے درج کریں کہ اس کا ڈیٹا کیسے مٹایا گیا۔',
   'errors.asset_disposal_needs_approval':
     'اس اثاثے کو تلف کرنے سے پہلے تلفی کی منظور شدہ درخواست درکار ہے۔',
   'errors.asset_disposal_no_stages':

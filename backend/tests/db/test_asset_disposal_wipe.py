@@ -220,6 +220,40 @@ async def test_a_device_that_stores_data_is_refused_without_a_record_on_every_pa
     assert (await _card(world, asset))["wipe_required"] is True
 
 
+async def test_a_component_without_a_record_is_named_when_disposed_with_its_parent(
+    world: World,
+) -> None:
+    """components="dispose": the parent has its record, a fitted one that stores data has none.
+
+    Refused as a whole (nothing half done), naming the component by its tag (lane A's review):
+    a bare `asset_disposal_wipe_required` would read as the parent's own, which is recorded.
+    """
+    a = world.a
+    states = await _states(world, a)
+    await _stores_data(world, a, "computer")
+    server = await _retired(world, "Server")
+    disk = await _retired(world, "Disk", tag=f"DSK-{uuid.uuid4().hex[:6]}")
+    fitted = await world.call(
+        "PUT", f"{BASE}/{disk['id']}/holder", a, a.admin,
+        json={"kind": "asset", "id": server["id"]}, headers=_match(disk["version"]),
+    )  # fmt: skip
+    assert fitted.status_code == 200, fitted.text
+    assert (await _record(world, server)).status_code == 201
+    server = await _fresh(world, server)
+    refused = await _dispose(world, server, {**RECORD, "components": "dispose"})
+    assert problem(refused) == (409, "asset_disposal_component_wipe_required")
+    assert refused.json()["params"] == {"asset": disk["tag"]}
+    # One transaction: neither moved, and the parent's record is still there to use.
+    assert (await _fresh(world, server))["state_id"] == states["retired"]
+    assert (await _fresh(world, disk))["state_id"] == states["retired"]
+    assert (await _wipe_card(world, server))["record"]["consumed_at"] is None
+    # Detached instead, the parent alone is disposed with its own record.
+    server = await _fresh(world, server)
+    detached = await _dispose(world, server, {**RECORD, "components": "detach"})
+    assert detached.status_code == 200, detached.text
+    assert (await _fresh(world, disk))["state_id"] == states["retired"]
+
+
 async def test_a_type_that_stores_no_data_disposes_as_before_with_no_extra_line(
     world: World,
 ) -> None:

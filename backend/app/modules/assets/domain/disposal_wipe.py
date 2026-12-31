@@ -46,6 +46,9 @@ NOTE_MAX = 1000  # as 9013's check
 
 # The refusal when a device that stores data is disposed of without a live record.
 WIPE_REQUIRED = "asset_disposal_wipe_required"
+# The same, for a fitted component disposed of with its parent (components="dispose"), naming the
+# component (params `asset`: its tag, else its name): the parent may have its own record (lane A).
+COMPONENT_WIPE_REQUIRED = "asset_disposal_component_wipe_required"
 
 
 def method_of(code: str | None) -> DataWipeMethod | None:

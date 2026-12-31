@@ -123,6 +123,8 @@ export const en = {
   'errors.asset_cost_not_found': 'This cost line no longer exists.',
   'errors.asset_disposal_approval_not_required':
     'This asset can be disposed of directly: its disposal needs no approval.',
+  'errors.asset_disposal_component_wipe_required':
+    "This asset's component {{asset}} stores data: record how it was wiped before disposing of them together.",
   'errors.asset_disposal_needs_approval':
     'Disposing of this asset needs an approved disposal request first.',
   'errors.asset_disposal_no_stages':

@@ -115,6 +115,8 @@ export const ar: LabelResource = {
   'errors.asset_cost_not_found': 'لم يعد بند التكلفة هذا موجودًا.',
   'errors.asset_disposal_approval_not_required':
     'يمكن التخلّص من هذا الأصل مباشرة: لا يحتاج التخلّص منه إلى موافقة.',
+  'errors.asset_disposal_component_wipe_required':
+    'مكوّنه {{asset}} يخزّن بيانات: سجّل كيف مُسحت بياناته قبل التخلّص منهما معًا.',
   'errors.asset_disposal_needs_approval': 'يحتاج التخلّص من هذا الأصل إلى طلب تخلّص موافق عليه أولًا.',
   'errors.asset_disposal_no_stages': 'لا توجد مراحل لموافقة التخلّص. اطلب من المسؤول إعدادها.',
   'errors.asset_disposal_not_found': 'لا يوجد سجل تخلّص لهذا الأصل.',

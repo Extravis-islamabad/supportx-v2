@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound
+from app.modules.assets.domain import disposal_wipe as wipe_rules
 from app.modules.assets.domain.catalogue import AssetStateCategory, Problem
 from app.modules.assets.domain.disposal import disposal_problems
 from app.modules.assets.infra.models import Asset, AssetDisposal, AssetDisposalRequest, AssetState
@@ -115,15 +116,25 @@ async def _components(  # noqa: PLR0913 - the asset, its record, the source and 
                 session, subject, child.id, None, expected_version=child.version, source=source
             )
         else:
-            await dispose_asset(
-                session,
-                subject,
-                child.id,
-                values,
-                expected_version=child.version,
-                source=source,
-                approval=approval,  # one approval covers the components (lane A's item 3)
-            )
+            try:
+                await dispose_asset(
+                    session,
+                    subject,
+                    child.id,
+                    values,
+                    expected_version=child.version,
+                    source=source,
+                    approval=approval,  # one approval covers the components (lane A's item 3)
+                )
+            except Conflict as refused:
+                # D-257 (lane A's review): name the component that needs a wipe record, as the
+                # parent may have its own; a deeper component's refusal already names itself.
+                if refused.instance_code != wipe_rules.WIPE_REQUIRED:
+                    raise
+                raise Conflict(
+                    code=wipe_rules.COMPONENT_WIPE_REQUIRED,
+                    params={"asset": child.tag or child.name},
+                ) from refused
 
 
 async def get_disposal(
