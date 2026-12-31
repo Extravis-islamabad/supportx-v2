@@ -1,5 +1,17 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Flex, Form, Input, InputNumber, Modal, Select, Table } from 'antd';
+import {
+  App,
+  Button,
+  Flex,
+  Form,
+  Grid,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Table,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 
 import {
@@ -51,6 +63,29 @@ export function PurchaseOrderLines({
   const [open, setOpen] = useState<PurchaseOrderLine | 'new' | null>(null);
   const lines = order.lines ?? [];
   const money = (amount: string | null | undefined) => formatMoney(locale, order.currency, amount);
+  // QA-1222-7: on a phone each line is one stacked cell (item, type, prices, received) rather
+  // than six columns squeezing the item to a word a line and pushing the prices off screen.
+  const phone = Grid.useBreakpoint().sm === false;
+  const number = (n: number) => new Intl.NumberFormat(locale).format(n);
+  const kind = (line: PurchaseOrderLine) => t(`purchase_order_line_kind.${line.kind}`);
+  const unitPrice = (line: PurchaseOrderLine) => (
+    <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+      {money(line.unit_cost) ?? t('purchase_order.no_price')}
+    </bdi>
+  );
+  const lineTotal = (line: PurchaseOrderLine) => (
+    <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+      {money(line.line_total)}
+    </bdi>
+  );
+  const received = (line: PurchaseOrderLine) => (
+    <span style={{ whiteSpace: 'nowrap' }} data-testid="purchase-order-line-received">
+      {t('purchase_order.received_of', {
+        received: number(line.received_quantity),
+        quantity: number(line.quantity),
+      })}
+    </span>
+  );
   return (
     <>
       <div
@@ -66,59 +101,72 @@ export function PurchaseOrderLines({
           pagination={false}
           locale={{ emptyText: loadedEmpty(false, t('purchase_order.no_lines')) }}
           columns={[
-            {
-              key: 'item',
-              title: t('purchase_order.column.item'),
-              render: (_, line) => <bdi>{line.item_text}</bdi>,
-            },
-            {
-              key: 'kind',
-              title: t('purchase_order.column.type'),
-              render: (_, line) => t(`purchase_order_line_kind.${line.kind}`),
-            },
-            {
-              key: 'quantity',
-              title: t('purchase_order.column.quantity'),
-              align: 'end',
-              render: (_, line) => new Intl.NumberFormat(locale).format(line.quantity),
-            },
-            ...(costs
+            ...(phone
               ? [
                   {
-                    key: 'unit_cost',
-                    title: t('purchase_order.column.unit_price'),
-                    align: 'end' as const,
+                    key: 'item',
+                    title: t('purchase_order.column.item'),
                     render: (_: unknown, line: PurchaseOrderLine) => (
-                      <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                        {money(line.unit_cost) ?? t('purchase_order.no_price')}
-                      </bdi>
-                    ),
-                  },
-                  {
-                    key: 'line_total',
-                    title: t('purchase_order.column.line_total'),
-                    align: 'end' as const,
-                    render: (_: unknown, line: PurchaseOrderLine) => (
-                      <bdi dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                        {money(line.line_total)}
-                      </bdi>
+                      <Flex vertical gap={2} data-testid="purchase-order-line-stacked">
+                        <bdi>{line.item_text}</bdi>
+                        <Typography.Text type="secondary">{kind(line)}</Typography.Text>
+                        {costs && (
+                          <>
+                            <Pair label={t('purchase_order.column.unit_price')}>
+                              {unitPrice(line)}
+                            </Pair>
+                            <Pair label={t('purchase_order.column.line_total')}>
+                              {lineTotal(line)}
+                            </Pair>
+                          </>
+                        )}
+                        <Pair label={t('purchase_order.column.received')}>{received(line)}</Pair>
+                      </Flex>
                     ),
                   },
                 ]
-              : []),
-            {
-              key: 'received',
-              title: t('purchase_order.column.received'),
-              align: 'end',
-              render: (_, line) => (
-                <span style={{ whiteSpace: 'nowrap' }} data-testid="purchase-order-line-received">
-                  {t('purchase_order.received_of', {
-                    received: new Intl.NumberFormat(locale).format(line.received_quantity),
-                    quantity: new Intl.NumberFormat(locale).format(line.quantity),
-                  })}
-                </span>
-              ),
-            },
+              : [
+                  {
+                    key: 'item',
+                    title: t('purchase_order.column.item'),
+                    // QA-1222-7: never squeezed to a word a line by the number columns
+                    width: 200,
+                    render: (_: unknown, line: PurchaseOrderLine) => <bdi>{line.item_text}</bdi>,
+                  },
+                  {
+                    key: 'kind',
+                    title: t('purchase_order.column.type'),
+                    render: (_: unknown, line: PurchaseOrderLine) => kind(line),
+                  },
+                  {
+                    key: 'quantity',
+                    title: t('purchase_order.column.quantity'),
+                    align: 'end' as const,
+                    render: (_: unknown, line: PurchaseOrderLine) => number(line.quantity),
+                  },
+                  ...(costs
+                    ? [
+                        {
+                          key: 'unit_cost',
+                          title: t('purchase_order.column.unit_price'),
+                          align: 'end' as const,
+                          render: (_: unknown, line: PurchaseOrderLine) => unitPrice(line),
+                        },
+                        {
+                          key: 'line_total',
+                          title: t('purchase_order.column.line_total'),
+                          align: 'end' as const,
+                          render: (_: unknown, line: PurchaseOrderLine) => lineTotal(line),
+                        },
+                      ]
+                    : []),
+                  {
+                    key: 'received',
+                    title: t('purchase_order.column.received'),
+                    align: 'end' as const,
+                    render: (_: unknown, line: PurchaseOrderLine) => received(line),
+                  },
+                ]),
             ...(editable
               ? [
                   {
@@ -192,6 +240,16 @@ export function PurchaseOrderLines({
         />
       )}
     </>
+  );
+}
+
+/** A label and its value on one line of a stacked (phone) row. */
+function Pair({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Flex gap={8} justify="space-between" wrap>
+      <Typography.Text type="secondary">{label}</Typography.Text>
+      {children}
+    </Flex>
   );
 }
 
