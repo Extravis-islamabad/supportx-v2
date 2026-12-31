@@ -81,6 +81,23 @@ export function useContract(id: string | undefined, trashed = false) {
   });
 }
 
+/** B8 (9014): a contract's last 90 days against its service targets (counts only). */
+export type ContractServiceTargets = components['schemas']['ServiceTargetsOut'];
+
+export function useContractServiceTargets(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.contracts.all, 'service-targets', id ?? ''] as const,
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/procurement/contracts/{contract_id}/service-targets', {
+          params: { path: { contract_id: id ?? '' } },
+        }),
+      ),
+    enabled: enabled && id !== undefined,
+    retry: false,
+  });
+}
+
 export function useContractTypes(enabled = true) {
   return useQuery({
     queryKey: queryKeys.contracts.types,

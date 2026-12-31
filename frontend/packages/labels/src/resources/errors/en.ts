@@ -730,6 +730,8 @@ export const en = {
   'errors.field.contract_reminders_count': 'Set between 1 and {{max}} reminders.',
   'errors.field.contract_renewal_starts_early':
     'The new period starts after the current one starts.',
+  'errors.field.contract_targets_order':
+    "The response target can't be longer than the resolution target.",
   'errors.field.contract_type_built_in': "A built-in type's name can't be changed.",
   'errors.field.contract_type_inactive': "This contract type is inactive and can't be picked.",
   'errors.field.contract_type_name_too_long': 'A type name can be at most {{max}} characters.',
@@ -2162,6 +2164,8 @@ export const en = {
   'errors.value_too_long': 'This value is too long.',
   'errors.vendor_in_use': 'Records still name this vendor ({{used}}). Make it inactive instead.',
   'errors.vendor_not_found': 'This vendor no longer exists.',
+  'errors.vendor_scorecard_recent':
+    'This scorecard was recalculated less than a minute ago. Try again shortly.',
   'errors.vendor_scorecard_unavailable':
     "Vendor scorecards can't be calculated right now. Try again later.",
   'errors.vendor_support_drafts_only':

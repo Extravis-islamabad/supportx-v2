@@ -747,6 +747,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("vendor.created", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.updated", AuditCategory.CONFIGURATION, "procurement"),
     ("vendor.deleted", AuditCategory.CONFIGURATION, "procurement"),
+    ("vendor.scorecard_refreshed", AuditCategory.RECORDS, "procurement"),  # WP-065 B8
     # Contracts (REQ-CON-001..005, 012; WP-054 S1).
     ("contract.created", AuditCategory.RECORDS, "procurement"),
     ("contract.updated", AuditCategory.RECORDS, "procurement"),

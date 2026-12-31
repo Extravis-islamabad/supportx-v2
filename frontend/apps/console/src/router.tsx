@@ -85,6 +85,14 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-065 B8 (D-229): vendor scorecards (vendors.view; spend with view_costs).
+            path: 'scorecards',
+            lazy: async () => ({
+              Component: (await import('./pages/purchasing/VendorScorecardsPage'))
+                .VendorScorecardsPage,
+            }),
+          },
+          {
             // WP-065 B2: purchase order approval limits (purchase_orders.configure).
             path: 'approval-limits',
             lazy: async () => ({

@@ -9,6 +9,7 @@ import {
   Radio,
   Select,
   Switch,
+  Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
@@ -61,9 +62,16 @@ interface Draft {
   notify_ids: string[];
   auto_renew: boolean;
   renew_months?: number | null;
+  // B8 (9014): calendar hours; empty = no target, never 0.
+  response_target_hours?: number | null;
+  resolution_target_hours?: number | null;
 }
 
 const DAY = 'YYYY-MM-DD';
+// B8 (9014): each target is 1 to 8,760 calendar hours (a year); the server checks the same.
+const TARGETS = ['response_target_hours', 'resolution_target_hours'] as const;
+const TARGET_MIN = 1;
+const TARGET_MAX = 8760;
 // D-230: reminders at 90, 60, 30 and 7 days before the end by default, editable per contract.
 const DEFAULT_REMINDERS = [90, 60, 30, 7] as const;
 const LEAD_TIMES = [180, 120, 90, 60, 45, 30, 14, 7, 3, 1];
@@ -104,6 +112,8 @@ function draftOf(contract: Contract | undefined): Draft {
     notify_ids: contract.notify_ids,
     auto_renew: contract.auto_renew,
     renew_months: contract.renew_months,
+    response_target_hours: contract.response_target_hours,
+    resolution_target_hours: contract.resolution_target_hours,
   };
 }
 
@@ -132,6 +142,8 @@ function bodyOf(draft: Draft, costs: boolean): ContractInput {
     notify_ids: draft.notify_ids,
     auto_renew: draft.term === 'fixed' && draft.auto_renew,
     renew_months: draft.term === 'fixed' && draft.auto_renew ? (draft.renew_months ?? null) : null,
+    response_target_hours: draft.response_target_hours ?? null,
+    resolution_target_hours: draft.resolution_target_hours ?? null,
   };
 }
 
@@ -418,6 +430,42 @@ export function ContractFormDrawer({
             )}
           </Flex>
         )}
+        <Typography.Title level={5} data-testid="contract-service-targets">
+          {t('contract.section.service_targets')}
+        </Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {t('contract.service_targets_help')}
+        </Typography.Paragraph>
+        <Flex gap={12} wrap>
+          {TARGETS.map((name) => (
+            <Form.Item
+              key={name}
+              name={name}
+              label={t(`contract.field.${name}`)}
+              style={{ flex: '1 1 200px' }}
+              dependencies={TARGETS.filter((other) => other !== name)}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator: () => {
+                    const response = getFieldValue('response_target_hours') as number | null;
+                    const resolution = getFieldValue('resolution_target_hours') as number | null;
+                    return response != null && resolution != null && response > resolution
+                      ? Promise.reject(new Error(t('errors.field.contract_targets_order')))
+                      : Promise.resolve();
+                  },
+                }),
+              ]}
+            >
+              <InputNumber
+                min={TARGET_MIN}
+                max={TARGET_MAX}
+                precision={0}
+                style={{ width: '100%' }}
+                data-testid={`contract-${name.replaceAll('_', '-')}`}
+              />
+            </Form.Item>
+          ))}
+        </Flex>
       </Form>
       {contract !== undefined && (
         <ConflictDialog

@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { fakePermissions, fakeSession } from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi } from '../../test/api';
@@ -339,6 +340,67 @@ describe('Contracts (WP-054 S1b)', () => {
     const asked = fake.find('GET', '/api/v1/procurement/contracts');
     expect(asked.some((c) => (c.url.searchParams.get('filter') ?? '').includes(VENDOR))).toBe(true);
     expect(screen.getByTestId('vendor-panel').textContent).toContain('Imran');
+  });
+
+  it('B8 (9014): the Service targets card shows each target and its last 90 days, refetched when a ticket is linked', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    const zero = { contract: 0, policy: 0 };
+    let missed = 1;
+    const fake = api({
+      [`GET /api/v1/procurement/contracts/${CONTRACT}`]: {
+        body: { ...contract, response_target_hours: null, resolution_target_hours: 24 },
+        headers: { ETag: '"3"' },
+      },
+      [`GET /api/v1/procurement/contracts/${CONTRACT}/service-targets`]: () => ({
+        body: {
+          response: {
+            pct: 100,
+            tone: 'green',
+            met: { contract: 0, policy: 2 },
+            missed: zero,
+            open: zero,
+            left_out: 0,
+          },
+          resolution: {
+            pct: 50,
+            tone: 'red',
+            met: { contract: 1, policy: 0 },
+            missed: { contract: missed, policy: 0 },
+            open: zero,
+            left_out: 0,
+          },
+        },
+      }),
+    });
+    window.history.pushState({}, '', `/assets/contracts/${CONTRACT}`);
+    render(<Shown />);
+    const response = await screen.findByTestId('contract-service-response');
+    expect(response.textContent).toContain('No target');
+    await waitFor(() => {
+      expect(response.textContent).toContain(
+        '0 by contract targets (calendar hours) · 2 by SLA policy',
+      );
+    });
+    const resolution = screen.getByTestId('contract-service-resolution');
+    expect(resolution.textContent).toContain('24 calendar hours');
+    expect(resolution.textContent).toContain('Last 90 days: 1 met, 1 missed, 0 open');
+    await waitFor(() => {
+      expect(realtime.channels()).toContain(`t:${fakeSession().tenant.id}:contract:${CONTRACT}`);
+    });
+    missed = 2;
+    act(() => {
+      realtime.publish(`:contract:${CONTRACT}`, {
+        type: 'procurement.contract.work_changed',
+        ids: [CONTRACT],
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('contract-service-resolution').textContent).toContain('2 missed');
+    });
+    expect(
+      fake.find('GET', `/api/v1/procurement/contracts/${CONTRACT}/service-targets`).length,
+    ).toBeGreaterThan(1);
   });
 
   it('renewal (WP-065 B4): an active contract says when it renews, its reminders, and renews', async () => {

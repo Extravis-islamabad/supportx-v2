@@ -8,6 +8,8 @@ Channels this module decides about:
     t:{tenant}:contract:{id}     one contract, for whoever may read contracts (with presence)
     t:{tenant}:queue:purchase_orders…  the order list (tenant-wide in V1: purchase_orders.view)
     t:{tenant}:purchase_order:{id}     one order, for whoever may read orders (with presence)
+    t:{tenant}:queue:vendor_scorecards…  the scorecards list (B8; tenant-wide: vendors.view)
+    t:{tenant}:vendor_scorecard:{id}   one vendor's scorecard tab (B8; vendors.view, live vendor)
 
 Payloads carry IDs, the status code, changed field names and the version only (rule c); open
 screens refetch through the API, which checks permissions.
@@ -18,11 +20,12 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.procurement.infra.models import Contract, PurchaseOrder
+from app.modules.procurement.infra.models import Contract, PurchaseOrder, Vendor
 from app.modules.procurement.service.contracts import DELETE as CONTRACTS_DELETE
 from app.modules.procurement.service.contracts import VIEW as CONTRACTS_VIEW
 from app.modules.procurement.service.purchase_orders import DELETE as ORDERS_DELETE
 from app.modules.procurement.service.purchase_orders import VIEW as ORDERS_VIEW
+from app.modules.procurement.service.vendors import VIEW as VENDORS_VIEW
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
     ChannelAccess,
@@ -43,6 +46,9 @@ LIMITS_CHANGED = "procurement.approval_limits_changed"  # B2: the approval limit
 CONTRACT_KIND = "contract"
 CONTRACT_CHANGED = "procurement.contract.changed"
 CONTRACTS = LiveList("contracts", CONTRACTS_VIEW)
+# B8 (9014): a ticket was linked to the contract or unlinked (work_items' public event), so the
+# contract's Service targets panel refetches. The contract's ID only: never the ticket.
+CONTRACT_WORK_CHANGED = "procurement.contract.work_changed"
 ORDER_KIND = "purchase_order"
 ORDER_CHANGED = "procurement.purchase_order.changed"
 # B2-UI: an approval row of the order was opened, decided or closed (work_items' engine). The order
@@ -58,6 +64,10 @@ RECEIVABLE_KIND = "receivable_order"
 RECEIVABLE_CHANGED = "procurement.receivable_order.changed"
 RECEIVABLE = LiveList("receivable_orders", RECEIVE)
 _RECEIVING_PATH = frozenset({"ordered", "partly_received", "received", "closed", "canceled"})
+# WP-065 B8: scorecards were recomputed. The vendor's ID only (never a measure: spend is money).
+SCORECARD_KIND = "vendor_scorecard"
+SCORECARD_COMPUTED = "procurement.vendor_scorecard.computed"
+SCORECARDS = LiveList("vendor_scorecards", VENDORS_VIEW)
 
 
 async def _vendor_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
@@ -163,6 +173,25 @@ async def _contract_changed(envelope: EventEnvelope, session: AsyncSession) -> R
     )
 
 
+async def _contract_link_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """work_items' contract link event, on the contract's own channel (lane B's plan §4, Live).
+
+    #1141 publishes only on the ticket's channel; its outbox event carries contract_id (IDs only),
+    so the contract's page follows its own module here (rule c), with no change to work_items.
+    """
+    del session
+    contract = uuid.UUID(str(envelope.payload["contract_id"]))
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, CONTRACT_KIND, contract),
+                CONTRACT_WORK_CHANGED,
+                ids=(str(contract),),
+            )
+        ]
+    )
+
+
 async def _order_channel(request: ChannelRequest) -> ChannelAccess | None:
     try:
         order_id = uuid.UUID(request.channel.key or "")
@@ -233,7 +262,43 @@ async def _order_changed(envelope: EventEnvelope, session: AsyncSession) -> Real
     )
 
 
+async def _scorecard_channel(request: ChannelRequest) -> ChannelAccess | None:
+    """One vendor's scorecard (B8): vendors.view and a live vendor of the subject's tenant."""
+    try:
+        vendor_id = uuid.UUID(request.channel.key or "")
+    except ValueError:
+        return None
+    if not request.subject.holds(VENDORS_VIEW):
+        return None
+    found = await request.session.scalar(  # RLS: only the subject's tenant's vendors
+        select(Vendor.id).where(Vendor.id == vendor_id, Vendor.deleted_at.is_(None))
+    )
+    return None if found is None else ChannelAccess()
+
+
+async def _scorecard_computed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """The vendor's scorecard tab and the scorecards list refetch (IDs only, rule c)."""
+    del session
+    vendor = uuid.UUID(str(envelope.payload["vendor_id"]))
+    actor = envelope.actor.id if envelope.actor.type == "user" else None
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, SCORECARD_KIND, vendor),
+                SCORECARD_COMPUTED,
+                ids=(str(vendor),),
+                actor_id=actor,
+            ),
+            *SCORECARDS.publications(
+                envelope.tenant_id, SCORECARD_COMPUTED, vendor, actor_id=actor
+            ),
+        ]
+    )
+
+
 CHANNELS = [
+    SCORECARDS.spec(),
+    ChannelSpec(kind=SCORECARD_KIND, authorize=_scorecard_channel),
     CONTRACTS.spec(),
     ChannelSpec(kind=CONTRACT_KIND, authorize=_contract_channel),
     ORDERS.spec(),
@@ -268,9 +333,11 @@ async def _approval_changed(envelope: EventEnvelope, session: AsyncSession) -> R
 ROUTES = [
     RealtimeRoute(("procurement.vendor.changed",), _vendor_changed),
     RealtimeRoute(("procurement.contract.changed",), _contract_changed),
+    RealtimeRoute(("work_items.contract_link.changed",), _contract_link_changed),
     RealtimeRoute(("procurement.contract_type.changed",), _contract_type_changed),
     RealtimeRoute(("procurement.purchase_order.changed",), _order_changed),
     RealtimeRoute(("work_items.approval.subject_changed",), _approval_changed),
     RealtimeRoute(("procurement.settings.changed",), _settings_changed),
     RealtimeRoute(("procurement.approval_limit.changed",), _limits_changed),
+    RealtimeRoute((SCORECARD_COMPUTED,), _scorecard_computed),
 ]

@@ -1313,6 +1313,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/procurement/contracts/{contract_id}/renew` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/contracts/{contract_id}/renewals` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/restore` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/contracts/{contract_id}/service-targets` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/contracts/{contract_id}/{action}` | `contracts.view` | contracts.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/purchase-orders` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/purchase-orders` | `purchase_orders.view` | purchase_orders.view: all | `procurement` (module, permission) |
@@ -1338,11 +1339,14 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/procurement/receivable-orders/{order_id}/codes` | `purchase_orders.receive` | purchase_orders.receive: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/settings` | `purchase_orders.configure` | purchase_orders.configure: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/vendor-scorecards` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | POST | `/api/v1/procurement/vendors` | `vendors.create` | vendors.create: all | `procurement` (module, permission) |
 | DELETE | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | GET | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
 | PATCH | `/api/v1/procurement/vendors/{vendor_id}` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
+| GET | `/api/v1/procurement/vendors/{vendor_id}/scorecard` | `vendors.view` | vendors.view: all | `procurement` (module, permission) |
+| POST | `/api/v1/procurement/vendors/{vendor_id}/scorecard/refresh` | `vendors.manage` | vendors.manage: all | `procurement` (module, permission) |
 | POST | `/api/v1/public/action-links/peek` | public | - | - |
 | POST | `/api/v1/public/action-links/use` | public | - | - |
 | GET | `/api/v1/public/branding` | public | - | - |

@@ -7,7 +7,7 @@ If-Match; creates take an Idempotency-Key.
 
 import base64
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
@@ -28,10 +28,12 @@ from app.core.errors import ProblemDetail
 from app.core.tenancy import TenantContext
 from app.modules.audit import audited
 from app.modules.identity_access import PolicyService, Subject, get_policy
+from app.modules.procurement.api.scorecard_routes import ServiceTargetsOut, targets_of
+from app.modules.procurement.domain import contract_sla as sla_rules
 from app.modules.procurement.domain import contracts as rules
 from app.modules.procurement.domain.contracts import ContractAction, ContractItemKind
 from app.modules.procurement.infra.models import Contract, ContractType
-from app.modules.procurement.service import contract_names
+from app.modules.procurement.service import contract_names, scorecards
 from app.modules.procurement.service import contracts as service
 from app.modules.procurement.service.contracts import ContractView
 from app.shared.api.concurrency import ExpectedVersion, set_etag
@@ -132,6 +134,12 @@ class ContractOut(BaseModel):
     auto_renew: bool
     renew_months: int | None
     renewed_from_id: uuid.UUID | None = Field(description="The period this one renews.")
+    response_target_hours: int | None = Field(
+        description="Calendar hours the vendor has to respond (B8); null: no target."
+    )
+    resolution_target_hours: int | None = Field(
+        description="Calendar hours the vendor has to resolve (B8); null: no target."
+    )
     reminders: dict[str, bool] = Field(
         default_factory=dict,
         description="On a single read: the current period's reminders by lead time (days):"
@@ -218,6 +226,8 @@ class ContractOut(BaseModel):
             auto_renew=row.auto_renew,
             renew_months=row.renew_months,
             renewed_from_id=row.renewed_from_id,
+            response_target_hours=row.response_target_hours,
+            resolution_target_hours=row.resolution_target_hours,
             status_changed_at=row.status_changed_at,
             created_at=row.created_at,
             updated_at=row.updated_at,
@@ -261,6 +271,18 @@ class ContractIn(BaseModel):
     notify_ids: list[uuid.UUID] = Field(default_factory=list, max_length=rules.NOTIFY_MAX)
     auto_renew: bool = False
     renew_months: int | None = Field(default=None, ge=1, le=rules.RENEW_MONTHS_MAX)
+    response_target_hours: int | None = Field(
+        default=None,
+        ge=sla_rules.TARGET_MIN_HOURS,
+        le=sla_rules.TARGET_MAX_HOURS,
+        description="Calendar hours to respond (B8); null: no target, never 0.",
+    )
+    resolution_target_hours: int | None = Field(
+        default=None,
+        ge=sla_rules.TARGET_MIN_HOURS,
+        le=sla_rules.TARGET_MAX_HOURS,
+        description="Calendar hours to resolve (B8); null: no target, never 0.",
+    )
 
 
 class ContractPatch(BaseModel):
@@ -292,6 +314,18 @@ class ContractPatch(BaseModel):
     notify_ids: list[uuid.UUID] | None = Field(default=None, max_length=rules.NOTIFY_MAX)
     auto_renew: bool | None = None
     renew_months: int | None = Field(default=None, ge=1, le=rules.RENEW_MONTHS_MAX)
+    response_target_hours: int | None = Field(
+        default=None,
+        ge=sla_rules.TARGET_MIN_HOURS,
+        le=sla_rules.TARGET_MAX_HOURS,
+        description="Calendar hours to respond (B8); null: no target, never 0.",
+    )
+    resolution_target_hours: int | None = Field(
+        default=None,
+        ge=sla_rules.TARGET_MIN_HOURS,
+        le=sla_rules.TARGET_MAX_HOURS,
+        description="Calendar hours to resolve (B8); null: no target, never 0.",
+    )
 
 
 class RenewIn(BaseModel):
@@ -581,6 +615,23 @@ async def get_contract(
     row = await service.get_contract(session, subject, contract_id, trashed=trashed)
     set_etag(response, row.version)
     return await _out(session, subject, row)
+
+
+@router.get(
+    "/contracts/{contract_id}/service-targets",
+    summary="A contract's service targets over the last 90 days",
+    responses={
+        404: {"model": ProblemDetail, "description": "contract_not_found"},
+        409: {"model": ProblemDetail, "description": "vendor_scorecard_unavailable"},
+    },
+)
+async def get_contract_service_targets(
+    contract_id: uuid.UUID, session: TenantSession, subject: View
+) -> ServiceTargetsOut:
+    """Met, missed and open per measure, by contract target or SLA policy (B8; counts only)."""
+    return targets_of(
+        await scorecards.contract_service_targets(session, subject, contract_id, datetime.now(UTC))
+    )
 
 
 @router.patch(

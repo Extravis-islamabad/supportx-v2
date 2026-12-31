@@ -2152,6 +2152,7 @@ export {
   useContract,
   useContractAction,
   useContracts,
+  useContractServiceTargets,
   useContractTypes,
   useCoveredItems,
   useCreateContract,
@@ -2163,6 +2164,7 @@ export {
   useRestoreContract,
   useUpdateContract,
   type Contract,
+  type ContractServiceTargets,
   type ContractAction,
   type ContractActionState,
   type ContractInput,
@@ -2322,3 +2324,16 @@ export {
   type ProcurementSettings,
   type ProcurementSettingsPatch,
 } from './procurementSettings';
+export {
+  useRefreshVendorScorecard,
+  useVendorScorecard,
+  useVendorScorecards,
+  vendorScorecardKeys,
+  type VendorScorecard,
+  type VendorScorecardPeriod,
+  type VendorScorecardRow,
+  type VendorScorecards,
+  type VendorScorecardSort,
+  type VendorScorecardTone,
+  type VendorScorecardsQuery,
+} from './vendorScorecards';

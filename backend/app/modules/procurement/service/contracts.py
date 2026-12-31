@@ -42,6 +42,7 @@ from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import Subject, user_names
 from app.modules.organization import base_currency, existing_unit_ids, regional_defaults
+from app.modules.procurement.domain import contract_sla as sla_rules
 from app.modules.procurement.domain import contracts as rules
 from app.modules.procurement.domain.contracts import (
     ContractAction,
@@ -593,7 +594,20 @@ def _clean(values: Mapping[str, Any]) -> _Cleaned:  # noqa: C901, PLR0912, PLR09
                 out.errors.append(_error(key, "out_of_range"))
             else:
                 out.values[key] = value
+        elif key in TARGET_FIELDS:  # B8 (9014): calendar hours; None = no target, never 0
+            out.values[key] = None if value is None else int(value)
     return out
+
+
+TARGET_FIELDS = ("response_target_hours", "resolution_target_hours")
+
+
+def _target_problems(response: int | None, resolution: int | None) -> list[FieldError]:
+    """Each target 1 to 8,760 hours when set; the response never after the resolution."""
+    return [
+        _error(name, code, **params)
+        for name, code, params in sla_rules.target_problems(response, resolution)
+    ]
 
 
 async def _check_refs(  # noqa: C901, PLR0912 - one check per reference
@@ -792,6 +806,9 @@ async def create_contract(
         errors += _auto_renew_problems(
             bool(data.get("auto_renew")), data.get("renew_months"), data["term"]
         )
+        errors += _target_problems(
+            data.get("response_target_hours"), data.get("resolution_target_hours")
+        )
     _refuse(errors)
     row = Contract(
         id=new_id(),
@@ -856,6 +873,11 @@ async def update_contract(  # noqa: PLR0913 - the If-Match, the policy and the s
             cleaned.values.get("renew_months", row.renew_months),
             cleaned.values.get("term", row.term),
         )
+        if any(name in cleaned.values for name in TARGET_FIELDS):
+            errors += _target_problems(
+                cleaned.values.get("response_target_hours", row.response_target_hours),
+                cleaned.values.get("resolution_target_hours", row.resolution_target_hours),
+            )
     _refuse(errors)
     changes: list[Change] = []
     for name, value in cleaned.values.items():
@@ -1170,6 +1192,9 @@ async def renew(  # noqa: PLR0913 - the new period, its cost, the If-Match and t
         "notify_ids": list(row.notify_ids or []),
         "auto_renew": row.auto_renew,
         "renew_months": row.renew_months,
+        # B8 (9014): a renewed contract keeps its service targets.
+        "response_target_hours": row.response_target_hours,
+        "resolution_target_hours": row.resolution_target_hours,
     }
     who = None if subject is None else subject.user_id
     new = Contract(

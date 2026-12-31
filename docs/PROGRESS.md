@@ -912,7 +912,23 @@ Lane B, demo slice first:
   Follow-ups (V1, by 30 Jan):
   - [ ] the purchase order's cost centre to an ID (after #968 merges);
   - [ ] a cost-centre picker question type for the catalogue's charge-back question (service_catalog, lane A; answers resolve by code meanwhile).
-- [ ] B8 Vendor scorecards (REQ-PUR-022; 0265).
+- [ ] B8 Vendor scorecards (REQ-PUR-022, D-229; placeholder migration 9008). Built 2026-12-29
+  (draft, not queued before 9 Jan; work_items' `incident_counts_by_group` #1055, and assets'
+  `assets_by_vendor` port with lane A's five conditions): a snapshot per vendor and period (last
+  90 days, this year, last year), computed nightly after each tenant's midnight and on demand
+  (`vendors.manage`, audited, once a minute); on-time delivery (receipt lines vs needed-by,
+  orders without one left out), contract SLA and incidents on the vendor's assets and its
+  contracts' items in force, spend (matched or accepted invoices in the base currency, the others
+  counted apart: D-253), each toned (≥95 green, 90–95 amber, <90 red) or "No data"; spend only
+  with `purchase_orders.view_costs` (D-164); Purchasing › Vendor scorecards and the vendor's
+  Scorecard tab with a monthly trend; live.
+  Follow-ups (V1, by 30 Jan):
+  - [ ] after VMQA-84 S1 (lane C): group by category, the kind filter, the owner as reviewer;
+  - [x] D-229's drill-down for on-time and spend: the order list takes `?vendor=` (a chip
+    clears it), and those measures open it;
+  - [ ] invoices (no list screen yet) and incidents (the incident list can't filter by a vendor's
+    items, lane C's screen): measures open the vendor's page meanwhile; before or after 30 Jan
+    is Haider's call (D-229), asked through the coordinator 12-29.
 - [ ] B9 Disposal approval (REQ-AST-064; 0266).
 - [ ] D-234 Purchase order number format as a tenant setting (0270; built 2026-12-16): prefix,
   the year (raised, in the tenant's time zone), padding, and "restart each year" (only with the

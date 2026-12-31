@@ -43,6 +43,7 @@ import {
   RichTextView,
 } from '@supportx/ui';
 
+import { ServiceTargets } from './ServiceTargets';
 import { ContractLines } from './ContractLines';
 import { ContractFormDrawer } from './ContractForm';
 import { ContractDocuments } from './ContractDocuments';
@@ -67,6 +68,10 @@ export function ContractPage() {
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched it
       void queryClient.invalidateQueries({ queryKey: queryKeys.contracts.detail(id, false) });
+      // B8 (9014): an edit or a ticket linked or unlinked changes the Service targets counts.
+      void queryClient.invalidateQueries({
+        queryKey: [...queryKeys.contracts.all, 'service-targets', id],
+      });
       if ((message.fields ?? []).some((f) => f.startsWith('covered_'))) {
         void queryClient.invalidateQueries({ queryKey: [...queryKeys.contracts.all, 'items', id] });
       }
@@ -392,6 +397,12 @@ function ContractRecord({ contract }: { contract: Contract }) {
                   )}
                 </Flex>
               ),
+            },
+            {
+              // B8 (9014): the vendor's targets in calendar hours; "No target" when unset.
+              key: 'service_targets',
+              title: t('contract.section.service_targets'),
+              children: <ServiceTargets contract={contract} />,
             },
           ]}
         />

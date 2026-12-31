@@ -722,6 +722,7 @@ export const ur: LabelResource = {
   'errors.field.contract_reminder_days_repeat': 'ہر پیشگی مدت صرف ایک بار۔',
   'errors.field.contract_reminders_count': '1 سے {{max}} تک یاددہانیاں مقرر کریں۔',
   'errors.field.contract_renewal_starts_early': 'نئی مدت موجودہ مدت کے آغاز کے بعد شروع ہوتی ہے۔',
+  'errors.field.contract_targets_order': 'جواب کا ہدف حل کے ہدف سے لمبا نہیں ہو سکتا۔',
   'errors.field.contract_type_built_in': 'بلٹ اِن قسم کا نام بدلا نہیں جا سکتا۔',
   'errors.field.contract_type_inactive': 'معاہدے کی یہ قسم غیر فعال ہے اور منتخب نہیں ہو سکتی۔',
   'errors.field.contract_type_name_too_long':
@@ -2159,6 +2160,8 @@ export const ur: LabelResource = {
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',
+  'errors.vendor_scorecard_recent':
+    'یہ اسکور کارڈ ایک منٹ سے کم پہلے دوبارہ حساب ہوا تھا۔ تھوڑی دیر بعد کوشش کریں۔',
   'errors.vendor_scorecard_unavailable':
     'وینڈر اسکور کارڈ ابھی حساب نہیں ہو سکتے۔ بعد میں کوشش کریں۔',
   'errors.vendor_support_drafts_only':

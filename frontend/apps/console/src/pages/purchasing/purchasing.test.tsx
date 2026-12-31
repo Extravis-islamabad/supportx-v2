@@ -172,6 +172,32 @@ describe('Purchase orders (WP-065 B1)', () => {
     expect(table.textContent).not.toContain(VENDOR);
   });
 
+  it('B8 (D-229): ?vendor= filters the list to that vendor, shown as a chip that clears it', async () => {
+    setDefaultClientFactory(inertClientFactory);
+    const fake = api(BUYER, order, {
+      [`GET /api/v1/procurement/vendors/${VENDOR}`]: {
+        body: { id: VENDOR, name: 'Dell Technologies', version: 1 },
+      },
+    });
+    window.history.pushState({}, '', `/purchasing?vendor=${VENDOR}`);
+    render(<Shown />);
+    const chip = await screen.findByTestId('purchase-orders-vendor-filter');
+    await waitFor(() => {
+      expect(chip.textContent).toBe('Vendor: Dell Technologies');
+    });
+    const sent = fake.find('GET', '/api/v1/procurement/purchase-orders')[0];
+    expect(JSON.parse(sent?.url.searchParams.get('filter') ?? '{}')).toEqual({
+      field: 'vendor_id',
+      op: 'eq',
+      value: VENDOR,
+    });
+    fireEvent.click(within(chip).getByRole('img', { hidden: true }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('purchase-orders-vendor-filter')).toBeNull();
+    });
+    expect(window.location.search).toBe('');
+  });
+
   it('the record: items with x of y received, the order and its totals, submit with If-Match', async () => {
     setDefaultClientFactory(inertClientFactory);
     const fake = api();

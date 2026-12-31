@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Flex, Input, Select, Table } from 'antd';
+import { Button, Flex, Input, Select, Table, Tag } from 'antd';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import {
   queryKeys,
   usePurchaseOrders,
+  useVendor,
   type PurchaseOrder,
   type PurchaseOrderView,
 } from '@supportx/api-client';
@@ -57,7 +58,11 @@ export function PurchaseOrdersPage() {
   const [search, setSearch] = useState('');
   const text = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const trash = view === 'trash';
-  const list = usePurchaseOrders({ view, search: text }, allowed);
+  // B8 (D-229): a scorecard's measure opens the list filtered to its vendor (`?vendor=`).
+  const [params, setParams] = useSearchParams();
+  const vendorId = params.get('vendor') ?? undefined;
+  const vendor = useVendor(can('vendors.view') ? vendorId : undefined);
+  const list = usePurchaseOrders({ view, search: text, vendorId }, allowed);
   const queryClient = useQueryClient();
   useListChannel(
     allowed ? 'purchase_orders' : null,
@@ -89,6 +94,14 @@ export function PurchaseOrdersPage() {
           testId="purchase-orders-header"
           extra={
             <Flex gap={8} wrap>
+              {can('vendors.view') && (
+                <Button
+                  onClick={() => void navigate('/purchasing/scorecards')}
+                  data-testid="purchase-orders-scorecards"
+                >
+                  {t('vendor_scorecard.open')}
+                </Button>
+              )}
               {can('purchase_orders.configure') && (
                 <Button
                   onClick={() => void navigate('/purchasing/settings')}
@@ -144,6 +157,25 @@ export function PurchaseOrdersPage() {
               }}
               data-testid="purchase-orders-search"
             />
+          }
+          quick={
+            vendorId === undefined ? undefined : (
+              <Tag
+                closable
+                onClose={() => {
+                  setParams((current) => {
+                    const next = new URLSearchParams(current);
+                    next.delete('vendor');
+                    return next;
+                  });
+                }}
+                data-testid="purchase-orders-vendor-filter"
+              >
+                {vendor.data?.name === undefined
+                  ? t('purchase_order.filter.one_vendor')
+                  : t('purchase_order.filter.vendor', { name: vendor.data.name })}
+              </Tag>
+            )
           }
         />
       }

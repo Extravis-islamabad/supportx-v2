@@ -376,6 +376,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "MatchReason": "invoice_match_reason",
     "PoAction": "purchase_order_action",
     "PoView": "purchase_order_view",
+    "ScorecardPeriod": "vendor_scorecard_period",  # WP-065 B8
+    "ScorecardTone": "vendor_scorecard_tone",
     "AnnouncementVisibility": "announcement_visibility",
     "HistoryEntryOut.actor_type": "actor_type",
     "KbHistoryEntryOut.actor_type": "actor_type",

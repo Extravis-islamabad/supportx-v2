@@ -14,7 +14,10 @@ Public interface for other modules:
 - purchase orders: `purchase_order_lines(session, subject, ids)` → {id: PoLineRef} (a line's
   order, item, quantities, unit cost for view_costs holders only, status, vendor; restricted or
   gone) and `contract_refs(session, subject, ids)` → {id: ContractRef} (display ID, name,
-  vendor, dates, status; never the cost), for assets' licences and receiving (lane A).
+  vendor, dates, status; never the cost), for assets' licences and receiving (lane A);
+- vendor scorecards (WP-065 B8): `register_incident_counts` (work_items' incident counts by
+  group, with `IncidentTally`, the shape procurement reads) and `register_vendor_assets` (assets'
+  live assets per vendor), registered at those modules' import.
 """
 
 from fastapi import FastAPI
@@ -29,6 +32,7 @@ from app.modules.procurement.api.invoice_routes import router as invoice_router
 from app.modules.procurement.api.po_routes import router as po_router
 from app.modules.procurement.api.receipt_routes import router as receipt_router
 from app.modules.procurement.api.routes import router
+from app.modules.procurement.api.scorecard_routes import router as scorecard_router
 from app.modules.procurement.api.settings_routes import router as settings_router
 from app.modules.procurement.events import EVENTS
 from app.modules.procurement.service import contract_lines as contract_line_service
@@ -43,6 +47,7 @@ from app.modules.procurement.service import invoices as invoice_service
 from app.modules.procurement.service import notifications as contract_notifications
 from app.modules.procurement.service import purchase_orders as po_service
 from app.modules.procurement.service import receiving as receiving_service
+from app.modules.procurement.service import scorecards as scorecard_service
 from app.modules.procurement.service.approvals_port import (
     ApprovalEngine,
     ApprovalRequestSubject,
@@ -89,6 +94,11 @@ from app.modules.procurement.service.receivers import (
     register_asset_receiver,
     register_consumable_receiver,
     register_licence_receiver,
+)
+from app.modules.procurement.service.scorecard_ports import (
+    IncidentTally,
+    register_incident_counts,
+    register_vendor_assets,
 )
 from app.modules.procurement.service.ticket_times_port import (
     TicketTimes,
@@ -204,6 +214,7 @@ module = ModuleSpec(
         po_router,
         settings_router,
         approval_limit_router,
+        scorecard_router,
     ],
     events=EVENTS,
     feature=FEATURE,
@@ -242,6 +253,14 @@ module = ModuleSpec(
             invoice_service.reminder_sweep,
             when_read_only=invoice_service.WHEN_READ_ONLY,
         ),
+        # WP-065 B8 (D-229): vendor scorecards, hourly so each tenant's first run after its own
+        # midnight recomputes them (once a day; the handler decides whether it is due).
+        ScheduleSpec(
+            "procurement__vendor_scorecards",
+            3600,
+            scorecard_service.scorecard_sweep,
+            when_read_only=scorecard_service.WHEN_READ_ONLY,
+        ),
     ],
 )
 
@@ -265,6 +284,7 @@ __all__ = [
     "ConsumableRef",
     "ContractRef",
     "CoveredItem",
+    "IncidentTally",
     # WP-065 L3: a received software line becomes licences in assets (registered there).
     "LicenceReceipt",
     "LicenceReceiver",
@@ -289,9 +309,11 @@ __all__ = [
     "register_asset_receiver",
     "register_consumable_receiver",
     "register_contract_work",
+    "register_incident_counts",
     "register_item_resolver",
     "register_licence_receiver",
     "register_ticket_times",
+    "register_vendor_assets",
     "register_vendor_usage",
     "unregister_item_resolver",
     "update_vendor",

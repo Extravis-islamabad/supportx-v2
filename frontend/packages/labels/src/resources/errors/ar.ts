@@ -677,6 +677,7 @@ export const ar: LabelResource = {
   'errors.field.contract_reminder_days_repeat': 'كل مهلة مرة واحدة فقط.',
   'errors.field.contract_reminders_count': 'حدّد بين 1 و{{max}} تذكيرات.',
   'errors.field.contract_renewal_starts_early': 'تبدأ الفترة الجديدة بعد بدء الحالية.',
+  'errors.field.contract_targets_order': 'لا يمكن أن يكون هدف الاستجابة أطول من هدف الحل.',
   'errors.field.contract_type_built_in': 'لا يمكن تغيير اسم نوع مدمج.',
   'errors.field.contract_type_inactive': 'نوع العقد هذا غير نشط ولا يمكن اختياره.',
   'errors.field.contract_type_name_too_long': 'يمكن أن يصل اسم النوع إلى {{max}} حرفًا كحد أقصى.',
@@ -2008,6 +2009,7 @@ export const ar: LabelResource = {
   'errors.value_too_long': 'هذه القيمة طويلة جدًا.',
   'errors.vendor_in_use': 'لا تزال سجلات تذكر هذا المورد ({{used}}). اجعله غير نشط بدلًا من ذلك.',
   'errors.vendor_not_found': 'لم يعد هذا المورد موجودًا.',
+  'errors.vendor_scorecard_recent': 'أُعيد حساب بطاقة الأداء هذه قبل أقل من دقيقة. حاول بعد قليل.',
   'errors.vendor_scorecard_unavailable': 'لا يمكن حساب بطاقات أداء الموردين الآن. حاول لاحقًا.',
   'errors.vendor_support_drafts_only':
     'يحفظ حساب دعم Extravis مسودات سير العمل فقط. ينشرها مسؤول المستأجر ويشغّلها ويحذفها.',
