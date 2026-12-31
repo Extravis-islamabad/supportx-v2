@@ -416,17 +416,21 @@ SHOWCASE = Profile(
 # D-242: Northwind Islamic Bank, the 8 Jan demo's tenant. Invented people (Haider 12-21: never a
 # real person), each with their job on their profile; console users all (staff screens).
 _B = bank.DOMAIN
-BANK_ADMIN = SignIn(f"admin@{_B}", "Hina", "Rashid", ("tenant_admin", "technician"))
+BANK_ADMIN = SignIn(f"admin@{_B}", "Hina", "Rashid", ("tenant_admin",))
 # Haider 12-27: the buyer, storekeeper, contract manager and finance work only in purchasing,
 # stores, contracts and finance: no technician role (their custom roles open the console, D-129,
 # and they raise their own requests in the portal like anyone). See bank.drop_technician.
 BANK_BUYER = SignIn(f"buyer@{_B}", "Usman", "Siddiqui", ())
-BANK_APPROVER = SignIn(f"approver@{_B}", "Mariam", "Javed", ("technician",))
+BANK_APPROVER = SignIn(f"approver@{_B}", "Mariam", "Javed", ())
 BANK_STOREKEEPER = SignIn(f"storekeeper@{_B}", "Faisal", "Butt", ())
-BANK_ASSET_MANAGER = SignIn(f"assets@{_B}", "Sadia", "Pervez", ("technician",))
+BANK_ASSET_MANAGER = SignIn(f"assets@{_B}", "Sadia", "Pervez", ())
 BANK_CONTRACT_MANAGER = SignIn(f"contracts@{_B}", "Adeel", "Khawaja", ())
 BANK_FINANCE = SignIn(f"finance@{_B}", "Rukhsana", "Tahir", ())
 BANK_BUSINESS_PEOPLE = (BANK_BUYER, BANK_STOREKEEPER, BANK_CONTRACT_MANAGER, BANK_FINANCE)
+# Haider <date>: nobody at the bank holds the technician role but the demo's technician (Kamran):
+# the approver and the asset manager work through their custom roles, the admin through
+# tenant_admin. bank.drop_technician takes it from a stack seeded before.
+BANK_NO_TECHNICIAN = (*BANK_BUSINESS_PEOPLE, BANK_APPROVER, BANK_ASSET_MANAGER, BANK_ADMIN)
 # D-255 (Haider 12-27): the demo sign-in page's technician and requester. Invented people; the
 # built-in roles only (a requester holds none: the portal). Not business people (#1126).
 BANK_TECHNICIAN = SignIn(f"kamran.aslam@{_B}", "Kamran", "Aslam", ("technician",), add_only=True)
@@ -2124,7 +2128,7 @@ async def fill(  # noqa: C901, PLR0912, PLR0913, PLR0915 - one guarded line per 
                 report.purchasing.append("settings: PKR, Asia/Karachi")
             report.purchasing += await bank.ensure_roles(admin, profile.key, holders)
             report.purchasing += await bank.drop_technician(
-                admin, {p.email: signed_in[p.email] for p in BANK_BUSINESS_PEOPLE}
+                admin, {p.email: signed_in[p.email] for p in BANK_NO_TECHNICIAN}
             )
             report.purchasing += await bank.ensure_cost_centres(
                 admin, profile.key, holders[procurement.FINANCE]

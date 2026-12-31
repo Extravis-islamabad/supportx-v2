@@ -444,17 +444,23 @@ async def _holders_of(migrator_url: str, key: str) -> set[str]:
 
 
 async def _as_before(migrator_url: str) -> None:
-    """The stack as seeded before 12-27: the storekeeper holds the technician role again, and
+    """The stack as seeded before: the storekeeper (12-27), the approver, the asset manager and
+    the admin (Haider <date>) hold the technician role again, and
     their role lacks assets.view (this test's own copy)."""
     conn = await _tenant_conn(migrator_url)
     try:
         await conn.execute(
             "INSERT INTO user_roles (tenant_id, user_id, role_id)"
             " SELECT $1, u.id, r.id FROM users u, roles r"
-            " WHERE u.tenant_id = $1 AND r.tenant_id = $1 AND u.email = $2 AND r.key = 'technician'"
-            " ON CONFLICT DO NOTHING",
+            " WHERE u.tenant_id = $1 AND r.tenant_id = $1 AND u.email = ANY($2::text[])"
+            " AND r.key = 'technician' ON CONFLICT DO NOTHING",
             seed.BANK.tenant_id,
-            seed.BANK_STOREKEEPER.email,
+            [
+                seed.BANK_STOREKEEPER.email,
+                seed.BANK_APPROVER.email,
+                seed.BANK_ASSET_MANAGER.email,
+                seed.BANK_ADMIN.email,
+            ],
         )
         await conn.execute(
             "DELETE FROM role_permissions p USING roles r WHERE p.role_id = r.id"
@@ -474,13 +480,20 @@ def test_a_stack_seeded_before_loses_the_technician_role_and_gains_the_rights_on
     assert not asyncio.run(_holders_of(database.migrator_url, "technician")) & business
     asyncio.run(_as_before(database.migrator_url))
     again = asyncio.run(_run(database, keycloak))
-    assert f"technician role removed from {seed.BANK_STOREKEEPER.email}" in again.purchasing
+    for person in (
+        seed.BANK_STOREKEEPER,
+        seed.BANK_APPROVER,
+        seed.BANK_ASSET_MANAGER,
+        seed.BANK_ADMIN,
+    ):
+        assert f"technician role removed from {person.email}" in again.purchasing
     assert any(line.startswith(f"role {bank.STOREKEEPER.name} gained") for line in again.purchasing)
     assert not asyncio.run(_holders_of(database.migrator_url, "technician")) & business
-    # The approver, the asset manager and the admin keep theirs.
-    assert {seed.BANK_APPROVER.email, seed.BANK_ASSET_MANAGER.email} <= asyncio.run(
-        _holders_of(database.migrator_url, "technician")
-    )
+    # Haider <date>: only the demo's technician holds it; the admin, the approver and the asset
+    # manager too lose it on a stack seeded before.
+    assert asyncio.run(_holders_of(database.migrator_url, "technician")) == {
+        seed.BANK_TECHNICIAN.email
+    }
     assert asyncio.run(_run(database, keycloak)).purchasing == []  # and only once
 
 
