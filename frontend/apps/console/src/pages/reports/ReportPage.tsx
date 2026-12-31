@@ -89,6 +89,7 @@ import { useLeaveGuard } from '../admin/useLeaveGuard';
 import { AddToDashboardButton } from './addToDashboard';
 import { EmailButton, ScheduleButton } from './schedules';
 import { MatrixTable } from './matrix';
+import { DataTableToggle } from './dataTable';
 import { gaugeSeries } from './gauge';
 import { sameDefinition } from './sameDefinition';
 import { byPriority, priorityColour } from './priorityOrder';
@@ -1086,14 +1087,7 @@ export function Results({
           description={t('reports.chart_no_values')}
           data-testid="report-chart-empty"
         />
-        {view === 'both' ? (
-          table
-        ) : (
-          <details>
-            <summary>{t('reports.data_table')}</summary>
-            {table}
-          </details>
-        )}
+        {view === 'both' ? table : <DataTableToggle>{table}</DataTableToggle>}
       </Space>
     );
   }
@@ -1110,14 +1104,7 @@ export function Results({
           if (onDrill !== undefined && rows?.length === 1 && rows[0]) onDrill(rows[0]);
         }}
       />
-      {view === 'both' ? (
-        table
-      ) : (
-        <details>
-          <summary>{t('reports.data_table')}</summary>
-          {table}
-        </details>
-      )}
+      {view === 'both' ? table : <DataTableToggle>{table}</DataTableToggle>}
     </Space>
   );
 }
