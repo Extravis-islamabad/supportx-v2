@@ -3,6 +3,7 @@ import i18next, { type i18n as I18n } from 'i18next';
 import { humanize } from './humanize';
 import rtlRanges from './rtl-ranges.json';
 import { en, type LabelKey } from './resources/en';
+import { NAMESPACE_LOADERS, type Namespace } from './namespaces';
 
 export const LOCALES = ['en', 'ar', 'ur'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -67,6 +68,12 @@ export function createI18n(locale: Locale = 'en'): I18n {
     returnNull: false,
     parseMissingKeyHandler: missing,
   });
+  // Namespaces loaded before this instance was made (WP-066): it gets them at once.
+  for (const [code, loaded] of namespaceDictionaries) {
+    for (const dictionary of loaded.values()) {
+      instance.addResourceBundle(code, 'translation', dictionary, true, true);
+    }
+  }
   instances.add(new WeakRef(instance));
   return instance;
 }
@@ -120,6 +127,72 @@ export function loadLocale(locale: Locale): Promise<boolean> {
     .finally(() => pending.delete(locale));
   pending.set(locale, attempt);
   return attempt;
+}
+
+// --- WP-066: label namespaces, loaded with the screens that use them ----------------------------
+
+// Each language's loaded namespaces; every instance, made before or after, gets each one.
+const namespaceDictionaries = new Map<Locale, Map<Namespace, Dictionary>>();
+const pendingNamespaces = new Map<string, Promise<boolean>>();
+// Namespaces asked for in any language: a language switch loads these in the new language.
+const wanted = new Set<Namespace>();
+let namespaceLoaders = NAMESPACE_LOADERS;
+
+function loadNamespace(namespace: Namespace, locale: Locale): Promise<boolean> {
+  if (namespaceDictionaries.get(locale)?.has(namespace) === true) return Promise.resolve(true);
+  const key = `${locale}:${namespace}`;
+  const running = pendingNamespaces.get(key);
+  if (running !== undefined) return running;
+  const attempt = namespaceLoaders[namespace][locale]()
+    .then((dictionary) => {
+      const loaded = namespaceDictionaries.get(locale) ?? new Map<Namespace, Dictionary>();
+      loaded.set(namespace, dictionary);
+      namespaceDictionaries.set(locale, loaded);
+      for (const ref of instances) {
+        const instance = ref.deref();
+        if (instance === undefined) instances.delete(ref);
+        else instance.addResourceBundle(locale, 'translation', dictionary, true, true);
+      }
+      return true;
+    })
+    .catch(() => false) // never cached: the next call tries again (offline, a deploy mid-session)
+    .finally(() => pendingNamespaces.delete(key));
+  pendingNamespaces.set(key, attempt);
+  return attempt;
+}
+
+/**
+ * Load these namespaces' labels in `locale` into every instance. True once all are here; false
+ * when a chunk could not be fetched (the caller shows its error screen with a retry; a failure
+ * is never cached). Each namespace is remembered, so `loadWantedIn` brings it in a new language.
+ */
+export function loadNamespaces(names: readonly Namespace[], locale: Locale): Promise<boolean> {
+  for (const name of names) wanted.add(name);
+  return Promise.all(names.map((name) => loadNamespace(name, locale))).then((done) =>
+    done.every(Boolean),
+  );
+}
+
+/** Whether a namespace's labels are here in `locale`. */
+export function isNamespaceLoaded(namespace: Namespace, locale: Locale): boolean {
+  return namespaceDictionaries.get(locale)?.has(namespace) === true;
+}
+
+/** A language switch: every namespace asked for so far, in `locale` (English stays meanwhile). */
+export function loadWantedIn(locale: Locale): Promise<boolean> {
+  return loadNamespaces([...wanted], locale);
+}
+
+/** Tests only: replace the chunk loaders (a failing fetch), or put the real ones back. */
+export function setNamespaceLoadersForTests(loaders?: typeof NAMESPACE_LOADERS): void {
+  namespaceLoaders = loaders ?? NAMESPACE_LOADERS;
+}
+
+/** Tests only: forget the loaded and wanted namespaces (English stays: it is still bundled). */
+export function forgetNamespacesForTests(): void {
+  namespaceDictionaries.clear();
+  pendingNamespaces.clear();
+  wanted.clear();
 }
 
 /** Tests only: forget the loaded languages, so loading and its failure can be exercised. */
